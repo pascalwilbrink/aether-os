@@ -230,7 +230,8 @@ export interface TaskFailed {
     | 'budget_exceeded'
     | 'infrastructure'
     | 'subtask_failed'
-    | 'access_denied';
+    | 'access_denied'
+    | 'policy_denied';
 }
 
 /**

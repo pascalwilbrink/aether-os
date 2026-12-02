@@ -123,6 +123,15 @@
       "compilerOptions": {
         "tsConfigPath": "libs/sessions/tsconfig.lib.json"
       }
+    },
+    "policies": {
+      "type": "library",
+      "root": "libs/policies",
+      "entryFile": "index",
+      "sourceRoot": "libs/policies/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/policies/tsconfig.lib.json"
+      }
     }
   }
 }

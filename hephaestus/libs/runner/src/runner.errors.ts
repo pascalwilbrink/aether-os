@@ -5,7 +5,9 @@ export type ExecutionFailureReason =
   | 'infrastructure'
   | 'access_denied'
   | 'interrupted'
-  | 'verification_failed';
+  | 'verification_failed'
+  /** Policy (APS) denied a model call's input, a tool call or an output. */
+  | 'policy_denied';
 
 /**
  * An execution failure with its reason, thrown by the ports. `infrastructure`

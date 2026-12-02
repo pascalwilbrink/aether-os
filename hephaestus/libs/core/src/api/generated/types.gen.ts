@@ -147,10 +147,12 @@ export type TaskStatus = 'blocked' | 'queued' | 'provisioning' | 'running' | 've
 /**
  * Why a task failed. `access_denied`: Pistis refused a task token for
  * its service account (no role in the project, disabled, or not a
- * member of the organization).
+ * member of the organization). `policy_denied`: policy (the Agent
+ * Policy Specification, docs/policies.md) denied a model call's input,
+ * a tool call or an output.
  *
  */
-export type TaskFailureReason = 'agent_failed' | 'verification_failed' | 'rejected' | 'timeout' | 'budget_exceeded' | 'infrastructure' | 'subtask_failed' | 'access_denied';
+export type TaskFailureReason = 'agent_failed' | 'verification_failed' | 'rejected' | 'timeout' | 'budget_exceeded' | 'infrastructure' | 'subtask_failed' | 'access_denied' | 'policy_denied';
 
 /**
  * A task's brief (docs/tasks.md, Task fields): what and why
@@ -940,12 +942,14 @@ export type ExecutionStatus = 'provisioning' | 'running' | 'completed' | 'failed
 
 /**
  * `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
- * an unreachable dependency) is retried automatically, up to a limit;
- * `interrupted` (Hephaestus shut down) is retried without counting
- * against it. The others fail the task.
+ * an unreachable dependency, a policy that couldn't be evaluated) is
+ * retried automatically, up to a limit; `interrupted` (Hephaestus shut
+ * down) is retried without counting against it. The others fail the
+ * task. `policy_denied`: policy denied a model call's input, a tool call
+ * or an output (docs/policies.md); the error says which and why.
  *
  */
-export type ExecutionFailureReason = 'agent_failed' | 'timeout' | 'infrastructure' | 'access_denied' | 'interrupted' | 'verification_failed';
+export type ExecutionFailureReason = 'agent_failed' | 'timeout' | 'infrastructure' | 'access_denied' | 'interrupted' | 'verification_failed' | 'policy_denied';
 
 export type ExecutionResponse = {
     id: string;

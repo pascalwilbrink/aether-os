@@ -63,10 +63,14 @@ services:
     cap_add: [IPC_LOCK]
     ports: ['8200:8200']
 
-  # Policy decisions for APS. Later configured to pull bundles from Themis.
+  # Policy decisions for APS (docs/policies.md): Hephaestus asks
+  # aether.aps.<point>.decision. Locally the policies in infra/opa/policies,
+  # reloaded when they change; later bundles from Themis.
   opa:
     image: openpolicyagent/opa:1.4.2
-    command: run --server --addr=0.0.0.0:8181 --log-level=info
+    command: run --server --addr=0.0.0.0:8181 --log-level=info --watch /policies
+    volumes:
+      - ./infra/opa/policies:/policies:ro
     ports: ['8181:8181']
 
   # ---------- observability ----------

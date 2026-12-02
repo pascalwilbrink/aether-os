@@ -10,6 +10,7 @@ import {
   HEPHAESTUS_PUBLISHED_EVENTS,
   hephaestusConfigModule,
   HephaestusEventsModule,
+  httpCheck,
   openBaoCheck,
   checkIf,
   serviceCheck,
@@ -82,6 +83,16 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
         ),
         ...checkIf(config.get('OPENBAO_ADDR', { infer: true }), (url) =>
           openBaoCheck(url),
+        ),
+        // OPA, with policy checks on (docs/policies.md): while it's down
+        // every agent run is denied (and retried), as Docker's absence only
+        // holds up sandboxed ones; not required, like Docker.
+        ...checkIf(
+          config.get('POLICY_DRIVER', { infer: true }) === 'opa'
+            ? config.get('OPA_URL', { infer: true })
+            : undefined,
+          (url) =>
+            httpCheck('opa', new URL('/health', url), { required: false }),
         ),
       ],
     }),

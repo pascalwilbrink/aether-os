@@ -424,6 +424,9 @@ importers:
       '@aether-os/krepis':
         specifier: workspace:*
         version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+      '@agentpolicyspecification/core':
+        specifier: 0.1.0
+        version: 0.1.0
       '@ai-sdk/anthropic':
         specifier: 4.0.94
         version: 4.0.94(zod@4.6.7)
@@ -2102,6 +2105,9 @@ packages:
 
   '@ag-ui/proto@1.0.2':
     resolution: {integrity: sha512-uIp6TkQdos03Bkjl01Z46cK/D7QAKNO26RYIIX1WfxNy4penVatU0b/TFTjVrOtwSnp5mtl8Rpzkiiu9cZHwlg==}
+
+  '@agentpolicyspecification/core@0.1.0':
+    resolution: {integrity: sha512-ue2Ccfa24UIyubCwTEf/L+NGSzNiU3dMb2s5xi5EBXDrMs0vJdkpE5Y2LVD5on4Q+XDF8nfjnsRI4tapBF8x/Q==}
 
   '@ai-sdk/anthropic@2.0.115':
     resolution: {integrity: sha512-wc1rU69QIqHksPKeWmcQiwdg1fYJXVFGa5wVlEvIqxqtFWeXe3arISBpX28A+IvS7MvbF7xL/fykr1mpbs/M1A==}
@@ -10670,6 +10676,8 @@ snapshots:
       '@bufbuild/protobuf': 2.17.0
       '@protobuf-ts/protoc': 2.11.1
       zod: 3.25.76
+
+  '@agentpolicyspecification/core@0.1.0': {}
 
   '@ai-sdk/anthropic@2.0.115(zod@3.25.76)':
     dependencies:

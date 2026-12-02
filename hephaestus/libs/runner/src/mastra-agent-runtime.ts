@@ -15,6 +15,12 @@ import {
 
 import type { NewArtifact } from '@hephaestus/artifacts';
 import {
+  NoPolicyChecks,
+  PolicyChecks,
+  policyFailureOf,
+  type PolicyDecisionRecord,
+} from '@hephaestus/policies';
+import {
   SkillsService,
   SkillUnavailableError,
   type SkillForRun,
@@ -89,6 +95,11 @@ export class MastraAgentRuntime extends AgentRuntime {
      * knowledge tools.
      */
     private readonly knowledge: KnowledgeBase = new NoKnowledgeBase(),
+    /**
+     * Policy checks (../../docs/policies.md): every model call's input,
+     * every tool call and every output through APS; none when off.
+     */
+    private readonly policies: PolicyChecks = new NoPolicyChecks(),
   ) {
     super();
   }
@@ -186,6 +197,23 @@ export class MastraAgentRuntime extends AgentRuntime {
     // Files leave the sandbox only through Hephaestus, to Loculus.
     const files =
       sandbox?.exec && this.files?.available ? this.files : undefined;
+    // Policy (APS) on every step of this run; a denial ends it.
+    const policy = this.policies.processorFor(
+      {
+        kind: 'task',
+        organizationId: task.organizationId,
+        projectId: task.projectId,
+        agentId: agentVersion.agentId,
+        agentVersionId: agentVersion.id,
+        // Agora publishes none until Themis exists.
+        policySetVersionId: null,
+        sessionId: context.executionId,
+        taskId: task.id,
+        topLevelTaskId: task.topLevelTaskId,
+        executionId: context.executionId,
+      },
+      (record) => activity?.log(policyActivity(record), 'warn'),
+    );
     const agent = new Agent({
       id: `agent-version-${agentVersion.id}`,
       name: `${agentVersion.agentId} v${agentVersion.version}`,
@@ -266,6 +294,9 @@ export class MastraAgentRuntime extends AgentRuntime {
         {
           abortSignal: signal,
           maxSteps: MAX_STEPS,
+          ...(policy
+            ? { inputProcessors: [policy], outputProcessors: [policy] }
+            : {}),
           // The task, and the work it's for, for the tools.
           requestContext: requestContextFor(task),
           tracingOptions: {
@@ -781,6 +812,14 @@ function submitFileTool(
  * execution) may.
  */
 function failureOf(error: unknown): RunnerFailure | BudgetExceededError {
+  // Policy (APS): a denial fails for good; an evaluation that failed (OPA
+  // unreachable, no policy) was denied too, and is worth retrying.
+  const policy = policyFailureOf(error);
+  if (policy) {
+    return policy.kind === 'denied'
+      ? new RunnerFailure(policy.message, 'policy_denied', false)
+      : new RunnerFailure(policy.message, 'infrastructure');
+  }
   const budget = pylonBudget(error);
   return budget
     ? new BudgetExceededError(budget.scope, budget.scopeId)
@@ -858,4 +897,21 @@ function toFailure(error: unknown): RunnerFailure {
       : `The model call failed: ${message}`,
     'infrastructure',
   );
+}
+
+/** A policy's decision in the activity log: what, where, and why. */
+export function policyActivity(record: PolicyDecisionRecord): string {
+  const where =
+    record.point === 'tool_call'
+      ? 'a tool call'
+      : `the model's ${record.point}`;
+  const what =
+    record.decision === 'deny'
+      ? 'Policy denied'
+      : record.decision === 'evaluation_error'
+        ? 'Policy could not be evaluated for'
+        : `Policy decided ${record.decision} on`;
+  return `${what} ${where}${record.reason ? `: ${record.reason}` : ''}${
+    record.policyId ? ` (${record.policyId})` : ''
+  }`;
 }

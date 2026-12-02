@@ -9,6 +9,11 @@ import { z } from 'zod';
 import type { AgentVersion, ApiTypes } from '@hephaestus/core';
 import { ModelGateway } from '@hephaestus/models';
 import {
+  NoPolicyChecks,
+  PolicyChecks,
+  policyFailureOf,
+} from '@hephaestus/policies';
+import {
   InMemorySkillSource,
   KnowledgeBase,
   KnowledgeError,
@@ -49,7 +54,14 @@ import type { SessionMemberState } from './session.entity.js';
 const MAX_STEPS = 20;
 
 /** Failures of a member's answer that end the whole run, not just the answer. */
-const FATAL = new Set(['BUDGET_EXHAUSTED', 'RUN_TIMEOUT', 'RUN_STOPPED']);
+// POLICY_UNAVAILABLE: every later call would be denied too. A member's
+// POLICY_DENIED isn't: the facilitator is told, and carries on.
+const FATAL = new Set([
+  'BUDGET_EXHAUSTED',
+  'RUN_TIMEOUT',
+  'RUN_STOPPED',
+  'POLICY_UNAVAILABLE',
+]);
 
 /** A message of the session, as the agent's history. */
 export interface SessionHistoryMessage {
@@ -178,6 +190,8 @@ export class SessionAgent {
     private readonly knowledge: KnowledgeBase,
     /** With tracing: Mastra's observability (`agentTracing`). */
     private readonly mastra?: Mastra,
+    /** Policy checks (APS, docs/policies.md) on every speaker's run. */
+    private readonly policies: PolicyChecks = new NoPolicyChecks(),
   ) {}
 
   async run(
@@ -875,11 +889,35 @@ export class SessionAgent {
             }
           : {}),
       });
+      // Policy (APS) on every step of this speaker's run; a denial ends it.
+      const policy = this.policies.processorFor(
+        {
+          kind: 'session',
+          organizationId: turn.organizationId,
+          projectId: turn.projectId,
+          agentId: version.agentId,
+          agentVersionId: version.id,
+          // Agora publishes none until Themis exists.
+          policySetVersionId: null,
+          sessionId: turn.sessionId,
+          speaker:
+            speaker.author.kind === 'user' ? 'agent' : speaker.author.kind,
+        },
+        (record) =>
+          this.logger.warn(
+            `Session ${turn.sessionId}: policy ${record.decision} at ${record.point}${
+              record.reason ? `: ${record.reason}` : ''
+            }`,
+          ),
+      );
       const output = await agent.stream(
         speaker.messages as Parameters<Agent['stream']>[0],
         {
           abortSignal: context.signal,
           maxSteps: MAX_STEPS,
+          ...(policy
+            ? { inputProcessors: [policy], outputProcessors: [policy] }
+            : {}),
           ...(speaker.frontendTools?.length
             ? { clientTools: frontendTools(speaker.frontendTools) }
             : {}),
@@ -1362,6 +1400,14 @@ export function failureOf(
     return reason instanceof SessionRunError
       ? reason
       : new SessionRunError('The run was stopped.', 'RUN_STOPPED');
+  }
+  // Policy (APS): denied, or not evaluated (OPA unreachable, no policy).
+  const policy = policyFailureOf(error);
+  if (policy) {
+    return new SessionRunError(
+      policy.message,
+      policy.kind === 'denied' ? 'POLICY_DENIED' : 'POLICY_UNAVAILABLE',
+    );
   }
   for (let current = error, depth = 0; current && depth < 5; depth++) {
     const { statusCode, responseBody, cause } = current as {

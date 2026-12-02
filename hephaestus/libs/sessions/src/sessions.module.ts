@@ -6,6 +6,7 @@ import type { Env } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { CouncilsModule } from '@hephaestus/councils';
 import { ModelGateway, ModelsModule } from '@hephaestus/models';
+import { PoliciesModule, PolicyChecks } from '@hephaestus/policies';
 import {
   agentTracing,
   HttpKnowledgeBase,
@@ -52,6 +53,7 @@ import { SessionSubjects } from './session-subjects.js';
     AgentsModule,
     CouncilsModule,
     ModelsModule,
+    PoliciesModule,
     ToolsModule,
     SkillsModule,
     TasksModule,
@@ -90,12 +92,19 @@ import { SessionSubjects } from './session-subjects.js';
     },
     {
       provide: SessionAgent,
-      inject: [ModelGateway, ToolServersService, SkillsService, KnowledgeBase],
+      inject: [
+        ModelGateway,
+        ToolServersService,
+        SkillsService,
+        KnowledgeBase,
+        PolicyChecks,
+      ],
       useFactory: (
         gateway: ModelGateway,
         toolServers: ToolServersService,
         skills: SkillsService,
         knowledge: KnowledgeBase,
+        policies: PolicyChecks,
       ) =>
         new SessionAgent(
           gateway,
@@ -103,6 +112,7 @@ import { SessionSubjects } from './session-subjects.js';
           skills,
           knowledge,
           agentTracing(process.env),
+          policies,
         ),
     },
     SessionMapper,

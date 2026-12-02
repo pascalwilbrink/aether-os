@@ -79,6 +79,7 @@ const FAILURE_REASONS: Record<
   infrastructure: 'Aether-os could not run it',
   subtask_failed: 'one of its subtasks failed',
   access_denied: "its service account isn't allowed to run it",
+  policy_denied: 'a policy stopped it',
 };
 
 const BUDGET_SCOPES: Record<Hephaestus['task.paused']['scope'], string> = {
