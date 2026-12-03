@@ -195,7 +195,7 @@ Knowledge governance (`../episteme/CLAUDE.md`, `../contracts/episteme.asyncapi.y
 
 ### Invitations (Proposal)
 
-From `invitations.md`; not published yet. On `polis.events`, with the invitation as aggregate: `person-invitation.created` (`invitationId`, `personId`, `role`, `expiresAt`), `.accepted` (adds `userId`, `membershipId`, null when they were a member already), `.revoked` (`reason`: `revoked`, `inviter_lost_access`) and `.expired`. Pistis's user events gain `emailVerified`. Consumers: Kerykes (emails to the invited address and the inviter), Iris, Atlas.
+From `invitations.md`; not published yet. On `polis.events`, with the invitation as aggregate: `person-invitation.created` (`invitationId`, `personId`, `role`, `expiresAt`), `.accepted` (adds `userId`, `membershipId`, null when they were a member already), `.revoked` (`reason`: `revoked`, `inviter_lost_access`) and `.expired`. Also `organization-settings.updated` (`organizationId`, `changed`), for the `requireVerifiedEmail` setting. Pistis's user events gain `emailVerified`. Consumers: Kerykes (emails to the invited address and the inviter), Iris, Atlas.
 
 ### Initium (`initium.events`)
 

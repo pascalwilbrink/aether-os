@@ -22,6 +22,7 @@ Two other answers were considered and rejected:
 | **Creating one** | `member:manage`, the same as creating the membership directly; **roles `admin`, `member` or `viewer`** (owners are made explicitly, never by invitation). Initium calls it with the owner's own token. |
 | **When it's applied** | When the person is **linked** to a user (any of Polis's existing linking paths: the person created for a user who exists, their address changed, a user event bringing a user with the address), **and that user's email address is verified** (below), **and** the invitation is still `pending` and not expired, **and** its inviter still holds `member:manage` in the organization. |
 | **Verified email only** | Pistis treats an email address as contact data, never as identity (`identity.md`; `../pistis/CLAUDE.md`, Never by email), and a password sign-up's address is unverified. Granting access on an address match is only safe when the address is **verified**: Pistis adds `emailVerified` to its user events (true when an identity linked to the user reports `email_verified` for that address, or Pistis verifies it itself, below) and Polis keeps it on its copy of users. A link to an unverified address still happens (as today), but the invitation waits. |
+| **Behind a flag** | The verification requirement is a **per-organization setting in Polis**, `requireVerifiedEmail`, **on by default** (`engineering.md`: no feature flags in environment variables; behaviour that varies lives in the owning service's data). Only an **owner** can turn it off, it's recorded and published (`organization-settings.updated`), and invitations apply under the setting as it is when they're applied, not when they were made. Turning it off lets people who sign up with a password (unverified until Pistis can verify addresses) get their invited role, at the risk the Security notes describe. |
 | **What it grants** | A membership with the invited role. If the user already has a membership in the organization, it's left as it is (an invitation never changes an existing role) and the invitation is `accepted` without one. |
 | **Lifetime** | `pending` → `accepted` (applied), `revoked` (by an owner or admin, or because its inviter lost `member:manage` by the time it would apply), `expired` (after `expiresAt`, 30 days by default, at most 90). One `pending` invitation per person. |
 | **Consent** | The person joins when they sign up with that verified address: the invitation is what they were sent and what they signed up for. They can leave the organization like any member. (Asking them to accept explicitly first is open question 2.) |
@@ -44,7 +45,11 @@ Two other answers were considered and rejected:
 | `membershipId` | The membership it created, if any |
 | `version` | The events' `aggregateVersion` |
 
+**Setting** (on `organizations`, a `settings` `jsonb` with one key to start): `invitations.requireVerifiedEmail`, `true` unless an owner set it to `false`.
+
 **API** (`../contracts/polis.openapi.yaml`, Proposal):
+
+- `GET /v1/organizations/{organizationId}/settings` (`org:read`) and `PUT /v1/organizations/{organizationId}/settings/invitations` `{ requireVerifiedEmail }` (owners only: Krepis's `org:manage` plus an owner check, as granting `owner` has today; `If-Match` with the organization's `version`). Event `organization-settings.updated` (`organizationId`, `changed`: the keys, and their new values, which hold no personal data).
 
 - `POST /v1/organizations/{organizationId}/persons/{personId}/invitation` `{ role, expiresInDays? }` (`member:manage`): invites them. `409 INVITATION_PENDING` when one is pending; `409 PERSON_HAS_ACCESS` when the person is already linked to a user with a membership (nothing to invite them to). When the person is linked to a user with a verified address but no membership already, it's **applied at once** (and returned `accepted`).
 - `GET …/persons/{personId}/invitation` (`member:read`): the current or last one; `GET /v1/organizations/{organizationId}/invitations?status=` (`member:read`) for Atlas.
@@ -52,7 +57,7 @@ Two other answers were considered and rejected:
 - `PersonRequest` gains an optional `invitation: { role, expiresInDays? }`, so a person and their invitation are created in one call and one transaction (what Initium uses).
 - `PersonResponse` gains `invitation` (`role`, `status`, `expiresAt`, or null).
 
-**Applying it:** `PersonsService` already has one place a person gets a `userId` (`userFor`, used on create, on an address change and in `onUserChanged`). After a link, it calls `PersonInvitationsService.applyFor(person)` in the same transaction: the checks in the table above, then `MembershipsService.createFromInvitation` (a method that skips the caller's permission check because the invitation carries it, and records `createdBy` as the inviter, with the event's `actor` the system). When the user's `emailVerified` turns true later (a `user.updated` event), the same check runs for persons already linked to them.
+**Applying it:** `PersonsService` already has one place a person gets a `userId` (`userFor`, used on create, on an address change and in `onUserChanged`). After a link, it calls `PersonInvitationsService.applyFor(person)` in the same transaction: the checks in the table above (the verified address only while the organization's `requireVerifiedEmail` is on), then `MembershipsService.createFromInvitation` (a method that skips the caller's permission check because the invitation carries it, and records `createdBy` as the inviter, with the event's `actor` the system). When the user's `emailVerified` turns true later (a `user.updated` event), the same check runs for persons already linked to them; so does turning `requireVerifiedEmail` off, for the organization's linked persons with a pending invitation (in the same transaction as the change, so the owner's decision and the access it grants are one change).
 
 **Expiry:** a small poller (`FOR UPDATE SKIP LOCKED`, as Seshat's and Hephaestus's) marks pending invitations past `expiresAt` as `expired`, with the event; applying one also checks `expiresAt`, so a late poller never lets an expired invitation through.
 
@@ -80,13 +85,15 @@ Initium shows the invitation's status from Polis rather than keeping its own cop
 ## Security notes
 
 - An invitation can never grant more than its inviter could grant at the moment it's applied, and never `owner`.
-- Only a **verified** address matches. A typo in an invitation grants nothing until someone verifies that exact address; expiry bounds how long a mistake stays live, and revoking ends it.
+- Only a **verified** address matches, unless an owner turned `requireVerifiedEmail` off. A typo in an invitation grants nothing until someone verifies that exact address; expiry bounds how long a mistake stays live, and revoking ends it.
+- **With the setting off**, anyone who creates a Pistis user with an invited address before the invitee does gets the role. It's for organizations that accept that (a pilot, a small team inviting people it's about to tell in person), with short expiries; Atlas shows the setting next to pending invitations and says so. Owners only, never `admin`, and never off by default.
 - The person ↔ user link is still Polis's existing one (exactly one user with the address, not linked to another person of the organization); an ambiguous address links no one and applies nothing.
 - Everything happens in Polis's transaction with the link, published through its outbox: the access and the record of why it was granted can't diverge.
 
 ## Open questions
 
-1. **Verifying password users' addresses.** Pistis can't yet verify an address for password sign-ups, so they'd always wait for an admin. Add an email-verification flow to Pistis (a signed link, sent through Kerykes), or accept that invitations work only for people signing in with a provider that verifies addresses (Entra ID, Google, …) until then?
+1. **Verifying password users' addresses.** Pistis can't yet verify an address for password sign-ups, so with `requireVerifiedEmail` on they wait for an admin (or an owner turns the setting off). Add an email-verification flow to Pistis (a signed link, sent through Kerykes)? With it, the setting would rarely need to be off.
+5. **A platform default.** Should platform operators be able to force the setting on for every organization (for a hosted offering), above the owners' choice?
 2. **Explicit acceptance.** Apply on sign-up (proposed), or show the person their pending invitations after sign-in (Iris) and apply when they accept? The second is friendlier for people in several organizations, and needs a "my invitations" read keyed on the verified address.
 3. **Project roles.** Invite into projects too (`projectRoles` on the invitation, applied as project memberships), so onboarding's colleagues land in the first project?
 4. **Domains.** Let an organization claim a verified email domain and admit anyone from it as `member` (a standing invitation)? Useful for companies, and needs domain verification.
