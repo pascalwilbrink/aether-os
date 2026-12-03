@@ -1,0 +1,620 @@
+openapi: 3.1.0
+info:
+  title: Initium API
+  version: 0.1.0
+  description: |
+    Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
+    user) creates an organization from scratch and sets it up, step by step:
+
+    | Step | What it does | Where |
+    |---|---|---|
+    | `organization` | Creates the organization; the person becomes its `owner` | Polis |
+    | `structure` | Its departments and teams | Polis |
+    | `project` | Its first project, optionally in one of those departments | Polis |
+    | `modelKey` | The organization's key for a model provider | Pylon (OpenBao) |
+    | `invitations` | Colleagues: a person in Polis for each, and access (a membership) for those who have signed up already | Polis |
+
+    The organization comes first and can't be skipped; the other steps can
+    be done in any order, or skipped. `complete` skips what's still open.
+
+    **Initium acts with the person's own token**, never its own: it passes
+    the request's token on to Polis and Pylon, which check their own
+    permissions. So the `organization` step takes a token without an
+    organization (or any user token), and every later step a token **for the
+    onboarding's organization** (`resource=urn:aether-os:org:<id>` at Pistis,
+    once the organization exists): with another token it's
+    `403 ORGANIZATION_TOKEN_REQUIRED`, naming the organization.
+
+    **Retrying is safe.** Each step records what it created as it goes; a
+    step that failed half way (`in_progress`) is finished by sending the same
+    request again, and something Polis already has from an earlier attempt
+    (the same slug, created by the same person) is taken over rather than
+    created twice. A step in progress takes only its own plan again
+    (`STEP_PLAN_CHANGED`).
+
+    **Secrets are passed on, never kept:** the model key goes to Pylon
+    (OpenBao) and isn't stored here or put in events.
+
+    An onboarding belongs to the person who started it; anyone else's is a
+    404. One is in progress per person at a time; starting another returns
+    it.
+
+    Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
+    cursor pagination, UUIDs, idempotent actions.
+
+security:
+  - pistis: []
+
+tags:
+  - name: onboardings
+  - name: steps
+
+paths:
+  /v1/onboardings:
+    post:
+      tags: [onboardings]
+      operationId: startOnboarding
+      x-permission: 'any user (people only)'
+      description: |
+        Starts an onboarding for the caller, or returns the one they have in
+        progress (`200`). No body.
+      responses:
+        '201':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingResponse' }
+        '200':
+          description: The one in progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      tags: [onboardings]
+      operationId: listOnboardings
+      x-permission: 'any user: their own'
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/OnboardingStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/onboardings/{onboardingId}:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    get:
+      tags: [onboardings]
+      operationId: getOnboarding
+      x-permission: 'the person who started it'
+      responses:
+        '200':
+          description: The onboarding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/onboardings/{onboardingId}/organization:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [steps]
+      operationId: createOnboardingOrganization
+      x-permission: 'the person who started it, with any user token'
+      description: |
+        Creates the organization in Polis with the caller's token, which makes
+        them its `owner`. A slug Polis already has is taken over only if it's
+        an organization the caller owns (an earlier attempt); otherwise it's
+        Polis's `409 ORGANIZATION_SLUG_TAKEN`. Done once: sending it again
+        returns the onboarding unchanged.
+
+        Afterwards, get a token for the organization from Pistis for the next
+        steps.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrganizationStepRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/onboardings/{onboardingId}/structure:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [steps]
+      operationId: createOnboardingStructure
+      x-permission: 'the person who started it, with a token for its organization (Polis checks `org:manage`)'
+      description: |
+        Creates the departments, then the teams (in the departments named by
+        their `key`s), in Polis. Slugs default to the names, made into slugs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StructureStepRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/onboardings/{onboardingId}/project:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [steps]
+      operationId: createOnboardingProject
+      x-permission: 'the person who started it, with a token for its organization (Polis checks `project:create`)'
+      description: |
+        Creates the first project in Polis; `departmentKey` puts it in a
+        department of the `structure` step, which must be done.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProjectStepRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/onboardings/{onboardingId}/model-key:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [steps]
+      operationId: setOnboardingModelKey
+      x-permission: 'the person who started it, with a token for its organization (Pylon checks `org:secret:write`)'
+      description: |
+        Stores the organization's key for a model provider in Pylon (which
+        keeps it in OpenBao). The key is passed on and never stored or
+        returned here; Pylon's refusals (`MODEL_KEY_INVALID`, …) come back
+        as they are. Sending it again replaces the key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModelKeyStepRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/onboardings/{onboardingId}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [steps]
+      operationId: inviteOnboardingColleagues
+      x-permission: 'the person who started it, with a token for its organization (Polis checks `member:manage`)'
+      description: |
+        Records each colleague as a person of the organization in Polis (in
+        the departments of the `structure` step named by `departmentKeys`),
+        which links them to their Pistis user by email address. Someone who
+        has signed up already gets access at once, a membership with the
+        `role` (`member`); someone who hasn't is `awaiting_sign_up`: an
+        owner or admin gives them access in Atlas once they have signed up.
+        Nobody is emailed yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationsStepRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/onboardings/{onboardingId}/steps/{step}/skip:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+      - name: step
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/SkippableStep' }
+    post:
+      tags: [steps]
+      operationId: skipOnboardingStep
+      x-permission: 'the person who started it'
+      description: |
+        Skips a step that hasn't started (`STEP_DONE` for one that's done,
+        `STEP_IN_PROGRESS` for one half done: finish it instead). Skipping a
+        skipped step returns the onboarding unchanged.
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+
+  /v1/onboardings/{onboardingId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [onboardings]
+      operationId: completeOnboarding
+      x-permission: 'the person who started it'
+      description: |
+        Finishes it: the organization must exist (`ORGANIZATION_REQUIRED`),
+        no step may be half done (`STEP_IN_PROGRESS`), and the steps not yet
+        started are skipped. Completing a completed onboarding returns it
+        unchanged.
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+
+  /v1/onboardings/{onboardingId}/abandon:
+    parameters:
+      - $ref: '#/components/parameters/OnboardingId'
+    post:
+      tags: [onboardings]
+      operationId: abandonOnboarding
+      x-permission: 'the person who started it'
+      description: |
+        Gives it up. What it created stays (an organization made is the
+        person's, to suspend or keep in Polis); a new onboarding can start.
+        Abandoning an abandoned onboarding returns it unchanged; a completed
+        one can't be (`INVALID_TRANSITION`).
+      responses:
+        '200': { $ref: '#/components/responses/Onboarding' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+
+components:
+  parameters:
+    OnboardingId:
+      name: onboardingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
+    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+
+  securitySchemes:
+    pistis:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Pistis access token (`../docs/identity.md`).
+
+  responses:
+    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
+    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
+    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
+    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
+    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Onboarding:
+      description: The onboarding after the step
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/OnboardingResponse' }
+    DomainError:
+      description: |
+        A business rule forbids this (409, with a `DomainErrorCode`), or Polis
+        or Pylon refused it: their problem's status and `code` are passed on
+        (e.g. `ORGANIZATION_SLUG_TAKEN`, `PERSON_EMAIL_TAKEN`,
+        `MODEL_KEY_INVALID`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ---------- errors ----------
+    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    DomainErrorCode:
+      type: string
+      description: |
+        `ONBOARDING_CLOSED` (completed or abandoned); `INVALID_TRANSITION`;
+        `ORGANIZATION_REQUIRED` (its step comes first); `STEP_DONE`;
+        `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
+        finished with the plan it started with). A `403` with
+        `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
+        onboarding's organization.
+      enum:
+        - ONBOARDING_CLOSED
+        - INVALID_TRANSITION
+        - ORGANIZATION_REQUIRED
+        - STEP_DONE
+        - STEP_IN_PROGRESS
+        - STEP_PLAN_CHANGED
+        - ORGANIZATION_TOKEN_REQUIRED
+    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+
+    # ---------- shared ----------
+    Timestamp: { type: string, format: date-time }
+    Slug:
+      type: string
+      minLength: 3
+      maxLength: 63
+      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+      description: Lowercase letters, digits and single hyphens (Polis's slugs).
+    Key:
+      type: string
+      minLength: 1
+      maxLength: 50
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists.
+    StepStatus:
+      type: string
+      description: '`in_progress`: started and not finished (send the same request again).'
+      enum: [pending, in_progress, done, skipped]
+    OnboardingStatus:
+      type: string
+      enum: [in_progress, completed, abandoned]
+    Step:
+      type: string
+      enum: [organization, structure, project, modelKey, invitations]
+    SkippableStep:
+      type: string
+      enum: [structure, project, modelKey, invitations]
+    ModelProvider:
+      type: string
+      description: Pylon's providers.
+      enum: [anthropic, openai, google, mistral, ollama]
+    InvitationRole:
+      type: string
+      description: The organization role they get (an owner is made in Atlas).
+      enum: [admin, member, viewer]
+
+    # ---------- requests ----------
+    OrganizationStepRequest:
+      type: object
+      additionalProperties: false
+      required: [name, slug]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        slug: { $ref: '#/components/schemas/Slug' }
+    StructureStepRequest:
+      type: object
+      additionalProperties: false
+      required: [departments, teams]
+      properties:
+        departments:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/DepartmentPlan' }
+        teams:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/TeamPlan' }
+    DepartmentPlan:
+      type: object
+      additionalProperties: false
+      required: [key, name]
+      properties:
+        key: { $ref: '#/components/schemas/Key' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        slug: { $ref: '#/components/schemas/Slug' }
+        description: { type: string, maxLength: 2000, default: '' }
+    TeamPlan:
+      type: object
+      additionalProperties: false
+      required: [key, name]
+      properties:
+        key: { $ref: '#/components/schemas/Key' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        slug: { $ref: '#/components/schemas/Slug' }
+        description: { type: string, maxLength: 2000, default: '' }
+        departmentKeys:
+          type: array
+          maxItems: 20
+          default: []
+          items: { $ref: '#/components/schemas/Key' }
+    ProjectStepRequest:
+      type: object
+      additionalProperties: false
+      required: [name, slug]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        slug: { $ref: '#/components/schemas/Slug' }
+        description: { type: string, maxLength: 2000, default: '' }
+        departmentKey:
+          oneOf:
+            - $ref: '#/components/schemas/Key'
+            - type: 'null'
+          default: null
+    ModelKeyStepRequest:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider: { $ref: '#/components/schemas/ModelProvider' }
+        apiKey:
+          type: string
+          minLength: 8
+          maxLength: 1000
+          description: Passed on to Pylon; never stored or returned. Required except for `ollama`.
+        baseUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+          pattern: '^https?://'
+          description: For `ollama` only (and required there).
+    InvitationsStepRequest:
+      type: object
+      additionalProperties: false
+      required: [invitations]
+      properties:
+        invitations:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/InvitationPlan' }
+    InvitationPlan:
+      type: object
+      additionalProperties: false
+      required: [name, email, role]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: string, format: email, maxLength: 320 }
+        role: { $ref: '#/components/schemas/InvitationRole' }
+        departmentKeys:
+          type: array
+          maxItems: 20
+          default: []
+          items: { $ref: '#/components/schemas/Key' }
+
+    # ---------- responses ----------
+    OnboardingResponse:
+      type: object
+      required: [id, userId, status, organizationId, nextStep, steps, createdAt, updatedAt, completedAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, description: The person's Pistis `sub`. }
+        status: { $ref: '#/components/schemas/OnboardingStatus' }
+        organizationId:
+          type: [string, 'null']
+          format: uuid
+          description: Once the `organization` step is done.
+        nextStep:
+          oneOf:
+            - $ref: '#/components/schemas/Step'
+            - type: 'null'
+          description: The first step still `in_progress` or `pending`; null when none is left.
+        steps: { $ref: '#/components/schemas/OnboardingSteps' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        completedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        version: { type: integer, minimum: 1 }
+    OnboardingSteps:
+      type: object
+      required: [organization, structure, project, modelKey, invitations]
+      properties:
+        organization:
+          type: object
+          required: [status, organizationId, name, slug]
+          properties:
+            status: { $ref: '#/components/schemas/StepStatus' }
+            organizationId: { type: [string, 'null'], format: uuid }
+            name: { type: [string, 'null'] }
+            slug: { type: [string, 'null'] }
+        structure:
+          type: object
+          required: [status, departments, teams]
+          properties:
+            status: { $ref: '#/components/schemas/StepStatus' }
+            departments:
+              type: array
+              items:
+                type: object
+                required: [key, name, slug, departmentId]
+                properties:
+                  key: { type: string }
+                  name: { type: string }
+                  slug: { type: string }
+                  departmentId: { type: [string, 'null'], format: uuid, description: Null until created. }
+            teams:
+              type: array
+              items:
+                type: object
+                required: [key, name, slug, departmentKeys, teamId]
+                properties:
+                  key: { type: string }
+                  name: { type: string }
+                  slug: { type: string }
+                  departmentKeys: { type: array, items: { type: string } }
+                  teamId: { type: [string, 'null'], format: uuid }
+        project:
+          type: object
+          required: [status, projectId, name, slug, departmentKey]
+          properties:
+            status: { $ref: '#/components/schemas/StepStatus' }
+            projectId: { type: [string, 'null'], format: uuid }
+            name: { type: [string, 'null'] }
+            slug: { type: [string, 'null'] }
+            departmentKey: { type: [string, 'null'] }
+        modelKey:
+          type: object
+          required: [status, provider]
+          properties:
+            status: { $ref: '#/components/schemas/StepStatus' }
+            provider:
+              oneOf:
+                - $ref: '#/components/schemas/ModelProvider'
+                - type: 'null'
+        invitations:
+          type: object
+          required: [status, invitations]
+          properties:
+            status: { $ref: '#/components/schemas/StepStatus' }
+            invitations:
+              type: array
+              items: { $ref: '#/components/schemas/Invitation' }
+    Invitation:
+      type: object
+      required: [name, email, role, departmentKeys, personId, membershipId, outcome]
+      properties:
+        name: { type: string }
+        email: { type: string, description: In lowercase. }
+        role: { $ref: '#/components/schemas/InvitationRole' }
+        departmentKeys: { type: array, items: { type: string } }
+        personId: { type: [string, 'null'], format: uuid, description: The person in Polis, once recorded. }
+        membershipId:
+          type: [string, 'null']
+          format: uuid
+          description: Their membership, when Initium created it (null when they had one already).
+        outcome:
+          type: string
+          description: |
+            `pending`: not recorded yet. `member`: they have access.
+            `awaiting_sign_up`: recorded as a person; access is given in Atlas
+            once they have signed up.
+          enum: [pending, member, awaiting_sign_up]
+    OnboardingPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OnboardingResponse' }
+        nextCursor: { $ref: '#/components/schemas/NextCursor' }

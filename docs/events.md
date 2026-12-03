@@ -193,6 +193,16 @@ Knowledge governance (`../episteme/CLAUDE.md`, `../contracts/episteme.asyncapi.y
 | `knowledge-version.published` | `resource`, `version`, `previousVersionId` | Seshat (indexes it where the resource belongs, reading it from Episteme's API, and answers with `knowledge-indexing.*`), later Kerykes |
 | `knowledge-version.withdrawn` | `resourceId`, `version`, `reason` (`superseded`, `resource_archived`) | Seshat (reads the resource again: its item holds only the published version) |
 
+### Initium (`initium.events`)
+
+Onboarding (`../initium/CLAUDE.md`, `../contracts/initium.asyncapi.yaml`). Every event has the **onboarding** as aggregate and its `version`; `organizationId` is null until its organization exists. IDs and states only: no names, email addresses or keys.
+
+| Event | Payload | Consumers |
+|---|---|---|
+| `onboarding.started` | `onboardingId`, `userId` | none yet |
+| `onboarding.step-finished` | `onboardingId`, `userId`, `step` (`organization`, `structure`, `project`, `modelKey`, `invitations`), `outcome` (`done`, `skipped`), `createdIds` (what it created in Polis) | later Kerykes, Iris |
+| `onboarding.completed` / `.abandoned` | `onboardingId`, `userId`, `steps` (each step's status) | none yet |
+
 ### Learning, council sessions and meetings (Proposal)
 
 Councils (`councils.md`) add Hephaestus's `council-session.started` / `.ended`; `deliberation-round.concluded` and `council-plan.proposed` are built (above).
