@@ -193,6 +193,10 @@ Knowledge governance (`../episteme/CLAUDE.md`, `../contracts/episteme.asyncapi.y
 | `knowledge-version.published` | `resource`, `version`, `previousVersionId` | Seshat (indexes it where the resource belongs, reading it from Episteme's API, and answers with `knowledge-indexing.*`), later Kerykes |
 | `knowledge-version.withdrawn` | `resourceId`, `version`, `reason` (`superseded`, `resource_archived`) | Seshat (reads the resource again: its item holds only the published version) |
 
+### Invitations (Proposal)
+
+From `invitations.md`; not published yet. On `polis.events`, with the invitation as aggregate: `person-invitation.created` (`invitationId`, `personId`, `role`, `expiresAt`), `.accepted` (adds `userId`, `membershipId`, null when they were a member already), `.revoked` (`reason`: `revoked`, `inviter_lost_access`) and `.expired`. Pistis's user events gain `emailVerified`. Consumers: Kerykes (emails to the invited address and the inviter), Iris, Atlas.
+
 ### Initium (`initium.events`)
 
 Onboarding (`../initium/CLAUDE.md`, `../contracts/initium.asyncapi.yaml`). Every event has the **onboarding** as aggregate and its `version`; `organizationId` is null until its organization exists. IDs and states only: no names, email addresses or keys.
