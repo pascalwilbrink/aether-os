@@ -10,7 +10,7 @@ Package: **`@aether-os/faber`** (a CLI, `faber`, and the Pulumi components the g
 
 Status: **design only.** This file is the starting point. Nothing exists yet: not the package, not `deploy/`, and no Dockerfiles in the repository.
 
-- Statements without a marker are **decided** with the platform's owner: Faber generates deployments for the existing services; targets are pluggable; plain Pulumi resources; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; one shared deployment; one shared OPA; no release workflow.
+- Statements without a marker are **decided** with the platform's owner: Faber generates deployments for the existing services; targets are pluggable; plain Pulumi resources; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; one shared deployment; one shared OPA; no release workflow; nothing deployed for Hephaestus's sandboxes; Pistis's clients written centrally; OpenBao bootstrapped by a person following Faber's instructions.
 - **(Proposal)** marks a recommendation to confirm, or build in its smallest form.
 - **Open questions** are near the end. Don't settle them silently in code.
 
@@ -39,6 +39,9 @@ The platform has no way to ship it: no images, no Kubernetes manifests or Helm c
 | **One shared deployment** | Every organization uses **the same deployment**: the services are multi-tenant (Polis's organizations, tokens scoped to one organization), so there are no per-customer stacks. A stack is an environment (`dev`, `staging`, `prod`), never a tenant. |
 | **One shared OPA** | The platform runs **one OPA** (replicated behind one service) that every service asking for policy decisions calls (`OPA_URL`; Hephaestus today), not a sidecar per service. It loads the local policies of `../infra/opa/policies` until Themis serves bundles, then pulls Themis's bundles. Fails closed as today: if it's unreachable, agents stop. |
 | **No release workflow** | Faber adds **no** workflow to `.github/workflows/`: building and pushing images and running `pulumi up` stay outside the repository's CI (by hand, or the operator's own pipeline). CI only runs `faber check`. |
+| **Hephaestus's sandboxes** | Faber **deploys nothing** for them. In production they're expected to be **Docker's sandboxes** (microVM-backed, run by Docker, outside the cluster); Hephaestus's descriptor sets its sandbox driver and the OpenBao path of the provider's credentials, and that's all. The Kubernetes target never gives Hephaestus the Docker socket. |
+| **Pistis's clients, centrally** | The platform program writes Pistis's `PISTIS_CLIENTS` from every descriptor's `pistisClient` (Iris's and Atlas's with redirect URIs from their routes), each client's secret from OpenBao (`platform/pistis-clients/<client>`). Service programs register nothing in Pistis; adding a service's client means regenerating and deploying the platform. |
+| **Bootstrapping OpenBao** | A **person** does it, following the instructions Faber writes (Bootstrapping OpenBao, below). Faber never initializes, unseals or fills OpenBao itself. |
 | **Images** | One image per service, built from the workspace (Krepis injected, the service's `dist/`, production dependencies only). Faber writes the Dockerfile too (`faber image`), from one template, so images stay alike. Building and pushing is done outside this repository's CI (No release workflow). |
 
 ## The descriptor
@@ -135,11 +138,11 @@ It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never
 
 - **Services:** each keeps its `faber.yaml`; nothing in a service's code depends on Faber.
 - **Krepis:** its conventions (health endpoints, telemetry variables, the outbox's exchanges, the log format) are what the components rely on. A Krepis change to one of them is a Faber change too.
-- **Pistis:** production clients come from `PISTIS_CLIENTS` (each service's client and secret); Faber's platform program writes it from the descriptors' `pistisClient`s, with secrets from OpenBao.
-- **OpenBao:** the platform program deploys it (or uses an external one) and sets up each service's access (a policy per service, Kubernetes auth). Services reading OpenBao themselves is `../docs/engineering.md`'s target and not built; until then the secret objects bridge it.
+- **Pistis:** production clients come from `PISTIS_CLIENTS`, written centrally by the platform program from the descriptors' `pistisClient`s, with secrets from OpenBao.
+- **OpenBao:** the platform program deploys it and, once a person has bootstrapped it (below), sets up each service's access (a policy per service, Kubernetes auth). Services reading OpenBao themselves is `../docs/engineering.md`'s target and not built; until then the secret objects bridge it.
 - **OPA:** one shared OPA from the platform program; services that need decisions get its URL (`OPA_URL`), and Hephaestus's `POLICY_DRIVER=opa` points at it. This replaces the sidecar `../CLAUDE.md` once described.
 - **Observability:** every workload gets `OTEL_EXPORTER_OTLP_ENDPOINT` (the platform's Collector) and `LOG_FORMAT=json`.
-- **Hephaestus** is the exception: its sandboxes need a container runtime it can drive (Docker locally, a microVM provider in production). Its descriptor names the sandbox provider; the Kubernetes target won't give it the Docker socket.
+- **Hephaestus** is the exception: its sandboxes run outside the deployment (Docker locally, Docker's sandboxes in production, probably). Faber deploys nothing for them; Hephaestus's descriptor carries the driver and the credentials' OpenBao path.
 - **Iris and Atlas** are `next-app`s: no database or bus, a public route, their Pistis clients' redirect URIs from their route.
 
 ## Rules
@@ -150,13 +153,20 @@ It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never
 - Components are unit-tested with Pulumi's mocks (`pulumi.runtime.setMocks`): what each target makes for a descriptor. The CLI is tested on fixtures (a small fake workspace) with snapshots of what it writes.
 - The CLI is TypeScript (ESM, like the services), in the workspace, with `bin: faber`.
 
+## Bootstrapping OpenBao
+
+Faber writes **`deploy/platform/BOOTSTRAP.md`** with `faber generate --all`, from the descriptors: the steps a person follows once per environment, between the platform's first `pulumi up` (OpenBao running, sealed) and the services' first deployment. Faber runs none of them. (Proposal: the steps.)
+
+1. **Initialize** OpenBao (`bao operator init`) and keep the unseal keys and the root token offline, split between people. Never in Pulumi config, the repository or a chat.
+2. **Unseal** it (`bao operator unseal`, the threshold of keys). Auto-unseal with a cloud KMS is a later choice per target.
+3. **Apply the platform's configuration**: run the platform stack again with `openbaoBootstrapped: true`, which enables the KV engine and Kubernetes auth and writes a policy and role per service (read on its own paths only).
+4. **Load the first secrets**: every OpenBao path the descriptors name (`secrets`, Pistis's clients, Hephaestus's sandbox credentials, the GitHub App's key, platform model keys), listed in the file with what each holds and who usually provides it. `faber check` keeps the list current; values never pass through Faber.
+5. **Revoke the root token** (`bao token revoke`) and keep an admin path for people, through their own sign-in.
+6. **Deploy the services** in the order `faber list --order` prints.
+
 ## Open questions
 
-Settled with the platform's owner (now in Decisions): plain Pulumi resources, not Helm; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; no release workflow; one shared deployment for every organization; one shared OPA.
-
-1. **Hephaestus's sandboxes in a cluster.** Which microVM provider in production (E2B, Daytona, Docker Cloud Sandboxes), and does Faber deploy anything for it or only pass its credentials?
-2. **Pistis's production clients.** `PISTIS_CLIENTS` written by the platform program from the descriptors, or each service's client registered by its own program?
-3. **Bootstrapping OpenBao.** Who unseals it and loads the first secrets (provider keys, the GitHub App's key) before the services start?
+All the earlier questions are settled (Decisions). None open now; add new ones here.
 
 ## Roadmap (Proposal)
 
