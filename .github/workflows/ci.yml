@@ -72,3 +72,67 @@ jobs:
 
       - name: E2E tests
         run: pnpm -r ${{ steps.affected.outputs.filter }} --if-present test:e2e
+
+  # Container images (Dockerfile in each service, Iris, Atlas, Echo, and the
+  # all-in-one at the root): built, never pushed, so a broken Dockerfile shows
+  # up on the pull request. Runs beside the checks above, not after them.
+  images-plan:
+    name: Select images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # pnpm reads the workspace's package graph; nothing is installed.
+      - uses: pnpm/action-setup@v4
+
+      # The images of the packages the checks above select, plus Echo's when
+      # echo/ changed; the all-in-one only for image-wide changes and on
+      # pushes to main (it builds everything). See
+      # .github/scripts/affected-images.sh.
+      - name: Select images
+        id: plan
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          ALL_IN_ONE: ${{ github.event_name == 'push' && '--all-in-one' || '' }}
+        run: |
+          base="$BASE"
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            base="$(git merge-base "$BASE" HEAD)"
+          fi
+          matrix="$(.github/scripts/affected-images.sh "$base" $ALL_IN_ONE)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "any=$(jq -r '.include | length > 0' <<<"$matrix")" >> "$GITHUB_OUTPUT"
+          echo "Selected images:"
+          jq -r '.include[] | "  \(.image) (\(.dockerfile))"' <<<"$matrix"
+
+  images:
+    name: Image (${{ matrix.image }})
+    needs: images-plan
+    if: needs.images-plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.images-plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Layers cached in GitHub's cache, one scope per image, so an unchanged
+      # lockfile skips `pnpm fetch`.
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: false
+          tags: aether-os/${{ matrix.image }}:ci
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
