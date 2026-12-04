@@ -34,6 +34,12 @@
       ],
       "@loculus/files/*": [
         "./libs/files/src/*"
+      ],
+      "@loculus/tenancy": [
+        "./libs/tenancy/src/index.ts"
+      ],
+      "@loculus/tenancy/*": [
+        "./libs/tenancy/src/*"
       ]
     },
     "rewriteRelativeImportExtensions": true

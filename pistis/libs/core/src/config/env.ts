@@ -160,6 +160,17 @@ const DEV_CLIENTS = [
     // model:invoke: embeddings through Pylon, charged to the project.
     platform_permissions: ['platform:read', 'model:invoke'],
   },
+  // Loculus's own token (client credentials): organizations and projects
+  // from Polis, before an upload.
+  {
+    client_id: 'loculus',
+    client_secret: 'loculus-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['platform:read'],
+  },
   // Pylon's own token (client credentials): organizations and projects
   // from Polis.
   {

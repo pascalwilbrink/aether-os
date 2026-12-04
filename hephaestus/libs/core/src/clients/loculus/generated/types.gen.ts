@@ -11,14 +11,18 @@ export type Problem = CommonOpenapiProblem;
  * `FILE_UPLOAD_INCOMPLETE`: completing a file whose object isn't
  * there, or isn't what was declared; `FILE_NOT_AVAILABLE`: downloading
  * a file still pending; `FILE_NOT_PENDING`: a new upload for a file
- * that's available.
+ * that's available; `ORGANIZATION_SUSPENDED` and `PROJECT_ARCHIVED`:
+ * uploading (declaring, a new upload, completing) in a suspended
+ * organization or an archived project (Polis's).
  *
  */
 export type DomainErrorCode =
   | 'FILE_TOO_LARGE'
   | 'FILE_UPLOAD_INCOMPLETE'
   | 'FILE_NOT_AVAILABLE'
-  | 'FILE_NOT_PENDING';
+  | 'FILE_NOT_PENDING'
+  | 'ORGANIZATION_SUSPENDED'
+  | 'PROJECT_ARCHIVED';
 
 /**
  * Problem details for a business-rule violation.
@@ -458,6 +462,12 @@ export type GetFileUploadErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry.
+   *
+   */
+  503: CommonOpenapiProblem;
 };
 
 export type GetFileUploadError = GetFileUploadErrors[keyof GetFileUploadErrors];

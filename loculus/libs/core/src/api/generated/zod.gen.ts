@@ -7,7 +7,9 @@ import * as z from 'zod';
  * `FILE_UPLOAD_INCOMPLETE`: completing a file whose object isn't
  * there, or isn't what was declared; `FILE_NOT_AVAILABLE`: downloading
  * a file still pending; `FILE_NOT_PENDING`: a new upload for a file
- * that's available.
+ * that's available; `ORGANIZATION_SUSPENDED` and `PROJECT_ARCHIVED`:
+ * uploading (declaring, a new upload, completing) in a suspended
+ * organization or an archived project (Polis's).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -15,6 +17,8 @@ export const zDomainErrorCode = z.enum([
   'FILE_UPLOAD_INCOMPLETE',
   'FILE_NOT_AVAILABLE',
   'FILE_NOT_PENDING',
+  'ORGANIZATION_SUSPENDED',
+  'PROJECT_ARCHIVED',
 ]);
 
 /**

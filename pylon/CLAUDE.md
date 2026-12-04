@@ -30,7 +30,7 @@ pnpm generate:api              # libs/core/src/api/generated (Pylon's spec), cli
 
 pnpm migration:run             # on dist/: build first
 pnpm build && pnpm migration:generate src/database/migrations/<Name>   # then review it and add it to migrations/index.ts
-HEPHAESTUS_DATABASE_URL=postgres://aether:aether@localhost:5432/hephaestus pnpm import:hephaestus   # once, after migration:run
+HEPHAESTUS_DATABASE_URL=postgres://aether:aether@localhost:5432/hephaestus pnpm import:hephaestus   # once, after migration:run, and before Hephaestus's DropModelTables migration
 
 pnpm test                      # unit tests: SSE parsing, usage meters, provider routes, the provider client, costs, budget windows, key settings, configuration
 pnpm test:e2e                  # test/*.e2e-spec.ts against Postgres and RabbitMQ, with fake providers; needs Docker
@@ -114,7 +114,7 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
     - Providers: OpenAI's embeddings API, from `openai`, `mistral` and `ollama`.
     - The vectors come back in input order.
     - A provider's refusal is `502 PROVIDER_REFUSED`.
-- **Import** (`src/database/import-from-hephaestus.ts`, `pnpm import:hephaestus`): one transaction, the same IDs, safe to run again.
+- **Import** (`src/database/import-from-hephaestus.ts`, `pnpm import:hephaestus`): one transaction, the same IDs, safe to run again. It reads Hephaestus's model tables, which its migration `DropModelTables` removes: on a Hephaestus database migrated past it there's nothing to import.
   - It copies Hephaestus's agents, catalogue (replacing the models Pylon seeded, so imported calls keep their price), key records, budgets and calls (`top_level_task_id` becomes `task_tree_id`; `caller` is `hephaestus`, `purpose` is `agent`).
   - Keys stay in OpenBao at the same paths.
 

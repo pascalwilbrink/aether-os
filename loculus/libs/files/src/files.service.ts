@@ -1,11 +1,12 @@
 import {
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { LessThan, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -15,6 +16,7 @@ import {
   type Page,
   type PageRequest,
 } from '@loculus/core';
+import { TenancyService } from '@loculus/tenancy';
 
 import { FileEntity, type FileStatus } from './file.entity.js';
 import {
@@ -32,16 +34,21 @@ import { ObjectStorage, StorageUnavailableError } from './object-storage.js';
  * storage with a signed URL, completed once the storage holds exactly what
  * was declared, downloaded with a signed URL. The route checks the
  * permission in the project; everything here is looked up within it, so
- * another project's file is a 404.
+ * another project's file is a 404. Uploads (declaring, a new upload,
+ * completing) are refused in a suspended organization or an archived
+ * project (Polis's); reading, downloading and deleting aren't.
  */
 @Injectable()
 export class FilesService {
+  private readonly logger = new Logger(FilesService.name);
+
   constructor(
     @InjectRepository(FileEntity)
     private readonly files: Repository<FileEntity>,
     private readonly mapper: FileMapper,
     private readonly storage: ObjectStorage,
     private readonly access: AccessControl,
+    private readonly tenancy: TenancyService,
     @Inject(FILES_OPTIONS) private readonly options: FilesOptions,
   ) {}
 
@@ -53,6 +60,7 @@ export class FilesService {
     if (request.sizeBytes > this.options.maxBytes) {
       throw new FileTooLargeError(request.sizeBytes, this.options.maxBytes);
     }
+    await this.tenancy.assertProjectAcceptsUploads(organizationId, projectId);
     const entity = this.mapper.toEntity(
       organizationId,
       projectId,
@@ -105,6 +113,7 @@ export class FilesService {
     if (entity.status !== 'pending') {
       throw new FileNotPendingError(fileId);
     }
+    await this.tenancy.assertProjectAcceptsUploads(organizationId, projectId);
     return this.signUpload(entity);
   }
 
@@ -121,6 +130,7 @@ export class FilesService {
     if (entity.status === 'available') {
       return this.mapper.toResponse(entity);
     }
+    await this.tenancy.assertProjectAcceptsUploads(organizationId, projectId);
     const stored = await this.unlessUnavailable(() =>
       this.storage.inspect(entity.objectKey),
     );
@@ -182,6 +192,46 @@ export class FilesService {
     }
     await this.unlessUnavailable(() => this.storage.delete(entity.objectKey));
     await this.files.delete({ id: entity.id });
+  }
+
+  /**
+   * Deletes up to `limit` files still pending that were declared before
+   * `before`, with whatever was uploaded for them; returns how many. The
+   * row goes first, only while still pending, so a file completed at the
+   * same moment keeps its bytes; an object that then can't be deleted is
+   * left behind, and logged (the store not answering stops the sweep).
+   */
+  async deletePendingBefore(before: Date, limit = 100): Promise<number> {
+    const stale = await this.files.find({
+      where: { status: 'pending', createdAt: LessThan(before) },
+      order: { createdAt: 'ASC', id: 'ASC' },
+      take: limit,
+    });
+    let deleted = 0;
+    for (const entity of stale) {
+      const result = await this.files.delete({
+        id: entity.id,
+        status: 'pending',
+      });
+      if (!result.affected) {
+        continue;
+      }
+      deleted++;
+      try {
+        await this.storage.delete(entity.objectKey);
+      } catch (error) {
+        this.logger.warn(
+          `File ${entity.id} was never completed and is deleted, but its object ${entity.objectKey} wasn't: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        // The store isn't answering: stop here, so the other files keep
+        // their rows (and are swept once it answers) rather than leaving
+        // every object behind.
+        if (error instanceof StorageUnavailableError) {
+          throw error;
+        }
+      }
+    }
+    return deleted;
   }
 
   private async find(

@@ -23,6 +23,10 @@ const bigintAsNumber = {
   'createdAt',
   'id',
 ])
+// Pending files by age, for the sweep (PendingFileSweeper).
+@Index('ix_files_pending_created', ['createdAt'], {
+  where: `status = 'pending'`,
+})
 @Index('ix_files_project_status_created', [
   'organizationId',
   'projectId',

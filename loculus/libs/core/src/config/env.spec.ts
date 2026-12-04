@@ -3,6 +3,8 @@ import { zEnv } from './env.js';
 const base = {
   DATABASE_URL: 'postgres://aether:aether@localhost:5432/loculus',
   PISTIS_ISSUER: 'http://localhost:3003/oidc',
+  PISTIS_CLIENT_SECRET: 'loculus-dev-secret',
+  POLIS_URL: 'http://localhost:3001',
 };
 
 describe('Loculus env', () => {
@@ -16,6 +18,9 @@ describe('Loculus env', () => {
       FILE_MAX_BYTES: 100 * 1024 * 1024,
       UPLOAD_URL_TTL_SECONDS: 900,
       DOWNLOAD_URL_TTL_SECONDS: 300,
+      PISTIS_CLIENT_ID: 'loculus',
+      PENDING_FILE_TTL_HOURS: 24,
+      PENDING_FILE_SWEEP_INTERVAL_MS: 15 * 60 * 1000,
     });
   });
 
@@ -34,11 +39,13 @@ describe('Loculus env', () => {
     ).toMatchObject({ S3_ACCESS_KEY_ID: 'loculus', S3_FORCE_PATH_STYLE: true });
   });
 
-  it('needs its database and Pistis', () => {
+  it('needs its database, Pistis (with its own client) and Polis', () => {
     const result = zEnv.safeParse({});
     expect(result.error?.issues.map((issue) => issue.path[0]).sort()).toEqual([
       'DATABASE_URL',
+      'PISTIS_CLIENT_SECRET',
       'PISTIS_ISSUER',
+      'POLIS_URL',
     ]);
   });
 });

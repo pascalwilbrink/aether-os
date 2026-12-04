@@ -16,6 +16,14 @@ export const zEnv = z
     /** Pistis, whose access tokens every request needs. */
     ...zAuthEnv.shape,
     /**
+     * Polis's API: whether an organization is suspended or a project
+     * archived, asked before an upload (with Loculus's own token).
+     */
+    POLIS_URL: z.url({ protocol: /^https?$/ }),
+    /** Loculus's own client in Pistis (client credentials, `platform:read`). */
+    PISTIS_CLIENT_ID: z.string().min(1).default('loculus'),
+    PISTIS_CLIENT_SECRET: z.string().min(16),
+    /**
      * The S3 API Loculus itself calls (checking and deleting objects); leave
      * out for AWS S3 (the region's endpoint).
      */
@@ -55,6 +63,22 @@ export const zEnv = z
       .min(10)
       .max(7 * 24 * 3600)
       .default(300),
+    /**
+     * How long a file may stay pending (declared, never completed) before
+     * it's deleted, with whatever was uploaded for it.
+     */
+    PENDING_FILE_TTL_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(30 * 24)
+      .default(24),
+    /** How often pending files past it are looked for; 0: never (tests call `sweep`). */
+    PENDING_FILE_SWEEP_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(15 * 60 * 1000),
   })
   .refine((env) => !env.S3_ACCESS_KEY_ID === !env.S3_SECRET_ACCESS_KEY, {
     message: 'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY go together',

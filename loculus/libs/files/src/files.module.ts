@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { HealthRegistry, type Env } from '@loculus/core';
+import { TenancyModule } from '@loculus/tenancy';
 
 import { FileEntity } from './file.entity.js';
 import { FileMapper } from './file.mapper.js';
@@ -10,14 +11,16 @@ import { FilesController } from './files.controller.js';
 import { FILES_OPTIONS, type FilesOptions } from './files.options.js';
 import { FilesService } from './files.service.js';
 import { ObjectStorage } from './object-storage.js';
+import { PendingFileSweeper } from './pending-file-sweeper.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([FileEntity])],
+  imports: [TypeOrmModule.forFeature([FileEntity]), TenancyModule],
   controllers: [FilesController],
   providers: [
     FilesService,
     FileMapper,
+    PendingFileSweeper,
     {
       provide: FILES_OPTIONS,
       inject: [ConfigService],
@@ -27,6 +30,11 @@ import { S3ObjectStorage } from './s3-object-storage.js';
           infer: true,
         }),
         downloadTtlSeconds: config.get('DOWNLOAD_URL_TTL_SECONDS', {
+          infer: true,
+        }),
+        pendingTtlMs:
+          config.get('PENDING_FILE_TTL_HOURS', { infer: true }) * 3_600_000,
+        sweepIntervalMs: config.get('PENDING_FILE_SWEEP_INTERVAL_MS', {
           infer: true,
         }),
       }),
@@ -53,7 +61,7 @@ import { S3ObjectStorage } from './s3-object-storage.js';
       },
     },
   ],
-  exports: [FilesService],
+  exports: [FilesService, PendingFileSweeper],
 })
 export class FilesModule implements OnApplicationBootstrap {
   constructor(
