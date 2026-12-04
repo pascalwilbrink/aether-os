@@ -10,7 +10,7 @@ Package: **`@aether-os/faber`** (a CLI, `faber`, and the Pulumi components the g
 
 Status: **design only.** This file is the starting point. Nothing exists yet: not the package, not `deploy/`, and no Dockerfiles in the repository.
 
-- Statements without a marker are **decided** (with the platform's owner: Faber generates deployments for the existing services; targets are pluggable).
+- Statements without a marker are **decided** with the platform's owner: Faber generates deployments for the existing services; targets are pluggable; plain Pulumi resources; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; one shared deployment; one shared OPA; no release workflow.
 - **(Proposal)** marks a recommendation to confirm, or build in its smallest form.
 - **Open questions** are near the end. Don't settle them silently in code.
 
@@ -33,7 +33,13 @@ The platform has no way to ship it: no images, no Kubernetes manifests or Helm c
 | **Secrets** | Never in the descriptor, the generated code or plain Pulumi config. **OpenBao** is the store (`../docs/engineering.md`); a deployment references paths. Until the services read OpenBao themselves (not built), the target delivers them as the platform's secret objects (Kubernetes Secrets) filled from OpenBao at deploy time, never committed. Pulumi's own encrypted config only for the platform's bootstrap secrets. |
 | **Migrations first** | Each release runs the service's migrations (`pnpm migration:run`, the compiled data source) as its own step before the new version takes traffic, never at application start (`../docs/engineering.md`, Databases). |
 | **Health** | Liveness on `/health/live`, readiness on `/health` (Krepis's `HealthModule`), for every service and Iris and Atlas. |
-| **Images** | One image per service, built from the workspace (Krepis injected, the service's `dist/`, production dependencies only). Faber writes the Dockerfile too (`faber image`), from one template, so images stay alike. Building and pushing is CI's. |
+| **Plain Pulumi resources** | The Kubernetes target creates Deployments, Services and the rest directly with Pulumi's Kubernetes provider. **No Helm charts** generated or installed for the services (the operators below may come from their own charts, installed by the platform program). |
+| **Databases and the bus in the cluster** | Postgres and RabbitMQ run **in the cluster through operators**: CloudNativePG (one Postgres cluster, a database and role per service, as locally) and the RabbitMQ Cluster Operator, both deployed by `deploy/platform`. Managed databases stay possible as another target's choice, not the default. |
+| **State** | Stacks keep their state in **Pulumi Cloud** (`pulumi login`), one organization for the platform; stack references name it. |
+| **One shared deployment** | Every organization uses **the same deployment**: the services are multi-tenant (Polis's organizations, tokens scoped to one organization), so there are no per-customer stacks. A stack is an environment (`dev`, `staging`, `prod`), never a tenant. |
+| **One shared OPA** | The platform runs **one OPA** (replicated behind one service) that every service asking for policy decisions calls (`OPA_URL`; Hephaestus today), not a sidecar per service. It loads the local policies of `../infra/opa/policies` until Themis serves bundles, then pulls Themis's bundles. Fails closed as today: if it's unreachable, agents stop. |
+| **No release workflow** | Faber adds **no** workflow to `.github/workflows/`: building and pushing images and running `pulumi up` stay outside the repository's CI (by hand, or the operator's own pipeline). CI only runs `faber check`. |
+| **Images** | One image per service, built from the workspace (Krepis injected, the service's `dist/`, production dependencies only). Faber writes the Dockerfile too (`faber image`), from one template, so images stay alike. Building and pushing is done outside this repository's CI (No release workflow). |
 
 ## The descriptor
 
@@ -83,9 +89,9 @@ deploy/
       package.json
 ```
 
-- **Service programs** read the platform's outputs through a Pulumi `StackReference` (`<org>/platform/<stack>`): the Postgres server, the bus, the Collector's endpoint, Pistis's issuer, the domain. Services' URLs for `calls` come from the target (an in-cluster DNS name on Kubernetes).
+- **Service programs** read the platform's outputs through a Pulumi `StackReference` (`<pulumi-org>/platform/<stack>`, in Pulumi Cloud): the Postgres cluster, the bus, OPA's URL, the Collector's endpoint, Pistis's issuer, the domain. Services' URLs for `calls` come from the target (an in-cluster DNS name on Kubernetes).
 - **One stack per environment** (`dev`, `staging`, `prod`) per program; the stack's config chooses the target and its settings. A **local** stack against a local cluster (kind, k3d) replaces nothing in `docker-compose.yml`, which stays the way to develop.
-- **(Proposal)** a release deploys `platform` first, then the services in dependency order (Pistis and Polis first, from `calls`), each after its migrations.
+- **(Proposal)** a deployment runs `platform` first, then the services in dependency order (Pistis and Polis first, from `calls`), each after its migrations; `faber list --order` prints that order for whoever runs it.
 
 ## Components and targets
 
@@ -106,7 +112,7 @@ deploy/
 
 | Target | Workload | Postgres | RabbitMQ | Secrets | Status |
 |---|---|---|---|---|---|
-| `kubernetes` | Deployment, Service, HPA, PodDisruptionBudget, NetworkPolicy | an operator in the cluster (CloudNativePG) or an external server | an operator (RabbitMQ Cluster Operator) or an external broker | External Secrets Operator from OpenBao | **First** |
+| `kubernetes` | Deployment, Service, HPA, PodDisruptionBudget, NetworkPolicy | CloudNativePG in the cluster | the RabbitMQ Cluster Operator in the cluster | External Secrets Operator from OpenBao | **First** |
 | `aws` | ECS on Fargate | RDS | Amazon MQ (RabbitMQ) | Secrets Manager, synced from OpenBao, or OpenBao directly | Later |
 | `azure` | Container Apps | Azure Database for PostgreSQL | a RabbitMQ in Container Apps, or a managed one | Key Vault, synced from OpenBao | Later |
 
@@ -131,6 +137,7 @@ It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never
 - **Krepis:** its conventions (health endpoints, telemetry variables, the outbox's exchanges, the log format) are what the components rely on. A Krepis change to one of them is a Faber change too.
 - **Pistis:** production clients come from `PISTIS_CLIENTS` (each service's client and secret); Faber's platform program writes it from the descriptors' `pistisClient`s, with secrets from OpenBao.
 - **OpenBao:** the platform program deploys it (or uses an external one) and sets up each service's access (a policy per service, Kubernetes auth). Services reading OpenBao themselves is `../docs/engineering.md`'s target and not built; until then the secret objects bridge it.
+- **OPA:** one shared OPA from the platform program; services that need decisions get its URL (`OPA_URL`), and Hephaestus's `POLICY_DRIVER=opa` points at it. This replaces the sidecar `../CLAUDE.md` once described.
 - **Observability:** every workload gets `OTEL_EXPORTER_OTLP_ENDPOINT` (the platform's Collector) and `LOG_FORMAT=json`.
 - **Hephaestus** is the exception: its sandboxes need a container runtime it can drive (Docker locally, a microVM provider in production). Its descriptor names the sandbox provider; the Kubernetes target won't give it the Docker socket.
 - **Iris and Atlas** are `next-app`s: no database or bus, a public route, their Pistis clients' redirect URIs from their route.
@@ -145,17 +152,16 @@ It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never
 
 ## Open questions
 
-1. **Kubernetes packaging.** Plain Pulumi resources (proposed), or generate Helm charts that Pulumi installs, for teams that want charts?
-2. **Databases in production.** Operators in the cluster, or managed Postgres per cloud from day one? The target interface allows both; which is the default for `kubernetes`?
-3. **Where stacks keep state.** Pulumi Cloud, or a self-managed backend (S3-compatible storage, which RustFS provides locally)?
-4. **Releases.** Does a release workflow (build images, push, `pulumi up` per stack) belong in `.github/workflows/` next to CI, and who approves production?
-5. **Per-organization isolation.** One shared deployment for every organization (proposed, as the services are multi-tenant), or dedicated deployments for some customers (a stack per customer)?
-6. **Themis and OPA bundles.** When Themis exists, does the platform program run OPA as a sidecar per service (as `../CLAUDE.md` describes for Hephaestus) or one shared OPA?
+Settled with the platform's owner (now in Decisions): plain Pulumi resources, not Helm; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; no release workflow; one shared deployment for every organization; one shared OPA.
+
+1. **Hephaestus's sandboxes in a cluster.** Which microVM provider in production (E2B, Daytona, Docker Cloud Sandboxes), and does Faber deploy anything for it or only pass its credentials?
+2. **Pistis's production clients.** `PISTIS_CLIENTS` written by the platform program from the descriptors, or each service's client registered by its own program?
+3. **Bootstrapping OpenBao.** Who unseals it and loads the first secrets (provider keys, the GitHub App's key) before the services start?
 
 ## Roadmap (Proposal)
 
 1. The package and the CLI skeleton; `faber init` and `faber check` on the descriptors; descriptors for every service.
 2. `faber image`: one Dockerfile template, images built in CI.
 3. The components and the `kubernetes` target, with mocked unit tests; `faber generate`; `deploy/platform` and one service (Polis) deployed to a local cluster.
-4. Every service, Iris and Atlas; migrations, routes, Pistis clients; a release workflow.
+4. Every service, Iris and Atlas; migrations, routes, Pistis clients; the shared OPA.
 5. A second target (`aws` or `azure`).
