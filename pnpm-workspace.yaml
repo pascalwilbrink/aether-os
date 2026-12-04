@@ -14,6 +14,8 @@ packages:
   - ergon
   - episteme
   - initium
+  - themis
+  - faber
   - ui/iris
   - ui/atlas
   - ui/design

@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: Themis API
+  version: 0.0.1
+  description: |
+    Policies (`../themis/CLAUDE.md`, `../docs/policies.md`): versioned Rego
+    policy sets per organization and project, built into bundles that OPA
+    pulls.
+
+    **A scaffold: no operations yet.** The service runs (`/health`,
+    `/health/live`, outside `/v1`); the policy sets, their versions and the
+    bundle endpoint are designed in `../themis/CLAUDE.md` before they're
+    added here.
+
+    Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
+    cursor pagination, UUIDs, idempotent actions.
+
+security:
+  - pistis: []
+
+paths: {}
+
+components:
+  securitySchemes:
+    pistis:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Pistis access token (`../docs/identity.md`).
+
+  schemas:
+    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }

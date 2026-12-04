@@ -1,0 +1,35 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Echo
+
+Echo is Aether-os's **voice** service: a [Pipecat](https://pipecat.ai) server in Python for talking to agents over WebRTC, speech in and speech out of the same Hephaestus session as Iris's copilot. Echo is the nymph whose voice remained.
+
+Port **`3017`**. Python (`pyproject.toml`, managed with `uv`), **not** part of the pnpm workspace: `pnpm build`, `pnpm test` and CI don't cover it yet.
+
+Status: **scaffold.** A FastAPI app with `/health/live` and `/health`, its settings (`src/echo/config.py`) and tests. No WebRTC endpoint, no Pipecat pipeline, no token checks yet, and `pipecat-ai` isn't a dependency yet.
+
+Read the root `../CLAUDE.md` first, then `../docs/interaction.md` (Voice): the design is there.
+
+## What's decided (`../docs/interaction.md`)
+
+- Iris asks Echo for a voice connection for a session (`POST /v1/sessions/{sessionId}/voice`, with the person's token); Echo verifies Pistis tokens like every service.
+- Each finished utterance becomes a user message in the **same** Hephaestus session (Echo is an AG-UI client, with a session token from Pistis); the streamed answer is spoken.
+- Interruptions cancel the current run (AG-UI cancellation).
+- Speech-to-text and text-to-speech providers are configured per organization, keys in OpenBao.
+- Platform conventions though it isn't NestJS: `/v1` paths, problem details, OTLP traces and logs, `/health` and `/health/live`.
+
+## To do next
+
+1. The Pipecat pipeline (VAD, speech-to-text, the AG-UI client, text-to-speech) behind small interfaces, so providers can change.
+2. Token verification (Pistis's JWKS) and the session token exchange.
+3. Telemetry and JSON logs in the platform's shape (`../docs/engineering.md`, Logging).
+4. CI: a job for Echo (`uv sync`, `ruff`, `pytest`), and `pnpm start:dev` starting it.
+
+```bash
+uv sync                          # install
+uv run echo-server               # serve on PORT (3017)
+uv run pytest                    # tests
+uv run ruff check . && uv run ruff format --check .
+```
