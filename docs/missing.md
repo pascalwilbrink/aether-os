@@ -39,7 +39,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 |---|---|---|
 | **Themis**: versioned Rego policy sets, OPA bundles (scaffolded: `../themis/`, no API yet) | `policies.md` (Next steps 1), `../themis/CLAUDE.md` | Agent versions' `policySetVersionId` (null today); per-organization policies; policy-driven approvals; Faber's shared OPA pulls bundles from it. |
 | **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
-| **Echo**: voice (scaffolded: `../echo/`, health only) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
+| **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
 
 ## 4. Gaps in the services that exist

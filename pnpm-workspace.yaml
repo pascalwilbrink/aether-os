@@ -16,6 +16,7 @@ packages:
   - initium
   - themis
   - faber
+  - echo
   - ui/iris
   - ui/atlas
   - ui/design

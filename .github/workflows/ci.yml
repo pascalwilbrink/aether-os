@@ -30,6 +30,13 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # Echo (echo/) is Python: its package.json scripts run uv, and fail
+      # without it in CI.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: echo/uv.lock
+
       # Also builds Krepis (its `prepare` script) and syncs it into consumers.
       - name: Install
         run: pnpm install --frozen-lockfile
