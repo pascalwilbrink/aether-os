@@ -10,7 +10,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Missing | Where it's designed | Notes |
 |---|---|---|
-| ~~**Container images**~~ | `../CLAUDE.md` (Container images) | Done (2026-12-04): a Dockerfile per service, Iris, Atlas and Echo, and an all-in-one image at the root. Not yet: building them in CI, a registry, `faber image` owning them. |
+| ~~**Container images**~~ | `../CLAUDE.md` (Container images) | Done (2026-12-04): a Dockerfile per service, Iris, Atlas and Echo, and an all-in-one image at the root. Built in CI since 2026-12-04, pushed to ghcr.io from `main`. Not yet: release tags, `faber image` owning them. |
 | **Faber itself**: the CLI's commands, the components, the Kubernetes target, `deploy/` | `../faber/CLAUDE.md` (Roadmap) | Scaffolded (2026-12-04): the `faber` CLI on commander and inquirer, every command declared, none implemented. |
 | **`faber.yaml` per service** | `../faber/CLAUDE.md` (The descriptor) | Needs `faber init`, then a person's review. |
 | **Production secrets** | `engineering.md`, `../faber/CLAUDE.md` (Bootstrapping OpenBao) | Krepis has a `SecretStore` on OpenBao, used for tenants' secrets (Pylon's keys, Proxenos's GitHub App, Hephaestus's tool credentials). Services' own secrets (`PISTIS_CLIENT_SECRET`, database and RabbitMQ passwords) still come from environment variables. |
