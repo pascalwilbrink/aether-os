@@ -8,7 +8,7 @@ Faber is Aether-os's **deployment generator**: a command-line tool that writes, 
 
 Package: **`@aether-os/faber`** (a CLI, `faber`, and the Pulumi components the generated programs use), in `faber/`.
 
-Status: **design only.** This file is the starting point. Nothing exists yet: not the package, not `deploy/`, and no Dockerfiles in the repository.
+Status: **scaffold.** The package exists in the workspace: `src/program.ts` declares every command with **commander** (each answers "not implemented yet", exit code 2), `src/prompts.ts` asks questions with **inquirer** (`@inquirer/prompts`, behind a `Prompts` interface), `src/cli.ts` is the `faber` bin, `src/index.ts` is where the components will go, with unit tests. No command works yet, there's no `deploy/` and no Dockerfile in the repository; the design below is the starting point.
 
 - Statements without a marker are **decided** with the platform's owner: Faber generates deployments for the existing services; targets are pluggable; plain Pulumi resources; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; one shared deployment; one shared OPA; no release workflow; nothing deployed for Hephaestus's sandboxes; Pistis's clients written centrally; OpenBao bootstrapped by a person following Faber's instructions.
 - **(Proposal)** marks a recommendation to confirm, or build in its smallest form.
@@ -134,6 +134,8 @@ A component never names a provider; a target never knows about a particular serv
 
 It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never runs Pulumi, and never reads a secret.
 
+**Faber is not a NestJS service:** a plain command-line tool, **commander** for commands, arguments and options, **inquirer** (`@inquirer/prompts`) for questions (`faber init` asks what it can't infer). Questions go through the `Prompts` interface: in a terminal they're inquirer's; without one (CI) nothing is asked and a missing answer is an error, so every command also takes its answers as arguments or options. No Nest, no database, no events.
+
 ## How it fits
 
 - **Services:** each keeps its `faber.yaml`; nothing in a service's code depends on Faber.
@@ -151,7 +153,7 @@ It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never
 - No secret values anywhere Faber writes. A secret is a name and an OpenBao path.
 - Deterministic output: the same descriptors give byte-identical files (sorted keys, no timestamps), so `faber check` works.
 - Components are unit-tested with Pulumi's mocks (`pulumi.runtime.setMocks`): what each target makes for a descriptor. The CLI is tested on fixtures (a small fake workspace) with snapshots of what it writes.
-- The CLI is TypeScript (ESM, like the services), in the workspace, with `bin: faber`.
+- The CLI is TypeScript (ESM), commander and inquirer, in the workspace, with `bin: faber`; not NestJS.
 
 ## Bootstrapping OpenBao
 

@@ -11,7 +11,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | Missing | Where it's designed | Notes |
 |---|---|---|
 | **Container images**: no Dockerfile in the repository | `../faber/CLAUDE.md` (`faber image`) | The first step: everything else needs an image per service, Iris and Atlas. |
-| **Faber itself**: the CLI, the components, the Kubernetes target, `deploy/` | `../faber/CLAUDE.md` (Roadmap) | Design only. |
+| **Faber itself**: the CLI's commands, the components, the Kubernetes target, `deploy/` | `../faber/CLAUDE.md` (Roadmap) | Scaffolded (2026-12-04): the `faber` CLI on commander and inquirer, every command declared, none implemented. |
 | **`faber.yaml` per service** | `../faber/CLAUDE.md` (The descriptor) | Needs `faber init`, then a person's review. |
 | **Production secrets** | `engineering.md`, `../faber/CLAUDE.md` (Bootstrapping OpenBao) | Krepis has a `SecretStore` on OpenBao, used for tenants' secrets (Pylon's keys, Proxenos's GitHub App, Hephaestus's tool credentials). Services' own secrets (`PISTIS_CLIENT_SECRET`, database and RabbitMQ passwords) still come from environment variables. |
 | **Production sandboxes** for Hephaestus | `../CLAUDE.md` (step 6), `../faber/CLAUDE.md` | Only the Docker driver exists; no microVM provider (Docker's sandboxes, probably). |
@@ -37,9 +37,9 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Service | Where it's designed | What waits for it |
 |---|---|---|
-| **Themis**: versioned Rego policy sets, OPA bundles | `policies.md` (Next steps 1) | Agent versions' `policySetVersionId` (null today); per-organization policies; policy-driven approvals; Faber's shared OPA pulls bundles from it. |
+| **Themis**: versioned Rego policy sets, OPA bundles (scaffolded: `../themis/`, no API yet) | `policies.md` (Next steps 1), `../themis/CLAUDE.md` | Agent versions' `policySetVersionId` (null today); per-organization policies; policy-driven approvals; Faber's shared OPA pulls bundles from it. |
 | **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
-| **Echo**: voice | `interaction.md` | Talking to sessions over WebRTC. |
+| **Echo**: voice (scaffolded: `../echo/`, health only) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
 
 ## 4. Gaps in the services that exist
