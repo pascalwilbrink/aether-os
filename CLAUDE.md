@@ -161,7 +161,7 @@ Every service has a `Dockerfile` in its directory, built **from the repository r
 - **Echo** (`echo/Dockerfile`): Python with uv; built from `echo/` (`docker build -t aether-os/echo echo`).
 - **All in one** (`Dockerfile` at the root): every NestJS service, Iris and Atlas in one image, started by `infra/docker/all-in-one/start.mjs` (migrations first; one stopping stops the rest). For trying Aether-os out and demos, not production. Configuration: shared variables go to every service, `DATABASE_URL_TEMPLATE` (`postgres://…/{service}`) gives each its database, `<SERVICE>__<NAME>` sets a variable for one service (`KAIROS__PISTIS_CLIENT_SECRET`), `<SERVICE>_URL` defaults to the service in the container, `AETHER_SERVICES` picks which run, `AETHER_DRY_RUN=true` prints the plan. It still needs the infrastructure of `docker-compose.yml`.
 
-CI builds the images of the packages it checks (and Echo's when `echo/` changes; the all-in-one for image-wide changes and on pushes to `main`), in parallel, never pushing them: `.github/scripts/affected-images.sh` picks them. None is pushed to a registry yet.
+CI builds the images of the packages it checks (and Echo's when `echo/` changes; the all-in-one for image-wide changes and on pushes to `main`), in parallel: `.github/scripts/affected-images.sh` picks them. Pull requests only build them; pushes to `main` push them to GitHub's registry (`ghcr.io/pascalwilbrink/aether-os/<image>`, tagged `sha-<commit>` and `main`), never to Docker Hub. Only the images a commit affects are pushed, so an image's `main` tag is its latest build.
 
 ## Local development
 
