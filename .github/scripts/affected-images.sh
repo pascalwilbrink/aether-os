@@ -26,7 +26,11 @@ cd "$root"
 image_dirs() {
   pnpm ls -r --depth -1 --json "$@" 2>/dev/null \
     | jq -r --arg root "$root/" '.[].path | ltrimstr($root)' \
-    | while read -r dir; do [[ -f "$dir/Dockerfile" && "$dir" != "$root" ]] && echo "$dir"; done
+    | while read -r dir; do
+        # An if, not `[[ ]] && echo`: that leaves status 1 when the last
+        # package has no Dockerfile, which pipefail and set -e turn into exit 1.
+        if [[ -f "$dir/Dockerfile" && "$dir" != "$root" ]]; then echo "$dir"; fi
+      done
 }
 
 everything=false
