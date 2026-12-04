@@ -14,6 +14,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@episteme/core';
 
@@ -55,6 +56,7 @@ export class KnowledgeVersionsController {
   }
 
   @Post()
+  @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(VersionResponse)
   create(

@@ -104,7 +104,7 @@ Status codes:
 | `412` | `If-Match` didn't match the current version | `VERSION_MISMATCH` |
 | `429` | Rate limited, with `Retry-After` | `RATE_LIMITED` |
 | `500` | Unexpected; no internals, stack traces or SQL in the response | `INTERNAL` |
-| `503` | A dependency is unavailable (e.g. OPA, failing closed), with `Retry-After` where known | `UNAVAILABLE` |
+| `503` | A dependency is unavailable (e.g. OPA, failing closed), with `Retry-After` (5 seconds unless the service knows better) | `UNAVAILABLE` |
 
 Rules:
 
@@ -112,6 +112,15 @@ Rules:
 - **One schema, in `contracts/`:** a shared `Problem` schema that every spec references for its error responses, and each spec lists the `code`s an operation can return.
 - **Codes are contracts:** adding a code is a compatible change; renaming or removing one is breaking.
 - **`detail` is safe to show** but is not translated and not stable; Iris shows its own message per `code` where it has one.
+
+## Rate limiting
+
+Limits protect what can be abused without a token, or cheaply with one: sign-in first. A refused request is `429 RATE_LIMITED` with `Retry-After`, the seconds until the limit's window ends.
+
+- **One implementation, in Krepis:** `RateLimiter`, a fixed-window counter per key (an address, a login), and `RateLimitedException` for problem details. Counters are in memory, per process: N replicas allow up to N times a limit. A shared store comes when a service runs several replicas and the difference matters.
+- **Client addresses** come through the proxies a service trusts (Express's `trust proxy`, Pistis's `TRUST_PROXY`), never from a `X-Forwarded-For` anyone can send.
+- **Count what an attacker needs, not what users do:** Pistis counts failed password sign-ins (per address and per login), never successful ones, so an office behind one address is never refused.
+- **Pistis** (`../pistis/CLAUDE.md`, Rate limits): failed password sign-ins per address and per login, and requests to the token endpoint per address. Other services' APIs have no limits yet.
 
 ## Pagination
 
@@ -146,7 +155,7 @@ Rules:
 ## Current state
 
 - **Methods:** the specs already use only `GET` and `POST`, with actions for state changes (`/suspend`, `/archive`, `/publish`), so nothing to remove. `PUT` and `DELETE` will appear with the first editable resources.
-- **Versioning, errors, pagination:** done. Krepis's `configureHttpApp` sets the `/v1` prefix and turns every error into problem details (the shared `Problem` schema is in `contracts/common.openapi.yaml`), and lists use keyset pagination through Krepis's `findPage`. Not yet: `Retry-After` on `429` / `503`, `ETag` / `If-Match`, and `Location` on `201`.
+- **Versioning, errors, pagination:** done. Krepis's `configureHttpApp` sets the `/v1` prefix and turns every error into problem details (the shared `Problem` schema is in `contracts/common.openapi.yaml`), and lists use keyset pagination through Krepis's `findPage`. `Retry-After` is on every `429` and `503` (Krepis's `ProblemDetailsFilter`), `Location` on every `201` that created a resource a client can read back (Krepis's `@Created`; the specs declare both headers from `common.openapi.yaml`). Not yet: `ETag` / `If-Match`.
 - **Actions:** idempotent where natural in Polis and Hephaestus (suspend, activate, archive, publishing the published agent version return the unchanged resource). Workspace transitions are deliberately strict.
 - **IDs:** Polis and Hephaestus generate UUIDv7 in their mappers, store them as `uuid`, declare `format: uuid` and answer `400` for path IDs that aren't UUIDs.
 

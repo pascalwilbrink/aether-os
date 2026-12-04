@@ -1,6 +1,11 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 
-import { Authenticated, PlatformAccess, ZodSerializerDto } from '@pylon/core';
+import {
+  Authenticated,
+  PlatformAccess,
+  Created,
+  ZodSerializerDto,
+} from '@pylon/core';
 
 import { AddModelPriceRequest } from './dto/add-model-price.request.js';
 import { CreateModelRequest } from './dto/create-model.request.js';
@@ -31,6 +36,7 @@ export class ModelsController {
   }
 
   @Post()
+  @Created()
   @PlatformAccess('platform:manage')
   @ZodSerializerDto(ModelResponse)
   create(@Body() body: CreateModelRequest) {

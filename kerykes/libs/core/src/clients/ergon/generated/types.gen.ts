@@ -584,7 +584,7 @@ export type CreateWorkItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -701,7 +701,7 @@ export type UpdateWorkItemErrors = {
   412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -770,7 +770,7 @@ export type TransitionWorkItemErrors = {
   412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1013,7 +1013,7 @@ export type CreateWorkAssignmentErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1073,7 +1073,7 @@ export type EndWorkAssignmentErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1180,7 +1180,7 @@ export type CreateWorkDependencyErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1235,7 +1235,7 @@ export type DeleteWorkDependencyErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;

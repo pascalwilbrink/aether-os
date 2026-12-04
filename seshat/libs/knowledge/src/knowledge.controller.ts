@@ -13,6 +13,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@seshat/core';
 
@@ -52,6 +53,7 @@ export class KnowledgeController {
   ) {}
 
   @Post('items')
+  @Created()
   // Everyone who writes, and session tokens, which only propose.
   @RequirePermission('knowledge:propose', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
@@ -167,6 +169,10 @@ export class KnowledgeController {
   }
 
   @Post('documents')
+  @Created(
+    (item, path) =>
+      `${path.replace(/\/documents$/, '/items')}/${String(item.id)}`,
+  )
   @RequirePermission('knowledge:write', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
   createDocument(

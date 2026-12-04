@@ -4,7 +4,12 @@ import type { App } from 'supertest/types.js';
 
 import request from 'supertest';
 
-import { configurePistisApp, PolisDirectory, TokenSigner } from '@pistis/oidc';
+import {
+  configurePistisApp,
+  PolisDirectory,
+  RateLimits,
+  TokenSigner,
+} from '@pistis/oidc';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
@@ -12,17 +17,22 @@ import { FakePolisDirectory } from './fake-polis-directory.js';
 
 /**
  * The whole Pistis app, configured as in main.ts, on an empty database, with
- * Polis replaced by `polis` (memberships and organizations set by the test).
+ * Polis replaced by `polis` (memberships and organizations set by the test),
+ * and the rate limits by `rateLimits` when given (`testRateLimits`).
  */
 export async function createApp(
   polis = new FakePolisDirectory(),
+  options: { rateLimits?: RateLimits } = {},
 ): Promise<INestApplication<App>> {
-  const moduleRef = await Test.createTestingModule({
+  let builder = Test.createTestingModule({
     imports: [AppModule],
   })
     .overrideProvider(PolisDirectory)
-    .useValue(polis)
-    .compile();
+    .useValue(polis);
+  if (options.rateLimits) {
+    builder = builder.overrideProvider(RateLimits).useValue(options.rateLimits);
+  }
+  const moduleRef = await builder.compile();
   const app = configurePistisApp(
     moduleRef.createNestApplication({ logger: false }),
   );
@@ -85,4 +95,18 @@ export async function readerAgent(app: INestApplication<App>) {
   return request
     .agent(app.getHttpServer())
     .set('authorization', `Bearer ${token}`);
+}
+
+/** Rate limits with these settings (the rest as configured), for `createApp`. */
+export function testRateLimits(settings: Partial<Record<string, number>>) {
+  const defaults: Record<string, number> = {
+    SIGN_IN_FAILURES_PER_IP: 100,
+    SIGN_IN_FAILURES_PER_LOGIN: 10,
+    SIGN_IN_FAILURE_WINDOW_SECONDS: 900,
+    TOKEN_REQUESTS_PER_IP_PER_MINUTE: 600,
+  };
+  const values = { ...defaults, ...settings };
+  return new RateLimits({
+    get: (key: string) => values[key],
+  } as unknown as ConstructorParameters<typeof RateLimits>[0]);
 }

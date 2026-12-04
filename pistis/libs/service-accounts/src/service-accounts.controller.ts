@@ -10,7 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@pistis/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@pistis/core';
 
 import { ApiKeyPage } from './dto/api-key-page.response.js';
 import { ApiKeyParams } from './dto/api-key.params.js';
@@ -30,6 +30,7 @@ export class ServiceAccountsController {
   constructor(private readonly accounts: ServiceAccountsService) {}
 
   @Post()
+  @Created()
   @RequirePermission('service-account:manage')
   @ZodSerializerDto(ServiceAccountResponse)
   create(

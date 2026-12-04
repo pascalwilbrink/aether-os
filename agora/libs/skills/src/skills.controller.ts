@@ -9,7 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@agora/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@agora/core';
 
 import {
   CreateSkillRequest,
@@ -42,6 +42,7 @@ export class SkillsController {
   }
 
   @Post()
+  @Created()
   @RequirePermission('agent:write')
   @ZodSerializerDto(SkillResponse)
   create(
@@ -77,6 +78,7 @@ export class SkillsController {
   }
 
   @Post(':skillId/versions')
+  @Created('version')
   @RequirePermission('agent:write')
   @ZodSerializerDto(SkillVersionResponse)
   createVersion(

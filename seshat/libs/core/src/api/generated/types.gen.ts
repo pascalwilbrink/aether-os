@@ -563,7 +563,7 @@ export type ListKnowledgeItemsErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -622,7 +622,7 @@ export type CreateKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -732,7 +732,7 @@ export type UpdateKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -916,7 +916,7 @@ export type AcceptKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -976,7 +976,7 @@ export type RejectKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1036,7 +1036,7 @@ export type RetireKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1095,7 +1095,7 @@ export type CreateKnowledgeDocumentErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1155,7 +1155,7 @@ export type UpdateKnowledgeDocumentErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1279,7 +1279,7 @@ export type DeleteKnowledgeRepositoryErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1395,7 +1395,7 @@ export type PutKnowledgeRepositoryErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1458,7 +1458,7 @@ export type SyncKnowledgeRepositoryErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1635,7 +1635,7 @@ export type CreateDepartmentKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1751,7 +1751,7 @@ export type UpdateDepartmentKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1879,7 +1879,7 @@ export type AcceptDepartmentKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1942,7 +1942,7 @@ export type RejectDepartmentKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -2005,7 +2005,7 @@ export type RetireDepartmentKnowledgeItemErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;

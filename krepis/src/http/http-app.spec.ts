@@ -10,7 +10,9 @@ import {
   Param,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { z } from 'zod';
@@ -19,7 +21,12 @@ import { DomainError } from '../error/domain-error.js';
 import { ProblemException } from './problem.exception.js';
 import { InvalidCursorError } from '../pagination/cursor.js';
 import { configureHttpApp } from './http-app.js';
-import { createZodDto, ZodSerializerDto } from './index.js';
+import {
+  Created,
+  createZodDto,
+  RateLimitedException,
+  ZodSerializerDto,
+} from './index.js';
 
 // Shaped like the schemas @hey-api/openapi-ts generates from a spec.
 const zCreateWidget = z.object({
@@ -118,6 +125,63 @@ class ThingsController {
   }
 }
 
+@Controller('gadgets')
+class GadgetsController {
+  @Post()
+  @Created()
+  create() {
+    return { id: '0193a1b2-0000-7000-8000-000000000001', name: 'g' };
+  }
+
+  @Post(':gadgetId/versions')
+  @Created('version')
+  createVersion() {
+    return { gadgetId: 'g', version: 3 };
+  }
+
+  @Post('elsewhere')
+  @Created((body) => `/v1/widgets/${String(body.id)}`)
+  createElsewhere() {
+    return { id: 'w-9' };
+  }
+
+  @Post('nameless')
+  @Created()
+  nameless() {
+    return { name: 'no id' };
+  }
+
+  @Post('again')
+  @Created()
+  again(@Res({ passthrough: true }) response: Response) {
+    response.status(200);
+    return { id: 'a-1' };
+  }
+
+  @Post('plain')
+  plain() {
+    return { id: 'p-1' };
+  }
+
+  @Get('limited')
+  limited() {
+    throw new RateLimitedException(42, 'Slow down.');
+  }
+
+  @Get('unavailable-for-a-minute')
+  unavailableForAMinute() {
+    throw new ProblemException(
+      503,
+      'UNAVAILABLE',
+      'Down for a minute.',
+      {},
+      {
+        retryAfterSeconds: 60,
+      },
+    );
+  }
+}
+
 @Controller('health')
 class HealthController {
   @Get()
@@ -131,7 +195,12 @@ describe('configureHttpApp', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [ThingsController, WidgetsController, HealthController],
+      controllers: [
+        ThingsController,
+        WidgetsController,
+        GadgetsController,
+        HealthController,
+      ],
     }).compile();
     app = configureHttpApp(moduleRef.createNestApplication({ logger: false }));
     await app.init();
@@ -234,6 +303,65 @@ describe('configureHttpApp', () => {
     expect(res.body).toMatchObject({
       code: 'UNAVAILABLE',
       detail: 'Polis can not be reached. Try again.',
+    });
+  });
+
+  it("sends Retry-After with a 503: the default, or the error's own", async () => {
+    const plain = await http().get('/v1/things/unavailable').expect(503);
+    expect(plain.headers['retry-after']).toBe('5');
+
+    const own = await http()
+      .get('/v1/gadgets/unavailable-for-a-minute')
+      .expect(503);
+    expect(own.headers['retry-after']).toBe('60');
+  });
+
+  it('answers a RateLimitedException with 429 and Retry-After', async () => {
+    const res = await http().get('/v1/gadgets/limited').expect(429);
+
+    expect(res.headers['retry-after']).toBe('42');
+    expect(res.body).toMatchObject({
+      code: 'RATE_LIMITED',
+      status: 429,
+      detail: 'Slow down.',
+    });
+  });
+
+  it('sends no Retry-After with other errors', async () => {
+    const res = await http().get('/v1/things/spent').expect(402);
+    expect(res.headers['retry-after']).toBeUndefined();
+  });
+
+  describe('@Created', () => {
+    it("answers 201 with the created resource's Location", async () => {
+      const res = await http().post('/v1/gadgets?x=1').expect(201);
+      expect(res.headers.location).toBe(
+        '/v1/gadgets/0193a1b2-0000-7000-8000-000000000001',
+      );
+
+      const trailing = await http().post('/v1/gadgets/').expect(201);
+      expect(trailing.headers.location).toBe(
+        '/v1/gadgets/0193a1b2-0000-7000-8000-000000000001',
+      );
+    });
+
+    it('takes another field, or a function', async () => {
+      const version = await http().post('/v1/gadgets/g/versions').expect(201);
+      expect(version.headers.location).toBe('/v1/gadgets/g/versions/3');
+
+      const elsewhere = await http().post('/v1/gadgets/elsewhere').expect(201);
+      expect(elsewhere.headers.location).toBe('/v1/widgets/w-9');
+    });
+
+    it('sends no Location without the field, for a 200, or without @Created', async () => {
+      const nameless = await http().post('/v1/gadgets/nameless').expect(201);
+      expect(nameless.headers.location).toBeUndefined();
+
+      const again = await http().post('/v1/gadgets/again').expect(200);
+      expect(again.headers.location).toBeUndefined();
+
+      const plain = await http().post('/v1/gadgets/plain').expect(201);
+      expect(plain.headers.location).toBeUndefined();
     });
   });
 

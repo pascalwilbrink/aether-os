@@ -14,6 +14,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@ergon/core';
 
@@ -57,6 +58,7 @@ export class WorkItemsController {
   }
 
   @Post()
+  @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(WorkItemResponse)
   create(

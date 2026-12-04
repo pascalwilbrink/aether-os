@@ -11,7 +11,7 @@ import {
   Put,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@hephaestus/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
 
 import {
   CreateToolServerRequest,
@@ -38,6 +38,7 @@ export class ToolServersController {
   }
 
   @Post()
+  @Created()
   @RequirePermission('org:manage')
   @ZodSerializerDto(ToolServerResponse)
   create(

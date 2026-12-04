@@ -81,6 +81,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AgentResponse' }
@@ -175,6 +177,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AgentVersionResponse' }
@@ -293,6 +297,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SkillResponse' }
@@ -384,6 +390,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SkillVersionResponse' }
@@ -436,6 +444,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CouncilResponse' }
@@ -527,6 +537,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CouncilVersionResponse' }

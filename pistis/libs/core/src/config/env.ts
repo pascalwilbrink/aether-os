@@ -277,6 +277,43 @@ export const zEnv = z
       ),
     /** Polis's API: memberships and organization status for organization tokens. */
     POLIS_URL: z.url({ protocol: /^https?$/ }),
+    /**
+     * Failed password sign-ins allowed per client address in a window
+     * (`RateLimits`); successful ones don't count.
+     */
+    SIGN_IN_FAILURES_PER_IP: z.coerce.number().int().min(1).default(100),
+    /** Failed password sign-ins allowed per login in a window. */
+    SIGN_IN_FAILURES_PER_LOGIN: z.coerce.number().int().min(1).default(10),
+    /** The window for both, in seconds (15 minutes). */
+    SIGN_IN_FAILURE_WINDOW_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(86_400)
+      .default(900),
+    /** Requests to the token endpoint per client address and minute; 0 turns the limit off. */
+    TOKEN_REQUESTS_PER_IP_PER_MINUTE: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(600),
+    /**
+     * Which proxies' `X-Forwarded-For` Pistis believes, to know a client's
+     * address: Express's `trust proxy` (a hop count, `true`, `false`, or
+     * comma-separated addresses, subnets and the names `loopback`,
+     * `linklocal`, `uniquelocal`). By default proxies on private networks,
+     * as in a cluster behind its ingress.
+     */
+    TRUST_PROXY: z
+      .string()
+      .default('loopback, linklocal, uniquelocal')
+      .transform((value): boolean | number | string => {
+        const trimmed = value.trim();
+        if (trimmed === 'true' || trimmed === 'false') {
+          return trimmed === 'true';
+        }
+        return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
+      }),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {

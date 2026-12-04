@@ -51,6 +51,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created, with its upload
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CreatedFileResponse' }

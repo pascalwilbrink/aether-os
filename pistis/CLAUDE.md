@@ -36,6 +36,7 @@ Environment variables, validated at startup with the Zod schema in `libs/core/sr
 - `PISTIS_ISSUER` (`http://localhost:3003/oidc`): the issuer, i.e. where `/oidc` is reachable from outside.
 - `PISTIS_SIGNING_KEYS`: the private signing keys as a JWKS (JSON); the first one signs. `PISTIS_COOKIE_KEYS`: comma-separated keys for oidc-provider's signed cookies (≥ 32 characters each; the first signs). `PISTIS_CLIENTS`: the OIDC clients (JSON array of oidc-provider client metadata). All three are **required in production**; elsewhere Pistis generates an ES256 key per start (tokens don't survive a restart), uses a fixed cookie key, and registers Iris as the public client `iris` (redirect `http://localhost:3000/auth/callback`, and `:3010`, where the root's `pnpm start:dev` runs Iris) and Atlas as the public client `atlas` (redirect `http://localhost:3012/auth/callback`). A `PISTIS_CLIENTS` set for development replaces all the built-in clients, so it's only needed for Iris on another port.
 - `ACCESS_TOKEN_TTL_SECONDS` (600; 300–900), `PASSWORD_SCRYPT_COST` (17; scrypt `N = 2^cost`, 14–20).
+- Rate limits (below): `SIGN_IN_FAILURES_PER_IP` (100), `SIGN_IN_FAILURES_PER_LOGIN` (10), `SIGN_IN_FAILURE_WINDOW_SECONDS` (900), `TOKEN_REQUESTS_PER_IP_PER_MINUTE` (600; 0 turns it off). `TRUST_PROXY` (`loopback, linklocal, uniquelocal`): Express's `trust proxy`, which proxies' `X-Forwarded-For` gives a client's address (a hop count, `true`, `false`, or addresses, subnets and those names).
 - `PISTIS_UPSTREAM_PROVIDERS` (none by default): external OpenID Connect providers as a JSON array of `{ id, name, issuer, clientId, clientSecret?, scopes? }` (`scopes` defaults to `openid email profile`; no `clientSecret` means a public client). `id` becomes the identities' `provider` in `user_providers`, so **never change it** once people signed in with it; `password` is reserved, ids are unique. Issuers must be `https` in production. Register `<PISTIS_ISSUER origin>/interaction/callback/<id>` as the redirect URI at the provider.
 
 ## Users and identities
@@ -82,6 +83,15 @@ The `password` provider is Pistis's own: a user's password identity is a `user_p
 
 - **Hashing** (`PasswordHasher`): scrypt from `node:crypto`, `N = 2^PASSWORD_SCRYPT_COST`, r 8, p 1, 16-byte salt, NFKC-normalized input, stored as `scrypt$cost$r$p$salt$hash` so the cost can be raised later (old hashes still verify). Compared with `timingSafeEqual`; an unknown login hashes a dummy password, so response times don't reveal which logins exist.
 - `AccountsService.signInWithPassword` is what the sign-in page calls: `INVALID_CREDENTIALS` without saying which part was wrong, `USER_DISABLED` for a disabled user.
+
+## Rate limits (`libs/oidc/src/rate-limits.ts`)
+
+`RateLimits` keeps Krepis's `RateLimiter`s (in memory, per process; `../docs/api.md`, Rate limiting). Clients' addresses are `req.ip`, through the proxies `TRUST_PROXY` names (`configurePistisApp` sets it on Express).
+
+- **Password sign-in** (`POST /interaction/:uid/login`): only failures count (`InvalidCredentialsError`; a disabled user's right password doesn't), per address (`SIGN_IN_FAILURES_PER_IP`) and per login (`SIGN_IN_FAILURES_PER_LOGIN`, normalized like the password identity's subject), in a window of `SIGN_IN_FAILURE_WINDOW_SECONDS`. Past either, the sign-in page answers `429` with `Retry-After` and "Too many failed sign-in attempts", before the password is checked and whether or not the login exists. A successful sign-in clears its login's count. Successful sign-ins never count, so many people behind one address are never refused; a login under attack is locked for the window, for its owner too (the price of stopping guessing; the address limit stops one address trying many logins).
+- **The token endpoint** (`/oidc/token`): requests per address and minute (`TOKEN_REQUESTS_PER_IP_PER_MINUTE`), checked before oidc-provider sees the request; a refusal is `429` with `Retry-After` and an OAuth error body (`temporarily_unavailable`).
+- Not limited: external providers' sign-ins (the provider limits its own), the operator API (platform tokens).
+- **Tests:** `test/rate-limits.e2e-spec.ts`, with low limits through `createApp(polis, { rateLimits: testRateLimits({...}) })`; addresses differ by `X-Forwarded-For` from the loopback test client, which `TRUST_PROXY` trusts.
 
 ## Tokens (`libs/oidc`)
 

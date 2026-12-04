@@ -234,6 +234,10 @@ describe('Task templates (e2e)', () => {
       ],
       review: { artifactKinds: ['text'] },
     }).expect(201);
+    // The task lives with the project's tasks, not under its template.
+    expect(task.headers.location).toBe(
+      `/v1/organizations/${orgId}/projects/${projectId}/tasks/${task.body.id}`,
+    );
     expect(task.body).toMatchObject({
       title: 'Fix issue #42',
       instructions: 'Fix the bug described in issue #42.',

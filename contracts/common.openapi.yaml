@@ -86,6 +86,19 @@ components:
       type: [string, 'null']
       description: Pass as `cursor` to get the next page; `null` on the last page.
 
+  headers:
+    Location:
+      description: |
+        Where the created resource is (a path under `/v1`, e.g.
+        `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+        every `201` that created a resource a client can read back.
+      schema: { type: string }
+    RetryAfter:
+      description: |
+        Seconds to wait before trying again (RFC 9110): with every `429`,
+        and every `503` (5 seconds unless the service knows better).
+      schema: { type: integer, minimum: 0 }
+
   responses:
     BadRequest:
       description: |
@@ -117,7 +130,9 @@ components:
     Unavailable:
       description: |
         `UNAVAILABLE`: a service this request depends on can't be reached
-        right now. Safe to retry.
+        right now. Safe to retry, after `Retry-After`.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }

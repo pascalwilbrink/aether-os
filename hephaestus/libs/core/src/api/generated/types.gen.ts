@@ -1760,7 +1760,7 @@ export type ListWorkspacesErrors = {
     404: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -1816,7 +1816,7 @@ export type CreateWorkspaceErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -1869,7 +1869,7 @@ export type GetWorkspaceErrors = {
     404: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -1926,7 +1926,7 @@ export type AcquireWorkspaceErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -1983,7 +1983,7 @@ export type ReleaseWorkspaceErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -2040,7 +2040,7 @@ export type SuspendWorkspaceErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -2097,7 +2097,7 @@ export type ResumeWorkspaceErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -2154,7 +2154,7 @@ export type DestroyWorkspaceErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -2579,7 +2579,7 @@ export type CreateTaskFromTemplateErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -2707,7 +2707,7 @@ export type CreateTaskErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3353,7 +3353,7 @@ export type SetTaskTreeBudgetErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3405,7 +3405,7 @@ export type ListToolServersErrors = {
     404: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3461,7 +3461,7 @@ export type CreateToolServerErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3518,7 +3518,7 @@ export type DeleteToolServerErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3622,7 +3622,7 @@ export type UpdateToolServerErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3679,7 +3679,7 @@ export type DeleteToolServerCredentialErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -3736,7 +3736,7 @@ export type SetToolServerCredentialErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -4507,7 +4507,7 @@ export type RunSessionErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;

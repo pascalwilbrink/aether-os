@@ -428,6 +428,8 @@ describe('Knowledge (e2e)', () => {
       .post(`${base}/documents`)
       .send({ fileId, tags: ['ops'] })
       .expect(201);
+    // A document is a knowledge item: read back under items/.
+    expect(created.headers.location).toBe(`${base}/items/${created.body.id}`);
     expect(created.body).toMatchObject({
       type: 'document',
       title: 'runbook.md',

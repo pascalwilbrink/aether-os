@@ -78,6 +78,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
@@ -301,6 +303,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
@@ -506,6 +510,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }

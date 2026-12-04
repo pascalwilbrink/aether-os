@@ -16,6 +16,7 @@ import type { Response } from 'express';
 import {
   RequirePermission,
   ValidationProblemException,
+  Created,
   ZodSerializerDto,
 } from '@hephaestus/core';
 
@@ -42,6 +43,7 @@ export class TasksController {
 
   /** 201 for a new task, 200 for the one this `Idempotency-Key` created before. */
   @Post()
+  @Created()
   @RequirePermission('task:create', IN_PROJECT)
   @ZodSerializerDto(TaskResponse)
   async create(

@@ -12,6 +12,7 @@ import type { Response } from 'express';
 import {
   RequirePermission,
   ValidationProblemException,
+  Created,
   ZodSerializerDto,
 } from '@hephaestus/core';
 
@@ -28,6 +29,10 @@ export class TemplatedTasksController {
 
   /** As creating a task: 201 for a new one, 200 for the key's earlier one. */
   @Post()
+  @Created(
+    (task) =>
+      `/v1/organizations/${String(task.organizationId)}/projects/${String(task.projectId)}/tasks/${String(task.id)}`,
+  )
   @RequirePermission('task:create', { project: 'projectId' })
   @ZodSerializerDto(TaskResponseDto)
   async create(

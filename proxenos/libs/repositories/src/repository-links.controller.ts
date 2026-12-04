@@ -14,6 +14,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@proxenos/core';
 
@@ -43,6 +44,7 @@ export class RepositoryLinksController {
   ) {}
 
   @Post()
+  @Created()
   @RequirePermission('project:manage', IN_PROJECT)
   @ZodSerializerDto(RepositoryLinkResponse)
   link(

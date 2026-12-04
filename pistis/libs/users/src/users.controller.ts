@@ -11,7 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { PlatformAccess, ZodSerializerDto } from '@pistis/core';
+import { PlatformAccess, Created, ZodSerializerDto } from '@pistis/core';
 
 import { AccountsService } from './accounts.service.js';
 import { ChangePasswordRequest } from './dto/change-password.request.js';
@@ -42,6 +42,7 @@ export class UsersController {
   ) {}
 
   @Post()
+  @Created()
   @ZodSerializerDto(UserResponse)
   create(@Body() body: CreateUserRequest) {
     return this.accounts.createUser(body);
