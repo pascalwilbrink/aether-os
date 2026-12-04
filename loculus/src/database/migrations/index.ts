@@ -1,4 +1,8 @@
 import { Initial1795138973918 } from './1795138973918-Initial.js';
+import { PendingFilesIndex1795800000000 } from './1795800000000-PendingFilesIndex.js';
 
 /** Every migration, oldest first. */
-export const migrations = [Initial1795138973918];
+export const migrations = [
+  Initial1795138973918,
+  PendingFilesIndex1795800000000,
+];

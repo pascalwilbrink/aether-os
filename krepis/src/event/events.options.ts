@@ -48,6 +48,13 @@ export interface RabbitMqOptions {
   relayBatchSize?: number;
   /** How long published outbox rows are kept. */
   outboxRetentionMs?: number;
+  /**
+   * How long handled events are remembered in the inbox (30 days): a
+   * redelivery within it is skipped.
+   */
+  inboxRetentionMs?: number;
+  /** How often the inbox is pruned (an hour); 0 disables the timer (tests call `prune`). */
+  inboxPruneIntervalMs?: number;
   /** Unacknowledged messages a consumer holds at once. */
   prefetch?: number;
   /** Deliveries of a failing message before it goes to the dead-letter queue. */

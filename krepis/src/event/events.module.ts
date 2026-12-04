@@ -13,6 +13,7 @@ import {
   type RabbitMqOptions,
 } from './events.options.js';
 import { InboxMessageEntity } from './inbox-message.entity.js';
+import { InboxPruner } from './inbox-pruner.js';
 import { MessagePublisher } from './message-publisher.js';
 import { OutboxMessageEntity } from './outbox-message.entity.js';
 import { OutboxRelay } from './outbox-relay.js';
@@ -48,7 +49,7 @@ export class EventsModule {
           },
           { provide: MessagePublisher, useClass: RabbitMqMessagePublisher },
           OutboxRelay,
-          ...(subscribes ? [EventConsumer] : []),
+          ...(subscribes ? [EventConsumer, InboxPruner] : []),
         ]
       : [];
 

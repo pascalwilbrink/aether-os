@@ -42,6 +42,7 @@ import { CouncilPlans1795510000000 } from './1795510000000-CouncilPlans.js';
 import { SessionSyntheses1795540000000 } from './1795540000000-SessionSyntheses.js';
 import { TaskWorkContext1795600000000 } from './1795600000000-TaskWorkContext.js';
 import { PolicyDenied1795700000000 } from './1795700000000-PolicyDenied.js';
+import { DropModelTables1795800000000 } from './1795800000000-DropModelTables.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -94,4 +95,5 @@ export const migrations = [
   SessionSyntheses1795540000000,
   TaskWorkContext1795600000000,
   PolicyDenied1795700000000,
+  DropModelTables1795800000000,
 ];

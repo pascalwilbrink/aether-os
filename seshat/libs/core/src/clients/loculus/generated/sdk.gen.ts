@@ -65,7 +65,11 @@ export const listFiles = <ThrowOnError extends boolean = false>(
 
 /**
  * Declares a file and returns where to upload it. The file stays
- * `pending` until it's completed.
+ * `pending` until it's completed, and is deleted if it isn't within
+ * `PENDING_FILE_TTL_HOURS` (24 by default). Refused in a suspended
+ * organization (`ORGANIZATION_SUSPENDED`) or an archived project
+ * (`PROJECT_ARCHIVED`), as Polis says; a project Polis doesn't know is
+ * a 404.
  *
  */
 export const createFile = <ThrowOnError extends boolean = false>(
@@ -113,7 +117,7 @@ export const getFile = <ThrowOnError extends boolean = false>(
   );
 
 /**
- * A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available).
+ * A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available). Refused in a suspended organization or archived project, as declaring is.
  */
 export const getFileUpload = <ThrowOnError extends boolean = false>(
   options: Options<GetFileUploadData, ThrowOnError>,
@@ -132,6 +136,8 @@ export const getFileUpload = <ThrowOnError extends boolean = false>(
  * Checks the uploaded object against the declaration (size and
  * SHA-256) and makes the file `available` (idempotent).
  * `FILE_UPLOAD_INCOMPLETE` when the object isn't there or differs.
+ * A pending file isn't completed in a suspended organization or an
+ * archived project; one already available is still answered.
  *
  */
 export const completeFile = <ThrowOnError extends boolean = false>(

@@ -31,6 +31,7 @@ import type { DomainEvent } from './domain-event.js';
 import { EventConsumer } from './event-consumer.js';
 import { EventsModule } from './events.module.js';
 import { InboxMessageEntity } from './inbox-message.entity.js';
+import { InboxPruner } from './inbox-pruner.js';
 import { OnDomainEvent } from './on-domain-event.js';
 import { OutboxMessageEntity } from './outbox-message.entity.js';
 
@@ -297,6 +298,32 @@ describe('Event consumer (Postgres + RabbitMQ)', () => {
       'x-attempt': 3,
       'x-last-error': 'handler failed',
     });
+  });
+
+  it('prunes inbox rows past the retention period, in batches', async () => {
+    const dataSource = app.get(DataSource);
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    // 2,500 old enough to go (more than one batch), 3 to keep.
+    await dataSource.query(
+      `INSERT INTO inbox (event_id, source, event_type, received_at)
+       SELECT gen_random_uuid(), 'producer', 'thing.created',
+              $1::timestamptz - (n || ' seconds')::interval
+       FROM generate_series(1, 2500) AS n`,
+      [new Date(now - 31 * day)],
+    );
+    await dataSource.query(
+      `INSERT INTO inbox (event_id, source, event_type, received_at)
+       SELECT gen_random_uuid(), 'producer', 'thing.created', $1
+       FROM generate_series(1, 3)`,
+      [new Date(now - 29 * day)],
+    );
+
+    expect(await app.get(InboxPruner).prune(new Date(now))).toBe(2500);
+    const [{ count }] = await dataSource.query(
+      'SELECT count(*)::int AS count FROM inbox',
+    );
+    expect(count).toBe(3);
   });
 
   it('dead-letters a message that is not an event, without retrying', async () => {

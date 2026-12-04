@@ -5,19 +5,28 @@ import type { App } from 'supertest/types.js';
 
 import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
 import { configureHttpApp } from '@loculus/core';
+import { PolisClient } from '@loculus/tenancy';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
+import { FakePolis } from './fake-polis.js';
 import { tokens } from './tokens.js';
 
-/** The whole Loculus app, configured as in main.ts, on an empty database. */
+/**
+ * The whole Loculus app, configured as in main.ts, on an empty database,
+ * with `polis` (a `FakePolis`, everything active unless a test says
+ * otherwise) in place of Polis.
+ */
 export async function createApp(
   override: (builder: TestingModuleBuilder) => TestingModuleBuilder = (
     builder,
   ) => builder,
+  polis = new FakePolis(),
 ): Promise<INestApplication<App>> {
   const moduleRef = await override(
-    Test.createTestingModule({ imports: [AppModule] }),
+    Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PolisClient)
+      .useValue(polis),
   ).compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),

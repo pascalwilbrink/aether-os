@@ -56,7 +56,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Policy checks: `redact` and `transform`, denied tool calls returned to the agent, decisions on Langfuse traces (`policies.md`, Next steps 2, 3 and 5).
 - Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).
 - A tool call's start in the activity log, streaming instead of polling, retention (`tasks.md`).
-- A migration dropping the model tables Pylon took over (`../hephaestus/CLAUDE.md`).
+- ~~A migration dropping the model tables Pylon took over~~: done (2026-12-04, `DropModelTables`).
 - Councils: asking for another round or stopping the discussion from Iris, members answering in parallel (`councils.md`).
 
 **Pylon**
@@ -75,7 +75,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Only GitHub: Slack, Teams, Jira and Recall.ai connections are all to come.
 
 **Loculus**
-- Refusing uploads in a suspended organization or archived project, sweeping unfinished uploads, retention, deleting a task's files with it, events (`files.md`).
+- ~~Refusing uploads in a suspended organization or archived project, sweeping unfinished uploads~~: done (2026-12-04). Still: retention, deleting a task's files with it, events (`files.md`).
 
 **Ergon**
 - Assignments to teams and councils, queues and templates of work, handoffs, configurable types (`../ergon/CLAUDE.md`).
@@ -87,7 +87,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Organization-wide items written in Seshat, more Office formats, OCR for scanned PDFs (`../seshat/CLAUDE.md`).
 
 **Krepis**
-- Pruning the inbox, validating incoming event payloads at runtime (`../krepis/CLAUDE.md`).
+- ~~Pruning the inbox~~: done (2026-12-04, `InboxPruner`). Still: validating incoming event payloads at runtime (`../krepis/CLAUDE.md`).
 
 ## 5. User interfaces
 

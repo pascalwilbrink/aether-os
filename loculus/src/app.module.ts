@@ -23,6 +23,7 @@ import { FilesModule } from '@loculus/files';
       inject: [ConfigService],
       checks: (config: ConfigService<Env, true>) => [
         serviceCheck('pistis', config.get('PISTIS_ISSUER', { infer: true })),
+        serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
       ],
     }),
     // Pistis tokens on every request, and the permission table (Krepis).

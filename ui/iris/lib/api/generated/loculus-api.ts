@@ -18,7 +18,11 @@ export interface paths {
         put?: never;
         /**
          * @description Declares a file and returns where to upload it. The file stays
-         *     `pending` until it's completed.
+         *     `pending` until it's completed, and is deleted if it isn't within
+         *     `PENDING_FILE_TTL_HOURS` (24 by default). Refused in a suspended
+         *     organization (`ORGANIZATION_SUSPENDED`) or an archived project
+         *     (`PROJECT_ARCHIVED`), as Polis says; a project Polis doesn't know is
+         *     a 404.
          */
         post: operations["createFile"];
         delete?: never;
@@ -59,7 +63,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available). */
+        /** @description A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available). Refused in a suspended organization or archived project, as declaring is. */
         get: operations["getFileUpload"];
         put?: never;
         post?: never;
@@ -86,6 +90,8 @@ export interface paths {
          * @description Checks the uploaded object against the declaration (size and
          *     SHA-256) and makes the file `available` (idempotent).
          *     `FILE_UPLOAD_INCOMPLETE` when the object isn't there or differs.
+         *     A pending file isn't completed in a suspended organization or an
+         *     archived project; one already available is still answered.
          */
         post: operations["completeFile"];
         delete?: never;
@@ -158,10 +164,12 @@ export interface components {
          *     `FILE_UPLOAD_INCOMPLETE`: completing a file whose object isn't
          *     there, or isn't what was declared; `FILE_NOT_AVAILABLE`: downloading
          *     a file still pending; `FILE_NOT_PENDING`: a new upload for a file
-         *     that's available.
+         *     that's available; `ORGANIZATION_SUSPENDED` and `PROJECT_ARCHIVED`:
+         *     uploading (declaring, a new upload, completing) in a suspended
+         *     organization or an archived project (Polis's).
          * @enum {string}
          */
-        DomainErrorCode: "FILE_TOO_LARGE" | "FILE_UPLOAD_INCOMPLETE" | "FILE_NOT_AVAILABLE" | "FILE_NOT_PENDING";
+        DomainErrorCode: "FILE_TOO_LARGE" | "FILE_UPLOAD_INCOMPLETE" | "FILE_NOT_AVAILABLE" | "FILE_NOT_PENDING" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -491,6 +499,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     completeFile: {
