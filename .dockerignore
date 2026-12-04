@@ -1,0 +1,17 @@
+# The images build from the repository root (docker build -f <service>/Dockerfile .):
+# send the sources, never what's built, installed or secret locally.
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+docs

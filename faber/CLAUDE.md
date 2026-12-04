@@ -8,7 +8,7 @@ Faber is Aether-os's **deployment generator**: a command-line tool that writes, 
 
 Package: **`@aether-os/faber`** (a CLI, `faber`, and the Pulumi components the generated programs use), in `faber/`.
 
-Status: **scaffold.** The package exists in the workspace: `src/program.ts` declares every command with **commander** (each answers "not implemented yet", exit code 2), `src/prompts.ts` asks questions with **inquirer** (`@inquirer/prompts`, behind a `Prompts` interface), `src/cli.ts` is the `faber` bin, `src/index.ts` is where the components will go, with unit tests. No command works yet, there's no `deploy/` and no Dockerfile in the repository; the design below is the starting point.
+Status: **scaffold.** The package exists in the workspace: `src/program.ts` declares every command with **commander** (each answers "not implemented yet", exit code 2), `src/prompts.ts` asks questions with **inquirer** (`@inquirer/prompts`, behind a `Prompts` interface), `src/cli.ts` is the `faber` bin, `src/index.ts` is where the components will go, with unit tests. No command works yet and there's no `deploy/`. The images exist (written by hand, from one template: `<service>/Dockerfile`, `ui/iris/Dockerfile`, `ui/atlas/Dockerfile`, `echo/Dockerfile`, and the all-in-one `Dockerfile` at the root; root `../CLAUDE.md`, Container images); `faber image` takes them over. The design below is the starting point.
 
 - Statements without a marker are **decided** with the platform's owner: Faber generates deployments for the existing services; targets are pluggable; plain Pulumi resources; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; one shared deployment; one shared OPA; no release workflow; nothing deployed for Hephaestus's sandboxes; Pistis's clients written centrally; OpenBao bootstrapped by a person following Faber's instructions.
 - **(Proposal)** marks a recommendation to confirm, or build in its smallest form.
@@ -42,7 +42,7 @@ The platform has no way to ship it: no images, no Kubernetes manifests or Helm c
 | **Hephaestus's sandboxes** | Faber **deploys nothing** for them. In production they're expected to be **Docker's sandboxes** (microVM-backed, run by Docker, outside the cluster); Hephaestus's descriptor sets its sandbox driver and the OpenBao path of the provider's credentials, and that's all. The Kubernetes target never gives Hephaestus the Docker socket. |
 | **Pistis's clients, centrally** | The platform program writes Pistis's `PISTIS_CLIENTS` from every descriptor's `pistisClient` (Iris's and Atlas's with redirect URIs from their routes), each client's secret from OpenBao (`platform/pistis-clients/<client>`). Service programs register nothing in Pistis; adding a service's client means regenerating and deploying the platform. |
 | **Bootstrapping OpenBao** | A **person** does it, following the instructions Faber writes (Bootstrapping OpenBao, below). Faber never initializes, unseals or fills OpenBao itself. |
-| **Images** | One image per service, built from the workspace (Krepis injected, the service's `dist/`, production dependencies only). Faber writes the Dockerfile too (`faber image`), from one template, so images stay alike. Building and pushing is done outside this repository's CI (No release workflow). |
+| **Images** | One image per service, built from the workspace (Krepis injected, the service's `dist/`, production dependencies only). Faber writes the Dockerfile too (`faber image`), from one template, so images stay alike: the hand-written ones (`../polis/Dockerfile` and the others) are that template, and `faber image` must reproduce them, then own them. Building and pushing is done outside this repository's CI (No release workflow). |
 
 ## The descriptor
 
@@ -173,7 +173,7 @@ All the earlier questions are settled (Decisions). None open now; add new ones h
 ## Roadmap (Proposal)
 
 1. The package and the CLI skeleton; `faber init` and `faber check` on the descriptors; descriptors for every service.
-2. `faber image`: one Dockerfile template, images built in CI.
+2. `faber image`: the Dockerfiles' template (from the hand-written ones), and `faber check` keeping them current.
 3. The components and the `kubernetes` target, with mocked unit tests; `faber generate`; `deploy/platform` and one service (Polis) deployed to a local cluster.
 4. Every service, Iris and Atlas; migrations, routes, Pistis clients; the shared OPA.
 5. A second target (`aws` or `azure`).
