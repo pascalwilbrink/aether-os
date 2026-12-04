@@ -30,6 +30,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
 | **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
 | **`ETag` / `If-Match` on every API** | `api.md` (Not yet) | Some services have it, not all. |
+| **Refusing revoked members before their token expires** | `identity.md` (Not yet) | A revoked membership keeps working until the token expires; only Kerykes consumes `membership.revoked`, to stop notifying. |
 | **Organization and project deletion** | `events.md` (`organization.deleted`, `project.deleted` not built) | Polis can suspend and archive, never delete. |
 
 ## 3. Services that don't exist yet
@@ -100,11 +101,14 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Knowledge an execution used** | On the task page; it's only in the activity log for now (`knowledge.md`). |
 | **End-to-end tests of the UIs** | Iris and Atlas have unit tests only; nothing drives them in a browser. |
 
-## 6. Documents that no longer match the code
+## 6. Documents that no longer matched the code
 
-- `models.md` says policy checks, the gateway's HTTP endpoint and LLM spans to Langfuse aren't built: all three are (`policies.md`, Pylon, Hephaestus's traces).
-- `identity.md` says services don't react to Polis's revocation events yet; most services now consume `organization.suspended` and the membership events. Check what each does and update it.
-- `../faber/CLAUDE.md` says services don't read OpenBao yet: they do, for tenants' secrets, through Krepis's `SecretStore` (section 1 above). Correct it to "their own configuration secrets".
+Corrected on 2026-12-04 (kept here so the review's record is complete):
+
+
+- ~~`models.md` said policy checks, the gateway's HTTP endpoint and LLM spans to Langfuse weren't built~~: all three are; corrected.
+- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), but no service refuses a revoked member's token before it expires; that stays missing (section 2).
+- ~~`../faber/CLAUDE.md` said services don't read OpenBao yet~~: they do for tenants' secrets; it now says only their own configuration secrets are missing.
 
 ## Suggested order
 
