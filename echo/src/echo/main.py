@@ -11,14 +11,16 @@ from echo.config import load_settings
 def create_app() -> FastAPI:
     app = FastAPI(title="Echo", version="0.0.1")
 
+    # The same shape as Krepis's HealthModule (../../krepis), which Uptime
+    # Kuma and the images' healthchecks read.
     @app.get("/health/live")
     def live() -> dict[str, str]:
-        return {"status": "up"}
+        return {"status": "ok", "service": "echo"}
 
     @app.get("/health")
     def health() -> dict[str, object]:
         # Nothing to check yet: Hephaestus and Pistis join when Echo calls them.
-        return {"service": "echo", "status": "up", "checks": {}}
+        return {"status": "ok", "service": "echo", "checks": {}}
 
     return app
 

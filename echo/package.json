@@ -1,0 +1,14 @@
+{
+  "name": "@aether-os/echo",
+  "version": "0.0.1",
+  "description": "Aether-os voice (Python, uv): this file only lets the workspace's scripts reach it",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "start:dev": "sh scripts/uv.sh run uvicorn echo.main:app --app-dir src --reload --host 0.0.0.0 --port ${PORT:-3017}",
+    "lint": "sh scripts/uv.sh run ruff check .",
+    "format": "sh scripts/uv.sh run ruff format .",
+    "format:check": "sh scripts/uv.sh run ruff format --check .",
+    "test": "sh scripts/uv.sh run pytest -q"
+  }
+}

@@ -31,6 +31,7 @@ const SERVICES = [
   ['Episteme', 3014],
   ['Initium', 3015],
   ['Themis', 3016],
+  ['Echo', 3017],
   ['Atlas', Number(process.env.ATLAS_PORT ?? 3012)],
 ];
 

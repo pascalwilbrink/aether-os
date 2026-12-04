@@ -7,13 +7,13 @@ client = TestClient(create_app())
 
 
 def test_live():
-    assert client.get("/health/live").json() == {"status": "up"}
+    assert client.get("/health/live").json() == {"status": "ok", "service": "echo"}
 
 
 def test_health():
     body = client.get("/health").json()
     assert body["service"] == "echo"
-    assert body["status"] == "up"
+    assert body["status"] == "ok"
 
 
 def test_settings_defaults():
