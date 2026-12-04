@@ -50,6 +50,7 @@ const TASK_FAILURE: Record<
   infrastructure: 'infrastructure',
   access_denied: 'access_denied',
   verification_failed: 'verification_failed',
+  policy_denied: 'policy_denied',
 };
 
 /**

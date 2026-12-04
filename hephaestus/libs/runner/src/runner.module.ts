@@ -7,6 +7,7 @@ import { HealthRegistry, type Env } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { ArtifactsModule } from '@hephaestus/artifacts';
 import { ModelGateway, ModelsModule } from '@hephaestus/models';
+import { PoliciesModule, PolicyChecks } from '@hephaestus/policies';
 import { SkillsModule, SkillsService } from '@hephaestus/skills';
 import { ToolServersService, ToolsModule } from '@hephaestus/tools';
 import { WorkspacesModule, WorkspacesService } from '@hephaestus/workspaces';
@@ -71,6 +72,7 @@ import {
     TasksModule,
     AgentsModule,
     ModelsModule,
+    PoliciesModule,
     ToolsModule,
     SkillsModule,
     WorkspacesModule,
@@ -93,6 +95,7 @@ import {
         SkillsService,
         FileStore,
         KnowledgeBase,
+        PolicyChecks,
       ],
       useFactory: (
         config: ConfigService<Env, true>,
@@ -101,6 +104,7 @@ import {
         skills: SkillsService,
         files: FileStore,
         knowledge: KnowledgeBase,
+        policies: PolicyChecks,
       ) => {
         switch (config.get('AGENT_RUNTIME', { infer: true })) {
           case 'mastra':
@@ -115,6 +119,7 @@ import {
                 config.get('TASK_FILE_MAX_BYTES', { infer: true }),
               ),
               knowledge,
+              policies,
             );
           case 'echo':
             return new EchoAgentRuntime();

@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Initium
+
+Initium is Aether-os's **onboarding** service: a person who has signed in (a Pistis user) creates an organization from scratch and sets it up, step by step. *Initium* is Latin for "a beginning".
+
+Package: **`@aether-os/initium`**, port **`3015`**, database `initium`.
+
+Status: **API only** (What's built, below). Iris's or Atlas's onboarding screens come later.
+
+Read the root `../CLAUDE.md` first, and `../polis/CLAUDE.md` before changing any step: nearly everything Initium does is a call to Polis.
+
+## Decisions
+
+| Question | Decision |
+|---|---|
+| **Who onboards** | **Signed-in people only.** Signing up is Pistis's: Initium starts once the person has a Pistis account and a token without an organization (`resource=urn:aether-os`). Service accounts and services can't onboard (`403`). |
+| **The steps** | `organization` (required, first), then in any order, each skippable: `structure` (departments and teams), `project` (the first one), `modelKey` (the organization's key for a model provider), `invitations` (colleagues). `complete` skips what hasn't started. |
+| **Whose authority** | **The person's own token, never Initium's.** Every call to Polis and Pylon carries the request's token, so the owning service checks its own permissions (creating an organization: any user, who becomes its owner; departments and teams: `org:manage`; the project: `project:create`; persons and memberships: `member:manage`; the key: `org:secret:write`). Initium has no Pistis client and no platform permission. |
+| **The organization's token** | The `organization` step takes any user token. Every later step needs a token **for the onboarding's organization** (`resource=urn:aether-os:org:<id>`, which the person can get once the organization exists): with another one it's `403 ORGANIZATION_TOKEN_REQUIRED`, with the organization's ID in the problem. |
+| **What Initium keeps** | Each step's plan and the IDs Polis gave back (`onboardings.steps`, `jsonb`), never secrets: the model key goes to Pylon (OpenBao) and is never stored, logged, returned or put in an event. Polis stays the owner of everything created. |
+| **Retries** | Steps record each ID as it comes back, outside any long transaction (the row is reloaded under a lock for each record), so a step that failed half way (`in_progress`) resumes with the same request. Something Polis already has from a lost answer is **taken over** only if it's the same person's: an organization the caller owns with that slug (from their memberships), a department, team or project with that slug that the caller created (`createdBy`), a person with that email address, an existing membership. Otherwise Polis's refusal comes back (`409 …_SLUG_TAKEN`). |
+| **Changing a half-done plan** | Allowed for what wasn't created yet (a refused slug can be corrected); what exists must stay as it was (`STEP_PLAN_CHANGED`). A done step repeats only with the same plan (an idempotent retry), except the model key, which may be replaced. |
+| **Invitations** | Each colleague becomes a **Polis person** (linked to their Pistis user by email address). Those who have signed up get access at once, a membership with the chosen role (`admin`, `member` or `viewer`; owners are made in Atlas). Those who haven't are `awaiting_sign_up`: an owner or admin gives them access in Atlas once they've signed up. **Nobody is emailed yet.** Next (`../docs/invitations.md`): Polis invitations, applied by Polis when they sign up with a verified address. |
+| **One at a time** | One onboarding in progress per person (a partial unique index); starting again returns it. Completed and abandoned ones are kept. Abandoning leaves what was created in Polis. |
+| **Events** | `onboarding.started`, `.step-finished`, `.completed`, `.abandoned` on `initium.events`, with the onboarding as aggregate, IDs and states only (`../contracts/initium.asyncapi.yaml`). Initium consumes nothing yet. |
+
+## Open questions
+
+1. ~~**Accepting an invitation automatically.**~~ **Settled:** Polis grants invited roles itself (`../docs/invitations.md`, a proposal, not built). The `invitations` step will create each person with an invitation (`PersonRequest.invitation`) instead of creating memberships; outcomes become `member` and `invited`. Until Polis has it, the step works as built (`awaiting_sign_up`, access given in Atlas).
+2. **Emailing colleagues.** Kerykes on Polis's `person-invitation.created` (`../docs/invitations.md`, In Atlas and Kerykes), not on Initium's events.
+3. **Templates.** Suggested departments and teams by kind of organization, and a starter agent in the first project (Agora), as further steps.
+4. **Abandoned organizations.** An organization created and then abandoned stays in Polis; should Initium ask Polis to suspend it, or is that the owner's choice?
+
+## What's built
+
+- **`../contracts/initium.openapi.yaml`** (0.1.0) and **`../contracts/initium.asyncapi.yaml`** (0.1.0), generated into `libs/core` with Polis's and Pylon's clients (`pnpm generate:api`).
+- **`libs/onboarding`:**
+  - `domain/onboarding.ts`, pure and unit-tested: the steps and their statuses, what may run when (`mayRun`, `skip`, `complete`, `assertMayAbandon`), plans (`structurePlan` with slugs from names, `invitationsPlan`), and changing a half-done plan (`keepsCreated`, `withCreated`).
+  - `OnboardingStore`: the `onboardings` table; `change` reloads the row under a lock, applies a mutation, bumps `version` and writes its events to the outbox in one transaction.
+  - `OnboardingService`: the steps, calling `PolisGateway` and `PylonGateway` (generated clients, the person's token passed on, `upstreamCall` turning their answers into problems: refusals with their status and code, failures `503`); `OnboardingController` (`/v1/onboardings…`, `@Authenticated()`; the service checks the person and the organization's token).
+- **`src/`:** configuration (`POLIS_URL`, `PYLON_URL`, `UPSTREAM_TIMEOUT_MS` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis, Pylon), events (publishes `initium.events`), migration `Initial`.
+- **Tests:** `pnpm test`: the domain, the service against fakes of Polis, Pylon and the store (`test/fake-polis.ts`, `test/fake-pylon.ts`: steps, resuming, taking over, tokens, secrets kept out), the upstream error mapping. `pnpm test:e2e` against Postgres and RabbitMQ with Polis and Pylon faked (`test/onboarding.e2e-spec.ts`, `test/health.e2e-spec.ts`).
+- **Not yet:** screens (Iris), emails (Kerykes), invitations applied on sign-up (Polis, `../docs/invitations.md`).
+
+```bash
+cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3015)
+pnpm generate:api                        # types and Zod from ../contracts/initium.*.yaml; Polis's and Pylon's clients
+pnpm build | lint | test
+pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)
+```
+
+## Rules
+
+- Follow `../docs/engineering.md` and `../docs/api.md` like every service: controller → service → store, the domain pure, Zod DTOs from the spec, events through the outbox.
+- **Never call Polis or Pylon with anything but the person's token**, and never add a platform permission to Initium to get around one of theirs: settle it in the owning service (open question 1).
+- **Never hold a transaction open across a call to another service**: record progress with `OnboardingStore.change`.
+- **No secrets, names or email addresses in events or logs.** The model key is passed through only.
+
+## What Initium must not own
+
+Organizations, departments, teams, persons, projects and memberships (Polis); accounts and tokens (Pistis); model keys (Pylon, OpenBao); notifications (Kerykes); screens (Iris, Atlas).

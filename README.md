@@ -26,7 +26,9 @@ Aether OS is a set of independently deployable services, each owning its own dom
 | **Seshat** | 3009 | Project knowledge: documents, decisions, facts, conventions and lessons, with hybrid search (keywords and meaning) | Active |
 | **Pylon** | 3011 | The model gateway: every model call and embedding goes through it, with the model catalogue, provider keys, metering and budgets | Active |
 | **Ergon** | 3013 | Work management: work items that people and agents do together, who is assigned, what blocks what, and what happened | Active (first slice) |
-| **Episteme** | 3014 | Knowledge governance: the organization's policies, procedures and other authoritative knowledge, their versions, review, publication and stewardship | Shell (no domain yet) |
+| **Episteme** | 3014 | Knowledge governance: the organization's policies, procedures and other authoritative knowledge, their versions, review, publication and stewardship | Active (the core) |
+| **Initium** | 3015 | Onboarding: a signed-in person creates an organization from scratch and sets it up (departments and teams, a first project, a model key, colleagues), with their own token | Active (API only) |
+| **Faber** | – | Deployments: a command-line tool that generates a Pulumi TypeScript program for each service and the shared platform, for Kubernetes first and other targets later | Design only |
 | **Krepis** | – | `@aether-os/krepis`, the shared foundation library for the NestJS services: tokens and permissions, events and the outbox, transactions, pagination, HTTP conventions, telemetry and logging | Active (library) |
 | **Themis** | – | Policies: versioned Rego policy sets per organization and project, served to OPA, enforced with the Agent Policy Specification | Planned |
 | **Echo** | – | Voice: talking to agents over WebRTC, in the same session as the chat | Proposed |

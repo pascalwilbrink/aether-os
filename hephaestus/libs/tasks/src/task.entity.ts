@@ -35,7 +35,7 @@ export type StoredWorkContext = Required<ApiTypes.TaskWorkContext>;
 )
 @Check(
   'ck_tasks_failure_reason',
-  `failure_reason IS NULL OR failure_reason IN ('agent_failed', 'verification_failed', 'rejected', 'timeout', 'budget_exceeded', 'infrastructure', 'subtask_failed', 'access_denied')`,
+  `failure_reason IS NULL OR failure_reason IN ('agent_failed', 'verification_failed', 'rejected', 'timeout', 'budget_exceeded', 'infrastructure', 'subtask_failed', 'access_denied', 'policy_denied')`,
 )
 // Keyset pagination: a project's tasks, newest first.
 @Index('ix_tasks_project_id_created_at_id', ['projectId', 'createdAt', 'id'])

@@ -182,6 +182,17 @@ export const zEnv = z.object({
    * it agents have none.
    */
   SESHAT_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
+   * Policy checks on agent runs (../docs/policies.md, the Agent Policy
+   * Specification): `none` (the default) checks nothing; `opa` puts every
+   * model call's input, every tool call and every output of tasks and
+   * sessions through OPA (`OPA_URL`), failing closed.
+   */
+  POLICY_DRIVER: z.enum(['none', 'opa']).default('none'),
+  /** OPA's API, with `POLICY_DRIVER=opa` (required then). */
+  OPA_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** How long one decision may take; past it the run is denied (and retried). */
+  OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
   /** The largest file a task starts from, or an agent submits from its sandbox. */
   TASK_FILE_MAX_BYTES: z.coerce
     .number()

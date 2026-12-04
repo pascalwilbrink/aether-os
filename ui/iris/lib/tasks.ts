@@ -50,6 +50,7 @@ const FAILURES: Record<NonNullable<Task["failureReason"]>, string> = {
   infrastructure: "Infrastructure kept failing",
   subtask_failed: "A subtask failed",
   access_denied: "Its service account isn't allowed in this project",
+  policy_denied: "A policy stopped it",
 };
 
 export function failureLabel(reason: Task["failureReason"]): string | null {

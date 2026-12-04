@@ -1,0 +1,162 @@
+asyncapi: 3.0.0
+info:
+  title: Initium events
+  version: 0.1.0
+  description: |
+    Events Initium publishes to the `initium.events` topic exchange on
+    RabbitMQ; the routing key is the event type. Every message is the Krepis
+    `DomainEvent` envelope (see `../docs/events.md`), JSON, persistent, with
+    the event ID as AMQP `messageId` and the event type as `type`.
+
+    Delivery is at least once (transactional outbox and relay): deduplicate
+    on `eventId`. Every event has the **onboarding** as aggregate and its
+    `version` as `aggregateVersion`. `organizationId` is null until the
+    onboarding's organization exists. Payloads carry IDs and states only:
+    never names, email addresses or keys.
+
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: RabbitMQ from ../docker-compose.yml
+
+channels:
+  initiumEvents:
+    address: initium.events
+    description: Topic exchange; consumers bind their own durable queue (`<consumer>.initium-events`) to the routing keys they need.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: initium.events
+          type: topic
+          durable: true
+          autoDelete: false
+    messages:
+      onboardingStarted: { $ref: '#/components/messages/onboardingStarted' }
+      onboardingStepFinished: { $ref: '#/components/messages/onboardingStepFinished' }
+      onboardingCompleted: { $ref: '#/components/messages/onboardingCompleted' }
+      onboardingAbandoned: { $ref: '#/components/messages/onboardingAbandoned' }
+
+operations:
+  publishInitiumEvents:
+    action: send
+    channel: { $ref: '#/channels/initiumEvents' }
+    messages:
+      - $ref: '#/channels/initiumEvents/messages/onboardingStarted'
+      - $ref: '#/channels/initiumEvents/messages/onboardingStepFinished'
+      - $ref: '#/channels/initiumEvents/messages/onboardingCompleted'
+      - $ref: '#/channels/initiumEvents/messages/onboardingAbandoned'
+
+components:
+  messages:
+    onboardingStarted:
+      name: onboarding.started
+      summary: A person started an onboarding.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: onboarding.started }
+              payload: { $ref: '#/components/schemas/OnboardingStarted' }
+    onboardingStepFinished:
+      name: onboarding.step-finished
+      summary: A step was done or skipped.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: onboarding.step-finished }
+              payload: { $ref: '#/components/schemas/OnboardingStepFinished' }
+    onboardingCompleted:
+      name: onboarding.completed
+      summary: The onboarding was completed.
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: onboarding.completed }
+              payload: { $ref: '#/components/schemas/OnboardingClosed' }
+    onboardingAbandoned:
+      name: onboarding.abandoned
+      summary: The onboarding was given up (what it created stays).
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: onboarding.abandoned }
+              payload: { $ref: '#/components/schemas/OnboardingClosed' }
+
+  schemas:
+    Uuid: { type: string, format: uuid }
+    Envelope:
+      type: object
+      description: Krepis's `DomainEvent`.
+      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      properties:
+        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventType: { type: string }
+        schemaVersion: { type: integer, const: 1 }
+        aggregateId: { $ref: '#/components/schemas/Uuid', description: The onboarding. }
+        aggregateVersion: { type: integer, minimum: 1 }
+        occurredAt: { type: string, format: date-time }
+        organizationId:
+          description: The onboarding's organization; null before it exists.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        projectId: { type: 'null' }
+        actor:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [sub, sub_type]
+              properties:
+                sub: { type: string }
+                sub_type: { enum: [user, service_account, service] }
+        payload: { type: object }
+    OnboardingStarted:
+      type: object
+      additionalProperties: false
+      required: [onboardingId, userId]
+      properties:
+        onboardingId: { $ref: '#/components/schemas/Uuid' }
+        userId: { type: string, description: The person's Pistis `sub`. }
+    OnboardingStepFinished:
+      type: object
+      additionalProperties: false
+      required: [onboardingId, userId, step, outcome, createdIds]
+      properties:
+        onboardingId: { $ref: '#/components/schemas/Uuid' }
+        userId: { type: string }
+        step: { enum: [organization, structure, project, modelKey, invitations] }
+        outcome: { enum: [done, skipped] }
+        createdIds:
+          type: array
+          description: What the step created in Polis (organization, departments, teams, project, persons); empty for a skipped step or the model key.
+          items: { $ref: '#/components/schemas/Uuid' }
+    OnboardingClosed:
+      type: object
+      additionalProperties: false
+      required: [onboardingId, userId, steps]
+      properties:
+        onboardingId: { $ref: '#/components/schemas/Uuid' }
+        userId: { type: string }
+        steps:
+          type: object
+          description: Each step's status when it closed.
+          required: [organization, structure, project, modelKey, invitations]
+          properties:
+            organization: { $ref: '#/components/schemas/StepStatus' }
+            structure: { $ref: '#/components/schemas/StepStatus' }
+            project: { $ref: '#/components/schemas/StepStatus' }
+            modelKey: { $ref: '#/components/schemas/StepStatus' }
+            invitations: { $ref: '#/components/schemas/StepStatus' }
+    StepStatus:
+      enum: [pending, in_progress, done, skipped]

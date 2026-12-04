@@ -479,6 +479,7 @@ The run timeout covers only time spent running, not time waiting in the states w
 |---|---|---|
 | Infrastructure (sandbox crash, missed heartbeat, OPA, Kriterion or provider unreachable, provider 429/5xx) | Hephaestus, automatically | New execution, exponential backoff, at most 3 executions per attempt (a platform setting for now; a project setting later). An execution interrupted by Hephaestus shutting down is retried without counting |
 | Failed checks | The agent, within the task | Revision rounds, at most 3 (template setting), then `verification_failed` |
+| Policy denied a model call's input, a tool call or an output (`policies.md`) | Nobody: retrying won't change the policy's answer | The execution and the task fail `policy_denied` (a policy that couldn't be evaluated is an infrastructure failure, retried) |
 | Agent failure in a subtask | The parent's agent | See Subtask failure |
 | Any terminal `failed` task | A person with `task:create`, or the parent | New execution of the same task, with the same pinned inputs; unblocks its dependents |
 

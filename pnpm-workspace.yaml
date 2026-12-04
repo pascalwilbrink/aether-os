@@ -13,6 +13,7 @@ packages:
   - pylon
   - ergon
   - episteme
+  - initium
   - ui/iris
   - ui/atlas
   - ui/design

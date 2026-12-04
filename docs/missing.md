@@ -1,0 +1,119 @@
+# What's missing
+
+A review of the whole repository (services, UIs, contracts, infrastructure, design documents): what isn't built yet, ordered by what blocks Aether-os most. It replaces nothing: each item points to the document that owns it. Keep it current: strike items as they're built, and add new ones.
+
+Reviewed on 2026-12-04, on the branch that added Initium, policy checks and the Faber and invitations designs.
+
+## 1. Running it anywhere but a laptop
+
+Nothing can be deployed today. Every item here blocks a first production environment.
+
+| Missing | Where it's designed | Notes |
+|---|---|---|
+| **Container images**: no Dockerfile in the repository | `../faber/CLAUDE.md` (`faber image`) | The first step: everything else needs an image per service, Iris and Atlas. |
+| **Faber itself**: the CLI, the components, the Kubernetes target, `deploy/` | `../faber/CLAUDE.md` (Roadmap) | Design only. |
+| **`faber.yaml` per service** | `../faber/CLAUDE.md` (The descriptor) | Needs `faber init`, then a person's review. |
+| **Production secrets** | `engineering.md`, `../faber/CLAUDE.md` (Bootstrapping OpenBao) | Krepis has a `SecretStore` on OpenBao, used for tenants' secrets (Pylon's keys, Proxenos's GitHub App, Hephaestus's tool credentials). Services' own secrets (`PISTIS_CLIENT_SECRET`, database and RabbitMQ passwords) still come from environment variables. |
+| **Production sandboxes** for Hephaestus | `../CLAUDE.md` (step 6), `../faber/CLAUDE.md` | Only the Docker driver exists; no microVM provider (Docker's sandboxes, probably). |
+| **Backups and restore** of the Postgres databases and of Loculus's storage | not designed | CloudNativePG can do it; nothing says how often, where, or how a restore is tested. |
+| **A release process** | decided: none in the repository (`../faber/CLAUDE.md`) | Still needs to exist somewhere: image tags, migration order, rollbacks. |
+
+## 2. Security and identity
+
+| Missing | Where it's designed | Notes |
+|---|---|---|
+| **Password reset** | not designed | Pistis has password sign-in but no way to recover a lost password. |
+| **Email verification for password users** | `invitations.md` (open question 1) | Also what makes invitations work for password sign-ups. |
+| **Multi-factor authentication** (TOTP, WebAuthn) | not designed | Nothing in Pistis; external providers may do it themselves. |
+| **Rate limiting** on the public APIs (sign-in above all) | `api.md` (`Retry-After` not yet) | No limiter in any service. |
+| **Deleting a user and their personal data** | not designed | Pistis can disable a user, not erase one; persons in Polis, assignments in Ergon and stewards in Episteme hold names and addresses. |
+| **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
+| **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
+| **`ETag` / `If-Match` on every API** | `api.md` (Not yet) | Some services have it, not all. |
+| **Refusing revoked members before their token expires** | `identity.md` (Not yet) | A revoked membership keeps working until the token expires; only Kerykes consumes `membership.revoked`, to stop notifying. |
+| **Organization and project deletion** | `events.md` (`organization.deleted`, `project.deleted` not built) | Polis can suspend and archive, never delete. |
+
+## 3. Services that don't exist yet
+
+| Service | Where it's designed | What waits for it |
+|---|---|---|
+| **Themis**: versioned Rego policy sets, OPA bundles | `policies.md` (Next steps 1) | Agent versions' `policySetVersionId` (null today); per-organization policies; policy-driven approvals; Faber's shared OPA pulls bundles from it. |
+| **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
+| **Echo**: voice | `interaction.md` | Talking to sessions over WebRTC. |
+| **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
+
+## 4. Gaps in the services that exist
+
+**Polis**
+- Invitations and the `requireVerifiedEmail` setting (`invitations.md`, proposal). Pistis's `emailVerified` on user events comes with it.
+
+**Initium**
+- Switching the colleagues step to Polis's invitations once they exist (`../initium/CLAUDE.md`, open question 1).
+- Templates (suggested structure, a starter agent); what happens to abandoned organizations (open questions 3 and 4).
+- Its end-to-end tests have never run (no Docker where they were written): CI's first run is the first.
+
+**Hephaestus**
+- Policy checks: `redact` and `transform`, denied tool calls returned to the agent, decisions on Langfuse traces (`policies.md`, Next steps 2, 3 and 5).
+- Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).
+- A tool call's start in the activity log, streaming instead of polling, retention (`tasks.md`).
+- A migration dropping the model tables Pylon took over (`../hephaestus/CLAUDE.md`).
+- Councils: asking for another round or stopping the discussion from Iris, members answering in parallel (`councils.md`).
+
+**Pylon**
+- Fallback models; `maxCostUsd` on templates and automations; project maximum and default budgets; `pausedTimeoutDays` (`models.md`).
+- Which models an organization or project may use, by policy (`policies.md`, Next steps 4).
+
+**Kairos**
+- Other triggers: schedules, Slack, Jira, Hephaestus's own events; comment filters; automation templates; the per-automation concurrency limit (`automations.md`, `tasks.md`).
+- Workflows (branching, waits, approvals), which Ergon and Episteme both expect (`../ergon/CLAUDE.md`).
+
+**Kerykes**
+- Preferences, digests, rate limits, watchers, Slack and Teams, bounce handling, inbox retention (`notifications.md`).
+- Emails for invitations (`invitations.md`) and the knowledge inbox (`knowledge.md`).
+
+**Proxenos**
+- Only GitHub: Slack, Teams, Jira and Recall.ai connections are all to come.
+
+**Loculus**
+- Refusing uploads in a suspended organization or archived project, sweeping unfinished uploads, retention, deleting a task's files with it, events (`files.md`).
+
+**Ergon**
+- Assignments to teams and councils, queues and templates of work, handoffs, configurable types (`../ergon/CLAUDE.md`).
+
+**Episteme**
+- Attachments, review schedules, and a UI (`../episteme/CLAUDE.md`); moving Seshat's governance over.
+
+**Seshat**
+- Organization-wide items written in Seshat, more Office formats, OCR for scanned PDFs (`../seshat/CLAUDE.md`).
+
+**Krepis**
+- Pruning the inbox, validating incoming event payloads at runtime (`../krepis/CLAUDE.md`).
+
+## 5. User interfaces
+
+| Missing | Notes |
+|---|---|
+| **Work (Ergon) in Iris** | No pages for work items, assignments or dependencies, though Kerykes already notifies people about them. |
+| **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
+| **Onboarding (Initium) screens** | API only; a new person has no guided way in. |
+| **Invitations in Atlas** | Pending invitations, revoking, the organization's `requireVerifiedEmail` setting. |
+| **Copilot actions** | Approving drafts, cancelling and retrying tasks from the copilot; the copilot outside projects (`interaction.md`). |
+| **Knowledge an execution used** | On the task page; it's only in the activity log for now (`knowledge.md`). |
+| **End-to-end tests of the UIs** | Iris and Atlas have unit tests only; nothing drives them in a browser. |
+
+## 6. Documents that no longer matched the code
+
+Corrected on 2026-12-04 (kept here so the review's record is complete):
+
+
+- ~~`models.md` said policy checks, the gateway's HTTP endpoint and LLM spans to Langfuse weren't built~~: all three are; corrected.
+- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), but no service refuses a revoked member's token before it expires; that stays missing (section 2).
+- ~~`../faber/CLAUDE.md` said services don't read OpenBao yet~~: they do for tenants' secrets; it now says only their own configuration secrets are missing.
+
+## Suggested order
+
+1. Images, then Faber's first slice (`init`, `check`, one service on a local cluster): nothing ships without them.
+2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
+3. Rate limiting on Pistis's sign-in and the public APIs.
+4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.
+5. Themis, then Kriterion.

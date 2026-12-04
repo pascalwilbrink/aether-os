@@ -1,0 +1,27 @@
+import { z } from 'zod';
+
+import { zAuthEnv } from '@aether-os/krepis';
+
+/** Initium's environment, validated at startup; see `.env.example`. */
+export const zEnv = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().positive().default(3015),
+  /** Initium's own Postgres database. */
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** RabbitMQ: Initium's events go out through the outbox. */
+  RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
+  /** How often the relay publishes waiting events; 0 turns it off. */
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
+  /** Pistis, whose access tokens every request needs. */
+  ...zAuthEnv.shape,
+  /** Polis's API, called with the person's own token. */
+  POLIS_URL: z.url({ protocol: /^https?$/ }),
+  /** Pylon's API (model keys), called with the person's own token. */
+  PYLON_URL: z.url({ protocol: /^https?$/ }),
+  /** Per call to Polis or Pylon. */
+  UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+});
+
+export type Env = z.infer<typeof zEnv>;

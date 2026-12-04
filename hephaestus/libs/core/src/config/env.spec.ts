@@ -50,6 +50,9 @@ describe('zEnv', () => {
       TOOL_SERVER_ALLOW_PRIVATE: false,
       TOOL_SERVER_TRUSTED_ORIGINS: [],
       TOOL_CALL_TIMEOUT_MS: 60_000,
+      // No policy checks unless a driver is configured.
+      POLICY_DRIVER: 'none',
+      OPA_TIMEOUT_MS: 5000,
       TASK_FILE_MAX_BYTES: 25 * 1024 * 1024,
       SANDBOX_PROXY_IMAGE: 'node:22-alpine',
       SANDBOX_EGRESS_NETWORK: 'bridge',
