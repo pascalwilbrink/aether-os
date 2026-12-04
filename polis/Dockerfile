@@ -14,7 +14,9 @@ ARG NODE_VERSION=22
 
 FROM node:${NODE_VERSION}-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-# The store stays in this stage (pnpm fetch, then installs offline from it).
+# The store stays in this stage (pnpm fetch, then installs offline from it;
+# the legacy deploy resolves again and needs the registry's metadata, which
+# pnpm fetch doesn't keep).
 ENV npm_config_store_dir=/pnpm/store
 RUN corepack enable
 WORKDIR /repo
@@ -25,7 +27,7 @@ RUN pnpm fetch
 COPY . .
 RUN pnpm install --frozen-lockfile --offline --filter "polis..." \
   && pnpm --filter "polis..." build \
-  && pnpm --filter polis deploy --legacy --prod --offline /out \
+  && pnpm --filter polis deploy --legacy --prod /out \
   && cp -r polis/dist /out/dist
 
 FROM node:${NODE_VERSION}-bookworm-slim
