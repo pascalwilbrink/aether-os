@@ -6,7 +6,8 @@ info:
     Policies (`../themis/CLAUDE.md`, `../docs/policies.md`): versioned Rego
     policy sets of an organization, scoped to the whole organization, one of
     its projects, or the agent versions that pin them, and the one bundle
-    the platform's OPA pulls with all of them in it.
+    the platform's OPA pulls with all of them in it. Agora asks whether an
+    agent version may pin a version (`checkPolicyPin`).
 
     A set's versions move draft → published → deprecated, and only one
     version of a set is published at a time. Only a draft changes.
@@ -335,6 +336,32 @@ paths:
         '409': { $ref: '#/components/responses/DomainError' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
+  /v1/organizations/{organizationId}/policy-pin-checks:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      tags: [policy-set-versions]
+      operationId: checkPolicyPin
+      x-permission: '`platform:read` (platform services only: Agora)'
+      description: |
+        Whether an agent version in the organization may pin this policy set
+        version, for Agora to check before it creates the version: a
+        `published` version of one of the organization's active `agent`
+        sets (`POLICY_SET_VERSION_NOT_PINNABLE` otherwise, including another
+        organization's version or one that doesn't exist). Changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PolicyPinCheckRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Pinnable
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/DomainError' }
+
   /v1/bundles/aether:
     get:
       tags: [bundles]
@@ -422,6 +449,7 @@ components:
         - POLICY_SET_VERSION_CONFLICT
         - POLICY_SET_VERSION_INVALID_TRANSITION
         - POLICY_SET_VERSION_NOT_DRAFT
+        - POLICY_SET_VERSION_NOT_PINNABLE
         - PROJECT_ARCHIVED
     DomainProblem:
       description: Problem details for a business-rule violation.
@@ -451,6 +479,14 @@ components:
       required: [nextCursor]
       properties:
         nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+
+    # ---------- pins ----------
+    PolicyPinCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [policySetVersionId]
+      properties:
+        policySetVersionId: { type: string, format: uuid }
 
     # ---------- policy sets ----------
     PolicySetScope:

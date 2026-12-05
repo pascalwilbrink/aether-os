@@ -8,10 +8,15 @@ export const zDomainErrorCode = z.enum([
   'POLICY_SET_VERSION_CONFLICT',
   'POLICY_SET_VERSION_INVALID_TRANSITION',
   'POLICY_SET_VERSION_NOT_DRAFT',
+  'POLICY_SET_VERSION_NOT_PINNABLE',
   'PROJECT_ARCHIVED',
 ]);
 
 export const zTimestamp = z.iso.datetime();
+
+export const zPolicyPinCheckRequest = z.object({
+  policySetVersionId: z.uuid(),
+});
 
 /**
  * `organization`: applies to every run in the organization;
@@ -340,6 +345,17 @@ export const zDeprecatePolicySetVersionPath = z.object({
  * Deprecated
  */
 export const zDeprecatePolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zCheckPolicyPinBody = zPolicyPinCheckRequest;
+
+export const zCheckPolicyPinPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Pinnable
+ */
+export const zCheckPolicyPinResponse = z.void();
 
 export const zGetBundleHeaders = z.object({
   'If-None-Match': z.string().optional(),

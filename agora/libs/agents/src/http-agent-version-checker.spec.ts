@@ -66,8 +66,20 @@ describe('HttpAgentVersionChecker', () => {
       return Promise.resolve();
     },
   };
+  const pinsChecked: unknown[] = [];
+  const pins = {
+    assertPinnable: (organizationId: string, policySetVersionId: string) => {
+      pinsChecked.push({ organizationId, policySetVersionId });
+      return Promise.resolve();
+    },
+  };
   const checker = (tokens = new FixedTokens()) =>
-    new HttpAgentVersionChecker({ baseUrl, timeoutMs: 2000 }, tokens, models);
+    new HttpAgentVersionChecker(
+      { baseUrl, timeoutMs: 2000 },
+      tokens,
+      models,
+      pins,
+    );
 
   it('asks Hephaestus with its own token', async () => {
     await checker().assertChoosable(orgId, choices);
@@ -82,6 +94,19 @@ describe('HttpAgentVersionChecker', () => {
       },
     ]);
     expect(modelsChecked.at(-1)).toEqual(choices.model);
+    // No pin, nothing to ask Themis.
+    expect(pinsChecked).toEqual([]);
+  });
+
+  it('asks Themis about a pin', async () => {
+    const policySetVersionId = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+    await checker().assertChoosable(orgId, { ...choices, policySetVersionId });
+
+    expect(pinsChecked).toEqual([
+      { organizationId: orgId, policySetVersionId },
+    ]);
+    // Hephaestus is asked about the tools only.
+    expect(requests.at(-1)?.body).toEqual({ tools: [] });
   });
 
   it("passes on Hephaestus's refusal with its code", async () => {

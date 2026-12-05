@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import type { Server } from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -205,7 +206,7 @@ describe('The bundle (e2e)', () => {
   it('is what the platform’s OPA pulls and decides with', async () => {
     await publishedSet('organization', 'No shell.');
     await app.listen(0, '127.0.0.1');
-    const { port } = app.getHttpServer().address() as AddressInfo;
+    const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
     const tokenFile = join(directory, 'access-token');
     await writeFile(tokenFile, await tokens.service('opa', ['platform:read']));
     const config = join(directory, 'opa.yaml');

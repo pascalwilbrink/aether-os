@@ -22,8 +22,9 @@ import {
   type HephaestusClientOptions,
 } from './http-agent-version-checker.js';
 import { HttpModelChecker } from './http-model-checker.js';
+import { HttpPolicyPinChecker } from './http-policy-pin-checker.js';
 
-/** Agents and their versions; new versions' choices are checked by Pylon (the model), Hephaestus (tools) and the skills here. */
+/** Agents and their versions; new versions' choices are checked by Pylon (the model), Themis (the policy pin), Hephaestus (tools) and the skills here. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([AgentEntity, AgentVersionEntity]),
@@ -62,6 +63,10 @@ import { HttpModelChecker } from './http-model-checker.js';
           tokens,
           new HttpModelChecker(
             { baseUrl: config.get('PYLON_URL', { infer: true }) },
+            tokens,
+          ),
+          new HttpPolicyPinChecker(
+            { baseUrl: config.get('THEMIS_URL', { infer: true }) },
             tokens,
           ),
         ),

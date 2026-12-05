@@ -1,15 +1,19 @@
 import type { ApiTypes } from '@agora/core';
 
-/** What an agent version chooses elsewhere: its model (Pylon's) and tools (Hephaestus's). */
+/**
+ * What an agent version chooses elsewhere: its model (Pylon's), tools
+ * (Hephaestus's) and policy pin (Themis's).
+ */
 export type AgentVersionChoices = Pick<
   ApiTypes.CreateAgentVersionRequest,
-  'model' | 'tools'
+  'model' | 'tools' | 'policySetVersionId'
 >;
 
 /**
- * Whether a version's model and tools can be chosen in an organization.
- * Pylon owns the model catalogue and Hephaestus the tool servers, so they
- * decide (`HttpAgentVersionChecker`); tests use a fake. Its skills are
+ * Whether a version's model, tools and policy pin can be chosen in an
+ * organization. Pylon owns the model catalogue, Hephaestus the tool servers
+ * and Themis the policy sets, so they decide (`HttpAgentVersionChecker`);
+ * tests use a fake. Its skills are
  * Agora's own (`SkillsService.assertChoosable`). Throws `AgentVersionChoiceError` with their code when one refuses,
  * and `ServiceUnavailableException` when one can't be asked.
  */

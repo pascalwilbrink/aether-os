@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RegoModule } from '@themis/rego';
 import { TenancyModule } from '@themis/tenancy';
 
+import { PolicyPinChecksController } from './policy-pin-checks.controller.js';
 import { PolicySetVersionEntity } from './policy-set-version.entity.js';
 import { PolicySetVersionMapper } from './policy-set-version.mapper.js';
 import { PolicySetVersionsController } from './policy-set-versions.controller.js';
@@ -20,7 +21,11 @@ import { PolicySetsService } from './policy-sets.service.js';
     TenancyModule,
     RegoModule,
   ],
-  controllers: [PolicySetsController, PolicySetVersionsController],
+  controllers: [
+    PolicySetsController,
+    PolicySetVersionsController,
+    PolicyPinChecksController,
+  ],
   providers: [
     PolicySetsService,
     PolicySetMapper,

@@ -106,8 +106,13 @@ export interface paths {
          *     must name one of the organization's tool servers, each at most once
          *     (`TOOL_SERVER_INVALID` otherwise); each enabled entry of `skills` a
          *     version of one of its active skills, each skill at most once
-         *     (`SKILL_INVALID`). Agora asks Hephaestus, which owns the catalogue,
-         *     tool servers and skills; if Hephaestus can't be reached, `503`.
+         *     (`SKILL_INVALID`). `policySetVersionId`, when given, pins a
+         *     `published` version of one of the organization's active `agent`
+         *     policy sets in Themis (`POLICY_SET_VERSION_NOT_PINNABLE` otherwise):
+         *     it applies to every run of this version, beside the organization's
+         *     and the project's sets (`../themis/CLAUDE.md`). Agora asks Pylon
+         *     (the catalogue), Hephaestus (tool servers) and Themis (the pin); if
+         *     one can't be reached, `503`.
          */
         post: operations["createAgentVersion"];
         delete?: never;
@@ -445,7 +450,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_AVAILABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -543,6 +548,11 @@ export interface components {
             tools: components["schemas"]["AgentToolConfiguration"][];
             skills: components["schemas"]["AgentSkillConfiguration"][];
             runtime: components["schemas"]["AgentRuntimeConfiguration"];
+            /**
+             * Format: uuid
+             * @description The agent-scoped policy set version (Themis) this version pins; null or left out for none.
+             */
+            policySetVersionId?: string | null;
         };
         AgentVersionResponse: {
             /** Format: uuid */
@@ -559,6 +569,11 @@ export interface components {
             tools: components["schemas"]["AgentToolConfiguration"][];
             skills: components["schemas"]["AgentSkillConfiguration"][];
             runtime: components["schemas"]["AgentRuntimeConfiguration"];
+            /**
+             * Format: uuid
+             * @description The agent-scoped policy set version (Themis) it pins; null for none.
+             */
+            policySetVersionId: string | null;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             /** Format: date-time */

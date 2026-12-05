@@ -7,11 +7,17 @@ import { EventInbox, type AgentVersion } from '@hephaestus/core';
 export type VersionFields = Partial<
   Pick<
     AgentVersion,
-    'instructions' | 'model' | 'capabilities' | 'tools' | 'skills' | 'runtime'
+    | 'instructions'
+    | 'model'
+    | 'capabilities'
+    | 'tools'
+    | 'skills'
+    | 'runtime'
+    | 'policySetVersionId'
   >
 >;
 
-const DEFAULT_VERSION: Required<VersionFields> = {
+const DEFAULT_VERSION: Required<Omit<VersionFields, 'policySetVersionId'>> = {
   instructions: 'Be helpful.',
   model: { provider: 'anthropic', model: 'claude' },
   capabilities: [],
@@ -106,7 +112,7 @@ export async function publishVersion(
     payload: {
       agentId,
       agentVersionId: id,
-      policySetVersionId: null,
+      policySetVersionId: version.policySetVersionId ?? null,
       previousVersionId,
       version,
     },

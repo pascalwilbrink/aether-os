@@ -34,9 +34,18 @@ export interface ModelChecker {
   assertAvailable(model: { provider: string; model: string }): Promise<void>;
 }
 
+/** Checks a version's policy pin: Themis (`HttpPolicyPinChecker`). */
+export interface PolicyPinChecker {
+  assertPinnable(
+    organizationId: string,
+    policySetVersionId: string,
+  ): Promise<void>;
+}
+
 /**
  * `AgentVersionChecker`: the model against Pylon's catalogue (`ModelChecker`)
- * first, then the tools with Hephaestus's `checkAgentVersion`,
+ * first, the policy pin with Themis (`PolicyPinChecker`) when there is one,
+ * then the tools with Hephaestus's `checkAgentVersion`,
  * with the client generated from its spec and Agora's own token
  * (`platform:read`).
  * A 409 becomes the same error here; anything else Hephaestus answers, or
@@ -52,6 +61,7 @@ export class HttpAgentVersionChecker extends AgentVersionChecker {
     @Inject(HEPHAESTUS_CLIENT_OPTIONS) options: HephaestusClientOptions,
     private readonly tokens: ServiceTokens,
     private readonly models: ModelChecker,
+    private readonly pins: PolicyPinChecker,
   ) {
     super();
     const timeoutMs = options.timeoutMs ?? 5000;
@@ -68,6 +78,12 @@ export class HttpAgentVersionChecker extends AgentVersionChecker {
     choices: AgentVersionChoices,
   ): Promise<void> {
     await this.models.assertAvailable(choices.model);
+    if (choices.policySetVersionId) {
+      await this.pins.assertPinnable(
+        organizationId,
+        choices.policySetVersionId,
+      );
+    }
     let refreshed = false;
     for (let attempt = 1; ; attempt++) {
       let response: Response | undefined;

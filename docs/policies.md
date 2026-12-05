@@ -2,7 +2,7 @@
 
 How agent runs are checked against policy: the [Agent Policy Specification](https://agentpolicyspecification.github.io) (APS) in Hephaestus, decisions from OPA, and policies that Themis will own.
 
-Status: **steps 1 and 2 built**: Hephaestus enforces APS on every task execution and session turn with decisions from OPA; OPA decides with Themis's bundle (the platform's base policies and every organization's policy sets, `../themis/CLAUDE.md`). Agent versions pinning a set's version, `redact` and `transform`, and policy elsewhere are next.
+Status: **steps 1 and 2 built**: Hephaestus enforces APS on every task execution and session turn with decisions from OPA; OPA decides with Themis's bundle (the platform's base policies and every organization's policy sets, `../themis/CLAUDE.md`). Agent versions pin an agent set's version (Agora, checked by Themis; Hephaestus passes it). Iris's Policies pages, `redact` and `transform`, and policy elsewhere are next.
 
 ## Decisions
 
@@ -39,7 +39,7 @@ APS's `agent_id`, `session_id` (a task's execution, or the session) and `timesta
 | `run_kind` | `task` or `session` |
 | `organization_id`, `project_id` | The tenant |
 | `agent_version_id` | The pinned version |
-| `policy_set_version_id` | The policy set version the agent version pins (an agent-scoped set's); null until Agora pins them |
+| `policy_set_version_id` | The policy set version the agent version pins (an agent-scoped set's, Agora's `policySetVersionId`); null for none |
 | `task_id`, `top_level_task_id`, `execution_id` | Tasks only |
 | `speaker` | Sessions only: `agent`, `facilitator` or `member` |
 | `step` | The model call within the run (0-based) |
@@ -58,7 +58,7 @@ A set's version is checked when it's published (Themis's own rules, `opa check -
 
 ## Next steps
 
-1. **Pins:** Agora lets an agent version pin an agent-scoped set's version (`policySetVersionId` on `agent-version.published`, checked against Themis's events), and Hephaestus passes it as `policy_set_version_id`. Then Iris's Policies pages (Themis's API).
+1. ~~**Pins**~~: built. An agent version pins an agent-scoped set's version (`policySetVersionId`, checked with Themis when it's created, on `agent-version.published`), and Hephaestus passes it as `policy_set_version_id`. Next: Iris's Policies pages (Themis's API) and choosing a pin on an agent version.
 2. **`redact` and `transform`:** applied by the processor (to the prompt in `processLLMRequest`, to the output in `processOutputStep`) instead of denying.
 3. **A denied tool call back to the agent** (as a tool error it can work around) instead of ending the run, once policies distinguish "never" from "not this".
 4. **Policy beyond runs:** the models an organization or project may use, in Pylon (`docs/models.md`), and approvals that policy requires (`docs/tasks.md`, What needs approval).

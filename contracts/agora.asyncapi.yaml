@@ -319,7 +319,7 @@ components:
         agentId: { $ref: '#/components/schemas/Uuid' }
         agentVersionId: { $ref: '#/components/schemas/Uuid' }
         policySetVersionId:
-          description: The policy set version it runs under (Themis); null until policies exist.
+          description: The agent-scoped policy set version (Themis) it pins, as `version.policySetVersionId`; null for none.
           oneOf:
             - $ref: '#/components/schemas/Uuid'
             - type: 'null'
@@ -390,6 +390,11 @@ components:
             allowedHosts:
               type: array
               items: { type: string }
+        policySetVersionId:
+          description: The agent-scoped policy set version (Themis) it pins; null for none. Left out by versions published before pins existed.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         publishedAt:

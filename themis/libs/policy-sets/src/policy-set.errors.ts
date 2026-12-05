@@ -43,6 +43,16 @@ export class InvalidPolicySetVersionTransitionError extends DomainError {
   }
 }
 
+/** An agent version can't pin this policy set version (Agora's check). */
+export class PolicySetVersionNotPinnableError extends DomainError {
+  constructor(versionId: string, reason: string) {
+    super(
+      `Policy set version ${versionId} can't be pinned: ${reason}.`,
+      'POLICY_SET_VERSION_NOT_PINNABLE',
+    );
+  }
+}
+
 /** OPA, or Themis's own rules, refused a version being published (422). */
 export class PolicyCheckFailedError extends ProblemException {
   constructor(problems: PolicyProblem[]) {
