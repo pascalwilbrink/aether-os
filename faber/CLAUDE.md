@@ -10,13 +10,13 @@ Package: **`@aether-os/faber`** (a CLI, `faber`, and the Pulumi components the g
 
 Status: **roadmap steps 1 to 4 built, except deploying anything.**
 
-- `faber init`, `faber check`, `faber list`, `faber image` and `faber generate` work.
+- `faber init`, `faber check`, `faber list`, `faber image`, `faber generate` and `faber diff` work.
 - Every NestJS service has a reviewed `faber.yaml`, and its `Dockerfile` is written by `faber image` from one template. Iris and Atlas have one too (`kind: next-app`, written by hand; their Dockerfiles stay hand-written).
 - The components (`@aether-os/faber/components`) and **two targets**, `docker` (plain Docker on one host) and `kubernetes`, tested under Pulumi's mocks.
 - `faber generate` asks which target to deploy with (or takes `--target`) and keeps the answer in `deploy/settings.yaml`. `deploy/` (`@aether-os/deploy`, a workspace package type-checked by `pnpm build`) holds the platform and **every** described service and app, on the `docker` target.
 - Step 4: Pistis's `PISTIS_CLIENTS` from every descriptor (written into Pistis's program), the **shared OPA** on both targets, **RustFS** for Loculus's files (Proposal), and Iris's and Atlas's routes, clients and links (`IRIS_URL` from Iris's route).
 - CI runs `faber check` (`../.github/scripts/faber-check.sh`), which fails on a Dockerfile edited by hand and on a generated file that's out of date.
-- **Not done:** nothing has been deployed. This repository's sandbox can't install Pulumi or reach the Helm repositories, so neither target has run `pulumi up` (open questions 6 to 9, 12 and 13). `diff` is declared and answers "not implemented yet" (exit code 2). Echo has no descriptor (open question 15); its Dockerfile and the all-in-one `Dockerfile` at the root are still written by hand.
+- **Not done:** nothing has been deployed. This repository's sandbox can't install Pulumi or reach the Helm repositories, so neither target has run `pulumi up` (open questions 6 to 9, 12 and 13). Echo has no descriptor (open question 15); its Dockerfile and the all-in-one `Dockerfile` at the root are still written by hand.
 
 The design below is the starting point.
 
@@ -36,6 +36,8 @@ node faber/dist/cli.js init <service>     # a first faber.yaml (--host <host> or
 node faber/dist/cli.js image [service…]   # every described service's Dockerfile, or these
 node faber/dist/cli.js generate [service…] [--all] [--target docker|kubernetes]
                                           # deploy/platform and these services' programs (none named: those generated before)
+node faber/dist/cli.js diff [service…] [--all] [--target docker|kubernetes]
+                                          # what generate would change, as a unified diff; writes nothing
 pnpm --filter @aether-os/deploy build     # type-checks the generated programs against the components
 pnpm --filter @aether-os/faber test       # the commands on a fake workspace
 ```
@@ -176,12 +178,12 @@ A component never names a provider; a target never knows about a particular serv
 | `faber generate [<service>…] [--all] [--target <target>]` | Writes `deploy/settings.yaml`, `deploy/platform/` and `deploy/services/<service>/` for the services named (every described one with `--all`; none named: those generated before). The target comes from `--target`, else `deploy/settings.yaml`, else a question (`Prompts.select`: plain Docker or Kubernetes; in CI an error). Output matches Prettier (`deploy/.prettierrc`). |
 | `faber image [<service>…]` | Writes the service's `Dockerfile` from the template and its descriptor's `build` (every described service when none is named), leaving a current one alone, and an app's (hand-written) too. The root `.dockerignore` is shared and stays hand-written. |
 | `faber check [<service>…]` | Validates descriptors against the services, and fails when generated files are out of date: with services named, their programs; with none, all of `deploy/`, the platform's program (which reads every service's build) and programs left for a service without a descriptor. CI runs it, all of it when Faber, `deploy/` or a `faber.yaml` changed. |
-| `faber diff [<service>…]` | What `generate` would change, without writing. |
+| `faber diff [<service>…] [--all] [--target <target>]` | What `generate` would change, as a unified diff (`--- a/deploy/…`, `+++ b/deploy/…`, hunks with three lines of context; a new file from `/dev/null`), without writing anything. The same services as `generate`; the target from `--target`, else `deploy/settings.yaml` (never asked: without either it's an error), so `--target kubernetes` shows what switching target would change. Notes programs left for a service without a descriptor, and prints `No changes under deploy/` when there are none. Always exits 0: `faber check` is the gate. |
 | `faber list` | The services with a descriptor, their kind, port, database and calls. |
 
 It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never runs Pulumi, and never reads a secret.
 
-**Code** (`src/`): `cli.ts` (the bin; Faber's own errors print as a message, exit 1, a declared-only command exit 2), `program.ts` (the commands), `workspace.ts` (packages and their kind), `descriptor.ts` (`zDescriptor`, reading, writing deterministically: keys in the schema's order, `config` and `secrets` sorted), `environment.ts` (a service's built `zEnv`), `derived.ts` (derived variables, secret names, suggested paths), `init.ts`, `check.ts`, `image.ts` (`renderDockerfile`: the template, its comments wrapped at 76 columns), `order.ts` (`list --order`: each service after those it calls, ties by name, a cycle is an error), `generate.ts` (what `faber generate` writes: the settings, the programs, BOOTSTRAP.md), `prompts.ts`, `components/` (above). Tests (`pnpm test`): `faber.spec.ts` runs the commands on a fake workspace (`fixture.ts`, real Zod schemas under the fixture's `dist/`, in `node_modules/.cache`) with snapshots of what `init` and `image` write; `program.spec.ts` the command line itself.
+**Code** (`src/`): `cli.ts` (the bin; Faber's own errors print as a message, exit 1), `program.ts` (the commands), `workspace.ts` (packages and their kind), `descriptor.ts` (`zDescriptor`, reading, writing deterministically: keys in the schema's order, `config` and `secrets` sorted), `environment.ts` (a service's built `zEnv`), `derived.ts` (derived variables, secret names, suggested paths), `init.ts`, `check.ts`, `image.ts` (`renderDockerfile`: the template, its comments wrapped at 76 columns), `order.ts` (`list --order`: each service after those it calls, ties by name, a cycle is an error), `generate.ts` (what `faber generate` writes: the settings, the programs, BOOTSTRAP.md), `diff.ts` (`unifiedDiff`, for `faber diff`: a line diff, no dependency), `prompts.ts`, `components/` (above). Tests (`pnpm test`): `diff.spec.ts` the unified diffs; `faber.spec.ts` runs the commands on a fake workspace (`fixture.ts`, real Zod schemas under the fixture's `dist/`, in `node_modules/.cache`) with snapshots of what `init` and `image` write; `program.spec.ts` the command line itself.
 
 **Faber is not a NestJS service:** a plain command-line tool, **commander** for commands, arguments and options, **inquirer** (`@inquirer/prompts`) for questions (`faber init` asks what it can't infer). Questions go through the `Prompts` interface: in a terminal they're inquirer's; without one (CI) nothing is asked and a missing answer is an error, so every command also takes its answers as arguments or options. No Nest, no database, no events.
 

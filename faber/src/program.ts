@@ -5,6 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { Command } from 'commander';
 
 import { checkDescriptor } from './check.js';
+import { unifiedDiff } from './diff.js';
 import {
   type Descriptor,
   DESCRIPTOR_FILE,
@@ -36,19 +37,8 @@ import {
   type WorkspacePackage,
 } from './workspace.js';
 
-/** A command that's declared but not built yet (CLAUDE.md, Roadmap). */
-export class NotImplementedError extends Error {
-  constructor(command: string) {
-    super(`faber ${command}: not implemented yet (faber/CLAUDE.md, Roadmap)`);
-  }
-}
-
 /** A command ran and found problems (`faber check`), or was refused. */
 export class FaberError extends Error {}
-
-const notImplemented = (command: string) => (): never => {
-  throw new NotImplementedError(command);
-};
 
 export interface ProgramOptions {
   /** Where the workspace is looked for (the nearest `pnpm-workspace.yaml` up). */
@@ -120,6 +110,14 @@ async function checkImage(
     );
   }
   return errors;
+}
+
+/** `--target`'s value, checked; undefined when it's left out. */
+function parseTarget(target: string | undefined): TargetName | undefined {
+  if (target && !(TARGETS as readonly string[]).includes(target)) {
+    throw new FaberError(`--target ${target}: one of ${TARGETS.join(', ')}`);
+  }
+  return target as TargetName | undefined;
 }
 
 /** A file's text, or null when there's none. */
@@ -247,7 +245,7 @@ async function checkDeploy(
 /**
  * Faber's command line (commander; questions through inquirer, `Prompts`).
  * `init`, `check`, `list` and `image` work on the descriptors, `generate`
- * writes `deploy/`; `diff` is declared and comes later.
+ * writes `deploy/` and `diff` shows what it would change.
  */
 export function createProgram(
   prompts: Prompts,
@@ -331,16 +329,8 @@ export function createProgram(
       async (services: string[], flags: { all?: boolean; target?: string }) => {
         const workspace = await readWorkspace(cwd);
         const all = await described(workspace);
-        if (
-          flags.target &&
-          !(TARGETS as readonly string[]).includes(flags.target)
-        ) {
-          throw new FaberError(
-            `--target ${flags.target}: one of ${TARGETS.join(', ')}`,
-          );
-        }
         const target =
-          (flags.target as TargetName | undefined) ??
+          parseTarget(flags.target) ??
           (await readDeploySettings(workspace.root))?.target ??
           (await prompts.select(
             'Deploy Aether-os with plain Docker or on Kubernetes?',
@@ -460,9 +450,58 @@ export function createProgram(
 
   program
     .command('diff')
-    .description('Show what generate would change, without writing')
-    .argument('[services...]')
-    .action(notImplemented('diff'));
+    .description(
+      'Show what generate would change under deploy/, without writing (the services generated before when none is named)',
+    )
+    .argument('[services...]', 'the services (every described one with --all)')
+    .option('--all', 'every described service')
+    .option(
+      '--target <target>',
+      `where it deploys: ${TARGETS.join(' or ')} (deploy/settings.yaml's when left out)`,
+    )
+    .action(
+      async (services: string[], flags: { all?: boolean; target?: string }) => {
+        const workspace = await readWorkspace(cwd);
+        const all = await described(workspace);
+        const target =
+          parseTarget(flags.target) ??
+          (await readDeploySettings(workspace.root))?.target;
+        if (!target) {
+          throw new FaberError(
+            `faber diff: no ${DEPLOY_DIR}/${DEPLOY_SETTINGS} yet: pass --target, or run faber generate first`,
+          );
+        }
+        const generated = await generatedServices(workspace.root);
+        const names = flags.all
+          ? all.map((e) => e.descriptor.service)
+          : services.length
+            ? select(workspace, all, services).map((e) => e.descriptor.service)
+            : generated;
+        let changed = 0;
+        for (const file of await deployFiles(target, all, names)) {
+          const path = join(workspace.root, DEPLOY_DIR, file.path);
+          const lines = unifiedDiff(
+            relative(workspace.root, path),
+            await readText(path),
+            file.text,
+          );
+          if (lines.length) changed++;
+          for (const line of lines) print(line);
+        }
+        const describedNames = new Set(all.map((e) => e.descriptor.service));
+        const left =
+          flags.all || !services.length
+            ? generated.filter((s) => !describedNames.has(s))
+            : [];
+        for (const service of left) {
+          print(
+            `${DEPLOY_DIR}/services/${service} has no ${DESCRIPTOR_FILE} any more: generate leaves it, remove it`,
+          );
+        }
+        if (!changed && !left.length)
+          print(`No changes under ${DEPLOY_DIR}/ (${target})`);
+      },
+    );
 
   program
     .command('list')

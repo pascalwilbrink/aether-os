@@ -4,7 +4,7 @@
  * (`AetherService`, `ServiceDatabase`, …; CLAUDE.md, Components and
  * targets) come with the roadmap's step 3.
  */
-export { createProgram, FaberError, NotImplementedError } from './program.js';
+export { createProgram, FaberError } from './program.js';
 export type { ProgramOptions } from './program.js';
 export type { Prompts } from './prompts.js';
 export {

@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 
-import { createProgram, NotImplementedError } from './program.js';
+import { createProgram } from './program.js';
 import { noPrompts, type Prompts } from './prompts.js';
 
 const program = (prompts: Prompts = noPrompts): Command => {
@@ -32,10 +32,6 @@ describe('faber', () => {
     await expect(parse(['deploy'])).rejects.toMatchObject({
       code: 'commander.unknownCommand',
     });
-  });
-
-  it('says a command is not implemented yet', async () => {
-    await expect(parse(['diff'])).rejects.toBeInstanceOf(NotImplementedError);
   });
 
   it('asks for the service when init is given none', async () => {
