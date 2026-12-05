@@ -943,7 +943,7 @@ export type ListOrganizationUsersErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;

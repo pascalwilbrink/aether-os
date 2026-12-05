@@ -15,6 +15,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@episteme/core';
 
@@ -54,6 +55,7 @@ export class KnowledgeResourcesController {
   }
 
   @Post()
+  @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(ResourceResponse)
   create(

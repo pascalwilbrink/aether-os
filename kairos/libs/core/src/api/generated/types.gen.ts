@@ -452,7 +452,7 @@ export type CreateAutomationErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -561,7 +561,7 @@ export type UpdateAutomationErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -621,7 +621,7 @@ export type PauseAutomationErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -681,7 +681,7 @@ export type ResumeAutomationErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -737,7 +737,7 @@ export type ArchiveAutomationErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;

@@ -9,7 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@hephaestus/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
 
 import { CreateWorkspaceRequest } from './dto/create-workspace.request.js';
 import { ListWorkspacesQuery } from './dto/list-workspaces.query.js';
@@ -27,6 +27,7 @@ export class WorkspacesController {
   constructor(private readonly workspaces: WorkspacesService) {}
 
   @Post()
+  @Created()
   @ZodSerializerDto(WorkspaceResponse)
   create(
     @Param() { organizationId }: WorkspacesParams,

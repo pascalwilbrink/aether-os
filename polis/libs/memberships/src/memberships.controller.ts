@@ -15,6 +15,7 @@ import {
   Authenticated,
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@polis/core';
 
@@ -34,6 +35,7 @@ export class MembershipsController {
   constructor(private readonly memberships: MembershipsService) {}
 
   @Post()
+  @Created()
   @RequirePermission('member:manage')
   @ZodSerializerDto(MembershipResponse)
   create(

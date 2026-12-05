@@ -13,6 +13,7 @@ import {
   Authenticated,
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@polis/core';
 
@@ -29,6 +30,7 @@ export class OrganizationsController {
   constructor(private readonly organizations: OrganizationsService) {}
 
   @Post()
+  @Created()
   @Authenticated()
   @ZodSerializerDto(OrganizationResponse)
   create(@Body() body: CreateOrganizationRequest) {

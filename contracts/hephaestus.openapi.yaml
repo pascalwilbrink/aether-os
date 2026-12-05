@@ -87,6 +87,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WorkspaceResponse' }
@@ -240,6 +242,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created, with version 1
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TaskTemplateResponse' }
@@ -327,6 +331,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TaskTemplateVersionResponse' }
@@ -403,6 +409,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TaskResponse' }
@@ -450,6 +458,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TaskResponse' }
@@ -859,6 +869,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ToolServerResponse' }
@@ -993,6 +1005,8 @@ paths:
         '409': { $ref: '#/components/responses/DomainError' }
         '503':
           description: The tool server couldn't be reached or refused the request (`UNAVAILABLE`); `detail` says what it answered.
+          headers:
+            Retry-After: { $ref: './common.openapi.yaml#/components/headers/RetryAfter' }
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1025,6 +1039,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Started
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SessionResponse' }

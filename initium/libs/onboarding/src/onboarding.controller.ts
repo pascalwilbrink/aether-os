@@ -15,6 +15,7 @@ import type { Response } from 'express';
 import {
   Authenticated,
   CurrentPrincipal,
+  Created,
   ZodSerializerDto,
   type Principal,
 } from '@initium/core';
@@ -45,6 +46,7 @@ export class OnboardingController {
   constructor(private readonly onboardings: OnboardingService) {}
 
   @Post()
+  @Created()
   @ZodSerializerDto(OnboardingResponse)
   async start(
     @CurrentPrincipal() principal: Principal,

@@ -497,7 +497,7 @@ export type CreateOnboardingOrganizationErrors = {
   409: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -559,7 +559,7 @@ export type CreateOnboardingStructureErrors = {
   409: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -621,7 +621,7 @@ export type CreateOnboardingProjectErrors = {
   409: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -683,7 +683,7 @@ export type SetOnboardingModelKeyErrors = {
   409: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -745,7 +745,7 @@ export type InviteOnboardingColleaguesErrors = {
   409: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;

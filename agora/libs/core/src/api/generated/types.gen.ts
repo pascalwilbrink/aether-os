@@ -583,7 +583,7 @@ export type ListAgentsErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -639,7 +639,7 @@ export type CreateAgentErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -693,7 +693,7 @@ export type GetAgentErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -750,7 +750,7 @@ export type ArchiveAgentErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -816,7 +816,7 @@ export type ListAgentVersionsErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -875,7 +875,7 @@ export type CreateAgentVersionErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -931,7 +931,7 @@ export type GetAgentVersionErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -991,7 +991,7 @@ export type PublishAgentVersionErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1058,7 +1058,7 @@ export type ListSkillsErrors = {
   404: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1114,7 +1114,7 @@ export type CreateSkillErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1219,7 +1219,7 @@ export type ArchiveSkillErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1338,7 +1338,7 @@ export type CreateSkillVersionErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1505,7 +1505,7 @@ export type CreateCouncilErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1610,7 +1610,7 @@ export type ArchiveCouncilErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1730,7 +1730,7 @@ export type CreateCouncilVersionErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;
@@ -1840,7 +1840,7 @@ export type PublishCouncilVersionErrors = {
   409: DomainProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
-   * right now. Safe to retry.
+   * right now. Safe to retry, after `Retry-After`.
    *
    */
   503: CommonOpenapiProblem;

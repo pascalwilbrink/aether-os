@@ -2402,10 +2402,11 @@ export interface components {
         };
         /**
          * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry.
+         *     right now. Safe to retry, after `Retry-After`.
          */
         Unavailable: {
             headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -2465,7 +2466,19 @@ export interface components {
         Cursor: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
+        /**
+         * @description Where the created resource is (a path under `/v1`, e.g.
+         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+         *     every `201` that created a resource a client can read back.
+         */
+        Location: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -2552,6 +2565,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2754,6 +2768,7 @@ export interface operations {
             /** @description Created, with version 1 */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2876,6 +2891,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2948,6 +2964,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3031,6 +3048,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3477,6 +3495,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3667,6 +3686,7 @@ export interface operations {
             /** @description The tool server couldn't be reached or refused the request (`UNAVAILABLE`); `detail` says what it answered. */
             503: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3731,6 +3751,7 @@ export interface operations {
             /** @description Started */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {

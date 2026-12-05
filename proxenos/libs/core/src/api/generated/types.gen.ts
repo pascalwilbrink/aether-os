@@ -339,7 +339,7 @@ export type ConnectGitHubErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -391,7 +391,7 @@ export type GithubWebhookErrors = {
     401: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -551,7 +551,7 @@ export type SyncInstallationErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -726,7 +726,7 @@ export type LinkRepositoryErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -884,7 +884,7 @@ export type CreateRepositoryTokenErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -947,7 +947,7 @@ export type ListRepositoryFilesErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;
@@ -1009,7 +1009,7 @@ export type GetRepositoryBlobErrors = {
     409: DomainProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
-     * right now. Safe to retry.
+     * right now. Safe to retry, after `Retry-After`.
      *
      */
     503: CommonOpenapiProblem;

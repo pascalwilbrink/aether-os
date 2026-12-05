@@ -34,6 +34,7 @@ describe('Users (e2e)', () => {
       .post('/v1/users')
       .send({ displayName: 'Ada', email: 'ada@example.com', provider })
       .expect(201);
+    expect(res.headers.location).toBe(`/v1/users/${res.body.id}`);
     return res.body as { id: string };
   }
 

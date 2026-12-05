@@ -32,7 +32,14 @@ interface Classified {
   detail: string;
   errors?: ProblemFieldError[];
   extensions?: Record<string, unknown>;
+  retryAfterSeconds?: number;
 }
+
+/**
+ * `Retry-After` on a `503` whose error doesn't say: the dependency that's
+ * down is usually back, or failed over, within seconds.
+ */
+export const DEFAULT_RETRY_AFTER_SECONDS = 5;
 
 const CODE_BY_STATUS: Partial<Record<number, string>> = {
   [HttpStatus.BAD_REQUEST]: ProblemCode.VALIDATION_FAILED,
@@ -57,6 +64,10 @@ const INTERNAL_DETAIL = 'An unexpected error occurred.';
  * - `InvalidCursorError` → 400 `INVALID_CURSOR`
  * - Nest `HttpException`s → their status, with the code for that status
  * - anything else → 500 `INTERNAL`, logged, with no internals in the response
+ *
+ * `429` and `503` carry `Retry-After`: the error's `retryAfterSeconds` (a
+ * `ProblemException`'s, or any error's with that property), or for a `503`
+ * without one, `DEFAULT_RETRY_AFTER_SECONDS`.
  */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
@@ -67,7 +78,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
 
-    const { status, code, detail, errors, extensions } =
+    const { status, code, detail, errors, extensions, retryAfterSeconds } =
       this.classify(exception);
     if (status >= 500) {
       this.logger.error(
@@ -88,6 +99,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       errors: errors ?? [],
     };
 
+    const retryAfter = retryAfterOf(status, retryAfterSeconds);
+    if (retryAfter !== undefined) {
+      response.setHeader('Retry-After', String(retryAfter));
+    }
     response.status(status).type(PROBLEM_CONTENT_TYPE).json(problem);
   }
 
@@ -105,6 +120,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         code: exception.code,
         detail: exception.message,
         extensions: exception.extensions,
+        retryAfterSeconds: exception.retryAfterSeconds,
       };
     }
     if (exception instanceof InvalidCursorError) {
@@ -133,6 +149,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           status >= 500 && status !== HttpStatus.SERVICE_UNAVAILABLE
             ? INTERNAL_DETAIL
             : messageOf(exception),
+        retryAfterSeconds: retryAfterSecondsOf(exception),
       };
     }
     // Errors from Express middleware (e.g. a malformed JSON body) carry a
@@ -152,6 +169,31 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       detail: INTERNAL_DETAIL,
     };
   }
+}
+
+function retryAfterOf(
+  status: number,
+  seconds: number | undefined,
+): number | undefined {
+  if (
+    status !== HttpStatus.TOO_MANY_REQUESTS &&
+    status !== HttpStatus.SERVICE_UNAVAILABLE
+  ) {
+    return undefined;
+  }
+  if (seconds !== undefined && Number.isFinite(seconds) && seconds >= 0) {
+    return Math.ceil(seconds);
+  }
+  return status === HttpStatus.SERVICE_UNAVAILABLE
+    ? DEFAULT_RETRY_AFTER_SECONDS
+    : undefined;
+}
+
+/** `retryAfterSeconds` on any error that has it as a number. */
+function retryAfterSecondsOf(exception: unknown): number | undefined {
+  const seconds = (exception as { retryAfterSeconds?: unknown })
+    .retryAfterSeconds;
+  return typeof seconds === 'number' ? seconds : undefined;
 }
 
 function codeForStatus(status: number): string {

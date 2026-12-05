@@ -13,6 +13,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@polis/core';
 
@@ -30,6 +31,7 @@ export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
 
   @Post()
+  @Created()
   @RequirePermission('project:create')
   @ZodSerializerDto(ProjectResponse)
   create(

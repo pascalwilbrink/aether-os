@@ -10,7 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@kairos/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@kairos/core';
 
 import { AutomationRunsService } from './automation-runs.service.js';
 import { AutomationsService } from './automations.service.js';
@@ -46,6 +46,7 @@ export class AutomationsController {
   }
 
   @Post()
+  @Created()
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
   create(

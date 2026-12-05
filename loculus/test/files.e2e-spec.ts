@@ -56,6 +56,7 @@ describe('Files (e2e)', () => {
   it('uploads with a signed URL, completes, and downloads as an attachment', async () => {
     const created = await task.post(files).send(declare(PAGE)).expect(201);
     const { file, upload } = created.body;
+    expect(created.headers.location).toBe(`${files}/${file.id}`);
     expect(file).toEqual({
       id: expect.any(String),
       organizationId: orgId,

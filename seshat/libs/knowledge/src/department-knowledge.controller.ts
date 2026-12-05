@@ -13,6 +13,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@seshat/core';
 
@@ -45,6 +46,7 @@ export class DepartmentKnowledgeController {
   ) {}
 
   @Post('items')
+  @Created()
   @RequirePermission('org:knowledge:write')
   @ZodSerializerDto(KnowledgeItemResponse)
   create(

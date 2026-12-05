@@ -27,6 +27,7 @@ describe('Onboarding (e2e)', () => {
     const olga = await asPerson(app, OLGA);
     const started = await olga.post('/v1/onboardings').expect(201);
     const id = started.body.id as string;
+    expect(started.headers.location).toBe(`/v1/onboardings/${id}`);
     expect(started.body).toMatchObject({
       userId: OLGA,
       status: 'in_progress',
@@ -35,7 +36,9 @@ describe('Onboarding (e2e)', () => {
       version: 1,
     });
     // Starting again returns the one in progress.
-    expect((await olga.post('/v1/onboardings').expect(200)).body.id).toBe(id);
+    const again = await olga.post('/v1/onboardings').expect(200);
+    expect(again.body.id).toBe(id);
+    expect(again.headers.location).toBeUndefined();
 
     const organization = await olga
       .post(`/v1/onboardings/${id}/organization`)

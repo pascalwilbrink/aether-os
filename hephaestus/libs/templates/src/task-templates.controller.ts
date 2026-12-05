@@ -9,7 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@hephaestus/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
 
 import { CreateTaskTemplateRequest } from './dto/create-task-template.request.js';
 import { ListTaskTemplateVersionsQuery } from './dto/list-task-template-versions.query.js';
@@ -34,6 +34,7 @@ export class TaskTemplatesController {
   constructor(private readonly templates: TaskTemplatesService) {}
 
   @Post()
+  @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(TaskTemplateResponse)
   create(
@@ -69,6 +70,7 @@ export class TaskTemplatesController {
   }
 
   @Post(':templateId/versions')
+  @Created('version')
   @RequirePermission('org:read')
   @ZodSerializerDto(TaskTemplateVersionResponse)
   createVersion(

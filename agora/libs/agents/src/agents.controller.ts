@@ -9,7 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@agora/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@agora/core';
 
 import { AgentPage } from './dto/agent-page.response.js';
 import { AgentParams } from './dto/agent.params.js';
@@ -24,6 +24,7 @@ export class AgentsController {
   constructor(private readonly agents: AgentsService) {}
 
   @Post()
+  @Created()
   @RequirePermission('agent:write')
   @ZodSerializerDto(AgentResponse)
   create(

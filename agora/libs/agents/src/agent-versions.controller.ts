@@ -9,7 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@agora/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@agora/core';
 
 import { AgentVersionsService } from './agent-versions.service.js';
 import { AgentParams } from './dto/agent.params.js';
@@ -24,6 +24,7 @@ export class AgentVersionsController {
   constructor(private readonly versions: AgentVersionsService) {}
 
   @Post()
+  @Created()
   @RequirePermission('agent:write')
   @ZodSerializerDto(AgentVersionResponse)
   create(

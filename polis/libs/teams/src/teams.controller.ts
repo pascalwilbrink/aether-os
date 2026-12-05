@@ -14,6 +14,7 @@ import {
 import {
   PlatformAccess,
   RequirePermission,
+  Created,
   ZodSerializerDto,
 } from '@polis/core';
 
@@ -36,6 +37,7 @@ export class TeamsController {
   constructor(private readonly teams: TeamsService) {}
 
   @Post()
+  @Created()
   @RequirePermission('org:manage')
   @ZodSerializerDto(TeamResponse)
   create(

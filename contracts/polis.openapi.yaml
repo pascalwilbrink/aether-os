@@ -52,6 +52,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OrganizationResponse' }
@@ -169,6 +171,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DepartmentResponse' }
@@ -312,6 +316,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PersonResponse' }
@@ -427,6 +433,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TeamResponse' }
@@ -622,6 +630,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectResponse' }
@@ -737,6 +747,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MembershipResponse' }
@@ -879,6 +891,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
           description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectMembershipResponse' }

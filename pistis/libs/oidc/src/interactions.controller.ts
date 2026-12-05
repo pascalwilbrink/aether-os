@@ -24,6 +24,7 @@ import { InteractionErrorFilter } from './interaction-error.filter.js';
 import { OidcProviderService } from './oidc-provider.service.js';
 import { errorPage, signInPage } from './pages.js';
 import { PolisDirectory } from './polis-directory.js';
+import { RateLimits } from './rate-limits.js';
 import { organizationOf, requestedResources } from './resources.js';
 import {
   UpstreamSignInError,
@@ -54,6 +55,7 @@ export class InteractionsController {
     private readonly accounts: AccountsService,
     private readonly directory: PolisDirectory,
     private readonly upstream: UpstreamSignInService,
+    private readonly limits: RateLimits,
   ) {}
 
   @Get(':uid')
@@ -78,11 +80,27 @@ export class InteractionsController {
     @Res() res: Response,
   ): Promise<void> {
     await this.oidc.provider.interactionDetails(req, res);
+    const address = clientAddress(req);
+    const allowed = this.limits.signInAllowed(address, form.login);
+    if (!allowed.allowed) {
+      res
+        .status(429)
+        .set('Retry-After', String(allowed.retryAfterSeconds))
+        .type('html')
+        .send(
+          this.signInPage(uid, {
+            error: `Too many failed sign-in attempts. Try again in ${waitText(allowed.retryAfterSeconds)}.`,
+            login: form.login,
+          }),
+        );
+      return;
+    }
     try {
       const user = await this.accounts.signInWithPassword(
         form.login,
         form.password,
       );
+      this.limits.signInSucceeded(form.login);
       await this.oidc.provider.interactionFinished(
         req,
         res,
@@ -96,6 +114,9 @@ export class InteractionsController {
         error instanceof InvalidCredentialsError ||
         error instanceof UserDisabledError
       ) {
+        if (error instanceof InvalidCredentialsError) {
+          this.limits.signInFailed(address, form.login);
+        }
         res
           .status(401)
           .type('html')
@@ -269,4 +290,14 @@ export class InteractionsController {
       { mergeWithLastSubmission: false },
     );
   }
+}
+
+/** The client's address, through the proxies Pistis trusts (`TRUST_PROXY`). */
+export function clientAddress(req: Request): string {
+  return req.ip ?? req.socket.remoteAddress ?? 'unknown';
+}
+
+function waitText(seconds: number): string {
+  const minutes = Math.ceil(seconds / 60);
+  return minutes <= 1 ? 'a minute' : `${minutes} minutes`;
 }

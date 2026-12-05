@@ -5,6 +5,7 @@ import { ZodSerializerInterceptor } from 'nestjs-zod';
 import { runWithRequestContext } from '../auth/request-context.js';
 import { runWithTraceContext } from '../telemetry/trace-context.js';
 
+import { LocationInterceptor } from './created.js';
 import { ProblemDetailsFilter } from './problem-details.filter.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
@@ -18,6 +19,7 @@ export const UNVERSIONED_PATHS = ['health', 'health/live'];
  * Applies the platform's HTTP conventions to a Nest app: the `/v1` prefix,
  * strict validation of Zod DTOs (`ZodValidationPipe`), responses checked and stripped
  * against their schema where a handler declares `@ZodSerializerDto`,
+ * `Location` on `201`s from handlers marked `@Created`,
  * problem details for every error, and the request's trace context
  * (`traceparent`) kept for the request, so events emitted while handling it
  * carry it on, and a request context in which the `AuthGuard` (if the
@@ -53,7 +55,11 @@ export function configureHttpApp(
       runWithTraceContext(request.headers, () => runWithRequestContext(next)),
   );
   app.useGlobalPipes(new ZodValidationPipe());
-  app.useGlobalInterceptors(new ZodSerializerInterceptor(app.get(Reflector)));
+  const reflector = app.get(Reflector);
+  app.useGlobalInterceptors(
+    new LocationInterceptor(reflector),
+    new ZodSerializerInterceptor(reflector),
+  );
   app.useGlobalFilters(new ProblemDetailsFilter());
 
   return app;

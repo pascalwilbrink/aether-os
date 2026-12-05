@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
-import { RequirePermission, ZodSerializerDto } from '@hephaestus/core';
+import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
 
 import { sse } from './agui.js';
 import { CreateSessionRequest } from './dto/create-session.request.js';
@@ -53,6 +53,7 @@ export class SessionsController {
   ) {}
 
   @Post()
+  @Created()
   @RequirePermission('session:use', IN_PROJECT)
   @ZodSerializerDto(SessionResponse)
   create(
