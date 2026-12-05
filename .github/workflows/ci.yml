@@ -80,6 +80,11 @@ jobs:
       - name: Build
         run: pnpm -r ${{ steps.affected.outputs.filter }} --if-present build
 
+      # Each selected service's faber.yaml against its built environment
+      # (faber/CLAUDE.md); all of them when Faber changed.
+      - name: Deployment descriptors
+        run: .github/scripts/faber-check.sh ${{ steps.affected.outputs.filter }}
+
       - name: Unit tests
         run: pnpm -r ${{ steps.affected.outputs.filter }} --if-present test
 

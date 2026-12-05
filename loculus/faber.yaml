@@ -1,0 +1,23 @@
+# loculus's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init loculus`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: loculus
+kind: nest-service
+port: 3007
+image: aether-os/loculus
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: loculus
+bus: false
+pistisClient: loculus
+calls:
+  - polis
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/loculus
+  S3_SECRET_ACCESS_KEY: platform/services/loculus/s3-secret-access-key
+
+# Optional, not set (add to config or secrets to set): S3_ACCESS_KEY_ID, S3_ENDPOINT, S3_PUBLIC_ENDPOINT.

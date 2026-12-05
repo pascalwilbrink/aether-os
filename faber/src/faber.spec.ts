@@ -1,0 +1,321 @@
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { createFixture, type FixturePackage } from './fixture.js';
+import { createProgram, FaberError } from './program.js';
+import { noPrompts, type Prompts } from './prompts.js';
+
+// alpha: a NestJS service like Aether-os's (a database, the bus, a Pistis
+// client, a call to beta, a secret, a required setting, a refinement).
+const ALPHA_ENV = `z.object({
+  NODE_ENV: z.enum(['development', 'production']).default('development'),
+  PORT: z.coerce.number().int().default(4001),
+  DATABASE_URL: z.url({ protocol: /^postgres$/ }),
+  RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
+  PISTIS_ISSUER: z.url(),
+  PISTIS_JWKS: z.string().optional(),
+  PISTIS_CLIENT_ID: z.string().default('alpha'),
+  PISTIS_CLIENT_SECRET: z.string().min(16),
+  BETA_URL: z.url(),
+  REGION: z.enum(['eu', 'us']),
+  BATCH_SIZE: z.coerce.number().int().min(1).default(10),
+  IRIS_URL: z.url().default('http://localhost:3000'),
+  SMTP_URL: z.string().optional(),
+  MAIL: z.enum(['none', 'smtp']).default('none'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().default(600),
+}).refine((env) => env.MAIL !== 'smtp' || env.SMTP_URL, {
+  message: 'SMTP_URL is required with MAIL=smtp',
+  path: ['SMTP_URL'],
+})`;
+
+const BETA_ENV = `z.object({
+  PORT: z.coerce.number().default(4002),
+  PISTIS_ISSUER: z.url(),
+})`;
+
+const BETA_DESCRIPTOR = `service: beta
+kind: nest-service
+port: 4002
+image: aether-os/beta
+replicas: { min: 1, max: 1 }
+resources: { cpu: 100m, memory: 128Mi }
+`;
+
+const ALPHA: FixturePackage = {
+  path: 'alpha',
+  env: ALPHA_ENV,
+  scripts: { 'migration:run': 'typeorm migration:run' },
+};
+const BETA: FixturePackage = {
+  path: 'beta',
+  env: BETA_ENV,
+  descriptor: BETA_DESCRIPTOR,
+};
+const WEB: FixturePackage = {
+  path: 'ui/web',
+  dependencies: { next: '*' },
+};
+
+/** Answers questions from a table; an unexpected one fails the test. */
+const answering = (answers: Record<string, string>): Prompts =>
+  ({
+    text: (message, defaultValue) => {
+      const key = Object.keys(answers).find((part) => message.includes(part));
+      if (key !== undefined) return Promise.resolve(answers[key]);
+      if (defaultValue !== undefined) return Promise.resolve(defaultValue);
+      return Promise.reject(new Error(`Unexpected question: ${message}`));
+    },
+  }) satisfies Prompts;
+
+describe('faber on a workspace', () => {
+  let root: string;
+  let remove: () => Promise<void>;
+  let printed: string[];
+
+  const run = (args: string[], prompts: Prompts = noPrompts) =>
+    createProgram(prompts, { cwd: root, print: (line) => printed.push(line) })
+      .exitOverride()
+      .parseAsync(args, { from: 'user' });
+
+  const setUp = async (packages: FixturePackage[]) => {
+    ({ root, remove } = await createFixture(packages));
+  };
+
+  beforeEach(() => {
+    printed = [];
+  });
+
+  afterEach(async () => {
+    await remove?.();
+  });
+
+  describe('init', () => {
+    it('writes a descriptor from what the service declares', async () => {
+      await setUp([ALPHA, BETA, WEB]);
+      await run(
+        ['init', 'alpha', '--host', 'alpha'],
+        answering({ REGION: 'eu' }),
+      );
+
+      const written = await readFile(join(root, 'alpha/faber.yaml'), 'utf8');
+      expect(written).toMatchSnapshot();
+      expect(printed).toEqual([
+        'Wrote alpha/faber.yaml: review it, then faber check alpha',
+      ]);
+      // What it wrote passes its own check.
+      await run(['check', 'alpha']);
+    });
+
+    it('asks about the route unless told, and an internal service has none', async () => {
+      await setUp([ALPHA, BETA]);
+      const asked: string[] = [];
+      await run(['init', 'alpha'], {
+        text: (message, defaultValue) => {
+          asked.push(message);
+          return message.includes('REGION')
+            ? Promise.resolve('us')
+            : Promise.resolve(defaultValue ?? '');
+        },
+      });
+      expect(asked).toEqual([
+        "alpha's public host under the stack's domain (empty for an internal service)",
+        'alpha needs REGION: its value',
+      ]);
+      expect(
+        await readFile(join(root, 'alpha/faber.yaml'), 'utf8'),
+      ).not.toContain('route:');
+    });
+
+    it('needs every answer given in CI', async () => {
+      await setUp([ALPHA, BETA]);
+      await expect(run(['init', 'alpha', '--internal'])).rejects.toThrow(
+        'An answer is needed: alpha needs REGION: its value',
+      );
+      expect(existsSync(join(root, 'alpha/faber.yaml'))).toBe(false);
+    });
+
+    it('refuses to overwrite a descriptor, a Next.js app and an unbuilt service', async () => {
+      await setUp([ALPHA, BETA, WEB, { path: 'gamma' }]);
+      await expect(run(['init', 'beta', '--internal'])).rejects.toThrow(
+        'beta/faber.yaml exists already',
+      );
+      await expect(run(['init', 'web', '--internal'])).rejects.toThrow(
+        'web is a next-app',
+      );
+      await expect(run(['init', 'gamma', '--internal'])).rejects.toThrow(
+        "gamma isn't built",
+      );
+      await expect(run(['init', 'delta', '--internal'])).rejects.toThrow(
+        'No service delta in the workspace (services: alpha, beta, web, gamma)',
+      );
+    });
+  });
+
+  describe('check', () => {
+    const alpha = (body: string): FixturePackage => ({
+      ...ALPHA,
+      descriptor: `service: alpha
+kind: nest-service
+port: 4001
+image: aether-os/alpha
+replicas: { min: 2, max: 4 }
+resources: { cpu: 250m, memory: 512Mi }
+${body}`,
+    });
+    const valid = `database: alpha
+bus: true
+pistisClient: alpha
+calls: [beta]
+config:
+  REGION: eu
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/alpha
+`;
+
+    it('passes a descriptor that covers the service, with warnings', async () => {
+      await setUp([alpha(valid), BETA]);
+      await run(['check']);
+      expect(printed).toEqual([
+        '✓ alpha',
+        '    warning: IRIS_URL defaults to "http://localhost:3000"; set it in config for a deployment',
+        '✓ beta',
+      ]);
+    });
+
+    it('reports what doesn’t match the service', async () => {
+      await setUp([
+        alpha(`database: alpha
+pistisClient: alpha
+calls: [beta, gamma]
+config:
+  REGION: mars
+  PORT: "80"
+  UNKNOWN: x
+  SERVICE_TOKEN: abc
+  PISTIS_JWKS: "{}"
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/alpha
+  UNKNOWN: platform/services/alpha/unknown
+`),
+        BETA,
+      ]);
+      await expect(run(['check', 'alpha'])).rejects.toThrow(
+        'faber check: 1 of 1 service failed',
+      );
+      expect(printed).toEqual([
+        '✗ alpha',
+        '    error: config.PORT: the deployment sets it (the descriptor’s port); remove it',
+        "    error: config.UNKNOWN: alpha doesn't read UNKNOWN",
+        "    error: config.SERVICE_TOKEN: alpha doesn't read SERVICE_TOKEN",
+        "    error: secrets.UNKNOWN: alpha doesn't read UNKNOWN",
+        '    error: UNKNOWN is in both config and secrets',
+        '    error: config.SERVICE_TOKEN: looks like a secret; put its OpenBao path under secrets',
+        '    error: PISTIS_JWKS is for tests and offline development only',
+        '    error: alpha reads RABBITMQ_URL: set bus',
+        '    error: calls: gamma has no descriptor (faber init gamma)',
+        "    error: calls: alpha doesn't read GAMMA_URL",
+        expect.stringMatching(/^ {4}error: REGION: Invalid option/),
+        '    warning: IRIS_URL defaults to "http://localhost:3000"; set it in config for a deployment',
+      ]);
+    });
+
+    it('names a required variable nobody sets, and a service to call', async () => {
+      await setUp([
+        alpha(`database: alpha
+bus: true
+pistisClient: alpha
+config:
+  IRIS_URL: https://iris.example.com
+`),
+        BETA,
+      ]);
+      await expect(run(['check', 'alpha'])).rejects.toBeInstanceOf(FaberError);
+      expect(printed.slice(1)).toEqual([
+        expect.stringMatching(
+          /^ {4}error: PISTIS_CLIENT_SECRET: .* \(set it in config or secrets\)$/,
+        ),
+        expect.stringMatching(
+          /^ {4}error: BETA_URL: .* \(add beta to calls\)$/,
+        ),
+        expect.stringMatching(
+          /^ {4}error: REGION: .* \(set it in config or secrets\)$/,
+        ),
+      ]);
+    });
+
+    it("runs the service's own refinements, once its fields are valid", async () => {
+      await setUp([
+        alpha(valid.replace('  REGION: eu\n', '  REGION: eu\n  MAIL: smtp\n')),
+        BETA,
+      ]);
+      await expect(run(['check', 'alpha'])).rejects.toBeInstanceOf(FaberError);
+      expect(printed[1]).toBe(
+        '    error: SMTP_URL: SMTP_URL is required with MAIL=smtp (set it in config or secrets)',
+      );
+
+      // A secret only needs to be there: its value comes from OpenBao.
+      await remove();
+      printed = [];
+      await setUp([
+        alpha(
+          `${valid.replace('  REGION: eu\n', '  REGION: eu\n  MAIL: smtp\n')}  SMTP_URL: platform/services/alpha/smtp-url\n`,
+        ),
+        BETA,
+      ]);
+      await run(['check', 'alpha']);
+      expect(printed[0]).toBe('✓ alpha');
+    });
+
+    it('refuses an invalid descriptor, and a service without one', async () => {
+      await setUp([alpha('bus: yes\nsecrets:\n  KEY: hunter2\n'), BETA]);
+      await expect(run(['check'])).rejects.toThrow(
+        /alpha\/faber\.yaml isn't a valid descriptor:\n {2}bus: .*\n {2}secrets\.KEY: an OpenBao path/,
+      );
+      await remove();
+      await setUp([ALPHA, BETA]);
+      await expect(run(['check', 'alpha'])).rejects.toThrow(
+        'alpha has no faber.yaml (faber init alpha)',
+      );
+    });
+  });
+
+  describe('list', () => {
+    const service = (name: string, calls: string[]): FixturePackage => ({
+      path: name,
+      env: BETA_ENV,
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', name)}calls: [${calls.join(', ')}]\n`,
+    });
+
+    it('lists the services, and the order to deploy them in', async () => {
+      await setUp([
+        service('kairos', ['ergon', 'polis']),
+        service('ergon', ['polis']),
+        service('polis', []),
+        service('agora', ['polis']),
+      ]);
+      await run(['list']);
+      expect(printed).toEqual([
+        'SERVICE  KIND          PORT  DATABASE  ROUTE  CALLS',
+        'agora    nest-service  4002  -         -      polis',
+        'ergon    nest-service  4002  -         -      polis',
+        'kairos   nest-service  4002  -         -      ergon,polis',
+        'polis    nest-service  4002  -         -      -',
+      ]);
+      printed = [];
+      await run(['list', '--order']);
+      expect(printed).toEqual(['polis', 'agora', 'ergon', 'kairos']);
+    });
+
+    it('refuses an order when services call each other in a cycle', async () => {
+      await setUp([
+        service('a', ['b']),
+        service('b', ['c']),
+        service('c', ['a']),
+      ]);
+      await expect(run(['list', '--order'])).rejects.toThrow(
+        'The services call each other in a cycle: a → b → c → a',
+      );
+    });
+  });
+});

@@ -1,0 +1,27 @@
+# kerykes's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init kerykes`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: kerykes
+kind: nest-service
+port: 3006
+image: aether-os/kerykes
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: kerykes
+bus: true
+pistisClient: kerykes
+calls:
+  - ergon
+  - pistis
+  - polis
+config:
+  EMAIL_DRIVER: smtp
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/kerykes
+  SMTP_URL: platform/services/kerykes/smtp-url
+
+# Defaults to a local address (set in config for a deployment): IRIS_URL ("http://localhost:3000").

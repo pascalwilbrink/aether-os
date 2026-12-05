@@ -1,0 +1,18 @@
+# initium's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init initium`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: initium
+kind: nest-service
+port: 3015
+image: aether-os/initium
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: initium
+bus: true
+calls:
+  - polis
+  - pylon

@@ -1,0 +1,33 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`faber on a workspace > init > writes a descriptor from what the service declares 1`] = `
+"# alpha's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by \`faber init alpha\`, then edited by people; \`faber check\` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: alpha
+kind: nest-service
+port: 4001
+image: aether-os/alpha
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: alpha
+bus: true
+pistisClient: alpha
+calls:
+  - beta
+route:
+  host: alpha
+  path: /
+config:
+  REGION: eu
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/alpha
+
+# Optional, not set (add to config or secrets to set): SMTP_URL.
+# Defaults to a local address (set in config for a deployment): IRIS_URL ("http://localhost:3000").
+"
+`;

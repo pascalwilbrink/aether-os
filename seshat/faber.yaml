@@ -1,0 +1,24 @@
+# seshat's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init seshat`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: seshat
+kind: nest-service
+port: 3009
+image: aether-os/seshat
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: seshat
+bus: true
+pistisClient: seshat
+calls:
+  - episteme
+  - loculus
+  - polis
+  - proxenos
+  - pylon
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/seshat
