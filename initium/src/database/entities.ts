@@ -1,4 +1,8 @@
-import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { OnboardingEntity } from '../../libs/onboarding/src/onboarding.entity.js';
 
@@ -7,4 +11,5 @@ export const entities = [
   OnboardingEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
+  AccessChangeEntity,
 ];

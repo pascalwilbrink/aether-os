@@ -1,4 +1,8 @@
-import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { KnowledgeChunkEntity } from '../../libs/knowledge/src/knowledge-chunk.entity.js';
 import { KnowledgeEmbeddingEntity } from '../../libs/knowledge/src/knowledge-embedding.entity.js';
@@ -17,4 +21,5 @@ export const entities = [
   ProjectDepartmentEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
+  AccessChangeEntity,
 ];

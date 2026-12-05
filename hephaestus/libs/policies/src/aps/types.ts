@@ -66,6 +66,12 @@ export interface DenyDecision {
   reason?: string;
   policy_id?: string;
   audit?: boolean;
+  /**
+   * Aether's extension (docs/policies.md): at `tool_call`, end the run ("never")
+   * rather than return the denial to the agent as the tool's error ("not
+   * this"). Input and output denials always end the run.
+   */
+  halt?: boolean;
 }
 
 export interface Redaction {
@@ -81,6 +87,7 @@ export interface Redaction {
 export interface RedactDecision {
   decision: 'redact';
   redactions: [Redaction, ...Redaction[]];
+  policy_id?: string;
   audit?: boolean;
 }
 
@@ -96,6 +103,12 @@ export interface Transformation {
 export interface TransformDecision {
   decision: 'transform';
   transformation: Transformation;
+  policy_id?: string;
+  /**
+   * Aether's extension: redactions applied after the operations (Themis's
+   * dispatcher merges the sets' redactions and transformations into one).
+   */
+  redactions?: Redaction[];
   audit?: boolean;
 }
 

@@ -512,8 +512,9 @@ export interface components {
             instance: string;
             /**
              * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`,
-             *     `VERSION_MISMATCH`, `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
              *     a domain error code listed by the operation.
              */
             code: string;
@@ -810,7 +811,9 @@ export interface components {
         /**
          * @description `FORBIDDEN`: the token is valid but lacks the permission
          *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403.
+         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+         *     Polis revoked or changed its principal's access in the
+         *     organization; get a fresh token and try again.
          */
         Forbidden: {
             headers: {

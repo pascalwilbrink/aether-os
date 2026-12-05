@@ -13,6 +13,7 @@ import request from 'supertest';
 import { configureHttpApp } from '../http/http-app.js';
 import { TestTokens } from '../testing/tokens.js';
 import { AccessControl } from './access-control.service.js';
+import { ACCESS_CHANGED, AccessChanges } from './access-changes.js';
 import { AuthModule } from './auth.module.js';
 import {
   Authenticated,
@@ -208,5 +209,54 @@ describe('AuthGuard', () => {
       'forgotten',
       await tokens.user({ organizationId: ORG, roles: ['owner'] }),
     ).expect(403);
+  });
+
+  it("refuses a token issued before the principal's access changed", async () => {
+    const changed = new Set(['u-changed']);
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        AuthModule.forRoot({ issuer: tokens.issuer, jwks: tokens.jwks }),
+        // Global, as AccessChangesModule is: the guard is AuthModule's.
+        {
+          module: class FakeAccessChangesModule {},
+          global: true,
+          providers: [
+            {
+              provide: AccessChanges,
+              useValue: {
+                isStale: (principal: Principal) =>
+                  changed.has(principal.sub) &&
+                  principal.issuedAt !== undefined,
+              },
+            },
+          ],
+          exports: [AccessChanges],
+        },
+      ],
+      controllers: [ThingsController],
+    }).compile();
+    const guarded = configureHttpApp(
+      moduleRef.createNestApplication({ logger: false }),
+    );
+    await guarded.init();
+    try {
+      const res = await request(guarded.getHttpServer())
+        .get('/v1/me')
+        .set(
+          'authorization',
+          `Bearer ${await tokens.user({ sub: 'u-changed', organizationId: ORG })}`,
+        )
+        .expect(403);
+      expect(res.body).toMatchObject({ code: ACCESS_CHANGED });
+      await request(guarded.getHttpServer())
+        .get('/v1/me')
+        .set(
+          'authorization',
+          `Bearer ${await tokens.user({ sub: 'u-other', organizationId: ORG })}`,
+        )
+        .expect(200);
+    } finally {
+      await guarded.close();
+    }
   });
 });

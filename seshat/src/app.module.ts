@@ -12,6 +12,8 @@ import {
   seshatConfigModule,
   SeshatEventsModule,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@seshat/core';
 import { EPISTEME_SUBSCRIPTIONS, KnowledgeModule } from '@seshat/knowledge';
 
@@ -60,7 +62,7 @@ export const POLIS_SUBSCRIPTIONS = [
       publish: SESHAT_PUBLISHED_EVENTS,
       subscribe: {
         proxenos: PROXENOS_SUBSCRIPTIONS,
-        polis: POLIS_SUBSCRIPTIONS,
+        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
         // Episteme's published knowledge (seshat.episteme-events).
         episteme: EPISTEME_SUBSCRIPTIONS,
       },
@@ -74,6 +76,9 @@ export const POLIS_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

@@ -53,6 +53,7 @@ describe('zEnv', () => {
       // No policy checks unless a driver is configured.
       POLICY_DRIVER: 'none',
       OPA_TIMEOUT_MS: 5000,
+      POLICY_MAX_DENIED_TOOL_CALLS: 5,
       TASK_FILE_MAX_BYTES: 25 * 1024 * 1024,
       SANDBOX_PROXY_IMAGE: 'node:22-alpine',
       SANDBOX_EGRESS_NETWORK: 'bridge',

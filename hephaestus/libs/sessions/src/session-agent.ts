@@ -979,6 +979,9 @@ export class SessionAgent {
       } catch (error) {
         throw failureOf(error, context.signal);
       }
+      // A tool call a policy refused for good ends the run at the next hook;
+      // should Mastra settle that quietly, the processor still knows.
+      if (policy?.failure) throw failureOf(policy.failure, context.signal);
       if (context.signal.aborted) {
         throw failureOf(context.signal.reason, context.signal);
       }

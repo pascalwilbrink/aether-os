@@ -2,6 +2,7 @@ import { Initial1795177735411 } from './1795177735411-Initial.js';
 import { Skills1795400000000 } from './1795400000000-Skills.js';
 import { Councils1795600000000 } from './1795600000000-Councils.js';
 import { PolicyPins1796200000000 } from './1796200000000-PolicyPins.js';
+import { AccessChangesAndInbox1796500000000 } from './1796500000000-AccessChangesAndInbox.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -9,4 +10,5 @@ export const migrations = [
   Skills1795400000000,
   Councils1795600000000,
   PolicyPins1796200000000,
+  AccessChangesAndInbox1796500000000,
 ];

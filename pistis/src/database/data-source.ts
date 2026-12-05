@@ -4,7 +4,12 @@ import { DataSource } from 'typeorm';
 
 import { ApiKeyEntity } from '../../libs/service-accounts/src/api-key.entity.js';
 import { ServiceAccountEntity } from '../../libs/service-accounts/src/service-account.entity.js';
-import { OutboxMessageEntity, postgresOptions } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+  postgresOptions,
+} from '@aether-os/krepis';
 
 import { OidcPayloadEntity } from '../../libs/oidc/src/oidc-payload.entity.js';
 import { PasswordCredentialEntity } from '../../libs/users/src/password-credential.entity.js';
@@ -42,6 +47,8 @@ export default new DataSource(
       ServiceAccountEntity,
       ApiKeyEntity,
       OutboxMessageEntity,
+      AccessChangeEntity,
+      InboxMessageEntity,
     ],
   }),
 );

@@ -3,7 +3,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
-import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
+import {
+  EventConsumer,
+  type OrganizationRole,
+  type ProjectRole,
+} from '@aether-os/krepis';
 import { configureHttpApp } from '@themis/core';
 import { PolisClient } from '@themis/tenancy';
 
@@ -31,6 +35,8 @@ export async function createApp(
     moduleRef.createNestApplication({ logger: false }),
   );
   await app.init();
+  // The consumer's queues exist before a test publishes or closes the app.
+  await app.get(EventConsumer).ready();
   await resetDatabase(app);
   return { app: app as INestApplication<App>, polis };
 }

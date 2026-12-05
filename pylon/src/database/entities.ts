@@ -1,4 +1,8 @@
-import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { AgentEntity } from '../../libs/agents/src/agent.entity.js';
 import { ModelPriceEntity } from '../../libs/catalog/src/model-price.entity.js';
@@ -17,4 +21,5 @@ export const entities = [
   BudgetEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
+  AccessChangeEntity,
 ];

@@ -4,16 +4,20 @@ import type { Context, InterceptionPoint } from './types.js';
 export class PolicyDenialError extends Error {
   readonly policy_id: string | undefined;
   readonly interception_point: InterceptionPoint;
+  /** A tool call denied for good: the run ends (Aether's `halt`). */
+  readonly halt: boolean;
 
   constructor(options: {
     policy_id?: string;
     interception_point: InterceptionPoint;
     reason?: string;
+    halt?: boolean;
   }) {
     super(options.reason ?? 'Request denied by policy.');
     this.name = 'PolicyDenialError';
     this.policy_id = options.policy_id;
     this.interception_point = options.interception_point;
+    this.halt = options.halt ?? false;
   }
 }
 

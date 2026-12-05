@@ -15,6 +15,8 @@ import {
   PylonEventsModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@pylon/core';
 import { GatewayModule } from '@pylon/gateway';
 import { KeysModule } from '@pylon/keys';
@@ -46,7 +48,7 @@ export const AGORA_SUBSCRIPTIONS = ['agent.created', 'agent.archived'] as const;
     EventsModule.forRoot({
       service: 'pylon',
       publish: PYLON_PUBLISHED_EVENTS,
-      subscribe: { agora: AGORA_SUBSCRIPTIONS },
+      subscribe: { agora: AGORA_SUBSCRIPTIONS, polis: ACCESS_CHANGE_EVENTS },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -57,6 +59,9 @@ export const AGORA_SUBSCRIPTIONS = ['agent.created', 'agent.archived'] as const;
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

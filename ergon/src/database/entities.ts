@@ -1,4 +1,8 @@
-import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { AgentEntity, PersonEntity } from '../../libs/assignees/src/index.js';
 import {
@@ -20,4 +24,5 @@ export const entities = [
   AgentEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
+  AccessChangeEntity,
 ];

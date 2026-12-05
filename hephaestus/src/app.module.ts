@@ -15,6 +15,8 @@ import {
   checkIf,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { CouncilsModule } from '@hephaestus/councils';
@@ -103,7 +105,7 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
       service: 'hephaestus',
       publish: HEPHAESTUS_PUBLISHED_EVENTS,
       subscribe: {
-        polis: POLIS_SUBSCRIPTIONS,
+        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
         proxenos: PROXENOS_SUBSCRIPTIONS,
         agora: AGORA_SUBSCRIPTIONS,
       },
@@ -119,6 +121,9 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

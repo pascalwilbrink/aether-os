@@ -4,6 +4,7 @@ import type { App } from 'supertest/types.js';
 
 import request from 'supertest';
 
+import { EventConsumer } from '@aether-os/krepis';
 import {
   configurePistisApp,
   PolisDirectory,
@@ -37,6 +38,8 @@ export async function createApp(
     moduleRef.createNestApplication({ logger: false }),
   );
   await app.init();
+  // The consumer's queues exist before a test publishes or closes the app.
+  await app.get(EventConsumer).ready();
   await resetDatabase(app);
 
   return app as INestApplication<App>;

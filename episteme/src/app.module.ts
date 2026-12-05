@@ -11,6 +11,8 @@ import {
   HealthModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@episteme/core';
 import { KnowledgeModule } from '@episteme/knowledge';
 
@@ -47,7 +49,10 @@ export const SESHAT_SUBSCRIPTIONS = [
     EventsModule.forRoot({
       service: 'episteme',
       publish: EPISTEME_PUBLISHED_EVENTS,
-      subscribe: { polis: POLIS_SUBSCRIPTIONS, seshat: SESHAT_SUBSCRIPTIONS },
+      subscribe: {
+        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
+        seshat: SESHAT_SUBSCRIPTIONS,
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -58,6 +63,9 @@ export const SESHAT_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

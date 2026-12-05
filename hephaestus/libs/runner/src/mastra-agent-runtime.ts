@@ -320,6 +320,9 @@ export class MastraAgentRuntime extends AgentRuntime {
           },
         },
       );
+      // A tool call a policy refused for good ends the run at the next hook;
+      // should Mastra settle that quietly, the processor still knows.
+      if (policy?.failure) throw failureOf(policy.failure);
       if (result.finishReason === 'error' || result.error) {
         throw failureOf(result.error);
       }

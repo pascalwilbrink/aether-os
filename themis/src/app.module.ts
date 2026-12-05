@@ -12,6 +12,8 @@ import {
   ThemisEventsModule,
   themisConfigModule,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@themis/core';
 import { PolicySetsModule } from '@themis/policy-sets';
 
@@ -37,6 +39,8 @@ import { PolicySetsModule } from '@themis/policy-sets';
     EventsModule.forRoot({
       service: 'themis',
       publish: THEMIS_PUBLISHED_EVENTS,
+      // Polis's access changes, through the inbox (AccessChangesModule).
+      subscribe: { polis: ACCESS_CHANGE_EVENTS },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -47,6 +51,9 @@ import { PolicySetsModule } from '@themis/policy-sets';
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

@@ -1,6 +1,9 @@
 import { ApsEngine, type AuditRecord } from './aps/index.js';
 
-import { ApsPolicyProcessor } from './aps-processor.js';
+import {
+  ApsPolicyProcessor,
+  type ApsPolicyProcessorOptions,
+} from './aps-processor.js';
 import { OpaDecisions, type OpaOptions } from './opa-policies.js';
 
 export type InterceptionPoint = 'input' | 'tool_call' | 'output';
@@ -68,15 +71,18 @@ export class NoPolicyChecks extends PolicyChecks {
 /**
  * `POLICY_DRIVER=opa`: decisions from OPA (`OpaDecisions`), failing closed:
  * OPA unreachable, slow, without the policy or answering nonsense denies
- * (`on_error: deny`), as does a `redact` or `transform` (not applied yet).
+ * (`on_error: deny`).
  */
 export class OpaPolicyChecks extends PolicyChecks {
   readonly enabled = true;
   private readonly decisions: OpaDecisions;
+  private readonly processorOptions: ApsPolicyProcessorOptions;
 
-  constructor(options: OpaOptions) {
+  constructor(options: OpaOptions & ApsPolicyProcessorOptions) {
     super();
-    this.decisions = new OpaDecisions(options);
+    const { maxDeniedToolCalls, ...opa } = options;
+    this.decisions = new OpaDecisions(opa);
+    this.processorOptions = { maxDeniedToolCalls };
   }
 
   processorFor(
@@ -93,6 +99,6 @@ export class OpaPolicyChecks extends PolicyChecks {
           reason: record.reason ?? null,
         }),
     });
-    return new ApsPolicyProcessor(engine, run);
+    return new ApsPolicyProcessor(engine, run, this.processorOptions);
   }
 }

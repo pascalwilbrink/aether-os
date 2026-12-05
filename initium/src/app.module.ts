@@ -11,6 +11,8 @@ import {
   InitiumEventsModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@initium/core';
 import { OnboardingModule } from '@initium/onboarding';
 
@@ -33,6 +35,8 @@ import { OnboardingModule } from '@initium/onboarding';
     EventsModule.forRoot({
       service: 'initium',
       publish: INITIUM_PUBLISHED_EVENTS,
+      // Polis's access changes, through the inbox (AccessChangesModule).
+      subscribe: { polis: ACCESS_CHANGE_EVENTS },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -43,6 +47,9 @@ import { OnboardingModule } from '@initium/onboarding';
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

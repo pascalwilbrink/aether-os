@@ -1,4 +1,8 @@
-import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import {
   KnowledgeAuditEntity,
@@ -17,4 +21,5 @@ export const entities = [
   PersonEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
+  AccessChangeEntity,
 ];

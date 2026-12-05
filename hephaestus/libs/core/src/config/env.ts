@@ -193,6 +193,11 @@ export const zEnv = z.object({
   OPA_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** How long one decision may take; past it the run is denied (and retried). */
   OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+  /**
+   * Tool calls a run may have denied (each returned to the agent as the
+   * tool's error) before the next denial ends it (docs/policies.md).
+   */
+  POLICY_MAX_DENIED_TOOL_CALLS: z.coerce.number().int().min(0).default(5),
   /** The largest file a task starts from, or an agent submits from its sandbox. */
   TASK_FILE_MAX_BYTES: z.coerce
     .number()

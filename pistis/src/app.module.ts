@@ -11,6 +11,8 @@ import {
   PistisEventsModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@pistis/core';
 import {
   OidcModule,
@@ -38,6 +40,8 @@ import { UsersModule } from '@pistis/users';
     EventsModule.forRoot({
       service: 'pistis',
       publish: PISTIS_PUBLISHED_EVENTS,
+      // Polis's access changes, through the inbox (AccessChangesModule).
+      subscribe: { polis: ACCESS_CHANGE_EVENTS },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -52,6 +56,9 @@ import { UsersModule } from '@pistis/users';
     UsersModule,
     ServiceAccountsModule,
     OidcModule,
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis's API takes Pistis's tokens, checked against its own keys.
     AuthModule.forRootAsync({
       imports: [OidcModule],

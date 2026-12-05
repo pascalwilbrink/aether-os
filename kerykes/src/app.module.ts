@@ -9,6 +9,8 @@ import {
   kerykesConfigModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@kerykes/core';
 import { MembershipsModule } from '@kerykes/memberships';
 import { NotificationsModule } from '@kerykes/notifications';
@@ -64,7 +66,7 @@ export const ERGON_SUBSCRIPTIONS = [
       service: 'kerykes',
       publish: [],
       subscribe: {
-        polis: POLIS_SUBSCRIPTIONS,
+        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
         pylon: PYLON_SUBSCRIPTIONS,
         ergon: ERGON_SUBSCRIPTIONS,
@@ -79,6 +81,9 @@ export const ERGON_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

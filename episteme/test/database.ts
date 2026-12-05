@@ -8,6 +8,6 @@ export async function resetDatabase(
   await app
     .get(DataSource)
     .query(
-      'TRUNCATE knowledge_audit, knowledge_reviews, knowledge_versions, knowledge_resources, persons, outbox, inbox',
+      'TRUNCATE knowledge_audit, knowledge_reviews, knowledge_versions, knowledge_resources, persons, outbox, inbox, access_changes',
     );
 }

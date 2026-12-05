@@ -11,6 +11,8 @@ import {
   KairosEventsModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@kairos/core';
 import { AutomationsModule } from '@kairos/automations';
 
@@ -54,6 +56,7 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
       service: 'kairos',
       publish: KAIROS_PUBLISHED_EVENTS,
       subscribe: {
+        polis: ACCESS_CHANGE_EVENTS,
         proxenos: PROXENOS_SUBSCRIPTIONS,
         ergon: ERGON_SUBSCRIPTIONS,
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
@@ -69,6 +72,9 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

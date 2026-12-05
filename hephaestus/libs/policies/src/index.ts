@@ -1,4 +1,9 @@
-export { ApsPolicyProcessor, apsMessages } from './aps-processor.js';
+export {
+  ApsPolicyProcessor,
+  DEFAULT_MAX_DENIED_TOOL_CALLS,
+  type ApsPolicyProcessorOptions,
+} from './aps-processor.js';
+export { apsMessages } from './prompt-messages.js';
 export { OpaDecisions, type OpaOptions } from './opa-policies.js';
 export {
   NoPolicyChecks,

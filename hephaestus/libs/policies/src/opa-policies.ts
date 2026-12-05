@@ -13,18 +13,44 @@ import type { InterceptionPoint } from './policy-checks.js';
  * A decision as OPA returns it (the APS decision schema). Anything else is an
  * evaluation error, so a policy that returns the wrong shape denies.
  */
+const zRedaction = z
+  .object({
+    field: z.string().min(1),
+    strategy: z.enum(['mask', 'remove', 'replace']),
+    replacement: z.string().optional(),
+    pattern: z.string().optional(),
+  })
+  .refine((r) => r.strategy !== 'replace' || r.pattern !== undefined, {
+    message: "a 'replace' redaction needs a pattern",
+  });
+
 const zDecision = z.discriminatedUnion('decision', [
   z.object({ decision: z.literal('allow') }),
   z.object({
     decision: z.literal('deny'),
     reason: z.string().optional(),
     policy_id: z.string().optional(),
+    halt: z.boolean().optional(),
   }),
   z.object({ decision: z.literal('audit'), reason: z.string().optional() }),
-  z.object({ decision: z.literal('redact'), redactions: z.array(z.unknown()) }),
+  z.object({
+    decision: z.literal('redact'),
+    redactions: z.array(zRedaction).min(1),
+    policy_id: z.string().optional(),
+  }),
   z.object({
     decision: z.literal('transform'),
-    transformation: z.unknown(),
+    transformation: z.object({
+      operations: z.array(
+        z.object({
+          op: z.enum(['set', 'prepend', 'append']),
+          field: z.string().min(1),
+          value: z.unknown(),
+        }),
+      ),
+    }),
+    redactions: z.array(zRedaction).optional(),
+    policy_id: z.string().optional(),
   }),
 ]);
 
@@ -106,7 +132,7 @@ export class OpaDecisions {
         ),
       );
     }
-    return supported(parsed.data as PolicyDecision, policyId);
+    return parsed.data as PolicyDecision;
   }
 
   /** The engine's policies, one per interception point. */
@@ -136,20 +162,4 @@ export class OpaDecisions {
       ],
     };
   }
-}
-
-/**
- * `redact` and `transform` aren't applied yet (the engine leaves changing
- * the content to the runtime): rather than let content through that a
- * policy wanted changed, they deny (fail closed).
- */
-function supported(decision: PolicyDecision, policyId: string): PolicyDecision {
-  if (decision.decision === 'redact' || decision.decision === 'transform') {
-    return {
-      decision: 'deny',
-      policy_id: policyId,
-      reason: `The policy asked to ${decision.decision}, which Hephaestus doesn't apply yet.`,
-    };
-  }
-  return decision;
 }
