@@ -37,7 +37,8 @@ export interface PolicyRun {
  * failed.
  */
 export interface PolicyDecisionRecord {
-  point: InterceptionPoint;
+  /** An APS point, or `approval` (`ApprovalPolicies`). */
+  point: InterceptionPoint | 'approval';
   decision: string;
   policyId: string | null;
   reason: string | null;

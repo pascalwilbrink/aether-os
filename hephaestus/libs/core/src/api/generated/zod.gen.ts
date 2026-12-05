@@ -424,6 +424,12 @@ export const zCriterionResult = z.object({
     output: z.string()
 });
 
+export const zArtifactApprovalRequirement = z.object({
+    source: z.enum(['task', 'policy']),
+    policyId: z.string().nullable(),
+    reason: z.string().nullable()
+});
+
 export const zReviewComment = z.object({
     body: z.string().min(1).max(10000),
     anchor: z.string().max(500).optional()
@@ -454,6 +460,7 @@ export const zArtifactBase = z.object({
     deliverableKey: z.string().nullable(),
     title: z.string(),
     metadata: z.record(z.string(), z.string()),
+    approvalRequiredBy: z.array(zArtifactApprovalRequirement),
     review: zArtifactReview.nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

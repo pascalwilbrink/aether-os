@@ -37,7 +37,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Service | Where it's designed | What waits for it |
 |---|---|---|
-| **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins; policy-driven approvals. |
+| **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins. |
 | **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
 | **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |

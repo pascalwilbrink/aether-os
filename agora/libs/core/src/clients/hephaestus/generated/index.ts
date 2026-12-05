@@ -87,6 +87,7 @@ export type {
   ArchiveTaskTemplateErrors,
   ArchiveTaskTemplateResponse,
   ArchiveTaskTemplateResponses,
+  ArtifactApprovalRequirement,
   ArtifactBase,
   ArtifactCheck,
   ArtifactId,

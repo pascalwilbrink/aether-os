@@ -3,6 +3,14 @@ export {
   DEFAULT_MAX_DENIED_TOOL_CALLS,
   type ApsPolicyProcessorOptions,
 } from './aps-processor.js';
+export {
+  APPROVAL_POLICY_ID,
+  ApprovalPolicies,
+  NoApprovalPolicies,
+  OpaApprovalPolicies,
+  type ApprovalContext,
+  type ApprovalDecision,
+} from './approval-policies.js';
 export { apsMessages } from './prompt-messages.js';
 export { OpaDecisions, type OpaOptions } from './opa-policies.js';
 export {

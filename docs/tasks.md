@@ -273,7 +273,7 @@ An artifact needs approval (is recorded as `draft`) if **either** of these requi
 
 Requirements only add up: an automation can make approval stricter than policy, but never loosen what policy requires. Tasks started through the API without an automation follow policy only.
 
-Until automations and Themis exist, a task carries its own setting, pinned when it is created: `review.artifactKinds`, the kinds that need approval (`*` for all). Automations and policy will fill in the same setting and can only add to it.
+A task carries its own setting, pinned when it is created: `review.artifactKinds`, the kinds that need approval (`*` for all); automations set it on the `task.create` command. Policy is asked separately, for each artifact when its execution completes (Themis's `approval` point, `policies.md`, Approvals), and can only add: an artifact is a draft when either requires it. Each artifact records why (`approvalRequiredBy`).
 
 ### Request changes
 

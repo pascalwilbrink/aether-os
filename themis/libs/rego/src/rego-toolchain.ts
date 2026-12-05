@@ -51,14 +51,16 @@ export abstract class RegoToolchain {
 
 /**
  * The points a set can answer (`data.policy.<point>.decision`): APS's three
- * interception points (Hephaestus), and `model` (Pylon, before every model
- * call; allow, audit or deny only).
+ * interception points (Hephaestus), `model` (Pylon, before every model
+ * call; allow, audit or deny only) and `approval` (Hephaestus, before an
+ * execution's artifacts are completed; allow, audit or require_approval).
  */
 export const INTERCEPTION_POINTS = [
   'input',
   'tool_call',
   'output',
   'model',
+  'approval',
 ] as const;
 export type InterceptionPoint = (typeof INTERCEPTION_POINTS)[number];
 

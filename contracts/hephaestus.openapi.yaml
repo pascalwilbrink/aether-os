@@ -2351,7 +2351,7 @@ components:
         `rejected` and `changes_requested` come with reviews.
     ArtifactBase:
       type: object
-      required: [id, organizationId, projectId, taskId, executionId, agentVersionId, kind, status, primary, revisionOf, deliverableKey, title, metadata, review, createdAt, updatedAt, version]
+      required: [id, organizationId, projectId, taskId, executionId, agentVersionId, kind, status, primary, revisionOf, deliverableKey, title, metadata, approvalRequiredBy, review, createdAt, updatedAt, version]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -2370,6 +2370,15 @@ components:
         metadata:
           type: object
           additionalProperties: { type: string }
+        approvalRequiredBy:
+          type: array
+          description: >-
+            Why the artifact needed approval (docs/tasks.md, What needs
+            approval): the task's `review.artifactKinds`, policy (Themis, the
+            `approval` point, docs/policies.md, Approvals), or both. Empty for
+            an artifact that needed none, and for those completed before this
+            was recorded.
+          items: { $ref: '#/components/schemas/ArtifactApprovalRequirement' }
         review:
           description: The decision on a draft; null until someone made one.
           oneOf:
@@ -2480,6 +2489,19 @@ components:
           verification: '#/components/schemas/VerificationArtifact'
           pull_request: '#/components/schemas/PullRequestArtifact'
           file: '#/components/schemas/FileArtifact'
+    ArtifactApprovalRequirement:
+      type: object
+      additionalProperties: false
+      required: [source, policyId, reason]
+      properties:
+        source:
+          type: string
+          enum: [task, policy]
+          description: "`task`: its `review.artifactKinds` names the kind; `policy`: the organization's policies require it (or couldn't be evaluated: then it fails closed)."
+        policyId:
+          type: [string, 'null']
+          description: The policy that required it (e.g. `themis:<set>/v<n>`); null for `task`.
+        reason: { type: [string, 'null'] }
     ArtifactReview:
       type: object
       additionalProperties: false

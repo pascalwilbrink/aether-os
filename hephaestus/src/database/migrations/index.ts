@@ -45,6 +45,7 @@ import { PolicyDenied1795700000000 } from './1795700000000-PolicyDenied.js';
 import { DropModelTables1795800000000 } from './1795800000000-DropModelTables.js';
 import { PolicyPins1796200000000 } from './1796200000000-PolicyPins.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
+import { ArtifactApprovalRequirements1796700000000 } from './1796700000000-ArtifactApprovalRequirements.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -100,4 +101,5 @@ export const migrations = [
   DropModelTables1795800000000,
   PolicyPins1796200000000,
   AccessChanges1796500000000,
+  ArtifactApprovalRequirements1796700000000,
 ];

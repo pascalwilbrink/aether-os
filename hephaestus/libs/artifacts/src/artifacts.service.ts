@@ -14,10 +14,12 @@ import {
   type Page,
   type ProxenosEvents,
 } from '@hephaestus/core';
+import { ApprovalPolicies } from '@hephaestus/policies';
 import { matchesPath, TasksService } from '@hephaestus/tasks';
 
 import {
   ArtifactEntity,
+  type ApprovalRequirement,
   type ArtifactStatus,
   type FileContent,
   type PullRequestContent,
@@ -26,6 +28,21 @@ import { ArtifactRejectedError } from './artifact.errors.js';
 import { ArtifactMapper } from './artifact.mapper.js';
 import type { ArtifactResponse } from './dto/artifact.response.js';
 import type { ListArtifactsQuery } from './dto/list-artifacts.query.js';
+
+/**
+ * What decides which of a completed execution's artifacts need approval: the
+ * task's own `review.artifactKinds`, and what policy is asked about the run.
+ */
+export interface CompletionReview {
+  kinds: string[];
+  run: {
+    agentId: string;
+    /** The agent version's pin (Themis), for the policy's metadata. */
+    policySetVersionId: string | null;
+    topLevelTaskId: string;
+    parentTaskId: string | null;
+  };
+}
 
 /** Where an artifact comes from: copied onto it. */
 export interface ArtifactSource {
@@ -114,6 +131,7 @@ export class ArtifactsService {
     private readonly mapper: ArtifactMapper,
     private readonly tasks: TasksService,
     private readonly events: HephaestusEvents,
+    private readonly approvals: ApprovalPolicies,
   ) {}
 
   /**
@@ -276,28 +294,37 @@ export class ArtifactsService {
   }
 
   /**
-   * The execution completed: its pending artifacts become `draft` if their
-   * kind needs approval (`reviewKinds`, `*` for all; never verification
-   * artifacts), else `final`. Settles the outcome first (`settle`); null
-   * when there is none.
+   * The execution completed: its pending artifacts become `draft` if they
+   * need approval, else `final` (docs/tasks.md, What needs approval). One
+   * needs approval when the task's `review.artifactKinds` names its kind
+   * (`*` for all), or when policy requires it (`ApprovalPolicies`, Themis's
+   * `approval` point, asked for each; it can only add, and requires approval
+   * when it can't be evaluated). Never verification artifacts. Why is kept
+   * on each (`approvalRequiredBy`). Settles the outcome first (`settle`);
+   * null when there is none.
    */
   @Transactional()
   async complete(
     source: ArtifactSource,
     finalAnswer: string,
-    reviewKinds: string[] = [],
+    review: CompletionReview,
   ): Promise<ArtifactOutcome | null> {
     if (!(await this.settle(source, finalAnswer))) {
       return null;
     }
     const pending = await this.pendingOf(source.executionId);
-    const needsReview = (kind: string) =>
-      kind !== 'verification' &&
-      (reviewKinds.includes('*') || reviewKinds.includes(kind));
-    for (const artifact of pending) {
+    const requirements = await Promise.all(
+      pending.map((artifact) =>
+        artifact.kind === 'verification'
+          ? Promise.resolve([])
+          : this.approvalRequirements(source, artifact, review),
+      ),
+    );
+    for (const [index, artifact] of pending.entries()) {
+      artifact.approvalRequiredBy = requirements[index];
       await this.setStatus(
         artifact,
-        needsReview(artifact.kind) ? 'draft' : 'final',
+        requirements[index].length > 0 ? 'draft' : 'final',
       );
     }
     return {
@@ -309,6 +336,59 @@ export class ArtifactsService {
         .filter((artifact) => artifact.status === 'draft')
         .map((artifact) => artifact.id),
     };
+  }
+
+  /** Why an artifact needs approval: the task's setting, policy, both, none. */
+  private async approvalRequirements(
+    source: ArtifactSource,
+    artifact: ArtifactEntity,
+    review: CompletionReview,
+  ): Promise<ApprovalRequirement[]> {
+    const requirements: ApprovalRequirement[] = [];
+    if (review.kinds.includes('*') || review.kinds.includes(artifact.kind)) {
+      requirements.push({ source: 'task', policyId: null, reason: null });
+    }
+    const body = artifact.body as Partial<PullRequestContent>;
+    const decision = await this.approvals.decide({
+      artifact: {
+        id: artifact.id,
+        kind: artifact.kind,
+        title: artifact.title,
+        primary: artifact.primary,
+        deliverableKey: artifact.deliverableKey,
+        ...(artifact.kind === 'pull_request'
+          ? {
+              pullRequest: {
+                repository: body.repository!,
+                branch: body.branch!,
+                baseBranch: body.baseBranch!,
+              },
+            }
+          : {}),
+      },
+      task: {
+        id: source.taskId,
+        topLevelTaskId: review.run.topLevelTaskId,
+        parentTaskId: review.run.parentTaskId,
+        reviewKinds: review.kinds,
+      },
+      run: {
+        organizationId: source.organizationId,
+        projectId: source.projectId,
+        agentId: review.run.agentId,
+        agentVersionId: source.agentVersionId,
+        policySetVersionId: review.run.policySetVersionId,
+        executionId: source.executionId,
+      },
+    });
+    if (decision.required) {
+      requirements.push({
+        source: 'policy',
+        policyId: decision.policyId,
+        reason: decision.reason,
+      });
+    }
+    return requirements;
   }
 
   /** Records a round of checks (`pending`, like the run's other artifacts). */

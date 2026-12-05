@@ -37,6 +37,9 @@ export interface PullRequestContent {
   } | null;
 }
 
+/** Why an artifact needed approval (docs/tasks.md, What needs approval). */
+export type ApprovalRequirement = ApiTypes.ArtifactApprovalRequirement;
+
 /** The decision on a draft (docs/tasks.md, Request changes). */
 export type ArtifactReview = ApiTypes.ArtifactReview;
 
@@ -132,6 +135,13 @@ export class ArtifactEntity {
     | VerificationContent
     | PullRequestContent
     | FileContent;
+
+  /**
+   * Why it needed approval, set when its execution completed: the task's
+   * `review.artifactKinds`, policy, or both; empty for none.
+   */
+  @Column({ type: 'jsonb' })
+  approvalRequiredBy: ApprovalRequirement[];
 
   /** Set when someone decided on it as a draft. */
   @Column({ type: 'jsonb', nullable: true })

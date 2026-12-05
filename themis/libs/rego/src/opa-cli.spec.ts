@@ -192,6 +192,33 @@ decision := {"decision": "deny", "reason": "EU models only."} if not input.model
       expect(problems[0].message).toContain('allow, audit or deny');
     });
 
+    it('checks approval decisions: allow, audit or require_approval only', async () => {
+      const mainNeedsApproval = {
+        path: 'approval.rego',
+        content: `package policy.approval
+
+default decision := {"decision": "allow"}
+
+decision := {"decision": "require_approval", "reason": "Main needs a person."} if input.artifact.base_branch == "main"
+`,
+      };
+      await expect(opa.check([mainNeedsApproval], {})).resolves.toEqual([]);
+      const problems = await opa.check(
+        [
+          {
+            path: 'approval.rego',
+            content:
+              'package policy.approval\n\ndecision := {"decision": "deny"}\n',
+          },
+        ],
+        {},
+      );
+      expect(problems).toEqual([
+        expect.objectContaining({ stage: 'evaluate' }),
+      ]);
+      expect(problems[0].message).toContain('allow, audit or require_approval');
+    });
+
     it('refuses a point that errors when evaluated', async () => {
       const problems = await opa.check(
         [
