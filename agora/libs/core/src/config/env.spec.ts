@@ -8,6 +8,7 @@ const base = {
   POLIS_URL: 'http://localhost:3001',
   HEPHAESTUS_URL: 'http://localhost:3002',
   PYLON_URL: 'http://localhost:3011',
+  THEMIS_URL: 'http://localhost:3016',
 };
 
 describe('Agora env', () => {
@@ -19,7 +20,7 @@ describe('Agora env', () => {
     });
   });
 
-  it('needs its database, RabbitMQ, Pistis, Polis, Hephaestus and Pylon', () => {
+  it('needs its database, RabbitMQ, Pistis, Polis, Hephaestus, Pylon and Themis', () => {
     const result = zEnv.safeParse({});
     expect(result.error?.issues.map((issue) => issue.path[0]).sort()).toEqual([
       'DATABASE_URL',
@@ -29,6 +30,7 @@ describe('Agora env', () => {
       'POLIS_URL',
       'PYLON_URL',
       'RABBITMQ_URL',
+      'THEMIS_URL',
     ]);
   });
 });

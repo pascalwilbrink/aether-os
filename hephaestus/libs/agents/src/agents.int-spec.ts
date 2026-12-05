@@ -53,6 +53,8 @@ describe("Hephaestus's copy of Agora's agents (Postgres)", () => {
       status: 'published',
       instructions: 'Fix bugs.',
       model: { provider: 'anthropic', model: 'claude', temperature: 0.2 },
+      // Published before pins: none.
+      policySetVersionId: null,
     });
 
     const other = polis.organization();
@@ -62,6 +64,19 @@ describe("Hephaestus's copy of Agora's agents (Postgres)", () => {
     await expect(versions.findById(other, agentId, v1)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it("keeps a version's policy pin, for APS on its runs", async () => {
+    const agentId = await createAgent(moduleRef, orgId);
+    const pin = uuidv7();
+    const version = await publishVersion(moduleRef, orgId, agentId, {
+      aggregateVersion: 2,
+      policySetVersionId: pin,
+    });
+
+    await expect(
+      versions.findById(orgId, agentId, version),
+    ).resolves.toMatchObject({ policySetVersionId: pin });
   });
 
   it('moves to each newly published version and keeps the replaced one runnable', async () => {

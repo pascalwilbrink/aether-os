@@ -29,7 +29,7 @@ Shared definitions (the `Problem` schema, the `Limit` and `Cursor` parameters, `
 | `initium.openapi.yaml` | Initium (onboarding: a signed-in person creates an organization and sets it up step by step) | later Iris |
 | `initium.asyncapi.yaml` | Initium (`onboarding.*` on `initium.events`) | none yet |
 | `themis.openapi.yaml` | Themis (policy sets, their versions and checks, the platform's OPA bundle) | OPA (the bundle); later Iris |
-| `themis.asyncapi.yaml` | Themis (`policy-set.*`, `policy-set-version.*` on `themis.events`) | later Agora (pins) |
+| `themis.asyncapi.yaml` | Themis (`policy-set.*`, `policy-set-version.*` on `themis.events`) | (none yet) |
 | `seshat.asyncapi.yaml` | Seshat (knowledge item events on `seshat.events`) | later Hephaestus (embeddings), Kerykes, Iris |
 | `pistis.asyncapi.yaml` | Pistis (`user.created` on `pistis.events`) | Polis (its copy of users) |
 | `polis.asyncapi.yaml` | Polis (events on `polis.events`) | Hephaestus (organization and project events), Kerykes (membership events); later Pistis and others |

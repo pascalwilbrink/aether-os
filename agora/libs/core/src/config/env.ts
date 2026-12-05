@@ -25,6 +25,8 @@ export const zEnv = z.object({
   HEPHAESTUS_URL: z.url({ protocol: /^https?$/ }),
   /** Pylon's API: whether a new version's model is in its catalogue. */
   PYLON_URL: z.url({ protocol: /^https?$/ }),
+  /** Themis's API: whether a new version may pin a policy set version. */
+  THEMIS_URL: z.url({ protocol: /^https?$/ }),
   /** Agora's own client at Pistis (client credentials, `platform:read`). */
   PISTIS_CLIENT_ID: z.string().min(1).default('agora'),
   PISTIS_CLIENT_SECRET: z.string().min(16),

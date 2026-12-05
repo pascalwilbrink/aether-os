@@ -46,4 +46,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Themis's API: whether a version may pin a policy set version
+  // (../themis/CLAUDE.md).
+  {
+    input: 'node_modules/@aether-os/contracts/themis.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/themis/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

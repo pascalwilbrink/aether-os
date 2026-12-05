@@ -4,12 +4,15 @@ import { AgentVersionChecker, type AgentVersionChoices } from '@agora/agents';
 import { AgentVersionChoiceError } from '@agora/agents';
 
 /**
- * Pylon's and Hephaestus's checks of a version's choices, as each test sets
- * them up: they know some models and tool servers, and can be down.
+ * Pylon's, Themis's and Hephaestus's checks of a version's choices, as each
+ * test sets them up: they know some models, pinnable policy set versions and
+ * tool servers, and can be down.
  */
 export class FakeHephaestus extends AgentVersionChecker {
   readonly models = new Set(['anthropic/claude']);
   readonly toolServers = new Set<string>();
+  /** Policy set versions Themis would let a version pin. */
+  readonly pinnable = new Set<string>();
   down = false;
   readonly checked: { organizationId: string; choices: AgentVersionChoices }[] =
     [];
@@ -28,6 +31,17 @@ export class FakeHephaestus extends AgentVersionChecker {
         new AgentVersionChoiceError(
           `Model ${provider}/${model} isn't available.`,
           'MODEL_NOT_AVAILABLE',
+        ),
+      );
+    }
+    if (
+      choices.policySetVersionId &&
+      !this.pinnable.has(choices.policySetVersionId)
+    ) {
+      return Promise.reject(
+        new AgentVersionChoiceError(
+          `Policy set version ${choices.policySetVersionId} can't be pinned.`,
+          'POLICY_SET_VERSION_NOT_PINNABLE',
         ),
       );
     }

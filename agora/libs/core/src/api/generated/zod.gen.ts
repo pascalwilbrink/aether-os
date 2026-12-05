@@ -12,6 +12,7 @@ export const zDomainErrorCode = z.enum([
   'COUNCIL_VERSION_INVALID',
   'COUNCIL_VERSION_INVALID_TRANSITION',
   'MODEL_NOT_AVAILABLE',
+  'POLICY_SET_VERSION_NOT_PINNABLE',
   'ORGANIZATION_SUSPENDED',
   'SKILL_ALREADY_EXISTS',
   'SKILL_ARCHIVED',
@@ -113,6 +114,7 @@ export const zCreateAgentVersionRequest = z.object({
   tools: z.array(zAgentToolConfiguration),
   skills: z.array(zAgentSkillConfiguration),
   runtime: zAgentRuntimeConfiguration,
+  policySetVersionId: z.uuid().nullish(),
 });
 
 export const zAgentVersionResponse = z.object({
@@ -127,6 +129,7 @@ export const zAgentVersionResponse = z.object({
   tools: z.array(zAgentToolConfiguration),
   skills: z.array(zAgentSkillConfiguration),
   runtime: zAgentRuntimeConfiguration,
+  policySetVersionId: z.uuid().nullable(),
   createdBy: z.string(),
   createdAt: zTimestamp,
   publishedAt: z.iso.datetime().nullable(),

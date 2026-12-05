@@ -98,10 +98,10 @@ Agents' events have the agent as their aggregate, skills' the skill; its version
 |---|---|---|
 | `policy-set.created` | `policySetId`, `scope`, `projectId`, `name`, `createdBy`, `createdAt` | (none yet) |
 | `policy-set.updated` | `policySetId`, `name` | (none yet) |
-| `policy-set.archived` | `policySetId` (its published version stops applying) | Agora (no new pins), later |
+| `policy-set.archived` | `policySetId` (its published version stops applying) | (none yet; Agora asks Themis about pins over HTTP) |
 | `policy-set-version.created` | `policySetId`, `policySetVersionId`, `version` | (none yet) |
-| `policy-set-version.published` | `policySetId`, `policySetVersionId`, `version`, `scope`, `previousVersionId` | Agora (pins), later |
-| `policy-set-version.deprecated` | `policySetId`, `policySetVersionId`, `scope` | Agora, later |
+| `policy-set-version.published` | `policySetId`, `policySetVersionId`, `version`, `scope`, `previousVersionId` | (none yet) |
+| `policy-set-version.deprecated` | `policySetId`, `policySetVersionId`, `scope` | (none yet) |
 
 ### Proxenos (`proxenos.events`)
 

@@ -33,6 +33,7 @@ import { SkillsModule } from '@agora/skills';
           config.get('HEPHAESTUS_URL', { infer: true }),
         ),
         serviceCheck('pylon', config.get('PYLON_URL', { infer: true })),
+        serviceCheck('themis', config.get('THEMIS_URL', { infer: true })),
       ],
     }),
     // Publishes Agora's events to agora.events through the outbox; consumes

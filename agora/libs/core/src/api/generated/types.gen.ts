@@ -16,6 +16,7 @@ export type DomainErrorCode =
   | 'COUNCIL_VERSION_INVALID'
   | 'COUNCIL_VERSION_INVALID_TRANSITION'
   | 'MODEL_NOT_AVAILABLE'
+  | 'POLICY_SET_VERSION_NOT_PINNABLE'
   | 'ORGANIZATION_SUSPENDED'
   | 'SKILL_ALREADY_EXISTS'
   | 'SKILL_ARCHIVED'
@@ -141,6 +142,10 @@ export type CreateAgentVersionRequest = {
   tools: Array<AgentToolConfiguration>;
   skills: Array<AgentSkillConfiguration>;
   runtime: AgentRuntimeConfiguration;
+  /**
+   * The agent-scoped policy set version (Themis) this version pins; null or left out for none.
+   */
+  policySetVersionId?: string | null;
 };
 
 export type AgentVersionResponse = {
@@ -155,6 +160,10 @@ export type AgentVersionResponse = {
   tools: Array<AgentToolConfiguration>;
   skills: Array<AgentSkillConfiguration>;
   runtime: AgentRuntimeConfiguration;
+  /**
+   * The agent-scoped policy set version (Themis) it pins; null for none.
+   */
+  policySetVersionId: string | null;
   createdBy: string;
   createdAt: Timestamp;
   publishedAt: string | null;

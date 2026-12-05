@@ -235,6 +235,47 @@ describe('Agents (e2e)', () => {
     });
   });
 
+  it('pins a policy set version Themis allows, and publishes the pin', async () => {
+    const id = await createAgent();
+    const versions = `${base}/${id}/versions`;
+    const pin = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60';
+
+    const refused = await http()
+      .post(versions)
+      .send({ ...versionBody, policySetVersionId: pin })
+      .expect(409);
+    expect(refused.body.code).toBe('POLICY_SET_VERSION_NOT_PINNABLE');
+
+    hephaestus.pinnable.add(pin);
+    const pinned = await http()
+      .post(versions)
+      .send({ ...versionBody, policySetVersionId: pin })
+      .expect(201);
+    expect(pinned.body.policySetVersionId).toBe(pin);
+    expect(hephaestus.checked.at(-1)?.choices).toMatchObject({
+      policySetVersionId: pin,
+    });
+    // Without one, none (null and left out alike).
+    const none = await http()
+      .post(versions)
+      .send({ ...versionBody, policySetVersionId: null })
+      .expect(201);
+    expect(none.body.policySetVersionId).toBeNull();
+
+    const published = await http()
+      .post(`${versions}/${pinned.body.id}/publish`)
+      .expect(200);
+    expect(published.body.policySetVersionId).toBe(pin);
+    const event = (await outboxEvents(app)).find(
+      (entry) => entry.eventType === 'agent-version.published',
+    );
+    expect(event?.payload).toMatchObject({
+      agentVersionId: pinned.body.id,
+      policySetVersionId: pin,
+      version: { policySetVersionId: pin },
+    });
+  });
+
   it("checks a version's skills itself, and asks Pylon and Hephaestus about its model and tools", async () => {
     const id = await createAgent();
     const versions = `${base}/${id}/versions`;

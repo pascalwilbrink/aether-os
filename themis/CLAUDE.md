@@ -8,13 +8,13 @@ Themis is Aether-os's **policy** service: versioned Rego **policy sets** per org
 
 Package: **`@aether-os/themis`**, port **`3016`**, database `themis`.
 
-Status: **the first slice.** Policy sets and their versions (API, checks with OPA, events), and the platform's bundle, which docker compose's OPA pulls. Not yet: agent versions pinning a set's version (Agora), Hephaestus passing the pin, Iris's pages, `redact` and `transform` (`../docs/policies.md`).
+Status: **the first slice and pins.** Policy sets and their versions (API, checks with OPA, events), the platform's bundle, which docker compose's OPA pulls, and agent versions pinning an agent set's version (checked here when Agora creates the version, passed by Hephaestus on every run). Not yet: Iris's pages, `redact` and `transform` (`../docs/policies.md`).
 
 Read the root `../CLAUDE.md` first, then `../docs/policies.md` (what Hephaestus enforces today, the OPA contract and metadata, Next steps 1) and `../faber/CLAUDE.md` (one shared OPA).
 
 ## What's decided elsewhere
 
-- **Policy sets are versioned and scoped** to an organization or a project; an agent version references a policy set version (`agent-version.published` carries `policySetVersionId`, null until Agora pins one; `../docs/events.md`).
+- **Policy sets are versioned and scoped** to an organization or a project; an agent version may pin an agent set's version (Agora's `policySetVersionId`, also on `agent-version.published`; `../docs/events.md`).
 - **OPA pulls bundles** from Themis; **one shared OPA** serves the platform (`../faber/CLAUDE.md`).
 - **Evaluation fails closed** in Hephaestus (`../docs/policies.md`): Themis being down must never let a run through, and should never stop OPA answering from the bundles it already has.
 - **APS is our own draft** (its core in Hephaestus's `libs/policies/src/aps`), so it changes with Aether-os's needs.
@@ -32,8 +32,9 @@ Read the root `../CLAUDE.md` first, then `../docs/policies.md` (what Hephaestus 
 | **Checks** | Publishing runs OPA's own checks (`opa check --strict` on the base and the set together, `opa test` with the set's tests, and every point evaluated once against an empty context) and refuses with `422` and OPA's errors, so a broken set can't fail every run closed. A draft can be checked without publishing. Themis runs the `opa` binary (`OPA_PATH`, the same version as the platform's OPA; in its image). |
 | **The bundle** | **One bundle for the platform** (`GET /v1/bundles/aether`), which the shared OPA polls. It holds the base policies (`policies/base`, moved from `infra/opa/policies`), every published and deprecated version (each moved to `data.aether.sets.v_<version ID without dashes>` with `opa refactor move`), and the data that says which apply (`data.aether.scopes`: the organization's and each project's published version keys) and each version's params. Built with `opa build`, cached by its revision (a hash of what's in it), served with that revision as its `ETag` (`304` when OPA has it). |
 | **OPA's access** | A `platform:read` client-credentials token from Pistis (client `opa`), through OPA's `oauth2` credentials. Themis down: OPA keeps answering from the bundle it has (and from its `persist`ed copy after a restart), never from nothing. |
+| **Pins** | An agent version pins at most one version (`policySetVersionId` in Agora, set when the version is created, never changed). Agora asks Themis before creating it (`POST /v1/organizations/{id}/policy-pin-checks`, `platform:read`): only the `published` version of one of the organization's active `agent` sets is pinnable, anything else `409 POLICY_SET_VERSION_NOT_PINNABLE` (an organization or project set's version applies already). A pinned version deprecated later, or its set archived, keeps applying to the agent versions that pin it (it stays in the bundle); to move on, publish a new agent version. Asked synchronously, like Agora's model and tool checks, rather than from a copy of Themis's events: the check needs Themis's current state and changes nothing. |
 | **How a run finds its policies** | From the input's metadata (`organization_id`, `project_id`, `policy_set_version_id`, the agent version's pin), by the base policies' dispatcher: `data.aether.aps.<point>.decision` stays the one decision Hephaestus asks for. |
-| **Events** | On `themis.events`: `policy-set.created`, `.updated`, `.archived`; `policy-set-version.created`, `.published`, `.deprecated` (`docs/events.md`). Agora checks pins against them later. |
+| **Events** | On `themis.events`: `policy-set.created`, `.updated`, `.archived`; `policy-set-version.created`, `.published`, `.deprecated` (`docs/events.md`). No one consumes them yet: Agora checks pins over HTTP. |
 | **Iris** | A Policies page per organization and per project (sets, their versions, a Rego editor with the check's errors, publish). Not in the first slice. |
 
 ## Layout
@@ -64,7 +65,7 @@ Locally, docker compose's OPA pulls the bundle from Themis on the host (`../infr
 ## Known limits
 
 - **Slow policies:** OPA has no time limit per query; a set that's slow to evaluate slows every run's decisions (Hephaestus's `OPA_TIMEOUT_MS` then denies them). Checks catch errors, not slowness.
-- **Every published and deprecated version stays in the bundle** (pins may need them); pruning versions nothing pins comes with Agora's pins.
+- **Every published and deprecated version stays in the bundle** (pins may need them); pruning versions nothing pins needs to know which agent versions still pin them (Agora) and is still to come.
 - **One bundle for the platform:** fine for now; per-organization bundles (OPA's multiple bundles, or discovery) if it grows large.
 
 ## What Themis must not own

@@ -196,6 +196,17 @@ export class PolicySetsService {
   }
 
   /**
+   * The set, without asking whether the caller may read it: for platform
+   * services (Agora's pin check). Another organization's is null.
+   */
+  async forPlatform(
+    organizationId: string,
+    policySetId: string,
+  ): Promise<PolicySetEntity | null> {
+    return this.sets.findOneBy({ id: policySetId, organizationId });
+  }
+
+  /**
    * For checking a version: the set, if the caller may change it (without
    * asking Polis or locking: a check changes nothing).
    */

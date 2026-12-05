@@ -18,4 +18,5 @@ process.env.PISTIS_CLIENT_SECRET = 'not-used-polis-is-faked';
 process.env.POLIS_URL = 'http://polis.invalid';
 process.env.HEPHAESTUS_URL = 'http://hephaestus.invalid';
 process.env.PYLON_URL = 'http://pylon.invalid';
+process.env.THEMIS_URL = 'http://themis.invalid';
 initializeTransactions();

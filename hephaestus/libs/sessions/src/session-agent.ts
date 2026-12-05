@@ -897,8 +897,7 @@ export class SessionAgent {
           projectId: turn.projectId,
           agentId: version.agentId,
           agentVersionId: version.id,
-          // Agora publishes none until Themis exists.
-          policySetVersionId: null,
+          policySetVersionId: version.policySetVersionId ?? null,
           sessionId: turn.sessionId,
           speaker:
             speaker.author.kind === 'user' ? 'agent' : speaker.author.kind,

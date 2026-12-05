@@ -20,6 +20,8 @@ export class AgentVersionMapper {
       tools: version.tools,
       skills: version.skills,
       runtime: version.runtime,
+      // Left out by versions Agora published before pins.
+      policySetVersionId: version.policySetVersionId ?? null,
       createdBy: version.createdBy,
       createdAt: new Date(version.createdAt),
       publishedAt: version.publishedAt ? new Date(version.publishedAt) : null,
@@ -39,6 +41,7 @@ export class AgentVersionMapper {
       tools: entity.tools,
       skills: entity.skills,
       runtime: entity.runtime,
+      policySetVersionId: entity.policySetVersionId,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       publishedAt: entity.publishedAt?.toISOString() ?? null,

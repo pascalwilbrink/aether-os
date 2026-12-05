@@ -12,6 +12,7 @@ export type DomainErrorCode =
   | 'POLICY_SET_VERSION_CONFLICT'
   | 'POLICY_SET_VERSION_INVALID_TRANSITION'
   | 'POLICY_SET_VERSION_NOT_DRAFT'
+  | 'POLICY_SET_VERSION_NOT_PINNABLE'
   | 'PROJECT_ARCHIVED';
 
 /**
@@ -30,6 +31,10 @@ export type Timestamp = string;
 
 export type PageMeta = {
   nextCursor: NextCursor;
+};
+
+export type PolicyPinCheckRequest = {
+  policySetVersionId: string;
 };
 
 /**
@@ -959,6 +964,54 @@ export type DeprecatePolicySetVersionResponses = {
 
 export type DeprecatePolicySetVersionResponse =
   DeprecatePolicySetVersionResponses[keyof DeprecatePolicySetVersionResponses];
+
+export type CheckPolicyPinData = {
+  body: PolicyPinCheckRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/policy-pin-checks';
+};
+
+export type CheckPolicyPinErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type CheckPolicyPinError =
+  CheckPolicyPinErrors[keyof CheckPolicyPinErrors];
+
+export type CheckPolicyPinResponses = {
+  /**
+   * Pinnable
+   */
+  204: void;
+};
+
+export type CheckPolicyPinResponse =
+  CheckPolicyPinResponses[keyof CheckPolicyPinResponses];
 
 export type GetBundleData = {
   body?: never;

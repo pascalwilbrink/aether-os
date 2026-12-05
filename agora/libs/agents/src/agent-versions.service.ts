@@ -51,7 +51,8 @@ export class AgentVersionsService {
     dto: CreateAgentVersionRequest,
   ): Promise<AgentVersionResponse> {
     await this.agents.lockForVersionChange(organizationId, agentId);
-    // Its skills are Agora's own; its model Pylon's and its tools Hephaestus's.
+    // Its skills are Agora's own; its model Pylon's, its tools Hephaestus's
+    // and its policy pin Themis's.
     await this.skills.assertChoosable(organizationId, dto.skills);
     await this.checker.assertChoosable(organizationId, dto);
 
@@ -164,7 +165,7 @@ export class AgentVersionsService {
       payload: {
         agentId,
         agentVersionId: version.id,
-        policySetVersionId: null,
+        policySetVersionId: version.policySetVersionId,
         previousVersionId: latestVersionId,
         version: response,
       },

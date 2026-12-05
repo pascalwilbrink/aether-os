@@ -205,8 +205,7 @@ export class MastraAgentRuntime extends AgentRuntime {
         projectId: task.projectId,
         agentId: agentVersion.agentId,
         agentVersionId: agentVersion.id,
-        // Agora publishes none until Themis exists.
-        policySetVersionId: null,
+        policySetVersionId: agentVersion.policySetVersionId ?? null,
         sessionId: context.executionId,
         taskId: task.id,
         topLevelTaskId: task.topLevelTaskId,

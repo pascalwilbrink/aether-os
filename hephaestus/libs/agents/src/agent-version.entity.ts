@@ -52,6 +52,10 @@ export class AgentVersionEntity {
   @Column({ type: 'jsonb' })
   runtime: AgentVersion['runtime'];
 
+  /** The agent-scoped policy set version (Themis) it pins; APS checks its runs with it too. */
+  @Column({ type: 'uuid', nullable: true })
+  policySetVersionId: string | null;
+
   @Column({ type: 'text' })
   createdBy: string;
 

@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
-import { asMember, createApp } from './app.js';
+import { asMember, asPlatform, createApp } from './app.js';
 import type { FakePolis } from './fake-polis.js';
 import { outboxEvents } from './outbox.js';
 
@@ -352,5 +352,58 @@ describe('Policy sets (e2e)', () => {
       .send({ modules: [denyShell] })
       .expect(409);
     expect(refused.body.code).toBe('POLICY_SET_ARCHIVED');
+  });
+
+  it('tells Agora whether an agent version may pin a version', async () => {
+    const admin = await asAdmin();
+    const agora = await asPlatform(app, ['platform:read']);
+    const checks = `/v1/organizations/${organizationId}/policy-pin-checks`;
+    const refusal = async (
+      policySetVersionId: string,
+      org = organizationId,
+    ) => {
+      const res = await agora
+        .post(`/v1/organizations/${org}/policy-pin-checks`)
+        .send({ policySetVersionId })
+        .expect(409);
+      return res.body.code as string;
+    };
+
+    const agentSet = await createSet({ scope: 'agent' });
+    const version = await createVersion(agentSet.id);
+    // A draft isn't pinnable; nor is a version that doesn't exist.
+    expect(await refusal(version.id)).toBe('POLICY_SET_VERSION_NOT_PINNABLE');
+    expect(await refusal(uuidv7())).toBe('POLICY_SET_VERSION_NOT_PINNABLE');
+
+    await admin
+      .post(`${base}/${agentSet.id}/versions/${version.id}/publish`)
+      .expect(200);
+    await agora
+      .post(checks)
+      .send({ policySetVersionId: version.id })
+      .expect(204);
+    // Another organization can't pin it.
+    expect(await refusal(version.id, uuidv7())).toBe(
+      'POLICY_SET_VERSION_NOT_PINNABLE',
+    );
+    // Only platform services ask.
+    await admin
+      .post(checks)
+      .send({ policySetVersionId: version.id })
+      .expect(403);
+
+    // An organization set's version applies already: no pin.
+    const orgSet = await createSet();
+    const orgVersion = await createVersion(orgSet.id);
+    await admin
+      .post(`${base}/${orgSet.id}/versions/${orgVersion.id}/publish`)
+      .expect(200);
+    expect(await refusal(orgVersion.id)).toBe(
+      'POLICY_SET_VERSION_NOT_PINNABLE',
+    );
+
+    // Not once its set is archived.
+    await admin.post(`${base}/${agentSet.id}/archive`).expect(200);
+    expect(await refusal(version.id)).toBe('POLICY_SET_VERSION_NOT_PINNABLE');
   });
 });

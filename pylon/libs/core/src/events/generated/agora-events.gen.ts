@@ -16,7 +16,7 @@ export interface AgentVersionPublished {
   agentId: string;
   agentVersionId: string;
   /**
-   * The policy set version it runs under (Themis); null until policies exist.
+   * The agent-scoped policy set version (Themis) it pins, as `version.policySetVersionId`; null for none.
    */
   policySetVersionId: string | null;
   /**
@@ -57,6 +57,10 @@ export interface AgentVersionPublished {
       networkAccess?: 'none' | 'restricted';
       allowedHosts?: string[];
     };
+    /**
+     * The agent-scoped policy set version (Themis) it pins; null for none. Left out by versions published before pins existed.
+     */
+    policySetVersionId?: string | null;
     createdBy: string;
     createdAt: string;
     publishedAt: string | null;

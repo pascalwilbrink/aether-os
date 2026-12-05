@@ -25,6 +25,7 @@ import {
   PolicyCheckFailedError,
   PolicySetVersionConflictError,
   PolicySetVersionNotDraftError,
+  PolicySetVersionNotPinnableError,
 } from './policy-set.errors.js';
 import { PolicySetsService } from './policy-sets.service.js';
 import { assertVersionContent } from './version-content.js';
@@ -274,6 +275,50 @@ export class PolicySetVersionsService {
     });
 
     return this.mapper.toResponse(version);
+  }
+
+  /**
+   * Whether an agent version may pin this version (Agora asks, with its own
+   * token): the published version of one of the organization's active
+   * `agent` sets. Anything else, another organization's version or one that
+   * doesn't exist included, is `POLICY_SET_VERSION_NOT_PINNABLE`. A version
+   * deprecated after it was pinned stays in the bundle, so pins keep working.
+   */
+  async assertPinnable(
+    organizationId: string,
+    versionId: string,
+  ): Promise<void> {
+    const version = await this.versions.findOneBy({
+      id: versionId,
+      organizationId,
+    });
+    const set =
+      version &&
+      (await this.sets.forPlatform(organizationId, version.policySetId));
+    if (!version || !set) {
+      throw new PolicySetVersionNotPinnableError(
+        versionId,
+        'the organization has no such version',
+      );
+    }
+    if (set.scope !== 'agent') {
+      throw new PolicySetVersionNotPinnableError(
+        versionId,
+        `its set is scoped to the ${set.scope}, so it applies already`,
+      );
+    }
+    if (set.status !== 'active') {
+      throw new PolicySetVersionNotPinnableError(
+        versionId,
+        'its set is archived',
+      );
+    }
+    if (version.status !== 'published') {
+      throw new PolicySetVersionNotPinnableError(
+        versionId,
+        `it is ${version.status}, not published`,
+      );
+    }
   }
 
   /** Every published and deprecated version's identity, for the bundle. */
