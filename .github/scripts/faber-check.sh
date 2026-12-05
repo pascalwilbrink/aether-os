@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Runs `faber check` (faber/CLAUDE.md) on the services CI selected.
+#
+#   faber-check.sh [<pnpm filter arguments>...]
+#
+# The arguments are affected-filter.sh's output (none: everything).
+# - Faber selected, or everything: every service with a faber.yaml, building
+#   any that isn't built yet (Faber reads a service's environment from its
+#   build).
+# - Otherwise: the selected services with a faber.yaml (the Build step has
+#   built them).
+set -euo pipefail
+
+selected="$(pnpm -r "$@" exec sh -c 'basename "$PWD"' 2>/dev/null || true)"
+
+described=()
+for file in */faber.yaml; do
+  [[ -e "$file" ]] && described+=("$(dirname "$file")")
+done
+
+services=()
+if [[ $# -eq 0 ]] || grep -qx faber <<<"$selected"; then
+  services=("${described[@]}")
+  unbuilt=()
+  for service in "${services[@]}"; do
+    [[ -e "$service/dist/libs/core/src/config/env.js" ]] || unbuilt+=("--filter=$service...")
+  done
+  if [[ ${#unbuilt[@]} -gt 0 ]]; then
+    echo "Building the services faber check reads: ${unbuilt[*]}"
+    pnpm "${unbuilt[@]}" build
+  fi
+else
+  for service in "${described[@]}"; do
+    grep -qx "$service" <<<"$selected" && services+=("$service")
+  done
+fi
+
+if [[ ${#services[@]} -eq 0 ]]; then
+  echo "No deployment descriptors to check."
+  exit 0
+fi
+
+[[ -e faber/dist/cli.js ]] || pnpm --filter @aether-os/faber build
+node faber/dist/cli.js check "${services[@]}"

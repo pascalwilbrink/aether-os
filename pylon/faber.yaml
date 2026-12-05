@@ -1,0 +1,20 @@
+# pylon's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init pylon`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: pylon
+kind: nest-service
+port: 3011
+image: aether-os/pylon
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: pylon
+bus: true
+pistisClient: pylon
+calls:
+  - polis
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/pylon

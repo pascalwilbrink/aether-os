@@ -1,0 +1,26 @@
+# proxenos's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init proxenos`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: proxenos
+kind: nest-service
+port: 3004
+image: aether-os/proxenos
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: proxenos
+bus: true
+pistisClient: proxenos
+calls:
+  - polis
+route:
+  host: proxenos
+  path: /
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/proxenos
+
+# Optional, not set (add to config or secrets to set): GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_CLIENT_ID.
+# Defaults to a local address (set in config for a deployment): IRIS_URL ("http://localhost:3000").

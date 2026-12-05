@@ -1,0 +1,20 @@
+# ergon's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init ergon`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: ergon
+kind: nest-service
+port: 3013
+image: aether-os/ergon
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: ergon
+bus: true
+pistisClient: ergon
+calls:
+  - polis
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/ergon
