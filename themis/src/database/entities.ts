@@ -1,4 +1,11 @@
 import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
 
+import { PolicySetEntity, PolicySetVersionEntity } from '@themis/policy-sets';
+
 /** Every entity, for the TypeORM CLI and the tests' schema check. */
-export const entities = [OutboxMessageEntity, InboxMessageEntity];
+export const entities = [
+  OutboxMessageEntity,
+  InboxMessageEntity,
+  PolicySetEntity,
+  PolicySetVersionEntity,
+];

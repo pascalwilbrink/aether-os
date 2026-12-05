@@ -28,6 +28,30 @@
       ],
       "@themis/core/*": [
         "./libs/core/src/*"
+      ],
+      "@themis/tenancy": [
+        "./libs/tenancy/src/index.ts"
+      ],
+      "@themis/tenancy/*": [
+        "./libs/tenancy/src/*"
+      ],
+      "@themis/rego": [
+        "./libs/rego/src/index.ts"
+      ],
+      "@themis/rego/*": [
+        "./libs/rego/src/*"
+      ],
+      "@themis/policy-sets": [
+        "./libs/policy-sets/src/index.ts"
+      ],
+      "@themis/policy-sets/*": [
+        "./libs/policy-sets/src/*"
+      ],
+      "@themis/bundles": [
+        "./libs/bundles/src/index.ts"
+      ],
+      "@themis/bundles/*": [
+        "./libs/bundles/src/*"
       ]
     },
     "rewriteRelativeImportExtensions": true

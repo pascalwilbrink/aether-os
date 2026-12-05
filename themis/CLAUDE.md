@@ -19,15 +19,22 @@ Read the root `../CLAUDE.md` first, then `../docs/policies.md` (what Hephaestus 
 - **Evaluation fails closed** in Hephaestus (`../docs/policies.md`): Themis being down must never let a run through, and should never stop OPA answering from the bundles it already has.
 - **Events:** `policy-set-version.published` (`policySetId`, `policySetVersionId`, `scope`) on `themis.events`; Agora and OPA's bundle refresh consume it (`../docs/events.md`).
 
-## To design before building
+## Decisions
 
-Write the answers here (Decisions) before any code:
-
-1. **The model:** policy sets, their versions (draft → published → deprecated, as agents'), their Rego modules and data, who writes them (permissions in Krepis's table).
-2. **Bundles:** one per organization, per project, or per policy set version; how OPA authenticates to Themis; how a bundle combines the platform's base policies (`../infra/opa/policies`) with an organization's, which may only tighten them.
-3. **Checking Rego** when a version is published (compile, and tests shipped with the set), so a broken policy can't fail every run closed.
-4. **How a run finds its policies:** the task's pinned agent version's `policySetVersionId` in the input's metadata (`../docs/policies.md`, the OPA contract).
-5. **Iris:** where people write and publish policy sets.
+| Question | Decision |
+|---|---|
+| **Policy sets** | A set belongs to an organization and has a **scope**: `organization` (applies to every run in it), `project` (to every run in that project) or `agent` (applies only to the agent versions that pin it). Name, description, `active` or `archived`. Archiving stops its published version applying and freezes the set; its versions stay in the bundle, so agent versions pinned to one keep running with it. |
+| **Versions** | Numbered from 1, `draft` → `published` → `deprecated`, as agents'. Only a draft changes (`PUT`); one published version per set at a time: publishing deprecates the previous one. A version holds **modules** (`{ path, content }`: Rego files, those ending `_test.rego` are its tests and never bundled) and **params** (a JSON object). |
+| **How a set is written** | Its modules use packages under `policy` (`package policy.tool_call`, `package policy.lib`), see their params at `data.policy.params`, and answer an interception point with `data.policy.<input\|tool_call\|output>.decision`, an APS decision. A point a set doesn't define has no opinion (allow). Every set is checked as if it were the only one; Themis moves it into its own namespace when it builds the bundle. |
+| **Which apply** | *Live scopes plus pins*: every run is checked by the **platform's base policies**, the **organization's** published sets, its **project's** published sets, and the agent-scoped set version its **agent version pins** (`policySetVersionId`, published or deprecated). The **strictest** decision wins: `deny` over `redact` and `transform` over `audit` over `allow`; a set answering anything but an APS decision denies. A set can only tighten what the base allows. |
+| **Permissions** | Organization and agent sets: `org:policy:write` to write, check, publish, deprecate and archive (owners and admins), `org:read` to read. Project sets: `policy:write` in that project (its admins, which only the organization's owners and admins are), `project:read` to read. |
+| **Tenancy** | Writes are refused in a suspended organization and for an archived project (asked of Polis, as Loculus does). |
+| **Checks** | Publishing runs OPA's own checks (`opa check --strict` on the base and the set together, `opa test` with the set's tests, and every point evaluated once against an empty context) and refuses with `422` and OPA's errors, so a broken set can't fail every run closed. A draft can be checked without publishing. Themis runs the `opa` binary (`OPA_PATH`, the same version as the platform's OPA; in its image). |
+| **The bundle** | **One bundle for the platform** (`GET /v1/bundles/aether`), which the shared OPA polls. It holds the base policies (`policies/base`, moved from `infra/opa/policies`), every published and deprecated version (each moved to `data.aether.sets.v_<version ID without dashes>` with `opa refactor move`), and the data that says which apply (`data.aether.scopes`: the organization's and each project's published version keys) and each version's params. Built with `opa build`, cached by its revision (a hash of what's in it), served with that revision as its `ETag` (`304` when OPA has it). |
+| **OPA's access** | A `platform:read` client-credentials token from Pistis (client `opa`), through OPA's `oauth2` credentials. Themis down: OPA keeps answering from the bundle it has (and from its `persist`ed copy after a restart), never from nothing. |
+| **How a run finds its policies** | From the input's metadata (`organization_id`, `project_id`, `policy_set_version_id`, the agent version's pin), by the base policies' dispatcher: `data.aether.aps.<point>.decision` stays the one decision Hephaestus asks for. |
+| **Events** | On `themis.events`: `policy-set.created`, `.updated`, `.archived`; `policy-set-version.created`, `.published`, `.deprecated` (`docs/events.md`). Agora checks pins against them later. |
+| **Iris** | A Policies page per organization and per project (sets, their versions, a Rego editor with the check's errors, publish). Not in the first slice. |
 
 ## Layout
 

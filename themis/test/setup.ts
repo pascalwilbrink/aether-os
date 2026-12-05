@@ -10,6 +10,11 @@ process.env.RABBITMQ_URL = inject('rabbitmqUrl');
 // Tests run the relay themselves (OutboxRelay.relayBatch).
 process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
+// Polis is a fake in every test app (test/fake-polis.ts); these only satisfy
+// the configuration. Checks and bundles use the real opa (OPA_PATH or PATH).
+process.env.POLIS_URL = 'http://polis.invalid';
+process.env.PISTIS_CLIENT_SECRET = 'themis-test-secret';
+process.env.OPA_PATH ??= 'opa';
 // Test apps trust the run's test keys (test/tokens.ts) instead of Pistis.
 const { tokens } = await import('./tokens.js');
 process.env.PISTIS_ISSUER = tokens.issuer;

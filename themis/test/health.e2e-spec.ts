@@ -19,9 +19,9 @@ describe('Themis (e2e)', () => {
     await request(app.getHttpServer()).get('/health/live').expect(200);
   });
 
-  it('checks its database, RabbitMQ and Pistis', async () => {
-    // RabbitMQ connects in the background and Pistis isn't running in
-    // tests; neither is required, so Themis still answers.
+  it('checks its database, RabbitMQ, Pistis and Polis', async () => {
+    // RabbitMQ connects in the background, and Pistis and Polis aren't
+    // running in tests; none is required, so Themis still answers.
     const response = await request(app.getHttpServer())
       .get('/health')
       .expect(200);
@@ -31,6 +31,7 @@ describe('Themis (e2e)', () => {
         database: { status: 'up', required: true },
         rabbitmq: { required: false },
         pistis: { required: false },
+        polis: { required: false },
       },
     });
   });
