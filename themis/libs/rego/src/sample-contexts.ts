@@ -1,0 +1,41 @@
+import type { InterceptionPoint } from './rego-toolchain.js';
+
+const metadata = {
+  agent_id: '01937a40-0000-7000-8000-000000000001',
+  session_id: '01937a40-0000-7000-8000-000000000002',
+  timestamp: '2026-01-01T00:00:00Z',
+  run_kind: 'task',
+  organization_id: '01937a40-0000-7000-8000-000000000003',
+  project_id: '01937a40-0000-7000-8000-000000000004',
+  agent_version_id: '01937a40-0000-7000-8000-000000000005',
+  policy_set_version_id: null,
+  task_id: '01937a40-0000-7000-8000-000000000006',
+  top_level_task_id: '01937a40-0000-7000-8000-000000000006',
+  execution_id: '01937a40-0000-7000-8000-000000000007',
+  step: 0,
+};
+
+/**
+ * One APS context per interception point, shaped as Hephaestus sends them
+ * (`../docs/policies.md`): what a version is evaluated against once before
+ * it's published, so a set that errors on an ordinary run isn't.
+ */
+export const SAMPLE_CONTEXTS: Record<InterceptionPoint, unknown> = {
+  input: {
+    messages: [
+      { role: 'system', content: 'You are a helpful agent.' },
+      { role: 'user', content: 'Summarize the open issues.' },
+    ],
+    metadata,
+  },
+  tool_call: {
+    tool_name: 'knowledge_search',
+    arguments: { query: 'open issues' },
+    calling_message: { role: 'assistant', content: 'Searching.' },
+    metadata,
+  },
+  output: {
+    response: { role: 'assistant', content: 'There are three open issues.' },
+    metadata,
+  },
+};

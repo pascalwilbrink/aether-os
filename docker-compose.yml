@@ -64,14 +64,31 @@ services:
     ports: ['8200:8200']
 
   # Policy decisions for APS (docs/policies.md): Hephaestus asks
-  # aether.aps.<point>.decision. Locally the policies in infra/opa/policies,
-  # reloaded when they change; later bundles from Themis.
+  # aether.aps.<point>.decision. OPA pulls one bundle from Themis on the host
+  # (infra/opa/config.yaml: the base policies and every organization's policy
+  # sets) and keeps the last one in opa-data.
   opa:
     image: openpolicyagent/opa:1.4.2
-    command: run --server --addr=0.0.0.0:8181 --log-level=info --watch /policies
+    command: run --server --addr=0.0.0.0:8181 --log-level=info --config-file=/config/config.yaml
+    user: '0'
     volumes:
-      - ./infra/opa/policies:/policies:ro
+      - ./infra/opa/config.yaml:/config/config.yaml:ro
+      - opa-data:/var/opa
+      - opa-token:/token:ro
+    extra_hosts: ['host.docker.internal:host-gateway']
     ports: ['8181:8181']
+
+  # OPA's token for Themis: client credentials from Pistis on the host (the
+  # `opa` development client), refreshed every 4 minutes (tokens live 10),
+  # into a file OPA reads on each request (infra/opa/config.yaml).
+  opa-token:
+    image: curlimages/curl:8.13.0
+    user: '0'
+    entrypoint: ['/bin/sh', '/opa-token.sh']
+    volumes:
+      - ./infra/opa/opa-token.sh:/opa-token.sh:ro
+      - opa-token:/token
+    extra_hosts: ['host.docker.internal:host-gateway']
 
   # ---------- observability ----------
 
@@ -263,6 +280,8 @@ services:
 
 volumes:
   uptime-kuma-data:
+  opa-data:
+  opa-token:
   loki-data:
   postgres-data:
   rabbitmq-data:

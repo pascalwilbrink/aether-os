@@ -15,6 +15,42 @@
       "compilerOptions": {
         "tsConfigPath": "libs/core/tsconfig.lib.json"
       }
+    },
+    "tenancy": {
+      "type": "library",
+      "root": "libs/tenancy",
+      "entryFile": "index",
+      "sourceRoot": "libs/tenancy/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/tenancy/tsconfig.lib.json"
+      }
+    },
+    "rego": {
+      "type": "library",
+      "root": "libs/rego",
+      "entryFile": "index",
+      "sourceRoot": "libs/rego/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/rego/tsconfig.lib.json"
+      }
+    },
+    "policy-sets": {
+      "type": "library",
+      "root": "libs/policy-sets",
+      "entryFile": "index",
+      "sourceRoot": "libs/policy-sets/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/policy-sets/tsconfig.lib.json"
+      }
+    },
+    "bundles": {
+      "type": "library",
+      "root": "libs/bundles",
+      "entryFile": "index",
+      "sourceRoot": "libs/bundles/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/bundles/tsconfig.lib.json"
+      }
     }
   }
 }

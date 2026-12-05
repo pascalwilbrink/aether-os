@@ -37,6 +37,12 @@ jobs:
           enable-cache: true
           cache-dependency-glob: echo/uv.lock
 
+      # Themis checks policy sets and builds OPA bundles with the opa binary
+      # (its tests run it): the version the platform's OPA runs.
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: 1.4.2
+
       # Also builds Krepis (its `prepare` script) and syncs it into consumers.
       - name: Install
         run: pnpm install --frozen-lockfile

@@ -1,0 +1,207 @@
+asyncapi: 3.0.0
+info:
+  title: Themis events
+  version: 0.1.0
+  description: |
+    Events Themis publishes to the `themis.events` topic exchange on
+    RabbitMQ; the routing key is the event type. Every message is the Krepis
+    `DomainEvent` envelope (see `../docs/events.md`), JSON, persistent, with
+    the event ID as AMQP `messageId` and the event type as `type`.
+
+    Delivery is at least once (transactional outbox and relay): deduplicate
+    on `eventId`. Every event has the **policy set** as aggregate and its
+    `version` as `aggregateVersion`; `projectId` is the project of a
+    `project` set, null otherwise. Payloads carry IDs, scopes and names,
+    never a version's Rego or params (read them from Themis's API).
+
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: RabbitMQ from ../docker-compose.yml
+
+channels:
+  themisEvents:
+    address: themis.events
+    description: Topic exchange; consumers bind their own durable queue (`<consumer>.themis-events`) to the routing keys they need.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: themis.events
+          type: topic
+          durable: true
+          autoDelete: false
+    messages:
+      policySetCreated: { $ref: '#/components/messages/policySetCreated' }
+      policySetUpdated: { $ref: '#/components/messages/policySetUpdated' }
+      policySetArchived: { $ref: '#/components/messages/policySetArchived' }
+      policySetVersionCreated: { $ref: '#/components/messages/policySetVersionCreated' }
+      policySetVersionPublished: { $ref: '#/components/messages/policySetVersionPublished' }
+      policySetVersionDeprecated: { $ref: '#/components/messages/policySetVersionDeprecated' }
+
+operations:
+  publishThemisEvents:
+    action: send
+    channel: { $ref: '#/channels/themisEvents' }
+    messages:
+      - $ref: '#/channels/themisEvents/messages/policySetCreated'
+      - $ref: '#/channels/themisEvents/messages/policySetUpdated'
+      - $ref: '#/channels/themisEvents/messages/policySetArchived'
+      - $ref: '#/channels/themisEvents/messages/policySetVersionCreated'
+      - $ref: '#/channels/themisEvents/messages/policySetVersionPublished'
+      - $ref: '#/channels/themisEvents/messages/policySetVersionDeprecated'
+
+components:
+  messages:
+    policySetCreated:
+      name: policy-set.created
+      summary: 'A policy set was created (without versions).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: policy-set.created }
+              payload: { $ref: '#/components/schemas/PolicySetCreated' }
+    policySetUpdated:
+      name: policy-set.updated
+      summary: 'A set''s name or description changed.'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: policy-set.updated }
+              payload: { $ref: '#/components/schemas/PolicySetUpdated' }
+    policySetArchived:
+      name: policy-set.archived
+      summary: 'A set was archived: its published version no longer applies to its scope (agent versions pinned to one of its versions keep it).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: policy-set.archived }
+              payload: { $ref: '#/components/schemas/PolicySetArchived' }
+    policySetVersionCreated:
+      name: policy-set-version.created
+      summary: 'A draft version was created.'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: policy-set-version.created }
+              payload: { $ref: '#/components/schemas/PolicySetVersionCreated' }
+    policySetVersionPublished:
+      name: policy-set-version.published
+      summary: 'A version was checked and published; it applies from the next bundle OPA pulls. The previously published version is deprecated (a `policy-set-version.deprecated` follows).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: policy-set-version.published }
+              payload: { $ref: '#/components/schemas/PolicySetVersionPublished' }
+    policySetVersionDeprecated:
+      name: policy-set-version.deprecated
+      summary: 'A published version was deprecated: it no longer applies to its scope (agent versions pinned to it keep it).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: policy-set-version.deprecated }
+              payload: { $ref: '#/components/schemas/PolicySetVersionDeprecated' }
+
+  schemas:
+    Uuid: { type: string, format: uuid }
+    Envelope:
+      type: object
+      description: Krepis's `DomainEvent`.
+      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      properties:
+        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventType: { type: string }
+        schemaVersion: { type: integer, const: 1 }
+        aggregateId: { $ref: '#/components/schemas/Uuid', description: The policy set. }
+        aggregateVersion: { type: integer, minimum: 1 }
+        occurredAt: { type: string, format: date-time }
+        organizationId: { $ref: '#/components/schemas/Uuid' }
+        projectId:
+          description: A project set's project; null otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        actor:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [sub, sub_type]
+              properties:
+                sub: { type: string }
+                sub_type: { enum: [user, service_account, service] }
+        payload: { type: object }
+    Scope:
+      enum: [organization, project, agent]
+    NullableUuid:
+      oneOf:
+        - $ref: '#/components/schemas/Uuid'
+        - type: 'null'
+    PolicySetCreated:
+      type: object
+      additionalProperties: false
+      required: [policySetId, scope, projectId, name, createdBy, createdAt]
+      properties:
+        policySetId: { $ref: '#/components/schemas/Uuid' }
+        scope: { $ref: '#/components/schemas/Scope' }
+        projectId: { $ref: '#/components/schemas/NullableUuid' }
+        name: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    PolicySetUpdated:
+      type: object
+      additionalProperties: false
+      required: [policySetId, name]
+      properties:
+        policySetId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+    PolicySetArchived:
+      type: object
+      additionalProperties: false
+      required: [policySetId]
+      properties:
+        policySetId: { $ref: '#/components/schemas/Uuid' }
+    PolicySetVersionCreated:
+      type: object
+      additionalProperties: false
+      required: [policySetId, policySetVersionId, version]
+      properties:
+        policySetId: { $ref: '#/components/schemas/Uuid' }
+        policySetVersionId: { $ref: '#/components/schemas/Uuid' }
+        version: { type: integer, minimum: 1 }
+    PolicySetVersionPublished:
+      type: object
+      additionalProperties: false
+      required: [policySetId, policySetVersionId, version, scope, previousVersionId]
+      properties:
+        policySetId: { $ref: '#/components/schemas/Uuid' }
+        policySetVersionId: { $ref: '#/components/schemas/Uuid' }
+        version: { type: integer, minimum: 1 }
+        scope: { $ref: '#/components/schemas/Scope' }
+        previousVersionId:
+          description: The version this one replaced (deprecated), if any.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+    PolicySetVersionDeprecated:
+      type: object
+      additionalProperties: false
+      required: [policySetId, policySetVersionId, scope]
+      properties:
+        policySetId: { $ref: '#/components/schemas/Uuid' }
+        policySetVersionId: { $ref: '#/components/schemas/Uuid' }
+        scope: { $ref: '#/components/schemas/Scope' }

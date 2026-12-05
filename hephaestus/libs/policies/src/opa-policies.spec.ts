@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { PolicyEvaluationError } from '@agentpolicyspecification/core';
+import { PolicyEvaluationError } from './aps/index.js';
 
 import { OpaDecisions } from './opa-policies.js';
 

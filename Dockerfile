@@ -20,6 +20,10 @@
 #     skips the migrations, AETHER_DRY_RUN=true prints the plan.
 
 ARG NODE_VERSION=22
+ARG OPA_VERSION=1.4.2
+
+# Themis checks policy sets and builds OPA's bundle with opa (themis/Dockerfile).
+FROM openpolicyagent/opa:${OPA_VERSION}-static AS opa
 
 FROM node:${NODE_VERSION}-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true NEXT_TELEMETRY_DISABLED=1
@@ -49,6 +53,7 @@ RUN apt-get update \
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY --from=build --chown=node:node /repo ./
+COPY --from=opa /opa /usr/local/bin/opa
 COPY infra/docker/all-in-one/start.mjs /usr/local/lib/aether/start.mjs
 USER node
 # Iris 3000, the services 3001-3016 (Atlas 3012).

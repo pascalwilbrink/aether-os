@@ -5,5 +5,7 @@ import { DataSource } from 'typeorm';
 export async function resetDatabase(
   app: INestApplicationContext,
 ): Promise<void> {
-  await app.get(DataSource).query('TRUNCATE outbox, inbox');
+  await app
+    .get(DataSource)
+    .query('TRUNCATE outbox, inbox, policy_sets, policy_set_versions');
 }

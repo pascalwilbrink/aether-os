@@ -2,6 +2,126 @@
 
 import * as z from 'zod';
 
+export const zDomainErrorCode = z.enum([
+  'ORGANIZATION_SUSPENDED',
+  'POLICY_SET_ARCHIVED',
+  'POLICY_SET_VERSION_CONFLICT',
+  'POLICY_SET_VERSION_INVALID_TRANSITION',
+  'POLICY_SET_VERSION_NOT_DRAFT',
+  'PROJECT_ARCHIVED',
+]);
+
+export const zTimestamp = z.iso.datetime();
+
+/**
+ * `organization`: applies to every run in the organization;
+ * `project`: to every run in its project; `agent`: only to the agent
+ * versions that pin one of its versions.
+ *
+ */
+export const zPolicySetScope = z.enum(['organization', 'project', 'agent']);
+
+export const zPolicySetStatus = z.enum(['active', 'archived']);
+
+export const zCreatePolicySetRequest = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000).optional().default(''),
+  scope: zPolicySetScope,
+  projectId: z.uuid().optional(),
+});
+
+export const zUpdatePolicySetRequest = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000),
+});
+
+export const zPolicySetResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  scope: zPolicySetScope,
+  projectId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string(),
+  status: zPolicySetStatus,
+  publishedVersionId: z.uuid().nullable(),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+});
+
+export const zPolicySetVersionStatus = z.enum([
+  'draft',
+  'published',
+  'deprecated',
+]);
+
+/**
+ * A Rego file. Its package is `policy` or under it (`policy.tool_call`,
+ * `policy.lib`), never `policy.params`; it reads only `input` and
+ * `data.policy` (the set's own rules and its params at
+ * `data.policy.params`). Files ending `_test.rego` are the set's tests.
+ *
+ */
+export const zPolicyModule = z.object({
+  path: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.rego$/),
+  content: z.string().min(1).max(262144),
+});
+
+export const zPolicySetVersionRequest = z.object({
+  modules: z.array(zPolicyModule).min(1).max(100),
+  params: z.record(z.string(), z.unknown()).optional().default({}),
+});
+
+export const zPolicySetVersionResponse = z.object({
+  id: z.uuid(),
+  policySetId: z.uuid(),
+  organizationId: z.uuid(),
+  version: z.int().gte(1),
+  status: zPolicySetVersionStatus,
+  modules: z.array(zPolicyModule),
+  params: z.record(z.string(), z.unknown()),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+  publishedAt: zTimestamp.nullable(),
+});
+
+export const zPolicyProblem = z.object({
+  stage: z.enum(['rules', 'compile', 'test', 'evaluate']),
+  message: z.string(),
+  path: z.string().nullable(),
+  row: z.int().nullable(),
+});
+
+export const zPolicyCheckResponse = z.object({
+  passed: z.boolean(),
+  problems: z.array(zPolicyProblem),
+});
+
+/**
+ * Pass as `cursor` to get the next page; `null` on the last page.
+ */
+export const zNextCursor = z.string().nullable();
+
+export const zPageMeta = z.object({
+  nextCursor: zNextCursor,
+});
+
+export const zPolicySetPage = zPageMeta.and(
+  z.object({
+    items: z.array(zPolicySetResponse),
+  }),
+);
+
+export const zPolicySetVersionPage = zPageMeta.and(
+  z.object({
+    items: z.array(zPolicySetVersionResponse),
+  }),
+);
+
 /**
  * One invalid input. Exactly one of `pointer` and `parameter` is set.
  */
@@ -30,3 +150,202 @@ export const zCommonOpenapiProblem = z.object({
 });
 
 export const zProblem = zCommonOpenapiProblem;
+
+/**
+ * Problem details for a business-rule violation.
+ */
+export const zDomainProblem = zCommonOpenapiProblem.and(
+  z.object({
+    code: zDomainErrorCode,
+  }),
+);
+
+export const zPolicyCheckProblem = zCommonOpenapiProblem.and(
+  z.object({
+    code: z.literal('POLICY_CHECK_FAILED'),
+    problems: z.array(zPolicyProblem),
+  }),
+);
+
+export const zOrganizationId = z.uuid();
+
+export const zPolicySetId = z.uuid();
+
+export const zVersionId = z.uuid();
+
+/**
+ * Page size.
+ */
+export const zLimit = z.int().gte(1).lte(100).default(50);
+
+/**
+ * Opaque cursor from the previous page's `nextCursor`; leave it out for
+ * the first page. A cursor only works with the filters it was made with
+ * (otherwise `400 INVALID_CURSOR`).
+ *
+ */
+export const zCursor = z.string().min(1).max(1024);
+
+/**
+ * Opaque cursor from the previous page's `nextCursor`; leave it out for
+ * the first page. A cursor only works with the filters it was made with
+ * (otherwise `400 INVALID_CURSOR`).
+ *
+ */
+export const zCommonOpenapiCursor = z.string().min(1).max(1024);
+
+/**
+ * Page size.
+ */
+export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
+
+export const zListPolicySetsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListPolicySetsQuery = z.object({
+  projectId: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListPolicySetsResponse = zPolicySetPage;
+
+export const zCreatePolicySetBody = zCreatePolicySetRequest;
+
+export const zCreatePolicySetPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreatePolicySetResponse = zPolicySetResponse;
+
+export const zGetPolicySetPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetPolicySetResponse = zPolicySetResponse;
+
+export const zUpdatePolicySetBody = zUpdatePolicySetRequest;
+
+export const zUpdatePolicySetPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+});
+
+/**
+ * Changed
+ */
+export const zUpdatePolicySetResponse = zPolicySetResponse;
+
+export const zArchivePolicySetPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+});
+
+/**
+ * Archived (or already archived)
+ */
+export const zArchivePolicySetResponse = zPolicySetResponse;
+
+export const zListPolicySetVersionsPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+});
+
+export const zListPolicySetVersionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Highest version first
+ */
+export const zListPolicySetVersionsResponse = zPolicySetVersionPage;
+
+export const zCreatePolicySetVersionBody = zPolicySetVersionRequest;
+
+export const zCreatePolicySetVersionPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreatePolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zGetPolicySetVersionPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetPolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zUpdatePolicySetVersionBody = zPolicySetVersionRequest;
+
+export const zUpdatePolicySetVersionPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Changed
+ */
+export const zUpdatePolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zCheckPolicySetVersionPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Checked (passed or not)
+ */
+export const zCheckPolicySetVersionResponse = zPolicyCheckResponse;
+
+export const zPublishPolicySetVersionPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Published
+ */
+export const zPublishPolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zDeprecatePolicySetVersionPath = z.object({
+  organizationId: z.uuid(),
+  policySetId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Deprecated
+ */
+export const zDeprecatePolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zGetBundleHeaders = z.object({
+  'If-None-Match': z.string().optional(),
+});
+
+/**
+ * The bundle
+ */
+export const zGetBundleResponse = z.string();

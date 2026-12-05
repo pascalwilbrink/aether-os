@@ -4,7 +4,7 @@ import {
   type OutputContext,
   type PolicyDecision,
   type ToolCallContext,
-} from '@agentpolicyspecification/core';
+} from './aps/index.js';
 import { Agent } from '@mastra/core/agent';
 import type { MastraModelConfig } from '@mastra/core/llm';
 import { createTool } from '@mastra/core/tools';
