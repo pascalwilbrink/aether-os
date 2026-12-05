@@ -55,6 +55,7 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    | `platform/services/loculus/s3-secret-access-key` | loculus | `S3_SECRET_ACCESS_KEY` |
    | `platform/services/pistis/pistis-cookie-keys` | pistis | `PISTIS_COOKIE_KEYS` |
    | `platform/services/pistis/pistis-signing-keys` | pistis | `PISTIS_SIGNING_KEYS` |
+   | `platform/services/pistis/root-account-password` | pistis | `ROOT_ACCOUNT_PASSWORD` |
    | `platform/services/proxenos/openbao-token` | proxenos | `OPENBAO_TOKEN` |
    | `platform/services/pylon/openbao-token` | pylon | `OPENBAO_TOKEN` |
 
@@ -69,3 +70,5 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
 7. **Revoke the root token** (`bao token revoke <root token>`) and keep an admin path for people, through their own sign-in.
 
 8. **Deploy the services** in the order `faber list --order` prints, with `BAO_TOKEN` set to the token of step 4.
+
+9. **Sign in with the root account** at `https://auth.<domain>/setup` (Pistis; login `root`, the password at `platform/services/pistis/root-account-password`), create your own account there, then **disable the root account** on the same page. Sign in with your own account and create your organization (`../../pistis/CLAUDE.md`, Root account). To get back in later, put a new password at that path and deploy Pistis again: that updates the root account and enables it.

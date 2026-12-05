@@ -227,6 +227,7 @@ Raised by the components and `faber generate` (step 3):
 8. **Docker's secrets in Pulumi's state:** on the `docker` target Pulumi reads the secrets from OpenBao and passes them to the containers, so they're in the stack's state (encrypted by Pulumi Cloud) and in `docker inspect`. Acceptable for one host, or should the Docker target wait for services to read their own secrets from OpenBao (open question 1)?
 9. **TypeScript ESM programs:** the generated programs are ESM TypeScript with top-level `await` (`"type": "module"` in `deploy/`). Pulumi's Node.js runtime runs those with its TypeScript support, untested here; if it can't, the programs need a build step or `nodeargs`.
 10. **Bus permissions** (Proposal, `busPermissions` in `src/components/target.ts`): from what Krepis does, a service may configure and read any `*.events` exchange and write any `*.commands` one. Narrower needs the services' subscriptions in the descriptor.
+11. **Changing a secret on Kubernetes:** External Secrets updates the Secret from OpenBao (every hour), but running pods keep the environment they started with, and `pulumi up` changes nothing when the spec didn't. So a new value (Pistis's root account password, to get back in: `../pistis/CLAUDE.md`, Root account) needs a restart (`kubectl rollout restart`), or a hash of the secret's version on the pod template. On Docker, Pulumi reads the new value and replaces the containers.
 
 ## Roadmap (Proposal)
 

@@ -64,6 +64,11 @@ const DAY = 24 * 60 * 60;
  *   (`offline_access`), RP-initiated logout, revocation.
  * - State lives in Postgres (`oidc_payloads`).
  */
+
+/** The cookie key outside production, without `PISTIS_COOKIE_KEYS`. */
+export const DEVELOPMENT_COOKIE_KEY =
+  'development-only-cookie-key-not-for-production-use';
+
 @Injectable()
 export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OidcProviderService.name);
@@ -107,7 +112,7 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
       jwks,
       cookies: {
         keys: this.config.get('PISTIS_COOKIE_KEYS', { infer: true }) ?? [
-          'development-only-cookie-key-not-for-production-use',
+          DEVELOPMENT_COOKIE_KEY,
         ],
         long: { signed: true, secure: production },
         short: { signed: true, secure: production },

@@ -20,7 +20,12 @@ type Handler = (req: Request, res: Response, next: NextFunction) => void;
  */
 export function configurePistisApp<T extends INestApplication>(app: T): T {
   configureHttpApp(app, {
-    unversionedPaths: ['interaction/{*path}', '.well-known/jwks.json'],
+    unversionedPaths: [
+      'interaction/{*path}',
+      'setup',
+      'setup/{*path}',
+      '.well-known/jwks.json',
+    ],
   });
 
   (app.getHttpAdapter().getInstance() as Express).set(

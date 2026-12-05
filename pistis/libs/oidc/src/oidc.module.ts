@@ -19,6 +19,8 @@ import { OrganizationUsersController } from './organization-users.controller.js'
 import { OrganizationUsersService } from './organization-users.service.js';
 import { PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
+import { SetupController } from './setup.controller.js';
+import { SetupSessions } from './setup-sessions.js';
 import { signingKeys } from './signing-keys.js';
 import {
   PistisServiceTokens,
@@ -38,11 +40,13 @@ import { UpstreamSignInService } from './upstream/upstream-sign-in.service.js';
     InteractionsController,
     JwksController,
     OrganizationUsersController,
+    SetupController,
   ],
   providers: [
     OidcProviderService,
     UpstreamSignInService,
     RateLimits,
+    SetupSessions,
     OrganizationUsersService,
     {
       provide: SIGNING_KEYS,

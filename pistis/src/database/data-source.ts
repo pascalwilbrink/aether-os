@@ -8,6 +8,7 @@ import { OutboxMessageEntity, postgresOptions } from '@aether-os/krepis';
 
 import { OidcPayloadEntity } from '../../libs/oidc/src/oidc-payload.entity.js';
 import { PasswordCredentialEntity } from '../../libs/users/src/password-credential.entity.js';
+import { RootAccountEntity } from '../../libs/users/src/root-account.entity.js';
 import { UserProviderEntity } from '../../libs/users/src/user-provider.entity.js';
 import { UserEntity } from '../../libs/users/src/user.entity.js';
 import { migrations } from './migrations/index.js';
@@ -36,6 +37,7 @@ export default new DataSource(
       UserEntity,
       UserProviderEntity,
       PasswordCredentialEntity,
+      RootAccountEntity,
       OidcPayloadEntity,
       ServiceAccountEntity,
       ApiKeyEntity,

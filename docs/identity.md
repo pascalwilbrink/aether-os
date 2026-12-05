@@ -29,6 +29,7 @@ Rules:
 - **Users are identified by their Pistis `sub`.** External logins are linked to it by `(provider, external subject)`. Never link or match accounts by email address: anyone controlling an upstream account with your email would take over yours.
 - **Tasks never run as a user.** Every Kairos automation gets its own service account when it's created, with only the roles it needs. A task started by hand in Iris also runs as a service account, with the requesting user recorded.
 - **Platform services act on an organization only through token exchange**, never with their own token. Their own token is for platform-level calls (e.g. Pistis's exchange endpoint).
+- **The root account is not a principal** (`../pistis/CLAUDE.md`, Root account; Proposal). A new deployment has no users and no organizations, so Pistis keeps one login outside the users, set from its configuration (`ROOT_ACCOUNT_ENABLED`, `ROOT_ACCOUNT_LOGIN`, `ROOT_ACCOUNT_PASSWORD` from OpenBao), for setting it up. It has no `sub`, never gets a token and no service sees it: it signs in only on Pistis's own `/setup` pages, where a person creates their own account (a `user` with a password) and then disables it (`root_account_enabled`). It can't be disabled while no user can sign in.
 
 ## Federation (external identity providers)
 

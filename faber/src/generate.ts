@@ -285,5 +285,12 @@ function bootstrap(
     `8. **Deploy the services** in the order \`faber list --order\` prints${target === 'docker' ? ', with `BAO_TOKEN` set to the token of step 4' : ''}.`,
     '',
   );
+  const pistis = descriptors.find((d) => d.service === 'pistis');
+  if (pistis?.secrets.ROOT_ACCOUNT_PASSWORD) {
+    lines.push(
+      `9. **Sign in with the root account** at \`https://${pistis.route?.host ?? 'auth'}.<domain>/setup\` (Pistis; login \`root\`, the password at \`${pistis.secrets.ROOT_ACCOUNT_PASSWORD}\`), create your own account there, then **disable the root account** on the same page. Sign in with your own account and create your organization (\`../../pistis/CLAUDE.md\`, Root account). To get back in later, put a new password at that path and deploy Pistis again: that updates the root account and enables it.`,
+      '',
+    );
+  }
   return lines.join('\n');
 }

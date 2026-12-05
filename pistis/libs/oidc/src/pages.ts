@@ -97,3 +97,72 @@ export function signedOutPage(): string {
     '<h1>You are signed out</h1><p>You can close this window.</p>',
   );
 }
+
+/** The root account's sign-in (`/setup`; CLAUDE.md, Root account). */
+export function setupSignInPage(options: { error?: string } = {}): string {
+  return page(
+    'Set up',
+    `<h1>Set up Aether-os</h1>
+<p>Sign in with the root account to create your own.</p>
+${options.error ? `<p class="error" role="alert">${escape(options.error)}</p>` : ''}
+<form method="post" action="/setup/login">
+  <label>Root login<input name="login" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">Sign in</button>
+</form>`,
+  );
+}
+
+export interface SetupPageOptions {
+  csrf: string;
+  /** Whether anyone can sign in as themselves yet. */
+  hasUsers: boolean;
+  error?: string;
+  /** What was just done. */
+  notice?: string;
+  values?: { displayName?: string; email?: string; login?: string };
+}
+
+/** Signed in as root: create your own account, then disable the root account. */
+export function setupPage(options: SetupPageOptions): string {
+  const csrf = `<input type="hidden" name="csrf" value="${escape(options.csrf)}">`;
+  const values = options.values ?? {};
+  return page(
+    'Set up',
+    `<h1>Set up Aether-os</h1>
+${options.error ? `<p class="error" role="alert">${escape(options.error)}</p>` : ''}
+${options.notice ? `<p role="status">${escape(options.notice)}</p>` : ''}
+<h2>1. Create your own account</h2>
+<form method="post" action="/setup/users">
+  ${csrf}
+  <label>Your name<input name="displayName" autocomplete="name" required maxlength="200" value="${escape(values.displayName ?? '')}"></label>
+  <label>Email address<input name="email" type="email" autocomplete="email" value="${escape(values.email ?? '')}"></label>
+  <label>Login<input name="login" autocomplete="username" required value="${escape(values.login ?? '')}"></label>
+  <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="12"></label>
+  <button type="submit">Create the account</button>
+</form>
+<h2>2. Disable the root account</h2>
+${
+  options.hasUsers
+    ? `<p>Then sign in with your own account and create your organization.</p>
+<form method="post" action="/setup/disable">
+  ${csrf}
+  <button type="submit">Disable the root account</button>
+</form>`
+    : '<p>Once someone has an account of their own.</p>'
+}
+<form method="post" action="/setup/logout">
+  ${csrf}
+  <button class="secondary" type="submit">Sign out</button>
+</form>`,
+  );
+}
+
+/** `/setup` without a root account to sign in with. */
+export function setupClosedPage(message: string): string {
+  return page(
+    'Set up',
+    `<h1>Set up Aether-os</h1>
+<p>${escape(message)}</p>`,
+  );
+}

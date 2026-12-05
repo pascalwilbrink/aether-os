@@ -8,6 +8,11 @@ import { AccountsService } from './accounts.service.js';
 import { PasswordCredentialEntity } from './password-credential.entity.js';
 import { PASSWORD_HASHER_OPTIONS, PasswordHasher } from './password-hasher.js';
 import { PasswordsService } from './passwords.service.js';
+import { RootAccountEntity } from './root-account.entity.js';
+import {
+  ROOT_ACCOUNT_OPTIONS,
+  RootAccountService,
+} from './root-account.service.js';
 import { UserProviderEntity } from './user-provider.entity.js';
 import { UserProviderMapper } from './user-provider.mapper.js';
 import { UserProvidersService } from './user-providers.service.js';
@@ -26,6 +31,7 @@ import { UsersService } from './users.service.js';
       UserEntity,
       UserProviderEntity,
       PasswordCredentialEntity,
+      RootAccountEntity,
     ]),
   ],
   controllers: [UsersController, UserProvidersController, PasswordsController],
@@ -44,12 +50,23 @@ import { UsersService } from './users.service.js';
         cost: config.get('PASSWORD_SCRYPT_COST', { infer: true }),
       }),
     },
+    RootAccountService,
+    {
+      provide: ROOT_ACCOUNT_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        enabled: config.get('ROOT_ACCOUNT_ENABLED', { infer: true }),
+        login: config.get('ROOT_ACCOUNT_LOGIN', { infer: true }),
+        password: config.get('ROOT_ACCOUNT_PASSWORD', { infer: true }),
+      }),
+    },
   ],
   exports: [
     UsersService,
     UserProvidersService,
     AccountsService,
     PasswordsService,
+    RootAccountService,
   ],
 })
 export class UsersModule {}

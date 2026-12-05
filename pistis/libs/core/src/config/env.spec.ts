@@ -86,6 +86,28 @@ describe('zEnv', () => {
     });
   });
 
+  it('has no root account unless enabled, and needs its password then', () => {
+    expect(zEnv.parse(base)).toMatchObject({
+      ROOT_ACCOUNT_ENABLED: false,
+      ROOT_ACCOUNT_LOGIN: 'root',
+    });
+    expect(
+      zEnv.safeParse({ ...base, ROOT_ACCOUNT_ENABLED: 'true' }).error?.issues,
+    ).toEqual([
+      expect.objectContaining({
+        path: ['ROOT_ACCOUNT_PASSWORD'],
+        message: 'is required with ROOT_ACCOUNT_ENABLED=true',
+      }),
+    ]);
+    expect(
+      zEnv.parse({
+        ...base,
+        ROOT_ACCOUNT_ENABLED: 'true',
+        ROOT_ACCOUNT_PASSWORD: 'a long root password',
+      }).ROOT_ACCOUNT_ENABLED,
+    ).toBe(true);
+  });
+
   it('requires keys and clients in production', () => {
     const result = zEnv.safeParse({ ...base, NODE_ENV: 'production' });
 
