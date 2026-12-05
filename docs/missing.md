@@ -37,7 +37,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Service | Where it's designed | What waits for it |
 |---|---|---|
-| **Themis**: versioned Rego policy sets, OPA bundles (scaffolded: `../themis/`, no API yet) | `policies.md` (Next steps 1), `../themis/CLAUDE.md` | Agent versions' `policySetVersionId` (null today); per-organization policies; policy-driven approvals; Faber's shared OPA pulls bundles from it. |
+| **Themis**: pins and pages (policy sets, their checks and the platform's bundle are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Agent versions' `policySetVersionId` (Agora pins an agent set's version, Hephaestus passes it; null today); Iris's Policies pages; policy-driven approvals. |
 | **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
 | **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
@@ -116,4 +116,4 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
 3. Rate limiting on the public APIs (Pistis's sign-in is done).
 4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.
-5. Themis, then Kriterion.
+5. Themis's pins (Agora, Hephaestus) and pages (its first slice is built), then Kriterion.

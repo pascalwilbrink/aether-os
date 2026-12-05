@@ -1,0 +1,26 @@
+# The platform's OPA (docker-compose.yml): one bundle from Themis
+# (themis/CLAUDE.md, Decisions), pulled with OPA's own token from Pistis
+# (client credentials, the `opa` development client, platform:read). Both
+# run on the host (`pnpm start:dev`). OPA's own oauth2 credentials need an
+# https token URL, which a deployment has; locally docker compose's
+# opa-token fetches the token and OPA reads it from a file on each request. The last bundle is kept in
+# /var/opa, so a restart without Themis still decides with it; before the
+# first one OPA has no aether.aps policies, and Hephaestus (with
+# POLICY_DRIVER=opa) denies every run (it fails closed).
+services:
+  themis:
+    url: http://host.docker.internal:3016/v1
+    credentials:
+      bearer:
+        token_path: /token/access-token
+
+bundles:
+  aether:
+    service: themis
+    resource: bundles/aether
+    persist: true
+    polling:
+      min_delay_seconds: 5
+      max_delay_seconds: 15
+
+persistence_directory: /var/opa

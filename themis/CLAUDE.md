@@ -8,16 +8,16 @@ Themis is Aether-os's **policy** service: versioned Rego **policy sets** per org
 
 Package: **`@aether-os/themis`**, port **`3016`**, database `themis`.
 
-Status: **scaffold.** The service starts, validates its configuration, connects to its database (migration `Initial`: Krepis's outbox and inbox only) and RabbitMQ, verifies Pistis tokens and serves `/health` and `/health/live`. It has **no API, no tables of its own and no events yet**: `../contracts/themis.openapi.yaml` has no operations.
+Status: **the first slice.** Policy sets and their versions (API, checks with OPA, events), and the platform's bundle, which docker compose's OPA pulls. Not yet: agent versions pinning a set's version (Agora), Hephaestus passing the pin, Iris's pages, `redact` and `transform` (`../docs/policies.md`).
 
 Read the root `../CLAUDE.md` first, then `../docs/policies.md` (what Hephaestus enforces today, the OPA contract and metadata, Next steps 1) and `../faber/CLAUDE.md` (one shared OPA).
 
 ## What's decided elsewhere
 
-- **Policy sets are versioned and scoped** to an organization or a project; an agent version references a policy set version (`agent-version.published` carries `policySetVersionId`, null until Themis; `../docs/events.md`).
-- **OPA pulls bundles** from Themis; **one shared OPA** serves the platform (`../faber/CLAUDE.md`). Until Themis serves bundles, OPA loads `../infra/opa/policies`.
+- **Policy sets are versioned and scoped** to an organization or a project; an agent version references a policy set version (`agent-version.published` carries `policySetVersionId`, null until Agora pins one; `../docs/events.md`).
+- **OPA pulls bundles** from Themis; **one shared OPA** serves the platform (`../faber/CLAUDE.md`).
 - **Evaluation fails closed** in Hephaestus (`../docs/policies.md`): Themis being down must never let a run through, and should never stop OPA answering from the bundles it already has.
-- **Events:** `policy-set-version.published` (`policySetId`, `policySetVersionId`, `scope`) on `themis.events`; Agora and OPA's bundle refresh consume it (`../docs/events.md`).
+- **APS is our own draft** (its core in Hephaestus's `libs/policies/src/aps`), so it changes with Aether-os's needs.
 
 ## Decisions
 
@@ -38,14 +38,34 @@ Read the root `../CLAUDE.md` first, then `../docs/policies.md` (what Hephaestus 
 
 ## Layout
 
-The same as every service (`../docs/engineering.md`): `libs/core` (configuration in `config/env.ts`, the database module, the generated API types in `api/generated`), `src/` (the app module, `main.ts` starting telemetry first, migrations), `test/` (e2e against Postgres and RabbitMQ: `health.e2e-spec.ts`). Add a lib per resource (`libs/policy-sets`) when the design is settled.
+The same as every service (`../docs/engineering.md`):
+
+- `libs/core`: configuration (`config/env.ts`), the database module, the generated API types (`api/generated`), Polis's generated client (`clients/polis`), Themis's events (`events/`, types from `../contracts/themis.asyncapi.yaml`).
+- `libs/tenancy`: Polis, asked before writes (`TenancyService`, `PolisClient` over the generated client with Themis's own token).
+- `libs/rego`: `RegoToolchain` (check a version, build the bundle) and `OpaCli`, its implementation with the `opa` binary (each call in a temporary directory of its own; restricted capabilities without `http.send`, `net.lookup_ip_addr` and `opa.runtime`); `module-rules.ts` (Themis's own rules on each module's AST: packages under `policy`, reading only `data.policy`), `sample-contexts.ts` (what each point is evaluated against once).
+- `libs/policy-sets`: sets and versions (entities, mappers, `PolicySetsService` with the permission and tenancy checks and the row lock, `PolicySetVersionsService` with the lifecycle, controllers).
+- `libs/bundles`: `BundlesService` (the revision from the versions' identities and the scopes, the bundle built once per revision) and `GET /v1/bundles/aether`.
+- `policies/base`: the base policies (Rego, package `aether.base.*`), the dispatcher (`aether/aps/decide.rego` and `aether.aps.<point>`), their data (`aether/policy/data.json`: `denied_tools`, empty) and tests (`aps_test.rego`). In the image beside `dist/`; found by walking up from `libs/rego` (`findBasePolicies`).
+- `src/`: the app module, `main.ts` (telemetry first), migrations (`Initial`, `PolicySets`).
+- `test/`: e2e against Postgres and RabbitMQ with a fake Polis (`fake-polis.ts`) and the real `opa`: the API (`policy-sets.e2e-spec.ts`), the bundle evaluated with `opa eval` and pulled by a real `opa run` (`bundles.e2e-spec.ts`).
+
+Configuration (`.env.example`): `DATABASE_URL`, `RABBITMQ_URL`, `PISTIS_ISSUER`, `POLIS_URL`, `PISTIS_CLIENT_ID` (`themis`) and `PISTIS_CLIENT_SECRET` (`themis-dev-secret` locally), `OPA_PATH` (`opa`: the binary, the version docker compose's OPA runs, 1.4.2), `OPA_TIMEOUT_MS` (30 s per `opa` command).
 
 ```bash
 cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3016)
-pnpm generate:api                        # types and Zod from ../contracts/themis.openapi.yaml
-pnpm build | lint | test
-pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)
+pnpm generate:api                        # types and Zod from ../contracts/themis.openapi.yaml, events, Polis's client
+pnpm build | lint | test                 # unit tests run opa (OPA_PATH or PATH): the base policies' tests, checks, a bundle
+pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker and opa)
+opa test policies/base                   # the base policies alone
 ```
+
+Locally, docker compose's OPA pulls the bundle from Themis on the host (`../infra/opa/config.yaml`, every 5 to 15 seconds), with a token `opa-token` fetches from Pistis (OPA's own oauth2 credentials need an https token URL; a deployment uses them). It keeps the last bundle in its `opa-data` volume. Before Themis has served one, OPA has no `aether.aps` policies and Hephaestus (`POLICY_DRIVER=opa`) denies every run.
+
+## Known limits
+
+- **Slow policies:** OPA has no time limit per query; a set that's slow to evaluate slows every run's decisions (Hephaestus's `OPA_TIMEOUT_MS` then denies them). Checks catch errors, not slowness.
+- **Every published and deprecated version stays in the bundle** (pins may need them); pruning versions nothing pins comes with Agora's pins.
+- **One bundle for the platform:** fine for now; per-organization bundles (OPA's multiple bundles, or discovery) if it grows large.
 
 ## What Themis must not own
 

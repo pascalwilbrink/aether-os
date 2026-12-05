@@ -8,9 +8,14 @@
 #
 # Configuration comes from the environment, as in .env.example.
 # Every service's Dockerfile is the same apart from its name and port: keep
-# them alike (faber image will write them, ../faber/CLAUDE.md).
+# them alike (faber image will write them, ../faber/CLAUDE.md). Themis adds
+# the opa binary (checks and bundles, the platform OPA's version) and its
+# base policies (policies/base, found beside dist/).
 
 ARG NODE_VERSION=22
+ARG OPA_VERSION=1.4.2
+
+FROM openpolicyagent/opa:${OPA_VERSION}-static AS opa
 
 FROM node:${NODE_VERSION}-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
@@ -28,12 +33,14 @@ COPY . .
 RUN pnpm install --frozen-lockfile --offline --filter "themis..." \
   && pnpm --filter "themis..." build \
   && pnpm --filter themis deploy --legacy --prod /out \
-  && cp -r themis/dist /out/dist
+  && cp -r themis/dist /out/dist \
+  && cp -r themis/policies /out/policies
 
 FROM node:${NODE_VERSION}-bookworm-slim
 ENV NODE_ENV=production PORT=3016
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+COPY --from=opa /opa /usr/local/bin/opa
 COPY --chmod=755 infra/docker/service-entrypoint.sh /usr/local/bin/service-entrypoint
 USER node
 EXPOSE 3016

@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { createServer, type AddressInfo } from 'node:net';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
 import { asMember, asPlatform, createApp } from './app.js';
+import { tokens } from './tokens.js';
 
 const run = promisify(execFile);
 
@@ -199,4 +201,81 @@ describe('The bundle (e2e)', () => {
       }),
     ).resolves.toMatchObject({ decision: 'deny', reason: 'No shell.' });
   });
+
+  it('is what the platform’s OPA pulls and decides with', async () => {
+    await publishedSet('organization', 'No shell.');
+    await app.listen(0, '127.0.0.1');
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const tokenFile = join(directory, 'access-token');
+    await writeFile(tokenFile, await tokens.service('opa', ['platform:read']));
+    const config = join(directory, 'opa.yaml');
+    // As infra/opa/config.yaml, against this app.
+    await writeFile(
+      config,
+      [
+        'services:',
+        '  themis:',
+        `    url: http://127.0.0.1:${port}/v1`,
+        '    credentials:',
+        '      bearer:',
+        `        token_path: ${tokenFile}`,
+        'bundles:',
+        '  aether:',
+        '    service: themis',
+        '    resource: bundles/aether',
+        '    polling: { min_delay_seconds: 1, max_delay_seconds: 2 }',
+      ].join('\n'),
+    );
+    const opaAddress = `127.0.0.1:${await freePort()}`;
+    const opa = spawn(
+      process.env.OPA_PATH ?? 'opa',
+      ['run', '--server', `--addr=${opaAddress}`, '--config-file', config],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+    try {
+      // OPA logs when the bundle is loaded.
+      await new Promise<void>((resolve, reject) => {
+        let log = '';
+        opa.stderr.on('data', (chunk: Buffer) => {
+          log += chunk.toString();
+          if (log.includes('Bundle loaded and activated')) {
+            resolve();
+          }
+        });
+        opa.on('exit', () => reject(new Error(`OPA stopped: ${log}`)));
+        setTimeout(() => reject(new Error(`No bundle: ${log}`)), 20_000);
+      });
+      const answer = await fetch(
+        `http://${opaAddress}/v1/data/aether/aps/tool_call/decision`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            input: {
+              tool_name: 'shell',
+              arguments: {},
+              metadata: { organization_id: organizationId },
+            },
+          }),
+        },
+      );
+      expect(await answer.json()).toMatchObject({
+        result: { decision: 'deny', reason: 'No shell.' },
+      });
+    } finally {
+      opa.kill();
+    }
+  });
 });
+
+/** A port nothing listens on right now. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+}
