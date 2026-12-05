@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+import { AgentsService } from '@pylon/agents';
 import {
   type CatalogEntry,
   isSelfHosted,
@@ -21,6 +22,11 @@ import {
   ModelCallsService,
 } from '@pylon/usage';
 
+import {
+  ModelPolicies,
+  type ModelPolicyContext,
+  ModelPolicyUnavailableError,
+} from './model-policies.js';
 import type { MeteredUsage } from './usage-meters.js';
 
 /** A call Pylon agreed to make: its key, and the price to record it at. */
@@ -40,7 +46,9 @@ export function providerUnavailable(message: string): ProblemException {
 /**
  * The checks before every call and the metering after it (docs/pylon.md,
  * Model calls): the model (in the catalogue and not retired, of the right
- * kind; an organization's own server's models aren't in it), the budgets
+ * kind; an organization's own server's models aren't in it), the model
+ * policy (docs/policies.md, Models: `403 MODEL_NOT_ALLOWED`, or `503
+ * POLICY_UNAVAILABLE` when OPA doesn't decide), the budgets
  * (`402 BUDGET_EXHAUSTED`, naming the narrowest that ran out), the key;
  * then the call is recorded, priced at the catalogue's price when it was
  * made, and the budgets' thresholds checked.
@@ -54,6 +62,8 @@ export class ModelGateway {
     private readonly budgets: BudgetsService,
     private readonly calls: ModelCallsService,
     private readonly keys: ProviderKeys,
+    private readonly policies: ModelPolicies,
+    private readonly agents: AgentsService,
   ) {}
 
   async prepare(
@@ -77,6 +87,7 @@ export class ModelGateway {
     ) {
       throw new ModelNotAvailableError(provider, model);
     }
+    await this.checkPolicy(context, kind, provider, model);
     const exhausted = await this.budgets.exhausted(context);
     if (exhausted) {
       throw new ProblemException(
@@ -106,6 +117,82 @@ export class ModelGateway {
       throw error;
     }
     return { kind, provider, model, key, price: entry?.price ?? null };
+  }
+
+  /**
+   * Whether policy allows the model for this call (Themis's sets through
+   * OPA: the base, the organization's, the project's, and the agent
+   * version's pin). A denial is never replaced by another model.
+   */
+  private async checkPolicy(
+    context: CallContext,
+    kind: ModelKind,
+    provider: string,
+    model: string,
+  ): Promise<void> {
+    const decision = await this.policies
+      .decide(await this.policyContext(context, kind, provider, model))
+      .catch((error: unknown) => {
+        if (!(error instanceof ModelPolicyUnavailableError)) throw error;
+        this.logger.warn(`No model policy decision: ${error.message}`);
+        throw new ProblemException(
+          503,
+          'POLICY_UNAVAILABLE',
+          "Model policy can't be checked right now, so the call isn't made.",
+        );
+      });
+    if (decision.decision === 'deny') {
+      throw new ProblemException(
+        403,
+        'MODEL_NOT_ALLOWED',
+        decision.reason ?? `Policy doesn't allow ${provider}/${model} here.`,
+        { policyId: decision.policy_id ?? null },
+      );
+    }
+    if (decision.decision === 'audit') {
+      this.logger.warn(
+        `Model policy audit: ${provider}/${model} in project ${context.projectId}${decision.reason ? `: ${decision.reason}` : ''}`,
+      );
+    }
+  }
+
+  private async policyContext(
+    context: CallContext,
+    kind: ModelKind,
+    provider: string,
+    model: string,
+  ): Promise<ModelPolicyContext> {
+    let pin: string | null = null;
+    if (context.agentVersionId) {
+      const known = await this.agents.pinOf(
+        context.organizationId,
+        context.agentVersionId,
+      );
+      if (!known.known) {
+        // A version published before Pylon kept them: its pinned set (if
+        // any) can't apply here (docs/policies.md, Models).
+        this.logger.warn(
+          `Agent version ${context.agentVersionId} isn't in Pylon's copy: model policy without its pin`,
+        );
+      }
+      pin = known.policySetVersionId;
+    }
+    return {
+      model: { provider, model, kind, self_hosted: isSelfHosted(provider) },
+      metadata: {
+        organization_id: context.organizationId,
+        project_id: context.projectId,
+        agent_id: context.agentId,
+        agent_version_id: context.agentVersionId,
+        policy_set_version_id: pin,
+        task_id: context.taskId,
+        top_level_task_id: context.taskTreeId,
+        execution_id: context.executionId,
+        session_id: context.sessionId,
+        purpose: context.purpose,
+        timestamp: new Date().toISOString(),
+      },
+    };
   }
 
   /**

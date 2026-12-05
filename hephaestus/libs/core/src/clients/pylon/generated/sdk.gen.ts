@@ -124,8 +124,9 @@ export type Options<
  * the Anthropic SDK's `baseURL` at `<pylon>/v1/providers/anthropic/v1`
  * and give it the task token as its API key (`x-api-key`; a bearer
  * token works too). Pylon checks the model (in the catalogue and not
- * `retired`, or outside it: unpriced), the budgets (`402
- * BUDGET_EXHAUSTED`), picks the key, forwards the request with
+ * `retired`, or outside it: unpriced), model policy (`403
+ * MODEL_NOT_ALLOWED`; `503 POLICY_UNAVAILABLE` when OPA doesn't
+ * decide), the budgets (`402 BUDGET_EXHAUSTED`), picks the key, forwards the request with
  * `anthropic-version` and `anthropic-beta`, streams the answer back
  * and records the call. `X-Aether-Execution-Id` and `X-Aether-Purpose`
  * label the call; they change nothing else.

@@ -10,6 +10,7 @@ import {
   HealthModule,
   openBaoCheck,
   checkIf,
+  httpCheck,
   PYLON_PUBLISHED_EVENTS,
   pylonConfigModule,
   PylonEventsModule,
@@ -23,7 +24,11 @@ import { KeysModule } from '@pylon/keys';
 import { UsageModule } from '@pylon/usage';
 
 /** Agora's events: Pylon's copy of agents (libs/agents), for their keys and budgets. */
-export const AGORA_SUBSCRIPTIONS = ['agent.created', 'agent.archived'] as const;
+export const AGORA_SUBSCRIPTIONS = [
+  'agent.created',
+  'agent.archived',
+  'agent-version.published',
+] as const;
 
 // Validation, the /v1 prefix, problem details and the body limit:
 // configurePylonApp (server.ts).
@@ -40,6 +45,15 @@ export const AGORA_SUBSCRIPTIONS = ['agent.created', 'agent.archived'] as const;
         serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
         ...checkIf(config.get('OPENBAO_ADDR', { infer: true }), (url) =>
           openBaoCheck(url, { required: true }),
+        ),
+        // OPA, with model policy on: while it's down every model call is
+        // refused (503), but Pylon still serves keys, budgets and usage.
+        ...checkIf(
+          config.get('POLICY_DRIVER', { infer: true }) === 'opa'
+            ? config.get('OPA_URL', { infer: true })
+            : undefined,
+          (url) =>
+            httpCheck('opa', new URL('/health', url), { required: false }),
         ),
       ],
     }),

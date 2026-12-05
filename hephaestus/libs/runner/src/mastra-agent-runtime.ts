@@ -822,6 +822,12 @@ function failureOf(error: unknown): RunnerFailure | BudgetExceededError {
       ? new RunnerFailure(policy.message, 'policy_denied', false)
       : new RunnerFailure(policy.message, 'infrastructure');
   }
+  // Pylon's model policy (docs/policies.md, Models): a denied model fails
+  // for good, like an APS denial.
+  const notAllowed = pylonModelNotAllowed(error);
+  if (notAllowed) {
+    return new RunnerFailure(notAllowed, 'policy_denied', false);
+  }
   const budget = pylonBudget(error);
   return budget
     ? new BudgetExceededError(budget.scope, budget.scopeId)
@@ -866,6 +872,34 @@ function pylonBudget(
             scope: scope as BudgetScope,
             scopeId: typeof scopeId === 'string' ? scopeId : null,
           };
+        }
+      } catch {
+        // Not Pylon's problem details.
+      }
+    }
+    current = cause;
+  }
+  return null;
+}
+
+/** Pylon's `403 MODEL_NOT_ALLOWED`: its reason, looking through the causes. */
+function pylonModelNotAllowed(error: unknown): string | null {
+  for (let current = error, depth = 0; current && depth < 5; depth++) {
+    const { statusCode, responseBody, cause } = current as {
+      statusCode?: unknown;
+      responseBody?: unknown;
+      cause?: unknown;
+    };
+    if (statusCode === 403 && typeof responseBody === 'string') {
+      try {
+        const problem = JSON.parse(responseBody) as {
+          code?: unknown;
+          detail?: unknown;
+        };
+        if (problem.code === 'MODEL_NOT_ALLOWED') {
+          return `Policy doesn't allow the agent's model: ${
+            typeof problem.detail === 'string' ? problem.detail : 'denied'
+          }`;
         }
       } catch {
         // Not Pylon's problem details.

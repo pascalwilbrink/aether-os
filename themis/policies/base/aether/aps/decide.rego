@@ -15,6 +15,11 @@
 # allow; a version answering anything but an APS decision denies. A point a
 # version doesn't define has no say.
 #
+# The same dispatcher answers the `model` point (Pylon, before every model
+# call: data.aether.model.decision, docs/policies.md), where only allow,
+# audit and deny mean anything: a version answering redact or transform
+# there denies too.
+#
 # Among denials, one with `halt` (Aether's extension, docs/policies.md: at
 # tool_call, end the run rather than return the denial to the agent) wins.
 # Redactions and transformations are merged into one decision: every
@@ -145,21 +150,32 @@ valid_operation(o) if {
 	"value" in object.keys(o)
 }
 
-named(d, key) := object.union(d, {"policy_id": policy_id(key)}) if {
+# A decision a version may give at the point.
+valid_at(point, d) if {
+	point != "model"
 	valid(d)
 }
 
-named(d, key) := {
+valid_at("model", d) if {
+	valid(d)
+	d.decision in {"allow", "audit", "deny"}
+}
+
+named(point, d, key) := object.union(d, {"policy_id": policy_id(key)}) if {
+	valid_at(point, d)
+}
+
+named(point, d, key) := {
 	"decision": "deny",
-	"reason": "The policy set answered something that isn't an APS decision.",
+	"reason": "The policy set answered something that isn't a decision it may give here.",
 	"policy_id": policy_id(key),
 	"halt": true,
 } if {
-	not valid(d)
+	not valid_at(point, d)
 }
 
 # Every applicable version's decision at the point.
-set_decisions(point) := {named(d, key) |
+set_decisions(point) := {named(point, d, key) |
 	some key in applicable
 	d := data.aether.sets[key][point].decision
 }

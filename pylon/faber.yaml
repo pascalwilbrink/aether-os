@@ -16,5 +16,7 @@ bus: true
 pistisClient: pylon
 calls:
   - polis
+config:
+  POLICY_DRIVER: opa
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/pylon

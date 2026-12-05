@@ -1,6 +1,16 @@
 import { apsDecisionProblem } from './aps-decision.js';
 
 describe('apsDecisionProblem', () => {
+  it('takes only allow, audit and deny at model', () => {
+    expect(apsDecisionProblem({ decision: 'deny' }, 'model')).toBeNull();
+    expect(
+      apsDecisionProblem(
+        { decision: 'redact', redactions: [{ field: 'a', strategy: 'mask' }] },
+        'model',
+      ),
+    ).toMatch(/allow, audit or deny/);
+  });
+
   it.each([
     { decision: 'allow' },
     { decision: 'audit', reason: 'Look.' },

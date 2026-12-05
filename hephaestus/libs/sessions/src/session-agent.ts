@@ -1417,12 +1417,24 @@ export function failureOf(
       responseBody?: unknown;
       cause?: unknown;
     };
-    if (statusCode === 402 && typeof responseBody === 'string') {
+    if (
+      (statusCode === 402 || statusCode === 403) &&
+      typeof responseBody === 'string'
+    ) {
       try {
         const problem = JSON.parse(responseBody) as {
           code?: unknown;
           detail?: unknown;
         };
+        // Pylon's model policy (docs/policies.md, Models).
+        if (problem.code === 'MODEL_NOT_ALLOWED') {
+          return new SessionRunError(
+            `Policy doesn't allow the agent's model: ${
+              typeof problem.detail === 'string' ? problem.detail : 'denied'
+            }`,
+            'POLICY_DENIED',
+          );
+        }
         if (problem.code === 'BUDGET_EXHAUSTED') {
           return new SessionRunError(
             typeof problem.detail === 'string'

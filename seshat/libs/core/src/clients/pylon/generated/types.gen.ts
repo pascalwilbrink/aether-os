@@ -23,6 +23,13 @@ export type DomainProblem = CommonOpenapiProblem & {
   code: DomainErrorCode;
 };
 
+export type ModelPolicyProblem = CommonOpenapiProblem & {
+  /**
+   * With `MODEL_NOT_ALLOWED`, the policy that denied it.
+   */
+  policyId?: string | null;
+};
+
 export type BudgetProblem = CommonOpenapiProblem & {
   code: 'BUDGET_EXHAUSTED';
   budget: {
@@ -494,14 +501,13 @@ export type CallAnthropicMessagesErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
@@ -571,14 +577,13 @@ export type CallOpenAiChatCompletionsErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
@@ -648,14 +653,13 @@ export type CallOpenAiResponsesErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
@@ -725,14 +729,13 @@ export type CallMistralChatCompletionsErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
@@ -802,14 +805,13 @@ export type CallOllamaChatCompletionsErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
@@ -884,14 +886,13 @@ export type CallGoogleGenerateContentErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
@@ -957,14 +958,13 @@ export type CreateEmbeddingsErrors = {
    */
   402: BudgetProblem;
   /**
-   * `FORBIDDEN`: the token is valid but lacks the permission
-   * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-   * Polis revoked or changed its principal's access in the
-   * organization; get a fresh token and try again.
+   * The token may not call models here (`FORBIDDEN`), or model policy
+   * refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+   * `policyId`; docs/policies.md, Models). A denied model is never
+   * replaced by another.
    *
    */
-  403: CommonOpenapiProblem;
+  403: ModelPolicyProblem;
   /**
    * `NOT_FOUND`: the resource doesn't exist.
    */

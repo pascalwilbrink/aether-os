@@ -227,7 +227,7 @@ test_an_invalid_decision_halts if {
 		with data.aether.scopes as scopes
 		with data.aether.sets as {"v_org": {"tool_call": {"decision": {"decision": "deny", "halt": "yes"}}}}
 	d.halt == true
-	d.reason == "The policy set answered something that isn't an APS decision."
+	d.reason == "The policy set answered something that isn't a decision it may give here."
 }
 
 test_redactions_merged if {

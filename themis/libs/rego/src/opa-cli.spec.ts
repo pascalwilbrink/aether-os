@@ -167,6 +167,31 @@ describe('OpaCli', () => {
       expect(problems[0].message).toContain('data.policy.output.decision');
     });
 
+    it('checks model decisions: allow, audit or deny only', async () => {
+      const euOnly = {
+        path: 'model.rego',
+        content: `package policy.model
+
+decision := {"decision": "deny", "reason": "EU models only."} if not input.model.provider in {"mistral"}
+`,
+      };
+      await expect(opa.check([euOnly], {})).resolves.toEqual([]);
+      const problems = await opa.check(
+        [
+          {
+            path: 'model.rego',
+            content:
+              'package policy.model\n\ndecision := {"decision": "redact", "redactions": [{"field": "model", "strategy": "mask"}]}\n',
+          },
+        ],
+        {},
+      );
+      expect(problems).toEqual([
+        expect.objectContaining({ stage: 'evaluate' }),
+      ]);
+      expect(problems[0].message).toContain('allow, audit or deny');
+    });
+
     it('refuses a point that errors when evaluated', async () => {
       const problems = await opa.check(
         [

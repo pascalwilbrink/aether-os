@@ -61,7 +61,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Pylon**
 - Fallback models; `maxCostUsd` on templates and automations; project maximum and default budgets; `pausedTimeoutDays` (`models.md`).
-- Which models an organization or project may use, by policy (`policies.md`, Next steps 4).
+- Model policy is built (Pylon asks OPA before every call, 2026-12-05); not yet: Agora checking a new version's model against it, and the pins of versions Pylon hasn't seen (`policies.md`, Models).
 
 **Kairos**
 - Other triggers: schedules, Slack, Jira, Hephaestus's own events; comment filters; automation templates; the per-automation concurrency limit (`automations.md`, `tasks.md`).

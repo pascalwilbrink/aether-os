@@ -80,7 +80,7 @@ Agents' events have the agent as their aggregate, skills' the skill; its version
 |---|---|---|
 | `agent.created` | `agentId`, `name`, `description`, `createdBy`, `createdAt`; re-sent at version 1 for every agent, followed by `agent.archived` at the current version for an archived one, by `POST /v1/agents/announce` (the backfill) | Hephaestus (its copy of agents), Ergon (agents work can be assigned to) |
 | `agent.archived` | `agentId` | Hephaestus (no new tasks), Kairos, Ergon (ends the agent's assignments) |
-| `agent-version.published` | `agentId`, `agentVersionId`, `policySetVersionId` (null until Agora pins one of Themis's), `previousVersionId`, `version` (the whole version) | Hephaestus (its copy: new tasks pin it), Kairos, Kriterion |
+| `agent-version.published` | `agentId`, `agentVersionId`, `policySetVersionId` (null until Agora pins one of Themis's), `previousVersionId`, `version` (the whole version) | Hephaestus (its copy: new tasks pin it), Pylon (the pin, for model policy), Kairos, Kriterion |
 | `agent-version.deprecated` | `agentId`, `agentVersionId` | Kairos (warn about automations still using it) |
 | `skill.created` | `skillId`, `name`, `createdBy`, `createdAt` (its first version follows) | Hephaestus (its copy of skills) |
 | `skill.archived` | `skillId` | Hephaestus (new versions can't choose it) |

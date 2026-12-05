@@ -2,7 +2,7 @@
 
 How agent runs are checked against policy: the [Agent Policy Specification](https://agentpolicyspecification.github.io) (APS) in Hephaestus, decisions from OPA, and policies that Themis will own.
 
-Status: **steps 1 and 2 built**: Hephaestus enforces APS on every task execution and session turn with decisions from OPA; OPA decides with Themis's bundle (the platform's base policies and every organization's policy sets, `../themis/CLAUDE.md`). Agent versions pin an agent set's version (Agora, checked by Themis; Hephaestus passes it). Iris's Policies pages, `redact` and `transform`, and policy elsewhere are next.
+Status: **steps 1 and 2 built**: Hephaestus enforces APS on every task execution and session turn with decisions from OPA; OPA decides with Themis's bundle (the platform's base policies and every organization's policy sets, `../themis/CLAUDE.md`). Agent versions pin an agent set's version (Agora, checked by Themis; Hephaestus passes it). `redact` and `transform` are applied, decisions are on the runs' traces, and Pylon checks every model call's model against policy (Models, below). Iris's Policies pages and approvals that policy requires are next.
 
 ## Decisions
 
@@ -50,7 +50,7 @@ APS's `agent_id`, `session_id` (a task's execution, or the session) and `timesta
 
 **Themis** (`../themis/CLAUDE.md`, Decisions) serves one bundle, `GET /v1/bundles/aether`, which the platform's OPA polls (locally docker compose's, `../infra/opa/config.yaml`). In it:
 
-- **The base policies** (`../themis/policies/base`, `aether.base.<point>`), for every run: **input** denies a prompt with a private key (a PEM `PRIVATE KEY` block) in it; **tool_call** denies a tool named in `data.aether.policy.denied_tools` (empty) and arguments with a private key; **output** denies an answer with a private key.
+- **The base policies** (`../themis/policies/base`, `aether.base.<point>`), for every run: **input** denies a prompt with a private key (a PEM `PRIVATE KEY` block) in it; **tool_call** denies a tool named in `data.aether.policy.denied_tools` (empty) and arguments with a private key; **output** denies an answer with a private key; **model** (Pylon's, Models above) denies a model in `data.aether.policy.denied_models` (empty).
 - **Every published and deprecated policy set version**, each in its own namespace (`data.aether.sets.v_<version ID without dashes>`, moved there from the `policy` package its author wrote).
 - **Which apply to whom**: an organization's and each project's published versions (`data.aether.scopes`), and each version's organization (`data.aether.index`).
 
@@ -58,11 +58,27 @@ APS's `agent_id`, `session_id` (a task's execution, or the session) and `timesta
 
 A set's version is checked when it's published (Themis's own rules, `opa check --strict` without network builtins, its tests, each point evaluated once), so a broken set can't fail every run closed. `opa test themis/policies/base` runs the base policies' tests.
 
+## Models
+
+Which models an organization, a project or an agent may use (`models.md`, Model choice): **Pylon** asks OPA before every model call and embedding, after its catalogue check and before the budgets (`ModelGateway`, `POLICY_DRIVER=opa`, `OPA_URL`, `OPA_TIMEOUT_MS`).
+
+| Question | Decision |
+|---|---|
+| The decision | `POST <OPA_URL>/v1/data/aether/model/decision`, the same dispatcher as APS's points (`aether/model.rego`): the base policy (`aether.base.model`: denies `data.aether.policy.denied_models`, `provider/model` or `provider/*`, empty), and every set that applies, which answers `data.policy.model.decision`. Only `allow`, `audit` and `deny` mean anything there: Themis refuses a set answering `redact` or `transform` at `model` when it's published, and the dispatcher denies it. |
+| The context | `model`: `provider`, `model`, `kind` (`chat`, `embedding`), `self_hosted` (an organization's own server, Ollama). `metadata`: `organization_id`, `project_id`, `agent_id`, `agent_version_id`, `policy_set_version_id`, `task_id`, `top_level_task_id`, `execution_id`, `session_id`, `purpose` (`X-Aether-Purpose`: `agent`, `knowledge`, …), `timestamp`. Never the request: prompts are APS's, in Hephaestus. |
+| Which sets | The organization's and the project's, and the agent version's pin. Pylon keeps each version's pin from Agora's `agent-version.published` (`agent_versions`); a version Pylon hasn't seen (published before Pylon kept them: Agora doesn't announce versions again) is checked without its pin, with a warning in Pylon's log **(Proposal: announcing versions, or the pin in the task token, would close it)**. |
+| A denial | `403 MODEL_NOT_ALLOWED` with the reason and `policyId`; the call is never made, nor replaced by another model. A task fails `policy_denied` (not retried); a session's run ends with `RUN_ERROR` `POLICY_DENIED`; Seshat's embedding fails like any refused call. |
+| Failing | **Closed**: OPA not answering, slower than `OPA_TIMEOUT_MS`, without the policy or answering anything else is `503 POLICY_UNAVAILABLE` (a task retries it as an infrastructure failure). |
+| `audit` | Allowed, and logged by Pylon. |
+| Off | `POLICY_DRIVER=none` (Pylon's default) allows every model, with a warning at startup. |
+
+Not yet: Agora checking a new version's model against policy when it's created (it checks the catalogue only), so a denied model is found when the agent first calls it.
+
 ## Next steps
 
 1. ~~**Pins**~~: built. An agent version pins an agent-scoped set's version (`policySetVersionId`, checked with Themis when it's created, on `agent-version.published`), and Hephaestus passes it as `policy_set_version_id`. Next: Iris's Policies pages (Themis's API) and choosing a pin on an agent version.
 2. ~~**`redact` and `transform`**~~: applied to the input and to tool calls' arguments (Decisions, above). Not the output, which may have streamed already: still denied. Open: changing the output of tasks (not streamed) before it's kept; adding a message (a guardrail) to the input rather than appending to one.
 3. ~~**A denied tool call back to the agent**~~: built, with `halt` for "never" and a limit per run (both **Proposal**). Open: whether the base policies' denials (`denied_tools`, a private key in the arguments) should halt.
-4. **Policy beyond runs:** the models an organization or project may use, in Pylon (`docs/models.md`), and approvals that policy requires (`docs/tasks.md`, What needs approval).
+4. **Policy beyond runs:** ~~the models an organization or project may use, in Pylon~~ (built: Models, above; open: Agora checking a version's model against policy, and versions Pylon hasn't seen); approvals that policy requires (`docs/tasks.md`, What needs approval).
 5. ~~**Langfuse:**~~ built: decisions on the run's trace (Records, above). Open: Langfuse scores or dashboards per policy, once there's a need.
 6. **Large prompts:** every model call sends the whole prompt to OPA; if that's slow, send only what changed since the last call.

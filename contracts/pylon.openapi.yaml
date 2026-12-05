@@ -43,8 +43,9 @@ paths:
         the Anthropic SDK's `baseURL` at `<pylon>/v1/providers/anthropic/v1`
         and give it the task token as its API key (`x-api-key`; a bearer
         token works too). Pylon checks the model (in the catalogue and not
-        `retired`, or outside it: unpriced), the budgets (`402
-        BUDGET_EXHAUSTED`), picks the key, forwards the request with
+        `retired`, or outside it: unpriced), model policy (`403
+        MODEL_NOT_ALLOWED`; `503 POLICY_UNAVAILABLE` when OPA doesn't
+        decide), the budgets (`402 BUDGET_EXHAUSTED`), picks the key, forwards the request with
         `anthropic-version` and `anthropic-beta`, streams the answer back
         and records the call. `X-Aether-Execution-Id` and `X-Aether-Purpose`
         label the call; they change nothing else.
@@ -61,7 +62,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -86,7 +87,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -107,7 +108,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -128,7 +129,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -154,7 +155,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -184,7 +185,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -219,7 +220,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
@@ -855,6 +856,15 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/DomainProblem' }
+    ModelForbidden:
+      description: |
+        The token may not call models here (`FORBIDDEN`), or model policy
+        refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+        `policyId`; docs/policies.md, Models). A denied model is never
+        replaced by another.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ModelPolicyProblem' }
     BudgetExhausted:
       description: A budget that applies to the call has no room (402, `BUDGET_EXHAUSTED`); a task pauses on it.
       content:
@@ -894,6 +904,14 @@ components:
           required: [code]
           properties:
             code: { $ref: '#/components/schemas/DomainErrorCode' }
+    ModelPolicyProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            policyId:
+              type: [string, 'null']
+              description: With `MODEL_NOT_ALLOWED`, the policy that denied it.
     BudgetProblem:
       allOf:
         - $ref: '#/components/schemas/Problem'

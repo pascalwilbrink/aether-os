@@ -4,13 +4,23 @@
  * The base policies' dispatcher denies anything else, so this check only
  * keeps a set that would always deny from being published. Aether's
  * extensions (`../../../../docs/policies.md`): `halt` on a `deny`, and
- * `redactions` on a `transform`.
+ * `redactions` on a `transform`. At `model` (Pylon's point), only `allow`,
+ * `audit` and `deny`.
  */
-export function apsDecisionProblem(value: unknown): string | null {
+export function apsDecisionProblem(
+  value: unknown,
+  point?: string,
+): string | null {
   if (!isObject(value)) {
     return 'is not an object';
   }
   const decision = value;
+  if (
+    point === 'model' &&
+    (decision.decision === 'redact' || decision.decision === 'transform')
+  ) {
+    return 'at `model`, a decision must be allow, audit or deny';
+  }
   switch (decision.decision) {
     case 'allow':
       return null;

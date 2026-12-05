@@ -68,6 +68,17 @@ export const zEnv = z.object({
     .int()
     .positive()
     .default(20 * 1024 * 1024),
+  /**
+   * Model policy (docs/policies.md, Models): `opa` asks OPA
+   * (`OPA_URL`, Themis's bundle) before every model call and embedding,
+   * refusing the call when OPA doesn't answer; `none`, the default, allows
+   * every model (a warning at startup).
+   */
+  POLICY_DRIVER: z.enum(['none', 'opa']).default('none'),
+  /** OPA's API, with `POLICY_DRIVER=opa` (required then). */
+  OPA_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Per decision; past it the call is refused (ms). */
+  OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
   /** Pylon's own client at Pistis (client credentials, `platform:read`). */
   PISTIS_CLIENT_ID: z.string().min(1).default('pylon'),
   PISTIS_CLIENT_SECRET: z.string().min(16),
