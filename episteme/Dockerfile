@@ -1,14 +1,16 @@
 # syntax=docker/dockerfile:1.7
 # Episteme's image. Build from the repository root (the workspace and its
-# lockfile are needed):
+# lockfile are needed), then run it, its migrations first:
 #
 #   docker build -f episteme/Dockerfile -t aether-os/episteme .
-#   docker run --rm --env-file episteme/.env aether-os/episteme migrate   # migrations, first
-#   docker run --env-file episteme/.env -p 3014:3014 aether-os/episteme       # the service
+#   docker run --rm --env-file episteme/.env aether-os/episteme migrate
+#   docker run --env-file episteme/.env -p 3014:3014 aether-os/episteme
 #
 # Configuration comes from the environment, as in .env.example.
-# Every service's Dockerfile is the same apart from its name and port: keep
-# them alike (faber image will write them, ../faber/CLAUDE.md).
+# Written by `faber image episteme` from episteme/faber.yaml
+# (../faber/CLAUDE.md): don't edit it here. Change the descriptor's build,
+# or the template every service shares (../faber/src/image.ts), then run it
+# again; `faber check` fails while it's out of date.
 
 ARG NODE_VERSION=22
 

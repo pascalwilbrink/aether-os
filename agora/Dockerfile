@@ -1,14 +1,16 @@
 # syntax=docker/dockerfile:1.7
 # Agora's image. Build from the repository root (the workspace and its
-# lockfile are needed):
+# lockfile are needed), then run it, its migrations first:
 #
 #   docker build -f agora/Dockerfile -t aether-os/agora .
-#   docker run --rm --env-file agora/.env aether-os/agora migrate   # migrations, first
-#   docker run --env-file agora/.env -p 3008:3008 aether-os/agora       # the service
+#   docker run --rm --env-file agora/.env aether-os/agora migrate
+#   docker run --env-file agora/.env -p 3008:3008 aether-os/agora
 #
 # Configuration comes from the environment, as in .env.example.
-# Every service's Dockerfile is the same apart from its name and port: keep
-# them alike (faber image will write them, ../faber/CLAUDE.md).
+# Written by `faber image agora` from agora/faber.yaml (../faber/CLAUDE.md):
+# don't edit it here. Change the descriptor's build, or the template every
+# service shares (../faber/src/image.ts), then run it again; `faber check`
+# fails while it's out of date.
 
 ARG NODE_VERSION=22
 

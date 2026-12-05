@@ -8,7 +8,15 @@ Faber is Aether-os's **deployment generator**: a command-line tool that writes, 
 
 Package: **`@aether-os/faber`** (a CLI, `faber`, and the Pulumi components the generated programs use), in `faber/`.
 
-Status: **roadmap step 1 built for the NestJS services.** `faber init`, `faber check` and `faber list` work; every NestJS service has a reviewed `faber.yaml`, and CI runs `faber check` (`../.github/scripts/faber-check.sh`). `generate`, `image` and `diff` are declared and answer "not implemented yet" (exit code 2); there are no components and no `deploy/` yet; Iris, Atlas and Echo get descriptors with step 4. The images exist (written by hand, from one template: `<service>/Dockerfile`, `ui/iris/Dockerfile`, `ui/atlas/Dockerfile`, `echo/Dockerfile`, and the all-in-one `Dockerfile` at the root; root `../CLAUDE.md`, Container images); `faber image` takes them over. The design below is the starting point.
+Status: **roadmap steps 1 and 2 built for the NestJS services.**
+
+- `faber init`, `faber check`, `faber list` and `faber image` work.
+- Every NestJS service has a reviewed `faber.yaml`, and its `Dockerfile` is written by `faber image` from one template.
+- CI runs `faber check` (`../.github/scripts/faber-check.sh`), which fails on a Dockerfile edited by hand.
+- `generate` and `diff` are declared and answer "not implemented yet" (exit code 2). There are no components and no `deploy/` yet.
+- Iris, Atlas and Echo get descriptors with step 4. Their Dockerfiles (`ui/iris/Dockerfile`, `ui/atlas/Dockerfile`, `echo/Dockerfile`) and the all-in-one `Dockerfile` at the root are still written by hand.
+
+The design below is the starting point.
 
 - Statements without a marker are **decided** with the platform's owner: Faber generates deployments for the existing services; targets are pluggable; plain Pulumi resources; Postgres and RabbitMQ in the cluster through operators; state in Pulumi Cloud; one shared deployment; one shared OPA; no release workflow; nothing deployed for Hephaestus's sandboxes; Pistis's clients written centrally; OpenBao bootstrapped by a person following Faber's instructions.
 - **(Proposal)** marks a recommendation to confirm, or build in its smallest form.
@@ -23,6 +31,7 @@ pnpm --filter @aether-os/faber build      # then, from anywhere in the repositor
 node faber/dist/cli.js list               # the services with a descriptor (--order: the order to deploy them in)
 node faber/dist/cli.js check [service…]   # every descriptor, or these; the services must be built (pnpm build)
 node faber/dist/cli.js init <service>     # a first faber.yaml (--host <host> or --internal); refuses to overwrite one
+node faber/dist/cli.js image [service…]   # every described service's Dockerfile, or these
 pnpm --filter @aether-os/faber test       # the commands on a fake workspace
 ```
 
@@ -77,7 +86,17 @@ config:                     # non-secret variables the stack can't derive
   OUTBOX_RELAY_INTERVAL_MS: "1000"
 secrets:                    # environment variables filled from OpenBao paths
   PISTIS_CLIENT_SECRET: platform/pistis-clients/polis
+build:                      # what its image adds to the template (faber image); omit for nothing
+  notes: [...]              # extra lines for the Dockerfile's header
+  packages:                 # Debian packages in the runtime image: name → why
+    git: clones task repositories (Hephaestus)
+  files:                    # the service's directories copied beside dist/: path → why
+    policies: the base policies (Themis)
+  tools:                    # binaries copied from another image to /usr/local/bin/<name>
+    opa: { image: openpolicyagent/opa, version: 1.4.2, variant: static, path: /opa, why: … }
 ```
+
+Every reason (`why`) becomes a comment above what it explains in the Dockerfile. A tool's version becomes the `<NAME>_VERSION` build argument's default (`ARG OPA_VERSION=1.4.2`).
 
 **What `faber init` infers** (Proposal):
 
@@ -87,7 +106,7 @@ secrets:                    # environment variables filled from OpenBao paths
 - It asks (`Prompts`) for a public host (`--host`, or `--internal` for none) and the value of any other required variable; in CI an unanswered question is an error. Optional variables left unset, and defaults that point at `localhost`, are listed as comments at the end of the file. Krepis's `PISTIS_JWKS` (tests and offline development) is left out.
 - Defaults to review: 2 to 4 replicas, `250m` CPU, `512Mi` memory.
 
-**What `faber check` verifies** (`src/check.ts`): the descriptor's schema (strict: an unknown key is an error); `service` is its directory; every name in `config` and `secrets` is a variable the service reads, in one of them only, not derived, not development-only, and no secret-looking name in `config`; `database`, `bus` and `pistisClient` set exactly when the service reads `DATABASE_URL`, `RABBITMQ_URL`, `PISTIS_CLIENT_ID`; every `calls` entry is another service with a descriptor whose `<SERVICE>_URL` the service reads. Then the **service's own schema parses the environment the deployment would give it**: derived variables as samples (`http://opa:8181`, …), `config` as written, secrets as placeholders (only their presence counts: their format isn't known until deploy time), so a missing required variable or an invalid value fails here rather than at startup, with the fix (`add beta to calls`, `set it in config or secrets`). Zod runs a schema's cross-field rules (`refine`, `superRefine`) only once every field is valid, so those show up after the field errors are fixed. Warnings (not failures): a variable left at a `localhost` default. Later: the generated files and the Dockerfile are current.
+**What `faber check` verifies** (`src/check.ts`): the descriptor's schema (strict: an unknown key is an error); `service` is its directory; every name in `config` and `secrets` is a variable the service reads, in one of them only, not derived, not development-only, and no secret-looking name in `config`; `database`, `bus` and `pistisClient` set exactly when the service reads `DATABASE_URL`, `RABBITMQ_URL`, `PISTIS_CLIENT_ID`; every `calls` entry is another service with a descriptor whose `<SERVICE>_URL` the service reads. Then the **service's own schema parses the environment the deployment would give it**: derived variables as samples (`http://opa:8181`, …), `config` as written, secrets as placeholders (only their presence counts: their format isn't known until deploy time), so a missing required variable or an invalid value fails here rather than at startup, with the fix (`add beta to calls`, `set it in config or secrets`). Zod runs a schema's cross-field rules (`refine`, `superRefine`) only once every field is valid, so those show up after the field errors are fixed. Then the **image**: each `build.files` directory exists in the service, and its `Dockerfile` is byte for byte what `faber image` writes. A missing or hand-edited one fails, and the fix is to change the descriptor's `build` (or the template) and run `faber image` again. Warnings (not failures): a variable left at a `localhost` default. Later: the generated `deploy/` files are current.
 
 **In CI** (`../.github/scripts/faber-check.sh`, after the Build step): the selected services with a descriptor; when Faber itself is selected (or everything is), every descriptor, building the services that aren't built yet.
 
@@ -141,14 +160,14 @@ A component never names a provider; a target never knows about a particular serv
 |---|---|
 | `faber init <service>` | Writes `<service>/faber.yaml` from the repository (above). Refuses to overwrite one. |
 | `faber generate [<service>…] [--all]` | Writes `deploy/services/<service>/` (and `deploy/platform/` with `--all`), formatted with Prettier. |
-| `faber image [<service>…]` | Writes the service's `Dockerfile` (and `.dockerignore`) from the template. |
+| `faber image [<service>…]` | Writes the service's `Dockerfile` from the template and its descriptor's `build` (every described service when none is named), leaving a current one alone. The root `.dockerignore` is shared and stays hand-written. |
 | `faber check [<service>…]` | Validates descriptors against the services, and fails when generated files are out of date. CI runs it. |
 | `faber diff [<service>…]` | What `generate` would change, without writing. |
 | `faber list` | The services with a descriptor, their kind, port, database and calls. |
 
 It reads the workspace from `pnpm-workspace.yaml`. It never calls a cloud, never runs Pulumi, and never reads a secret.
 
-**Code** (`src/`): `cli.ts` (the bin; Faber's own errors print as a message, exit 1, a declared-only command exit 2), `program.ts` (the commands), `workspace.ts` (packages and their kind), `descriptor.ts` (`zDescriptor`, reading, writing deterministically: keys in the schema's order, `config` and `secrets` sorted), `environment.ts` (a service's built `zEnv`), `derived.ts` (derived variables, secret names, suggested paths), `init.ts`, `check.ts`, `order.ts` (`list --order`: each service after those it calls, ties by name, a cycle is an error), `prompts.ts`. Tests (`pnpm test`): `faber.spec.ts` runs the commands on a fake workspace (`fixture.ts`, real Zod schemas under the fixture's `dist/`, in `node_modules/.cache`) with a snapshot of what `init` writes; `program.spec.ts` the command line itself.
+**Code** (`src/`): `cli.ts` (the bin; Faber's own errors print as a message, exit 1, a declared-only command exit 2), `program.ts` (the commands), `workspace.ts` (packages and their kind), `descriptor.ts` (`zDescriptor`, reading, writing deterministically: keys in the schema's order, `config` and `secrets` sorted), `environment.ts` (a service's built `zEnv`), `derived.ts` (derived variables, secret names, suggested paths), `init.ts`, `check.ts`, `image.ts` (`renderDockerfile`: the template, its comments wrapped at 76 columns), `order.ts` (`list --order`: each service after those it calls, ties by name, a cycle is an error), `prompts.ts`. Tests (`pnpm test`): `faber.spec.ts` runs the commands on a fake workspace (`fixture.ts`, real Zod schemas under the fixture's `dist/`, in `node_modules/.cache`) with snapshots of what `init` and `image` write; `program.spec.ts` the command line itself.
 
 **Faber is not a NestJS service:** a plain command-line tool, **commander** for commands, arguments and options, **inquirer** (`@inquirer/prompts`) for questions (`faber init` asks what it can't infer). Questions go through the `Prompts` interface: in a terminal they're inquirer's; without one (CI) nothing is asked and a missing answer is an error, so every command also takes its answers as arguments or options. No Nest, no database, no events.
 
@@ -195,7 +214,7 @@ Raised by the first descriptors (step 1); none is settled in code:
 ## Roadmap (Proposal)
 
 1. ~~The package and the CLI skeleton; `faber init` and `faber check` on the descriptors; descriptors for every service.~~ Built for the NestJS services (Iris, Atlas and Echo with step 4), with `faber list` and CI's `faber check`.
-2. `faber image`: the Dockerfiles' template (from the hand-written ones), and `faber check` keeping them current.
+2. ~~`faber image`: the Dockerfiles' template (from the hand-written ones), and `faber check` keeping them current.~~ Built for the NestJS services. The template reproduces the hand-written files' instructions exactly (only comments changed, and the order of Hephaestus's packages); Iris, Atlas and Echo with step 4.
 3. The components and the `kubernetes` target, with mocked unit tests; `faber generate`; `deploy/platform` and one service (Polis) deployed to a local cluster.
 4. Every service, Iris and Atlas; migrations, routes, Pistis clients; the shared OPA.
 5. A second target (`aws` or `azure`).

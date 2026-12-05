@@ -24,6 +24,58 @@ export const zSecretPath = z
     'an OpenBao path such as platform/services/polis/smtp-url (never a value)',
   );
 
+/** Why an image needs something: written above it in the Dockerfile. */
+const why = z.string().min(1);
+
+/**
+ * What a service's image adds to the template (`faber image`), each with
+ * the reason it's there.
+ */
+export const zBuild = z.strictObject({
+  /** Lines for the Dockerfile's header: how to run the image, caveats. */
+  notes: z.array(z.string().min(1)).default([]),
+  /** Debian packages in the runtime image: name → why. */
+  packages: z
+    .record(z.string().regex(/^[a-z0-9][a-z0-9.+-]*$/, 'a Debian package'), why)
+    .default({}),
+  /** The service's own directories, copied beside `dist/`: path → why. */
+  files: z
+    .record(
+      z
+        .string()
+        .regex(
+          /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*)*$/,
+          'a directory of the service, such as policies',
+        ),
+      why,
+    )
+    .default({}),
+  /** Binaries copied from another image to /usr/local/bin/<name>. */
+  tools: z
+    .record(
+      name,
+      z.strictObject({
+        /** The image, without its tag: openpolicyagent/opa. */
+        image: z
+          .string()
+          .regex(/^[a-z0-9][a-z0-9./_-]*$/, 'an image name without a tag'),
+        /** Its version: the `<NAME>_VERSION` build argument's default. */
+        version: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
+        /** A tag suffix after the version (`static`: 1.4.2-static). */
+        variant: z
+          .string()
+          .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
+          .optional(),
+        /** The binary's path in that image. */
+        path: z.string().regex(/^\/\S+$/, 'an absolute path'),
+        why,
+      }),
+    )
+    .default({}),
+});
+
+export type Build = z.infer<typeof zBuild>;
+
 /**
  * `<service>/faber.yaml` (CLAUDE.md, The descriptor): what Faber can't infer
  * about a service's deployment, and what a person decided. Strict: an
@@ -66,6 +118,8 @@ export const zDescriptor = z.strictObject({
   config: z.record(variable, z.string()).default({}),
   /** Secret variables, each an OpenBao path. */
   secrets: z.record(variable, zSecretPath).default({}),
+  /** What its image adds to the template (`faber image`); none: nothing. */
+  build: zBuild.optional(),
 });
 
 export type Descriptor = z.infer<typeof zDescriptor>;
@@ -125,8 +179,18 @@ export function renderDescriptor(
   return `${[...header, stringify(ordered, { lineWidth: 0 }).trimEnd(), ...footer].join('\n')}\n`;
 }
 
-/** `config` and `secrets` sorted by name, so output doesn't depend on order. */
+/**
+ * `config` and `secrets` sorted by name, so output doesn't depend on order;
+ * `build` without its empty parts.
+ */
 function sortRecords(key: string, value: unknown): unknown {
+  if (key === 'build' && value) {
+    return Object.fromEntries(
+      Object.entries(value).filter(([, part]) =>
+        Array.isArray(part) ? part.length : Object.keys(part).length,
+      ),
+    );
+  }
   if ((key === 'config' || key === 'secrets') && value) {
     return Object.fromEntries(
       Object.entries(value).sort(([a], [b]) => a.localeCompare(b)),

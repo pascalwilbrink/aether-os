@@ -1,5 +1,120 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`faber on a workspace > image > writes each Dockerfile from the template, and leaves a current one alone > a service as the template has it 1`] = `
+"# syntax=docker/dockerfile:1.7
+# Beta's image. Build from the repository root (the workspace and its
+# lockfile are needed), then run it:
+#
+#   docker build -f beta/Dockerfile -t aether-os/beta .
+#   docker run --env-file beta/.env -p 4002:4002 aether-os/beta
+#
+# Configuration comes from the environment, as in .env.example.
+# Written by \`faber image beta\` from beta/faber.yaml (../faber/CLAUDE.md):
+# don't edit it here. Change the descriptor's build, or the template every
+# service shares (../faber/src/image.ts), then run it again; \`faber check\`
+# fails while it's out of date.
+
+ARG NODE_VERSION=22
+
+FROM node:\${NODE_VERSION}-bookworm-slim AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
+# The store stays in this stage (pnpm fetch, then installs offline from it;
+# the legacy deploy resolves again and needs the registry's metadata, which
+# pnpm fetch doesn't keep).
+ENV npm_config_store_dir=/pnpm/store
+RUN corepack enable
+WORKDIR /repo
+# Dependencies first, from the lockfile alone, so they're cached across
+# source changes.
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+RUN pnpm fetch
+COPY . .
+RUN pnpm install --frozen-lockfile --offline --filter "beta..." \\
+  && pnpm --filter "beta..." build \\
+  && pnpm --filter beta deploy --legacy --prod /out \\
+  && cp -r beta/dist /out/dist
+
+FROM node:\${NODE_VERSION}-bookworm-slim
+ENV NODE_ENV=production PORT=4002
+WORKDIR /app
+COPY --from=build --chown=node:node /out ./
+COPY --chmod=755 infra/docker/service-entrypoint.sh /usr/local/bin/service-entrypoint
+USER node
+EXPOSE 4002
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \\
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["service-entrypoint"]
+CMD ["start"]
+"
+`;
+
+exports[`faber on a workspace > image > writes each Dockerfile from the template, and leaves a current one alone > with packages, files, tools and notes 1`] = `
+"# syntax=docker/dockerfile:1.7
+# Gamma's image. Build from the repository root (the workspace and its
+# lockfile are needed), then run it, its migrations first:
+#
+#   docker build -f gamma/Dockerfile -t aether-os/gamma .
+#   docker run --rm --env-file gamma/.env aether-os/gamma migrate
+#   docker run --env-file gamma/.env -p 4002:4002 aether-os/gamma
+#
+# Configuration comes from the environment, as in .env.example.
+# Needs a Docker engine: give it DOCKER_HOST.
+# Written by \`faber image gamma\` from gamma/faber.yaml (../faber/CLAUDE.md):
+# don't edit it here. Change the descriptor's build, or the template every
+# service shares (../faber/src/image.ts), then run it again; \`faber check\`
+# fails while it's out of date.
+
+ARG NODE_VERSION=22
+ARG CUE_VERSION=0.9.0
+ARG OPA_VERSION=1.4.2
+
+FROM cuelang/cue:\${CUE_VERSION} AS cue
+
+FROM openpolicyagent/opa:\${OPA_VERSION}-static AS opa
+
+FROM node:\${NODE_VERSION}-bookworm-slim AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
+# The store stays in this stage (pnpm fetch, then installs offline from it;
+# the legacy deploy resolves again and needs the registry's metadata, which
+# pnpm fetch doesn't keep).
+ENV npm_config_store_dir=/pnpm/store
+RUN corepack enable
+WORKDIR /repo
+# Dependencies first, from the lockfile alone, so they're cached across
+# source changes.
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+RUN pnpm fetch
+COPY . .
+# policies, beside dist/: the base policies, read from there.
+RUN pnpm install --frozen-lockfile --offline --filter "gamma..." \\
+  && pnpm --filter "gamma..." build \\
+  && pnpm --filter gamma deploy --legacy --prod /out \\
+  && cp -r gamma/dist /out/dist \\
+  && cp -r gamma/policies /out/policies
+
+FROM node:\${NODE_VERSION}-bookworm-slim
+# ca-certificates: HTTPS to their hosts.
+# git: clones repositories.
+RUN apt-get update \\
+  && apt-get install -y --no-install-recommends ca-certificates git \\
+  && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production PORT=4002
+WORKDIR /app
+COPY --from=build --chown=node:node /out ./
+# cue: validates configuration files.
+COPY --from=cue /usr/bin/cue /usr/local/bin/cue
+# opa: checks policies, at the platform OPA's version.
+COPY --from=opa /opa /usr/local/bin/opa
+COPY --chmod=755 infra/docker/service-entrypoint.sh /usr/local/bin/service-entrypoint
+USER node
+EXPOSE 4002
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \\
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["service-entrypoint"]
+CMD ["start"]
+"
+`;
+
 exports[`faber on a workspace > init > writes a descriptor from what the service declares 1`] = `
 "# alpha's deployment (../faber/CLAUDE.md, The descriptor).
 # Written by \`faber init alpha\`, then edited by people; \`faber check\` validates it.

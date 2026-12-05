@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createFixture, type FixturePackage } from './fixture.js';
@@ -78,6 +78,13 @@ describe('faber on a workspace', () => {
       .exitOverride()
       .parseAsync(args, { from: 'user' });
 
+  /** `faber check`, after `faber image` wrote every Dockerfile. */
+  const check = async (args: string[] = []) => {
+    await run(['image']);
+    printed = [];
+    await run(['check', ...args]);
+  };
+
   const setUp = async (packages: FixturePackage[]) => {
     ({ root, remove } = await createFixture(packages));
   };
@@ -104,7 +111,7 @@ describe('faber on a workspace', () => {
         'Wrote alpha/faber.yaml: review it, then faber check alpha',
       ]);
       // What it wrote passes its own check.
-      await run(['check', 'alpha']);
+      await check(['alpha']);
     });
 
     it('asks about the route unless told, and an internal service has none', async () => {
@@ -175,7 +182,7 @@ secrets:
 
     it('passes a descriptor that covers the service, with warnings', async () => {
       await setUp([alpha(valid), BETA]);
-      await run(['check']);
+      await check();
       expect(printed).toEqual([
         '✓ alpha',
         '    warning: IRIS_URL defaults to "http://localhost:3000"; set it in config for a deployment',
@@ -200,7 +207,7 @@ secrets:
 `),
         BETA,
       ]);
-      await expect(run(['check', 'alpha'])).rejects.toThrow(
+      await expect(check(['alpha'])).rejects.toThrow(
         'faber check: 1 of 1 service failed',
       );
       expect(printed).toEqual([
@@ -230,7 +237,7 @@ config:
 `),
         BETA,
       ]);
-      await expect(run(['check', 'alpha'])).rejects.toBeInstanceOf(FaberError);
+      await expect(check(['alpha'])).rejects.toBeInstanceOf(FaberError);
       expect(printed.slice(1)).toEqual([
         expect.stringMatching(
           /^ {4}error: PISTIS_CLIENT_SECRET: .* \(set it in config or secrets\)$/,
@@ -249,7 +256,7 @@ config:
         alpha(valid.replace('  REGION: eu\n', '  REGION: eu\n  MAIL: smtp\n')),
         BETA,
       ]);
-      await expect(run(['check', 'alpha'])).rejects.toBeInstanceOf(FaberError);
+      await expect(check(['alpha'])).rejects.toBeInstanceOf(FaberError);
       expect(printed[1]).toBe(
         '    error: SMTP_URL: SMTP_URL is required with MAIL=smtp (set it in config or secrets)',
       );
@@ -263,7 +270,7 @@ config:
         ),
         BETA,
       ]);
-      await run(['check', 'alpha']);
+      await check(['alpha']);
       expect(printed[0]).toBe('✓ alpha');
     });
 
@@ -275,6 +282,79 @@ config:
       await remove();
       await setUp([ALPHA, BETA]);
       await expect(run(['check', 'alpha'])).rejects.toThrow(
+        'alpha has no faber.yaml (faber init alpha)',
+      );
+    });
+  });
+
+  describe('image', () => {
+    // Everything an image can add, in an order unlike the output's.
+    const GAMMA: FixturePackage = {
+      path: 'gamma',
+      env: `z.object({ PORT: z.coerce.number().default(4002), DATABASE_URL: z.url() })`,
+      files: { 'policies/base/base.rego': 'package base\n' },
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'gamma')}database: gamma
+build:
+  tools:
+    opa:
+      image: openpolicyagent/opa
+      version: 1.4.2
+      variant: static
+      path: /opa
+      why: checks policies, at the platform OPA's version.
+    cue: { image: cuelang/cue, version: 0.9.0, path: /usr/bin/cue, why: validates configuration files. }
+  packages:
+    git: clones repositories.
+    ca-certificates: HTTPS to their hosts.
+  files:
+    policies: the base policies, read from there.
+  notes:
+    - "Needs a Docker engine: give it DOCKER_HOST."
+`,
+    };
+
+    it('writes each Dockerfile from the template, and leaves a current one alone', async () => {
+      await setUp([BETA, GAMMA]);
+      await run(['image']);
+      expect(printed).toEqual([
+        'Wrote beta/Dockerfile',
+        'Wrote gamma/Dockerfile',
+      ]);
+      expect(
+        await readFile(join(root, 'beta/Dockerfile'), 'utf8'),
+      ).toMatchSnapshot('a service as the template has it');
+      expect(
+        await readFile(join(root, 'gamma/Dockerfile'), 'utf8'),
+      ).toMatchSnapshot('with packages, files, tools and notes');
+
+      printed = [];
+      await run(['image', 'gamma']);
+      expect(printed).toEqual(['gamma/Dockerfile is current']);
+      await run(['check']);
+    });
+
+    it('fails the check for a Dockerfile edited by hand, missing, or a directory the service lacks', async () => {
+      await setUp([BETA, GAMMA]);
+      await run(['image']);
+      await writeFile(join(root, 'beta/Dockerfile'), 'FROM scratch\n');
+      await rm(join(root, 'gamma/Dockerfile'));
+      await rm(join(root, 'gamma/policies'), { recursive: true });
+      printed = [];
+      await expect(run(['check'])).rejects.toThrow(
+        'faber check: 2 of 2 services failed',
+      );
+      expect(printed).toEqual([
+        '✗ beta',
+        "    error: Dockerfile isn't what faber image writes (faber image beta, and change the descriptor's build rather than the file)",
+        '✗ gamma',
+        '    error: build.files: gamma has no directory policies',
+        '    error: Dockerfile is missing (faber image gamma)',
+      ]);
+    });
+
+    it('refuses a service without a descriptor', async () => {
+      await setUp([ALPHA, BETA]);
+      await expect(run(['image', 'alpha'])).rejects.toThrow(
         'alpha has no faber.yaml (faber init alpha)',
       );
     });

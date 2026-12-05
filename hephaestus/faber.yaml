@@ -28,3 +28,9 @@ config:
   POLICY_DRIVER: opa
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/hephaestus
+build:
+  notes:
+    - "Sandboxes (SANDBOX_DRIVER=docker) need a Docker engine: give it DOCKER_HOST, or mount the socket and run with its group. Repository checkouts go to the temporary directory, so keep /tmp writable with a read-only root filesystem."
+  packages:
+    ca-certificates: git's HTTPS to the repositories' hosts.
+    git: Hephaestus clones task repositories and moves commits in and out of the sandboxes as bundles (libs/runner).

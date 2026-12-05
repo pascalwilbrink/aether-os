@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { Command } from 'commander';
@@ -12,6 +12,7 @@ import {
   renderDescriptor,
 } from './descriptor.js';
 import { readEnvironment } from './environment.js';
+import { DOCKERFILE, renderDockerfile } from './image.js';
 import { initDescriptor } from './init.js';
 import { deploymentOrder } from './order.js';
 import type { Prompts } from './prompts.js';
@@ -58,8 +59,68 @@ async function described(
 }
 
 /**
+ * The described services a command names (every one when none is named);
+ * naming one without a descriptor is an error.
+ */
+function select(
+  workspace: Workspace,
+  all: { pkg: WorkspacePackage; descriptor: Descriptor }[],
+  services: string[],
+): { pkg: WorkspacePackage; descriptor: Descriptor }[] {
+  for (const service of services) {
+    findPackage(workspace, service);
+    if (!all.some((entry) => entry.pkg.name === service)) {
+      throw new FaberError(
+        `${service} has no ${DESCRIPTOR_FILE} (faber init ${service})`,
+      );
+    }
+  }
+  return services.length
+    ? all.filter((entry) => services.includes(entry.pkg.name))
+    : all;
+}
+
+/**
+ * The image's problems: a `build.files` directory the service doesn't have,
+ * and a Dockerfile that isn't what `faber image` writes.
+ */
+async function checkImage(
+  service: string,
+  dir: string,
+  descriptor: Descriptor,
+): Promise<string[]> {
+  const errors: string[] = [];
+  for (const path of Object.keys(descriptor.build?.files ?? {}).sort()) {
+    if (!existsSync(join(dir, path))) {
+      errors.push(`build.files: ${service} has no directory ${path}`);
+    }
+  }
+  const dockerfile = await readText(join(dir, DOCKERFILE));
+  if (dockerfile === null) {
+    errors.push(`${DOCKERFILE} is missing (faber image ${service})`);
+  } else if (dockerfile !== renderDockerfile(descriptor)) {
+    errors.push(
+      `${DOCKERFILE} isn't what faber image writes (faber image ${service}, and change the descriptor's build rather than the file)`,
+    );
+  }
+  return errors;
+}
+
+/** A file's text, or null when there's none. */
+async function readText(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
  * Faber's command line (commander; questions through inquirer, `Prompts`).
- * `init`, `check` and `list` work on the descriptors; `generate`, `image`
+ * `init`, `check`, `list` and `image` work on the descriptors; `generate`
  * and `diff` are declared and come with the roadmap's next steps.
  */
 export function createProgram(
@@ -137,9 +198,25 @@ export function createProgram(
 
   program
     .command('image')
-    .description("Write each service's Dockerfile from the template")
+    .description(
+      "Write each service's Dockerfile from the template (every one when none is named)",
+    )
     .argument('[services...]')
-    .action(notImplemented('image'));
+    .action(async (services: string[]) => {
+      const workspace = await readWorkspace(cwd);
+      const selected = select(workspace, await described(workspace), services);
+      for (const { pkg, descriptor } of selected) {
+        const file = join(pkg.dir, DOCKERFILE);
+        const path = relative(workspace.root, file);
+        const text = renderDockerfile(descriptor);
+        if ((await readText(file)) === text) {
+          print(`${path} is current`);
+        } else {
+          await writeFile(file, text);
+          print(`Wrote ${path}`);
+        }
+      }
+    });
 
   program
     .command('check')
@@ -151,17 +228,7 @@ export function createProgram(
       const workspace = await readWorkspace(cwd);
       const all = await described(workspace);
       const names = new Set(all.map((entry) => entry.descriptor.service));
-      for (const service of services) {
-        findPackage(workspace, service);
-        if (!all.some((entry) => entry.pkg.name === service)) {
-          throw new FaberError(
-            `${service} has no ${DESCRIPTOR_FILE} (faber init ${service})`,
-          );
-        }
-      }
-      const selected = services.length
-        ? all.filter((entry) => services.includes(entry.pkg.name))
-        : all;
+      const selected = select(workspace, all, services);
       let failed = 0;
       for (const { pkg, descriptor } of selected) {
         const environment = await readEnvironment(pkg.name, pkg.dir);
@@ -170,6 +237,9 @@ export function createProgram(
           descriptor,
           environment,
           names,
+        );
+        result.errors.push(
+          ...(await checkImage(pkg.name, pkg.dir, descriptor)),
         );
         print(`${result.errors.length ? '✗' : '✓'} ${result.service}`);
         for (const error of result.errors) print(`    error: ${error}`);
