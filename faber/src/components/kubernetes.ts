@@ -55,12 +55,16 @@ const databaseSecret = (database: string) => `${database}-db`;
  * A service on Kubernetes: a Deployment, Service, HorizontalPodAutoscaler,
  * PodDisruptionBudget and NetworkPolicy; a Job for migrations; a
  * CloudNativePG `Database` (its role is the platform's); a RabbitMQ `User`
- * and `Permission` (the topology operator); an `ExternalSecret` from
+ * and `Permission` (the topology operator); a NestJS service's own
+ * `ServiceAccount`, which signs in to OpenBao (Kubernetes auth, its role
+ * named after it) to load its secrets; an app's `ExternalSecret` from
  * OpenBao; an `Ingress` with cert-manager's certificate.
  */
 export class KubernetesServiceTarget implements ServiceTarget {
   private readonly k: KubernetesPlatform;
   private readonly namespace: string;
+  /** Services given their own service account (`openbaoIdentity`). */
+  private readonly accounts = new Set<string>();
 
   constructor(
     private readonly platform: PlatformOutputs,
@@ -154,6 +158,28 @@ export class KubernetesServiceTarget implements ServiceTarget {
       parent: this.parent,
     });
     return name;
+  }
+
+  /**
+   * Its own service account, which OpenBao's Kubernetes auth knows as the
+   * role named after the service (BOOTSTRAP.md, step 4); only its
+   * workload's pods mount its token.
+   */
+  openbaoIdentity(service: string): EnvVar[] {
+    new k8s.core.v1.ServiceAccount(
+      service,
+      {
+        metadata: {
+          name: service,
+          namespace: this.namespace,
+          labels: { [LABEL]: service, ...PART_OF },
+        },
+        automountServiceAccountToken: false,
+      },
+      { parent: this.parent },
+    );
+    this.accounts.add(service);
+    return [{ name: 'OPENBAO_ROLE', value: service }];
   }
 
   serviceUrl(service: string): string {
@@ -260,6 +286,12 @@ export class KubernetesServiceTarget implements ServiceTarget {
             metadata: { labels },
             spec: {
               ...podSecurity(),
+              ...(this.accounts.has(service)
+                ? {
+                    serviceAccountName: service,
+                    automountServiceAccountToken: true,
+                  }
+                : {}),
               containers: [container(spec, 'start')],
               volumes: [{ name: 'tmp', emptyDir: {} }],
             },

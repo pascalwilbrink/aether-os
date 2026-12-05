@@ -7,11 +7,14 @@ import { z } from 'zod';
 import {
   clientSecretPath,
   OPA_CLIENT,
+  pistisClients,
   type PistisClientSpec,
   POLICY_SERVICE,
 } from './components/clients.js';
 import {
+  needsOpenBao,
   openbaoTokenPath,
+  ownSecretPaths,
   PLATFORM_VARIABLES,
   type PlatformVariable,
 } from './components/environment.js';
@@ -267,6 +270,8 @@ function bootstrap(
     target === 'docker'
       ? 'docker exec -it aether-openbao bao'
       : 'kubectl exec -it -n aether openbao-0 -- bao';
+  // Without a terminal, for commands in a pipe.
+  const baoIn = bao.replace(' -it ', ' -i ');
   const paths: [string, string, string][] = [];
   for (const descriptor of [...descriptors].sort((a, b) =>
     a.service.localeCompare(b.service),
@@ -274,14 +279,19 @@ function bootstrap(
     for (const [variable, path] of Object.entries(descriptor.secrets)) {
       paths.push([path, descriptor.service, variable]);
     }
-    if (uses[descriptor.service]?.includes('OPENBAO_TOKEN')) {
-      paths.push([
-        openbaoTokenPath(descriptor.service),
-        descriptor.service,
-        'OPENBAO_TOKEN',
-      ]);
-    }
   }
+  // The NestJS services that sign in to OpenBao, each with its own policy:
+  // what it loads when it starts (Krepis's loadOwnSecrets).
+  const clients = pistisClients(descriptors);
+  const signIn = [...descriptors]
+    .sort((a, b) => a.service.localeCompare(b.service))
+    .filter((d) => needsOpenBao(d, uses[d.service] ?? []))
+    .map((d) => ({
+      service: d.service,
+      paths: Object.values(ownSecretPaths(d, uses[d.service] ?? [], clients)),
+      tenants: (uses[d.service] ?? []).includes('OPENBAO_TOKEN'),
+    }));
+
   if (descriptors.some((d) => d.service === POLICY_SERVICE)) {
     paths.push([
       OPA_CLIENT.secretPath ?? clientSecretPath(OPA_CLIENT.id),
@@ -339,7 +349,7 @@ function bootstrap(
       '   ```bash',
       `   ${bao} auth enable kubernetes`,
       `   ${bao} write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc`,
-      `   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | ${bao} policy write external-secrets -`,
+      `   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | ${baoIn} policy write external-secrets -`,
       `   ${bao} write auth/kubernetes/role/external-secrets bound_service_account_names=external-secrets bound_service_account_namespaces=external-secrets policies=external-secrets ttl=1h`,
       '   ```',
       '',
@@ -349,11 +359,42 @@ function bootstrap(
       "4. **Give the person who deploys a token** that reads the platform's secrets (Pulumi reads them with it, from `BAO_TOKEN`, and keeps them encrypted in its state):",
       '',
       '   ```bash',
-      `   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | ${bao} policy write deployer -`,
+      `   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | ${baoIn} policy write deployer -`,
       `   ${bao} token create -policy=deployer -period=24h`,
       '   ```',
       '',
     );
+  }
+  if (signIn.length) {
+    const policy = ({ service, paths: own }: (typeof signIn)[number]) =>
+      `   printf '${[...new Set(own)]
+        .sort()
+        .map((path) => `path "secret/data/${path}" { capabilities = ["read"] }`)
+        .join('\\n')}' | ${baoIn} policy write ${service} -`;
+    lines.push(
+      target === 'kubernetes'
+        ? "   Then **a policy and a Kubernetes role for each service that loads secrets** (Proposal): the role is named after the service and bound to its own service account, which the service signs in with when it starts (`OPENBAO_ROLE`, Krepis's `loadOwnSecrets`), and its policy reads only its own paths. `aether` is the default namespace (`aether:namespace`):"
+        : "   Then **a policy and a token for each service that loads secrets** (Proposal): its policy reads only its own paths, and its token (periodic: the service renews it) goes into OpenBao at `platform/services/<service>/openbao-token`, the one value Pulumi gives the service (`OPENBAO_TOKEN`); it loads the rest itself when it starts (Krepis's `loadOwnSecrets`):",
+      '',
+      '   ```bash',
+      ...signIn.flatMap((entry) => [
+        ...(entry.paths.length ? [policy(entry)] : []),
+        target === 'kubernetes'
+          ? `   ${bao} write auth/kubernetes/role/${entry.service} bound_service_account_names=${entry.service} bound_service_account_namespaces=aether policies=${entry.service} ttl=1h`
+          : `   ${baoIn} token create -policy=${entry.service} -period=768h -field=token | ${baoIn} kv put secret/${openbaoTokenPath(entry.service)} value=-`,
+      ]),
+      '   ```',
+      '',
+    );
+    const tenants = signIn.filter((entry) => entry.tenants);
+    if (tenants.length) {
+      lines.push(
+        tenants.length === 1
+          ? `   ${tenants[0].service} also reads and writes tenants' secrets (Krepis's \`SecretStore\`, with the same token): add those paths to its policy, as its \`CLAUDE.md\` names them (open question 1).`
+          : `   ${tenants.map((entry) => entry.service).join(', ')} also read and write tenants' secrets (Krepis's \`SecretStore\`, with the same token): add those paths to their policies, as their \`CLAUDE.md\` files name them (open question 1).`,
+        '',
+      );
+    }
   }
   lines.push(
     '5. **Load the secrets** the descriptors name, each under `value`:',
@@ -370,8 +411,6 @@ function bootstrap(
     ),
     '',
     '   Pistis reads every Pistis client’s secret too (`platform/pistis-clients/…`, in `PISTIS_CLIENTS`): make each at least 16 characters that are safe inside a JSON string, such as `openssl rand -hex 32`.',
-    '',
-    '   A service that reads `OPENBAO_TOKEN` gets a token for its own policy, made with `bao token create -policy=<service> -period=768h` (open question 1 in `faber/CLAUDE.md`).',
     '',
     `6. **Tell the platform**, and deploy it again${starts.length ? `: that also starts ${starts.join(' and ')}` : ''}${target === 'docker' ? ' (with `BAO_TOKEN` set to the token of step 4)' : ''}:`,
     '',

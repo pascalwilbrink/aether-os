@@ -138,6 +138,8 @@ describe('a service on Kubernetes', () => {
         template: {
           spec: {
             securityContext: Record<string, unknown>;
+            serviceAccountName?: string;
+            automountServiceAccountToken?: boolean;
             containers: {
               env: { name: string; value?: string; valueFrom?: unknown }[];
               securityContext: Record<string, unknown>;
@@ -158,17 +160,47 @@ describe('a service on Kubernetes', () => {
     const env = Object.fromEntries(container.env.map((e) => [e.name, e]));
     expect(env.PISTIS_ISSUER.value).toBe('https://auth.example.org/oidc');
     expect(env.PISTIS_URL.value).toBe('http://pistis.aether.svc.cluster.local');
-    // Secrets only by reference: no value in the Deployment.
-    expect(env.PISTIS_CLIENT_SECRET.value).toBeUndefined();
-    expect(env.PISTIS_CLIENT_SECRET.valueFrom).toBeDefined();
+    // Its secrets as paths, loaded when it starts with its own identity.
+    expect(env.PISTIS_CLIENT_SECRET).toBeUndefined();
+    expect(env.OPENBAO_SECRETS.value).toBe(
+      'PISTIS_CLIENT_SECRET=platform/pistis-clients/polis',
+    );
+    expect(env.OPENBAO_ADDR.value).toBe(
+      'http://openbao.aether.svc.cluster.local:8200',
+    );
+    expect(env.OPENBAO_ROLE.value).toBe('polis');
+    expect(env.OPENBAO_TOKEN).toBeUndefined();
+    expect(pod.serviceAccountName).toBe('polis');
+    expect(pod.automountServiceAccountToken).toBe(true);
     expect(JSON.stringify(container.env)).not.toContain('generated-');
+    expect(made.some((m) => m.type.includes('ExternalSecret'))).toBe(false);
 
-    const external = find(
-      'kubernetes:external-secrets.io/v1beta1:ExternalSecret',
-    ).inputs as { spec: { data: { remoteRef: { key: string } }[] } };
-    expect(external.spec.data.map((d) => d.remoteRef.key)).toEqual([
-      'platform/pistis-clients/polis',
-    ]);
+    // The migrations need no OpenBao: no service account token there.
+    const job = find('kubernetes:batch/v1:Job').inputs as {
+      spec: {
+        template: {
+          spec: {
+            serviceAccountName?: string;
+            automountServiceAccountToken?: boolean;
+          };
+        };
+      };
+    };
+    expect(job.spec.template.spec.serviceAccountName).toBeUndefined();
+    expect(job.spec.template.spec.automountServiceAccountToken).toBe(false);
+  });
+
+  it('refuses to deploy a service with secrets before OpenBao is bootstrapped', () => {
+    expect(
+      () =>
+        new AetherService('polis-early', {
+          descriptor: POLIS,
+          uses: ['PISTIS_ISSUER'],
+          platform: { ...KUBERNETES, openbaoBootstrapped: false },
+          image: IMAGE,
+          ports: { pistis: 3003 },
+        }),
+    ).toThrow(NotDeployableError);
   });
 
   it('refuses a variable the platform has no answer for yet', async () => {
@@ -194,7 +226,21 @@ describe('a service on Docker', () => {
     await settle();
     expect(kinds()).toMatchSnapshot();
     expect(service.url).toBe('https://api.example.org/polis');
-    expect(read).toHaveBeenCalledWith('platform/pistis-clients/polis');
+    // Pulumi reads only its token; it loads its secrets itself.
+    expect(read.mock.calls).toEqual([
+      ['platform/services/polis/openbao-token'],
+    ]);
+    const input = find('docker:index/container:Container', 'polis-1').inputs
+      .envs as string[] | { value: string[] };
+    const envs = Array.isArray(input) ? input : input.value;
+    expect(envs).toEqual(
+      expect.arrayContaining([
+        'OPENBAO_ADDR=http://openbao:8200',
+        'OPENBAO_SECRETS=PISTIS_CLIENT_SECRET=platform/pistis-clients/polis',
+        'OPENBAO_TOKEN=value of platform/services/polis/openbao-token',
+      ]),
+    );
+    expect(envs.some((e) => e.startsWith('PISTIS_CLIENT_SECRET='))).toBe(false);
 
     const containers = made.filter(
       (m) => m.type === 'docker:index/container:Container',
@@ -316,7 +362,7 @@ describe("Pistis's clients", () => {
     ]);
   });
 
-  it('reach Pistis on Kubernetes from its secret, expanded by Kubernetes', async () => {
+  it('reach Pistis as placeholders it fills from OpenBao when it starts', async () => {
     new AetherService('pistis', {
       descriptor: PISTIS,
       uses: ['PISTIS_CLIENTS'],
@@ -326,17 +372,6 @@ describe("Pistis's clients", () => {
       pistisClients: CLIENTS,
     });
     await settle();
-    const external = find(
-      'kubernetes:external-secrets.io/v1beta1:ExternalSecret',
-    ).inputs as {
-      spec: { data: { secretKey: string; remoteRef: { key: string } }[] };
-    };
-    expect(external.spec.data).toEqual([
-      {
-        secretKey: 'CLIENT_SECRET_POLIS',
-        remoteRef: { key: 'platform/pistis-clients/polis', property: 'value' },
-      },
-    ]);
     const deployment = find('kubernetes:apps/v1:Deployment').inputs as {
       spec: {
         template: {
@@ -344,18 +379,24 @@ describe("Pistis's clients", () => {
         };
       };
     };
-    const env = deployment.spec.template.spec.containers[0].env;
-    const names = env.map((e) => e.name);
-    // Defined before the variable that refers to it.
-    expect(names.indexOf('FABER_PISTIS_CLIENTS_CLIENT_SECRET_POLIS')).toBe(
-      names.indexOf('PISTIS_CLIENTS') - 1,
+    const env = Object.fromEntries(
+      deployment.spec.template.spec.containers[0].env.map((e) => [
+        e.name,
+        e.value,
+      ]),
     );
-    expect(env.find((e) => e.name === 'PISTIS_CLIENTS')?.value).toContain(
-      '"client_secret":"$(FABER_PISTIS_CLIENTS_CLIENT_SECRET_POLIS)"',
+    expect(env.PISTIS_CLIENTS).toContain(
+      '"client_secret":"{CLIENT_SECRET_POLIS}"',
     );
+    expect(env.OPENBAO_SECRETS).toBe(
+      'CLIENT_SECRET_POLIS=platform/pistis-clients/polis',
+    );
+    expect(env.OPENBAO_TEMPLATES).toBe('PISTIS_CLIENTS');
+    expect(env.OPENBAO_ROLE).toBe('pistis');
   });
 
-  it('reach Pistis on Docker with the values read, taken literally', async () => {
+  it('reach Pistis on Docker without Pulumi reading their secrets', async () => {
+    const read = vi.fn(() => Promise.resolve('pistis-token'));
     new AetherService('pistis', {
       descriptor: PISTIS,
       uses: ['PISTIS_CLIENTS'],
@@ -363,9 +404,12 @@ describe("Pistis's clients", () => {
       image: IMAGE,
       ports: {},
       pistisClients: CLIENTS,
-      readSecret: () => Promise.resolve('with-$&-in-it-0123456789'),
+      readSecret: read,
     });
     await settle();
+    expect(read.mock.calls).toEqual([
+      ['platform/services/pistis/openbao-token'],
+    ]);
     // A secret input reaches the mocks wrapped, its value inside.
     const input = find('docker:index/container:Container', 'pistis-1').inputs
       .envs as string[] | { value: string[] };
@@ -377,7 +421,8 @@ describe("Pistis's clients", () => {
           client_secret?: string;
         }[]
       )[1].client_secret,
-    ).toBe('with-$&-in-it-0123456789');
+    ).toBe('{CLIENT_SECRET_POLIS}');
+    expect(envs).toContain('OPENBAO_TEMPLATES=PISTIS_CLIENTS');
   });
 });
 

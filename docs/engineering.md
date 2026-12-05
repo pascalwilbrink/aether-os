@@ -199,7 +199,7 @@ Rules:
 
 - **Environment variables**, read in one place per service and **validated at startup** with a Zod schema through `@nestjs/config`. A missing or invalid value stops the service with a clear message instead of failing on first use.
 - Each service has a committed `.env.example` with every variable and safe local defaults; `.env` itself is gitignored (it already is).
-- **No secrets in environment variables in production.** Each service authenticates to OpenBao (Kubernetes auth in production; a token for local development) and reads its own secrets at startup, renewing them while it runs. Database credentials: later, OpenBao's database secrets engine, so they're short-lived too.
+- **No secrets in environment variables in production.** Each service authenticates to OpenBao (Kubernetes auth in production; a token for local development) and reads its own secrets at startup, renewing them while it runs. Built for the NestJS services: Krepis's `loadOwnSecrets` (`@aether-os/krepis/startup`), awaited in each `main.ts` before the configuration is validated, fills the variables `OPENBAO_SECRETS` lists (`NAME=path,…`) from OpenBao, signing in with `OPENBAO_ROLE` (Kubernetes auth, the token renewed while the service runs) or `OPENBAO_TOKEN`; Faber's targets set only paths (`../faber/CLAUDE.md`). Locally nothing is listed and `.env` holds the values. Not yet: Iris and Atlas (an app's secrets are still given by the target), and the database and RabbitMQ passwords (in `DATABASE_URL` and `RABBITMQ_URL`, made by the deployment; later OpenBao's database secrets engine, so they're short-lived too).
 - No feature flags in environment variables; settings that change behaviour per organization or project live in the owning service's data.
 
 ## Logging

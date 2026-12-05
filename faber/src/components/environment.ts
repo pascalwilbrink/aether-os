@@ -32,8 +32,13 @@ export interface ServiceParts {
   databaseSecret?: string;
   /** The secret holding the bus account's `username` and `password`. */
   busSecret?: string;
-  /** The secret holding each `secrets` variable, under its own name. */
+  /** An app's: the secret holding each `secrets` variable, under its own name. */
   secretsSecret?: string;
+  /**
+   * A NestJS service's: how it signs in to OpenBao to load its own secrets
+   * (`OPENBAO_ROLE` on Kubernetes, `OPENBAO_TOKEN` on Docker).
+   */
+  openbaoIdentity?: EnvVar[];
   /** A called service's URL: inside the deployment, or an app's public one. */
   serviceUrl: (service: string) => string;
   /** Its own public address (an app's `<APP>_URL`). */
@@ -81,17 +86,13 @@ export function serviceEnvironment(
         env.push({ name: variable, value: platform.pistisIssuer });
         break;
       case 'OPENBAO_ADDR':
-        env.push({ name: variable, value: platform.openbaoAddr });
+        // With its own secrets below, when it signs in.
+        if (!needsOpenBao(descriptor, uses)) {
+          env.push({ name: variable, value: platform.openbaoAddr });
+        }
         break;
       case 'OPENBAO_TOKEN':
-        // Open question 1: a token for the service's own policy, read like
-        // its other secrets until it logs in with Kubernetes auth.
-        if (!parts.secretsSecret) {
-          throw new NotDeployableError(
-            `${service} reads OPENBAO_TOKEN, which comes from OpenBao (platform/services/${service}/openbao-token): bootstrap OpenBao first (deploy/platform/BOOTSTRAP.md)`,
-          );
-        }
-        env.push(secret(variable));
+        // Its identity gives the token, below.
         break;
       case 'OPA_URL':
         if (!platform.opaUrl) {
@@ -122,14 +123,15 @@ export function serviceEnvironment(
             `${service} reads PISTIS_CLIENTS, but its program lists no clients (faber generate ${service})`,
           );
         }
+        // Its placeholders are filled when Pistis starts, from the client
+        // secrets it loads (OPENBAO_TEMPLATES).
         env.push({
           name: variable,
-          template: pistisClientsTemplate(
+          value: pistisClientsTemplate(
             parts.pistisClients,
             platform.scheme,
             platform.domain,
           ),
-          secret: required(parts.secretsSecret, 'secrets'),
         });
         break;
     }
@@ -165,34 +167,81 @@ export function serviceEnvironment(
   for (const [name, value] of sortedEntries(descriptor.config)) {
     env.push({ name, value });
   }
-  for (const [name] of sortedEntries(descriptor.secrets)) {
-    env.push(secret(name));
+  if (app) {
+    for (const [name] of sortedEntries(descriptor.secrets)) {
+      env.push(secret(name));
+    }
+    return env;
+  }
+
+  // A NestJS service loads its own secrets from OpenBao when it starts
+  // (Krepis's loadOwnSecrets): paths here, never values.
+  if (needsOpenBao(descriptor, uses)) {
+    if (!platform.openbaoBootstrapped) {
+      throw new NotDeployableError(
+        `${service} loads secrets from OpenBao: bootstrap OpenBao first (deploy/platform/BOOTSTRAP.md)`,
+      );
+    }
+    env.push({ name: 'OPENBAO_ADDR', value: platform.openbaoAddr });
+    const paths = ownSecretPaths(descriptor, uses, parts.pistisClients);
+    if (Object.keys(paths).length) {
+      env.push({
+        name: 'OPENBAO_SECRETS',
+        value: Object.entries(paths)
+          .map(([name, path]) => `${name}=${path}`)
+          .join(','),
+      });
+    }
+    if (uses.includes('PISTIS_CLIENTS')) {
+      env.push({ name: 'OPENBAO_TEMPLATES', value: 'PISTIS_CLIENTS' });
+    }
+    env.push(...required(parts.openbaoIdentity, 'OpenBao identity'));
   }
   return env;
 }
 
-/** The OpenBao paths a service's secret object is filled from. */
-export function secretPaths(
+/**
+ * Whether a NestJS service signs in to OpenBao: it has secrets, or reads
+ * OpenBao itself (`OPENBAO_TOKEN`, tenants' secrets through Krepis's
+ * `SecretStore`).
+ */
+export function needsOpenBao(
+  descriptor: Descriptor,
+  uses: readonly PlatformVariable[],
+): boolean {
+  return (
+    descriptor.kind === 'nest-service' &&
+    (Object.keys(descriptor.secrets).length > 0 ||
+      uses.includes('OPENBAO_TOKEN') ||
+      uses.includes('PISTIS_CLIENTS'))
+  );
+}
+
+/**
+ * The secrets a NestJS service loads from OpenBao when it starts, by
+ * variable: its `secrets`, and Pistis's every client's (the placeholders
+ * in PISTIS_CLIENTS). Sorted.
+ */
+export function ownSecretPaths(
   descriptor: Descriptor,
   uses: readonly PlatformVariable[],
   pistisClients: readonly PistisClientSpec[] = [],
 ): Record<string, string> {
   const paths: Record<string, string> = { ...descriptor.secrets };
-  if (uses.includes('OPENBAO_TOKEN')) {
-    paths.OPENBAO_TOKEN = openbaoTokenPath(descriptor.service);
-  }
-  // Pistis: every service client's secret, a placeholder in PISTIS_CLIENTS.
   if (uses.includes('PISTIS_CLIENTS')) {
     Object.assign(paths, clientSecretPaths(pistisClients));
   }
   return Object.fromEntries(sortedEntries(paths));
 }
 
-/** Where a service's own OpenBao token is kept (open question 1). */
+/**
+ * Where a NestJS service's own OpenBao token is kept on the Docker target
+ * (no pod identity there): Pulumi reads it and gives it to the service.
+ */
 export const openbaoTokenPath = (service: string): string =>
   `platform/services/${service}/openbao-token`;
 
-function required(value: string | undefined, part: string): string {
+function required<T>(value: T | undefined, part: string): T {
   if (!value) {
     throw new Error(`The target made no ${part} for it`);
   }

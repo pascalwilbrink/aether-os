@@ -7,9 +7,10 @@ import {
   type SecretReader,
 } from './docker.js';
 import {
+  needsOpenBao,
+  NotDeployableError,
   type PlatformVariable,
   type ServiceParts,
-  secretPaths,
   serviceEnvironment,
 } from './environment.js';
 import { appUrl, type PistisClientSpec } from './clients.js';
@@ -71,6 +72,12 @@ export class AetherService extends pulumi.ComponentResource {
     super('aether-os:faber:AetherService', name, {}, opts);
     const { descriptor, platform } = args;
     const { service } = descriptor;
+    // Before making anything: it can't start without its secrets.
+    if (needsOpenBao(descriptor, args.uses) && !platform.openbaoBootstrapped) {
+      throw new NotDeployableError(
+        `${service} loads secrets from OpenBao: bootstrap OpenBao first (deploy/platform/BOOTSTRAP.md)`,
+      );
+    }
     const target = serviceTarget(platform, this, args.ports, args.readSecret);
 
     const apps = args.apps ?? {};
@@ -96,9 +103,12 @@ export class AetherService extends pulumi.ComponentResource {
     if (descriptor.bus) {
       parts.busSecret = target.busAccount(service);
     }
-    const paths = secretPaths(descriptor, args.uses, args.pistisClients);
-    if (Object.keys(paths).length) {
-      parts.secretsSecret = target.secrets(service, paths);
+    if (descriptor.kind === 'next-app') {
+      if (Object.keys(descriptor.secrets).length) {
+        parts.secretsSecret = target.secrets(service, descriptor.secrets);
+      }
+    } else if (needsOpenBao(descriptor, args.uses)) {
+      parts.openbaoIdentity = target.openbaoIdentity(service);
     }
 
     const spec: WorkloadSpec = {

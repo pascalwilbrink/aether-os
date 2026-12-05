@@ -17,6 +17,10 @@
     "./otel": {
       "types": "./dist/otel/index.d.ts",
       "import": "./dist/otel/index.js"
+    },
+    "./startup": {
+      "types": "./dist/startup/index.d.ts",
+      "import": "./dist/startup/index.js"
     }
   },
   "files": [
