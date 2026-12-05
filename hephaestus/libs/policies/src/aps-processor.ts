@@ -1,57 +1,152 @@
-import type {
-  ApsEngine,
-  InputContext,
-  Message,
-  Metadata,
-  ToolCallContext,
+import { isDeepStrictEqual } from 'node:util';
+
+import {
+  PolicyDenialError,
+  type ApsEngine,
+  type InputContext,
+  type Metadata,
+  type ToolCallContext,
 } from './aps/index.js';
 import type {
+  ProcessInputStepArgs,
   ProcessLLMRequestArgs,
+  ProcessLLMRequestResult,
+  ProcessOutputResultArgs,
   ProcessOutputStepArgs,
   Processor,
 } from '@mastra/core/processors';
 
 import type { PolicyRun } from './policy-checks.js';
+import {
+  apsPrompt,
+  argumentsOf,
+  changedPrompt,
+  UnsupportedChangeError,
+} from './prompt-messages.js';
+
+/** Denied tool calls a run may have before the next one ends it. */
+export const DEFAULT_MAX_DENIED_TOOL_CALLS = 5;
+
+/** Marks a tool this processor wrapped, so a step's tools aren't wrapped twice. */
+const WRAPPED = Symbol('aps-policy-wrapped');
+
+interface RunnableTool {
+  execute?: (input: unknown, context: unknown) => unknown;
+  /** Mastra's converted tools: its own check of the arguments. */
+  validateInput?: (value: unknown) => { error?: unknown } | undefined;
+  /** An AI SDK tool's schema. */
+  parameters?: {
+    validate?: (
+      value: unknown,
+    ) => { success: boolean } | Promise<{ success: boolean }>;
+  };
+  [WRAPPED]?: true;
+}
+
+export interface ApsPolicyProcessorOptions {
+  /**
+   * Tool calls denied without `halt` go back to the agent as the tool's
+   * error; past this many in a run, the next denial ends it (an agent
+   * probing the policies). Default 5.
+   */
+  maxDeniedToolCalls?: number;
+}
 
 /**
  * Enforces APS for one agent run (a task's execution or a session's turn),
  * as a Mastra processor, at the three interception points:
  *
  * - **input**, before every model call (`processLLMRequest`): the prompt as
- *   it goes to the model (instructions, the conversation, tool results);
+ *   it goes to the model (instructions, the conversation, tool results).
+ *   `redact` and `transform` change the prompt the model gets (the messages'
+ *   text and earlier tool calls' arguments; `changedPrompt`);
  * - **output**, after every model call (`processOutputStep`), before any of
- *   its tool calls run: the text the model wrote, when it wrote any;
- * - **tool_call**, each tool call of that model call, before it runs.
+ *   its tool calls run: the text the model wrote, when it wrote any. It
+ *   can't be changed (a session has streamed it already): `redact` and
+ *   `transform` deny;
+ * - **tool_call**, each tool call, as it runs: every tool of the step
+ *   (Mastra's workspace and skill tools too) is wrapped in `processInputStep`
+ *   so the check runs first, with the arguments `redact` and `transform`
+ *   leave. A denial goes back to the agent as the tool's error, which it can
+ *   work around ("not this"), unless the policy says `halt` ("never") or the
+ *   run had `maxDeniedToolCalls` already: then the run ends. A tool without
+ *   `execute` (a session's frontend tools) is checked in `processOutputStep`,
+ *   and a denial ends the run.
  *
- * A denial throws the engine's `PolicyDenialError`, a failed evaluation its
- * `PolicyEvaluationError` (on_error: deny), and the run ends with it: nothing
- * the model asked for runs and nothing it wrote is kept. Use the same
- * instance in `inputProcessors` and `outputProcessors`, for one run only.
- *
- * Unlike `@agentpolicyspecification/mastra`'s `withAps` (the first input and
- * the final text) and `withApsTools` (tools passed in, which leaves out
- * Mastra's own workspace and skill tools), this sees every step and every
- * tool.
+ * Ending the run: input and output throw the engine's `PolicyDenialError`
+ * (or its `PolicyEvaluationError`, on_error: deny). A tool call can't throw
+ * past Mastra (a tool's error is the model's to read), so it keeps the error
+ * and throws it at the next hook: before the next model call, or when the
+ * run would finish (`processOutputResult`). Use the same instance in
+ * `inputProcessors` and `outputProcessors`, for one run only.
  */
 export class ApsPolicyProcessor implements Processor<'aps-policy'> {
   readonly id = 'aps-policy' as const;
   readonly name = 'Agent Policy Specification';
 
+  private readonly maxDeniedToolCalls: number;
+  /** Why the run ends: thrown at the next hook. */
+  private stopped: Error | null = null;
+  private deniedToolCalls = 0;
+  /** The model call whose tool calls run now. */
+  private step = 0;
+  /** The step's tools whose calls the wrappers check. */
+  private readonly runnable = new Set<string>();
+  /** What the model wrote with each tool call (APS's `calling_message`). */
+  private readonly callingText = new Map<string, string>();
+
   constructor(
     private readonly engine: ApsEngine,
     private readonly run: PolicyRun,
-  ) {}
+    options: ApsPolicyProcessorOptions = {},
+  ) {
+    this.maxDeniedToolCalls =
+      options.maxDeniedToolCalls ?? DEFAULT_MAX_DENIED_TOOL_CALLS;
+  }
+
+  /** Why policy ended the run, if it did; null otherwise. */
+  get failure(): Error | null {
+    return this.stopped;
+  }
+
+  processInputStep({ tools }: ProcessInputStepArgs): {
+    tools?: Record<string, unknown>;
+  } {
+    this.throwIfStopped();
+    if (!tools) return {};
+    this.runnable.clear();
+    return {
+      tools: Object.fromEntries(
+        Object.entries(tools).map(([name, tool]) => [
+          name,
+          this.wrap(name, tool as RunnableTool),
+        ]),
+      ),
+    };
+  }
 
   async processLLMRequest({
     prompt,
     stepNumber,
-  }: ProcessLLMRequestArgs): Promise<undefined> {
-    const context: InputContext = {
-      messages: apsMessages(prompt),
-      metadata: this.metadata(stepNumber),
-    };
-    await this.engine.evaluateInput(context);
-    return undefined;
+  }: ProcessLLMRequestArgs): Promise<ProcessLLMRequestResult> {
+    this.throwIfStopped();
+    const aps = apsPrompt(prompt);
+    const metadata = this.metadata(stepNumber);
+    const context: InputContext = { messages: aps.messages, metadata };
+    const checked = await this.engine.evaluateInput(context);
+    if (checked === context) return undefined;
+    try {
+      return {
+        prompt: changedPrompt(prompt, aps, checked, { metadata }),
+      };
+    } catch (error) {
+      if (!(error instanceof UnsupportedChangeError)) throw error;
+      throw new PolicyDenialError({
+        interception_point: 'input',
+        reason: `The policies changed the input in a way Hephaestus can't apply: ${error.message}.`,
+        halt: true,
+      });
+    }
   }
 
   async processOutputStep({
@@ -60,24 +155,174 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
     stepNumber,
     messageList,
   }: ProcessOutputStepArgs): Promise<ProcessOutputStepArgs['messageList']> {
+    this.throwIfStopped();
+    this.step = stepNumber;
     const metadata = this.metadata(stepNumber);
     const content = text ?? '';
     if (content) {
-      await this.engine.evaluateOutput({
-        response: { role: 'assistant', content },
+      const context = {
+        response: { role: 'assistant' as const, content },
         metadata,
-      });
+      };
+      const checked = await this.engine.evaluateOutput(context);
+      if (checked !== context && !isDeepStrictEqual(checked, context)) {
+        throw new PolicyDenialError({
+          interception_point: 'output',
+          reason:
+            "The policies would change the model's output, which Hephaestus can't do (it may have been streamed already).",
+          halt: true,
+        });
+      }
     }
     for (const call of toolCalls ?? []) {
-      const context: ToolCallContext = {
-        tool_name: call.toolName,
-        arguments: argumentsOf(call.args),
-        calling_message: { role: 'assistant', content },
-        metadata: { ...metadata, tool_call_id: call.toolCallId },
-      };
-      await this.engine.evaluateToolCall(context);
+      this.callingText.set(call.toolCallId, content);
+      // A tool without `execute` (a session's frontend tools) or one the
+      // step doesn't have: no wrapper sees the call, so it's checked here,
+      // and a denial ends the run.
+      if (!this.runnable.has(call.toolName)) {
+        await this.engine.evaluateToolCall(
+          this.toolCallContext({
+            toolName: call.toolName,
+            toolCallId: call.toolCallId,
+            args: call.args,
+          }),
+        );
+      }
     }
     return messageList;
+  }
+
+  /** Ends the run here if a tool call stopped it in the last step. */
+  processOutputResult({
+    messages,
+  }: ProcessOutputResultArgs): ProcessOutputResultArgs['messages'] {
+    this.throwIfStopped();
+    return messages;
+  }
+
+  private wrap(name: string, tool: RunnableTool): unknown {
+    if (!tool || typeof tool !== 'object') return tool;
+    if (tool[WRAPPED]) {
+      this.runnable.add(name);
+      return tool;
+    }
+    const execute = tool.execute;
+    if (typeof execute !== 'function') return tool;
+    this.runnable.add(name);
+    const wrapped = Object.create(
+      Object.getPrototypeOf(tool) as object,
+    ) as RunnableTool;
+    Object.assign(wrapped, tool, {
+      [WRAPPED]: true,
+      execute: async (input: unknown, options: unknown) => {
+        const toolCallId = (options as { toolCallId?: unknown } | undefined)
+          ?.toolCallId;
+        const args = await this.checkToolCall({
+          toolName: name,
+          toolCallId: typeof toolCallId === 'string' ? toolCallId : '',
+          args: input,
+          tool,
+        });
+        return execute.call(tool, args, options);
+      },
+    });
+    return wrapped;
+  }
+
+  /**
+   * The arguments a tool call runs with, after the policies; a denial
+   * thrown as the tool's error (the agent reads it), or kept to end the run.
+   */
+  private async checkToolCall(call: {
+    toolName: string;
+    toolCallId: string;
+    args: unknown;
+    tool: RunnableTool;
+  }): Promise<unknown> {
+    if (this.stopped) {
+      throw new Error('Not run: a policy ended the run.');
+    }
+    const context = this.toolCallContext(call);
+    let checked: ToolCallContext;
+    try {
+      checked = await this.engine.evaluateToolCall(context);
+    } catch (error) {
+      throw this.refused(error);
+    }
+    if (checked === context) return call.args;
+
+    const { arguments: changed, ...rest } = checked;
+    const { arguments: _original, ...originalRest } = context;
+    if (!isDeepStrictEqual(rest, originalRest)) {
+      throw this.refused(
+        new PolicyDenialError({
+          interception_point: 'tool_call',
+          reason:
+            "The policies changed more of a tool call than its arguments, which Hephaestus can't apply.",
+          halt: true,
+        }),
+      );
+    }
+    const isObject =
+      call.args !== null &&
+      typeof call.args === 'object' &&
+      !Array.isArray(call.args);
+    const args = isObject ? changed : (changed as { value?: unknown }).value;
+    if (!(await accepts(call.tool, args))) {
+      throw this.refused(
+        new PolicyDenialError({
+          interception_point: 'tool_call',
+          reason: `The policies changed the arguments of ${call.toolName} into ones it doesn't accept.`,
+          halt: true,
+        }),
+      );
+    }
+    return args;
+  }
+
+  /**
+   * The tool's error for a refused call. A denial without `halt`, within the
+   * run's allowance, only refuses this call; anything else (`halt`, past the
+   * allowance, an evaluation that failed) also ends the run.
+   */
+  private refused(error: unknown): Error {
+    if (error instanceof PolicyDenialError && !error.halt) {
+      this.deniedToolCalls += 1;
+      if (this.deniedToolCalls <= this.maxDeniedToolCalls) {
+        return new Error(
+          `Denied by policy: ${error.message} The call wasn't run; don't repeat it. Do the work another way, or say why it can't be done.`,
+        );
+      }
+      this.stopped = new PolicyDenialError({
+        policy_id: error.policy_id,
+        interception_point: 'tool_call',
+        reason: `${error.message} (more than ${this.maxDeniedToolCalls} tool calls denied in this run)`,
+        halt: true,
+      });
+    } else {
+      this.stopped = error instanceof Error ? error : new Error(String(error));
+    }
+    return new Error('Not run: a policy ended the run.');
+  }
+
+  private toolCallContext(call: {
+    toolName: string;
+    toolCallId: string;
+    args: unknown;
+  }): ToolCallContext {
+    return {
+      tool_name: call.toolName,
+      arguments: argumentsOf(call.args),
+      calling_message: {
+        role: 'assistant',
+        content: this.callingText.get(call.toolCallId) ?? '',
+      },
+      metadata: { ...this.metadata(this.step), tool_call_id: call.toolCallId },
+    };
+  }
+
+  private throwIfStopped(): void {
+    if (this.stopped) throw this.stopped;
   }
 
   /** APS's metadata, plus the run's IDs (docs/policies.md, Metadata). */
@@ -101,115 +346,18 @@ export class ApsPolicyProcessor implements Processor<'aps-policy'> {
   }
 }
 
-type PromptMessage = ProcessLLMRequestArgs['prompt'][number];
-
 /**
- * The prompt as APS messages. APS knows `system`, `user` and `assistant`
- * with text content; besides those (docs/policies.md, Input):
- *
- * - a tool's result is a `user` message (it's input the model reads, from
- *   outside) with `source: "tool"`, `tool_name` and the result as content;
- * - an assistant message's tool calls are in `tool_calls` (name, arguments).
- *
- * Files and images are named, never inlined.
+ * Whether the tool takes these arguments (after a policy changed them), by
+ * its own check: Mastra's `validateInput`, or an AI SDK schema's `validate`.
+ * A tool without either takes anything.
  */
-export function apsMessages(prompt: readonly PromptMessage[]): Message[] {
-  return prompt.flatMap((message): Message[] => {
-    switch (message.role) {
-      case 'system':
-        return [{ role: 'system', content: message.content }];
-      case 'user':
-        return [{ role: 'user', content: textOf(message.content) }];
-      case 'assistant': {
-        const calls = message.content.flatMap((part) =>
-          part.type === 'tool-call'
-            ? [{ tool_name: part.toolName, arguments: argumentsOf(part.input) }]
-            : [],
-        );
-        const results = message.content.flatMap((part) =>
-          part.type === 'tool-result' ? [toolResult(part)] : [],
-        );
-        return [
-          {
-            role: 'assistant',
-            content: textOf(message.content),
-            ...(calls.length > 0 ? { tool_calls: calls } : {}),
-          } as Message,
-          ...results,
-        ];
-      }
-      case 'tool':
-        return message.content.map((part) => toolResult(part));
-      default:
-        return [];
-    }
-  });
-}
-
-function toolResult(part: {
-  toolName: string;
-  toolCallId: string;
-  output: unknown;
-}): Message {
-  return {
-    role: 'user',
-    content: outputText(part.output),
-    source: 'tool',
-    tool_name: part.toolName,
-    tool_call_id: part.toolCallId,
-  } as Message;
-}
-
-/** The text parts, files named. */
-function textOf(content: readonly { type: string }[]): string {
-  return content
-    .flatMap((part) => {
-      const { type, text, filename, mediaType } = part as {
-        type: string;
-        text?: unknown;
-        filename?: unknown;
-        mediaType?: unknown;
-      };
-      if (type === 'text' && typeof text === 'string') return [text];
-      if (type === 'file') {
-        return [
-          `[file ${typeof filename === 'string' ? filename : ''} ${typeof mediaType === 'string' ? mediaType : ''}]`.replace(
-            /\s+\]/,
-            ']',
-          ),
-        ];
-      }
-      return [];
-    })
-    .join('\n');
-}
-
-/** A tool result's output (`{ type, value }` in AI SDK v5) as text. */
-function outputText(output: unknown): string {
-  const { type, value } = (output ?? {}) as { type?: unknown; value?: unknown };
-  if (type === 'text' || type === 'error-text') {
-    return typeof value === 'string' ? value : JSON.stringify(value);
+async function accepts(tool: RunnableTool, args: unknown): Promise<boolean> {
+  if (typeof tool.validateInput === 'function') {
+    return !tool.validateInput(args)?.error;
   }
-  if (type === 'content' && Array.isArray(value)) {
-    return textOf(value as { type: string }[]);
+  const validate = tool.parameters?.validate;
+  if (typeof validate === 'function') {
+    return (await validate.call(tool.parameters, args)).success;
   }
-  if (type !== undefined && value !== undefined) {
-    return JSON.stringify(value);
-  }
-  return typeof output === 'string' ? output : JSON.stringify(output ?? null);
-}
-
-/** Tool arguments are an object in APS; anything else is wrapped. */
-function argumentsOf(args: unknown): Record<string, unknown> {
-  if (typeof args === 'string') {
-    try {
-      return argumentsOf(JSON.parse(args) as unknown);
-    } catch {
-      return { value: args };
-    }
-  }
-  if (args && typeof args === 'object' && !Array.isArray(args)) {
-    return args as Record<string, unknown>;
-  }
-  return args === undefined ? {} : { value: args };
+  return true;
 }

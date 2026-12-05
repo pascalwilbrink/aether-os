@@ -89,17 +89,60 @@ describe('OpaDecisions', () => {
     });
   });
 
-  it('denies what it does not apply yet: redact and transform', async () => {
-    answer({ decision: 'redact', redactions: [] });
-    await expect(decisions.decide('output', CONTEXT)).resolves.toMatchObject({
+  it('passes redact, transform and halting denials on', async () => {
+    const redact = {
+      decision: 'redact',
+      redactions: [{ field: 'messages.*.content', strategy: 'mask' }],
+    };
+    answer(redact);
+    await expect(decisions.decide('input', CONTEXT)).resolves.toEqual(redact);
+    const transform = {
+      decision: 'transform',
+      transformation: {
+        operations: [{ op: 'set', field: 'arguments.limit', value: 10 }],
+      },
+      redactions: [
+        {
+          field: 'arguments',
+          strategy: 'replace',
+          pattern: 'x',
+          replacement: 'y',
+        },
+      ],
+    };
+    answer(transform);
+    await expect(decisions.decide('tool_call', CONTEXT)).resolves.toEqual(
+      transform,
+    );
+    answer({ decision: 'deny', reason: 'Never.', halt: true });
+    await expect(decisions.decide('tool_call', CONTEXT)).resolves.toEqual({
       decision: 'deny',
-      policy_id: 'opa:aether.aps.output',
-      reason: expect.stringContaining('redact'),
+      reason: 'Never.',
+      halt: true,
     });
-    answer({ decision: 'transform', transformation: { operations: [] } });
-    await expect(decisions.decide('output', CONTEXT)).resolves.toMatchObject({
-      decision: 'deny',
-    });
+  });
+
+  it.each([
+    ['a redact without redactions', { decision: 'redact', redactions: [] }],
+    [
+      'a replace without a pattern',
+      {
+        decision: 'redact',
+        redactions: [{ field: 'messages', strategy: 'replace' }],
+      },
+    ],
+    [
+      'an unknown operation',
+      {
+        decision: 'transform',
+        transformation: { operations: [{ op: 'drop', field: 'x' }] },
+      },
+    ],
+  ])('fails the evaluation on %s', async (_, result) => {
+    answer(result);
+    await expect(decisions.decide('input', CONTEXT)).rejects.toBeInstanceOf(
+      PolicyEvaluationError,
+    );
   });
 
   it.each([

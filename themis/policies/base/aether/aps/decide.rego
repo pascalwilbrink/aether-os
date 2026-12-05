@@ -14,6 +14,12 @@
 # entry at data.aether.index[<key>]. deny > redact, transform > audit >
 # allow; a version answering anything but an APS decision denies. A point a
 # version doesn't define has no say.
+#
+# Among denials, one with `halt` (Aether's extension, docs/policies.md: at
+# tool_call, end the run rather than return the denial to the agent) wins.
+# Redactions and transformations are merged into one decision: every
+# version's operations, then every version's redactions (`redactions` on a
+# `transform` is Aether's extension), named by every version that asked.
 package aether.aps.decide
 
 ranks := {"allow": 0, "audit": 1, "redact": 2, "transform": 2, "deny": 3}
@@ -57,6 +63,7 @@ pinned_problems contains {
 	"decision": "deny",
 	"reason": "The agent version's policy set version isn't known.",
 	"policy_id": "aether:pin",
+	"halt": true,
 } if {
 	pinned_key
 	not index[pinned_key]
@@ -66,6 +73,7 @@ pinned_problems contains {
 	"decision": "deny",
 	"reason": "The agent version's policy set version belongs to another organization.",
 	"policy_id": "aether:pin",
+	"halt": true,
 } if {
 	entry := index[pinned_key]
 	entry.organization_id != object.get(metadata, "organization_id", null)
@@ -73,23 +81,68 @@ pinned_problems contains {
 
 policy_id(key) := sprintf("themis:%s/v%d", [index[key].policy_set_id, index[key].version])
 
-# Whether a value is an APS decision Hephaestus accepts.
+# Whether a value is an APS decision Hephaestus accepts (its OpaDecisions).
 valid(d) if {
 	is_object(d)
-	d.decision in {"allow", "audit", "deny"}
+	d.decision in {"allow", "audit"}
 	is_string(object.get(d, "reason", ""))
+}
+
+valid(d) if {
+	is_object(d)
+	d.decision == "deny"
+	is_string(object.get(d, "reason", ""))
+	is_boolean(object.get(d, "halt", false))
 }
 
 valid(d) if {
 	is_object(d)
 	d.decision == "redact"
 	is_array(d.redactions)
+	count(d.redactions) > 0
+	every r in d.redactions {
+		valid_redaction(r)
+	}
 }
 
 valid(d) if {
 	is_object(d)
 	d.decision == "transform"
-	"transformation" in object.keys(d)
+	is_array(d.transformation.operations)
+	every o in d.transformation.operations {
+		valid_operation(o)
+	}
+	redactions := object.get(d, "redactions", [])
+	is_array(redactions)
+	every r in redactions {
+		valid_redaction(r)
+	}
+}
+
+valid_redaction(r) if {
+	is_object(r)
+	is_string(r.field)
+	r.field != ""
+	r.strategy in {"mask", "remove"}
+	is_string(object.get(r, "replacement", ""))
+	is_string(object.get(r, "pattern", ""))
+}
+
+valid_redaction(r) if {
+	is_object(r)
+	is_string(r.field)
+	r.field != ""
+	r.strategy == "replace"
+	is_string(r.pattern)
+	is_string(object.get(r, "replacement", ""))
+}
+
+valid_operation(o) if {
+	is_object(o)
+	o.op in {"set", "prepend", "append"}
+	is_string(o.field)
+	o.field != ""
+	"value" in object.keys(o)
 }
 
 named(d, key) := object.union(d, {"policy_id": policy_id(key)}) if {
@@ -100,6 +153,7 @@ named(d, key) := {
 	"decision": "deny",
 	"reason": "The policy set answered something that isn't an APS decision.",
 	"policy_id": policy_id(key),
+	"halt": true,
 } if {
 	not valid(d)
 }
@@ -119,6 +173,43 @@ combine(point, base) := {"decision": "allow"} if {
 strictest(point, base) := winner if {
 	all := (set_decisions(point) | pinned_problems) | {base}
 	top := max({ranks[d.decision] | some d in all})
-	winners := sort([d | some d in all; ranks[d.decision] == top])
-	winner := winners[0]
+	winner := pick(top, [d | some d in all; ranks[d.decision] == top])
 }
+
+# Among denials, a halting one; redactions and transformations merged; else
+# the first (sorted, so the same every time).
+pick(rank, ds) := halting[0] if {
+	rank == 3
+	halting := sort([d | some d in ds; object.get(d, "halt", false) == true])
+	count(halting) > 0
+} else := merged(ds) if {
+	rank == 2
+} else := sort(ds)[0]
+
+merged(ds) := result if {
+	ordered := sort(ds)
+	operations := [o |
+		some d in ordered
+		d.decision == "transform"
+		some o in d.transformation.operations
+	]
+	redactions := [r |
+		some d in ordered
+		some r in object.get(d, "redactions", [])
+	]
+	ids := sort({d.policy_id | some d in ds; is_string(object.get(d, "policy_id", null))})
+	result := object.union(changes(operations, redactions), named_by(ids))
+}
+
+changes(operations, redactions) := {"decision": "redact", "redactions": redactions} if {
+	count(operations) == 0
+	count(redactions) > 0
+} else := {
+	"decision": "transform",
+	"transformation": {"operations": operations},
+	"redactions": redactions,
+}
+
+named_by(ids) := {"policy_id": concat(", ", ids)} if {
+	count(ids) > 0
+} else := {}

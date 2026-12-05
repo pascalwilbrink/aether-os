@@ -32,6 +32,9 @@ import {
         return new OpaPolicyChecks({
           url,
           timeoutMs: config.get('OPA_TIMEOUT_MS', { infer: true }),
+          maxDeniedToolCalls: config.get('POLICY_MAX_DENIED_TOOL_CALLS', {
+            infer: true,
+          }),
         });
       },
     },

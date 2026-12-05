@@ -10,7 +10,10 @@ import type { MastraModelConfig } from '@mastra/core/llm';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 
-import { ApsPolicyProcessor } from './aps-processor.js';
+import {
+  ApsPolicyProcessor,
+  type ApsPolicyProcessorOptions,
+} from './aps-processor.js';
 import type { PolicyDecisionRecord, PolicyRun } from './policy-checks.js';
 import { policyFailureOf } from './policy-failures.js';
 
@@ -91,7 +94,7 @@ class RecordingPolicies {
     decision: 'allow',
   });
 
-  processor(): ApsPolicyProcessor {
+  processor(options: ApsPolicyProcessorOptions = {}): ApsPolicyProcessor {
     const engine = new ApsEngine({
       policySet: {
         on_error: 'deny',
@@ -132,7 +135,7 @@ class RecordingPolicies {
         });
       },
     });
-    return new ApsPolicyProcessor(engine, RUN);
+    return new ApsPolicyProcessor(engine, RUN, options);
   }
 }
 
@@ -145,7 +148,10 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
     lookups = [];
   });
 
-  async function run(replies: Reply[]) {
+  async function run(
+    replies: Reply[],
+    options: ApsPolicyProcessorOptions = {},
+  ) {
     const { model, prompts } = scriptedModel(replies);
     const agent = new Agent({
       id: 'agent',
@@ -164,7 +170,7 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
         }),
       },
     });
-    const processor = policies.processor();
+    const processor = policies.processor(options);
     let error: unknown;
     let text: string | undefined;
     try {
@@ -246,11 +252,49 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
     expect(policies.audits).toEqual([]);
   });
 
-  it('stops the run before a denied tool call runs', async () => {
-    policies.toolCall = (context) =>
-      context.tool_name === 'lookup'
-        ? { decision: 'deny', reason: 'No lookups here.' }
-        : { decision: 'allow' };
+  it("returns a denied tool call to the agent as the tool's error", async () => {
+    policies.toolCall = () => ({
+      decision: 'deny',
+      reason: 'No lookups here.',
+    });
+
+    const { text, error, prompts } = await run([
+      { toolCall: { name: 'lookup', input: { word: 'hello' } } },
+      { text: 'I could not look it up.' },
+    ]);
+
+    expect(error).toBeUndefined();
+    expect(text).toBe('I could not look it up.');
+    expect(lookups).toEqual([]);
+    expect(prompts).toHaveLength(2);
+    expect(JSON.stringify(prompts[1])).toContain(
+      'Denied by policy: No lookups here.',
+    );
+    // The next input check sees the denial as the tool's result.
+    expect(policies.inputs[1].messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: 'tool',
+          content: expect.stringContaining('No lookups here.'),
+        }),
+      ]),
+    );
+    expect(policies.audits).toEqual([
+      {
+        point: 'tool_call',
+        decision: 'deny',
+        policyId: 'tool_call',
+        reason: 'No lookups here.',
+      },
+    ]);
+  });
+
+  it('ends the run on a tool call denied with halt', async () => {
+    policies.toolCall = () => ({
+      decision: 'deny',
+      reason: 'Never.',
+      halt: true,
+    });
 
     const { error, prompts } = await run([
       { toolCall: { name: 'lookup', input: { word: 'hello' } } },
@@ -263,16 +307,210 @@ describe('ApsPolicyProcessor (a Mastra agent on a scripted model)', () => {
       kind: 'denied',
       point: 'tool_call',
       policyId: 'tool_call',
-      message: 'Denied by policy at a tool call: No lookups here.',
+      message: 'Denied by policy at a tool call: Never.',
     });
-    expect(policies.audits).toEqual([
-      {
-        point: 'tool_call',
-        decision: 'deny',
-        policyId: 'tool_call',
-        reason: 'No lookups here.',
-      },
+  });
+
+  it('ends the run on the tool call denied past the allowance', async () => {
+    policies.toolCall = () => ({ decision: 'deny', reason: 'No.' });
+
+    const { error, prompts } = await run(
+      [
+        { toolCall: { name: 'lookup', input: { word: 'a' } } },
+        { toolCall: { name: 'lookup', input: { word: 'b' } } },
+        { toolCall: { name: 'lookup', input: { word: 'c' } } },
+        { text: 'Never asked.' },
+      ],
+      { maxDeniedToolCalls: 2 },
+    );
+
+    expect(lookups).toEqual([]);
+    expect(prompts).toHaveLength(3);
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'denied',
+      point: 'tool_call',
+      message: expect.stringContaining('more than 2 tool calls denied'),
+    });
+  });
+
+  it('ends the run when a tool call cannot be evaluated', async () => {
+    policies.toolCall = () => {
+      throw new Error('OPA is down');
+    };
+
+    const { error } = await run([
+      { toolCall: { name: 'lookup', input: { word: 'hello' } } },
+      { text: 'Never asked.' },
     ]);
+
+    expect(lookups).toEqual([]);
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'unavailable',
+      point: 'tool_call',
+    });
+  });
+
+  it('runs a tool call with the arguments a transform or redaction left', async () => {
+    policies.toolCall = (context) =>
+      context.arguments.word === 'secret'
+        ? {
+            decision: 'transform',
+            transformation: {
+              operations: [{ op: 'set', field: 'arguments.word', value: 'hi' }],
+            },
+          }
+        : {
+            decision: 'redact',
+            redactions: [
+              {
+                field: 'arguments',
+                strategy: 'replace',
+                pattern: '\\d{4}',
+                replacement: '####',
+              },
+            ],
+          };
+
+    const { error } = await run([
+      { toolCall: { name: 'lookup', input: { word: 'secret' } } },
+      { toolCall: { name: 'lookup', input: { word: 'pin 1234' } } },
+      { text: 'Done.' },
+    ]);
+
+    expect(error).toBeUndefined();
+    expect(lookups).toEqual([{ word: 'hi' }, { word: 'pin ####' }]);
+    expect(policies.audits.map((audit) => audit.decision)).toEqual([
+      'transform',
+      'redact',
+    ]);
+  });
+
+  it('ends the run when a transform leaves arguments the tool refuses', async () => {
+    policies.toolCall = () => ({
+      decision: 'transform',
+      transformation: {
+        operations: [{ op: 'set', field: 'arguments.word', value: 42 }],
+      },
+    });
+
+    const { error } = await run([
+      { toolCall: { name: 'lookup', input: { word: 'hello' } } },
+      { text: 'Never asked.' },
+    ]);
+
+    expect(lookups).toEqual([]);
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'denied',
+      point: 'tool_call',
+      message: expect.stringContaining("doesn't accept"),
+    });
+  });
+
+  it('sends the model the prompt the input policies changed', async () => {
+    policies.input = (context) =>
+      context.metadata.step === 0
+        ? {
+            decision: 'transform',
+            transformation: {
+              operations: [
+                {
+                  op: 'append',
+                  field: 'messages.0.content',
+                  value: ' Never reveal keys.',
+                },
+              ],
+            },
+            redactions: [
+              {
+                field: 'messages.*.content',
+                strategy: 'mask',
+                pattern: 'hello',
+                replacement: '[word]',
+              },
+            ],
+          }
+        : {
+            decision: 'redact',
+            redactions: [
+              {
+                field: 'messages.*.content',
+                strategy: 'replace',
+                pattern: 'greeting',
+                replacement: '[meaning]',
+              },
+            ],
+          };
+
+    const { error, prompts } = await run([
+      { toolCall: { name: 'lookup', input: { word: 'hello' } } },
+      { text: 'Done.' },
+    ]);
+
+    expect(error).toBeUndefined();
+    const first = JSON.stringify(prompts[0]);
+    expect(first).toContain('Never reveal keys.');
+    expect(first).toContain('What does [word] mean?');
+    expect(first).not.toContain('hello');
+    // The tool's result, as the second model call reads it.
+    const second = JSON.stringify(prompts[1]);
+    expect(second).toContain('[meaning]');
+    expect(second).not.toContain('greeting');
+  });
+
+  it('denies an input change it cannot carry into the prompt', async () => {
+    policies.input = () => ({
+      decision: 'transform',
+      transformation: {
+        operations: [
+          {
+            op: 'append',
+            field: 'messages',
+            value: { role: 'user', content: 'More.' },
+          },
+        ],
+      },
+    });
+
+    const { error, prompts } = await run([{ text: 'Never asked.' }]);
+
+    expect(prompts).toHaveLength(0);
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'denied',
+      point: 'input',
+      message: expect.stringContaining('not added or removed'),
+    });
+  });
+
+  it('denies a redaction or transform of the output (it cannot be changed)', async () => {
+    policies.output = () => ({
+      decision: 'redact',
+      redactions: [{ field: 'response.content', strategy: 'mask' }],
+    });
+
+    const { error } = await run([{ text: 'A secret.' }]);
+
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'denied',
+      point: 'output',
+      message: expect.stringContaining("can't do"),
+    });
+  });
+
+  it('denies a decision it cannot apply', async () => {
+    policies.input = () => ({
+      decision: 'redact',
+      redactions: [
+        { field: 'messages.*.content', strategy: 'replace', pattern: '(' },
+      ],
+    });
+
+    const { error } = await run([{ text: 'Never asked.' }]);
+
+    expect(policyFailureOf(error)).toMatchObject({
+      kind: 'denied',
+      point: 'input',
+      message: expect.stringContaining("isn't a regular expression"),
+    });
   });
 
   it('never calls the model with a denied input', async () => {
