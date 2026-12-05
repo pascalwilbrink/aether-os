@@ -1,0 +1,23 @@
+# agora's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init agora`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: agora
+kind: nest-service
+port: 3008
+image: aether-os/agora
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: agora
+bus: true
+pistisClient: agora
+calls:
+  - hephaestus
+  - polis
+  - pylon
+  - themis
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/agora

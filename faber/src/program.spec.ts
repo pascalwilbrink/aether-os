@@ -41,8 +41,10 @@ describe('faber', () => {
   });
 
   it('asks for the service when init is given none', async () => {
-    const text = vi.fn().mockResolvedValue('polis');
-    await expect(parse(['init'], { text })).rejects.toThrow('init polis');
+    const text = vi.fn().mockResolvedValue('no-such-service');
+    await expect(parse(['init'], { text })).rejects.toThrow(
+      'No service no-such-service',
+    );
     expect(text).toHaveBeenCalledWith('Which service?');
   });
 

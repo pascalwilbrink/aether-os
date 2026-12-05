@@ -1,0 +1,30 @@
+# hephaestus's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init hephaestus`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: hephaestus
+kind: nest-service
+port: 3002
+image: aether-os/hephaestus
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 500m
+  memory: 1Gi
+database: hephaestus
+bus: true
+pistisClient: hephaestus
+calls:
+  - loculus
+  - polis
+  - proxenos
+  - pylon
+  - seshat
+route:
+  host: hephaestus
+  path: /
+config:
+  AGENT_RUNTIME: mastra
+  POLICY_DRIVER: opa
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/hephaestus
