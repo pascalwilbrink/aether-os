@@ -24,7 +24,7 @@ exports[`a service on Kubernetes > makes its database, bus account, secrets, rou
   "kubernetes:batch/v1:Job polis-migrate-16f54727",
   "kubernetes:core/v1:Secret polis-bus",
   "kubernetes:core/v1:Service polis",
-  "kubernetes:external-secrets.io/v1beta1:ExternalSecret polis-secrets",
+  "kubernetes:core/v1:ServiceAccount polis",
   "kubernetes:networking.k8s.io/v1:Ingress polis",
   "kubernetes:networking.k8s.io/v1:NetworkPolicy polis",
   "kubernetes:policy/v1:PodDisruptionBudget polis",

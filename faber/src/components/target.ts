@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type * as pulumi from '@pulumi/pulumi';
 
-import type { RouteSpec, WorkloadSpec } from './model.js';
+import type { EnvVar, RouteSpec, WorkloadSpec } from './model.js';
 
 /**
  * What a target makes for one service (CLAUDE.md, Components and targets).
@@ -14,8 +14,15 @@ export interface ServiceTarget {
   database(service: string, database: string): string;
   /** A bus account limited by `busPermissions`; returns the secret with `username` and `password`. */
   busAccount(service: string): string;
-  /** The `secrets` variables from OpenBao paths; returns the secret holding each under its name. */
+  /** An app's `secrets` variables from OpenBao paths; returns the secret holding each under its name. */
   secrets(service: string, paths: Record<string, string>): string;
+  /**
+   * How a NestJS service signs in to OpenBao to load its own secrets when
+   * it starts (Krepis's `loadOwnSecrets`): its variables. Kubernetes: a
+   * service account and `OPENBAO_ROLE` (Kubernetes auth); Docker: its own
+   * token, read by Pulumi (`OPENBAO_TOKEN`).
+   */
+  openbaoIdentity(service: string): EnvVar[];
   /** A called service's URL inside the deployment. */
   serviceUrl(service: string): string;
   /** The public route; returns its URL. Called before `workload`. */

@@ -2,7 +2,7 @@ import * as docker from '@pulumi/docker';
 import * as pulumi from '@pulumi/pulumi';
 import * as random from '@pulumi/random';
 
-import { NotDeployableError } from './environment.js';
+import { NotDeployableError, openbaoTokenPath } from './environment.js';
 import { appUrl, OPA_CLIENT } from './clients.js';
 import type {
   DockerPlatform,
@@ -83,9 +83,10 @@ export function openbaoReader(addr: string): SecretReader {
  * A service on plain Docker (one host, `DOCKER_HOST`): `replicas.min`
  * containers sharing a network alias (no autoscaling), a one-shot container
  * for migrations, its database role and bus user made by one-shot
- * containers against the platform's Postgres and RabbitMQ, secrets read
- * from OpenBao by Pulumi (kept encrypted in its state) and given as
- * environment variables, and its route as Traefik labels.
+ * containers against the platform's Postgres and RabbitMQ, a NestJS
+ * service's OpenBao token (it loads its own secrets when it starts) and an
+ * app's secrets read from OpenBao by Pulumi (kept encrypted in its state)
+ * and given as environment variables, and its route as Traefik labels.
  */
 export class DockerServiceTarget implements ServiceTarget {
   private readonly d: DockerPlatform;
@@ -246,6 +247,17 @@ export class DockerServiceTarget implements ServiceTarget {
       );
     this.values.set(name, pulumi.secret(pulumi.output(read())));
     return name;
+  }
+
+  /**
+   * Its own token (no pod identity on Docker): read by Pulumi from OpenBao
+   * like an app's secrets, the one value it still passes (open question 8).
+   */
+  openbaoIdentity(service: string): EnvVar[] {
+    const secret = this.secrets(service, {
+      OPENBAO_TOKEN: openbaoTokenPath(service),
+    });
+    return [{ name: 'OPENBAO_TOKEN', from: { secret, key: 'OPENBAO_TOKEN' } }];
   }
 
   serviceUrl(service: string): string {

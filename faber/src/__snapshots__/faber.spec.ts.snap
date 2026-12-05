@@ -69,9 +69,19 @@ Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aet
    \`\`\`bash
    kubectl exec -it -n aether openbao-0 -- bao auth enable kubernetes
    kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc
-   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | kubectl exec -it -n aether openbao-0 -- bao policy write external-secrets -
+   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | kubectl exec -i -n aether openbao-0 -- bao policy write external-secrets -
    kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/role/external-secrets bound_service_account_names=external-secrets bound_service_account_namespaces=external-secrets policies=external-secrets ttl=1h
    \`\`\`
+
+   Then **a policy and a Kubernetes role for each service that loads secrets** (Proposal): the role is named after the service and bound to its own service account, which the service signs in with when it starts (\`OPENBAO_ROLE\`, Krepis's \`loadOwnSecrets\`), and its policy reads only its own paths. \`aether\` is the default namespace (\`aether:namespace\`):
+
+   \`\`\`bash
+   printf 'path "secret/data/platform/services/gamma/api-secret" { capabilities = ["read"] }' | kubectl exec -i -n aether openbao-0 -- bao policy write gamma -
+   kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/role/gamma bound_service_account_names=gamma bound_service_account_namespaces=aether policies=gamma ttl=1h
+   kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/role/pistis bound_service_account_names=pistis bound_service_account_namespaces=aether policies=pistis ttl=1h
+   \`\`\`
+
+   pistis also reads and writes tenants' secrets (Krepis's \`SecretStore\`, with the same token): add those paths to its policy, as its \`CLAUDE.md\` names them (open question 1).
 
 5. **Load the secrets** the descriptors name, each under \`value\`:
 
@@ -82,11 +92,8 @@ Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aet
    | Path | Service | Variable |
    |---|---|---|
    | \`platform/services/gamma/api-secret\` | gamma | \`API_SECRET\` |
-   | \`platform/services/pistis/openbao-token\` | pistis | \`OPENBAO_TOKEN\` |
 
    Pistis reads every Pistis client’s secret too (\`platform/pistis-clients/…\`, in \`PISTIS_CLIENTS\`): make each at least 16 characters that are safe inside a JSON string, such as \`openssl rand -hex 32\`.
-
-   A service that reads \`OPENBAO_TOKEN\` gets a token for its own policy, made with \`bao token create -policy=<service> -period=768h\` (open question 1 in \`faber/CLAUDE.md\`).
 
 6. **Tell the platform**, and deploy it again:
 
