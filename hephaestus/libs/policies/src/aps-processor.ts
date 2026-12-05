@@ -4,7 +4,7 @@ import type {
   Message,
   Metadata,
   ToolCallContext,
-} from '@agentpolicyspecification/core';
+} from './aps/index.js';
 import type {
   ProcessLLMRequestArgs,
   ProcessOutputStepArgs,

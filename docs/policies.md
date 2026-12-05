@@ -8,10 +8,10 @@ Status: **step 1 built** (Hephaestus enforces APS on every task execution and se
 
 | Question | Decision |
 |---|---|
-| Specification | **APS**, with its TypeScript SDK, `@agentpolicyspecification/core` (`ApsEngine`), kept behind `libs/policies` in Hephaestus, since both are pre-release. |
-| Where decisions come from | **OPA** (`POLICY_DRIVER=opa`, `OPA_URL`): one decision per interception point, `data.aether.aps.<point>.decision`. The SDK has no OPA backend (its `@agentpolicyspecification/http` posts to an APS server's `/aps/evaluate`), so Hephaestus calls OPA's data API itself (`OpaDecisions`). |
+| Specification | **APS** 0.1, our own draft. Its core (contexts, decisions, `ApsEngine`) lives in Hephaestus (`libs/policies/src/aps`), brought in from the reference SDK (`@agentpolicyspecification/core` 0.1.0) so it can change with Aether-os; nothing depends on the SDK. |
+| Where decisions come from | **OPA** (`POLICY_DRIVER=opa`, `OPA_URL`): one decision per interception point, `data.aether.aps.<point>.decision`. Hephaestus calls OPA's data API itself (`OpaDecisions`). |
 | What is checked | Every model call's **input** (the whole prompt), every **tool call** (before it runs) and every **output** (the text of every model call), in tasks and in sessions (agents, facilitators and members). |
-| How | A Mastra processor (`ApsPolicyProcessor`): `processLLMRequest` (input, the prompt as it goes to the model) and `processOutputStep` (output and tool calls, before the tools run). Not the SDK's Mastra integration: its `withAps` checks only the first input and the final text, and `withApsTools` only the tools passed in, missing Mastra's own workspace (shell) and skill tools. |
+| How | A Mastra processor (`ApsPolicyProcessor`): `processLLMRequest` (input, the prompt as it goes to the model) and `processOutputStep` (output and tool calls, before the tools run). Not the reference SDK's Mastra integration: its `withAps` checks only the first input and the final text, and `withApsTools` only the tools passed in, missing Mastra's own workspace (shell) and skill tools. |
 | Failing | **Closed.** `on_error: deny`: OPA unreachable, slower than `OPA_TIMEOUT_MS`, without the policy, or answering anything but an APS decision denies. |
 | A denial | Ends the run: nothing the model asked for runs and nothing it wrote is kept. A task's execution fails `policy_denied` (not retried; the error says where and why); a session's run ends with `RUN_ERROR` `POLICY_DENIED`. |
 | An evaluation that failed | Denied too, but an infrastructure failure: a task's execution is retried like any other (`docs/tasks.md`, Retries), a session's run ends with `POLICY_UNAVAILABLE`. |
@@ -61,5 +61,5 @@ The lists are in `policy/data.json`, empty.
 2. **`redact` and `transform`:** applied by the processor (to the prompt in `processLLMRequest`, to the output in `processOutputStep`) instead of denying.
 3. **A denied tool call back to the agent** (as a tool error it can work around) instead of ending the run, once policies distinguish "never" from "not this".
 4. **Policy beyond runs:** the models an organization or project may use, in Pylon (`docs/models.md`), and approvals that policy requires (`docs/tasks.md`, What needs approval).
-5. **Langfuse:** decisions on the execution's trace (the SDK's audit handlers).
+5. **Langfuse:** decisions on the execution's trace (from the engine's `onAudit`).
 6. **Large prompts:** every model call sends the whole prompt to OPA; if that's slow, send only what changed since the last call.

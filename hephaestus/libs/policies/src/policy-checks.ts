@@ -1,4 +1,4 @@
-import { ApsEngine, type AuditRecord } from '@agentpolicyspecification/core';
+import { ApsEngine, type AuditRecord } from './aps/index.js';
 
 import { ApsPolicyProcessor } from './aps-processor.js';
 import { OpaDecisions, type OpaOptions } from './opa-policies.js';

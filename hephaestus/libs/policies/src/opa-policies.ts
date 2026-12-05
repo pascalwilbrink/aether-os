@@ -4,7 +4,7 @@ import {
   type OutputPolicy,
   type PolicyDecision,
   type ToolCallPolicy,
-} from '@agentpolicyspecification/core';
+} from './aps/index.js';
 import { z } from 'zod';
 
 import type { InterceptionPoint } from './policy-checks.js';

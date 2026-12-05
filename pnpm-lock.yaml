@@ -12,7 +12,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -156,7 +156,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -292,7 +292,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -453,10 +453,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
-      '@agentpolicyspecification/core':
-        specifier: 0.1.0
-        version: 0.1.0
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@ai-sdk/anthropic':
         specifier: 4.0.94
         version: 4.0.94(zod@4.6.7)
@@ -628,7 +625,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -761,7 +758,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -894,7 +891,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1184,7 +1181,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@aws-sdk/client-s3':
         specifier: ^3.1173.0
         version: 3.1173.0
@@ -1323,7 +1320,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1459,7 +1456,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1589,7 +1586,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1722,7 +1719,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1855,7 +1852,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1994,7 +1991,7 @@ importers:
     dependencies:
       '@aether-os/krepis':
         specifier: workspace:*
-        version: file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)
+        version: file:krepis(cdd193b6954fd7d180e380dccf182bd7)
       '@golevelup/nestjs-rabbitmq':
         specifier: ^9.1.2
         version: 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -2349,6 +2346,7 @@ packages:
       '@testcontainers/postgresql': ^12.2.0
       '@testcontainers/rabbitmq': ^12.2.0
       nestjs-zod: ^5.6.0
+      rxjs: ^7.8.0
       typeorm: ^1.1.0
       typeorm-transactional: ^0.5.0
       zod: ^4.6.0
@@ -2401,9 +2399,6 @@ packages:
 
   '@ag-ui/proto@1.0.2':
     resolution: {integrity: sha512-uIp6TkQdos03Bkjl01Z46cK/D7QAKNO26RYIIX1WfxNy4penVatU0b/TFTjVrOtwSnp5mtl8Rpzkiiu9cZHwlg==}
-
-  '@agentpolicyspecification/core@0.1.0':
-    resolution: {integrity: sha512-ue2Ccfa24UIyubCwTEf/L+NGSzNiU3dMb2s5xi5EBXDrMs0vJdkpE5Y2LVD5on4Q+XDF8nfjnsRI4tapBF8x/Q==}
 
   '@ai-sdk/anthropic@2.0.115':
     resolution: {integrity: sha512-wc1rU69QIqHksPKeWmcQiwdg1fYJXVFGa5wVlEvIqxqtFWeXe3arISBpX28A+IvS7MvbF7xL/fykr1mpbs/M1A==}
@@ -10994,7 +10989,7 @@ snapshots:
       zod: 3.25.76
       zod-to-json-schema: 3.25.2(zod@3.25.76)
 
-  '@aether-os/krepis@file:krepis(ea9e3b2e4c9ca4971679d24f8d5bdab0)':
+  '@aether-os/krepis@file:krepis(cdd193b6954fd7d180e380dccf182bd7)':
     dependencies:
       '@golevelup/nestjs-rabbitmq': 9.1.2(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.5.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/common': 12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -11019,6 +11014,7 @@ snapshots:
       jose: 6.2.17
       nest-winston: 2.0.0(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(winston@3.19.0)
       nestjs-zod: 5.6.0(@nestjs/common@12.5.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)(zod@4.6.7)
+      rxjs: 7.8.2
       typeorm: 1.1.3(pg@8.23.1)
       typeorm-transactional: 0.5.0(reflect-metadata@0.2.2)(typeorm@1.1.3(pg@8.23.1))
       undici: 7.30.2
@@ -11114,8 +11110,6 @@ snapshots:
       '@bufbuild/protobuf': 2.17.0
       '@protobuf-ts/protoc': 2.11.1
       zod: 3.25.76
-
-  '@agentpolicyspecification/core@0.1.0': {}
 
   '@ai-sdk/anthropic@2.0.115(zod@3.25.76)':
     dependencies:
