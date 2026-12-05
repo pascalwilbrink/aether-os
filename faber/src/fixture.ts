@@ -13,8 +13,8 @@ export interface FixturePackage {
   env?: string;
   /** Its `faber.yaml`, if any. */
   descriptor?: string;
-  /** Other files in it, by path (a `Dockerfile`, `policies/base/x.rego`). */
-  files?: Record<string, string>;
+  /** Other files in it, by path (a `Dockerfile`, `policies/base/x.rego`); undefined: none. */
+  files?: Record<string, string | undefined>;
 }
 
 /**
@@ -59,6 +59,7 @@ export async function createFixture(
       await writeFile(join(dir, 'faber.yaml'), pkg.descriptor);
     }
     for (const [path, text] of Object.entries(pkg.files ?? {})) {
+      if (text === undefined) continue;
       await mkdir(dirname(join(dir, path)), { recursive: true });
       await writeFile(join(dir, path), text);
     }

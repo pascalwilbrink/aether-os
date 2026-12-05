@@ -1,0 +1,101 @@
+// Written by `faber generate pistis` (faber/CLAUDE.md) from every faber.yaml:
+// don't edit it here. Change the descriptor or Faber's components, then
+// run it again; `faber check` fails while it's out of date.
+import { deployService } from '@aether-os/faber/components';
+
+export const { url } = await deployService({
+  service: 'pistis',
+  uses: ['PISTIS_CLIENTS', 'PISTIS_ISSUER'],
+  // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.
+  pistisClients: [
+    {
+      id: 'agora',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/agora',
+    },
+    {
+      id: 'atlas',
+      kind: 'app',
+      route: {
+        host: 'admin',
+        path: '/',
+      },
+    },
+    {
+      id: 'episteme',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/episteme',
+    },
+    {
+      id: 'ergon',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/ergon',
+    },
+    {
+      id: 'hephaestus',
+      kind: 'service',
+      permissions: ['platform:read'],
+      tokenExchange: ['task-token', 'session-token'],
+      secretPath: 'platform/pistis-clients/hephaestus',
+    },
+    {
+      id: 'iris',
+      kind: 'app',
+      route: {
+        host: 'app',
+        path: '/',
+      },
+    },
+    {
+      id: 'kairos',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/kairos',
+    },
+    {
+      id: 'kerykes',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/kerykes',
+    },
+    {
+      id: 'loculus',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/loculus',
+    },
+    {
+      id: 'opa',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/opa',
+    },
+    {
+      id: 'proxenos',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/proxenos',
+    },
+    {
+      id: 'pylon',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/pylon',
+    },
+    {
+      id: 'seshat',
+      kind: 'service',
+      permissions: ['platform:read', 'model:invoke'],
+      secretPath: 'platform/pistis-clients/seshat',
+    },
+    {
+      id: 'themis',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/themis',
+    },
+  ],
+});

@@ -13,7 +13,13 @@ resources:
   memory: 1Gi
 database: hephaestus
 bus: true
-pistisClient: hephaestus
+pistisClient:
+  id: hephaestus
+  permissions:
+    - platform:read
+  tokenExchange:
+    - task-token
+    - session-token
 calls:
   - loculus
   - polis

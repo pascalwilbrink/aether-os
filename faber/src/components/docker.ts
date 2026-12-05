@@ -3,19 +3,28 @@ import * as pulumi from '@pulumi/pulumi';
 import * as random from '@pulumi/random';
 
 import { NotDeployableError } from './environment.js';
+import { appUrl, OPA_CLIENT } from './clients.js';
 import type {
   DockerPlatform,
   EnvVar,
   PlatformOutputs,
   RouteSpec,
+  StorageSpec,
   WorkloadSpec,
 } from './model.js';
 import {
   busPermissions,
   cpus,
+  fillTemplate,
   mebibytes,
-  placeholders,
+  OPA_PORT,
+  OPA_SECRET_VARIABLE,
+  opaArgs,
+  opaConfig,
   routeUrl,
+  RUSTFS_ACCESS_VARIABLE,
+  RUSTFS_PORT,
+  RUSTFS_SECRET_VARIABLE,
   type ServiceTarget,
 } from './target.js';
 
@@ -29,6 +38,8 @@ export const DOCKER_IMAGES = {
   openbao: 'openbao/openbao:2.2.0',
   traefik: 'traefik:v3.3',
   curl: 'curlimages/curl:8.13.0',
+  opa: 'openpolicyagent/opa:1.4.2',
+  rustfs: 'rustfs/rustfs:1.0.5',
 };
 
 const LABELS = [{ label: 'aether-os.part-of', value: 'aether-os' }];
@@ -246,31 +257,12 @@ export class DockerServiceTarget implements ServiceTarget {
   }
 
   route(route: RouteSpec): string {
-    const { service } = route;
-    const router = `traefik.http.routers.${service}`;
-    const host = `${route.host}.${this.platform.domain}`;
-    this.labels = [
-      { label: 'traefik.enable', value: 'true' },
-      { label: 'traefik.docker.network', value: this.d.network },
-      {
-        label: `${router}.rule`,
-        value:
-          route.path === '/'
-            ? `Host(\`${host}\`)`
-            : `Host(\`${host}\`) && PathPrefix(\`${route.path}\`)`,
-      },
-      {
-        label: `${router}.entrypoints`,
-        value: this.d.tls ? 'websecure' : 'web',
-      },
-      ...(this.d.tls
-        ? [{ label: `${router}.tls.certresolver`, value: 'le' }]
-        : []),
-      {
-        label: `traefik.http.services.${service}.loadbalancer.server.port`,
-        value: String(route.port),
-      },
-    ];
+    this.labels = traefikLabels(
+      route,
+      this.platform.domain,
+      this.d.network,
+      this.d.tls,
+    );
     return routeUrl(this.platform.scheme, this.platform.domain, route);
   }
 
@@ -286,7 +278,8 @@ export class DockerServiceTarget implements ServiceTarget {
       {
         name,
         image: this.image(spec.image).imageId,
-        command: [command],
+        // An app runs its image's own command.
+        command: spec.kind === 'nest-service' ? [command] : undefined,
         envs: this.env(spec.env),
         networksAdvanced: [
           {
@@ -349,22 +342,54 @@ export class DockerServiceTarget implements ServiceTarget {
             (values) => `${variable.name}=${values[variable.from.key]}`,
           );
         }
-        return lookup(variable.secret).apply((values) => {
-          let value = variable.template;
-          for (const key of placeholders(variable.template)) {
-            value = value.replace(`{${key}}`, values[key]);
-          }
-          return `${variable.name}=${value}`;
-        });
+        return lookup(variable.secret).apply(
+          (values) =>
+            `${variable.name}=${fillTemplate(variable.template, (key) => values[key])}`,
+        );
       }),
     );
   }
+}
+
+/** A route as Traefik labels on the container that serves it. */
+function traefikLabels(
+  route: RouteSpec,
+  domain: string,
+  network: string,
+  tls: boolean,
+): { label: string; value: string }[] {
+  const { service } = route;
+  const router = `traefik.http.routers.${service}`;
+  const host = `${route.host}.${domain}`;
+  return [
+    { label: 'traefik.enable', value: 'true' },
+    { label: 'traefik.docker.network', value: network },
+    {
+      label: `${router}.rule`,
+      value:
+        route.path === '/'
+          ? `Host(\`${host}\`)`
+          : `Host(\`${host}\`) && PathPrefix(\`${route.path}\`)`,
+    },
+    { label: `${router}.entrypoints`, value: tls ? 'websecure' : 'web' },
+    ...(tls ? [{ label: `${router}.tls.certresolver`, value: 'le' }] : []),
+    {
+      label: `traefik.http.services.${service}.loadbalancer.server.port`,
+      value: String(route.port),
+    },
+  ];
 }
 
 export interface DockerPlatformArgs {
   domain: string;
   /** Pistis's public host (its descriptor's route). */
   pistisHost: string;
+  /** Themis's port: with it (and TLS, once OpenBao is bootstrapped), the shared OPA. */
+  themisPort?: number;
+  /** The storage for Loculus (RustFS), once OpenBao is bootstrapped. */
+  storage?: StorageSpec;
+  /** How the platform reads its secrets (default: OpenBao, with BAO_TOKEN). */
+  readSecret?: SecretReader;
   /** Let's Encrypt's account address: with it, Traefik serves HTTPS. */
   tlsEmail?: string;
   otlpEndpoint?: string;
@@ -378,7 +403,9 @@ export interface DockerPlatformArgs {
  * Postgres (with pgvector), RabbitMQ, OpenBao (sealed until bootstrapped,
  * published on the host's loopback for Pulumi only) and Traefik in front
  * (ports 80 and 443, routes from the services' labels, the Docker socket
- * read-only). No Kubernetes, Helm or kind.
+ * read-only). Once OpenBao is bootstrapped, the shared OPA (with TLS: its
+ * token URL must be https) and RustFS for Loculus's files, their secrets
+ * read by Pulumi. No Kubernetes, Helm or kind.
  */
 export class DockerPlatformComponent extends pulumi.ComponentResource {
   readonly outputs: pulumi.Output<PlatformOutputs>;
@@ -531,6 +558,97 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
       parent,
     );
 
+    const pistisIssuer = `${scheme}://${args.pistisHost}.${args.domain}/oidc`;
+    const bootstrapped = args.openbaoBootstrapped ?? false;
+    const openbaoExternalAddr =
+      args.openbaoExternalAddr ?? 'http://127.0.0.1:8200';
+    const readSecret = args.readSecret ?? openbaoReader(openbaoExternalAddr);
+    const secret = (path: string) =>
+      pulumi.secret(pulumi.output(readSecret(path)));
+    const hardened = {
+      capabilities: { drops: ['ALL'] },
+      securityOpts: ['no-new-privileges:true'],
+      restart: 'unless-stopped',
+      labels: LABELS,
+    };
+
+    let opaUrl: string | undefined;
+    if (args.themisPort && bootstrapped && tls) {
+      const config = '/config/opa.json';
+      new docker.Container(
+        'opa',
+        {
+          name: 'aether-opa',
+          image: image('opa'),
+          command: opaArgs(config),
+          // As locally (../../../docker-compose.yml): its bundle volume is root's.
+          user: '0',
+          envs: [
+            pulumi.interpolate`${OPA_SECRET_VARIABLE}=${secret(OPA_CLIENT.secretPath!)}`,
+          ],
+          uploads: [
+            {
+              file: config,
+              content: opaConfig(
+                `http://themis:${args.themisPort}`,
+                pistisIssuer,
+              ),
+            },
+          ],
+          volumes: [
+            {
+              volumeName: volume('aether-opa').name,
+              containerPath: '/var/opa',
+            },
+          ],
+          networksAdvanced: on('opa'),
+          ...hardened,
+        },
+        parent,
+      );
+      opaUrl = `http://opa:${OPA_PORT}`;
+    }
+
+    let storage: PlatformOutputs['storage'];
+    if (args.storage && bootstrapped) {
+      const route = {
+        service: 'rustfs',
+        port: RUSTFS_PORT,
+        host: args.storage.host,
+        path: '/',
+      };
+      new docker.Container(
+        'rustfs',
+        {
+          name: 'aether-rustfs',
+          image: image('rustfs'),
+          entrypoints: ['/usr/bin/rustfs'],
+          command: ['/data'],
+          envs: [
+            `${RUSTFS_ACCESS_VARIABLE}=${args.storage.accessKeyId}`,
+            pulumi.interpolate`${RUSTFS_SECRET_VARIABLE}=${secret(args.storage.secretPath)}`,
+          ],
+          volumes: [
+            {
+              volumeName: volume('aether-rustfs').name,
+              containerPath: '/data',
+            },
+          ],
+          networksAdvanced: on('rustfs'),
+          ...hardened,
+          labels: [
+            ...LABELS,
+            ...traefikLabels(route, args.domain, 'aether', tls),
+          ],
+        },
+        parent,
+      );
+      storage = {
+        endpoint: `http://rustfs:${RUSTFS_PORT}`,
+        publicEndpoint: appUrl(scheme, args.domain, route),
+      };
+    }
+
     this.outputs = pulumi
       .all([network.name, postgresAdmin, rabbitmqAdmin])
       .apply(
@@ -542,18 +660,19 @@ export class DockerPlatformComponent extends pulumi.ComponentResource {
           target: 'docker',
           domain: args.domain,
           scheme,
-          pistisIssuer: `${scheme}://${args.pistisHost}.${args.domain}/oidc`,
+          pistisIssuer,
           otlpEndpoint: args.otlpEndpoint,
+          opaUrl,
+          storage,
           openbaoAddr: 'http://openbao:8200',
-          openbaoBootstrapped: args.openbaoBootstrapped ?? false,
+          openbaoBootstrapped: bootstrapped,
           postgresHost: 'postgres',
           rabbitmqHost: 'rabbitmq',
           docker: {
             network: networkName,
             postgresAdminPassword: postgresPassword,
             rabbitmqAdminPassword: rabbitmqPassword,
-            openbaoExternalAddr:
-              args.openbaoExternalAddr ?? 'http://127.0.0.1:8200',
+            openbaoExternalAddr,
             tls,
           },
         }),

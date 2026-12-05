@@ -1,11 +1,12 @@
 import * as pulumi from '@pulumi/pulumi';
 
 import { readDescriptor } from '../descriptor.js';
+import type { PistisClientSpec } from './clients.js';
 import { findPackage, readWorkspace } from '../workspace.js';
 import { DockerPlatformComponent } from './docker.js';
 import type { PlatformVariable } from './environment.js';
 import { KubernetesPlatformComponent } from './kubernetes.js';
-import type { PlatformOutputs, TargetName } from './model.js';
+import type { PlatformOutputs, StorageSpec, TargetName } from './model.js';
 import { AetherService } from './service.js';
 
 /**
@@ -17,6 +18,8 @@ import { AetherService } from './service.js';
 export async function deployService(options: {
   service: string;
   uses: PlatformVariable[];
+  /** Pistis's: every client it serves (`faber generate` lists them). */
+  pistisClients?: PistisClientSpec[];
 }): Promise<{ url?: string }> {
   const config = new pulumi.Config('aether');
   const workspace = await readWorkspace(process.cwd());
@@ -31,8 +34,14 @@ export async function deployService(options: {
   };
   const descriptor = await descriptorOf(options.service);
   const ports: Record<string, number> = {};
+  const apps: Record<string, { host: string; path: string }> = {};
   for (const called of descriptor.calls) {
-    ports[called] = (await descriptorOf(called)).port;
+    const other = await descriptorOf(called);
+    if (other.kind === 'next-app' && other.route) {
+      apps[called] = other.route;
+    } else {
+      ports[called] = other.port;
+    }
   }
 
   const platformStack = config.require('platformStack');
@@ -53,6 +62,8 @@ export async function deployService(options: {
     platform,
     image: `${config.require('registry')}/${descriptor.image}:${config.require('imageTag')}`,
     ports,
+    apps,
+    pistisClients: options.pistisClients,
   });
   return { url: service.url };
 }
@@ -63,17 +74,24 @@ export async function deployService(options: {
  * optionally `otlpEndpoint`, `openbaoBootstrapped`; Docker: `tlsEmail`,
  * `openbaoExternalAddr`; Kubernetes: `namespace`, `ingressClass`,
  * `tlsIssuer`, `installOperators`, `postgresInstances`, `postgresStorage`,
- * `postgresImage`, `rabbitmqReplicas`, `openbaoStorage`, `versions`.
+ * `postgresImage`, `rabbitmqReplicas`, `openbaoStorage`, `opaReplicas`,
+ * `storageSize`, `versions`.
  */
 export function deployPlatform(options: {
   target: TargetName;
   pistisHost: string;
   databases: string[];
+  /** Themis's port: the platform's OPA pulls its bundle; none: no OPA. */
+  themisPort?: number;
+  /** The storage for Loculus (Proposal: RustFS); none: no storage. */
+  storage?: StorageSpec;
 }): { platform: pulumi.Output<PlatformOutputs> } {
   const config = new pulumi.Config('aether');
   const common = {
     domain: config.require('domain'),
     pistisHost: options.pistisHost,
+    themisPort: options.themisPort,
+    storage: options.storage,
     otlpEndpoint: config.get('otlpEndpoint'),
     openbaoBootstrapped: config.getBoolean('openbaoBootstrapped') ?? false,
   };
@@ -99,6 +117,8 @@ export function deployPlatform(options: {
     },
     rabbitmq: { replicas: config.getNumber('rabbitmqReplicas') },
     openbao: { storage: config.get('openbaoStorage') },
+    opa: { replicas: config.getNumber('opaReplicas') },
+    storageSize: config.get('storageSize'),
     versions: config.getObject('versions'),
   });
   return { platform: pulumi.output(platform.outputs) };

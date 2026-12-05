@@ -46,22 +46,28 @@ Every command runs `bao` inside OpenBao's container: `docker exec -it aether-ope
    | `platform/pistis-clients/kairos` | kairos | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/kerykes` | kerykes | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/loculus` | loculus | `PISTIS_CLIENT_SECRET` |
+   | `platform/pistis-clients/opa` | platform (OPA) | `its Pistis client, `opa`` |
    | `platform/pistis-clients/proxenos` | proxenos | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/pylon` | pylon | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/seshat` | seshat | `PISTIS_CLIENT_SECRET` |
    | `platform/pistis-clients/themis` | themis | `PISTIS_CLIENT_SECRET` |
+   | `platform/services/atlas/atlas-session-secret` | atlas | `ATLAS_SESSION_SECRET` |
    | `platform/services/hephaestus/openbao-token` | hephaestus | `OPENBAO_TOKEN` |
+   | `platform/services/iris/iris-session-secret` | iris | `IRIS_SESSION_SECRET` |
    | `platform/services/kerykes/smtp-url` | kerykes | `SMTP_URL` |
    | `platform/services/loculus/s3-secret-access-key` | loculus | `S3_SECRET_ACCESS_KEY` |
+   | `platform/services/loculus/s3-secret-access-key` | platform (RustFS) | `its secret key` |
    | `platform/services/pistis/pistis-cookie-keys` | pistis | `PISTIS_COOKIE_KEYS` |
    | `platform/services/pistis/pistis-signing-keys` | pistis | `PISTIS_SIGNING_KEYS` |
    | `platform/services/pistis/root-account-password` | pistis | `ROOT_ACCOUNT_PASSWORD` |
    | `platform/services/proxenos/openbao-token` | proxenos | `OPENBAO_TOKEN` |
    | `platform/services/pylon/openbao-token` | pylon | `OPENBAO_TOKEN` |
 
+   Pistis reads every Pistis client’s secret too (`platform/pistis-clients/…`, in `PISTIS_CLIENTS`): make each at least 16 characters that are safe inside a JSON string, such as `openssl rand -hex 32`.
+
    A service that reads `OPENBAO_TOKEN` gets a token for its own policy, made with `bao token create -policy=<service> -period=768h` (open question 1 in `faber/CLAUDE.md`).
 
-6. **Tell the platform**, and deploy it again:
+6. **Tell the platform**, and deploy it again: that also starts RustFS, for Loculus’s files and the shared OPA, with TLS (`aether:tlsEmail`: its token URL must be https) (with `BAO_TOKEN` set to the token of step 4):
 
    ```bash
    pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform

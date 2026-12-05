@@ -5,25 +5,31 @@
 #
 # The arguments are affected-filter.sh's output (none: everything).
 # - Faber or deploy/ selected, a faber.yaml changed, or everything: every
-#   service with a faber.yaml and all of deploy/ (the platform's program
-#   reads every service), building any service that isn't built yet (Faber
-#   reads a service's environment from its build).
+#   service and app with a faber.yaml and all of deploy/ (the platform's and
+#   Pistis's programs read every descriptor), building any service that
+#   isn't built yet (Faber reads a service's environment from its build, an
+#   app's from its .env.example).
 # - Otherwise: the selected services with a faber.yaml and their programs
 #   under deploy/ (the Build step has built them).
 set -euo pipefail
 
 selected="$(pnpm -r "$@" exec sh -c 'basename "$PWD"' 2>/dev/null || true)"
 
+# Services at the root, apps under ui/ (named by their directory, as Faber does).
 described=()
-for file in */faber.yaml; do
-  [[ -e "$file" ]] && described+=("$(dirname "$file")")
+declare -A dirs=()
+for file in */faber.yaml ui/*/faber.yaml; do
+  [[ -e "$file" ]] || continue
+  dir="$(dirname "$file")"
+  described+=("$(basename "$dir")")
+  dirs["$(basename "$dir")"]="$dir"
 done
 
 # A changed descriptor can change the platform's program (its databases,
 # BOOTSTRAP.md's secrets): the base is in the filter, --filter=...[<base>].
 descriptors_changed=false
 base="$(grep -o '\.\.\.\[[^]]*\]' <<<"$*" | head -n1 | sed 's/^\.\.\.\[//; s/\]$//' || true)"
-if [[ -n "$base" ]] && git diff --name-only "$base" HEAD | grep -Eq '^[^/]+/faber\.yaml$'; then
+if [[ -n "$base" ]] && git diff --name-only "$base" HEAD | grep -Eq '^([^/]+|ui/[^/]+)/faber\.yaml$'; then
   descriptors_changed=true
 fi
 
@@ -34,7 +40,10 @@ if [[ $# -eq 0 ]] || $descriptors_changed || grep -Eqx 'faber|deploy' <<<"$selec
   services=("${described[@]}")
   unbuilt=()
   for service in "${services[@]}"; do
-    [[ -e "$service/dist/libs/core/src/config/env.js" ]] || unbuilt+=("--filter=$service...")
+    dir="${dirs[$service]}"
+    # An app's variables are its .env.example: nothing to build.
+    [[ -e "$dir/.env.example" && ! -e "$dir/libs" ]] && continue
+    [[ -e "$dir/dist/libs/core/src/config/env.js" ]] || unbuilt+=("--filter=$service...")
   done
   if [[ ${#unbuilt[@]} -gt 0 ]]; then
     echo "Building the services faber check reads: ${unbuilt[*]}"

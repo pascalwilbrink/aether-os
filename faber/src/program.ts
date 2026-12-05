@@ -11,8 +11,9 @@ import {
   readDescriptor,
   renderDescriptor,
 } from './descriptor.js';
+import { pistisClients } from './components/clients.js';
 import { TARGETS, type TargetName } from './components/model.js';
-import { readEnvironment } from './environment.js';
+import { readEnvironment, readKindEnvironment } from './environment.js';
 import {
   DEPLOY_DIR,
   DEPLOY_SETTINGS,
@@ -108,7 +109,10 @@ async function checkImage(
     }
   }
   const dockerfile = await readText(join(dir, DOCKERFILE));
-  if (dockerfile === null) {
+  if (descriptor.kind === 'next-app') {
+    // Written by hand (Next.js's standalone output), so only its presence.
+    if (dockerfile === null) errors.push(`${DOCKERFILE} is missing`);
+  } else if (dockerfile === null) {
     errors.push(`${DOCKERFILE} is missing (faber image ${service})`);
   } else if (dockerfile !== renderDockerfile(descriptor)) {
     errors.push(
@@ -139,7 +143,7 @@ async function platformUses(
   const uses: Record<string, ReturnType<typeof platformVariables>> = {};
   for (const { pkg, descriptor } of all) {
     uses[descriptor.service] = platformVariables(
-      await readEnvironment(pkg.name, pkg.dir),
+      await readKindEnvironment(descriptor.kind, pkg.name, pkg.dir),
     );
   }
   return uses;
@@ -176,9 +180,12 @@ async function deployFiles(
       uses,
     ),
   ];
+  const clients = pistisClients(all.map((e) => e.descriptor));
   for (const { descriptor } of all) {
     if (services.includes(descriptor.service)) {
-      files.push(...serviceProgram(descriptor, uses[descriptor.service]));
+      files.push(
+        ...serviceProgram(descriptor, uses[descriptor.service], clients),
+      );
     }
   }
   return files;
@@ -207,10 +214,11 @@ async function checkDeploy(
         generated.includes(e.descriptor.service),
     );
     const uses = await platformUses(selected);
+    const clients = pistisClients(all.map((e) => e.descriptor));
     expected = [
       { path: DEPLOY_SETTINGS, text: renderDeploySettings({ target }) },
       ...selected.flatMap(({ descriptor }) =>
-        serviceProgram(descriptor, uses[descriptor.service]),
+        serviceProgram(descriptor, uses[descriptor.service], clients),
       ),
     ];
   } else {
@@ -279,7 +287,7 @@ export function createProgram(
         }
         if (pkg.kind !== 'nest-service') {
           throw new FaberError(
-            `${name} is a ${pkg.kind}: faber init writes descriptors for NestJS services only, for now (faber/CLAUDE.md, Roadmap)`,
+            `${name} is a ${pkg.kind}: faber init writes descriptors for NestJS services only; write an app's by hand (ui/iris/faber.yaml is one)`,
           );
         }
         // The route's question answered by the options, when given.
@@ -369,6 +377,10 @@ export function createProgram(
       for (const { pkg, descriptor } of selected) {
         const file = join(pkg.dir, DOCKERFILE);
         const path = relative(workspace.root, file);
+        if (descriptor.kind === 'next-app') {
+          print(`${path} is an app's, written by hand`);
+          continue;
+        }
         const text = renderDockerfile(descriptor);
         if ((await readText(file)) === text) {
           print(`${path} is current`);
@@ -393,13 +405,22 @@ export function createProgram(
       let failed = 0;
       let deployFailed = false;
       for (const { pkg, descriptor } of selected) {
-        const environment = await readEnvironment(pkg.name, pkg.dir);
+        const environment = await readKindEnvironment(
+          descriptor.kind,
+          pkg.name,
+          pkg.dir,
+        );
         const result = checkDescriptor(
           pkg.name,
           descriptor,
           environment,
           names,
         );
+        if (descriptor.kind !== pkg.kind) {
+          result.errors.push(
+            `kind is ${descriptor.kind}, but ${pkg.name} is a ${pkg.kind} (its dependencies)`,
+          );
+        }
         result.errors.push(
           ...(await checkImage(pkg.name, pkg.dir, descriptor)),
         );

@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Atlas is Aether-os's management interface (see `../../CLAUDE.md`): where an organization's owners and admins manage it: its departments, teams and people, and who has access with which role (Polis). It is, in `ui/` beside Iris (`../iris`) and the design system both are built with (`../design`, `@aether-os/design`): a Next.js 16 app (App Router, React 19, TypeScript, Tailwind CSS v4, ESLint, Cache Components on) in the pnpm workspace (run `pnpm install` from `../../`). Read `AGENTS.md` first: this Next.js differs from older versions (e.g. `proxy.ts` replaces middleware), and its guides are in `node_modules/next/dist/docs/`.
 
-The theme: `app/layout.tsx` puts `themeScript(THEME_KEY)` in `<head>`, `ThemeSwitch` in the header, remembered under `atlas-theme` (`lib/theme.ts`); `app/globals.css` imports `@aether-os/design/theme.css` after Tailwind. `GET /health/live` answers while it runs.
+The theme: `app/layout.tsx` puts `themeScript(THEME_KEY)` in `<head>`, `ThemeSwitch` in the header, remembered under `atlas-theme` (`lib/theme.ts`); `app/globals.css` imports `@aether-os/design/theme.css` after Tailwind. `GET /health/live` answers while it runs; `GET /health` reports whether Pistis (required: `503` without it) and Polis answer (`lib/health.ts`), and is its readiness when deployed (`faber.yaml`, `../../faber/CLAUDE.md`).
 
 ```bash
 pnpm dev            # dev server (Turbopack) on :3012 (the root's `pnpm start:dev` too, or ATLAS_PORT)

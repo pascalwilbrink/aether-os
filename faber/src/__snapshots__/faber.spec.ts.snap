@@ -1,5 +1,42 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`faber on a workspace > apps > gives Pistis every client, and deploys an app after nothing it links to > pistis 1`] = `
+"// Written by \`faber generate pistis\` (faber/CLAUDE.md) from every faber.yaml:
+// don't edit it here. Change the descriptor or Faber's components, then
+// run it again; \`faber check\` fails while it's out of date.
+import { deployService } from '@aether-os/faber/components';
+
+export const { url } = await deployService({
+  service: 'pistis',
+  uses: ['PISTIS_CLIENTS'],
+  // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.
+  pistisClients: [
+    {
+      id: 'opa',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/opa',
+    },
+    {
+      id: 'themis',
+      kind: 'service',
+      permissions: ['platform:read', 'model:invoke'],
+      tokenExchange: ['task-token'],
+      secretPath: 'platform/pistis-clients/themis',
+    },
+    {
+      id: 'web',
+      kind: 'app',
+      route: {
+        host: 'app',
+        path: '/',
+      },
+    },
+  ],
+});
+"
+`;
+
 exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > platform/BOOTSTRAP.md 1`] = `
 "<!-- Written by \`faber generate\` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->
 
@@ -46,6 +83,8 @@ Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aet
    |---|---|---|
    | \`platform/services/gamma/api-secret\` | gamma | \`API_SECRET\` |
    | \`platform/services/pistis/openbao-token\` | pistis | \`OPENBAO_TOKEN\` |
+
+   Pistis reads every Pistis client’s secret too (\`platform/pistis-clients/…\`, in \`PISTIS_CLIENTS\`): make each at least 16 characters that are safe inside a JSON string, such as \`openssl rand -hex 32\`.
 
    A service that reads \`OPENBAO_TOKEN\` gets a token for its own policy, made with \`bao token create -policy=<service> -period=768h\` (open question 1 in \`faber/CLAUDE.md\`).
 

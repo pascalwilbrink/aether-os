@@ -22,4 +22,10 @@ export const { platform } = deployPlatform({
     'seshat',
     'themis',
   ],
+  themisPort: 3016,
+  storage: {
+    host: 'files',
+    accessKeyId: 'loculus',
+    secretPath: 'platform/services/loculus/s3-secret-access-key',
+  },
 });

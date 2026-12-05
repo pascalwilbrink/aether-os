@@ -5,12 +5,20 @@ export class DeploymentOrderError extends Error {}
 /**
  * The order to deploy services in (CLAUDE.md, The generated programs): each
  * after the services it calls, ties by name. Calls to services without a
- * descriptor are ignored here (`faber check` reports them); a cycle is an
+ * descriptor are ignored here (`faber check` reports them), and so are
+ * calls to apps: an app's URL is its public address, a link that's known
+ * before it runs (Proxenos and Iris link to each other). A cycle is an
  * error naming it.
  */
 export function deploymentOrder(descriptors: readonly Descriptor[]): string[] {
+  const apps = new Set(
+    descriptors.filter((d) => d.kind === 'next-app').map((d) => d.service),
+  );
   const calls = new Map(
-    descriptors.map((descriptor) => [descriptor.service, descriptor.calls]),
+    descriptors.map((descriptor) => [
+      descriptor.service,
+      descriptor.calls.filter((called) => !apps.has(called)),
+    ]),
   );
   const order: string[] = [];
   const state = new Map<string, 'visiting' | 'done'>();

@@ -1,6 +1,7 @@
 import * as pulumi from '@pulumi/pulumi';
 
 import { type Descriptor, zDescriptor } from '../descriptor.js';
+import { pistisClients, pistisClientsTemplate } from './clients.js';
 import { DockerPlatformComponent } from './docker.js';
 import { NotDeployableError, serviceEnvironment } from './environment.js';
 import { KubernetesPlatformComponent } from './kubernetes.js';
@@ -257,6 +258,285 @@ describe('the platform', () => {
       scheme: 'http',
       pistisIssuer: 'http://auth.example.org/oidc',
       openbaoBootstrapped: false,
+    });
+  });
+});
+
+const PISTIS: Descriptor = zDescriptor.parse({
+  ...POLIS,
+  service: 'pistis',
+  port: 3003,
+  image: 'aether-os/pistis',
+  database: 'pistis',
+  pistisClient: undefined,
+  calls: [],
+  route: { host: 'auth', path: '/' },
+  config: {},
+  secrets: {},
+});
+
+const IRIS: Descriptor = zDescriptor.parse({
+  service: 'iris',
+  kind: 'next-app',
+  port: 3000,
+  image: 'aether-os/iris',
+  replicas: { min: 2, max: 2 },
+  resources: { cpu: '250m', memory: '512Mi' },
+  pistisClient: 'iris',
+  calls: ['polis'],
+  route: { host: 'app', path: '/' },
+  secrets: { IRIS_SESSION_SECRET: 'platform/services/iris/session-secret' },
+});
+
+const CLIENTS = pistisClients([POLIS, IRIS, PISTIS]);
+
+describe("Pistis's clients", () => {
+  it('are every descriptor’s, with secrets only as placeholders', () => {
+    expect(CLIENTS.map((c) => `${c.id} ${c.kind}`)).toEqual([
+      'iris app',
+      'polis service',
+    ]);
+    const clients = JSON.parse(
+      pistisClientsTemplate(CLIENTS, 'https', 'example.org'),
+    ) as Record<string, unknown>[];
+    expect(clients).toEqual([
+      {
+        client_id: 'iris',
+        redirect_uris: ['https://app.example.org/auth/callback'],
+        post_logout_redirect_uris: ['https://app.example.org/'],
+        grant_types: ['authorization_code', 'refresh_token'],
+        token_endpoint_auth_method: 'none',
+      },
+      expect.objectContaining({
+        client_id: 'polis',
+        client_secret: '{CLIENT_SECRET_POLIS}',
+        grant_types: ['client_credentials'],
+        platform_permissions: ['platform:read'],
+      }),
+    ]);
+  });
+
+  it('reach Pistis on Kubernetes from its secret, expanded by Kubernetes', async () => {
+    new AetherService('pistis', {
+      descriptor: PISTIS,
+      uses: ['PISTIS_CLIENTS'],
+      platform: KUBERNETES,
+      image: IMAGE,
+      ports: {},
+      pistisClients: CLIENTS,
+    });
+    await settle();
+    const external = find(
+      'kubernetes:external-secrets.io/v1beta1:ExternalSecret',
+    ).inputs as {
+      spec: { data: { secretKey: string; remoteRef: { key: string } }[] };
+    };
+    expect(external.spec.data).toEqual([
+      {
+        secretKey: 'CLIENT_SECRET_POLIS',
+        remoteRef: { key: 'platform/pistis-clients/polis', property: 'value' },
+      },
+    ]);
+    const deployment = find('kubernetes:apps/v1:Deployment').inputs as {
+      spec: {
+        template: {
+          spec: { containers: { env: { name: string; value?: string }[] }[] };
+        };
+      };
+    };
+    const env = deployment.spec.template.spec.containers[0].env;
+    const names = env.map((e) => e.name);
+    // Defined before the variable that refers to it.
+    expect(names.indexOf('FABER_PISTIS_CLIENTS_CLIENT_SECRET_POLIS')).toBe(
+      names.indexOf('PISTIS_CLIENTS') - 1,
+    );
+    expect(env.find((e) => e.name === 'PISTIS_CLIENTS')?.value).toContain(
+      '"client_secret":"$(FABER_PISTIS_CLIENTS_CLIENT_SECRET_POLIS)"',
+    );
+  });
+
+  it('reach Pistis on Docker with the values read, taken literally', async () => {
+    new AetherService('pistis', {
+      descriptor: PISTIS,
+      uses: ['PISTIS_CLIENTS'],
+      platform: DOCKER,
+      image: IMAGE,
+      ports: {},
+      pistisClients: CLIENTS,
+      readSecret: () => Promise.resolve('with-$&-in-it-0123456789'),
+    });
+    await settle();
+    // A secret input reaches the mocks wrapped, its value inside.
+    const input = find('docker:index/container:Container', 'pistis-1').inputs
+      .envs as string[] | { value: string[] };
+    const envs = Array.isArray(input) ? input : input.value;
+    const clients = envs.find((e) => e.startsWith('PISTIS_CLIENTS='))!;
+    expect(
+      (
+        JSON.parse(clients.slice('PISTIS_CLIENTS='.length)) as {
+          client_secret?: string;
+        }[]
+      )[1].client_secret,
+    ).toBe('with-$&-in-it-0123456789');
+  });
+});
+
+describe('an app', () => {
+  it('runs its image’s own command, at its route, with links to other apps', async () => {
+    new AetherService('iris', {
+      descriptor: IRIS,
+      uses: ['PISTIS_ISSUER'],
+      platform: KUBERNETES,
+      image: 'ghcr.io/pascalwilbrink/aether-os/iris:sha-1234',
+      ports: { polis: 3001 },
+    });
+    new AetherService('proxenos', {
+      descriptor: zDescriptor.parse({
+        ...POLIS,
+        service: 'proxenos',
+        database: undefined,
+        calls: ['iris'],
+        route: undefined,
+      }),
+      uses: [],
+      platform: KUBERNETES,
+      image: IMAGE,
+      ports: {},
+      apps: { iris: { host: 'app', path: '/' } },
+    });
+    await settle();
+    const containers = made
+      .filter((m) => m.type === 'kubernetes:apps/v1:Deployment')
+      .map(
+        (m) =>
+          (
+            m.inputs as {
+              spec: {
+                template: {
+                  spec: {
+                    containers: {
+                      args?: string[];
+                      env: { name: string; value?: string }[];
+                    }[];
+                  };
+                };
+              };
+            }
+          ).spec.template.spec.containers[0],
+      );
+    const [iris, proxenos] = containers;
+    expect(iris.args).toBeUndefined();
+    const env = Object.fromEntries(iris.env.map((e) => [e.name, e.value]));
+    expect(env).toMatchObject({
+      IRIS_CLIENT_ID: 'iris',
+      IRIS_URL: 'https://app.example.org',
+      POLIS_URL: 'http://polis.aether.svc.cluster.local',
+    });
+    expect(env.LOG_FORMAT).toBeUndefined();
+    expect(made.some((m) => m.type === 'kubernetes:batch/v1:Job')).toBe(false);
+    expect(proxenos.env.find((e) => e.name === 'IRIS_URL')?.value).toBe(
+      'https://app.example.org',
+    );
+  });
+});
+
+describe('the shared OPA and the storage', () => {
+  const STORAGE = {
+    host: 'files',
+    accessKeyId: 'loculus',
+    secretPath: 'platform/services/loculus/s3-secret-access-key',
+  };
+
+  it('on Docker start once OpenBao is bootstrapped, OPA only with TLS', async () => {
+    const read = vi.fn((path: string) => Promise.resolve(`value of ${path}`));
+    const platform = new DockerPlatformComponent('platform', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      tlsEmail: 'ops@example.org',
+      openbaoBootstrapped: true,
+      themisPort: 3016,
+      storage: STORAGE,
+      readSecret: read,
+    });
+    await settle();
+    expect(await value(platform.outputs)).toMatchObject({
+      opaUrl: 'http://opa:8181',
+      storage: {
+        endpoint: 'http://rustfs:9000',
+        publicEndpoint: 'https://files.example.org',
+      },
+    });
+    const opa = find('docker:index/container:Container', 'opa').inputs as {
+      uploads: { content: string }[];
+    };
+    const config = JSON.parse(opa.uploads[0].content) as {
+      services: {
+        themis: {
+          url: string;
+          credentials: {
+            oauth2: { token_url: string; client_secret: string };
+          };
+        };
+      };
+    };
+    expect(config.services.themis.url).toBe('http://themis:3016/v1');
+    expect(config.services.themis.credentials.oauth2).toMatchObject({
+      token_url: 'https://auth.example.org/oidc/token',
+      client_secret: '${OPA_CLIENT_SECRET}',
+    });
+    expect(read).toHaveBeenCalledWith('platform/pistis-clients/opa');
+    expect(read).toHaveBeenCalledWith(STORAGE.secretPath);
+    // The secret reaches OPA's environment, never its configuration file.
+    expect(opa.uploads[0].content).not.toContain('value of');
+
+    made = [];
+    const plain = new DockerPlatformComponent('plain', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      openbaoBootstrapped: true,
+      themisPort: 3016,
+      readSecret: read,
+    });
+    await settle();
+    expect(made.some((m) => m.name === 'opa')).toBe(false);
+    expect((await value(plain.outputs)).opaUrl).toBeUndefined();
+  });
+
+  it('on Kubernetes run as StatefulSets with secrets from OpenBao', async () => {
+    const platform = new KubernetesPlatformComponent('platform', {
+      domain: 'example.org',
+      pistisHost: 'auth',
+      databases: ['loculus'],
+      installOperators: false,
+      tlsIssuer: 'letsencrypt',
+      openbaoBootstrapped: true,
+      themisPort: 3016,
+      storage: STORAGE,
+    });
+    await settle();
+    expect(
+      made
+        .filter((m) => m.type === 'kubernetes:apps/v1:StatefulSet')
+        .map((m) => m.name)
+        .sort(),
+    ).toEqual(['opa', 'openbao', 'rustfs']);
+    expect(platform.outputs).toMatchObject({
+      opaUrl: 'http://opa.aether.svc.cluster.local:8181',
+      storage: {
+        endpoint: 'http://rustfs.aether.svc.cluster.local:9000',
+        publicEndpoint: 'https://files.example.org',
+      },
+    });
+    const config = find('kubernetes:core/v1:ConfigMap', 'opa').inputs as {
+      data: { 'opa.json': string };
+    };
+    expect(config.data['opa.json']).toContain(
+      '"url":"http://themis.aether.svc.cluster.local/v1"',
+    );
+    const ingress = find('kubernetes:networking.k8s.io/v1:Ingress', 'rustfs')
+      .inputs as { metadata: { annotations: Record<string, string> } };
+    expect(ingress.metadata.annotations).toMatchObject({
+      'nginx.ingress.kubernetes.io/proxy-body-size': '0',
     });
   });
 });

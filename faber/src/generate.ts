@@ -5,11 +5,21 @@ import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 
 import {
+  clientSecretPath,
+  OPA_CLIENT,
+  type PistisClientSpec,
+  POLICY_SERVICE,
+} from './components/clients.js';
+import {
   openbaoTokenPath,
   PLATFORM_VARIABLES,
   type PlatformVariable,
 } from './components/environment.js';
-import { TARGETS, type TargetName } from './components/model.js';
+import {
+  type StorageSpec,
+  TARGETS,
+  type TargetName,
+} from './components/model.js';
 import type { Descriptor } from './descriptor.js';
 import type { ServiceEnvironment } from './environment.js';
 
@@ -91,10 +101,38 @@ const project = (name: string, description: string, command: string) =>
     '',
   ].join('\n');
 
-/** `deploy/services/<service>/`: its Pulumi project and program. */
+/** A value as TypeScript, the way Prettier formats it (`deploy/.prettierrc`). */
+function literal(value: unknown, indent: string): string {
+  if (typeof value === 'string') return `'${value.replace(/['\\]/g, '\\$&')}'`;
+  if (typeof value !== 'object' || value === null) return String(value);
+  if (Array.isArray(value)) {
+    const line = `[${value.map((item) => literal(item, indent)).join(', ')}]`;
+    return line;
+  }
+  const inner = `${indent}  `;
+  const entries = Object.entries(value).filter(([, v]) => v !== undefined);
+  return `{\n${entries.map(([key, v]) => `${inner}${key}: ${literal(v, inner)},`).join('\n')}\n${indent}}`;
+}
+
+/** `name: [...]` on one line when it fits in Prettier's 80 columns, else one item a line. */
+function listProperty(name: string, items: string[], indent: string): string[] {
+  const line = `${indent}${name}: [${items.map((item) => `'${item}'`).join(', ')}],`;
+  if (line.length <= 80) return [line];
+  return [
+    `${indent}${name}: [`,
+    ...items.map((item) => `${indent}  '${item}',`),
+    `${indent}],`,
+  ];
+}
+
+/**
+ * `deploy/services/<service>/`: its Pulumi project and program; Pistis's
+ * lists every client it serves (`PISTIS_CLIENTS`), from every descriptor.
+ */
 export function serviceProgram(
   descriptor: Descriptor,
   uses: PlatformVariable[],
+  clients: PistisClientSpec[] = [],
 ): GeneratedFile[] {
   const { service } = descriptor;
   const command = `faber generate ${service}`;
@@ -111,12 +149,25 @@ export function serviceProgram(
     {
       path: `${dir}/index.ts`,
       text: [
-        ...header(command, `${service}/faber.yaml`),
+        ...header(
+          command,
+          uses.includes('PISTIS_CLIENTS')
+            ? 'every faber.yaml'
+            : `${service}/faber.yaml`,
+        ),
         "import { deployService } from '@aether-os/faber/components';",
         '',
         'export const { url } = await deployService({',
         `  service: '${service}',`,
-        `  uses: [${uses.map((name) => `'${name}'`).join(', ')}],`,
+        ...listProperty('uses', uses, '  '),
+        ...(uses.includes('PISTIS_CLIENTS')
+          ? [
+              "  // PISTIS_CLIENTS: every descriptor's pistisClient, and the platform OPA's.",
+              '  pistisClients: [',
+              ...clients.map((client) => `    ${literal(client, '    ')},`),
+              '  ],',
+            ]
+          : []),
         '});',
         '',
       ].join('\n'),
@@ -143,6 +194,8 @@ export function platformProgram(
   const databases = descriptors
     .flatMap((d) => (d.database ? [d.database] : []))
     .sort();
+  const themis = descriptors.find((d) => d.service === POLICY_SERVICE);
+  const storage = storageOf(descriptors);
   const command = 'faber generate';
   return [
     {
@@ -165,6 +218,8 @@ export function platformProgram(
         '  databases: [',
         ...databases.map((database) => `    '${database}',`),
         '  ],',
+        ...(themis ? [`  themisPort: ${themis.port},`] : []),
+        ...(storage ? [`  storage: ${literal(storage, '  ')},`] : []),
         '});',
         '',
       ].join('\n'),
@@ -174,6 +229,28 @@ export function platformProgram(
       text: bootstrap(target, descriptors, uses),
     },
   ];
+}
+
+/** Loculus's files' host (Proposal): signed URLs point there. */
+export const STORAGE_HOST = 'files';
+
+/**
+ * The platform's storage (Proposal: RustFS), from the descriptor of the
+ * service that reads `S3_ENDPOINT` from the platform (Loculus): its access
+ * key's id from `config.S3_ACCESS_KEY_ID`, its secret's path from
+ * `secrets.S3_SECRET_ACCESS_KEY`. None without such a descriptor.
+ */
+export function storageOf(descriptors: Descriptor[]): StorageSpec | undefined {
+  const loculus = descriptors.find(
+    (d) => d.config.S3_ACCESS_KEY_ID && d.secrets.S3_SECRET_ACCESS_KEY,
+  );
+  return loculus
+    ? {
+        host: STORAGE_HOST,
+        accessKeyId: loculus.config.S3_ACCESS_KEY_ID,
+        secretPath: loculus.secrets.S3_SECRET_ACCESS_KEY,
+      }
+    : undefined;
 }
 
 /**
@@ -205,7 +282,27 @@ function bootstrap(
       ]);
     }
   }
-  paths.sort(([a], [b]) => a.localeCompare(b));
+  if (descriptors.some((d) => d.service === POLICY_SERVICE)) {
+    paths.push([
+      OPA_CLIENT.secretPath ?? clientSecretPath(OPA_CLIENT.id),
+      'platform (OPA)',
+      'its Pistis client, `opa`',
+    ]);
+  }
+  const storage = storageOf(descriptors);
+  if (storage) {
+    paths.push([storage.secretPath, 'platform (RustFS)', 'its secret key']);
+  }
+  paths.sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d));
+  // What the platform starts once it can read its secrets.
+  const starts = [
+    ...(storage ? ['RustFS, for Loculus’s files'] : []),
+    ...(descriptors.some((d) => d.service === POLICY_SERVICE)
+      ? [
+          `the shared OPA, with TLS (\`aether:${target === 'docker' ? 'tlsEmail' : 'tlsIssuer'}\`: its token URL must be https)`,
+        ]
+      : []),
+  ];
 
   const lines = [
     "<!-- Written by `faber generate` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->",
@@ -272,9 +369,11 @@ function bootstrap(
         `   | \`${path}\` | ${service} | \`${variable}\` |`,
     ),
     '',
+    '   Pistis reads every Pistis client’s secret too (`platform/pistis-clients/…`, in `PISTIS_CLIENTS`): make each at least 16 characters that are safe inside a JSON string, such as `openssl rand -hex 32`.',
+    '',
     '   A service that reads `OPENBAO_TOKEN` gets a token for its own policy, made with `bao token create -policy=<service> -period=768h` (open question 1 in `faber/CLAUDE.md`).',
     '',
-    '6. **Tell the platform**, and deploy it again:',
+    `6. **Tell the platform**, and deploy it again${starts.length ? `: that also starts ${starts.join(' and ')}` : ''}${target === 'docker' ? ' (with `BAO_TOKEN` set to the token of step 4)' : ''}:`,
     '',
     '   ```bash',
     '   pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform',

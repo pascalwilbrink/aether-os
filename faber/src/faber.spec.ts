@@ -466,6 +466,115 @@ build:
     });
   });
 
+  describe('apps', () => {
+    // web: a Next.js app like Iris (its variables in .env.example), calling
+    // beta; beta links back to it (WEB_URL).
+    const ENV_EXAMPLE = [
+      '# web (lib/config.ts)',
+      'PISTIS_ISSUER=http://localhost:4003/oidc',
+      'WEB_CLIENT_ID=web',
+      'WEB_URL=http://localhost:4000',
+      'WEB_SESSION_SECRET=change-me',
+      'BETA_URL=http://localhost:4002',
+      '# TRACES_URL=http://localhost:16686',
+      '',
+    ].join('\n');
+    const WEB_DESCRIPTOR = `service: web
+kind: next-app
+port: 4000
+image: aether-os/web
+replicas: { min: 1, max: 1 }
+resources: { cpu: 100m, memory: 128Mi }
+pistisClient: web
+calls: [beta]
+route: { host: app, path: / }
+secrets:
+  WEB_SESSION_SECRET: platform/services/web/web-session-secret
+`;
+    const app = (descriptor: string, files = {}): FixturePackage => ({
+      ...WEB,
+      descriptor,
+      files: {
+        '.env.example': ENV_EXAMPLE,
+        Dockerfile: 'FROM node\n',
+        ...files,
+      },
+    });
+    const LINKING_BETA: FixturePackage = {
+      path: 'beta',
+      env: `z.object({ PORT: z.coerce.number().default(4002), PISTIS_ISSUER: z.url(), WEB_URL: z.url() })`,
+      descriptor: `${BETA_DESCRIPTOR}calls: [web]\n`,
+    };
+
+    it('checks an app against its .env.example, and leaves its Dockerfile alone', async () => {
+      await setUp([LINKING_BETA, app(WEB_DESCRIPTOR)]);
+      await check();
+      expect(printed).toEqual(['✓ beta', '✓ web']);
+      expect(await readFile(join(root, 'ui/web/Dockerfile'), 'utf8')).toBe(
+        'FROM node\n',
+      );
+      printed = [];
+      await run(['image', 'web']);
+      expect(printed).toEqual([
+        "ui/web/Dockerfile is an app's, written by hand",
+      ]);
+    });
+
+    it('reports what an app’s descriptor gets wrong', async () => {
+      await setUp([
+        BETA,
+        app(
+          WEB_DESCRIPTOR.replace('calls: [beta]\n', '')
+            .replace('route: { host: app, path: / }\n', '')
+            .replace('pistisClient: web', 'pistisClient: { id: web }')
+            .replace('kind: next-app', 'kind: next-app\ndatabase: web'),
+          { Dockerfile: undefined },
+        ),
+      ]);
+      await expect(check(['web'])).rejects.toThrow(FaberError);
+      expect(printed).toEqual([
+        '✗ web',
+        '    error: route: an app needs a public route',
+        '    error: pistisClient: an app’s client is public, with no permissions or token exchange: give its id only',
+        "    error: database: web doesn't read DATABASE_URL",
+        '    error: BETA_URL: is needed in production (.env.example sets it) (add beta to calls)',
+        '    error: Dockerfile is missing',
+      ]);
+    });
+
+    it('gives Pistis every client, and deploys an app after nothing it links to', async () => {
+      const pistis: FixturePackage = {
+        path: 'pistis',
+        env: `z.object({ PORT: z.coerce.number().default(4003), PISTIS_CLIENTS: z.string() })`,
+        descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'pistis')}route: { host: auth, path: / }\n`,
+      };
+      const themis: FixturePackage = {
+        path: 'themis',
+        env: `z.object({ PORT: z.coerce.number().default(4016), PISTIS_CLIENT_ID: z.string(), PISTIS_CLIENT_SECRET: z.string() })`,
+        descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'themis').replace('port: 4002', 'port: 4016')}pistisClient: { id: themis, permissions: [platform:read, model:invoke], tokenExchange: [task-token] }\nsecrets:\n  PISTIS_CLIENT_SECRET: platform/pistis-clients/themis\n`,
+      };
+      await setUp([LINKING_BETA, app(WEB_DESCRIPTOR), pistis, themis]);
+      await run(['image']);
+      await run(['generate', '--all', '--target', 'docker']);
+      expect(
+        await readFile(join(root, 'deploy/services/pistis/index.ts'), 'utf8'),
+      ).toMatchSnapshot('pistis');
+      const platform = await readFile(
+        join(root, 'deploy/platform/index.ts'),
+        'utf8',
+      );
+      expect(platform).toContain('  themisPort: 4016,');
+      expect(
+        await readFile(join(root, 'deploy/platform/BOOTSTRAP.md'), 'utf8'),
+      ).toContain('| `platform/pistis-clients/opa` | platform (OPA) |');
+
+      // beta calls web and web calls beta: a link, not an order.
+      printed = [];
+      await run(['list', '--order']);
+      expect(printed).toEqual(['beta', 'pistis', 'themis', 'web']);
+    });
+  });
+
   describe('list', () => {
     const service = (name: string, calls: string[]): FixturePackage => ({
       path: name,

@@ -3,16 +3,26 @@ import * as pulumi from '@pulumi/pulumi';
 import * as random from '@pulumi/random';
 
 import { NotDeployableError } from './environment.js';
+import { appUrl, OPA_CLIENT } from './clients.js';
 import type {
   EnvVar,
   KubernetesPlatform,
   PlatformOutputs,
   RouteSpec,
+  StorageSpec,
   WorkloadSpec,
 } from './model.js';
 import {
   busPermissions,
+  fillTemplate,
+  OPA_PORT,
+  OPA_SECRET_VARIABLE,
+  opaArgs,
+  opaConfig,
   placeholders,
+  RUSTFS_ACCESS_VARIABLE,
+  RUSTFS_PORT,
+  RUSTFS_SECRET_VARIABLE,
   routeUrl,
   type ServiceTarget,
   shortHash,
@@ -30,6 +40,8 @@ export const KUBERNETES_VERSIONS = {
   rabbitmqClusterOperator: 'v2.12.0',
   rabbitmqTopologyOperator: 'v1.16.0',
   openbaoImage: 'openbao/openbao:2.2.0',
+  opaImage: 'openpolicyagent/opa:1.4.2',
+  rustfsImage: 'rustfs/rustfs:1.0.5',
   postgresImage: 'ghcr.io/cloudnative-pg/postgresql:17.5',
 };
 
@@ -138,14 +150,8 @@ export class KubernetesServiceTarget implements ServiceTarget {
       );
     }
     const name = `${service}-secrets`;
-    this.custom(name, 'external-secrets.io/v1beta1', 'ExternalSecret', {
-      refreshInterval: '1h',
-      secretStoreRef: { kind: 'ClusterSecretStore', name: this.k.secretStore },
-      target: { name, creationPolicy: 'Owner' },
-      data: Object.entries(paths).map(([variable, path]) => ({
-        secretKey: variable,
-        remoteRef: { key: path, property: 'value' },
-      })),
+    externalSecret(name, this.namespace, this.k.secretStore, paths, {
+      parent: this.parent,
     });
     return name;
   }
@@ -357,7 +363,8 @@ function container(spec: WorkloadSpec, command: 'start' | 'migrate') {
   return {
     name: command === 'start' ? spec.service : 'migrate',
     image: spec.image,
-    args: [command],
+    // An app runs its image's own command.
+    args: spec.kind === 'nest-service' ? [command] : undefined,
     env: kubernetesEnv(spec.env),
     resources: {
       requests: { cpu: spec.resources.cpu, memory: spec.resources.memory },
@@ -381,6 +388,38 @@ function container(spec: WorkloadSpec, command: 'start' | 'migrate') {
 }
 
 /**
+ * A Secret External Secrets fills from OpenBao (`secret/`, each path's
+ * `value`), refreshed hourly: running pods keep what they started with
+ * (open question 11).
+ */
+function externalSecret(
+  name: string,
+  namespace: string,
+  store: string,
+  paths: Record<string, string>,
+  opts: pulumi.CustomResourceOptions,
+): k8s.apiextensions.CustomResource {
+  return new k8s.apiextensions.CustomResource(
+    name,
+    {
+      apiVersion: 'external-secrets.io/v1beta1',
+      kind: 'ExternalSecret',
+      metadata: { name, namespace, labels: PART_OF },
+      spec: {
+        refreshInterval: '1h',
+        secretStoreRef: { kind: 'ClusterSecretStore', name: store },
+        target: { name, creationPolicy: 'Owner' },
+        data: Object.entries(paths).map(([key, path]) => ({
+          secretKey: key,
+          remoteRef: { key: path, property: 'value' },
+        })),
+      },
+    },
+    opts,
+  );
+}
+
+/**
  * The environment as Kubernetes has it: a template's placeholders become
  * variables from its secret, referred to as `$(NAME)` (Kubernetes expands
  * variables defined before).
@@ -398,16 +437,18 @@ export function kubernetesEnv(env: EnvVar[]): k8s.types.input.core.v1.EnvVar[] {
         },
       });
     } else {
-      let value = variable.template;
+      const part = (key: string) =>
+        `FABER_${variable.name}_${key.toUpperCase()}`;
       for (const key of placeholders(variable.template)) {
-        const part = `FABER_${variable.name}_${key.toUpperCase()}`;
         out.push({
-          name: part,
+          name: part(key),
           valueFrom: { secretKeyRef: { name: variable.secret, key } },
         });
-        value = value.replace(`{${key}}`, `$(${part})`);
       }
-      out.push({ name: variable.name, value });
+      out.push({
+        name: variable.name,
+        value: fillTemplate(variable.template, (key) => `$(${part(key)})`),
+      });
     }
   }
   return out;
@@ -429,6 +470,12 @@ export interface KubernetesPlatformArgs {
   postgres?: { instances?: number; storage?: string; image?: string };
   rabbitmq?: { replicas?: number };
   openbao?: { storage?: string };
+  /** Themis's port: with it (and TLS, once OpenBao is bootstrapped), the shared OPA. */
+  themisPort?: number;
+  opa?: { replicas?: number };
+  /** The storage for Loculus (RustFS), once OpenBao is bootstrapped. */
+  storage?: StorageSpec;
+  storageSize?: string;
   versions?: Partial<typeof KUBERNETES_VERSIONS>;
 }
 
@@ -438,7 +485,8 @@ export interface KubernetesPlatformArgs {
  * charts, the RabbitMQ cluster and topology operators from their
  * manifests) unless the cluster has them; one Postgres cluster with a role
  * per database, one RabbitMQ cluster, OpenBao (plain resources), and, once
- * OpenBao is bootstrapped, the secret store services read from.
+ * OpenBao is bootstrapped, the secret store services read from, the shared
+ * OPA (with TLS: its token URL must be https) and RustFS for Loculus.
  */
 export class KubernetesPlatformComponent extends pulumi.ComponentResource {
   readonly outputs: PlatformOutputs;
@@ -620,12 +668,48 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
       );
     }
 
+    const pistisIssuer = `${scheme}://${args.pistisHost}.${args.domain}/oidc`;
+    const ingressClass = args.ingressClass ?? 'nginx';
+    let opaUrl: string | undefined;
+    let storage: PlatformOutputs['storage'];
+    if (args.openbaoBootstrapped) {
+      const secrets = after('externalSecrets');
+      if (args.themisPort && scheme === 'https') {
+        opaUrl = opa(
+          namespace,
+          versions.opaImage,
+          args.opa?.replicas ?? 2,
+          pistisIssuer,
+          secretStore,
+          secrets,
+        );
+      }
+      if (args.storage) {
+        storage = rustfs(
+          namespace,
+          versions.rustfsImage,
+          args.storage,
+          args.storageSize ?? '20Gi',
+          {
+            domain: args.domain,
+            scheme,
+            ingressClass,
+            tlsIssuer: args.tlsIssuer,
+          },
+          secretStore,
+          secrets,
+        );
+      }
+    }
+
     this.outputs = {
       target: 'kubernetes',
       domain: args.domain,
       scheme,
-      pistisIssuer: `${scheme}://${args.pistisHost}.${args.domain}/oidc`,
+      pistisIssuer,
       otlpEndpoint: args.otlpEndpoint,
+      opaUrl,
+      storage,
       openbaoAddr,
       openbaoBootstrapped: args.openbaoBootstrapped ?? false,
       postgresHost: `${postgresCluster}-rw.${namespace}.svc.cluster.local`,
@@ -634,7 +718,7 @@ export class KubernetesPlatformComponent extends pulumi.ComponentResource {
         namespace,
         postgresCluster,
         rabbitmqCluster,
-        ingressClass: args.ingressClass ?? 'nginx',
+        ingressClass,
         tlsIssuer: args.tlsIssuer,
         secretStore,
       },
@@ -733,4 +817,273 @@ function openbao(
     opts,
   );
   return `http://${name}.${namespace}.svc.cluster.local:8200`;
+}
+
+/**
+ * The shared OPA (CLAUDE.md, Decisions): a StatefulSet (each replica keeps
+ * its last bundle on its own volume) behind one Service, its configuration
+ * in a ConfigMap and its client secret from OpenBao. Ready once it has a
+ * bundle (`/health?bundles`). Returns its address inside the cluster.
+ */
+function opa(
+  namespace: string,
+  image: string,
+  replicas: number,
+  pistisIssuer: string,
+  store: string,
+  opts: pulumi.CustomResourceOptions,
+): string {
+  const name = 'opa';
+  const labels = { [LABEL]: name };
+  const metadata = { name, namespace, labels: { ...labels, ...PART_OF } };
+  const secret = externalSecret(
+    `${name}-secrets`,
+    namespace,
+    store,
+    { [OPA_SECRET_VARIABLE]: OPA_CLIENT.secretPath! },
+    opts,
+  );
+  const config = new k8s.core.v1.ConfigMap(
+    name,
+    {
+      metadata,
+      data: {
+        'opa.json': opaConfig(
+          `http://themis.${namespace}.svc.cluster.local`,
+          pistisIssuer,
+        ),
+      },
+    },
+    opts,
+  );
+  const probe = (path: string) => ({
+    httpGet: { path, port: 'http' },
+    periodSeconds: 10,
+    timeoutSeconds: 5,
+  });
+  new k8s.apps.v1.StatefulSet(
+    name,
+    {
+      metadata,
+      spec: {
+        serviceName: name,
+        replicas,
+        selector: { matchLabels: labels },
+        template: {
+          metadata: { labels },
+          spec: {
+            automountServiceAccountToken: false,
+            securityContext: {
+              runAsNonRoot: true,
+              runAsUser: 1000,
+              runAsGroup: 1000,
+              fsGroup: 1000,
+              seccompProfile: { type: 'RuntimeDefault' },
+            },
+            containers: [
+              {
+                name,
+                image,
+                args: opaArgs('/config/opa.json'),
+                ports: [{ name: 'http', containerPort: OPA_PORT }],
+                env: [
+                  {
+                    name: OPA_SECRET_VARIABLE,
+                    valueFrom: {
+                      secretKeyRef: {
+                        name: `${name}-secrets`,
+                        key: OPA_SECRET_VARIABLE,
+                      },
+                    },
+                  },
+                ],
+                livenessProbe: probe('/health'),
+                readinessProbe: probe('/health?bundles'),
+                securityContext: {
+                  allowPrivilegeEscalation: false,
+                  readOnlyRootFilesystem: true,
+                  capabilities: { drop: ['ALL'] },
+                },
+                volumeMounts: [
+                  { name: 'config', mountPath: '/config' },
+                  { name: 'data', mountPath: '/var/opa' },
+                ],
+              },
+            ],
+            volumes: [{ name: 'config', configMap: { name } }],
+          },
+        },
+        volumeClaimTemplates: [
+          {
+            metadata: { name: 'data' },
+            spec: {
+              accessModes: ['ReadWriteOnce'],
+              resources: { requests: { storage: '1Gi' } },
+            },
+          },
+        ],
+      },
+    },
+    { ...opts, dependsOn: [config, secret] },
+  );
+  new k8s.core.v1.Service(
+    name,
+    {
+      metadata,
+      spec: {
+        selector: labels,
+        ports: [{ name: 'http', port: OPA_PORT, targetPort: 'http' }],
+      },
+    },
+    opts,
+  );
+  return `http://${name}.${namespace}.svc.cluster.local:${OPA_PORT}`;
+}
+
+/**
+ * RustFS for Loculus's files (Proposal, open question 3): one server with
+ * its own volume, its secret key from OpenBao (the path Loculus reads), and
+ * a public route for signed URLs (no body size limit on nginx: uploads go
+ * there directly). Returns its addresses.
+ */
+function rustfs(
+  namespace: string,
+  image: string,
+  spec: StorageSpec,
+  size: string,
+  routing: {
+    domain: string;
+    scheme: 'http' | 'https';
+    ingressClass: string;
+    tlsIssuer?: string;
+  },
+  store: string,
+  opts: pulumi.CustomResourceOptions,
+): NonNullable<PlatformOutputs['storage']> {
+  const name = 'rustfs';
+  const labels = { [LABEL]: name };
+  const metadata = { name, namespace, labels: { ...labels, ...PART_OF } };
+  const secret = externalSecret(
+    `${name}-secrets`,
+    namespace,
+    store,
+    { [RUSTFS_SECRET_VARIABLE]: spec.secretPath },
+    opts,
+  );
+  new k8s.apps.v1.StatefulSet(
+    name,
+    {
+      metadata,
+      spec: {
+        serviceName: name,
+        replicas: 1,
+        selector: { matchLabels: labels },
+        template: {
+          metadata: { labels },
+          spec: {
+            automountServiceAccountToken: false,
+            securityContext: {
+              runAsNonRoot: true,
+              runAsUser: 1000,
+              runAsGroup: 1000,
+              fsGroup: 1000,
+              seccompProfile: { type: 'RuntimeDefault' },
+            },
+            containers: [
+              {
+                name,
+                image,
+                command: ['/usr/bin/rustfs'],
+                args: ['/data'],
+                ports: [{ name: 'http', containerPort: RUSTFS_PORT }],
+                env: [
+                  { name: RUSTFS_ACCESS_VARIABLE, value: spec.accessKeyId },
+                  {
+                    name: RUSTFS_SECRET_VARIABLE,
+                    valueFrom: {
+                      secretKeyRef: {
+                        name: `${name}-secrets`,
+                        key: RUSTFS_SECRET_VARIABLE,
+                      },
+                    },
+                  },
+                ],
+                securityContext: {
+                  allowPrivilegeEscalation: false,
+                  capabilities: { drop: ['ALL'] },
+                },
+                volumeMounts: [{ name: 'data', mountPath: '/data' }],
+              },
+            ],
+          },
+        },
+        volumeClaimTemplates: [
+          {
+            metadata: { name: 'data' },
+            spec: {
+              accessModes: ['ReadWriteOnce'],
+              resources: { requests: { storage: size } },
+            },
+          },
+        ],
+      },
+    },
+    { ...opts, dependsOn: [secret] },
+  );
+  new k8s.core.v1.Service(
+    name,
+    {
+      metadata,
+      spec: {
+        selector: labels,
+        ports: [{ name: 'http', port: RUSTFS_PORT, targetPort: 'http' }],
+      },
+    },
+    opts,
+  );
+  const host = `${spec.host}.${routing.domain}`;
+  new k8s.networking.v1.Ingress(
+    name,
+    {
+      metadata: {
+        ...metadata,
+        annotations: {
+          ...(routing.tlsIssuer
+            ? { 'cert-manager.io/cluster-issuer': routing.tlsIssuer }
+            : {}),
+          ...(routing.ingressClass === 'nginx'
+            ? { 'nginx.ingress.kubernetes.io/proxy-body-size': '0' }
+            : {}),
+        },
+      },
+      spec: {
+        ingressClassName: routing.ingressClass,
+        tls: routing.tlsIssuer
+          ? [{ hosts: [host], secretName: `${name}-tls` }]
+          : undefined,
+        rules: [
+          {
+            host,
+            http: {
+              paths: [
+                {
+                  path: '/',
+                  pathType: 'Prefix',
+                  backend: { service: { name, port: { name: 'http' } } },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    opts,
+  );
+  return {
+    endpoint: `http://${name}.${namespace}.svc.cluster.local:${RUSTFS_PORT}`,
+    publicEndpoint: appUrl(routing.scheme, routing.domain, {
+      host: spec.host,
+      path: '/',
+    }),
+  };
 }

@@ -76,9 +76,20 @@ describe('zEnv', () => {
           grant_types: ['authorization_code'],
           token_endpoint_auth_method: 'none',
         },
+        {
+          client_id: 'seshat',
+          client_secret: 'a-secret-of-sixteen-or-more',
+          grant_types: ['client_credentials'],
+          token_endpoint_auth_method: 'client_secret_basic',
+          platform_permissions: ['platform:read', 'model:invoke'],
+        },
       ]),
     });
 
+    expect(env.PISTIS_CLIENTS[1].platform_permissions).toEqual([
+      'platform:read',
+      'model:invoke',
+    ]);
     expect(env.PISTIS_COOKIE_KEYS).toHaveLength(2);
     expect(env.PISTIS_CLIENTS[0]).toMatchObject({
       client_id: 'cli',

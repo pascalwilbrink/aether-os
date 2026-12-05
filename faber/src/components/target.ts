@@ -6,8 +6,8 @@ import type { RouteSpec, WorkloadSpec } from './model.js';
 
 /**
  * What a target makes for one service (CLAUDE.md, Components and targets).
- * `AetherService` calls it in this order: database, bus account, secrets,
- * route, migrations, workload. A target never knows a particular service.
+ * `AetherService` calls it in this order: route, database, bus account,
+ * secrets, migrations, workload. A target never knows a particular service.
  */
 export interface ServiceTarget {
   /** A database owned by its own role; returns the secret with `username` and `password`. */
@@ -67,9 +67,17 @@ export function cpus(cpu: string): string {
 export const shortHash = (value: string): string =>
   createHash('sha256').update(value).digest('hex').slice(0, 8);
 
+const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9_]*)\}/g;
+
 /** The `{key}` placeholders of an environment template, in order. */
 export const placeholders = (template: string): string[] =>
-  [...template.matchAll(/\{([a-z]+)\}/g)].map((match) => match[1]);
+  [...template.matchAll(PLACEHOLDER)].map((match) => match[1]);
+
+/** A template with each placeholder replaced (values taken literally). */
+export const fillTemplate = (
+  template: string,
+  value: (key: string) => string,
+): string => template.replace(PLACEHOLDER, (_, key: string) => value(key));
 
 /** A public route's address. */
 export const routeUrl = (
@@ -77,3 +85,60 @@ export const routeUrl = (
   domain: string,
   route: RouteSpec,
 ): string => `${scheme}://${route.host}.${domain}${route.path}`;
+
+/** The variable the platform's OPA reads its client secret from. */
+export const OPA_SECRET_VARIABLE = 'OPA_CLIENT_SECRET';
+
+/** The platform's OPA's port (its API, `/health`). */
+export const OPA_PORT = 8181;
+
+/**
+ * The platform's OPA's configuration (CLAUDE.md, Decisions: one shared
+ * OPA; `../../../infra/opa/config.yaml` is the local equivalent): Themis's
+ * one bundle, with OPA's own token from Pistis (client credentials, the
+ * `opa` client; OPA asks for it only over https), its secret from the
+ * environment (OPA substitutes `${…}` in its configuration), and the last
+ * bundle kept, so a restart without Themis still decides with it.
+ */
+export function opaConfig(themisUrl: string, pistisIssuer: string): string {
+  return JSON.stringify({
+    services: {
+      themis: {
+        url: `${themisUrl}/v1`,
+        credentials: {
+          oauth2: {
+            token_url: `${pistisIssuer}/token`,
+            client_id: 'opa',
+            client_secret: `\${${OPA_SECRET_VARIABLE}}`,
+            scopes: ['platform:read'],
+          },
+        },
+      },
+    },
+    bundles: {
+      aether: {
+        service: 'themis',
+        resource: 'bundles/aether',
+        persist: true,
+        polling: { min_delay_seconds: 10, max_delay_seconds: 30 },
+      },
+    },
+    persistence_directory: '/var/opa',
+  });
+}
+
+/** The arguments the platform's OPA runs with. */
+export const opaArgs = (configFile: string): string[] => [
+  'run',
+  '--server',
+  `--addr=0.0.0.0:${OPA_PORT}`,
+  '--log-level=info',
+  `--config-file=${configFile}`,
+];
+
+/** The variables RustFS reads its keys from. */
+export const RUSTFS_ACCESS_VARIABLE = 'RUSTFS_ACCESS_KEY';
+export const RUSTFS_SECRET_VARIABLE = 'RUSTFS_SECRET_KEY';
+
+/** RustFS's S3 API port. */
+export const RUSTFS_PORT = 9000;

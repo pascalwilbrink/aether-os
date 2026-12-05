@@ -23,8 +23,17 @@ export interface PlatformOutputs {
   pistisIssuer: string;
   /** The OpenTelemetry Collector's OTLP endpoint; none: no telemetry. */
   otlpEndpoint?: string;
-  /** The shared OPA's URL; none yet (roadmap step 4). */
+  /**
+   * The shared OPA's URL; none until OpenBao is bootstrapped (its client
+   * secret) and the routes have TLS (its token URL must be https).
+   */
   opaUrl?: string;
+  /**
+   * The S3-compatible storage (Proposal: RustFS, open question 3): its
+   * address inside the deployment and the public one signed URLs use; none
+   * until OpenBao is bootstrapped (its keys).
+   */
+  storage?: { endpoint: string; publicEndpoint: string };
   /** OpenBao's address inside the deployment. */
   openbaoAddr: string;
   /** Whether a person bootstrapped OpenBao (BOOTSTRAP.md): secrets can be read. */
@@ -80,6 +89,8 @@ export type EnvVar =
 /** What a service's containers run with. */
 export interface WorkloadSpec {
   service: string;
+  /** A NestJS service runs the entrypoint's `start` or `migrate`; an app its image's own command. */
+  kind: 'nest-service' | 'next-app';
   /** The image, with its registry and tag. */
   image: string;
   port: number;
@@ -94,4 +105,15 @@ export interface RouteSpec {
   port: number;
   host: string;
   path: string;
+}
+
+/**
+ * The platform's S3-compatible storage (Proposal: RustFS, open question 3),
+ * from Loculus's descriptor: its public host, the access key's id, and
+ * where its secret is in OpenBao (the same path Loculus reads).
+ */
+export interface StorageSpec {
+  host: string;
+  accessKeyId: string;
+  secretPath: string;
 }

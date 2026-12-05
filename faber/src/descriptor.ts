@@ -24,6 +24,33 @@ export const zSecretPath = z
     'an OpenBao path such as platform/services/polis/smtp-url (never a value)',
   );
 
+/**
+ * The platform permissions a service's Pistis client may ask for (Krepis's
+ * `PLATFORM_PERMISSIONS`; Pistis's `PISTIS_CLIENTS` accepts the same).
+ */
+export const PLATFORM_PERMISSIONS = [
+  'platform:read',
+  'platform:manage',
+  'model:invoke',
+] as const;
+
+/** What a platform service's client may exchange tokens for (Pistis). */
+export const TOKEN_EXCHANGES = ['task-token', 'session-token'] as const;
+
+/**
+ * A Pistis client: its id alone (a service's: `platform:read`; an app's: a
+ * public client), or with what it may do beyond that.
+ */
+const zPistisClient = z.union([
+  name,
+  z.strictObject({
+    id: name,
+    /** Default: platform:read. */
+    permissions: z.array(z.enum(PLATFORM_PERMISSIONS)).min(1).optional(),
+    tokenExchange: z.array(z.enum(TOKEN_EXCHANGES)).min(1).optional(),
+  }),
+]);
+
 /** Why an image needs something: written above it in the Dockerfile. */
 const why = z.string().min(1);
 
@@ -103,8 +130,12 @@ export const zDescriptor = z.strictObject({
   database: name.optional(),
   /** A RabbitMQ account limited to its own exchanges and queues. */
   bus: z.boolean().default(false),
-  /** Its own Pistis client (client credentials). */
-  pistisClient: name.optional(),
+  /**
+   * Its own Pistis client: a service's (client credentials, its secret at
+   * `secrets.PISTIS_CLIENT_SECRET`), an app's (public, code flow, redirect
+   * URIs from its route). Every one is in Pistis's `PISTIS_CLIENTS`.
+   */
+  pistisClient: zPistisClient.optional(),
   /** Services it calls: their URLs become `<SERVICE>_URL`. */
   calls: z.array(name).default([]),
   /** Its public route; none for an internal service. */
@@ -123,6 +154,29 @@ export const zDescriptor = z.strictObject({
 });
 
 export type Descriptor = z.infer<typeof zDescriptor>;
+
+/** A descriptor's Pistis client, its defaults filled in. */
+export interface PistisClient {
+  id: string;
+  permissions: (typeof PLATFORM_PERMISSIONS)[number][];
+  tokenExchange: (typeof TOKEN_EXCHANGES)[number][];
+}
+
+/** The descriptor's Pistis client, if it has one. */
+export function pistisClientOf(
+  descriptor: Pick<Descriptor, 'pistisClient'>,
+): PistisClient | undefined {
+  const client = descriptor.pistisClient;
+  if (client === undefined) return undefined;
+  if (typeof client === 'string') {
+    return { id: client, permissions: ['platform:read'], tokenExchange: [] };
+  }
+  return {
+    id: client.id,
+    permissions: client.permissions ?? ['platform:read'],
+    tokenExchange: client.tokenExchange ?? [],
+  };
+}
 
 export class DescriptorError extends Error {}
 

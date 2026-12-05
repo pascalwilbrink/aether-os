@@ -1,4 +1,4 @@
-import type { Descriptor } from './descriptor.js';
+import { type Descriptor, pistisClientOf } from './descriptor.js';
 
 /**
  * A variable the deployment sets itself, from the descriptor and the
@@ -19,6 +19,17 @@ export interface DerivedVariable {
 /** `<SERVICE>_URL` for a service name (`ergon` → `ERGON_URL`). */
 export const urlVariable = (service: string): string =>
   `${service.toUpperCase().replaceAll('-', '_')}_URL`;
+
+/**
+ * The variable its Pistis client's id goes in: a NestJS service's
+ * `PISTIS_CLIENT_ID`, an app's `<APP>_CLIENT_ID` (`IRIS_CLIENT_ID`).
+ */
+export const clientIdVariable = (
+  descriptor: Pick<Descriptor, 'service' | 'kind'>,
+): string =>
+  descriptor.kind === 'next-app'
+    ? `${descriptor.service.toUpperCase().replaceAll('-', '_')}_CLIENT_ID`
+    : 'PISTIS_CLIENT_ID';
 
 /**
  * Every variable the deployment derives for this descriptor, whether or not
@@ -59,7 +70,24 @@ export function derivedVariables(descriptor: Descriptor): DerivedVariable[] {
       source: 'the platform: a token for the service’s own OpenBao policy',
       sample: null,
     },
+    {
+      name: 'S3_ENDPOINT',
+      source: 'the platform’s storage (RustFS)',
+      sample: 'http://rustfs:9000',
+    },
+    {
+      name: 'S3_PUBLIC_ENDPOINT',
+      source: 'the platform’s storage, its public route',
+      sample: 'https://files.example.com',
+    },
   ];
+  if (descriptor.kind === 'next-app' && descriptor.route) {
+    derived.push({
+      name: urlVariable(service),
+      source: 'its route',
+      sample: `https://${descriptor.route.host}.example.com`,
+    });
+  }
   if (descriptor.database) {
     derived.push({
       name: 'DATABASE_URL',
@@ -74,11 +102,12 @@ export function derivedVariables(descriptor: Descriptor): DerivedVariable[] {
       sample: `amqp://${service}@rabbitmq:5672`,
     });
   }
-  if (descriptor.pistisClient) {
+  const client = pistisClientOf(descriptor);
+  if (client) {
     derived.push({
-      name: 'PISTIS_CLIENT_ID',
+      name: clientIdVariable(descriptor),
       source: 'its pistisClient',
-      sample: descriptor.pistisClient,
+      sample: client.id,
     });
   }
   if (service === 'pistis') {

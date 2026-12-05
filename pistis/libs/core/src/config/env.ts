@@ -30,9 +30,13 @@ const zClient = z
     ),
     /** Platform services only: what they may exchange for (`task-token`: Hephaestus). */
     token_exchange: z.array(z.enum(['task-token', 'session-token'])).optional(),
-    /** Platform services only: the platform permissions they may ask for. */
+    /**
+     * Platform services only: the platform permissions they may ask for,
+     * Krepis's `PLATFORM_PERMISSIONS` (kept here so this module stays plain
+     * Zod: Faber imports it).
+     */
     platform_permissions: z
-      .array(z.enum(['platform:read', 'platform:manage']))
+      .array(z.enum(['platform:read', 'platform:manage', 'model:invoke']))
       .optional(),
     token_endpoint_auth_method: z.enum([
       'none',

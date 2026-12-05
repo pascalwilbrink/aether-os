@@ -1,5 +1,10 @@
-import type { Descriptor } from '../descriptor.js';
-import { urlVariable } from '../derived.js';
+import { type Descriptor, pistisClientOf } from '../descriptor.js';
+import { clientIdVariable, urlVariable } from '../derived.js';
+import {
+  clientSecretPaths,
+  type PistisClientSpec,
+  pistisClientsTemplate,
+} from './clients.js';
 import type { EnvVar, PlatformOutputs } from './model.js';
 
 /**
@@ -12,6 +17,8 @@ export const PLATFORM_VARIABLES = [
   'OPENBAO_ADDR',
   'OPENBAO_TOKEN',
   'PISTIS_CLIENTS',
+  'S3_ENDPOINT',
+  'S3_PUBLIC_ENDPOINT',
 ] as const;
 
 export type PlatformVariable = (typeof PLATFORM_VARIABLES)[number];
@@ -27,8 +34,12 @@ export interface ServiceParts {
   busSecret?: string;
   /** The secret holding each `secrets` variable, under its own name. */
   secretsSecret?: string;
-  /** A called service's URL inside the deployment. */
+  /** A called service's URL: inside the deployment, or an app's public one. */
   serviceUrl: (service: string) => string;
+  /** Its own public address (an app's `<APP>_URL`). */
+  url?: string;
+  /** Pistis's: every client it serves (`PISTIS_CLIENTS`). */
+  pistisClients?: readonly PistisClientSpec[];
 }
 
 /**
@@ -44,17 +55,25 @@ export function serviceEnvironment(
   parts: ServiceParts,
 ): EnvVar[] {
   const { service } = descriptor;
+  const app = descriptor.kind === 'next-app';
   const env: EnvVar[] = [
     { name: 'NODE_ENV', value: 'production' },
     { name: 'PORT', value: String(descriptor.port) },
-    { name: 'LOG_FORMAT', value: 'json' },
   ];
-  if (platform.otlpEndpoint) {
-    env.push({
-      name: 'OTEL_EXPORTER_OTLP_ENDPOINT',
-      value: platform.otlpEndpoint,
-    });
+  // Krepis's logging and telemetry; apps don't read them.
+  if (!app) {
+    env.push({ name: 'LOG_FORMAT', value: 'json' });
+    if (platform.otlpEndpoint) {
+      env.push({
+        name: 'OTEL_EXPORTER_OTLP_ENDPOINT',
+        value: platform.otlpEndpoint,
+      });
+    }
   }
+  const secret = (name: string): EnvVar => ({
+    name,
+    from: { secret: required(parts.secretsSecret, 'secrets'), key: name },
+  });
 
   for (const variable of [...uses].sort()) {
     switch (variable) {
@@ -72,23 +91,47 @@ export function serviceEnvironment(
             `${service} reads OPENBAO_TOKEN, which comes from OpenBao (platform/services/${service}/openbao-token): bootstrap OpenBao first (deploy/platform/BOOTSTRAP.md)`,
           );
         }
-        env.push({
-          name: variable,
-          from: { secret: parts.secretsSecret, key: variable },
-        });
+        env.push(secret(variable));
         break;
       case 'OPA_URL':
         if (!platform.opaUrl) {
           throw new NotDeployableError(
-            `${service} reads OPA_URL, but the platform has no shared OPA yet (faber/CLAUDE.md, Roadmap step 4)`,
+            `${service} reads OPA_URL, but the platform runs no OPA yet: it needs OpenBao bootstrapped (its client secret) and TLS (aether:tlsEmail or aether:tlsIssuer: its token URL must be https), then the platform deployed again`,
           );
         }
         env.push({ name: variable, value: platform.opaUrl });
         break;
+      case 'S3_ENDPOINT':
+      case 'S3_PUBLIC_ENDPOINT':
+        if (!platform.storage) {
+          throw new NotDeployableError(
+            `${service} reads ${variable}, but the platform runs no storage yet: bootstrap OpenBao (its keys), then deploy the platform again`,
+          );
+        }
+        env.push({
+          name: variable,
+          value:
+            variable === 'S3_ENDPOINT'
+              ? platform.storage.endpoint
+              : platform.storage.publicEndpoint,
+        });
+        break;
       case 'PISTIS_CLIENTS':
-        throw new NotDeployableError(
-          `${service} reads PISTIS_CLIENTS, which the platform doesn't write yet (faber/CLAUDE.md, Roadmap step 4)`,
-        );
+        if (!parts.pistisClients) {
+          throw new Error(
+            `${service} reads PISTIS_CLIENTS, but its program lists no clients (faber generate ${service})`,
+          );
+        }
+        env.push({
+          name: variable,
+          template: pistisClientsTemplate(
+            parts.pistisClients,
+            platform.scheme,
+            platform.domain,
+          ),
+          secret: required(parts.secretsSecret, 'secrets'),
+        });
+        break;
     }
   }
 
@@ -106,8 +149,15 @@ export function serviceEnvironment(
       secret: required(parts.busSecret, 'bus'),
     });
   }
-  if (descriptor.pistisClient) {
-    env.push({ name: 'PISTIS_CLIENT_ID', value: descriptor.pistisClient });
+  const client = pistisClientOf(descriptor);
+  if (client) {
+    env.push({ name: clientIdVariable(descriptor), value: client.id });
+  }
+  if (app) {
+    env.push({
+      name: urlVariable(service),
+      value: required(parts.url, 'route'),
+    });
   }
   for (const called of [...descriptor.calls].sort()) {
     env.push({ name: urlVariable(called), value: parts.serviceUrl(called) });
@@ -116,10 +166,7 @@ export function serviceEnvironment(
     env.push({ name, value });
   }
   for (const [name] of sortedEntries(descriptor.secrets)) {
-    env.push({
-      name,
-      from: { secret: required(parts.secretsSecret, 'secrets'), key: name },
-    });
+    env.push(secret(name));
   }
   return env;
 }
@@ -128,10 +175,15 @@ export function serviceEnvironment(
 export function secretPaths(
   descriptor: Descriptor,
   uses: readonly PlatformVariable[],
+  pistisClients: readonly PistisClientSpec[] = [],
 ): Record<string, string> {
   const paths: Record<string, string> = { ...descriptor.secrets };
   if (uses.includes('OPENBAO_TOKEN')) {
     paths.OPENBAO_TOKEN = openbaoTokenPath(descriptor.service);
+  }
+  // Pistis: every service client's secret, a placeholder in PISTIS_CLIENTS.
+  if (uses.includes('PISTIS_CLIENTS')) {
+    Object.assign(paths, clientSecretPaths(pistisClients));
   }
   return Object.fromEntries(sortedEntries(paths));
 }
@@ -142,7 +194,7 @@ export const openbaoTokenPath = (service: string): string =>
 
 function required(value: string | undefined, part: string): string {
   if (!value) {
-    throw new Error(`The target made no ${part} secret`);
+    throw new Error(`The target made no ${part} for it`);
   }
   return value;
 }

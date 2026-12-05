@@ -16,6 +16,7 @@ bus: true
 pistisClient: kerykes
 calls:
   - ergon
+  - iris
   - pistis
   - polis
 config:
@@ -23,5 +24,3 @@ config:
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/kerykes
   SMTP_URL: platform/services/kerykes/smtp-url
-
-# Defaults to a local address (set in config for a deployment): IRIS_URL ("http://localhost:3000").
