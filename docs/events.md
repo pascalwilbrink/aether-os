@@ -66,11 +66,11 @@ Rules:
 | `project.department-changed` | `projectId`, `from`, `to` (department IDs or null) | Seshat (which department's knowledge a project sees) |
 | `department.created` / `department.updated` / `department.archived` | `departmentId` (and `slug` on `department.created`) | Seshat (planned), Iris |
 | `membership.granted` | `principal`, `scope` (organization or project), `roles` | Pistis, Iris, Kerykes |
-| `membership.role-changed` | `principal`, `scope`, `from`, `to` (role lists) | Pistis, every service (drop cached permissions; Kerykes updates its recipient copy) |
-| `membership.revoked` | `principal`, `scope` | Pistis, every service |
+| `membership.role-changed` | `principal`, `scope`, `from`, `to` (role lists) | every service but Loculus (Krepis's `AccessChanges`: refuses tokens issued before it, `identity.md` Revocation); Kerykes updates its recipient copy |
+| `membership.revoked` | `principal`, `scope` | every service but Loculus (`AccessChanges`, as above); Kerykes updates its recipient copy |
 | `project-membership.granted` | `membershipId`, `principal`, `scope` (`project`: organization and project), `role` | Pistis, Iris, Kerykes |
-| `project-membership.role-changed` | `membershipId`, `principal`, `scope`, `from`, `to` (one role each); also when a lowered organization role capped the grant | every service (drop cached permissions) |
-| `project-membership.revoked` | `membershipId`, `principal`, `scope`; also when the organization membership went | every service |
+| `project-membership.role-changed` | `membershipId`, `principal`, `scope`, `from`, `to` (one role each); also when a lowered organization role capped the grant | every service but Loculus (`AccessChanges`); Kerykes |
+| `project-membership.revoked` | `membershipId`, `principal`, `scope`; also when the organization membership went | every service but Loculus (`AccessChanges`); Kerykes |
 
 ### Agora (`agora.events`)
 

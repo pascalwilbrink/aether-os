@@ -1,6 +1,7 @@
 import { Initial1795023066097 } from './1795023066097-Initial.js';
 import { PullRequests1795028853653 } from './1795028853653-PullRequests.js';
 import { WebhookDeliveryOrganization1795045099928 } from './1795045099928-WebhookDeliveryOrganization.js';
+import { AccessChangesAndInbox1796500000000 } from './1796500000000-AccessChangesAndInbox.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -12,4 +13,5 @@ export const migrations = [
   Initial1795023066097,
   PullRequests1795028853653,
   WebhookDeliveryOrganization1795045099928,
+  AccessChangesAndInbox1796500000000,
 ];

@@ -1,4 +1,8 @@
-import { OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { AgentVersionEntity } from '../../libs/agents/src/agent-version.entity.js';
 import { AgentEntity } from '../../libs/agents/src/agent.entity.js';
@@ -16,4 +20,6 @@ export const entities = [
   CouncilEntity,
   CouncilVersionEntity,
   OutboxMessageEntity,
+  AccessChangeEntity,
+  InboxMessageEntity,
 ];

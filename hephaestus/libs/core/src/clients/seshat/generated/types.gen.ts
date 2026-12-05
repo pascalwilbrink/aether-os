@@ -435,8 +435,9 @@ export type CommonOpenapiProblem = {
   instance: string;
   /**
    * Stable, machine-readable code: `VALIDATION_FAILED`,
-   * `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`,
-   * `VERSION_MISMATCH`, `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+   * `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+   * `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+   * `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
    * a domain error code listed by the operation.
    *
    */
@@ -553,7 +554,9 @@ export type ListKnowledgeItemsErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -608,7 +611,9 @@ export type CreateKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -668,7 +673,9 @@ export type GetKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -718,7 +725,9 @@ export type UpdateKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -790,7 +799,9 @@ export type ListKnowledgeItemVersionsErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -852,7 +863,9 @@ export type ListKnowledgeItemPassagesErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -902,7 +915,9 @@ export type AcceptKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -962,7 +977,9 @@ export type RejectKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1022,7 +1039,9 @@ export type RetireKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1081,7 +1100,9 @@ export type CreateKnowledgeDocumentErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1141,7 +1162,9 @@ export type UpdateKnowledgeDocumentErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1212,7 +1235,9 @@ export type ListKnowledgeRepositoriesErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1265,7 +1290,9 @@ export type DeleteKnowledgeRepositoryErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1328,7 +1355,9 @@ export type GetKnowledgeRepositoryErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1381,7 +1410,9 @@ export type PutKnowledgeRepositoryErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1444,7 +1475,9 @@ export type SyncKnowledgeRepositoryErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1503,7 +1536,9 @@ export type SearchKnowledgeErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1569,7 +1604,9 @@ export type ListDepartmentKnowledgeItemsErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1621,7 +1658,9 @@ export type CreateDepartmentKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1684,7 +1723,9 @@ export type GetDepartmentKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1737,7 +1778,9 @@ export type UpdateDepartmentKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1812,7 +1855,9 @@ export type ListDepartmentKnowledgeItemVersionsErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1865,7 +1910,9 @@ export type AcceptDepartmentKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1928,7 +1975,9 @@ export type RejectDepartmentKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -1991,7 +2040,9 @@ export type RetireDepartmentKnowledgeItemErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;
@@ -2053,7 +2104,9 @@ export type SearchDepartmentKnowledgeErrors = {
   /**
    * `FORBIDDEN`: the token is valid but lacks the permission
    * (`x-permission` on the operation). Another organization's resources
-   * are 404, not 403.
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
    *
    */
   403: CommonOpenapiProblem;

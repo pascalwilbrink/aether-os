@@ -44,6 +44,7 @@ import { TaskWorkContext1795600000000 } from './1795600000000-TaskWorkContext.js
 import { PolicyDenied1795700000000 } from './1795700000000-PolicyDenied.js';
 import { DropModelTables1795800000000 } from './1795800000000-DropModelTables.js';
 import { PolicyPins1796200000000 } from './1796200000000-PolicyPins.js';
+import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -98,4 +99,5 @@ export const migrations = [
   PolicyDenied1795700000000,
   DropModelTables1795800000000,
   PolicyPins1796200000000,
+  AccessChanges1796500000000,
 ];

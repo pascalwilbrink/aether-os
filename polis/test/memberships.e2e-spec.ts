@@ -250,6 +250,9 @@ describe('Memberships (e2e)', () => {
       .put(`${base}/${founder.id}`)
       .send({ roles: ['owner', 'admin'] })
       .expect(200);
+    // Their access changed: tokens issued before then are refused, so a
+    // fresh one (Iris gets it when refused).
+    owner = await asOwner(app, orgId, 'user-0');
 
     // With a second owner, either can go.
     const second = await add({ roles: ['owner'] }).expect(201);
@@ -257,7 +260,11 @@ describe('Memberships (e2e)', () => {
       .put(`${base}/${founder.id}`)
       .send({ roles: ['member'] })
       .expect(200);
-    const last = await http().delete(`${base}/${second.body.id}`).expect(409);
+    const last = await (
+      await asOwner(app, orgId, 'user-1')
+    )
+      .delete(`${base}/${second.body.id}`)
+      .expect(409);
     expect(last.body.code).toBe('LAST_OWNER');
   });
 

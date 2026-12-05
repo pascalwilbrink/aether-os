@@ -7,5 +7,7 @@ export async function resetDatabase(
 ): Promise<void> {
   await app
     .get(DataSource)
-    .query('TRUNCATE automations, automation_runs, outbox, inbox');
+    .query(
+      'TRUNCATE automations, automation_runs, outbox, inbox, access_changes',
+    );
 }

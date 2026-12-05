@@ -1,4 +1,8 @@
-import { InboxMessageEntity, OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { PolicySetEntity, PolicySetVersionEntity } from '@themis/policy-sets';
 
@@ -8,4 +12,5 @@ export const entities = [
   InboxMessageEntity,
   PolicySetEntity,
   PolicySetVersionEntity,
+  AccessChangeEntity,
 ];

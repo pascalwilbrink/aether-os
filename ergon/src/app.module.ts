@@ -11,6 +11,8 @@ import {
   ErgonEventsModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@ergon/core';
 import { WorkItemsModule } from '@ergon/work-items';
 
@@ -55,7 +57,7 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
       service: 'ergon',
       publish: ERGON_PUBLISHED_EVENTS,
       subscribe: {
-        polis: POLIS_SUBSCRIPTIONS,
+        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
         agora: AGORA_SUBSCRIPTIONS,
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
@@ -69,6 +71,9 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

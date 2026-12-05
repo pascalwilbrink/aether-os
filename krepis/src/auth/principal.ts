@@ -35,6 +35,12 @@ export interface Principal {
   readonly actor: { readonly sub: string } | null;
   /** The token's scopes (`scope`). */
   readonly scopes: readonly string[];
+  /**
+   * When Pistis issued the token (`iat`, seconds since the epoch), for
+   * refusing tokens older than a change to the principal's access
+   * (`AccessChanges`). Absent in principals made without a token.
+   */
+  readonly issuedAt?: number;
 }
 
 const zUuid = z.uuid();
@@ -61,6 +67,7 @@ export const zAccessTokenClaims = z
     session_id: zUuid.optional(),
     act: z.object({ sub: z.string() }).loose().optional(),
     scope: z.string().optional(),
+    iat: z.number().optional(),
   })
   .loose()
   .refine(
@@ -95,5 +102,6 @@ export function principalFromClaims(
     sessionId: claims.session_id ?? null,
     actor: claims.act ? { sub: claims.act.sub } : null,
     scopes: claims.scope?.split(' ').filter(Boolean) ?? [],
+    ...(claims.iat === undefined ? {} : { issuedAt: claims.iat }),
   };
 }

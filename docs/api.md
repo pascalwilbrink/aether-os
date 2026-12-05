@@ -99,6 +99,7 @@ Status codes:
 | `400` | Validation failed, malformed body, invalid UUID or cursor | `VALIDATION_FAILED` (with `errors`), `INVALID_CURSOR` |
 | `401` | Missing, invalid or expired token | `UNAUTHENTICATED` |
 | `403` | Authenticated, but missing the permission | `FORBIDDEN` |
+| `403` | The token was issued before Polis revoked or changed its principal's access (`identity.md`, Revocation): get a fresh token and retry | `ACCESS_CHANGED` |
 | `404` | Doesn't exist, or belongs to another organization (never confirm other tenants' IDs) | `NOT_FOUND` |
 | `409` | A domain rule forbids it (the `DomainError` codes) | e.g. `PROJECT_ARCHIVED` |
 | `412` | `If-Match` didn't match the current version | `VERSION_MISMATCH` |

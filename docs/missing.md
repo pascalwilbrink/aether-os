@@ -30,7 +30,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
 | **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
 | **`ETag` / `If-Match` on every API** | `api.md` (Not yet) | Some services have it, not all. |
-| **Refusing revoked members before their token expires** | `identity.md` (Not yet) | A revoked membership keeps working until the token expires; only Kerykes consumes `membership.revoked`, to stop notifying. |
+| **Loculus refusing tokens older than an access change** | `identity.md` (Revocation) | Every other service refuses them (Krepis's `AccessChangesModule`, 2026-12-05). Loculus has no event bus (no outbox, no RabbitMQ), so a revoked member can still upload and download a project's files until their token expires (15 minutes at most). |
 | **Organization and project deletion** | `events.md` (`organization.deleted`, `project.deleted` not built) | Polis can suspend and archive, never delete. |
 
 ## 3. Services that don't exist yet
@@ -107,7 +107,7 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 
 
 - ~~`models.md` said policy checks, the gateway's HTTP endpoint and LLM spans to Langfuse weren't built~~: all three are; corrected.
-- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), but no service refuses a revoked member's token before it expires; that stays missing (section 2).
+- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), and since 2026-12-05 every service but Loculus refuses a token older than a change to its principal's access (`AccessChangesModule`; Loculus stays in section 2).
 - ~~`../faber/CLAUDE.md` said services don't read OpenBao yet~~: they do for tenants' secrets; it now says only their own configuration secrets are missing.
 
 ## Suggested order

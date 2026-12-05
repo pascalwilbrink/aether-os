@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 
 import {
+  AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
   postgresOptions,
@@ -46,6 +47,7 @@ export default new DataSource(
       ProjectEntity,
       MembershipEntity,
       OutboxMessageEntity,
+      AccessChangeEntity,
       ProjectMembershipEntity,
       DepartmentEntity,
       UserEntity,

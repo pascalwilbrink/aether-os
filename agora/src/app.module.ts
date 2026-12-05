@@ -11,6 +11,8 @@ import {
   HealthModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
 } from '@agora/core';
 import { AgentsModule } from '@agora/agents';
 import { CouncilsModule } from '@agora/councils';
@@ -41,6 +43,8 @@ import { SkillsModule } from '@agora/skills';
     EventsModule.forRoot({
       service: 'agora',
       publish: AGORA_PUBLISHED_EVENTS,
+      // Polis's access changes, through the inbox (AccessChangesModule).
+      subscribe: { polis: ACCESS_CHANGE_EVENTS },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -51,6 +55,9 @@ import { SkillsModule } from '@agora/skills';
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

@@ -1,3 +1,5 @@
+export * from './access-change.entity.js';
+export * from './access-changes.js';
 export * from './access-control.service.js';
 export * from './auth.guard.js';
 export * from './auth.module.js';

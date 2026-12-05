@@ -1,4 +1,8 @@
-import { OutboxMessageEntity } from '@aether-os/krepis';
+import {
+  AccessChangeEntity,
+  InboxMessageEntity,
+  OutboxMessageEntity,
+} from '@aether-os/krepis';
 
 import { ConnectRequestEntity } from '../../libs/installations/src/connect-request.entity.js';
 import { InstallationEntity } from '../../libs/installations/src/installation.entity.js';
@@ -16,4 +20,6 @@ export const entities = [
   RepositoryLinkEntity,
   PullRequestEntity,
   OutboxMessageEntity,
+  AccessChangeEntity,
+  InboxMessageEntity,
 ];

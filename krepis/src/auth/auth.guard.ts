@@ -3,12 +3,15 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
+import { ProblemException } from '../http/problem.exception.js';
+import { ACCESS_CHANGED, AccessChanges } from './access-changes.js';
 import { ACCESS_METADATA, type AccessRule } from './decorators.js';
 import { PermissionEvaluator } from './permission-evaluator.js';
 import { isProjectPermission } from './permissions.js';
@@ -25,7 +28,12 @@ interface AuthRequest {
 /**
  * The global guard (docs/identity.md, Enforcement), in three steps:
  *
- * 1. **Authentication:** a valid Pistis bearer token (401 otherwise).
+ * 1. **Authentication:** a valid Pistis bearer token (401 otherwise). With
+ *    `AccessChangesModule`, a user's or service account's token issued
+ *    before Polis revoked or changed its access in the token's
+ *    organization is refused with a 403 (`ACCESS_CHANGED`): a client gets
+ *    a fresh token (Pistis refuses one to a principal no longer a member)
+ *    and tries again.
  * 2. **Tenancy:** an `:organizationId` in the route must be the token's
  *    organization, and for a task token a `:projectId` its project. A
  *    mismatch is a 404, so other tenants' IDs aren't confirmed to exist.
@@ -44,6 +52,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly verifier: TokenVerifier,
     private readonly evaluator: PermissionEvaluator,
+    @Optional() private readonly accessChanges?: AccessChanges,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -72,6 +81,13 @@ export class AuthGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<AuthRequest>();
     const principal = await this.authenticate(request);
+    if (this.accessChanges?.isStale(principal)) {
+      throw new ProblemException(
+        403,
+        ACCESS_CHANGED,
+        'Your access changed after this token was issued: get a new token',
+      );
+    }
     request.principal = principal;
     const requestContext = currentRequestContext();
     if (requestContext) {

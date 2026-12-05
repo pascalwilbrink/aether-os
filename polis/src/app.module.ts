@@ -11,6 +11,7 @@ import {
   PolisEventsModule,
   serviceCheck,
   type Env,
+  AccessChangesModule,
 } from '@polis/core';
 import { DepartmentsModule } from '@polis/departments';
 import { MembershipsModule } from '@polis/memberships';
@@ -53,6 +54,9 @@ export const PISTIS_SUBSCRIPTIONS = USER_EVENTS;
         }),
       },
     }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],

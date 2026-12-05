@@ -10,5 +10,7 @@ export async function resetDatabase(
 ): Promise<void> {
   await app
     .get(DataSource)
-    .query('TRUNCATE agents, model_keys, model_calls, budgets, outbox, inbox');
+    .query(
+      'TRUNCATE agents, model_keys, model_calls, budgets, outbox, inbox, access_changes',
+    );
 }
