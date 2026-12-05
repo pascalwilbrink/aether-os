@@ -454,6 +454,61 @@ build:
       );
     });
 
+    it('diffs what generate would change, writing nothing', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await expect(run(['diff', 'gamma'])).rejects.toThrow(
+        'faber diff: no deploy/settings.yaml yet: pass --target, or run faber generate first',
+      );
+
+      // Before anything is generated, every file is new.
+      printed = [];
+      await run(['diff', 'gamma', '--target', 'docker']);
+      expect(printed).toContain('--- /dev/null');
+      expect(printed).toContain('+++ b/deploy/services/gamma/index.ts');
+      expect(printed).toContain('+target: docker');
+      expect(existsSync(join(root, 'deploy'))).toBe(false);
+
+      await run(['generate', 'gamma', '--target', 'docker']);
+      printed = [];
+      await run(['diff']);
+      expect(printed).toEqual(['No changes under deploy/ (docker)']);
+
+      // A hand edit shows as a hunk turning it back.
+      const program = join(root, 'deploy/services/gamma/index.ts');
+      const text = await readFile(program, 'utf8');
+      const lines = text.split('\n');
+      await writeFile(program, ['// mine', ...lines.slice(1)].join('\n'));
+      printed = [];
+      await run(['diff']);
+      expect(printed.slice(0, 3)).toEqual([
+        '--- a/deploy/services/gamma/index.ts',
+        '+++ b/deploy/services/gamma/index.ts',
+        '@@ -1,4 +1,4 @@',
+      ]);
+      expect(printed[3]).toBe('-// mine');
+      expect(printed[4]).toBe(`+${lines[0]}`);
+      expect(await readFile(program, 'utf8')).toContain('// mine');
+
+      // Another target changes the settings and the platform, not the services.
+      printed = [];
+      await run(['diff', '--target', 'kubernetes']);
+      expect(printed).toContain('-target: docker');
+      expect(printed).toContain('+target: kubernetes');
+      expect(printed).toContain('+++ b/deploy/platform/index.ts');
+    });
+
+    it('notes a program left for a service without a descriptor', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await run(['generate', '--all', '--target', 'docker']);
+      await rm(join(root, 'gamma/faber.yaml'));
+      printed = [];
+      await run(['diff']);
+      expect(printed).toContain(
+        'deploy/services/gamma has no faber.yaml any more: generate leaves it, remove it',
+      );
+      expect(printed).not.toContain('No changes under deploy/ (docker)');
+    });
+
     it('needs the target in CI, and Pistis with a route', async () => {
       await setUp([PISTIS, GAMMA]);
       await expect(run(['generate', 'gamma'])).rejects.toThrow(
