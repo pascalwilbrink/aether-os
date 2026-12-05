@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 
 import { Command } from 'commander';
 
@@ -11,7 +11,21 @@ import {
   readDescriptor,
   renderDescriptor,
 } from './descriptor.js';
-import { readEnvironment } from './environment.js';
+import { pistisClients } from './components/clients.js';
+import { TARGETS, type TargetName } from './components/model.js';
+import { readEnvironment, readKindEnvironment } from './environment.js';
+import {
+  DEPLOY_DIR,
+  DEPLOY_SETTINGS,
+  type GeneratedFile,
+  platformProgram,
+  platformVariables,
+  readDeploySettings,
+  renderDeploySettings,
+  serviceProgram,
+  TARGET_CHOICES,
+} from './generate.js';
+import { DOCKERFILE, renderDockerfile } from './image.js';
 import { initDescriptor } from './init.js';
 import { deploymentOrder } from './order.js';
 import type { Prompts } from './prompts.js';
@@ -58,9 +72,182 @@ async function described(
 }
 
 /**
+ * The described services a command names (every one when none is named);
+ * naming one without a descriptor is an error.
+ */
+function select(
+  workspace: Workspace,
+  all: { pkg: WorkspacePackage; descriptor: Descriptor }[],
+  services: string[],
+): { pkg: WorkspacePackage; descriptor: Descriptor }[] {
+  for (const service of services) {
+    findPackage(workspace, service);
+    if (!all.some((entry) => entry.pkg.name === service)) {
+      throw new FaberError(
+        `${service} has no ${DESCRIPTOR_FILE} (faber init ${service})`,
+      );
+    }
+  }
+  return services.length
+    ? all.filter((entry) => services.includes(entry.pkg.name))
+    : all;
+}
+
+/**
+ * The image's problems: a `build.files` directory the service doesn't have,
+ * and a Dockerfile that isn't what `faber image` writes.
+ */
+async function checkImage(
+  service: string,
+  dir: string,
+  descriptor: Descriptor,
+): Promise<string[]> {
+  const errors: string[] = [];
+  for (const path of Object.keys(descriptor.build?.files ?? {}).sort()) {
+    if (!existsSync(join(dir, path))) {
+      errors.push(`build.files: ${service} has no directory ${path}`);
+    }
+  }
+  const dockerfile = await readText(join(dir, DOCKERFILE));
+  if (descriptor.kind === 'next-app') {
+    // Written by hand (Next.js's standalone output), so only its presence.
+    if (dockerfile === null) errors.push(`${DOCKERFILE} is missing`);
+  } else if (dockerfile === null) {
+    errors.push(`${DOCKERFILE} is missing (faber image ${service})`);
+  } else if (dockerfile !== renderDockerfile(descriptor)) {
+    errors.push(
+      `${DOCKERFILE} isn't what faber image writes (faber image ${service}, and change the descriptor's build rather than the file)`,
+    );
+  }
+  return errors;
+}
+
+/** A file's text, or null when there's none. */
+async function readText(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+type Described = { pkg: WorkspacePackage; descriptor: Descriptor };
+
+/** The platform variables each described service reads, from its build. */
+async function platformUses(
+  all: Described[],
+): Promise<Record<string, ReturnType<typeof platformVariables>>> {
+  const uses: Record<string, ReturnType<typeof platformVariables>> = {};
+  for (const { pkg, descriptor } of all) {
+    uses[descriptor.service] = platformVariables(
+      await readKindEnvironment(descriptor.kind, pkg.name, pkg.dir),
+    );
+  }
+  return uses;
+}
+
+/** The services that have a program under `deploy/services/`. */
+async function generatedServices(root: string): Promise<string[]> {
+  try {
+    const entries = await readdir(join(root, DEPLOY_DIR, 'services'), {
+      withFileTypes: true,
+    });
+    return entries
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+/** Everything `faber generate` writes for these services, on this target. */
+async function deployFiles(
+  target: TargetName,
+  all: Described[],
+  services: string[],
+): Promise<GeneratedFile[]> {
+  const uses = await platformUses(all);
+  const files: GeneratedFile[] = [
+    { path: DEPLOY_SETTINGS, text: renderDeploySettings({ target }) },
+    ...platformProgram(
+      target,
+      all.map((e) => e.descriptor),
+      uses,
+    ),
+  ];
+  const clients = pistisClients(all.map((e) => e.descriptor));
+  for (const { descriptor } of all) {
+    if (services.includes(descriptor.service)) {
+      files.push(
+        ...serviceProgram(descriptor, uses[descriptor.service], clients),
+      );
+    }
+  }
+  return files;
+}
+
+/**
+ * What's out of date under `deploy/`: with services named, their programs
+ * (each reads only its own build); otherwise the platform's too, which
+ * reads every service's, and programs left for a service without a
+ * descriptor.
+ */
+async function checkDeploy(
+  root: string,
+  target: TargetName,
+  all: Described[],
+  named: string[] | null,
+): Promise<string[]> {
+  const generated = await generatedServices(root);
+  const names = new Set(all.map((e) => e.descriptor.service));
+  const stale: string[] = [];
+  let expected: GeneratedFile[];
+  if (named) {
+    const selected = all.filter(
+      (e) =>
+        named.includes(e.descriptor.service) &&
+        generated.includes(e.descriptor.service),
+    );
+    const uses = await platformUses(selected);
+    const clients = pistisClients(all.map((e) => e.descriptor));
+    expected = [
+      { path: DEPLOY_SETTINGS, text: renderDeploySettings({ target }) },
+      ...selected.flatMap(({ descriptor }) =>
+        serviceProgram(descriptor, uses[descriptor.service], clients),
+      ),
+    ];
+  } else {
+    for (const service of generated) {
+      if (!names.has(service)) {
+        stale.push(
+          `${DEPLOY_DIR}/services/${service} has no ${DESCRIPTOR_FILE} any more (remove it)`,
+        );
+      }
+    }
+    expected = await deployFiles(
+      target,
+      all,
+      generated.filter((s) => names.has(s)),
+    );
+  }
+  for (const file of expected) {
+    const path = join(root, DEPLOY_DIR, file.path);
+    if ((await readText(path)) !== file.text) {
+      stale.push(`${relative(root, path)} is out of date (faber generate)`);
+    }
+  }
+  return stale;
+}
+
+/**
  * Faber's command line (commander; questions through inquirer, `Prompts`).
- * `init`, `check` and `list` work on the descriptors; `generate`, `image`
- * and `diff` are declared and come with the roadmap's next steps.
+ * `init`, `check`, `list` and `image` work on the descriptors, `generate`
+ * writes `deploy/`; `diff` is declared and comes later.
  */
 export function createProgram(
   prompts: Prompts,
@@ -100,7 +287,7 @@ export function createProgram(
         }
         if (pkg.kind !== 'nest-service') {
           throw new FaberError(
-            `${name} is a ${pkg.kind}: faber init writes descriptors for NestJS services only, for now (faber/CLAUDE.md, Roadmap)`,
+            `${name} is a ${pkg.kind}: faber init writes descriptors for NestJS services only; write an app's by hand (ui/iris/faber.yaml is one)`,
           );
         }
         // The route's question answered by the options, when given.
@@ -109,6 +296,7 @@ export function createProgram(
           route === undefined
             ? prompts
             : {
+                ...prompts,
                 text: (message, defaultValue) =>
                   message.includes('public host')
                     ? Promise.resolve(route)
@@ -130,16 +318,78 @@ export function createProgram(
 
   program
     .command('generate')
-    .description('Write deploy/services/<service>/ for each service')
-    .argument('[services...]', 'the services (all with --all)')
-    .option('--all', 'every service, and deploy/platform/')
-    .action(notImplemented('generate'));
+    .description(
+      'Write deploy/platform/ and deploy/services/<service>/ for each service (the ones generated before when none is named)',
+    )
+    .argument('[services...]', 'the services (every described one with --all)')
+    .option('--all', 'every described service')
+    .option(
+      '--target <target>',
+      `where it deploys: ${TARGETS.join(' or ')} (asked for the first time when left out, then kept in deploy/settings.yaml)`,
+    )
+    .action(
+      async (services: string[], flags: { all?: boolean; target?: string }) => {
+        const workspace = await readWorkspace(cwd);
+        const all = await described(workspace);
+        if (
+          flags.target &&
+          !(TARGETS as readonly string[]).includes(flags.target)
+        ) {
+          throw new FaberError(
+            `--target ${flags.target}: one of ${TARGETS.join(', ')}`,
+          );
+        }
+        const target =
+          (flags.target as TargetName | undefined) ??
+          (await readDeploySettings(workspace.root))?.target ??
+          (await prompts.select(
+            'Deploy Aether-os with plain Docker or on Kubernetes?',
+            TARGET_CHOICES,
+          ));
+        const names = flags.all
+          ? all.map((e) => e.descriptor.service)
+          : services.length
+            ? select(workspace, all, services).map((e) => e.descriptor.service)
+            : await generatedServices(workspace.root);
+        for (const file of await deployFiles(target, all, names)) {
+          const path = join(workspace.root, DEPLOY_DIR, file.path);
+          const shown = relative(workspace.root, path);
+          if ((await readText(path)) === file.text) {
+            print(`${shown} is current`);
+          } else {
+            await mkdir(dirname(path), { recursive: true });
+            await writeFile(path, file.text);
+            print(`Wrote ${shown}`);
+          }
+        }
+      },
+    );
 
   program
     .command('image')
-    .description("Write each service's Dockerfile from the template")
+    .description(
+      "Write each service's Dockerfile from the template (every one when none is named)",
+    )
     .argument('[services...]')
-    .action(notImplemented('image'));
+    .action(async (services: string[]) => {
+      const workspace = await readWorkspace(cwd);
+      const selected = select(workspace, await described(workspace), services);
+      for (const { pkg, descriptor } of selected) {
+        const file = join(pkg.dir, DOCKERFILE);
+        const path = relative(workspace.root, file);
+        if (descriptor.kind === 'next-app') {
+          print(`${path} is an app's, written by hand`);
+          continue;
+        }
+        const text = renderDockerfile(descriptor);
+        if ((await readText(file)) === text) {
+          print(`${path} is current`);
+        } else {
+          await writeFile(file, text);
+          print(`Wrote ${path}`);
+        }
+      }
+    });
 
   program
     .command('check')
@@ -151,25 +401,28 @@ export function createProgram(
       const workspace = await readWorkspace(cwd);
       const all = await described(workspace);
       const names = new Set(all.map((entry) => entry.descriptor.service));
-      for (const service of services) {
-        findPackage(workspace, service);
-        if (!all.some((entry) => entry.pkg.name === service)) {
-          throw new FaberError(
-            `${service} has no ${DESCRIPTOR_FILE} (faber init ${service})`,
-          );
-        }
-      }
-      const selected = services.length
-        ? all.filter((entry) => services.includes(entry.pkg.name))
-        : all;
+      const selected = select(workspace, all, services);
       let failed = 0;
+      let deployFailed = false;
       for (const { pkg, descriptor } of selected) {
-        const environment = await readEnvironment(pkg.name, pkg.dir);
+        const environment = await readKindEnvironment(
+          descriptor.kind,
+          pkg.name,
+          pkg.dir,
+        );
         const result = checkDescriptor(
           pkg.name,
           descriptor,
           environment,
           names,
+        );
+        if (descriptor.kind !== pkg.kind) {
+          result.errors.push(
+            `kind is ${descriptor.kind}, but ${pkg.name} is a ${pkg.kind} (its dependencies)`,
+          );
+        }
+        result.errors.push(
+          ...(await checkImage(pkg.name, pkg.dir, descriptor)),
         );
         print(`${result.errors.length ? '✗' : '✓'} ${result.service}`);
         for (const error of result.errors) print(`    error: ${error}`);
@@ -180,6 +433,23 @@ export function createProgram(
         print(
           `No ${DESCRIPTOR_FILE} in the workspace yet (faber init <service>)`,
         );
+      }
+      const settings = await readDeploySettings(workspace.root);
+      if (settings) {
+        const stale = await checkDeploy(
+          workspace.root,
+          settings.target,
+          all,
+          services.length ? services : null,
+        );
+        print(
+          `${stale.length ? '✗' : '✓'} ${DEPLOY_DIR}/ (${settings.target})`,
+        );
+        for (const error of stale) print(`    error: ${error}`);
+        if (stale.length) deployFailed = true;
+      }
+      if (deployFailed && !failed) {
+        throw new FaberError(`faber check: ${DEPLOY_DIR}/ is out of date`);
       }
       if (failed) {
         throw new FaberError(

@@ -18,6 +18,13 @@ calls:
 route:
   host: auth
   path: /
+config:
+  # The root account (pistis/CLAUDE.md, Root account): created from the
+  # password below at Pistis's start; people disable it on /setup once
+  # they have their own account, and that sticks. A new password in
+  # OpenBao, then a deployment, updates it and enables it again.
+  ROOT_ACCOUNT_ENABLED: "true"
 secrets:
   PISTIS_COOKIE_KEYS: platform/services/pistis/pistis-cookie-keys
   PISTIS_SIGNING_KEYS: platform/services/pistis/pistis-signing-keys
+  ROOT_ACCOUNT_PASSWORD: platform/services/pistis/root-account-password

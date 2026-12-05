@@ -1,0 +1,34 @@
+# iris's deployment (../../faber/CLAUDE.md, The descriptor).
+# Written by hand (faber init writes NestJS services' only), then checked by `faber check`.
+# No secret values here: secrets are OpenBao paths.
+service: iris
+kind: next-app
+port: 3000
+image: aether-os/iris
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+bus: false
+pistisClient: iris
+calls:
+  - agora
+  - atlas
+  - hephaestus
+  - kairos
+  - kerykes
+  - loculus
+  - pistis
+  - polis
+  - proxenos
+  - pylon
+  - seshat
+route:
+  host: app
+  path: /
+secrets:
+  IRIS_SESSION_SECRET: platform/services/iris/iris-session-secret
+
+# Optional, not set (add to config to set): JAEGER_URL, LANGFUSE_PROJECT_ID, LANGFUSE_URL.

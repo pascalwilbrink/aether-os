@@ -18,3 +18,13 @@ calls:
   - polis
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/themis
+build:
+  files:
+    policies: Themis reads its base policies (policies/base) from there.
+  tools:
+    opa:
+      image: openpolicyagent/opa
+      version: 1.4.2
+      variant: static
+      path: /opa
+      why: Themis checks policy versions and builds bundles with it, at the platform OPA's version.

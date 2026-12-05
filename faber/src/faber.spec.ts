@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createFixture, type FixturePackage } from './fixture.js';
@@ -66,6 +66,16 @@ const answering = (answers: Record<string, string>): Prompts =>
       if (defaultValue !== undefined) return Promise.resolve(defaultValue);
       return Promise.reject(new Error(`Unexpected question: ${message}`));
     },
+    select: <T extends string>(
+      message: string,
+      choices: { value: T }[],
+    ): Promise<T> => {
+      const key = Object.keys(answers).find((part) => message.includes(part));
+      const value = choices.find((c) => key && c.value === answers[key]);
+      return value
+        ? Promise.resolve(value.value)
+        : Promise.reject(new Error(`Unexpected question: ${message}`));
+    },
   }) satisfies Prompts;
 
 describe('faber on a workspace', () => {
@@ -77,6 +87,13 @@ describe('faber on a workspace', () => {
     createProgram(prompts, { cwd: root, print: (line) => printed.push(line) })
       .exitOverride()
       .parseAsync(args, { from: 'user' });
+
+  /** `faber check`, after `faber image` wrote every Dockerfile. */
+  const check = async (args: string[] = []) => {
+    await run(['image']);
+    printed = [];
+    await run(['check', ...args]);
+  };
 
   const setUp = async (packages: FixturePackage[]) => {
     ({ root, remove } = await createFixture(packages));
@@ -104,13 +121,14 @@ describe('faber on a workspace', () => {
         'Wrote alpha/faber.yaml: review it, then faber check alpha',
       ]);
       // What it wrote passes its own check.
-      await run(['check', 'alpha']);
+      await check(['alpha']);
     });
 
     it('asks about the route unless told, and an internal service has none', async () => {
       await setUp([ALPHA, BETA]);
       const asked: string[] = [];
       await run(['init', 'alpha'], {
+        ...noPrompts,
         text: (message, defaultValue) => {
           asked.push(message);
           return message.includes('REGION')
@@ -175,7 +193,7 @@ secrets:
 
     it('passes a descriptor that covers the service, with warnings', async () => {
       await setUp([alpha(valid), BETA]);
-      await run(['check']);
+      await check();
       expect(printed).toEqual([
         '✓ alpha',
         '    warning: IRIS_URL defaults to "http://localhost:3000"; set it in config for a deployment',
@@ -200,7 +218,7 @@ secrets:
 `),
         BETA,
       ]);
-      await expect(run(['check', 'alpha'])).rejects.toThrow(
+      await expect(check(['alpha'])).rejects.toThrow(
         'faber check: 1 of 1 service failed',
       );
       expect(printed).toEqual([
@@ -230,7 +248,7 @@ config:
 `),
         BETA,
       ]);
-      await expect(run(['check', 'alpha'])).rejects.toBeInstanceOf(FaberError);
+      await expect(check(['alpha'])).rejects.toBeInstanceOf(FaberError);
       expect(printed.slice(1)).toEqual([
         expect.stringMatching(
           /^ {4}error: PISTIS_CLIENT_SECRET: .* \(set it in config or secrets\)$/,
@@ -249,7 +267,7 @@ config:
         alpha(valid.replace('  REGION: eu\n', '  REGION: eu\n  MAIL: smtp\n')),
         BETA,
       ]);
-      await expect(run(['check', 'alpha'])).rejects.toBeInstanceOf(FaberError);
+      await expect(check(['alpha'])).rejects.toBeInstanceOf(FaberError);
       expect(printed[1]).toBe(
         '    error: SMTP_URL: SMTP_URL is required with MAIL=smtp (set it in config or secrets)',
       );
@@ -263,7 +281,7 @@ config:
         ),
         BETA,
       ]);
-      await run(['check', 'alpha']);
+      await check(['alpha']);
       expect(printed[0]).toBe('✓ alpha');
     });
 
@@ -277,6 +295,283 @@ config:
       await expect(run(['check', 'alpha'])).rejects.toThrow(
         'alpha has no faber.yaml (faber init alpha)',
       );
+    });
+  });
+
+  describe('image', () => {
+    // Everything an image can add, in an order unlike the output's.
+    const GAMMA: FixturePackage = {
+      path: 'gamma',
+      env: `z.object({ PORT: z.coerce.number().default(4002), DATABASE_URL: z.url() })`,
+      files: { 'policies/base/base.rego': 'package base\n' },
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'gamma')}database: gamma
+build:
+  tools:
+    opa:
+      image: openpolicyagent/opa
+      version: 1.4.2
+      variant: static
+      path: /opa
+      why: checks policies, at the platform OPA's version.
+    cue: { image: cuelang/cue, version: 0.9.0, path: /usr/bin/cue, why: validates configuration files. }
+  packages:
+    git: clones repositories.
+    ca-certificates: HTTPS to their hosts.
+  files:
+    policies: the base policies, read from there.
+  notes:
+    - "Needs a Docker engine: give it DOCKER_HOST."
+`,
+    };
+
+    it('writes each Dockerfile from the template, and leaves a current one alone', async () => {
+      await setUp([BETA, GAMMA]);
+      await run(['image']);
+      expect(printed).toEqual([
+        'Wrote beta/Dockerfile',
+        'Wrote gamma/Dockerfile',
+      ]);
+      expect(
+        await readFile(join(root, 'beta/Dockerfile'), 'utf8'),
+      ).toMatchSnapshot('a service as the template has it');
+      expect(
+        await readFile(join(root, 'gamma/Dockerfile'), 'utf8'),
+      ).toMatchSnapshot('with packages, files, tools and notes');
+
+      printed = [];
+      await run(['image', 'gamma']);
+      expect(printed).toEqual(['gamma/Dockerfile is current']);
+      await run(['check']);
+    });
+
+    it('fails the check for a Dockerfile edited by hand, missing, or a directory the service lacks', async () => {
+      await setUp([BETA, GAMMA]);
+      await run(['image']);
+      await writeFile(join(root, 'beta/Dockerfile'), 'FROM scratch\n');
+      await rm(join(root, 'gamma/Dockerfile'));
+      await rm(join(root, 'gamma/policies'), { recursive: true });
+      printed = [];
+      await expect(run(['check'])).rejects.toThrow(
+        'faber check: 2 of 2 services failed',
+      );
+      expect(printed).toEqual([
+        '✗ beta',
+        "    error: Dockerfile isn't what faber image writes (faber image beta, and change the descriptor's build rather than the file)",
+        '✗ gamma',
+        '    error: build.files: gamma has no directory policies',
+        '    error: Dockerfile is missing (faber image gamma)',
+      ]);
+    });
+
+    it('refuses a service without a descriptor', async () => {
+      await setUp([ALPHA, BETA]);
+      await expect(run(['image', 'alpha'])).rejects.toThrow(
+        'alpha has no faber.yaml (faber init alpha)',
+      );
+    });
+  });
+
+  describe('generate', () => {
+    // pistis: public, reads OpenBao; gamma: a database and a secret.
+    const PISTIS: FixturePackage = {
+      path: 'pistis',
+      env: `z.object({ PORT: z.coerce.number().default(4003), OPENBAO_ADDR: z.url(), OPENBAO_TOKEN: z.string() })`,
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'pistis')}route: { host: auth, path: / }\n`,
+    };
+    const GAMMA: FixturePackage = {
+      path: 'gamma',
+      env: `z.object({ PORT: z.coerce.number().default(4004), DATABASE_URL: z.url(), PISTIS_ISSUER: z.url(), API_SECRET: z.string() })`,
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'gamma')}database: gamma\nsecrets:\n  API_SECRET: platform/services/gamma/api-secret\n`,
+    };
+    const deployed = async (path: string) =>
+      readFile(join(root, 'deploy', path), 'utf8');
+
+    it('asks for the target once, writes the platform and the services, and keeps them current', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await run(['image']);
+      printed = [];
+      await run(['generate', 'gamma'], answering({ Docker: 'kubernetes' }));
+      expect(printed).toEqual([
+        'Wrote deploy/settings.yaml',
+        'Wrote deploy/platform/Pulumi.yaml',
+        'Wrote deploy/platform/index.ts',
+        'Wrote deploy/platform/BOOTSTRAP.md',
+        'Wrote deploy/services/gamma/Pulumi.yaml',
+        'Wrote deploy/services/gamma/index.ts',
+      ]);
+      for (const path of [
+        'settings.yaml',
+        'platform/Pulumi.yaml',
+        'platform/index.ts',
+        'platform/BOOTSTRAP.md',
+        'services/gamma/Pulumi.yaml',
+        'services/gamma/index.ts',
+      ]) {
+        expect(await deployed(path)).toMatchSnapshot(path);
+      }
+
+      // The target is kept: nothing is asked, and the services are refreshed.
+      printed = [];
+      await run(['generate']);
+      expect(printed.every((line) => line.endsWith('is current'))).toBe(true);
+      expect(printed).toHaveLength(6);
+
+      printed = [];
+      await run(['check']);
+      expect(printed).toContain('✓ deploy/ (kubernetes)');
+    });
+
+    it('fails the check when a generated file is out of date, and changes target only when told', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await run(['image']);
+      await run(['generate', '--all', '--target', 'docker']);
+      expect(await deployed('settings.yaml')).toContain('target: docker');
+      expect(existsSync(join(root, 'deploy/services/pistis/index.ts'))).toBe(
+        true,
+      );
+
+      await writeFile(
+        join(root, 'deploy/services/gamma/index.ts'),
+        '// mine\n',
+      );
+      printed = [];
+      await expect(run(['check'])).rejects.toThrow(
+        'faber check: deploy/ is out of date',
+      );
+      expect(printed).toContain(
+        '    error: deploy/services/gamma/index.ts is out of date (faber generate)',
+      );
+      printed = [];
+      await expect(run(['check', 'pistis'])).resolves.toBeDefined();
+      expect(printed).toContain('✓ deploy/ (docker)');
+
+      await run(['generate', '--target', 'kubernetes']);
+      expect(await deployed('platform/index.ts')).toContain(
+        "target: 'kubernetes'",
+      );
+      await expect(run(['generate', '--target', 'aws'])).rejects.toThrow(
+        '--target aws: one of docker, kubernetes',
+      );
+    });
+
+    it('needs the target in CI, and Pistis with a route', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await expect(run(['generate', 'gamma'])).rejects.toThrow(
+        'An answer is needed',
+      );
+      await setUp([GAMMA]);
+      await expect(
+        run(['generate', 'gamma', '--target', 'docker']),
+      ).rejects.toThrow('Pistis needs a descriptor with a route');
+    });
+  });
+
+  describe('apps', () => {
+    // web: a Next.js app like Iris (its variables in .env.example), calling
+    // beta; beta links back to it (WEB_URL).
+    const ENV_EXAMPLE = [
+      '# web (lib/config.ts)',
+      'PISTIS_ISSUER=http://localhost:4003/oidc',
+      'WEB_CLIENT_ID=web',
+      'WEB_URL=http://localhost:4000',
+      'WEB_SESSION_SECRET=change-me',
+      'BETA_URL=http://localhost:4002',
+      '# TRACES_URL=http://localhost:16686',
+      '',
+    ].join('\n');
+    const WEB_DESCRIPTOR = `service: web
+kind: next-app
+port: 4000
+image: aether-os/web
+replicas: { min: 1, max: 1 }
+resources: { cpu: 100m, memory: 128Mi }
+pistisClient: web
+calls: [beta]
+route: { host: app, path: / }
+secrets:
+  WEB_SESSION_SECRET: platform/services/web/web-session-secret
+`;
+    const app = (descriptor: string, files = {}): FixturePackage => ({
+      ...WEB,
+      descriptor,
+      files: {
+        '.env.example': ENV_EXAMPLE,
+        Dockerfile: 'FROM node\n',
+        ...files,
+      },
+    });
+    const LINKING_BETA: FixturePackage = {
+      path: 'beta',
+      env: `z.object({ PORT: z.coerce.number().default(4002), PISTIS_ISSUER: z.url(), WEB_URL: z.url() })`,
+      descriptor: `${BETA_DESCRIPTOR}calls: [web]\n`,
+    };
+
+    it('checks an app against its .env.example, and leaves its Dockerfile alone', async () => {
+      await setUp([LINKING_BETA, app(WEB_DESCRIPTOR)]);
+      await check();
+      expect(printed).toEqual(['✓ beta', '✓ web']);
+      expect(await readFile(join(root, 'ui/web/Dockerfile'), 'utf8')).toBe(
+        'FROM node\n',
+      );
+      printed = [];
+      await run(['image', 'web']);
+      expect(printed).toEqual([
+        "ui/web/Dockerfile is an app's, written by hand",
+      ]);
+    });
+
+    it('reports what an app’s descriptor gets wrong', async () => {
+      await setUp([
+        BETA,
+        app(
+          WEB_DESCRIPTOR.replace('calls: [beta]\n', '')
+            .replace('route: { host: app, path: / }\n', '')
+            .replace('pistisClient: web', 'pistisClient: { id: web }')
+            .replace('kind: next-app', 'kind: next-app\ndatabase: web'),
+          { Dockerfile: undefined },
+        ),
+      ]);
+      await expect(check(['web'])).rejects.toThrow(FaberError);
+      expect(printed).toEqual([
+        '✗ web',
+        '    error: route: an app needs a public route',
+        '    error: pistisClient: an app’s client is public, with no permissions or token exchange: give its id only',
+        "    error: database: web doesn't read DATABASE_URL",
+        '    error: BETA_URL: is needed in production (.env.example sets it) (add beta to calls)',
+        '    error: Dockerfile is missing',
+      ]);
+    });
+
+    it('gives Pistis every client, and deploys an app after nothing it links to', async () => {
+      const pistis: FixturePackage = {
+        path: 'pistis',
+        env: `z.object({ PORT: z.coerce.number().default(4003), PISTIS_CLIENTS: z.string() })`,
+        descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'pistis')}route: { host: auth, path: / }\n`,
+      };
+      const themis: FixturePackage = {
+        path: 'themis',
+        env: `z.object({ PORT: z.coerce.number().default(4016), PISTIS_CLIENT_ID: z.string(), PISTIS_CLIENT_SECRET: z.string() })`,
+        descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'themis').replace('port: 4002', 'port: 4016')}pistisClient: { id: themis, permissions: [platform:read, model:invoke], tokenExchange: [task-token] }\nsecrets:\n  PISTIS_CLIENT_SECRET: platform/pistis-clients/themis\n`,
+      };
+      await setUp([LINKING_BETA, app(WEB_DESCRIPTOR), pistis, themis]);
+      await run(['image']);
+      await run(['generate', '--all', '--target', 'docker']);
+      expect(
+        await readFile(join(root, 'deploy/services/pistis/index.ts'), 'utf8'),
+      ).toMatchSnapshot('pistis');
+      const platform = await readFile(
+        join(root, 'deploy/platform/index.ts'),
+        'utf8',
+      );
+      expect(platform).toContain('  themisPort: 4016,');
+      expect(
+        await readFile(join(root, 'deploy/platform/BOOTSTRAP.md'), 'utf8'),
+      ).toContain('| `platform/pistis-clients/opa` | platform (OPA) |');
+
+      // beta calls web and web calls beta: a link, not an order.
+      printed = [];
+      await run(['list', '--order']);
+      expect(printed).toEqual(['beta', 'pistis', 'themis', 'web']);
     });
   });
 

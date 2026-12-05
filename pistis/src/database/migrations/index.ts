@@ -3,6 +3,7 @@ import { PasswordsAndOidc1794758219471 } from './1794758219471-PasswordsAndOidc.
 import { ServiceAccounts1794780947702 } from './1794780947702-ServiceAccounts.js';
 import { Outbox1795560000000 } from './1795560000000-Outbox.js';
 import { UserVersions1795610000000 } from './1795610000000-UserVersions.js';
+import { RootAccount1796400000000 } from './1796400000000-RootAccount.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -16,4 +17,5 @@ export const migrations = [
   ServiceAccounts1794780947702,
   Outbox1795560000000,
   UserVersions1795610000000,
+  RootAccount1796400000000,
 ];

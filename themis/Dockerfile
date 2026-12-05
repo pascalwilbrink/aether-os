@@ -1,16 +1,16 @@
 # syntax=docker/dockerfile:1.7
 # Themis's image. Build from the repository root (the workspace and its
-# lockfile are needed):
+# lockfile are needed), then run it, its migrations first:
 #
 #   docker build -f themis/Dockerfile -t aether-os/themis .
-#   docker run --rm --env-file themis/.env aether-os/themis migrate   # migrations, first
-#   docker run --env-file themis/.env -p 3016:3016 aether-os/themis       # the service
+#   docker run --rm --env-file themis/.env aether-os/themis migrate
+#   docker run --env-file themis/.env -p 3016:3016 aether-os/themis
 #
 # Configuration comes from the environment, as in .env.example.
-# Every service's Dockerfile is the same apart from its name and port: keep
-# them alike (faber image will write them, ../faber/CLAUDE.md). Themis adds
-# the opa binary (checks and bundles, the platform OPA's version) and its
-# base policies (policies/base, found beside dist/).
+# Written by `faber image themis` from themis/faber.yaml
+# (../faber/CLAUDE.md): don't edit it here. Change the descriptor's build,
+# or the template every service shares (../faber/src/image.ts), then run it
+# again; `faber check` fails while it's out of date.
 
 ARG NODE_VERSION=22
 ARG OPA_VERSION=1.4.2
@@ -30,6 +30,8 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN pnpm fetch
 COPY . .
+# policies, beside dist/: Themis reads its base policies (policies/base)
+# from there.
 RUN pnpm install --frozen-lockfile --offline --filter "themis..." \
   && pnpm --filter "themis..." build \
   && pnpm --filter themis deploy --legacy --prod /out \
@@ -40,6 +42,8 @@ FROM node:${NODE_VERSION}-bookworm-slim
 ENV NODE_ENV=production PORT=3016
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+# opa: Themis checks policy versions and builds bundles with it, at the
+# platform OPA's version.
 COPY --from=opa /opa /usr/local/bin/opa
 COPY --chmod=755 infra/docker/service-entrypoint.sh /usr/local/bin/service-entrypoint
 USER node

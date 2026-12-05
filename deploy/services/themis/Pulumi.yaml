@@ -1,0 +1,8 @@
+# Written by `faber generate themis` (faber/CLAUDE.md): don't edit it here.
+name: themis
+description: themis on Aether-os's platform (../../platform)
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+main: index.ts

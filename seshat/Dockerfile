@@ -1,14 +1,16 @@
 # syntax=docker/dockerfile:1.7
 # Seshat's image. Build from the repository root (the workspace and its
-# lockfile are needed):
+# lockfile are needed), then run it, its migrations first:
 #
 #   docker build -f seshat/Dockerfile -t aether-os/seshat .
-#   docker run --rm --env-file seshat/.env aether-os/seshat migrate   # migrations, first
-#   docker run --env-file seshat/.env -p 3009:3009 aether-os/seshat       # the service
+#   docker run --rm --env-file seshat/.env aether-os/seshat migrate
+#   docker run --env-file seshat/.env -p 3009:3009 aether-os/seshat
 #
 # Configuration comes from the environment, as in .env.example.
-# Every service's Dockerfile is the same apart from its name and port: keep
-# them alike (faber image will write them, ../faber/CLAUDE.md).
+# Written by `faber image seshat` from seshat/faber.yaml
+# (../faber/CLAUDE.md): don't edit it here. Change the descriptor's build,
+# or the template every service shares (../faber/src/image.ts), then run it
+# again; `faber check` fails while it's out of date.
 
 ARG NODE_VERSION=22
 

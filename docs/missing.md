@@ -10,9 +10,9 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Missing | Where it's designed | Notes |
 |---|---|---|
-| ~~**Container images**~~ | `../CLAUDE.md` (Container images) | Done (2026-12-04): a Dockerfile per service, Iris, Atlas and Echo, and an all-in-one image at the root. Built in CI since 2026-12-04, pushed to ghcr.io from `main`. Not yet: release tags, `faber image` owning them. |
-| **Faber itself**: `generate`, `image`, `diff`, the components, the Kubernetes target, `deploy/` | `../faber/CLAUDE.md` (Roadmap) | `init`, `check` and `list` work (2026-12-05), with `faber check` in CI; its open questions (OpenBao access per service, Iris's address, Loculus's storage, routes) are listed there. |
-| ~~**`faber.yaml` per service**~~ | `../faber/CLAUDE.md` (The descriptor) | Done for the NestJS services (2026-12-05), written by `faber init` and reviewed; Iris, Atlas and Echo with the roadmap's step 4. |
+| ~~**Container images**~~ | `../CLAUDE.md` (Container images) | Done (2026-12-04): a Dockerfile per service, Iris, Atlas and Echo, and an all-in-one image at the root. Built in CI since 2026-12-04, pushed to ghcr.io from `main`. `faber image` writes the NestJS services' (2026-12-05). Not yet: release tags. |
+| **Faber itself**: a first deployment, `diff`, the Collector, Echo | `../faber/CLAUDE.md` (Roadmap) | `init`, `check`, `list`, `image` and `generate` work (2026-12-05), with the components and two targets chosen when generating (`docker`, `kubernetes`; Helm and the operators optional), tested under Pulumi's mocks, `deploy/` holding the platform and every service, Iris and Atlas (roadmap step 4: Pistis's clients from the descriptors, the shared OPA, RustFS for Loculus as a Proposal), and `faber check` in CI. Nothing has run `pulumi up` yet. Its open questions (OpenBao access per service, Loculus's storage, routes, unverified versions and OPA configuration, OPA without TLS, the Collector, Echo, Docker's secrets in Pulumi's state) are listed there. |
+| ~~**`faber.yaml` per service**~~ | `../faber/CLAUDE.md` (The descriptor) | Done for the NestJS services (2026-12-05), written by `faber init` and reviewed, and for Iris and Atlas (by hand); Echo has none yet (`../faber/CLAUDE.md`, open question 15). |
 | **Production secrets** | `engineering.md`, `../faber/CLAUDE.md` (Bootstrapping OpenBao) | Krepis has a `SecretStore` on OpenBao, used for tenants' secrets (Pylon's keys, Proxenos's GitHub App, Hephaestus's tool credentials). Services' own secrets (`PISTIS_CLIENT_SECRET`, database and RabbitMQ passwords) still come from environment variables. |
 | **Production sandboxes** for Hephaestus | `../CLAUDE.md` (step 6), `../faber/CLAUDE.md` | Only the Docker driver exists; no microVM provider (Docker's sandboxes, probably). |
 | **Backups and restore** of the Postgres databases and of Loculus's storage | not designed | CloudNativePG can do it; nothing says how often, where, or how a restore is tested. |
@@ -112,7 +112,7 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 
 ## Suggested order
 
-1. Images, then Faber: `init` and `check` are built; next its components, the Kubernetes target and one service on a local cluster (roadmap step 3): nothing ships without them.
+1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
 3. Rate limiting on the public APIs (Pistis's sign-in is done).
 4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.

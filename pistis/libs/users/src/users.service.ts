@@ -54,6 +54,11 @@ export class UsersService {
     return this.mapper.toResponse(entity);
   }
 
+  /** Whether anyone can sign in as themselves (the root account's guard). */
+  async hasActiveUser(): Promise<boolean> {
+    return this.users.exists({ where: { status: 'active' } });
+  }
+
   async list(page: PageRequest): Promise<Page<UserResponse>> {
     const entities = await findPage(
       this.users,

@@ -30,9 +30,13 @@ const zClient = z
     ),
     /** Platform services only: what they may exchange for (`task-token`: Hephaestus). */
     token_exchange: z.array(z.enum(['task-token', 'session-token'])).optional(),
-    /** Platform services only: the platform permissions they may ask for. */
+    /**
+     * Platform services only: the platform permissions they may ask for,
+     * Krepis's `PLATFORM_PERMISSIONS` (kept here so this module stays plain
+     * Zod: Faber imports it).
+     */
     platform_permissions: z
-      .array(z.enum(['platform:read', 'platform:manage']))
+      .array(z.enum(['platform:read', 'platform:manage', 'model:invoke']))
       .optional(),
     token_endpoint_auth_method: z.enum([
       'none',
@@ -297,6 +301,25 @@ export const zEnv = z
           providers.length,
         'provider ids must be unique',
       ),
+    /**
+     * The root account (CLAUDE.md, Root account): one login, outside the
+     * users, for setting up a new deployment before anyone has an account.
+     * `true` creates it from `ROOT_ACCOUNT_LOGIN` and `ROOT_ACCOUNT_PASSWORD`
+     * (or updates it when they changed, enabling it again); `false` keeps it
+     * disabled whatever people did. People disable it on `/setup` once
+     * they have their own account.
+     */
+    ROOT_ACCOUNT_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    /** The root account's login (`root`). */
+    ROOT_ACCOUNT_LOGIN: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9._@-]{0,63}$/, 'lowercase, at most 64 characters')
+      .default('root'),
+    /** The root account's password: a secret, from OpenBao in a deployment. */
+    ROOT_ACCOUNT_PASSWORD: z.string().min(16).max(256).optional(),
     /** Polis's API: memberships and organization status for organization tokens. */
     POLIS_URL: z.url({ protocol: /^https?$/ }),
     /**
@@ -338,6 +361,13 @@ export const zEnv = z
       }),
   })
   .superRefine((env, ctx) => {
+    if (env.ROOT_ACCOUNT_ENABLED && !env.ROOT_ACCOUNT_PASSWORD) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ROOT_ACCOUNT_PASSWORD'],
+        message: 'is required with ROOT_ACCOUNT_ENABLED=true',
+      });
+    }
     if (env.NODE_ENV !== 'production') {
       return;
     }

@@ -1,5 +1,6 @@
 import type { Descriptor } from './descriptor.js';
 import {
+  clientIdVariable,
   DEVELOPMENT_ONLY,
   derivedVariables,
   looksSecret,
@@ -7,9 +8,6 @@ import {
 } from './derived.js';
 import type { ServiceEnvironment } from './environment.js';
 import { pointsLocally } from './init.js';
-
-/** Variables a descriptor field derives, checked as that field. */
-const PER_FIELD = new Set(['DATABASE_URL', 'RABBITMQ_URL', 'PISTIS_CLIENT_ID']);
 
 /** What `faber check` found about one service. */
 export interface CheckResult {
@@ -46,10 +44,26 @@ export function checkDescriptor(
   if (service !== dirName) {
     errors.push(`service is ${service}, but its directory is ${dirName}`);
   }
-  if (descriptor.kind !== 'nest-service') {
-    errors.push(
-      `kind ${descriptor.kind} isn't supported yet (nest-service only)`,
-    );
+  const clientId = clientIdVariable(descriptor);
+  // Variables a descriptor field derives, checked as that field.
+  const perField = new Set(['DATABASE_URL', 'RABBITMQ_URL', clientId]);
+  if (descriptor.kind === 'next-app') {
+    perField.add(urlVariable(service)); // its own address: its route
+    // An app (Iris, Atlas): no database or bus, a public route, a public
+    // client, and its hand-written Dockerfile (faber image leaves it).
+    if (!descriptor.route) {
+      errors.push('route: an app needs a public route');
+    }
+    if (descriptor.build) {
+      errors.push(
+        'build: an app’s Dockerfile is written by hand, not by faber image',
+      );
+    }
+    if (typeof descriptor.pistisClient === 'object') {
+      errors.push(
+        'pistisClient: an app’s client is public, with no permissions or token exchange: give its id only',
+      );
+    }
   }
 
   for (const [section, names] of [
@@ -97,7 +111,7 @@ export function checkDescriptor(
   };
   needs('DATABASE_URL', 'database', descriptor.database);
   needs('RABBITMQ_URL', 'bus', descriptor.bus);
-  needs('PISTIS_CLIENT_ID', 'pistisClient', descriptor.pistisClient);
+  needs(clientId, 'pistisClient', descriptor.pistisClient);
 
   for (const called of descriptor.calls) {
     if (called === service) {
@@ -137,7 +151,7 @@ export function checkDescriptor(
       const called = [...described].find(
         (other) => urlVariable(other) === issue.variable,
       );
-      if (PER_FIELD.has(issue.variable)) {
+      if (perField.has(issue.variable)) {
         continue; // reported above, as the field to set
       } else if (called) {
         errors.push(

@@ -1,0 +1,20 @@
+{
+  "name": "@aether-os/deploy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Aether-os's Pulumi programs, written by faber generate (../faber/CLAUDE.md)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "format:check": "prettier --check \"**/*.ts\""
+  },
+  "dependencies": {
+    "@aether-os/faber": "workspace:*",
+    "@pulumi/pulumi": "^3.279.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^6.0.3",
+    "prettier": "^3.10.1"
+  }
+}

@@ -1,14 +1,16 @@
 # syntax=docker/dockerfile:1.7
 # Kairos's image. Build from the repository root (the workspace and its
-# lockfile are needed):
+# lockfile are needed), then run it, its migrations first:
 #
 #   docker build -f kairos/Dockerfile -t aether-os/kairos .
-#   docker run --rm --env-file kairos/.env aether-os/kairos migrate   # migrations, first
-#   docker run --env-file kairos/.env -p 3005:3005 aether-os/kairos       # the service
+#   docker run --rm --env-file kairos/.env aether-os/kairos migrate
+#   docker run --env-file kairos/.env -p 3005:3005 aether-os/kairos
 #
 # Configuration comes from the environment, as in .env.example.
-# Every service's Dockerfile is the same apart from its name and port: keep
-# them alike (faber image will write them, ../faber/CLAUDE.md).
+# Written by `faber image kairos` from kairos/faber.yaml
+# (../faber/CLAUDE.md): don't edit it here. Change the descriptor's build,
+# or the template every service shares (../faber/src/image.ts), then run it
+# again; `faber check` fails while it's out of date.
 
 ARG NODE_VERSION=22
 

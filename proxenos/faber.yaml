@@ -15,6 +15,7 @@ database: proxenos
 bus: true
 pistisClient: proxenos
 calls:
+  - iris
   - polis
 route:
   host: proxenos
@@ -23,4 +24,3 @@ secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/proxenos
 
 # Optional, not set (add to config or secrets to set): GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_CLIENT_ID.
-# Defaults to a local address (set in config for a deployment): IRIS_URL ("http://localhost:3000").

@@ -1,4 +1,4 @@
-import type { Descriptor } from './descriptor.js';
+import { type Descriptor, pistisClientOf } from './descriptor.js';
 import {
   DEVELOPMENT_ONLY,
   derivedVariables,
@@ -44,12 +44,13 @@ export async function initDescriptor(
       ? defaultPort
       : Number(await prompts.text(`Which port does ${service} listen on?`));
 
-  const nestServices = new Set(
+  // Services and apps (an app's URL is its public address: a link).
+  const services = new Set(
     workspace.packages
-      .filter((entry) => entry.kind === 'nest-service')
+      .filter((entry) => entry.kind !== 'other')
       .map((entry) => entry.name),
   );
-  const calls = [...nestServices]
+  const calls = [...services]
     .filter((other) => other !== service && byName.has(urlVariable(other)))
     .sort();
 
@@ -92,7 +93,7 @@ export async function initDescriptor(
       descriptor.secrets[variable.name] = suggestedSecretPath(
         service,
         variable.name,
-        descriptor.pistisClient,
+        pistisClientOf(descriptor)?.id,
       );
     } else if (variable.required) {
       descriptor.config[variable.name] = await prompts.text(

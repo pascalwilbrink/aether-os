@@ -1,0 +1,8 @@
+# Written by `faber generate loculus` (faber/CLAUDE.md): don't edit it here.
+name: loculus
+description: loculus on Aether-os's platform (../../platform)
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+main: index.ts

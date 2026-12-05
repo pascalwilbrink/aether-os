@@ -1,0 +1,73 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a service on Docker > runs a container per replica, its migrations first, behind Traefik 1`] = `
+[
+  "aether-os:faber:AetherService polis",
+  "docker:index/container:Container polis-1",
+  "docker:index/container:Container polis-2",
+  "docker:index/container:Container polis-bus",
+  "docker:index/container:Container polis-database",
+  "docker:index/container:Container polis-migrate",
+  "docker:index/remoteImage:RemoteImage curlimages-curl-8-13-0",
+  "docker:index/remoteImage:RemoteImage ghcr-io-pascalwilbrink-aether-os-polis-sha-1234",
+  "docker:index/remoteImage:RemoteImage pgvector-pgvector-0-8-0-pg17",
+  "random:index/randomPassword:RandomPassword polis-bus",
+  "random:index/randomPassword:RandomPassword polis-db",
+]
+`;
+
+exports[`a service on Kubernetes > makes its database, bus account, secrets, route, migration and workload 1`] = `
+[
+  "aether-os:faber:AetherService polis",
+  "kubernetes:apps/v1:Deployment polis",
+  "kubernetes:autoscaling/v2:HorizontalPodAutoscaler polis",
+  "kubernetes:batch/v1:Job polis-migrate-16f54727",
+  "kubernetes:core/v1:Secret polis-bus",
+  "kubernetes:core/v1:Service polis",
+  "kubernetes:external-secrets.io/v1beta1:ExternalSecret polis-secrets",
+  "kubernetes:networking.k8s.io/v1:Ingress polis",
+  "kubernetes:networking.k8s.io/v1:NetworkPolicy polis",
+  "kubernetes:policy/v1:PodDisruptionBudget polis",
+  "kubernetes:postgresql.cnpg.io/v1:Database polis-database",
+  "kubernetes:rabbitmq.com/v1beta1:Permission polis-bus-permission",
+  "kubernetes:rabbitmq.com/v1beta1:User polis-bus-user",
+  "random:index/randomPassword:RandomPassword polis-bus",
+]
+`;
+
+exports[`the platform > on Docker runs Postgres, RabbitMQ, OpenBao and Traefik, with no Kubernetes 1`] = `
+[
+  "aether-os:faber:DockerPlatform platform",
+  "docker:index/container:Container openbao",
+  "docker:index/container:Container postgres",
+  "docker:index/container:Container rabbitmq",
+  "docker:index/container:Container traefik",
+  "docker:index/network:Network aether",
+  "docker:index/remoteImage:RemoteImage openbao-image",
+  "docker:index/remoteImage:RemoteImage postgres-image",
+  "docker:index/remoteImage:RemoteImage rabbitmq-image",
+  "docker:index/remoteImage:RemoteImage traefik-image",
+  "docker:index/volume:Volume aether-openbao",
+  "docker:index/volume:Volume aether-postgres",
+  "docker:index/volume:Volume aether-rabbitmq",
+  "docker:index/volume:Volume aether-traefik-certs",
+  "random:index/randomPassword:RandomPassword postgres-admin",
+  "random:index/randomPassword:RandomPassword rabbitmq-admin",
+]
+`;
+
+exports[`the platform > on Kubernetes installs the operators only when asked 1`] = `
+[
+  "aether-os:faber:KubernetesPlatform platform",
+  "kubernetes:apps/v1:StatefulSet openbao",
+  "kubernetes:core/v1:ConfigMap openbao",
+  "kubernetes:core/v1:Namespace aether",
+  "kubernetes:core/v1:Secret agora-db",
+  "kubernetes:core/v1:Secret polis-db",
+  "kubernetes:core/v1:Service openbao",
+  "kubernetes:postgresql.cnpg.io/v1:Cluster aether-postgres",
+  "kubernetes:rabbitmq.com/v1beta1:RabbitmqCluster aether-rabbitmq",
+  "random:index/randomPassword:RandomPassword agora-db",
+  "random:index/randomPassword:RandomPassword polis-db",
+]
+`;

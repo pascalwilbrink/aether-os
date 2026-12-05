@@ -1,0 +1,8 @@
+# Written by `faber generate pylon` (faber/CLAUDE.md): don't edit it here.
+name: pylon
+description: pylon on Aether-os's platform (../../platform)
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+main: index.ts

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -101,4 +102,69 @@ function shapeOf(schema: ZodLike): Record<string, ZodLike> {
     current = def?.in ?? def?.schema ?? def?.innerType;
   }
   throw new EnvironmentError('zEnv is not an object schema');
+}
+
+/** Where an app (`next-app`) lists the variables it reads. */
+export const APP_ENV_EXAMPLE = '.env.example';
+
+/**
+ * An app's environment: Next.js apps read theirs at request time, with no
+ * schema to import, so Faber takes what the app's `.env.example` lists.
+ * A variable set there is needed in production; one commented out
+ * (`# NAME=`) is optional. Faber knows no defaults: the example's values
+ * are for local development.
+ */
+export async function readAppEnvironment(
+  service: string,
+  dir: string,
+): Promise<ServiceEnvironment> {
+  const file = join(dir, APP_ENV_EXAMPLE);
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new EnvironmentError(
+        `${service} has no ${APP_ENV_EXAMPLE}: Faber reads an app's variables from it`,
+      );
+    }
+    throw error;
+  }
+  return appEnvironmentOf(text);
+}
+
+/** The variables an `.env.example` lists, and a check that the needed ones are set. */
+export function appEnvironmentOf(text: string): ServiceEnvironment {
+  const variables = new Map<string, Variable>();
+  for (const line of text.split('\n')) {
+    const match = /^(#\s*)?([A-Z][A-Z0-9_]*)=/.exec(line.trim());
+    if (match) {
+      const required = !match[1] || variables.get(match[2])?.required === true;
+      variables.set(match[2], { name: match[2], required });
+    }
+  }
+  const sorted = [...variables.values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  return {
+    variables: sorted,
+    validate: (env) =>
+      sorted
+        .filter((variable) => variable.required && !env[variable.name])
+        .map((variable) => ({
+          variable: variable.name,
+          message: `is needed in production (${APP_ENV_EXAMPLE} sets it)`,
+        })),
+  };
+}
+
+/** A described service's or app's environment, by its kind. */
+export function readKindEnvironment(
+  kind: 'nest-service' | 'next-app',
+  service: string,
+  dir: string,
+): Promise<ServiceEnvironment> {
+  return kind === 'next-app'
+    ? readAppEnvironment(service, dir)
+    : readEnvironment(service, dir);
 }

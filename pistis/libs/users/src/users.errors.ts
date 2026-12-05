@@ -49,3 +49,13 @@ export class UserDisabledError extends DomainError {
     super(`User ${userId} is disabled.`, 'USER_DISABLED');
   }
 }
+
+/** Disabling the root account while nobody else could sign in. */
+export class RootAccountLastWayInError extends DomainError {
+  constructor() {
+    super(
+      'Create your own account before disabling the root account: nobody else can sign in yet.',
+      'ROOT_ACCOUNT_LAST_WAY_IN',
+    );
+  }
+}
