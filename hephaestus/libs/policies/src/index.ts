@@ -14,5 +14,6 @@ export {
   type PolicyDecisionRecord,
   type PolicyRun,
 } from './policy-checks.js';
+export { DECISION_SPAN, traceDecision } from './policy-tracing.js';
 export { policyFailureOf, type PolicyFailure } from './policy-failures.js';
 export { PoliciesModule } from './policies.module.js';

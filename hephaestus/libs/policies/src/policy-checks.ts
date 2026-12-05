@@ -5,6 +5,7 @@ import {
   type ApsPolicyProcessorOptions,
 } from './aps-processor.js';
 import { OpaDecisions, type OpaOptions } from './opa-policies.js';
+import { traceDecision } from './policy-tracing.js';
 
 export type InterceptionPoint = 'input' | 'tool_call' | 'output';
 
@@ -91,13 +92,17 @@ export class OpaPolicyChecks extends PolicyChecks {
   ): ApsPolicyProcessor {
     const engine = new ApsEngine({
       policySet: { on_error: 'deny', ...this.decisions.policies() },
-      onAudit: (record: AuditRecord) =>
-        onDecision?.({
+      onAudit: (record: AuditRecord) => {
+        const decision: PolicyDecisionRecord = {
           point: record.interception_point,
           decision: record.decision,
           policyId: record.policy_id ?? null,
           reason: record.reason ?? null,
-        }),
+        };
+        // On the run's trace (Jaeger, Langfuse), and to the caller's record.
+        traceDecision(run, decision);
+        onDecision?.(decision);
+      },
     });
     return new ApsPolicyProcessor(engine, run, this.processorOptions);
   }
