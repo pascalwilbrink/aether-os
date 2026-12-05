@@ -35,14 +35,12 @@ describe('faber', () => {
   });
 
   it('says a command is not implemented yet', async () => {
-    await expect(parse(['generate', '--all'])).rejects.toBeInstanceOf(
-      NotImplementedError,
-    );
+    await expect(parse(['diff'])).rejects.toBeInstanceOf(NotImplementedError);
   });
 
   it('asks for the service when init is given none', async () => {
     const text = vi.fn().mockResolvedValue('no-such-service');
-    await expect(parse(['init'], { text })).rejects.toThrow(
+    await expect(parse(['init'], { ...noPrompts, text })).rejects.toThrow(
       'No service no-such-service',
     );
     expect(text).toHaveBeenCalledWith('Which service?');

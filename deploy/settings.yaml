@@ -1,0 +1,3 @@
+# How Faber deploys Aether-os (../faber/CLAUDE.md): the target `faber generate`
+# was told. Change it with `faber generate --target <docker|kubernetes>`.
+target: docker

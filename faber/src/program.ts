@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 
 import { Command } from 'commander';
 
@@ -11,7 +11,19 @@ import {
   readDescriptor,
   renderDescriptor,
 } from './descriptor.js';
+import { TARGETS, type TargetName } from './components/model.js';
 import { readEnvironment } from './environment.js';
+import {
+  DEPLOY_DIR,
+  DEPLOY_SETTINGS,
+  type GeneratedFile,
+  platformProgram,
+  platformVariables,
+  readDeploySettings,
+  renderDeploySettings,
+  serviceProgram,
+  TARGET_CHOICES,
+} from './generate.js';
 import { DOCKERFILE, renderDockerfile } from './image.js';
 import { initDescriptor } from './init.js';
 import { deploymentOrder } from './order.js';
@@ -118,10 +130,116 @@ async function readText(file: string): Promise<string | null> {
   }
 }
 
+type Described = { pkg: WorkspacePackage; descriptor: Descriptor };
+
+/** The platform variables each described service reads, from its build. */
+async function platformUses(
+  all: Described[],
+): Promise<Record<string, ReturnType<typeof platformVariables>>> {
+  const uses: Record<string, ReturnType<typeof platformVariables>> = {};
+  for (const { pkg, descriptor } of all) {
+    uses[descriptor.service] = platformVariables(
+      await readEnvironment(pkg.name, pkg.dir),
+    );
+  }
+  return uses;
+}
+
+/** The services that have a program under `deploy/services/`. */
+async function generatedServices(root: string): Promise<string[]> {
+  try {
+    const entries = await readdir(join(root, DEPLOY_DIR, 'services'), {
+      withFileTypes: true,
+    });
+    return entries
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+/** Everything `faber generate` writes for these services, on this target. */
+async function deployFiles(
+  target: TargetName,
+  all: Described[],
+  services: string[],
+): Promise<GeneratedFile[]> {
+  const uses = await platformUses(all);
+  const files: GeneratedFile[] = [
+    { path: DEPLOY_SETTINGS, text: renderDeploySettings({ target }) },
+    ...platformProgram(
+      target,
+      all.map((e) => e.descriptor),
+      uses,
+    ),
+  ];
+  for (const { descriptor } of all) {
+    if (services.includes(descriptor.service)) {
+      files.push(...serviceProgram(descriptor, uses[descriptor.service]));
+    }
+  }
+  return files;
+}
+
+/**
+ * What's out of date under `deploy/`: with services named, their programs
+ * (each reads only its own build); otherwise the platform's too, which
+ * reads every service's, and programs left for a service without a
+ * descriptor.
+ */
+async function checkDeploy(
+  root: string,
+  target: TargetName,
+  all: Described[],
+  named: string[] | null,
+): Promise<string[]> {
+  const generated = await generatedServices(root);
+  const names = new Set(all.map((e) => e.descriptor.service));
+  const stale: string[] = [];
+  let expected: GeneratedFile[];
+  if (named) {
+    const selected = all.filter(
+      (e) =>
+        named.includes(e.descriptor.service) &&
+        generated.includes(e.descriptor.service),
+    );
+    const uses = await platformUses(selected);
+    expected = [
+      { path: DEPLOY_SETTINGS, text: renderDeploySettings({ target }) },
+      ...selected.flatMap(({ descriptor }) =>
+        serviceProgram(descriptor, uses[descriptor.service]),
+      ),
+    ];
+  } else {
+    for (const service of generated) {
+      if (!names.has(service)) {
+        stale.push(
+          `${DEPLOY_DIR}/services/${service} has no ${DESCRIPTOR_FILE} any more (remove it)`,
+        );
+      }
+    }
+    expected = await deployFiles(
+      target,
+      all,
+      generated.filter((s) => names.has(s)),
+    );
+  }
+  for (const file of expected) {
+    const path = join(root, DEPLOY_DIR, file.path);
+    if ((await readText(path)) !== file.text) {
+      stale.push(`${relative(root, path)} is out of date (faber generate)`);
+    }
+  }
+  return stale;
+}
+
 /**
  * Faber's command line (commander; questions through inquirer, `Prompts`).
- * `init`, `check`, `list` and `image` work on the descriptors; `generate`
- * and `diff` are declared and come with the roadmap's next steps.
+ * `init`, `check`, `list` and `image` work on the descriptors, `generate`
+ * writes `deploy/`; `diff` is declared and comes later.
  */
 export function createProgram(
   prompts: Prompts,
@@ -170,6 +288,7 @@ export function createProgram(
           route === undefined
             ? prompts
             : {
+                ...prompts,
                 text: (message, defaultValue) =>
                   message.includes('public host')
                     ? Promise.resolve(route)
@@ -191,10 +310,52 @@ export function createProgram(
 
   program
     .command('generate')
-    .description('Write deploy/services/<service>/ for each service')
-    .argument('[services...]', 'the services (all with --all)')
-    .option('--all', 'every service, and deploy/platform/')
-    .action(notImplemented('generate'));
+    .description(
+      'Write deploy/platform/ and deploy/services/<service>/ for each service (the ones generated before when none is named)',
+    )
+    .argument('[services...]', 'the services (every described one with --all)')
+    .option('--all', 'every described service')
+    .option(
+      '--target <target>',
+      `where it deploys: ${TARGETS.join(' or ')} (asked for the first time when left out, then kept in deploy/settings.yaml)`,
+    )
+    .action(
+      async (services: string[], flags: { all?: boolean; target?: string }) => {
+        const workspace = await readWorkspace(cwd);
+        const all = await described(workspace);
+        if (
+          flags.target &&
+          !(TARGETS as readonly string[]).includes(flags.target)
+        ) {
+          throw new FaberError(
+            `--target ${flags.target}: one of ${TARGETS.join(', ')}`,
+          );
+        }
+        const target =
+          (flags.target as TargetName | undefined) ??
+          (await readDeploySettings(workspace.root))?.target ??
+          (await prompts.select(
+            'Deploy Aether-os with plain Docker or on Kubernetes?',
+            TARGET_CHOICES,
+          ));
+        const names = flags.all
+          ? all.map((e) => e.descriptor.service)
+          : services.length
+            ? select(workspace, all, services).map((e) => e.descriptor.service)
+            : await generatedServices(workspace.root);
+        for (const file of await deployFiles(target, all, names)) {
+          const path = join(workspace.root, DEPLOY_DIR, file.path);
+          const shown = relative(workspace.root, path);
+          if ((await readText(path)) === file.text) {
+            print(`${shown} is current`);
+          } else {
+            await mkdir(dirname(path), { recursive: true });
+            await writeFile(path, file.text);
+            print(`Wrote ${shown}`);
+          }
+        }
+      },
+    );
 
   program
     .command('image')
@@ -230,6 +391,7 @@ export function createProgram(
       const names = new Set(all.map((entry) => entry.descriptor.service));
       const selected = select(workspace, all, services);
       let failed = 0;
+      let deployFailed = false;
       for (const { pkg, descriptor } of selected) {
         const environment = await readEnvironment(pkg.name, pkg.dir);
         const result = checkDescriptor(
@@ -250,6 +412,23 @@ export function createProgram(
         print(
           `No ${DESCRIPTOR_FILE} in the workspace yet (faber init <service>)`,
         );
+      }
+      const settings = await readDeploySettings(workspace.root);
+      if (settings) {
+        const stale = await checkDeploy(
+          workspace.root,
+          settings.target,
+          all,
+          services.length ? services : null,
+        );
+        print(
+          `${stale.length ? '✗' : '✓'} ${DEPLOY_DIR}/ (${settings.target})`,
+        );
+        for (const error of stale) print(`    error: ${error}`);
+        if (stale.length) deployFailed = true;
+      }
+      if (deployFailed && !failed) {
+        throw new FaberError(`faber check: ${DEPLOY_DIR}/ is out of date`);
       }
       if (failed) {
         throw new FaberError(

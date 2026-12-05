@@ -16,6 +16,7 @@ packages:
   - initium
   - themis
   - faber
+  - deploy
   - echo
   - ui/iris
   - ui/atlas

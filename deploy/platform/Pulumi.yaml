@@ -1,0 +1,8 @@
+# Written by `faber generate` (faber/CLAUDE.md): don't edit it here.
+name: platform
+description: Aether-os's shared platform, on docker
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+main: index.ts

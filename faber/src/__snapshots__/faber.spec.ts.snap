@@ -1,5 +1,126 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > platform/BOOTSTRAP.md 1`] = `
+"<!-- Written by \`faber generate\` from every faber.yaml (../../faber/CLAUDE.md): don't edit it here. -->
+
+# Bootstrapping OpenBao
+
+Once per environment, on the **kubernetes** target, between the platform's first \`pulumi up\` (OpenBao running, sealed) and the services' first deployment. Faber runs none of these steps, and no value below ever passes through Faber, the repository, Pulumi's config or a chat.
+
+Every command runs \`bao\` inside OpenBao's container: \`kubectl exec -it -n aether openbao-0 -- bao …\` (with \`-e BAO_ADDR=http://127.0.0.1:8200\` if it isn't set there).
+
+1. **Initialize** it, and keep the unseal keys and the root token offline, split between people:
+
+   \`\`\`bash
+   kubectl exec -it -n aether openbao-0 -- bao operator init
+   \`\`\`
+
+2. **Unseal** it with the threshold of keys (again after every restart: OpenBao starts sealed):
+
+   \`\`\`bash
+   kubectl exec -it -n aether openbao-0 -- bao operator unseal   # once per key
+   \`\`\`
+
+3. **Enable the KV engine** the services read from, as the root token (\`bao login\`):
+
+   \`\`\`bash
+   kubectl exec -it -n aether openbao-0 -- bao secrets enable -path=secret kv-v2
+   \`\`\`
+
+4. **Let External Secrets read the platform's secrets** with Kubernetes auth:
+
+   \`\`\`bash
+   kubectl exec -it -n aether openbao-0 -- bao auth enable kubernetes
+   kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc
+   echo 'path "secret/data/platform/*" { capabilities = ["read"] }' | kubectl exec -it -n aether openbao-0 -- bao policy write external-secrets -
+   kubectl exec -it -n aether openbao-0 -- bao write auth/kubernetes/role/external-secrets bound_service_account_names=external-secrets bound_service_account_namespaces=external-secrets policies=external-secrets ttl=1h
+   \`\`\`
+
+5. **Load the secrets** the descriptors name, each under \`value\`:
+
+   \`\`\`bash
+   kubectl exec -it -n aether openbao-0 -- bao kv put secret/<path> value=-   # reads the value from stdin
+   \`\`\`
+
+   | Path | Service | Variable |
+   |---|---|---|
+   | \`platform/services/gamma/api-secret\` | gamma | \`API_SECRET\` |
+   | \`platform/services/pistis/openbao-token\` | pistis | \`OPENBAO_TOKEN\` |
+
+   A service that reads \`OPENBAO_TOKEN\` gets a token for its own policy, made with \`bao token create -policy=<service> -period=768h\` (open question 1 in \`faber/CLAUDE.md\`).
+
+6. **Tell the platform**, and deploy it again:
+
+   \`\`\`bash
+   pulumi config set aether:openbaoBootstrapped true && pulumi up   # in deploy/platform
+   \`\`\`
+
+7. **Revoke the root token** (\`bao token revoke <root token>\`) and keep an admin path for people, through their own sign-in.
+
+8. **Deploy the services** in the order \`faber list --order\` prints.
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > platform/Pulumi.yaml 1`] = `
+"# Written by \`faber generate\` (faber/CLAUDE.md): don't edit it here.
+name: platform
+description: Aether-os's shared platform, on kubernetes
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+main: index.ts
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > platform/index.ts 1`] = `
+"// Written by \`faber generate\` (faber/CLAUDE.md) from every faber.yaml:
+// don't edit it here. Change the descriptor or Faber's components, then
+// run it again; \`faber check\` fails while it's out of date.
+import { deployPlatform } from '@aether-os/faber/components';
+
+export const { platform } = deployPlatform({
+  target: 'kubernetes',
+  pistisHost: 'auth',
+  databases: [
+    'gamma',
+  ],
+});
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > services/gamma/Pulumi.yaml 1`] = `
+"# Written by \`faber generate gamma\` (faber/CLAUDE.md): don't edit it here.
+name: gamma
+description: gamma on Aether-os's platform (../../platform)
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+main: index.ts
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > services/gamma/index.ts 1`] = `
+"// Written by \`faber generate gamma\` (faber/CLAUDE.md) from gamma/faber.yaml:
+// don't edit it here. Change the descriptor or Faber's components, then
+// run it again; \`faber check\` fails while it's out of date.
+import { deployService } from '@aether-os/faber/components';
+
+export const { url } = await deployService({
+  service: 'gamma',
+  uses: ['PISTIS_ISSUER'],
+});
+"
+`;
+
+exports[`faber on a workspace > generate > asks for the target once, writes the platform and the services, and keeps them current > settings.yaml 1`] = `
+"# How Faber deploys Aether-os (../faber/CLAUDE.md): the target \`faber generate\`
+# was told. Change it with \`faber generate --target <docker|kubernetes>\`.
+target: kubernetes
+"
+`;
+
 exports[`faber on a workspace > image > writes each Dockerfile from the template, and leaves a current one alone > a service as the template has it 1`] = `
 "# syntax=docker/dockerfile:1.7
 # Beta's image. Build from the repository root (the workspace and its

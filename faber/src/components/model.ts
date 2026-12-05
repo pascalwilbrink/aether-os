@@ -1,0 +1,97 @@
+/**
+ * The abstract model the components speak (CLAUDE.md, Components and
+ * targets): what the platform gives every service, and a service's
+ * environment. Only the targets' own sections name a provider.
+ */
+
+/** The targets a platform can be deployed with (`faber generate` asks). */
+export const TARGETS = ['docker', 'kubernetes'] as const;
+export type TargetName = (typeof TARGETS)[number];
+
+/**
+ * What the platform stack exports (one output, `platform`) and every
+ * service program reads through a stack reference.
+ */
+export interface PlatformOutputs {
+  /** The target the platform was deployed with; services follow it. */
+  target: TargetName;
+  /** The domain public hosts live under (`auth` → `auth.<domain>`). */
+  domain: string;
+  /** `https`, or `http` without TLS (a local deployment). */
+  scheme: 'http' | 'https';
+  /** Pistis's issuer, from its route: every service verifies tokens with it. */
+  pistisIssuer: string;
+  /** The OpenTelemetry Collector's OTLP endpoint; none: no telemetry. */
+  otlpEndpoint?: string;
+  /** The shared OPA's URL; none yet (roadmap step 4). */
+  opaUrl?: string;
+  /** OpenBao's address inside the deployment. */
+  openbaoAddr: string;
+  /** Whether a person bootstrapped OpenBao (BOOTSTRAP.md): secrets can be read. */
+  openbaoBootstrapped: boolean;
+  /** Postgres's and RabbitMQ's host names inside the deployment. */
+  postgresHost: string;
+  rabbitmqHost: string;
+  /** What the Docker target needs. */
+  docker?: DockerPlatform;
+  /** What the Kubernetes target needs. */
+  kubernetes?: KubernetesPlatform;
+}
+
+export interface DockerPlatform {
+  /** The network every container joins. */
+  network: string;
+  /** Postgres's and RabbitMQ's administrators, for creating each service's role and user. */
+  postgresAdminPassword: string;
+  rabbitmqAdminPassword: string;
+  /** OpenBao's address where Pulumi runs, for reading services' secrets. */
+  openbaoExternalAddr: string;
+  /** Whether the reverse proxy (Traefik) asks Let's Encrypt for certificates. */
+  tls: boolean;
+}
+
+export interface KubernetesPlatform {
+  namespace: string;
+  postgresCluster: string;
+  rabbitmqCluster: string;
+  ingressClass: string;
+  /** cert-manager's ClusterIssuer for routes' certificates; none: no TLS. */
+  tlsIssuer?: string;
+  /** External Secrets' ClusterSecretStore on OpenBao. */
+  secretStore: string;
+}
+
+/** A key of a secret the deployment holds (never its value). */
+export interface SecretKey {
+  secret: string;
+  key: string;
+}
+
+/**
+ * One environment variable of a service, in the order they're given:
+ * a plain value, a secret's key, or a template whose `{key}` placeholders
+ * are that secret's keys (a URL with a password in it).
+ */
+export type EnvVar =
+  | { name: string; value: string }
+  | { name: string; from: SecretKey }
+  | { name: string; template: string; secret: string };
+
+/** What a service's containers run with. */
+export interface WorkloadSpec {
+  service: string;
+  /** The image, with its registry and tag. */
+  image: string;
+  port: number;
+  replicas: { min: number; max: number };
+  resources: { cpu: string; memory: string };
+  env: EnvVar[];
+}
+
+/** A service's public route. */
+export interface RouteSpec {
+  service: string;
+  port: number;
+  host: string;
+  path: string;
+}

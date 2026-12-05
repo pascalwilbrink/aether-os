@@ -4,11 +4,12 @@
 #   faber-check.sh [<pnpm filter arguments>...]
 #
 # The arguments are affected-filter.sh's output (none: everything).
-# - Faber selected, or everything: every service with a faber.yaml, building
-#   any that isn't built yet (Faber reads a service's environment from its
-#   build).
-# - Otherwise: the selected services with a faber.yaml (the Build step has
-#   built them).
+# - Faber or deploy/ selected, a faber.yaml changed, or everything: every
+#   service with a faber.yaml and all of deploy/ (the platform's program
+#   reads every service), building any service that isn't built yet (Faber
+#   reads a service's environment from its build).
+# - Otherwise: the selected services with a faber.yaml and their programs
+#   under deploy/ (the Build step has built them).
 set -euo pipefail
 
 selected="$(pnpm -r "$@" exec sh -c 'basename "$PWD"' 2>/dev/null || true)"
@@ -18,8 +19,18 @@ for file in */faber.yaml; do
   [[ -e "$file" ]] && described+=("$(dirname "$file")")
 done
 
+# A changed descriptor can change the platform's program (its databases,
+# BOOTSTRAP.md's secrets): the base is in the filter, --filter=...[<base>].
+descriptors_changed=false
+base="$(grep -o '\.\.\.\[[^]]*\]' <<<"$*" | head -n1 | sed 's/^\.\.\.\[//; s/\]$//' || true)"
+if [[ -n "$base" ]] && git diff --name-only "$base" HEAD | grep -Eq '^[^/]+/faber\.yaml$'; then
+  descriptors_changed=true
+fi
+
 services=()
-if [[ $# -eq 0 ]] || grep -qx faber <<<"$selected"; then
+full=false
+if [[ $# -eq 0 ]] || $descriptors_changed || grep -Eqx 'faber|deploy' <<<"$selected"; then
+  full=true
   services=("${described[@]}")
   unbuilt=()
   for service in "${services[@]}"; do
@@ -41,4 +52,8 @@ if [[ ${#services[@]} -eq 0 ]]; then
 fi
 
 [[ -e faber/dist/cli.js ]] || pnpm --filter @aether-os/faber build
-node faber/dist/cli.js check "${services[@]}"
+if $full; then
+  node faber/dist/cli.js check
+else
+  node faber/dist/cli.js check "${services[@]}"
+fi

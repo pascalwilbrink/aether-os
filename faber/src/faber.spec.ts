@@ -66,6 +66,16 @@ const answering = (answers: Record<string, string>): Prompts =>
       if (defaultValue !== undefined) return Promise.resolve(defaultValue);
       return Promise.reject(new Error(`Unexpected question: ${message}`));
     },
+    select: <T extends string>(
+      message: string,
+      choices: { value: T }[],
+    ): Promise<T> => {
+      const key = Object.keys(answers).find((part) => message.includes(part));
+      const value = choices.find((c) => key && c.value === answers[key]);
+      return value
+        ? Promise.resolve(value.value)
+        : Promise.reject(new Error(`Unexpected question: ${message}`));
+    },
   }) satisfies Prompts;
 
 describe('faber on a workspace', () => {
@@ -118,6 +128,7 @@ describe('faber on a workspace', () => {
       await setUp([ALPHA, BETA]);
       const asked: string[] = [];
       await run(['init', 'alpha'], {
+        ...noPrompts,
         text: (message, defaultValue) => {
           asked.push(message);
           return message.includes('REGION')
@@ -357,6 +368,101 @@ build:
       await expect(run(['image', 'alpha'])).rejects.toThrow(
         'alpha has no faber.yaml (faber init alpha)',
       );
+    });
+  });
+
+  describe('generate', () => {
+    // pistis: public, reads OpenBao; gamma: a database and a secret.
+    const PISTIS: FixturePackage = {
+      path: 'pistis',
+      env: `z.object({ PORT: z.coerce.number().default(4003), OPENBAO_ADDR: z.url(), OPENBAO_TOKEN: z.string() })`,
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'pistis')}route: { host: auth, path: / }\n`,
+    };
+    const GAMMA: FixturePackage = {
+      path: 'gamma',
+      env: `z.object({ PORT: z.coerce.number().default(4004), DATABASE_URL: z.url(), PISTIS_ISSUER: z.url(), API_SECRET: z.string() })`,
+      descriptor: `${BETA_DESCRIPTOR.replaceAll('beta', 'gamma')}database: gamma\nsecrets:\n  API_SECRET: platform/services/gamma/api-secret\n`,
+    };
+    const deployed = async (path: string) =>
+      readFile(join(root, 'deploy', path), 'utf8');
+
+    it('asks for the target once, writes the platform and the services, and keeps them current', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await run(['image']);
+      printed = [];
+      await run(['generate', 'gamma'], answering({ Docker: 'kubernetes' }));
+      expect(printed).toEqual([
+        'Wrote deploy/settings.yaml',
+        'Wrote deploy/platform/Pulumi.yaml',
+        'Wrote deploy/platform/index.ts',
+        'Wrote deploy/platform/BOOTSTRAP.md',
+        'Wrote deploy/services/gamma/Pulumi.yaml',
+        'Wrote deploy/services/gamma/index.ts',
+      ]);
+      for (const path of [
+        'settings.yaml',
+        'platform/Pulumi.yaml',
+        'platform/index.ts',
+        'platform/BOOTSTRAP.md',
+        'services/gamma/Pulumi.yaml',
+        'services/gamma/index.ts',
+      ]) {
+        expect(await deployed(path)).toMatchSnapshot(path);
+      }
+
+      // The target is kept: nothing is asked, and the services are refreshed.
+      printed = [];
+      await run(['generate']);
+      expect(printed.every((line) => line.endsWith('is current'))).toBe(true);
+      expect(printed).toHaveLength(6);
+
+      printed = [];
+      await run(['check']);
+      expect(printed).toContain('✓ deploy/ (kubernetes)');
+    });
+
+    it('fails the check when a generated file is out of date, and changes target only when told', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await run(['image']);
+      await run(['generate', '--all', '--target', 'docker']);
+      expect(await deployed('settings.yaml')).toContain('target: docker');
+      expect(existsSync(join(root, 'deploy/services/pistis/index.ts'))).toBe(
+        true,
+      );
+
+      await writeFile(
+        join(root, 'deploy/services/gamma/index.ts'),
+        '// mine\n',
+      );
+      printed = [];
+      await expect(run(['check'])).rejects.toThrow(
+        'faber check: deploy/ is out of date',
+      );
+      expect(printed).toContain(
+        '    error: deploy/services/gamma/index.ts is out of date (faber generate)',
+      );
+      printed = [];
+      await expect(run(['check', 'pistis'])).resolves.toBeDefined();
+      expect(printed).toContain('✓ deploy/ (docker)');
+
+      await run(['generate', '--target', 'kubernetes']);
+      expect(await deployed('platform/index.ts')).toContain(
+        "target: 'kubernetes'",
+      );
+      await expect(run(['generate', '--target', 'aws'])).rejects.toThrow(
+        '--target aws: one of docker, kubernetes',
+      );
+    });
+
+    it('needs the target in CI, and Pistis with a route', async () => {
+      await setUp([PISTIS, GAMMA]);
+      await expect(run(['generate', 'gamma'])).rejects.toThrow(
+        'An answer is needed',
+      );
+      await setUp([GAMMA]);
+      await expect(
+        run(['generate', 'gamma', '--target', 'docker']),
+      ).rejects.toThrow('Pistis needs a descriptor with a route');
     });
   });
 
