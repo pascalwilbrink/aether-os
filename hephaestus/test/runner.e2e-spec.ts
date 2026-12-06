@@ -306,6 +306,8 @@ describe('Running tasks (e2e)', () => {
           title: 'Answer',
           // Made from the agent's final answer.
           metadata: { 'aether-os.final-answer': 'true' },
+          // Neither the task nor policy required approval.
+          approvalRequiredBy: [],
           review: null,
           format: 'markdown',
           content: 'Done.',
