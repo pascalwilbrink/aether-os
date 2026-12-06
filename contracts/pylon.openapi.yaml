@@ -252,6 +252,35 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/organizations/{organizationId}/model-policy-checks:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      tags: [models]
+      operationId: checkModelPolicy
+      x-permission: '`platform:read` (platform services: Agora, before it creates an agent version)'
+      description: |
+        What model policy decides about a model before any call
+        (docs/policies.md, Models): the base policies, the organization's
+        policy sets and the agent version's pin, as for a call, but without
+        a project (a project's sets apply only to its calls). Changes
+        nothing. With `POLICY_DRIVER=none`, always `allow`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModelPolicyCheckRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModelPolicyCheckResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
   /v1/organizations/{organizationId}/projects/{projectId}/task-trees/{taskTreeId}/budget:
     parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -1272,6 +1301,36 @@ components:
                 - type: 'null'
 
     # ---------- budget checks and usage ----------
+    ModelPolicyCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, model]
+      properties:
+        provider: { type: string, minLength: 1 }
+        model: { type: string, minLength: 1 }
+        kind:
+          type: string
+          enum: [chat, embedding]
+          default: chat
+        agentId: { type: [string, 'null'], format: uuid }
+        agentVersionId:
+          type: [string, 'null']
+          format: uuid
+          description: Left out for a version that doesn't exist yet.
+        policySetVersionId:
+          type: [string, 'null']
+          format: uuid
+          description: The agent version's pin (Themis), checked with it.
+    ModelPolicyCheckResponse:
+      type: object
+      additionalProperties: false
+      required: [decision, policyId, reason]
+      properties:
+        decision: { type: string, enum: [allow, audit, deny] }
+        policyId:
+          type: [string, 'null']
+          description: The policy that decided (with `audit` and `deny`).
+        reason: { type: [string, 'null'] }
     BudgetCheckRequest:
       type: object
       additionalProperties: false

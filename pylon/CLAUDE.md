@@ -68,7 +68,7 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
 - **`tenancy`:** `TenancyService` asks Polis, with Pylon's own token, before writes: setting keys and budgets. Model calls don't ask it.
 - **`agents`:** Pylon's copy of Agora's agents, from `agora.events`.
   - It consumes `agent.created`, `agent.archived` and `agent-version.published` (`AGORA_SUBSCRIPTIONS` in `app.module.ts`; queue `pylon.agora-events`).
-  - Versions keep only their pin (`agent_versions`: agent, organization, `policySetVersionId`; inserted once, migration `AgentVersionPins`); `AgentsService.pinOf` gives model policy the pin, and says when Pylon hasn't seen the version (one published before Pylon kept them: checked without its pin).
+  - Versions keep only their pin (`agent_versions`: agent, organization, `policySetVersionId`; inserted once, migration `AgentVersionPins`); `AgentsService.pinOf` gives model policy the pin, and says when Pylon hasn't seen the version (one published before Pylon kept them: checked without its pin, until Agora's backfill, `POST /v1/agents/announce`, sends it again).
   - Changes are version-guarded like Hephaestus's copy. An event about an agent Pylon hasn't seen is retried.
   - `AgentsService.assertExists` scopes agents' keys and budgets.
 - **`catalog`** (`ModelCatalogService`, `models` and `model_prices`):
@@ -98,7 +98,7 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
     - `POST …/budget-checks` (`platform:read`): Hephaestus, before an execution starts or resumes.
 - **`gateway`:**
   - **`ModelGateway`:** `prepare` checks the model's kind and status, then **model policy**, then the budgets, then picks the key:
-    - model policy (`ModelPolicies`, `model-policies.ts`, from `POLICY_DRIVER`: `OpaModelPolicies`, `POST <OPA_URL>/v1/data/aether/model/decision` with the model and the call's IDs, the agent version's pin included; or `NoModelPolicies`): a denial is `403 MODEL_NOT_ALLOWED` with `policyId`, OPA not deciding (unreachable, no policy, any other answer) `503 POLICY_UNAVAILABLE`, an `audit` a warning in the log (`../docs/policies.md`, Models);
+    - model policy (`ModelPolicies`, `model-policies.ts`, from `POLICY_DRIVER`: `OpaModelPolicies`, `POST <OPA_URL>/v1/data/aether/model/decision` with the model and the call's IDs, the agent version's pin included; or `NoModelPolicies`): a denial is `403 MODEL_NOT_ALLOWED` with `policyId`, OPA not deciding (unreachable, no policy, any other answer) `503 POLICY_UNAVAILABLE`, an `audit` a warning in the log (`../docs/policies.md`, Models); `POST /v1/organizations/{organizationId}/model-policy-checks` (`ModelPolicyChecksController`, `@PlatformAccess('platform:read')`: Agora, before it creates a version) asks the same with `purpose: check`, no project and the given pin, and answers the decision, changing nothing;
     - a budget that ran out is `402 BUDGET_EXHAUSTED` with `budget: { scope, scopeId }` (Krepis's `ProblemException`);
     - OpenBao down is `503`;
     - an Ollama server Pylon won't call is `502 PROVIDER_UNAVAILABLE`.

@@ -235,6 +235,19 @@ describe('Agents (e2e)', () => {
     });
   });
 
+  it("refuses a model Pylon's model policy denies", async () => {
+    const id = await createAgent();
+    hephaestus.deniedModels.add('anthropic/claude');
+    const refused = await http()
+      .post(`${base}/${id}/versions`)
+      .send(versionBody)
+      .expect(409);
+    expect(refused.body.code).toBe('MODEL_NOT_ALLOWED');
+    expect(hephaestus.checked.at(-1)).toMatchObject({
+      choices: { agentId: id },
+    });
+  });
+
   it('pins a policy set version Themis allows, and publishes the pin', async () => {
     const id = await createAgent();
     const versions = `${base}/${id}/versions`;
@@ -382,5 +395,74 @@ describe('Agents (e2e)', () => {
     expect(announced).toHaveLength(3);
 
     await http().post('/v1/agents/announce').expect(403);
+  });
+
+  it('announces published versions again, with their pins, below the agents they belong to', async () => {
+    const pin = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
+    hephaestus.pinnable.add(pin);
+    // v1 then v2 published (v1 deprecated): the agent is at version 4.
+    const active = await createAgent();
+    const activeVersions = `${base}/${active}/versions`;
+    const v1 = await http()
+      .post(activeVersions)
+      .send({ ...versionBody, policySetVersionId: pin })
+      .expect(201);
+    const v2 = await http().post(activeVersions).send(versionBody).expect(201);
+    await http().post(`${activeVersions}/${v1.body.id}/publish`).expect(200);
+    await http().post(`${activeVersions}/${v2.body.id}/publish`).expect(200);
+    // Published, then archived: version 3. A draft is never announced.
+    const archived = await createAgent();
+    const archivedVersions = `${base}/${archived}/versions`;
+    const only = await http()
+      .post(archivedVersions)
+      .send(versionBody)
+      .expect(201);
+    await http().post(archivedVersions).send(versionBody).expect(201);
+    await http()
+      .post(`${archivedVersions}/${only.body.id}/publish`)
+      .expect(200);
+    await http().post(`${base}/${archived}/archive`).expect(200);
+    const before = (await outboxEvents(app)).length;
+
+    const operator = request
+      .agent(app.getHttpServer())
+      .set(
+        'authorization',
+        `Bearer ${await tokens.service('operator', ['platform:read', 'platform:manage'])}`,
+      );
+    await operator.post('/v1/agents/announce').expect(200);
+    const announced = (await outboxEvents(app)).slice(before);
+    const of = (agentId: string) =>
+      announced
+        .filter((e) => e.aggregateId === agentId)
+        .map((e) => [
+          e.eventType,
+          e.aggregateVersion,
+          (e.payload as { agentVersionId?: string }).agentVersionId ?? null,
+        ]);
+    // In order: the agent, its earlier versions at 1 (kept as deprecated),
+    // its latest at its own version, then an archiving.
+    expect(of(active)).toEqual([
+      ['agent.created', 1, null],
+      ['agent-version.published', 1, v1.body.id],
+      ['agent-version.published', 4, v2.body.id],
+    ]);
+    expect(of(archived)).toEqual([
+      ['agent.created', 1, null],
+      ['agent-version.published', 2, only.body.id],
+      ['agent.archived', 3, null],
+    ]);
+    expect(
+      announced.find(
+        (e) =>
+          e.eventType === 'agent-version.published' &&
+          e.aggregateId === active &&
+          e.aggregateVersion === 1,
+      )?.payload,
+    ).toMatchObject({
+      agentVersionId: v1.body.id,
+      policySetVersionId: pin,
+      version: { id: v1.body.id, policySetVersionId: pin },
+    });
   });
 });

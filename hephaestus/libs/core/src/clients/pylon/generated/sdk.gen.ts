@@ -33,6 +33,9 @@ import type {
   CheckBudgetsData,
   CheckBudgetsErrors,
   CheckBudgetsResponses,
+  CheckModelPolicyData,
+  CheckModelPolicyErrors,
+  CheckModelPolicyResponses,
   CreateEmbeddingsData,
   CreateEmbeddingsErrors,
   CreateEmbeddingsResponses,
@@ -335,6 +338,35 @@ export const checkBudgets = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/budget-checks',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * What model policy decides about a model before any call
+ * (docs/policies.md, Models): the base policies, the organization's
+ * policy sets and the agent version's pin, as for a call, but without
+ * a project (a project's sets apply only to its calls). Changes
+ * nothing. With `POLICY_DRIVER=none`, always `allow`.
+ *
+ */
+export const checkModelPolicy = <ThrowOnError extends boolean = false>(
+  options: Options<CheckModelPolicyData, ThrowOnError>,
+): RequestResult<
+  CheckModelPolicyResponses,
+  CheckModelPolicyErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CheckModelPolicyResponses,
+    CheckModelPolicyErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/model-policy-checks',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -187,6 +187,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/model-policy-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description What model policy decides about a model before any call
+         *     (docs/policies.md, Models): the base policies, the organization's
+         *     policy sets and the agent version's pin, as for a call, but without
+         *     a project (a project's sets apply only to its calls). Changes
+         *     nothing. With `POLICY_DRIVER=none`, always `allow`.
+         */
+        post: operations["checkModelPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/task-trees/{taskTreeId}/budget": {
         parameters: {
             query?: never;
@@ -752,6 +777,34 @@ export interface components {
                 costUsd: components["schemas"]["Usd"] | null;
             };
         };
+        ModelPolicyCheckRequest: {
+            provider: string;
+            model: string;
+            /**
+             * @default chat
+             * @enum {string}
+             */
+            kind: "chat" | "embedding";
+            /** Format: uuid */
+            agentId?: string | null;
+            /**
+             * Format: uuid
+             * @description Left out for a version that doesn't exist yet.
+             */
+            agentVersionId?: string | null;
+            /**
+             * Format: uuid
+             * @description The agent version's pin (Themis), checked with it.
+             */
+            policySetVersionId?: string | null;
+        };
+        ModelPolicyCheckResponse: {
+            /** @enum {string} */
+            decision: "allow" | "audit" | "deny";
+            /** @description The policy that decided (with `audit` and `deny`). */
+            policyId: string | null;
+            reason: string | null;
+        };
         BudgetCheckRequest: {
             /** Format: uuid */
             projectId: string;
@@ -1182,6 +1235,36 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkModelPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPolicyCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPolicyCheckResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
         };
     };
     getTaskTreeBudget: {

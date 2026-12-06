@@ -24,6 +24,7 @@ import {
 
 import {
   ModelPolicies,
+  type ModelDecision,
   type ModelPolicyContext,
   ModelPolicyUnavailableError,
 } from './model-policies.js';
@@ -130,17 +131,10 @@ export class ModelGateway {
     provider: string,
     model: string,
   ): Promise<void> {
-    const decision = await this.policies
-      .decide(await this.policyContext(context, kind, provider, model))
-      .catch((error: unknown) => {
-        if (!(error instanceof ModelPolicyUnavailableError)) throw error;
-        this.logger.warn(`No model policy decision: ${error.message}`);
-        throw new ProblemException(
-          503,
-          'POLICY_UNAVAILABLE',
-          "Model policy can't be checked right now, so the call isn't made.",
-        );
-      });
+    const decision = await this.decide(
+      await this.policyContext(context, kind, provider, model),
+      "Model policy can't be checked right now, so the call isn't made.",
+    );
     if (decision.decision === 'deny') {
       throw new ProblemException(
         403,
@@ -154,6 +148,72 @@ export class ModelGateway {
         `Model policy audit: ${provider}/${model} in project ${context.projectId}${decision.reason ? `: ${decision.reason}` : ''}`,
       );
     }
+  }
+
+  /**
+   * What model policy decides about a model before any call (Agora, before
+   * it creates an agent version: `POST …/model-policy-checks`): the base,
+   * the organization's sets and the given pin, without a project. Changes
+   * nothing; `503 POLICY_UNAVAILABLE` when there's no decision.
+   */
+  async checkModelPolicy(
+    organizationId: string,
+    request: {
+      provider: string;
+      model: string;
+      kind?: ModelKind;
+      agentId?: string | null;
+      agentVersionId?: string | null;
+      policySetVersionId?: string | null;
+    },
+  ): Promise<{
+    decision: ModelDecision['decision'];
+    policyId: string | null;
+    reason: string | null;
+  }> {
+    const decision = await this.decide(
+      {
+        model: {
+          provider: request.provider,
+          model: request.model,
+          kind: request.kind ?? 'chat',
+          self_hosted: isSelfHosted(request.provider),
+        },
+        metadata: {
+          organization_id: organizationId,
+          project_id: null,
+          agent_id: request.agentId ?? null,
+          agent_version_id: request.agentVersionId ?? null,
+          policy_set_version_id: request.policySetVersionId ?? null,
+          task_id: null,
+          top_level_task_id: null,
+          execution_id: null,
+          session_id: null,
+          purpose: 'check',
+          timestamp: new Date().toISOString(),
+        },
+      },
+      "Model policy can't be checked right now.",
+    );
+    return decision.decision === 'allow'
+      ? { decision: 'allow', policyId: null, reason: null }
+      : {
+          decision: decision.decision,
+          policyId: decision.policy_id ?? null,
+          reason: decision.reason ?? null,
+        };
+  }
+
+  /** OPA's decision; `503 POLICY_UNAVAILABLE` without one. */
+  private decide(
+    context: ModelPolicyContext,
+    unavailable: string,
+  ): Promise<ModelDecision> {
+    return this.policies.decide(context).catch((error: unknown) => {
+      if (!(error instanceof ModelPolicyUnavailableError)) throw error;
+      this.logger.warn(`No model policy decision: ${error.message}`);
+      throw new ProblemException(503, 'POLICY_UNAVAILABLE', unavailable);
+    });
   }
 
   private async policyContext(

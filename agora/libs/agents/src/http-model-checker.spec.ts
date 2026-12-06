@@ -90,4 +90,65 @@ describe('HttpModelChecker', () => {
       checker().assertAvailable({ provider: 'anthropic', model: 'claude' }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
+
+  describe('assertAllowed', () => {
+    const orgId = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a50';
+    const choice = {
+      model: { provider: 'anthropic', model: 'claude' },
+      agentId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a51',
+      policySetVersionId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a52',
+    };
+
+    it("asks Pylon's model policy check, with the pin", async () => {
+      answers.push({
+        status: 200,
+        body: { decision: 'allow', policyId: null, reason: null },
+      });
+      await checker().assertAllowed(orgId, choice);
+      expect(requests).toEqual([
+        {
+          url: `/v1/organizations/${orgId}/model-policy-checks`,
+          authorization: 'Bearer agora-token',
+        },
+      ]);
+    });
+
+    it('passes an audit', async () => {
+      answers.push({
+        status: 200,
+        body: {
+          decision: 'audit',
+          policyId: 'themis:set/v1',
+          reason: 'Watched.',
+        },
+      });
+      await expect(
+        checker().assertAllowed(orgId, choice),
+      ).resolves.toBeUndefined();
+    });
+
+    it('refuses a denied model with MODEL_NOT_ALLOWED, naming the policy', async () => {
+      answers.push({
+        status: 200,
+        body: {
+          decision: 'deny',
+          policyId: 'themis:set/v2',
+          reason: 'EU models only.',
+        },
+      });
+      await expect(
+        checker().assertAllowed(orgId, choice),
+      ).rejects.toMatchObject({
+        code: 'MODEL_NOT_ALLOWED',
+        message: 'EU models only. (themis:set/v2)',
+      });
+    });
+
+    it('is unavailable when Pylon has no decision', async () => {
+      answers.push({ status: 503, body: { code: 'POLICY_UNAVAILABLE' } });
+      await expect(
+        checker().assertAllowed(orgId, choice),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+  });
 });

@@ -293,6 +293,30 @@ export type EmbeddingsResponse = {
   };
 };
 
+export type ModelPolicyCheckRequest = {
+  provider: string;
+  model: string;
+  kind?: 'chat' | 'embedding';
+  agentId?: string | null;
+  /**
+   * Left out for a version that doesn't exist yet.
+   */
+  agentVersionId?: string | null;
+  /**
+   * The agent version's pin (Themis), checked with it.
+   */
+  policySetVersionId?: string | null;
+};
+
+export type ModelPolicyCheckResponse = {
+  decision: 'allow' | 'audit' | 'deny';
+  /**
+   * The policy that decided (with `audit` and `deny`).
+   */
+  policyId: string | null;
+  reason: string | null;
+};
+
 export type BudgetCheckRequest = {
   projectId: string;
   agentId?: string | null;
@@ -1042,6 +1066,58 @@ export type CheckBudgetsResponses = {
 
 export type CheckBudgetsResponse =
   CheckBudgetsResponses[keyof CheckBudgetsResponses];
+
+export type CheckModelPolicyData = {
+  body: ModelPolicyCheckRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/model-policy-checks';
+};
+
+export type CheckModelPolicyErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CheckModelPolicyError =
+  CheckModelPolicyErrors[keyof CheckModelPolicyErrors];
+
+export type CheckModelPolicyResponses = {
+  /**
+   * OK
+   */
+  200: ModelPolicyCheckResponse;
+};
+
+export type CheckModelPolicyResponse =
+  CheckModelPolicyResponses[keyof CheckModelPolicyResponses];
 
 export type GetTaskTreeBudgetData = {
   body?: never;

@@ -22,7 +22,7 @@ export interface PylonClientOptions {
 const SELF_HOSTED = new Set(['ollama']);
 
 /**
- * Whether a version's model can be chosen: an `active` chat model of
+ * Whether a version's model can be chosen (`assertAvailable`): an `active` chat model of
  * Pylon's catalogue (`GET /v1/models?provider=&model=`, with Agora's own
  * token; ../docs/pylon.md). `MODEL_NOT_AVAILABLE` otherwise; a provider
  * Pylon can't call (its `400`) too. No answer, or another status, is
@@ -102,10 +102,80 @@ export class HttpModelChecker {
     }
   }
 
-  private unavailable(reason: string): ServiceUnavailableException {
-    this.logger.warn(`Pylon couldn't check a version's model: ${reason}`);
+  /**
+   * Whether model policy allows the model for the version (Pylon's
+   * `POST …/model-policy-checks`: the base, the organization's sets and the
+   * version's pin, without a project, whose sets apply only to its calls;
+   * docs/policies.md, Models). A denial is `MODEL_NOT_ALLOWED`, naming the
+   * policy; an `audit` passes. Pylon not answering, or not deciding (its
+   * `503`), is `503`: a version isn't created unchecked. Retried like
+   * `assertAvailable`.
+   */
+  async assertAllowed(
+    organizationId: string,
+    choice: {
+      model: { provider: string; model: string };
+      agentId?: string;
+      policySetVersionId?: string | null;
+    },
+  ): Promise<void> {
+    let refreshed = false;
+    for (let attempt = 1; ; attempt++) {
+      let result: Awaited<ReturnType<typeof PylonApi.checkModelPolicy>>;
+      try {
+        result = await PylonApi.checkModelPolicy({
+          client: this.client,
+          path: { organizationId },
+          body: {
+            provider: choice.model.provider,
+            model: choice.model.model,
+            kind: 'chat',
+            agentId: choice.agentId ?? null,
+            policySetVersionId: choice.policySetVersionId ?? null,
+          },
+        });
+      } catch (cause) {
+        if (attempt < 2) continue;
+        throw this.unavailable(fetchFailure(cause), 'policy');
+      }
+      const { data, error, response } = result;
+      if (!response) {
+        if (attempt < 2) continue;
+        throw this.unavailable(fetchFailure(error), 'policy');
+      }
+      if (response.status === 401 && !refreshed) {
+        refreshed = true;
+        attempt--;
+        this.tokens.invalidate();
+        continue;
+      }
+      if (!response.ok || !data) {
+        throw this.unavailable(`HTTP ${response.status}`, 'policy');
+      }
+      if (data.decision === 'deny') {
+        const reason =
+          data.reason ??
+          `Policy doesn't allow model ${choice.model.provider}/${choice.model.model}.`;
+        throw new AgentVersionChoiceError(
+          data.policyId ? `${reason} (${data.policyId})` : reason,
+          'MODEL_NOT_ALLOWED',
+        );
+      }
+      return;
+    }
+  }
+
+  private unavailable(
+    reason: string,
+    what: 'catalogue' | 'policy' = 'catalogue',
+  ): ServiceUnavailableException {
+    this.logger.warn(
+      `Pylon couldn't check a version's model (${what}): ${reason}`,
+    );
     return new ServiceUnavailableException(
-      'Pylon, whose catalogue a version’s model is checked against, is unavailable',
+      what === 'catalogue'
+        ? 'Pylon, whose catalogue a version’s model is checked against, is unavailable'
+        : 'Model policy, which a version’s model is checked against, can’t be checked right now',
     );
   }
 }

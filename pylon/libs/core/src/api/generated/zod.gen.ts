@@ -219,6 +219,21 @@ export const zEmbeddingsResponse = z.object({
   }),
 });
 
+export const zModelPolicyCheckRequest = z.object({
+  provider: z.string().min(1),
+  model: z.string().min(1),
+  kind: z.enum(['chat', 'embedding']).optional().default('chat'),
+  agentId: z.uuid().nullish(),
+  agentVersionId: z.uuid().nullish(),
+  policySetVersionId: z.uuid().nullish(),
+});
+
+export const zModelPolicyCheckResponse = z.object({
+  decision: z.enum(['allow', 'audit', 'deny']),
+  policyId: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+
 export const zBudgetCheckRequest = z.object({
   projectId: z.uuid(),
   agentId: z.uuid().nullish(),
@@ -550,6 +565,17 @@ export const zCheckBudgetsPath = z.object({
  * OK
  */
 export const zCheckBudgetsResponse = zBudgetCheckResponse;
+
+export const zCheckModelPolicyBody = zModelPolicyCheckRequest;
+
+export const zCheckModelPolicyPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zCheckModelPolicyResponse = zModelPolicyCheckResponse;
 
 export const zGetTaskTreeBudgetPath = z.object({
   organizationId: z.uuid(),

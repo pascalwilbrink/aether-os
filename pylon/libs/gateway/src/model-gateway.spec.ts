@@ -153,4 +153,47 @@ describe('ModelGateway, model policy', () => {
       [null, true],
     ]);
   });
+
+  it('checks a model before any call: no project, the given pin, changing nothing', async () => {
+    policies.answer = {
+      decision: 'deny',
+      reason: 'EU models only.',
+      policy_id: 'themis:set/v1',
+    };
+    await expect(
+      gateway.checkModelPolicy('org-1', {
+        provider: 'anthropic',
+        model: 'claude-x',
+        agentId: 'agent-1',
+        policySetVersionId: 'pin-9',
+      }),
+    ).resolves.toEqual({
+      decision: 'deny',
+      policyId: 'themis:set/v1',
+      reason: 'EU models only.',
+    });
+    expect(policies.seen.at(-1)).toMatchObject({
+      model: { provider: 'anthropic', model: 'claude-x', kind: 'chat' },
+      metadata: {
+        organization_id: 'org-1',
+        project_id: null,
+        agent_id: 'agent-1',
+        agent_version_id: null,
+        policy_set_version_id: 'pin-9',
+        task_id: null,
+        purpose: 'check',
+      },
+    });
+    expect(budgetsChecked).toBe(0);
+
+    policies.answer = { decision: 'allow' };
+    await expect(
+      gateway.checkModelPolicy('org-1', { provider: 'openai', model: 'gpt-x' }),
+    ).resolves.toEqual({ decision: 'allow', policyId: null, reason: null });
+
+    policies.answer = new ModelPolicyUnavailableError('down');
+    await expect(
+      gateway.checkModelPolicy('org-1', { provider: 'openai', model: 'gpt-x' }),
+    ).rejects.toMatchObject({ status: 503, code: 'POLICY_UNAVAILABLE' });
+  });
 });

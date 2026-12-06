@@ -29,12 +29,17 @@ import {
   type ProviderClientOptions,
 } from './provider-client.js';
 import { ProviderKeyHeaders } from './provider-key-headers.middleware.js';
+import { ModelPolicyChecksController } from './model-policy-checks.controller.js';
 import { ProvidersController } from './providers.controller.js';
 
 /** Model calls (passed through) and embeddings (docs/pylon.md). */
 @Module({
   imports: [AgentsModule, CatalogModule, KeysModule, UsageModule],
-  controllers: [ProvidersController, EmbeddingsController],
+  controllers: [
+    ProvidersController,
+    EmbeddingsController,
+    ModelPolicyChecksController,
+  ],
   providers: [
     ModelGateway,
     PassThroughService,

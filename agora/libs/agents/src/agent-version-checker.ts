@@ -7,7 +7,10 @@ import type { ApiTypes } from '@agora/core';
 export type AgentVersionChoices = Pick<
   ApiTypes.CreateAgentVersionRequest,
   'model' | 'tools' | 'policySetVersionId'
->;
+> & {
+  /** The agent the version is for (model policy sees it). */
+  agentId?: string;
+};
 
 /**
  * Whether a version's model, tools and policy pin can be chosen in an
