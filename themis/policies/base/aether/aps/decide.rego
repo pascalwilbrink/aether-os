@@ -15,6 +15,18 @@
 # allow; a version answering anything but an APS decision denies. A point a
 # version doesn't define has no say.
 #
+# The same dispatcher answers the `model` point (Pylon, before every model
+# call: data.aether.model.decision, docs/policies.md), where only allow,
+# audit and deny mean anything: a version answering redact or transform
+# there denies too.
+#
+# And the `approval` point (Hephaestus, before an execution's artifacts are
+# completed: data.aether.approval.decision, docs/policies.md, Approvals):
+# allow, audit or `require_approval` (Aether's own decision: the artifact is
+# kept as a draft until a person approves it). A version answering anything
+# else there requires approval; a pin problem still denies, which Hephaestus
+# takes as requiring approval too.
+#
 # Among denials, one with `halt` (Aether's extension, docs/policies.md: at
 # tool_call, end the run rather than return the denial to the agent) wins.
 # Redactions and transformations are merged into one decision: every
@@ -22,7 +34,7 @@
 # `transform` is Aether's extension), named by every version that asked.
 package aether.aps.decide
 
-ranks := {"allow": 0, "audit": 1, "redact": 2, "transform": 2, "deny": 3}
+ranks := {"allow": 0, "audit": 1, "redact": 2, "transform": 2, "deny": 3, "require_approval": 3}
 
 metadata := object.get(input, "metadata", {})
 
@@ -145,21 +157,41 @@ valid_operation(o) if {
 	"value" in object.keys(o)
 }
 
-named(d, key) := object.union(d, {"policy_id": policy_id(key)}) if {
+# A decision a version may give at the point.
+valid_at(point, d) if {
+	not point in {"model", "approval"}
 	valid(d)
 }
 
-named(d, key) := {
-	"decision": "deny",
-	"reason": "The policy set answered something that isn't an APS decision.",
-	"policy_id": policy_id(key),
-	"halt": true,
-} if {
-	not valid(d)
+valid_at("model", d) if {
+	valid(d)
+	d.decision in {"allow", "audit", "deny"}
+}
+
+named(point, d, key) := object.union(d, {"policy_id": policy_id(key)}) if {
+	valid_at(point, d)
+}
+
+valid_at("approval", d) if {
+	is_object(d)
+	d.decision in {"allow", "audit", "require_approval"}
+	is_string(object.get(d, "reason", ""))
+}
+
+named(point, d, key) := object.union(invalid(point), {"policy_id": policy_id(key)}) if {
+	not valid_at(point, d)
+}
+
+invalid_reason := "The policy set answered something that isn't a decision it may give here."
+
+invalid("approval") := {"decision": "require_approval", "reason": invalid_reason}
+
+invalid(point) := {"decision": "deny", "reason": invalid_reason, "halt": true} if {
+	point != "approval"
 }
 
 # Every applicable version's decision at the point.
-set_decisions(point) := {named(d, key) |
+set_decisions(point) := {named(point, d, key) |
 	some key in applicable
 	d := data.aether.sets[key][point].decision
 }

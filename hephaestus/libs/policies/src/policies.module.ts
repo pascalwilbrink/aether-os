@@ -4,13 +4,19 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '@hephaestus/core';
 
 import {
+  ApprovalPolicies,
+  NoApprovalPolicies,
+  OpaApprovalPolicies,
+} from './approval-policies.js';
+import {
   NoPolicyChecks,
   OpaPolicyChecks,
   PolicyChecks,
 } from './policy-checks.js';
 
 /**
- * Policy checks on agent runs (../../docs/policies.md): `PolicyChecks`, from
+ * Policy checks on agent runs (../../docs/policies.md): `PolicyChecks`, and
+ * `ApprovalPolicies` (which artifacts policy requires approval of), from
  * `POLICY_DRIVER` (`opa` needs `OPA_URL`).
  */
 @Module({
@@ -38,7 +44,21 @@ import {
         });
       },
     },
+    {
+      provide: ApprovalPolicies,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): ApprovalPolicies => {
+        const url = config.get('OPA_URL', { infer: true });
+        if (config.get('POLICY_DRIVER', { infer: true }) !== 'opa' || !url) {
+          return new NoApprovalPolicies();
+        }
+        return new OpaApprovalPolicies({
+          url,
+          timeoutMs: config.get('OPA_TIMEOUT_MS', { infer: true }),
+        });
+      },
+    },
   ],
-  exports: [PolicyChecks],
+  exports: [PolicyChecks, ApprovalPolicies],
 })
 export class PoliciesModule {}

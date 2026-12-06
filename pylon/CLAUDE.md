@@ -13,7 +13,7 @@ Pylon is Aether-os's **model gateway** (`../docs/pylon.md`, `../docs/models.md`)
 
 Callers keep their providers' SDKs: Pylon passes each provider's own API through. Nothing else holds a provider key.
 
-Status: built, and in use (steps 1 and 2 of `../docs/pylon.md`, Moving there): Hephaestus's agents call models only through it (with task tokens), Hephaestus asks its budget checks, task trees' budgets and usage, Agora checks versions' models against its catalogue, Iris manages keys and budgets here, and Kerykes consumes its `budget.threshold-reached`. Planned: policy (Themis), fair sharing of platform keys' rate limits, the GenAI span attributes.
+Status: built, and in use (steps 1 and 2 of `../docs/pylon.md`, Moving there): Hephaestus's agents call models only through it (with task tokens), Hephaestus asks its budget checks, task trees' budgets and usage, Agora checks versions' models against its catalogue, Iris manages keys and budgets here, and Kerykes consumes its `budget.threshold-reached`. Model policy: every call's model is checked with OPA (Themis's bundle, `../docs/policies.md`, Models). Planned: fair sharing of platform keys' rate limits, the GenAI span attributes.
 
 It follows `../docs/engineering.md` like Seshat: NestJS 12 (ESM, TypeScript 6), controller → service → TypeORM repository with mappers, Zod DTOs generated from the spec, `typeorm-transactional`, Postgres with migrations, tests against Postgres and RabbitMQ in containers.
 
@@ -45,6 +45,7 @@ Validated at startup (`libs/core/src/config/env.ts`, `pylonConfigModule()`); loc
 - `DATABASE_URL`, `RABBITMQ_URL`, `OUTBOX_RELAY_INTERVAL_MS` (1000), `PORT` (3011).
 - `PISTIS_ISSUER` (plus `PISTIS_JWKS` in tests). `PISTIS_CLIENT_ID` (`pylon`) and `PISTIS_CLIENT_SECRET`: Pylon's own client at Pistis, client credentials with `platform:read`; outside production Pistis registers `pylon` / `pylon-dev-secret`. It's used for Pylon's calls to Polis (`POLIS_URL`).
 - **OpenBao:** `OPENBAO_ADDR`, `OPENBAO_TOKEN`, `OPENBAO_KV_MOUNT` (`secret`). Without them no key can be set or used, which is logged at startup.
+- **Model policy:** `POLICY_DRIVER` (`none`, the default: every model allowed, a warning at startup; `opa` in `.env.example` and `faber.yaml`), `OPA_URL` (required with `opa`), `OPA_TIMEOUT_MS` (5 s per decision).
 - **Keys:** `PLATFORM_MODEL_KEYS` (false): whether organizations without their own key may use the platform's.
 - **Model endpoints:** `MODEL_ENDPOINT_ALLOW_PRIVATE` (false): whether an Ollama server may be on a private or loopback address and over `http://`. It's true in `.env.example` and tests.
 - **Providers:**
@@ -66,7 +67,8 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
   - `configurePylonApp`: Krepis's `configureHttpApp` plus the body limit, used in `server.ts` and the tests.
 - **`tenancy`:** `TenancyService` asks Polis, with Pylon's own token, before writes: setting keys and budgets. Model calls don't ask it.
 - **`agents`:** Pylon's copy of Agora's agents, from `agora.events`.
-  - It consumes `agent.created` and `agent.archived` (`AGORA_SUBSCRIPTIONS` in `app.module.ts`; queue `pylon.agora-events`).
+  - It consumes `agent.created`, `agent.archived` and `agent-version.published` (`AGORA_SUBSCRIPTIONS` in `app.module.ts`; queue `pylon.agora-events`).
+  - Versions keep only their pin (`agent_versions`: agent, organization, `policySetVersionId`; inserted once, migration `AgentVersionPins`); `AgentsService.pinOf` gives model policy the pin, and says when Pylon hasn't seen the version (one published before Pylon kept them: checked without its pin).
   - Changes are version-guarded like Hephaestus's copy. An event about an agent Pylon hasn't seen is retried.
   - `AgentsService.assertExists` scopes agents' keys and budgets.
 - **`catalog`** (`ModelCatalogService`, `models` and `model_prices`):
@@ -95,7 +97,8 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
     - `…/projects/{projectId}/task-trees/{taskTreeId}/budget`: `task:read` or `platform:read` to read, `task:create` to set. Hephaestus checks the tree and passes the caller's token on.
     - `POST …/budget-checks` (`platform:read`): Hephaestus, before an execution starts or resumes.
 - **`gateway`:**
-  - **`ModelGateway`:** `prepare` checks the model's kind and status, then the budgets, then picks the key:
+  - **`ModelGateway`:** `prepare` checks the model's kind and status, then **model policy**, then the budgets, then picks the key:
+    - model policy (`ModelPolicies`, `model-policies.ts`, from `POLICY_DRIVER`: `OpaModelPolicies`, `POST <OPA_URL>/v1/data/aether/model/decision` with the model and the call's IDs, the agent version's pin included; or `NoModelPolicies`): a denial is `403 MODEL_NOT_ALLOWED` with `policyId`, OPA not deciding (unreachable, no policy, any other answer) `503 POLICY_UNAVAILABLE`, an `audit` a warning in the log (`../docs/policies.md`, Models);
     - a budget that ran out is `402 BUDGET_EXHAUSTED` with `budget: { scope, scopeId }` (Krepis's `ProblemException`);
     - OpenBao down is `503`;
     - an Ollama server Pylon won't call is `502 PROVIDER_UNAVAILABLE`.
@@ -130,5 +133,7 @@ Tokens and helpers:
 - `asMember`, `asTask` / `taskToken`: a task token with `task_tree_id` and optionally an agent; `sessionToken`: a person's session token;
 - `asPlatform`: a platform service's own token;
 - `agoraAgent`: delivers `agent.created` through the inbox.
+
+Unit tests cover model policy: `model-policies.spec.ts` (OPA's API at a local server: the request, a denial, failing closed) and `model-gateway.spec.ts` (the gateway's check with fakes: the context and pin, `403`, `503`, audits, versions it hasn't seen). The e2e apps run with `POLICY_DRIVER=none`.
 
 `test/outbox.ts` reads the published events. `test/global-setup.ts` applies the migrations (so the seeded catalogue is there) and fails if the entities differ. Every test empties the other tables (`test/database.ts`).

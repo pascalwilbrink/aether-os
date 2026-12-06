@@ -20,6 +20,8 @@ describe('Pylon env', () => {
       ANTHROPIC_API_URL: 'https://api.anthropic.com',
       OPENAI_API_URL: 'https://api.openai.com',
       PROVIDER_RETRIES: 2,
+      POLICY_DRIVER: 'none',
+      OPA_TIMEOUT_MS: 5000,
     });
   });
 

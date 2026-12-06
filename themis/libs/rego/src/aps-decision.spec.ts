@@ -1,6 +1,38 @@
 import { apsDecisionProblem } from './aps-decision.js';
 
 describe('apsDecisionProblem', () => {
+  it('takes only allow, audit and deny at model', () => {
+    expect(apsDecisionProblem({ decision: 'deny' }, 'model')).toBeNull();
+    expect(
+      apsDecisionProblem(
+        { decision: 'redact', redactions: [{ field: 'a', strategy: 'mask' }] },
+        'model',
+      ),
+    ).toMatch(/allow, audit or deny/);
+  });
+
+  it('takes only allow, audit and require_approval at approval', () => {
+    expect(
+      apsDecisionProblem(
+        { decision: 'require_approval', reason: 'Main needs a person.' },
+        'approval',
+      ),
+    ).toBeNull();
+    expect(apsDecisionProblem({ decision: 'allow' }, 'approval')).toBeNull();
+    expect(apsDecisionProblem({ decision: 'deny' }, 'approval')).toMatch(
+      /allow, audit or require_approval/,
+    );
+    expect(
+      apsDecisionProblem(
+        { decision: 'require_approval', reason: 1 },
+        'approval',
+      ),
+    ).toMatch(/reason/);
+    expect(
+      apsDecisionProblem({ decision: 'require_approval' }, 'output'),
+    ).not.toBeNull();
+  });
+
   it.each([
     { decision: 'allow' },
     { decision: 'audit', reason: 'Look.' },

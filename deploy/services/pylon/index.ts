@@ -5,5 +5,5 @@ import { deployService } from '@aether-os/faber/components';
 
 export const { url } = await deployService({
   service: 'pylon',
-  uses: ['OPENBAO_ADDR', 'OPENBAO_TOKEN', 'PISTIS_ISSUER'],
+  uses: ['OPA_URL', 'OPENBAO_ADDR', 'OPENBAO_TOKEN', 'PISTIS_ISSUER'],
 });

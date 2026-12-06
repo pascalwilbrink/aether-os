@@ -471,11 +471,15 @@ export class TaskRunner
           }
         }
         activity.log('Completed');
-        return this.executions.complete(
-          source,
-          result.summary,
-          task.review.artifactKinds,
-        );
+        return this.executions.complete(source, result.summary, {
+          kinds: task.review.artifactKinds,
+          run: {
+            agentId: task.agentId,
+            policySetVersionId: input.agentVersion.policySetVersionId ?? null,
+            topLevelTaskId: task.topLevelTaskId,
+            parentTaskId: task.parentTaskId,
+          },
+        });
       }
       if (!retry) {
         activity.log(

@@ -8,6 +8,7 @@ import {
   ArtifactRejectedError,
   ArtifactsService,
   type ArtifactSource,
+  type CompletionReview,
   type NewArtifact,
   type NewPullRequest,
 } from '@hephaestus/artifacts';
@@ -169,13 +170,13 @@ export class ExecutionsService {
   async complete(
     source: ArtifactSource,
     summary: string,
-    reviewKinds: string[] = [],
+    review: CompletionReview,
   ): Promise<void> {
     const execution = await this.lock(source.executionId);
     if (execution?.status !== 'running') {
       return;
     }
-    const outcome = await this.artifacts.complete(source, summary, reviewKinds);
+    const outcome = await this.artifacts.complete(source, summary, review);
     if (!outcome) {
       // Finished without anything to show for it.
       await this.end(execution, 'failed', {

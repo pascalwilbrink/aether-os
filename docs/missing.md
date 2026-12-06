@@ -37,7 +37,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Service | Where it's designed | What waits for it |
 |---|---|---|
-| **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins; policy-driven approvals. |
+| **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins. |
 | **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
 | **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
@@ -53,7 +53,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Its end-to-end tests have never run (no Docker where they were written): CI's first run is the first.
 
 **Hephaestus**
-- Policy checks: decisions on Langfuse traces (`policies.md`, Next steps 5); changing a task's output, adding messages to the input (Next steps 2). `redact` and `transform` on the input and tool calls, and denied tool calls returned to the agent, are built (2026-12-05).
+- Policy checks: changing a task's output, adding messages to the input (`policies.md`, Next steps 2). `redact` and `transform` on the input and tool calls, denied tool calls returned to the agent, and decisions on the run's trace in Jaeger and Langfuse are built (2026-12-05).
 - Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).
 - A tool call's start in the activity log, streaming instead of polling, retention (`tasks.md`).
 - ~~A migration dropping the model tables Pylon took over~~: done (2026-12-04, `DropModelTables`).
@@ -61,7 +61,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Pylon**
 - Fallback models; `maxCostUsd` on templates and automations; project maximum and default budgets; `pausedTimeoutDays` (`models.md`).
-- Which models an organization or project may use, by policy (`policies.md`, Next steps 4).
+- Model policy is built (Pylon asks OPA before every call, 2026-12-05); not yet: Agora checking a new version's model against it, and the pins of versions Pylon hasn't seen (`policies.md`, Models).
 
 **Kairos**
 - Other triggers: schedules, Slack, Jira, Hephaestus's own events; comment filters; automation templates; the per-automation concurrency limit (`automations.md`, `tasks.md`).

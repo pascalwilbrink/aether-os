@@ -321,6 +321,12 @@ export const zDomainProblem = zCommonOpenapiProblem.and(
   }),
 );
 
+export const zModelPolicyProblem = zCommonOpenapiProblem.and(
+  z.object({
+    policyId: z.string().nullish(),
+  }),
+);
+
 export const zBudgetProblem = zCommonOpenapiProblem.and(
   z.object({
     code: z.enum(['BUDGET_EXHAUSTED']),

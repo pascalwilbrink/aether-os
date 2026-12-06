@@ -77,8 +77,13 @@ jobs:
       - name: Lint
         run: pnpm -r ${{ steps.affected.outputs.filter }} --if-present lint
 
+      # The selected packages and what they depend on (`...[<base>]...`): a
+      # package can import another's build (deploy/ imports Faber's), which
+      # isn't built when only the first changed.
       - name: Build
-        run: pnpm -r ${{ steps.affected.outputs.filter }} --if-present build
+        env:
+          FILTER: ${{ steps.affected.outputs.filter }}
+        run: pnpm -r ${FILTER/]/]...} --if-present build
 
       # Each selected service's faber.yaml against its built environment
       # (faber/CLAUDE.md); all of them when Faber changed.

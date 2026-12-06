@@ -1,4 +1,5 @@
 import {
+  Logger,
   type MiddlewareConsumer,
   Module,
   type NestModule,
@@ -6,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import { AgentsModule } from '@pylon/agents';
 import { CatalogModule } from '@pylon/catalog';
 import type { Env } from '@pylon/core';
 import { KeysModule } from '@pylon/keys';
@@ -14,6 +16,11 @@ import { UsageModule } from '@pylon/usage';
 import { EmbeddingsController } from './embeddings.controller.js';
 import { EmbeddingsService } from './embeddings.service.js';
 import { ModelGateway } from './model-gateway.js';
+import {
+  ModelPolicies,
+  NoModelPolicies,
+  OpaModelPolicies,
+} from './model-policies.js';
 import { PassThroughService, PROVIDER_URLS } from './pass-through.service.js';
 import type { ProviderUrls } from './provider-apis.js';
 import {
@@ -26,13 +33,34 @@ import { ProvidersController } from './providers.controller.js';
 
 /** Model calls (passed through) and embeddings (docs/pylon.md). */
 @Module({
-  imports: [CatalogModule, KeysModule, UsageModule],
+  imports: [AgentsModule, CatalogModule, KeysModule, UsageModule],
   controllers: [ProvidersController, EmbeddingsController],
   providers: [
     ModelGateway,
     PassThroughService,
     EmbeddingsService,
     ProviderClient,
+    {
+      // POLICY_DRIVER (docs/policies.md, Models).
+      provide: ModelPolicies,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): ModelPolicies => {
+        if (config.get('POLICY_DRIVER', { infer: true }) !== 'opa') {
+          new Logger('ModelPolicies').warn(
+            'POLICY_DRIVER=none: no model policy is checked; every model is allowed.',
+          );
+          return new NoModelPolicies();
+        }
+        const url = config.get('OPA_URL', { infer: true });
+        if (!url) {
+          throw new Error('POLICY_DRIVER=opa needs OPA_URL');
+        }
+        return new OpaModelPolicies({
+          url,
+          timeoutMs: config.get('OPA_TIMEOUT_MS', { infer: true }),
+        });
+      },
+    },
     {
       provide: PROVIDER_CLIENT_OPTIONS,
       inject: [ConfigService],

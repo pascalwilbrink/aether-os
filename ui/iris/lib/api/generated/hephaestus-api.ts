@@ -1672,6 +1672,8 @@ export interface components {
             metadata: {
                 [key: string]: string;
             };
+            /** @description Why the artifact needed approval (docs/tasks.md, What needs approval): the task's `review.artifactKinds`, policy (Themis, the `approval` point, docs/policies.md, Approvals), or both. Empty for an artifact that needed none, and for those completed before this was recorded. */
+            approvalRequiredBy: components["schemas"]["ArtifactApprovalRequirement"][];
             /** @description The decision on a draft; null until someone made one. */
             review: components["schemas"]["ArtifactReview"] | null;
             /** Format: date-time */
@@ -1780,6 +1782,16 @@ export interface components {
         };
         /** @description One artifact; `kind` says which (an open set). */
         ArtifactResponse: components["schemas"]["TextArtifact"] | components["schemas"]["JsonArtifact"] | components["schemas"]["VerificationArtifact"] | components["schemas"]["PullRequestArtifact"] | components["schemas"]["FileArtifact"];
+        ArtifactApprovalRequirement: {
+            /**
+             * @description `task`: its `review.artifactKinds` names the kind; `policy`: the organization's policies require it (or couldn't be evaluated: then it fails closed).
+             * @enum {string}
+             */
+            source: "task" | "policy";
+            /** @description The policy that required it (e.g. `themis:<set>/v<n>`); null for `task`. */
+            policyId: string | null;
+            reason: string | null;
+        };
         ArtifactReview: {
             /** @enum {string} */
             decision: "approved" | "rejected" | "changes_requested";

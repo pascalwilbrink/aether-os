@@ -9,6 +9,7 @@ import {
   Transactional,
 } from '@pylon/core';
 
+import { AgentVersionEntity } from './agent-version.entity.js';
 import { AgentEntity } from './agent.entity.js';
 
 /** An event about an agent the copy doesn't have yet: the consumer retries it. */
@@ -24,14 +25,37 @@ export class AgentNotCopiedYetError extends Error {
  * which agent, from Agora's events (`agora.events`), to scope agents' own
  * keys and budgets. Every change is guarded by the agent's `version` (the
  * events' `aggregateVersion`), so a late or repeated event never moves it
- * back. Pylon never calls Agora (Agora asks Pylon about models).
+ * back. It also keeps each published version's policy set pin, for model
+ * policy (`docs/policies.md`, Models). Pylon never calls Agora (Agora asks
+ * Pylon about models).
  */
 @Injectable()
 export class AgentsService {
   constructor(
     @InjectRepository(AgentEntity)
     private readonly agents: Repository<AgentEntity>,
+    @InjectRepository(AgentVersionEntity)
+    private readonly versions: Repository<AgentVersionEntity>,
   ) {}
+
+  /**
+   * The policy set version an agent version pins, from the copy: `known`
+   * false for a version Pylon hasn't seen published (one from before Pylon
+   * kept them; Agora doesn't announce versions again).
+   */
+  async pinOf(
+    organizationId: string,
+    agentVersionId: string,
+  ): Promise<{ known: boolean; policySetVersionId: string | null }> {
+    const version = await this.versions.findOneBy({
+      id: agentVersionId,
+      organizationId,
+    });
+    return {
+      known: version !== null,
+      policySetVersionId: version?.policySetVersionId ?? null,
+    };
+  }
 
   /** 404 unless the organization has this agent (archived ones included). */
   async assertExists(organizationId: string, agentId: string): Promise<void> {
@@ -54,6 +78,26 @@ export class AgentsService {
         version: event.aggregateVersion,
         createdAt: at,
         updatedAt: at,
+      })
+      .orIgnore()
+      .execute();
+  }
+
+  /** Versions never change: the first copy is the copy. */
+  @OnDomainEvent('agora.agent-version.published')
+  @Transactional()
+  async onVersionPublished(
+    event: DomainEvent<AgoraEvents.AgentVersionPublished>,
+  ): Promise<void> {
+    await this.versions
+      .createQueryBuilder()
+      .insert()
+      .values({
+        id: event.payload.agentVersionId,
+        agentId: event.payload.agentId,
+        organizationId: organizationOf(event),
+        policySetVersionId: event.payload.policySetVersionId ?? null,
+        publishedAt: new Date(event.occurredAt),
       })
       .orIgnore()
       .execute();

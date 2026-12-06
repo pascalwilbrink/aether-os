@@ -814,6 +814,10 @@ export type ArtifactBase = {
     [key: string]: string;
   };
   /**
+   * Why the artifact needed approval (docs/tasks.md, What needs approval): the task's `review.artifactKinds`, policy (Themis, the `approval` point, docs/policies.md, Approvals), or both. Empty for an artifact that needed none, and for those completed before this was recorded.
+   */
+  approvalRequiredBy: Array<ArtifactApprovalRequirement>;
+  /**
    * The decision on a draft; null until someone made one.
    */
   review: ArtifactReview | null;
@@ -922,6 +926,18 @@ export type ArtifactResponse =
   | ({
       kind: 'file';
     } & FileArtifact);
+
+export type ArtifactApprovalRequirement = {
+  /**
+   * `task`: its `review.artifactKinds` names the kind; `policy`: the organization's policies require it (or couldn't be evaluated: then it fails closed).
+   */
+  source: 'task' | 'policy';
+  /**
+   * The policy that required it (e.g. `themis:<set>/v<n>`); null for `task`.
+   */
+  policyId: string | null;
+  reason: string | null;
+};
 
 export type ArtifactReview = {
   decision: 'approved' | 'rejected' | 'changes_requested';

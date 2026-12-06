@@ -20,6 +20,7 @@ import { TOOL_SERVER_POLICY, ToolServersService } from '@hephaestus/tools';
 import type { FakePolis } from '../../../test/fake-polis.js';
 import {
   budgetExhausted,
+  modelNotAllowed,
   FakeSecretStore,
   type FakePylon,
   type ScriptedPylonModels,
@@ -554,6 +555,21 @@ describe('MastraAgentRuntime (Postgres)', () => {
       pausedFor: 'project',
     });
     expect((await executionsOf(created.id))[0].status).toBe('paused');
+  });
+
+  it('fails the task policy_denied when Pylon’s policy refuses the model', async () => {
+    models.replies = [modelNotAllowed('EU models only.')];
+    const { task: created } = await taskFor();
+
+    await runOnce();
+
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'failed',
+      failureReason: 'policy_denied',
+    });
+    expect((await executionsOf(created.id))[0].error).toContain(
+      'EU models only.',
+    );
   });
 
   it('retries the task when the provider is overloaded', async () => {

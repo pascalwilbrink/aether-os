@@ -16,9 +16,9 @@ const metadata = {
 };
 
 /**
- * One APS context per interception point, shaped as Hephaestus sends them
- * (`../docs/policies.md`): what a version is evaluated against once before
- * it's published, so a set that errors on an ordinary run isn't.
+ * One context per point, shaped as Hephaestus (APS's, `approval`) and Pylon (`model`)
+ * send them (`../docs/policies.md`): what a version is evaluated against
+ * once before it's published, so a set that errors on an ordinary run isn't.
  */
 export const SAMPLE_CONTEXTS: Record<InterceptionPoint, unknown> = {
   input: {
@@ -37,5 +37,55 @@ export const SAMPLE_CONTEXTS: Record<InterceptionPoint, unknown> = {
   output: {
     response: { role: 'assistant', content: 'There are three open issues.' },
     metadata,
+  },
+  model: {
+    model: {
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+      kind: 'chat',
+      self_hosted: false,
+    },
+    metadata: {
+      organization_id: metadata.organization_id,
+      project_id: metadata.project_id,
+      agent_id: metadata.agent_id,
+      agent_version_id: metadata.agent_version_id,
+      policy_set_version_id: null,
+      task_id: metadata.task_id,
+      top_level_task_id: metadata.top_level_task_id,
+      execution_id: metadata.execution_id,
+      session_id: null,
+      purpose: 'agent',
+      timestamp: metadata.timestamp,
+    },
+  },
+  approval: {
+    artifact: {
+      id: '01937a40-0000-7000-8000-000000000008',
+      kind: 'pull_request',
+      title: 'Fix the invoice totals',
+      primary: true,
+      deliverable_key: null,
+      repository: 'acme/app',
+      branch: 'aether/01937a40-0000-7000-8000-000000000006',
+      base_branch: 'main',
+    },
+    task: {
+      id: metadata.task_id,
+      top_level_task_id: metadata.top_level_task_id,
+      parent_task_id: null,
+      review_kinds: [],
+    },
+    metadata: {
+      organization_id: metadata.organization_id,
+      project_id: metadata.project_id,
+      agent_id: metadata.agent_id,
+      agent_version_id: metadata.agent_version_id,
+      policy_set_version_id: null,
+      task_id: metadata.task_id,
+      top_level_task_id: metadata.top_level_task_id,
+      execution_id: metadata.execution_id,
+      timestamp: metadata.timestamp,
+    },
   },
 };

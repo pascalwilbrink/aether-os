@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
+import { ApprovalPolicies } from '@hephaestus/policies';
 import {
   AgentRuntime,
   RUNNER_OPTIONS,
@@ -14,6 +15,7 @@ import { createApp, MISSING_ID } from './app.js';
 import type { FakeTaskContextSource } from './fake-knowledge.js';
 import { asMember, type Client } from './auth.js';
 import type { FakePolis } from './fake-polis.js';
+import { FakeApprovalPolicies } from './fake-policies.js';
 import {
   FakeAgentRuntime,
   FakeSandboxProvisioner,
@@ -41,6 +43,7 @@ describe('Running tasks (e2e)', () => {
   let polis: FakePolis;
   let knowledge: FakeTaskContextSource;
   let runtime: FakeAgentRuntime;
+  let approvals: FakeApprovalPolicies;
   let orgId: string;
   let projectId: string;
   let owner: Client;
@@ -48,8 +51,11 @@ describe('Running tasks (e2e)', () => {
 
   beforeEach(async () => {
     runtime = new FakeAgentRuntime();
+    approvals = new FakeApprovalPolicies();
     ({ app, polis, knowledge } = await createApp((builder) =>
       builder
+        .overrideProvider(ApprovalPolicies)
+        .useValue(approvals)
         .overrideProvider(RUNNER_OPTIONS)
         .useValue(testRunnerOptions())
         .overrideProvider(AgentRuntime)
@@ -300,6 +306,8 @@ describe('Running tasks (e2e)', () => {
           title: 'Answer',
           // Made from the agent's final answer.
           metadata: { 'aether-os.final-answer': 'true' },
+          // Neither the task nor policy required approval.
+          approvalRequiredBy: [],
           review: null,
           format: 'markdown',
           content: 'Done.',
@@ -346,6 +354,60 @@ describe('Running tasks (e2e)', () => {
       .expect(404);
   });
 
+  it('keeps an artifact as a draft when policy requires approval', async () => {
+    approvals.requiredKinds = ['text'];
+    const published = await publishedAgent(app, orgId, versionBody);
+    const taskId = (
+      await owner
+        .post(base)
+        .set('idempotency-key', 'policy-review')
+        .send({
+          title: 'Write it up',
+          instructions: 'Policy decides.',
+          agentId: published.agentId,
+          serviceAccountId: SERVICE_ACCOUNT,
+        })
+        .expect(201)
+    ).body.id;
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+
+    // The task itself requires nothing; policy does.
+    const task = await owner.get(`${base}/${taskId}`).expect(200);
+    expect(task.body).toMatchObject({
+      status: 'awaiting_review',
+      review: { artifactKinds: [] },
+    });
+    const items = (await owner.get(`${base}/${taskId}/artifacts`).expect(200))
+      .body.items as {
+      kind: string;
+      status: string;
+      approvalRequiredBy: unknown[];
+    }[];
+    const draft = items.find((artifact) => artifact.kind === 'text')!;
+    expect(draft).toMatchObject({
+      status: 'draft',
+      approvalRequiredBy: [
+        {
+          source: 'policy',
+          policyId: 'themis:set-1/v1',
+          reason: 'This needs a person.',
+        },
+      ],
+    });
+    // Verification artifacts are never asked about, never drafts.
+    expect(
+      items.find((artifact) => artifact.kind === 'verification'),
+    ).toMatchObject({ status: 'final', approvalRequiredBy: [] });
+    expect(approvals.asked).toHaveLength(1);
+    expect(approvals.asked[0]).toMatchObject({
+      artifact: { kind: 'text', primary: true },
+      task: { id: taskId, topLevelTaskId: taskId, reviewKinds: [] },
+      run: { organizationId: orgId, projectId, agentId: published.agentId },
+    });
+  });
+
   it('reviews drafts over HTTP, with task:approve in the project', async () => {
     // As queuedTask, but every artifact needs approval.
     const published = await publishedAgent(app, orgId, versionBody);
@@ -375,6 +437,9 @@ describe('Running tasks (e2e)', () => {
     });
     const [draft] = (await owner.get(`${base}/${taskId}/artifacts`).expect(200))
       .body.items;
+    expect(draft.approvalRequiredBy).toEqual([
+      { source: 'task', policyId: null, reason: null },
+    ]);
     const path = `${base}/${taskId}/artifacts/${draft.id}`;
 
     // Editors can't review; approvers can. Requesting changes needs comments.

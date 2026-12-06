@@ -141,6 +141,7 @@ export type {
   ModelKeyResponse,
   ModelKind,
   ModelPage,
+  ModelPolicyProblem,
   ModelPriceInput,
   ModelPricePage,
   ModelPriceResponse,

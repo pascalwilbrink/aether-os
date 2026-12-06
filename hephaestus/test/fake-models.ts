@@ -246,6 +246,24 @@ export function budgetExhausted(
   };
 }
 
+/** A model Pylon's policy refuses: `403 MODEL_NOT_ALLOWED`. */
+export function modelNotAllowed(reason: string): ScriptedReply {
+  return {
+    error: {
+      message: 'Forbidden',
+      statusCode: 403,
+      responseBody: JSON.stringify({
+        type: 'about:blank',
+        status: 403,
+        code: 'MODEL_NOT_ALLOWED',
+        title: 'Forbidden',
+        detail: reason,
+        policyId: 'themis:set/v1',
+      }),
+    },
+  };
+}
+
 /**
  * Pylon's budget checks, task trees' budgets and usage, in memory:
  * `exhaustedScope` is what the budget check answers (null: room), tree

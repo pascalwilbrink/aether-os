@@ -170,7 +170,10 @@ export class OpaCli extends RegoToolchain {
         if (!result || result.length === 0) {
           continue; // No opinion on this point.
         }
-        const invalid = apsDecisionProblem(result[0].expressions?.[0]?.value);
+        const invalid = apsDecisionProblem(
+          result[0].expressions?.[0]?.value,
+          point,
+        );
         if (invalid) {
           problems.push({
             stage: 'evaluate',

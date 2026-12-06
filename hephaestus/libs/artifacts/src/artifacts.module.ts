@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { PoliciesModule } from '@hephaestus/policies';
 import { TasksModule } from '@hephaestus/tasks';
 import { TenancyModule } from '@hephaestus/tenancy';
 
@@ -13,6 +14,7 @@ import { ReviewsService } from './reviews.service.js';
 @Module({
   imports: [
     TypeOrmModule.forFeature([ArtifactEntity]),
+    PoliciesModule,
     TasksModule,
     TenancyModule,
   ],

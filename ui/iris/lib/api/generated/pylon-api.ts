@@ -18,8 +18,9 @@ export interface paths {
          *     the Anthropic SDK's `baseURL` at `<pylon>/v1/providers/anthropic/v1`
          *     and give it the task token as its API key (`x-api-key`; a bearer
          *     token works too). Pylon checks the model (in the catalogue and not
-         *     `retired`, or outside it: unpriced), the budgets (`402
-         *     BUDGET_EXHAUSTED`), picks the key, forwards the request with
+         *     `retired`, or outside it: unpriced), model policy (`403
+         *     MODEL_NOT_ALLOWED`; `503 POLICY_UNAVAILABLE` when OPA doesn't
+         *     decide), the budgets (`402 BUDGET_EXHAUSTED`), picks the key, forwards the request with
          *     `anthropic-version` and `anthropic-beta`, streams the answer back
          *     and records the call. `X-Aether-Execution-Id` and `X-Aether-Purpose`
          *     label the call; they change nothing else.
@@ -529,6 +530,10 @@ export interface components {
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
         };
+        ModelPolicyProblem: components["schemas"]["Problem"] & {
+            /** @description With `MODEL_NOT_ALLOWED`, the policy that denied it. */
+            policyId?: string | null;
+        };
         BudgetProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
             code: "BUDGET_EXHAUSTED";
@@ -860,6 +865,20 @@ export interface components {
                 "application/problem+json": components["schemas"]["DomainProblem"];
             };
         };
+        /**
+         * @description The token may not call models here (`FORBIDDEN`), or model policy
+         *     refuses the model (`MODEL_NOT_ALLOWED`, with the deciding
+         *     `policyId`; docs/policies.md, Models). A denied model is never
+         *     replaced by another.
+         */
+        ModelForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ModelPolicyProblem"];
+            };
+        };
         /** @description A budget that applies to the call has no room (402, `BUDGET_EXHAUSTED`); a task pauses on it. */
         BudgetExhausted: {
             headers: {
@@ -969,7 +988,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];
             503: components["responses"]["Unavailable"];
@@ -993,7 +1012,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];
             503: components["responses"]["Unavailable"];
@@ -1017,7 +1036,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];
             503: components["responses"]["Unavailable"];
@@ -1041,7 +1060,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];
             503: components["responses"]["Unavailable"];
@@ -1065,7 +1084,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];
             503: components["responses"]["Unavailable"];
@@ -1092,7 +1111,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];
             503: components["responses"]["Unavailable"];
@@ -1129,7 +1148,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             402: components["responses"]["BudgetExhausted"];
-            403: components["responses"]["Forbidden"];
+            403: components["responses"]["ModelForbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             502: components["responses"]["ProviderUnavailable"];

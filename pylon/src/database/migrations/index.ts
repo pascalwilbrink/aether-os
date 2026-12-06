@@ -4,6 +4,7 @@ import { OpenAiModelsSeed1795200018680 } from './1795200018680-OpenAiModelsSeed.
 import { EmbeddingModelsSeed1795200018681 } from './1795200018681-EmbeddingModelsSeed.js';
 import { ModelCallSessions1795337227319 } from './1795337227319-ModelCallSessions.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
+import { AgentVersionPins1796600000000 } from './1796600000000-AgentVersionPins.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -13,4 +14,5 @@ export const migrations = [
   EmbeddingModelsSeed1795200018681,
   ModelCallSessions1795337227319,
   AccessChanges1796500000000,
+  AgentVersionPins1796600000000,
 ];
