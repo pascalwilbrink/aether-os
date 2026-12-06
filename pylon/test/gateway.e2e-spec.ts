@@ -447,6 +447,28 @@ describe('Model calls (e2e)', () => {
     expect(other.body).toEqual({ exhausted: null });
   });
 
+  it("answers Agora's model policy check, for platform services only", async () => {
+    // POLICY_DRIVER=none here: every model is allowed.
+    const agora = await asPlatform(app, ['platform:read']);
+    const check = await agora
+      .post(`/v1/organizations/${orgId}/model-policy-checks`)
+      .send({ provider: 'anthropic', model: 'claude-sonnet-4-5' })
+      .expect(200);
+    expect(check.body).toEqual({
+      decision: 'allow',
+      policyId: null,
+      reason: null,
+    });
+    await agora
+      .post(`/v1/organizations/${orgId}/model-policy-checks`)
+      .send({ provider: 'anthropic' })
+      .expect(400);
+    await owner
+      .post(`/v1/organizations/${orgId}/model-policy-checks`)
+      .send({ provider: 'anthropic', model: 'claude-sonnet-4-5' })
+      .expect(403);
+  });
+
   it('embeds texts for a project, charged to it', async () => {
     const seshat = await asPlatform(app, ['model:invoke']);
     const res = await seshat

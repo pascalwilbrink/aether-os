@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -22,7 +22,7 @@ import {
   AgentVersionConflictError,
   InvalidAgentVersionTransitionError,
 } from './agent.errors.js';
-import { AgentsService } from './agents.service.js';
+import { AgentsService, type AnnouncedAgent } from './agents.service.js';
 import type { AgentVersionResponse } from './dto/agent-version.response.js';
 import type { CreateAgentVersionRequest } from './dto/create-agent-version.request.js';
 
@@ -54,7 +54,7 @@ export class AgentVersionsService {
     // Its skills are Agora's own; its model Pylon's, its tools Hephaestus's
     // and its policy pin Themis's.
     await this.skills.assertChoosable(organizationId, dto.skills);
-    await this.checker.assertChoosable(organizationId, dto);
+    await this.checker.assertChoosable(organizationId, { ...dto, agentId });
 
     const current = await this.versions.maximum('version', { agentId });
     const entity = this.mapper.toEntity(
@@ -184,6 +184,78 @@ export class AgentVersionsService {
     }
 
     return response;
+  }
+
+  /**
+   * The backfill (`POST /v1/agents/announce`): every agent's events again,
+   * now with its published and deprecated versions in between (`replay`),
+   * so a service that keeps a copy of them (Hephaestus's versions, Pylon's
+   * pins) gets the ones it missed. How many agents were published.
+   */
+  announce(): Promise<number> {
+    return this.agents.announce((agent) => this.replay(agent));
+  }
+
+  /**
+   * An agent's versions, replayed (`agent-version.published`, with the
+   * whole version and its pin): every one that was published, except the
+   * agent's latest, at `aggregateVersion` 1, which no copy takes as newer,
+   * so consumers keep it as deprecated (Hephaestus) or only its pin
+   * (Pylon); then the latest at the agent's version, or the one before it
+   * for an archived agent (whose `agent.archived` follows at its version),
+   * and `agent-version.deprecated` after it if it's deprecated. A consumer
+   * already up to date takes none of it as newer and changes nothing but
+   * what it lacked.
+   */
+  private async replay(agent: AnnouncedAgent): Promise<void> {
+    const versions = await this.versions.find({
+      where: { agentId: agent.id, status: In(['published', 'deprecated']) },
+      order: { publishedAt: 'ASC', version: 'ASC' },
+    });
+    const latest = versions.find((v) => v.id === agent.latestVersionId);
+    for (const version of versions) {
+      if (version === latest) continue;
+      await this.events.emit({
+        eventType: 'agent-version.published',
+        aggregateId: agent.id,
+        aggregateVersion: 1,
+        organizationId: agent.organizationId,
+        payload: this.publishedPayload(version, null),
+      });
+    }
+    if (!latest) {
+      return;
+    }
+    const at = agent.archived ? agent.version - 1 : agent.version;
+    await this.events.emit({
+      eventType: 'agent-version.published',
+      aggregateId: agent.id,
+      aggregateVersion: at,
+      organizationId: agent.organizationId,
+      payload: this.publishedPayload(latest, null),
+    });
+    if (latest.status === 'deprecated') {
+      await this.events.emit({
+        eventType: 'agent-version.deprecated',
+        aggregateId: agent.id,
+        aggregateVersion: at,
+        organizationId: agent.organizationId,
+        payload: { agentId: agent.id, agentVersionId: latest.id },
+      });
+    }
+  }
+
+  private publishedPayload(
+    version: AgentVersionEntity,
+    previousVersionId: string | null,
+  ) {
+    return {
+      agentId: version.agentId,
+      agentVersionId: version.id,
+      policySetVersionId: version.policySetVersionId,
+      previousVersionId,
+      version: this.mapper.toResponse(version),
+    };
   }
 
   /** Scoped to the agent: another agent's version is a 404. */

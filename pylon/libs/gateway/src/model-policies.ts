@@ -15,7 +15,8 @@ export interface ModelPolicyContext {
   };
   metadata: {
     organization_id: string;
-    project_id: string;
+    /** Null for a check before any call (`POST …/model-policy-checks`). */
+    project_id: string | null;
     agent_id: string | null;
     agent_version_id: string | null;
     /** The agent version's pin (Pylon's copy of Agora's versions); null for none or unknown. */

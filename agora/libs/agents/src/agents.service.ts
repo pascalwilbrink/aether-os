@@ -27,6 +27,16 @@ import type { CreateAgentRequest } from './dto/create-agent.request.js';
  * publishes an event in its transaction (`agent.created`,
  * `agent.archived`, and the version events through `AgentVersionsService`).
  */
+/** An agent as the backfill replays it (`AgentsService.announce`). */
+export interface AnnouncedAgent {
+  id: string;
+  organizationId: string;
+  /** Its events' current `aggregateVersion`. */
+  version: number;
+  archived: boolean;
+  latestVersionId: string | null;
+}
+
 /** How many agents one transaction of `announce` publishes. */
 const ANNOUNCE_BATCH = 500;
 
@@ -119,15 +129,19 @@ export class AgentsService {
   /**
    * Publishes every agent again, replaying its events at their versions
    * (the backfill: `POST /v1/agents/announce`): `agent.created` at version
-   * 1, then `agent.archived` at the current version for an archived agent,
-   * so consumers that refuse an archiving before the creation take it. In
-   * batches, each its own transaction; how many agents were published.
+   * 1, then what `between` publishes (its versions,
+   * `AgentVersionsService.announce`), then `agent.archived` at the current
+   * version for an archived agent, so consumers that refuse an archiving
+   * before the creation take it. In batches, each its own transaction; how
+   * many agents were published.
    */
-  async announce(): Promise<number> {
+  async announce(
+    between: (agent: AnnouncedAgent) => Promise<void> = () => Promise.resolve(),
+  ): Promise<number> {
     let announced = 0;
     let after: string | null = null;
     for (;;) {
-      const batch = await this.announceBatch(after);
+      const batch = await this.announceBatch(after, between);
       announced += batch.count;
       if (!batch.last) {
         return announced;
@@ -139,6 +153,7 @@ export class AgentsService {
   @Transactional()
   private async announceBatch(
     after: string | null,
+    between: (agent: AnnouncedAgent) => Promise<void>,
   ): Promise<{ count: number; last: string | null }> {
     const entities = await this.agents.find({
       where: after ? { id: MoreThan(after) } : {},
@@ -158,6 +173,13 @@ export class AgentsService {
           createdBy: entity.createdBy,
           createdAt: entity.createdAt.toISOString(),
         },
+      });
+      await between({
+        id: entity.id,
+        organizationId: entity.organizationId,
+        version: entity.version,
+        archived: entity.status === 'archived',
+        latestVersionId: entity.latestVersionId,
       });
       if (entity.status === 'archived') {
         await this.events.emit({

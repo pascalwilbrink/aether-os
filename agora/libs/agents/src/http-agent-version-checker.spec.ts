@@ -65,7 +65,12 @@ describe('HttpAgentVersionChecker', () => {
       modelsChecked.push(model);
       return Promise.resolve();
     },
+    assertAllowed: (organizationId: string, choice: unknown) => {
+      policyChecked.push({ organizationId, choice });
+      return Promise.resolve();
+    },
   };
+  const policyChecked: { organizationId: string; choice: unknown }[] = [];
   const pinsChecked: unknown[] = [];
   const pins = {
     assertPinnable: (organizationId: string, policySetVersionId: string) => {
@@ -105,6 +110,14 @@ describe('HttpAgentVersionChecker', () => {
     expect(pinsChecked).toEqual([
       { organizationId: orgId, policySetVersionId },
     ]);
+    // Model policy is asked with the pin.
+    expect(policyChecked.at(-1)).toEqual({
+      organizationId: orgId,
+      choice: expect.objectContaining({
+        model: choices.model,
+        policySetVersionId,
+      }) as unknown,
+    });
     // Hephaestus is asked about the tools only.
     expect(requests.at(-1)?.body).toEqual({ tools: [] });
   });

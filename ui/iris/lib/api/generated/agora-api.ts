@@ -101,8 +101,11 @@ export interface paths {
         put?: never;
         /**
          * @description Creates a draft version; the version number is assigned by the
-         *     server. Its model must be an `active` model of Hephaestus's catalogue
-         *     (`MODEL_NOT_AVAILABLE` otherwise), and each enabled entry of `tools`
+         *     server. Its model must be an `active` model of Pylon's catalogue
+         *     (`MODEL_NOT_AVAILABLE` otherwise) that model policy allows, asked of
+         *     Pylon with the version's pin and no project (`MODEL_NOT_ALLOWED`
+         *     otherwise, naming the policy; a project's sets still apply to its
+         *     calls), and each enabled entry of `tools`
          *     must name one of the organization's tool servers, each at most once
          *     (`TOOL_SERVER_INVALID` otherwise); each enabled entry of `skills` a
          *     version of one of its active skills, each skill at most once
@@ -451,7 +454,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];

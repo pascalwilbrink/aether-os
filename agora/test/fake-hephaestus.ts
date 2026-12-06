@@ -10,6 +10,8 @@ import { AgentVersionChoiceError } from '@agora/agents';
  */
 export class FakeHephaestus extends AgentVersionChecker {
   readonly models = new Set(['anthropic/claude']);
+  /** Models Pylon's model policy denies (`MODEL_NOT_ALLOWED`). */
+  readonly deniedModels = new Set<string>();
   readonly toolServers = new Set<string>();
   /** Policy set versions Themis would let a version pin. */
   readonly pinnable = new Set<string>();
@@ -42,6 +44,14 @@ export class FakeHephaestus extends AgentVersionChecker {
         new AgentVersionChoiceError(
           `Policy set version ${choices.policySetVersionId} can't be pinned.`,
           'POLICY_SET_VERSION_NOT_PINNABLE',
+        ),
+      );
+    }
+    if (this.deniedModels.has(`${provider}/${model}`)) {
+      return Promise.reject(
+        new AgentVersionChoiceError(
+          `Policy doesn't allow model ${provider}/${model}.`,
+          'MODEL_NOT_ALLOWED',
         ),
       );
     }
