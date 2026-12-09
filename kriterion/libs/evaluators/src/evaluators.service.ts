@@ -140,6 +140,14 @@ export class EvaluatorsService {
     return this.load(organizationId, evaluatorId);
   }
 
+  /** The organization's evaluator, or null. */
+  async find(
+    organizationId: string,
+    evaluatorId: string,
+  ): Promise<EvaluatorEntity | null> {
+    return this.evaluators.findOneBy({ id: evaluatorId, organizationId });
+  }
+
   /**
    * For changes to an evaluator and its versions: its organization accepts
    * writes, and it's active (`EVALUATOR_ARCHIVED`). Locks its row until the

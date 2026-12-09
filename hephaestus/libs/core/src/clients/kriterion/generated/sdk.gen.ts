@@ -12,6 +12,12 @@ import type {
   ArchiveEvaluatorData,
   ArchiveEvaluatorErrors,
   ArchiveEvaluatorResponses,
+  ArchiveSuiteData,
+  ArchiveSuiteErrors,
+  ArchiveSuiteResponses,
+  CreateEvaluationData,
+  CreateEvaluationErrors,
+  CreateEvaluationResponses,
   CreateEvaluatorData,
   CreateEvaluatorErrors,
   CreateEvaluatorResponses,
@@ -21,9 +27,18 @@ import type {
   CreateJudgementData,
   CreateJudgementErrors,
   CreateJudgementResponses,
+  CreateSuiteData,
+  CreateSuiteErrors,
+  CreateSuiteResponses,
+  CreateSuiteVersionData,
+  CreateSuiteVersionErrors,
+  CreateSuiteVersionResponses,
   DeprecateEvaluatorVersionData,
   DeprecateEvaluatorVersionErrors,
   DeprecateEvaluatorVersionResponses,
+  GetEvaluationData,
+  GetEvaluationErrors,
+  GetEvaluationResponses,
   GetEvaluatorData,
   GetEvaluatorErrors,
   GetEvaluatorResponses,
@@ -33,12 +48,30 @@ import type {
   GetJudgementData,
   GetJudgementErrors,
   GetJudgementResponses,
+  GetSuiteData,
+  GetSuiteErrors,
+  GetSuiteResponses,
+  GetSuiteVersionData,
+  GetSuiteVersionErrors,
+  GetSuiteVersionResponses,
+  ListEvaluationResultsData,
+  ListEvaluationResultsErrors,
+  ListEvaluationResultsResponses,
+  ListEvaluationsData,
+  ListEvaluationsErrors,
+  ListEvaluationsResponses,
   ListEvaluatorsData,
   ListEvaluatorsErrors,
   ListEvaluatorsResponses,
   ListEvaluatorVersionsData,
   ListEvaluatorVersionsErrors,
   ListEvaluatorVersionsResponses,
+  ListSuitesData,
+  ListSuitesErrors,
+  ListSuitesResponses,
+  ListSuiteVersionsData,
+  ListSuiteVersionsErrors,
+  ListSuiteVersionsResponses,
   PublishEvaluatorVersionData,
   PublishEvaluatorVersionErrors,
   PublishEvaluatorVersionResponses,
@@ -48,6 +81,9 @@ import type {
   UpdateEvaluatorVersionData,
   UpdateEvaluatorVersionErrors,
   UpdateEvaluatorVersionResponses,
+  UpdateSuiteData,
+  UpdateSuiteErrors,
+  UpdateSuiteResponses,
 } from './types.gen.js';
 
 export type Options<
@@ -348,5 +384,250 @@ export const getJudgement = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/judgements/{judgementId}',
+    ...options,
+  });
+
+/**
+ * The organization's suites, newest first.
+ */
+export const listSuites = <ThrowOnError extends boolean = false>(
+  options: Options<ListSuitesData, ThrowOnError>,
+): RequestResult<ListSuitesResponses, ListSuitesErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListSuitesResponses,
+    ListSuitesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites',
+    ...options,
+  });
+
+/**
+ * Creates an active suite without versions.
+ */
+export const createSuite = <ThrowOnError extends boolean = false>(
+  options: Options<CreateSuiteData, ThrowOnError>,
+): RequestResult<CreateSuiteResponses, CreateSuiteErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    CreateSuiteResponses,
+    CreateSuiteErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getSuite = <ThrowOnError extends boolean = false>(
+  options: Options<GetSuiteData, ThrowOnError>,
+): RequestResult<GetSuiteResponses, GetSuiteErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetSuiteResponses,
+    GetSuiteErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}',
+    ...options,
+  });
+
+/**
+ * Changes an active suite's name and description.
+ */
+export const updateSuite = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateSuiteData, ThrowOnError>,
+): RequestResult<UpdateSuiteResponses, UpdateSuiteErrors, ThrowOnError> =>
+  (options.client ?? client).put<
+    UpdateSuiteResponses,
+    UpdateSuiteErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Archives the suite: no new versions and no new evaluations.
+ * Evaluations already running finish. Archiving an archived suite
+ * returns it unchanged.
+ *
+ */
+export const archiveSuite = <ThrowOnError extends boolean = false>(
+  options: Options<ArchiveSuiteData, ThrowOnError>,
+): RequestResult<ArchiveSuiteResponses, ArchiveSuiteErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    ArchiveSuiteResponses,
+    ArchiveSuiteErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}/archive',
+    ...options,
+  });
+
+/**
+ * Highest version first.
+ */
+export const listSuiteVersions = <ThrowOnError extends boolean = false>(
+  options: Options<ListSuiteVersionsData, ThrowOnError>,
+): RequestResult<
+  ListSuiteVersionsResponses,
+  ListSuiteVersionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListSuiteVersionsResponses,
+    ListSuiteVersionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions',
+    ...options,
+  });
+
+/**
+ * A new, immutable version of an active suite with these cases
+ * (numbered by the server; the suite's latest). Each `judge` check is
+ * pinned now: to the version it names, which must be the
+ * organization's and published or deprecated, else to its evaluator's
+ * published version, so every evaluation of this suite version judges
+ * alike (`SUITE_VERSION_INVALID` otherwise, as for a `manual` check:
+ * nobody reviews an evaluation's tasks). The rest of a case is checked
+ * by Hephaestus when an evaluation creates its tasks.
+ *
+ */
+export const createSuiteVersion = <ThrowOnError extends boolean = false>(
+  options: Options<CreateSuiteVersionData, ThrowOnError>,
+): RequestResult<
+  CreateSuiteVersionResponses,
+  CreateSuiteVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateSuiteVersionResponses,
+    CreateSuiteVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getSuiteVersion = <ThrowOnError extends boolean = false>(
+  options: Options<GetSuiteVersionData, ThrowOnError>,
+): RequestResult<
+  GetSuiteVersionResponses,
+  GetSuiteVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSuiteVersionResponses,
+    GetSuiteVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions/{version}',
+    ...options,
+  });
+
+/**
+ * The project's evaluations, newest first; filter by suite or agent to compare versions.
+ */
+export const listEvaluations = <ThrowOnError extends boolean = false>(
+  options: Options<ListEvaluationsData, ThrowOnError>,
+): RequestResult<
+  ListEvaluationsResponses,
+  ListEvaluationsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListEvaluationsResponses,
+    ListEvaluationsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations',
+    ...options,
+  });
+
+/**
+ * Runs a version of an active suite (its latest unless `suiteVersion`
+ * names one) against an agent version: one Hephaestus task per case
+ * and repetition, as `serviceAccountId`, sent as `task.create`
+ * commands with the version pinned (Hephaestus refuses one that isn't
+ * the agent's, published or deprecated, and the result is
+ * `rejected`). At most 100 tasks per evaluation
+ * (`EVALUATION_TOO_LARGE`). The tasks count against the project's,
+ * organization's and agent's budgets like any.
+ *
+ * Idempotent per `Idempotency-Key`: a repeated key in the organization
+ * returns the evaluation it started (`200`).
+ *
+ */
+export const createEvaluation = <ThrowOnError extends boolean = false>(
+  options: Options<CreateEvaluationData, ThrowOnError>,
+): RequestResult<
+  CreateEvaluationResponses,
+  CreateEvaluationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateEvaluationResponses,
+    CreateEvaluationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getEvaluation = <ThrowOnError extends boolean = false>(
+  options: Options<GetEvaluationData, ThrowOnError>,
+): RequestResult<GetEvaluationResponses, GetEvaluationErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetEvaluationResponses,
+    GetEvaluationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}',
+    ...options,
+  });
+
+/**
+ * One per case and repetition, in the suite's order.
+ */
+export const listEvaluationResults = <ThrowOnError extends boolean = false>(
+  options: Options<ListEvaluationResultsData, ThrowOnError>,
+): RequestResult<
+  ListEvaluationResultsResponses,
+  ListEvaluationResultsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListEvaluationResultsResponses,
+    ListEvaluationResultsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results',
     ...options,
   });

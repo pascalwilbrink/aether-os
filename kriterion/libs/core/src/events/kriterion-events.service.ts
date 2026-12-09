@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { DomainEvents, type DomainEvent } from '@aether-os/krepis';
+import {
+  DomainEvents,
+  type DomainEvent,
+  type NewCommand,
+} from '@aether-os/krepis';
 
 import type {
   KriterionEventPayloads,
@@ -29,5 +33,17 @@ export class KriterionEvents {
     event: KriterionEvent<T>,
   ): Promise<DomainEvent<KriterionEventPayloads[T]>> {
     return this.events.emit(event);
+  }
+
+  /**
+   * Sends a command to another service (`task.create` to Hephaestus, for
+   * evaluations) through the outbox, in the caller's transaction; the
+   * `eventId` is its idempotency key.
+   */
+  send<T>(
+    receiver: 'hephaestus',
+    command: NewCommand<T>,
+  ): Promise<DomainEvent<T>> {
+    return this.events.send<T>(receiver, command);
   }
 }

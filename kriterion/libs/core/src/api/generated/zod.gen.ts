@@ -8,8 +8,11 @@ export const zDomainErrorCode = z.enum([
   'EVALUATOR_VERSION_INVALID_TRANSITION',
   'EVALUATOR_VERSION_NOT_DRAFT',
   'EVALUATOR_VERSION_NOT_USABLE',
+  'EVALUATION_TOO_LARGE',
   'JUDGE_MODEL_REFUSED',
   'ORGANIZATION_SUSPENDED',
+  'SUITE_ARCHIVED',
+  'SUITE_VERSION_INVALID',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -127,6 +130,156 @@ export const zJudgementResponse = z.object({
   createdAt: zTimestamp,
 });
 
+export const zSuiteStatus = z.enum(['active', 'archived']);
+
+export const zCreateSuiteRequest = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000).optional().default(''),
+});
+
+export const zUpdateSuiteRequest = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000),
+});
+
+export const zSuiteResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  name: z.string(),
+  description: z.string(),
+  status: zSuiteStatus,
+  latestVersion: z.int().gte(0),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+});
+
+export const zCaseItem = z.object({
+  key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/),
+  description: z.string().min(1).max(4000),
+});
+
+/**
+ * An acceptance criterion as Hephaestus takes it (`AcceptanceCriterionRequest`).
+ */
+export const zCaseCriterion = z.object({
+  key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/),
+  description: z.string().min(1).max(2000),
+  requirementKey: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)
+    .optional(),
+  check: z.record(z.string(), z.unknown()),
+});
+
+/**
+ * One task an evaluation creates: its brief and acceptance criteria,
+ * passed to Hephaestus as a `CreateTaskRequest` (which checks them).
+ *
+ */
+export const zSuiteCase = z.object({
+  key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/),
+  title: z.string().min(1).max(200),
+  description: z.string().min(1).max(100000),
+  expectedOutcome: z.string().max(65536).optional(),
+  requirements: z.array(zCaseItem).max(50).optional(),
+  constraints: z.array(zCaseItem).max(50).optional(),
+  deliverables: z.array(z.record(z.string(), z.unknown())).max(20).optional(),
+  acceptanceCriteria: z.array(zCaseCriterion).min(1).max(50),
+});
+
+export const zSuiteVersionRequest = z.object({
+  cases: z.array(zSuiteCase).min(1).max(100),
+});
+
+export const zSuiteVersionResponse = z.object({
+  id: z.uuid(),
+  suiteId: z.uuid(),
+  organizationId: z.uuid(),
+  version: z.int().gte(1),
+  cases: z.array(zSuiteCase),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+});
+
+export const zEvaluationStatus = z.enum(['running', 'completed']);
+
+export const zEvaluationRequest = z.object({
+  suiteId: z.uuid(),
+  suiteVersion: z.int().gte(1).optional(),
+  agentId: z.uuid(),
+  agentVersionId: z.uuid(),
+  serviceAccountId: z.uuid(),
+  repetitions: z.int().gte(1).lte(5).optional().default(1),
+});
+
+/**
+ * Counts and rates over the evaluation's results; a rate with nothing to count is null.
+ */
+export const zEvaluationSummary = z.object({
+  results: z.int().gte(0),
+  succeeded: z.int().gte(0),
+  failed: z.int().gte(0),
+  cancelled: z.int().gte(0),
+  rejected: z.int().gte(0),
+  awaitingReview: z.int().gte(0),
+  passRate: z.number().gte(0).lte(1).nullable(),
+  firstRoundPassRate: z.number().gte(0).lte(1).nullable(),
+  meanRounds: z.number().nullable(),
+  meanJudgeScore: z.number().gte(0).lte(1).nullable(),
+});
+
+export const zEvaluationResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  suiteId: z.uuid(),
+  suiteVersionId: z.uuid(),
+  suiteVersion: z.int().gte(1),
+  agentId: z.uuid(),
+  agentVersionId: z.uuid(),
+  serviceAccountId: z.uuid(),
+  repetitions: z.int().gte(1),
+  status: zEvaluationStatus,
+  summary: zEvaluationSummary,
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  completedAt: zTimestamp.nullable(),
+});
+
+/**
+ * `pending`: the command is sent; `running`: Hephaestus created the task; the rest are final.
+ */
+export const zEvaluationResultStatus = z.enum([
+  'pending',
+  'running',
+  'succeeded',
+  'failed',
+  'cancelled',
+  'rejected',
+  'awaiting_review',
+]);
+
+export const zEvaluationResultResponse = z.object({
+  id: z.uuid(),
+  evaluationId: z.uuid(),
+  caseKey: z.string(),
+  repetition: z.int().gte(1),
+  status: zEvaluationResultStatus,
+  taskId: z.uuid().nullable(),
+  failureReason: z.string().nullable(),
+  rejection: z
+    .object({
+      code: z.string(),
+      message: z.string(),
+    })
+    .nullable(),
+  rounds: z.int().gte(0),
+  firstRoundPassed: z.boolean().nullable(),
+  judgeScore: z.number().gte(0).lte(1).nullable(),
+  finishedAt: zTimestamp.nullable(),
+});
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -145,6 +298,30 @@ export const zEvaluatorPage = zPageMeta.and(
 export const zEvaluatorVersionPage = zPageMeta.and(
   z.object({
     items: z.array(zEvaluatorVersionResponse),
+  }),
+);
+
+export const zSuitePage = zPageMeta.and(
+  z.object({
+    items: z.array(zSuiteResponse),
+  }),
+);
+
+export const zSuiteVersionPage = zPageMeta.and(
+  z.object({
+    items: z.array(zSuiteVersionResponse),
+  }),
+);
+
+export const zEvaluationPage = zPageMeta.and(
+  z.object({
+    items: z.array(zEvaluationResponse),
+  }),
+);
+
+export const zEvaluationResultPage = zPageMeta.and(
+  z.object({
+    items: z.array(zEvaluationResultResponse),
   }),
 );
 
@@ -203,6 +380,10 @@ export const zProjectId = z.uuid();
 export const zEvaluatorId = z.uuid();
 
 export const zVersionId = z.uuid();
+
+export const zSuiteId = z.uuid();
+
+export const zEvaluationId = z.uuid();
 
 /**
  * Page size.
@@ -386,3 +567,158 @@ export const zGetJudgementPath = z.object({
  * OK
  */
 export const zGetJudgementResponse = zJudgementResponse;
+
+export const zListSuitesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListSuitesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListSuitesResponse = zSuitePage;
+
+export const zCreateSuiteBody = zCreateSuiteRequest;
+
+export const zCreateSuitePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateSuiteResponse = zSuiteResponse;
+
+export const zGetSuitePath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSuiteResponse = zSuiteResponse;
+
+export const zUpdateSuiteBody = zUpdateSuiteRequest;
+
+export const zUpdateSuitePath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+/**
+ * Changed
+ */
+export const zUpdateSuiteResponse = zSuiteResponse;
+
+export const zArchiveSuitePath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+/**
+ * Archived (or already archived)
+ */
+export const zArchiveSuiteResponse = zSuiteResponse;
+
+export const zListSuiteVersionsPath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+export const zListSuiteVersionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Highest version first
+ */
+export const zListSuiteVersionsResponse = zSuiteVersionPage;
+
+export const zCreateSuiteVersionBody = zSuiteVersionRequest;
+
+export const zCreateSuiteVersionPath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateSuiteVersionResponse = zSuiteVersionResponse;
+
+export const zGetSuiteVersionPath = z.object({
+  organizationId: z.uuid(),
+  suiteId: z.uuid(),
+  version: z.int().gte(1),
+});
+
+/**
+ * OK
+ */
+export const zGetSuiteVersionResponse = zSuiteVersionResponse;
+
+export const zListEvaluationsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+export const zListEvaluationsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  suiteId: z.uuid().optional(),
+  agentId: z.uuid().optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListEvaluationsResponse = zEvaluationPage;
+
+export const zCreateEvaluationBody = zEvaluationRequest;
+
+export const zCreateEvaluationHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200),
+});
+
+export const zCreateEvaluationPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+/**
+ * Already started with this `Idempotency-Key`
+ */
+export const zCreateEvaluationResponse = zEvaluationResponse;
+
+export const zGetEvaluationPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  evaluationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetEvaluationResponse = zEvaluationResponse;
+
+export const zListEvaluationResultsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  evaluationId: z.uuid(),
+});
+
+export const zListEvaluationResultsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * In the suite's order
+ */
+export const zListEvaluationResultsResponse = zEvaluationResultPage;

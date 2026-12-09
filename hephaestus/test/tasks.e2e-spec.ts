@@ -11,7 +11,12 @@ import type { FakeTaskContextSource } from './fake-knowledge.js';
 import type { FakeEvaluatorPins } from './fake-kriterion.js';
 import type { FakePylon } from './fake-models.js';
 import { projectArchived, type FakePolis } from './fake-polis.js';
-import { archiveAgent, createAgent, publishedAgent } from './agora.js';
+import {
+  archiveAgent,
+  createAgent,
+  publishedAgent,
+  publishVersion,
+} from './agora.js';
 
 const SERVICE_ACCOUNT = '0193a1b2-c3d4-7e5f-8a9b-0000000000aa';
 const versionBody = {
@@ -484,6 +489,36 @@ describe('Tasks (e2e)', () => {
     await projectArchived(app, orgId, projectId, 2);
     const archived = await create(owner).expect(409);
     expect(archived.body.code).toBe('PROJECT_ARCHIVED');
+  });
+
+  it('pins a version it names, published or deprecated, instead of the published one', async () => {
+    const { agentId, versionId: first } = await publishedAgent(app, orgId);
+    const second = await publishVersion(app, orgId, agentId, {
+      aggregateVersion: 3,
+      version: 2,
+      previousVersionId: first,
+    });
+
+    const latest = await create(owner, { agentId }).expect(201);
+    expect(latest.body.agentVersionId).toBe(second);
+    const older = await create(owner, {
+      agentId,
+      agentVersionId: first,
+    }).expect(201);
+    expect(older.body.agentVersionId).toBe(first);
+
+    const other = await publishedAgent(app, orgId);
+    const invalid = await create(owner, {
+      agentId,
+      agentVersionId: other.versionId,
+    }).expect(409);
+    expect(invalid.body.code).toBe('AGENT_VERSION_INVALID');
+    await archiveAgent(app, orgId, agentId, 5);
+    const archived = await create(owner, {
+      agentId,
+      agentVersionId: first,
+    }).expect(409);
+    expect(archived.body.code).toBe('AGENT_ARCHIVED');
   });
 
   it('builds task trees: subtasks wait for what they depend on, within their tree', async () => {

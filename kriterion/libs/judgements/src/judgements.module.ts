@@ -29,5 +29,6 @@ import { PylonJudge } from './pylon-judge.js';
         }),
     },
   ],
+  exports: [JudgementsService],
 })
 export class JudgementsModule {}

@@ -62,7 +62,7 @@ Before anyone is asked to approve it, Kriterion evaluates the candidate:
 - **Comparison:** an eval suite of tasks the skill is meant for (taken from the evidence and from the template's past tasks, replayed in sandboxes against pinned inputs) runs with the current agent version and with a draft agent version that has the candidate, several times each. Measured: verification pass rate and rounds, judge scores, cost and time.
 - **The bar:** better on the target tasks, and no worse on a regression set of other tasks that agent version handles. The thresholds are an organization setting with platform defaults.
 
-Results are attached to the candidate as a Kriterion evaluation (`evaluation.completed`), and Iris shows them side by side.
+Results are attached to the candidate as a Kriterion evaluation (`evaluation.completed`), and Iris shows them side by side. (Built so far: Kriterion's suites and evaluations of an exact agent version, `../kriterion/CLAUDE.md`; evaluating a draft version with a candidate, the regression set and the bar are still this proposal.)
 
 ### 3. Review and publishing
 

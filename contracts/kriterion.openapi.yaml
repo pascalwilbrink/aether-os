@@ -20,6 +20,14 @@ info:
     the model call is `409 JUDGE_MODEL_REFUSED`, and Pylon or the provider
     not answering `503`.
 
+    Offline evaluations (**Proposal**, first slice built): an
+    organization's **suites** hold cases (a task's brief and its acceptance
+    criteria) in immutable, numbered versions; an **evaluation** runs one
+    suite version against one agent version in a project: Kriterion sends
+    Hephaestus a `task.create` command per case and repetition, follows the
+    tasks' events, and scores the run (pass rates, verification rounds, judge
+    scores) when every task has finished.
+
     Organizations belong to Polis: an evaluator write in a suspended
     organization (`ORGANIZATION_SUSPENDED`) is refused (409); if Polis
     can't be reached, `503`.
@@ -41,6 +49,8 @@ tags:
   - name: evaluators
   - name: evaluator-versions
   - name: judgements
+  - name: suites
+  - name: evaluations
 
 paths:
   /v1/organizations/{organizationId}/evaluators:
@@ -373,6 +383,314 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/organizations/{organizationId}/suites:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      tags: [suites]
+      operationId: createSuite
+      x-permission: '`org:evaluator:write`'
+      description: Creates an active suite without versions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSuiteRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      tags: [suites]
+      operationId: listSuites
+      x-permission: '`org:read`'
+      description: The organization's suites, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuitePage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/suites/{suiteId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SuiteId'
+    get:
+      tags: [suites]
+      operationId: getSuite
+      x-permission: '`org:read`'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [suites]
+      operationId: updateSuite
+      x-permission: '`org:evaluator:write`'
+      description: Changes an active suite's name and description.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSuiteRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/suites/{suiteId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SuiteId'
+    post:
+      tags: [suites]
+      operationId: archiveSuite
+      x-permission: '`org:evaluator:write`'
+      description: |
+        Archives the suite: no new versions and no new evaluations.
+        Evaluations already running finish. Archiving an archived suite
+        returns it unchanged.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Archived (or already archived)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/suites/{suiteId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SuiteId'
+    post:
+      tags: [suites]
+      operationId: createSuiteVersion
+      x-permission: '`org:evaluator:write`'
+      description: |
+        A new, immutable version of an active suite with these cases
+        (numbered by the server; the suite's latest). Each `judge` check is
+        pinned now: to the version it names, which must be the
+        organization's and published or deprecated, else to its evaluator's
+        published version, so every evaluation of this suite version judges
+        alike (`SUITE_VERSION_INVALID` otherwise, as for a `manual` check:
+        nobody reviews an evaluation's tasks). The rest of a case is checked
+        by Hephaestus when an evaluation creates its tasks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SuiteVersionRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      tags: [suites]
+      operationId: listSuiteVersions
+      x-permission: '`org:read`'
+      description: Highest version first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Highest version first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteVersionPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/suites/{suiteId}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SuiteId'
+      - name: version
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [suites]
+      operationId: getSuiteVersion
+      x-permission: '`org:read`'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluations:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      tags: [evaluations]
+      operationId: createEvaluation
+      x-permission: '`task:create` in the project'
+      description: |
+        Runs a version of an active suite (its latest unless `suiteVersion`
+        names one) against an agent version: one Hephaestus task per case
+        and repetition, as `serviceAccountId`, sent as `task.create`
+        commands with the version pinned (Hephaestus refuses one that isn't
+        the agent's, published or deprecated, and the result is
+        `rejected`). At most 100 tasks per evaluation
+        (`EVALUATION_TOO_LARGE`). The tasks count against the project's,
+        organization's and agent's budgets like any.
+
+        Idempotent per `Idempotency-Key`: a repeated key in the organization
+        returns the evaluation it started (`200`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EvaluationRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Started
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluationResponse' }
+        '200':
+          description: Already started with this `Idempotency-Key`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluationResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      tags: [evaluations]
+      operationId: listEvaluations
+      x-permission: '`task:read` in the project'
+      description: The project's evaluations, newest first; filter by suite or agent to compare versions.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: suiteId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: agentId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluationPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/EvaluationId'
+    get:
+      tags: [evaluations]
+      operationId: getEvaluation
+      x-permission: '`task:read` in the project'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluationResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/EvaluationId'
+    get:
+      tags: [evaluations]
+      operationId: listEvaluationResults
+      x-permission: '`task:read` in the project'
+      description: One per case and repetition, in the suite's order.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: In the suite's order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluationResultPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   parameters:
     OrganizationId:
@@ -392,6 +710,16 @@ components:
       schema: { type: string, format: uuid }
     VersionId:
       name: versionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SuiteId:
+      name: suiteId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EvaluationId:
+      name: evaluationId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -446,8 +774,11 @@ components:
         - EVALUATOR_VERSION_INVALID_TRANSITION
         - EVALUATOR_VERSION_NOT_DRAFT
         - EVALUATOR_VERSION_NOT_USABLE
+        - EVALUATION_TOO_LARGE
         - JUDGE_MODEL_REFUSED
         - ORGANIZATION_SUSPENDED
+        - SUITE_ARCHIVED
+        - SUITE_VERSION_INVALID
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -664,3 +995,273 @@ components:
             outputTokens: { type: [integer, 'null'] }
         createdBy: { type: string, description: "The task's service account." }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
+
+    # ---------- suites ----------
+    SuiteStatus:
+      type: string
+      enum: [active, archived]
+    CreateSuiteRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000, default: '' }
+    UpdateSuiteRequest:
+      type: object
+      additionalProperties: false
+      required: [name, description]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+    SuiteResponse:
+      type: object
+      required: [id, organizationId, name, description, status, latestVersion, createdBy, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        status: { $ref: '#/components/schemas/SuiteStatus' }
+        latestVersion:
+          type: integer
+          minimum: 0
+          description: The newest version's number; 0 without one.
+        createdBy: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    SuitePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SuiteResponse' }
+    CaseItem:
+      type: object
+      additionalProperties: false
+      required: [key, description]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+    CaseCriterion:
+      type: object
+      additionalProperties: false
+      required: [key, description, check]
+      description: An acceptance criterion as Hephaestus takes it (`AcceptanceCriterionRequest`).
+      properties:
+        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+        requirementKey: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        check:
+          type: object
+          additionalProperties: true
+          description: |
+            Hephaestus's `CriterionCheck`, by its `type`: `command`,
+            `artifact` or `judge` (`manual` is refused: nobody reviews an
+            evaluation's tasks). A `judge` check's `evaluatorVersionId` is
+            filled in when the suite version is created; Hephaestus checks
+            the rest when an evaluation creates the tasks.
+    SuiteCase:
+      type: object
+      additionalProperties: false
+      required: [key, title, description, acceptanceCriteria]
+      description: |
+        One task an evaluation creates: its brief and acceptance criteria,
+        passed to Hephaestus as a `CreateTaskRequest` (which checks them).
+      properties:
+        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 100000 }
+        expectedOutcome: { type: string, maxLength: 65536 }
+        requirements:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/CaseItem' }
+        constraints:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/CaseItem' }
+        deliverables:
+          type: array
+          maxItems: 20
+          description: Hephaestus's `TaskDeliverable`s.
+          items: { type: object, additionalProperties: true }
+        acceptanceCriteria:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/CaseCriterion' }
+    SuiteVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [cases]
+      properties:
+        cases:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Keys are unique.
+          items: { $ref: '#/components/schemas/SuiteCase' }
+    SuiteVersionResponse:
+      type: object
+      required: [id, suiteId, organizationId, version, cases, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        suiteId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        cases:
+          type: array
+          items: { $ref: '#/components/schemas/SuiteCase' }
+        createdBy: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    SuiteVersionPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SuiteVersionResponse' }
+
+    # ---------- evaluations ----------
+    EvaluationStatus:
+      type: string
+      enum: [running, completed]
+    EvaluationRequest:
+      type: object
+      additionalProperties: false
+      required: [suiteId, agentId, agentVersionId, serviceAccountId]
+      properties:
+        suiteId: { type: string, format: uuid }
+        suiteVersion:
+          type: integer
+          minimum: 1
+          description: The suite's latest version if left out.
+        agentId: { type: string, format: uuid }
+        agentVersionId:
+          type: string
+          format: uuid
+          description: The version evaluated, published or deprecated (Hephaestus's copy of Agora's).
+        serviceAccountId:
+          type: string
+          format: uuid
+          description: The Pistis service account the tasks run as (it needs a role in the project).
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
+          description: How many tasks per case, for cases whose outcome varies.
+    EvaluationSummary:
+      type: object
+      required: [results, succeeded, failed, cancelled, rejected, awaitingReview, passRate, firstRoundPassRate, meanRounds, meanJudgeScore]
+      description: Counts and rates over the evaluation's results; a rate with nothing to count is null.
+      properties:
+        results: { type: integer, minimum: 0 }
+        succeeded: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        cancelled: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0, description: Tasks Hephaestus refused to create. }
+        awaitingReview: { type: integer, minimum: 0, description: 'Tasks whose run passed verification but whose artifacts wait for approval (policy): counted as passing.' }
+        passRate:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Succeeded and awaiting review, over all results.
+        firstRoundPassRate:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Results whose first verification round passed, over those verified at least once.
+        meanRounds:
+          type: [number, 'null']
+          description: Verification rounds per result verified at least once.
+        meanJudgeScore:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: The mean of each result's judge score (its criteria's latest judgements).
+    EvaluationResponse:
+      type: object
+      required: [id, organizationId, projectId, suiteId, suiteVersionId, suiteVersion, agentId, agentVersionId, serviceAccountId, repetitions, status, summary, createdBy, createdAt, completedAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        suiteId: { type: string, format: uuid }
+        suiteVersionId: { type: string, format: uuid }
+        suiteVersion: { type: integer, minimum: 1 }
+        agentId: { type: string, format: uuid }
+        agentVersionId: { type: string, format: uuid }
+        serviceAccountId: { type: string, format: uuid }
+        repetitions: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/EvaluationStatus' }
+        summary: { $ref: '#/components/schemas/EvaluationSummary' }
+        createdBy: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        completedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    EvaluationPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/EvaluationResponse' }
+    EvaluationResultStatus:
+      type: string
+      enum: [pending, running, succeeded, failed, cancelled, rejected, awaiting_review]
+      description: '`pending`: the command is sent; `running`: Hephaestus created the task; the rest are final.'
+    EvaluationResultResponse:
+      type: object
+      required: [id, evaluationId, caseKey, repetition, status, taskId, failureReason, rejection, rounds, firstRoundPassed, judgeScore, finishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        evaluationId: { type: string, format: uuid }
+        caseKey: { type: string }
+        repetition: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/EvaluationResultStatus' }
+        taskId:
+          type: [string, 'null']
+          format: uuid
+        failureReason:
+          type: [string, 'null']
+          description: "Hephaestus's `failureReason` for a failed task."
+        rejection:
+          description: Why Hephaestus refused to create the task.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [code, message]
+              properties:
+                code: { type: string }
+                message: { type: string }
+        rounds: { type: integer, minimum: 0, description: Verification rounds seen. }
+        firstRoundPassed: { type: [boolean, 'null'] }
+        judgeScore:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: The mean of the latest judgement of each of the task's `judge` criteria.
+        finishedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    EvaluationResultPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/EvaluationResultResponse' }
