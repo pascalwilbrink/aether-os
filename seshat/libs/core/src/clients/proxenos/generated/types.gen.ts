@@ -400,6 +400,12 @@ export type GithubWebhookErrors = {
    */
   401: CommonOpenapiProblem;
   /**
+   * `RATE_LIMITED`: past one of the operation's rate limits
+   * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+   *
+   */
+  429: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *

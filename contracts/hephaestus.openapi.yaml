@@ -405,6 +405,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateTaskFromTemplateRequest' }
       responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
@@ -454,6 +455,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateTaskRequest' }
       responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
@@ -1035,6 +1037,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateSessionRequest' }
       responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '201':
@@ -1381,6 +1384,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RunAgentInput' }
       responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
@@ -1465,6 +1469,7 @@ components:
     ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
     NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
     Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    TooManyRequests: { $ref: './common.openapi.yaml#/components/responses/TooManyRequests' }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:

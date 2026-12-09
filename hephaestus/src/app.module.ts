@@ -16,6 +16,7 @@ import {
   serviceCheck,
   type Env,
   AccessChangesModule,
+  RateLimitModule,
   ACCESS_CHANGE_EVENTS,
 } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
@@ -131,6 +132,21 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
         issuer: config.get('PISTIS_ISSUER', { infer: true }),
         jwks: config.get('PISTIS_JWKS', { infer: true }),
       }),
+    }),
+    // Rate limits (docs/api.md), counted in Hephaestus's database so every
+    // instance shares them.
+    RateLimitModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => {
+        const perMinute = config.get('RATE_LIMIT_DEFAULT', { infer: true });
+        return {
+          store: 'postgres' as const,
+          default:
+            perMinute > 0 ? { limit: perMinute, windowSeconds: 60 } : undefined,
+          overrides: config.get('RATE_LIMITS', { infer: true }),
+          trustProxy: config.get('TRUST_PROXY', { infer: true }),
+        };
+      },
     }),
     HephaestusEventsModule,
     TenancyModule,

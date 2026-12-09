@@ -57,6 +57,10 @@ describe('zEnv', () => {
       TASK_FILE_MAX_BYTES: 25 * 1024 * 1024,
       SANDBOX_PROXY_IMAGE: 'node:22-alpine',
       SANDBOX_EGRESS_NETWORK: 'bridge',
+      // Rate limits: the routes' own, a default per caller.
+      RATE_LIMITS: {},
+      RATE_LIMIT_DEFAULT: 1200,
+      TRUST_PROXY: 'loopback, linklocal, uniquelocal',
     });
     // The package registries, as a list.
     expect(zEnv.parse(valid).SANDBOX_ALLOWED_HOSTS).toContain(

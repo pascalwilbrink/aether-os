@@ -25,7 +25,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Password reset** | not designed | Pistis has password sign-in but no way to recover a lost password. |
 | **Email verification for password users** | `invitations.md` (open question 1) | Also what makes invitations work for password sign-ups. |
 | **Multi-factor authentication** (TOTP, WebAuthn) | not designed | Nothing in Pistis; external providers may do it themselves. |
-| **Rate limiting** on the public APIs | `api.md` (Rate limiting) | Pistis's password sign-in and token endpoint are limited (2026-12-04, in memory per process). Not yet: the other services' APIs, Hephaestus's third-party API and Proxenos's webhooks above all; a shared store for several replicas. |
+| **Rate limiting** on the public APIs | `api.md` (Rate limiting) | Pistis's password sign-in and token endpoint are limited (2026-12-04, in memory per process). Krepis's `RateLimitModule` (2026-12-09): limits per caller, organization or address, counted in the service's Postgres so replicas share them; Hephaestus (creating tasks, sessions and their runs, a default for the rest) and Proxenos (refused webhooks per address, a default) use it. Not yet: the other services, Pistis on the shared store. |
 | **Deleting a user and their personal data** | not designed | Pistis can disable a user, not erase one; persons in Polis, assignments in Ergon and stewards in Episteme hold names and addresses. |
 | **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
 | **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
@@ -114,6 +114,6 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
-3. Rate limiting on the public APIs (Pistis's sign-in is done).
+3. Rate limiting on the other services' APIs (Pistis, Hephaestus and Proxenos are done).
 4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.
 5. Themis's pages in Iris (its first slice and pins are built), then Kriterion.

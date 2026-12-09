@@ -104,6 +104,7 @@ paths:
           application/json:
             schema: { type: object }
       responses:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '202': { description: Accepted (or already received). }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -445,6 +446,7 @@ components:
     ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
     NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
     Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    TooManyRequests: { $ref: './common.openapi.yaml#/components/responses/TooManyRequests' }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:

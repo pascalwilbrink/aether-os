@@ -11,3 +11,4 @@ export { createZodDto, ZodSerializerDto } from 'nestjs-zod';
 export * from './zod-dto.js';
 export * from './problem.exception.js';
 export * from './rate-limiter.js';
+export * from './rate-limit/index.js';

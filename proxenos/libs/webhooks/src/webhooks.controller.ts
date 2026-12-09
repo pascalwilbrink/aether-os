@@ -14,6 +14,7 @@ import type { Request } from 'express';
 import {
   PlatformAccess,
   Public,
+  RateLimit,
   RequirePermission,
   ZodSerializerDto,
 } from '@proxenos/core';
@@ -26,8 +27,20 @@ import { WebhooksService } from './webhooks.service.js';
 export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 
+  /**
+   * Deliveries Proxenos refuses (no signature, a wrong one, not JSON) count
+   * per address; past the limit an address is refused before its signature
+   * is checked. GitHub's own deliveries never count.
+   */
   @Post('github')
   @Public()
+  @RateLimit({
+    name: 'webhooks.github.refused',
+    limit: 60,
+    windowSeconds: 60,
+    per: 'address',
+    failuresOnly: true,
+  })
   @HttpCode(HttpStatus.ACCEPTED)
   async github(@Req() request: RawBodyRequest<Request>): Promise<void> {
     const header = (name: string) => {

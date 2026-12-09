@@ -14,6 +14,8 @@ import {
   ValidationProblemException,
   Created,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@hephaestus/core';
 
 import { CreateTaskFromTemplateRequest } from './dto/create-task-from-template.request.js';
@@ -34,6 +36,7 @@ export class TemplatedTasksController {
       `/v1/organizations/${String(task.organizationId)}/projects/${String(task.projectId)}/tasks/${String(task.id)}`,
   )
   @RequirePermission('task:create', { project: 'projectId' })
+  @RateLimit(...RATE_LIMITS.tasksCreate)
   @ZodSerializerDto(TaskResponseDto)
   async create(
     @Param() { organizationId, projectId, templateId }: TemplatedTaskParams,

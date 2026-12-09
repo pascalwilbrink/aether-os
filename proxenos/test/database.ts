@@ -8,6 +8,6 @@ export async function resetDatabase(
   await app
     .get(DataSource)
     .query(
-      'TRUNCATE installations, repositories, connect_requests, webhook_deliveries, repository_links, pull_requests, outbox, access_changes, inbox',
+      'TRUNCATE installations, repositories, connect_requests, webhook_deliveries, repository_links, pull_requests, outbox, access_changes, inbox, rate_limit_windows',
     );
 }
