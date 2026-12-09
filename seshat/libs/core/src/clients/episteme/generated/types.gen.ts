@@ -1450,6 +1450,12 @@ export type WithdrawKnowledgeVersionResponse =
 
 export type DecideKnowledgeVersionData = {
   body: KnowledgeDecisionRequest;
+  headers?: {
+    /**
+     * The draft's `revision` as read; leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     resourceId: string;
@@ -1489,6 +1495,10 @@ export type DecideKnowledgeVersionErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type DecideKnowledgeVersionError =

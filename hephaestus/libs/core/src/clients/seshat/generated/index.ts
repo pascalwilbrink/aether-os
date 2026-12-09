@@ -88,6 +88,7 @@ export type {
   GetKnowledgeRepositoryErrors,
   GetKnowledgeRepositoryResponse,
   GetKnowledgeRepositoryResponses,
+  IfMatch,
   ItemId,
   KnowledgeDocument,
   KnowledgeDocumentFile,
