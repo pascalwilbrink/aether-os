@@ -54,6 +54,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -90,6 +91,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserResponse" }
@@ -105,16 +108,24 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/UpdateUserRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/users/{userId}/disable:
     parameters:
@@ -124,16 +135,24 @@ paths:
       operationId: disableUser
       x-permission: "`platform:manage` (platform operators)"
       description: Blocks sign-in through every linked identity; publishes `user.disabled` when it changes something. Idempotent.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Disabled (or already disabled)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/users/{userId}/enable:
     parameters:
@@ -143,16 +162,24 @@ paths:
       operationId: enableUser
       x-permission: "`platform:manage` (platform operators)"
       description: Allows sign-in again; publishes `user.enabled` when it changes something. Idempotent.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Active (or already active)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/UserResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/users/announce:
     post:
@@ -595,8 +622,21 @@ components:
     UserResponse:
       type: object
       required:
-        [id, displayName, email, status, createdAt, updatedAt, lastSignInAt]
+        [
+          id,
+          displayName,
+          email,
+          status,
+          createdAt,
+          updatedAt,
+          lastSignInAt,
+          version,
+        ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the user (profile, status; not a sign-in); its `ETag`, which `If-Match` is compared with.
         id:
           type: string
           format: uuid

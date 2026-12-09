@@ -9,6 +9,7 @@ import {
   Transactional,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@pistis/core';
 
 import type { UpdateUserRequest } from './dto/update-user.request.js';
@@ -86,6 +87,7 @@ export class UsersService {
   @Transactional()
   async update(userId: string, dto: UpdateUserRequest): Promise<UserResponse> {
     const entity = await this.load(userId, true);
+    assertIfMatch(entity.version, `User ${userId}`);
     const before = { displayName: entity.displayName, email: entity.email };
     this.mapper.applyTo(entity, dto, new Date());
     if (
@@ -178,6 +180,7 @@ export class UsersService {
     action: UserAction,
   ): Promise<UserResponse> {
     const entity = await this.load(userId, true);
+    assertIfMatch(entity.version, `User ${userId}`);
     const next = nextUserStatus(entity.status, action);
     if (next !== entity.status) {
       entity.status = next;

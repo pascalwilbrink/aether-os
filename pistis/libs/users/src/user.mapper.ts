@@ -44,6 +44,7 @@ export class UserMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       lastSignInAt: entity.lastSignInAt?.toISOString() ?? null,
+      version: entity.version,
     };
   }
 }
