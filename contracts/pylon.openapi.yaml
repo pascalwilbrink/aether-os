@@ -297,6 +297,8 @@ paths:
       responses:
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
@@ -314,9 +316,13 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
@@ -325,6 +331,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/usage:
@@ -439,6 +446,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -457,6 +465,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ModelResponse' }
@@ -476,16 +486,21 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateModelRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ModelResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/models/{modelId}/prices:
     parameters:
@@ -544,6 +559,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
@@ -561,17 +578,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/projects/{projectId}/budget:
@@ -587,6 +609,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
@@ -602,17 +626,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/model-keys:
@@ -656,23 +685,30 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetModelKeyRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Stored in OpenBao; never returned
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ModelKeyResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
     delete:
       tags: [model-keys]
       operationId: deleteOrganizationModelKey
       x-permission: '`org:secret:write`'
       description: Removes it, with every earlier version; agents without their own key then use the platform's, if allowed, or fail.
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -680,6 +716,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/agents/{agentId}/budget:
@@ -696,6 +733,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
@@ -713,17 +752,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BudgetResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/agents/{agentId}/model-keys:
@@ -761,23 +805,30 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetModelKeyRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Stored in OpenBao; never returned
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ModelKeyResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
     delete:
       tags: [model-keys]
       operationId: deleteAgentModelKey
       x-permission: '`org:secret:write`'
       description: Removes the agent's own key; it uses the organization's again.
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -785,6 +836,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/ollama/models:
@@ -1168,7 +1220,7 @@ components:
 
     BudgetResponse:
       type: object
-      required: [scope, scopeId, limitUsd, spentUsd, windowStart, thresholdPercent, updatedAt]
+      required: [scope, scopeId, limitUsd, spentUsd, windowStart, thresholdPercent, version, updatedAt]
       properties:
         scope: { $ref: '#/components/schemas/BudgetScope' }
         scopeId:
@@ -1189,6 +1241,12 @@ components:
         thresholdPercent:
           type: integer
           description: At this share of the limit, `budget.threshold-reached` is published (once per window).
+        version:
+          type: integer
+          minimum: 0
+          description: |
+            Counted up by every change to the limit (0 for a limit never set);
+            its `ETag`, for `If-Match` on `PUT`.
         updatedAt:
           type: [string, 'null']
           format: date-time
@@ -1216,7 +1274,7 @@ components:
 
     ModelKeyResponse:
       type: object
-      required: [provider, scope, agentId, hint, baseUrl, updatedBy, updatedAt]
+      required: [provider, scope, agentId, hint, baseUrl, version, updatedBy, updatedAt]
       properties:
         provider: { $ref: '#/components/schemas/ModelProvider' }
         scope:
@@ -1229,6 +1287,10 @@ components:
         baseUrl:
           type: [string, 'null']
           description: For `ollama`, its server; null otherwise.
+        version:
+          type: integer
+          minimum: 1
+          description: Counted up by every change; its `ETag`, for `If-Match`.
         updatedBy: { type: string }
         updatedAt: { type: string, format: date-time }
 

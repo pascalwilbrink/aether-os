@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 
 import { AgentsService } from '@pylon/agents';
-import { RequirePermission, ZodSerializerDto } from '@pylon/core';
+import { RequirePermission, ZodSerializerDto, ETag } from '@pylon/core';
 
 import {
   AgentModelKeyParams,
@@ -46,6 +46,7 @@ export class AgentModelKeysController {
   @Put(':provider')
   @RequirePermission('org:secret:write')
   @ZodSerializerDto(ModelKeyResponse)
+  @ETag()
   async set(
     @Param() { organizationId, agentId, provider }: AgentModelKeyParams,
     @Body() body: SetModelKeyRequest,

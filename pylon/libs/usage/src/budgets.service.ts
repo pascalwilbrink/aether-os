@@ -8,6 +8,7 @@ import {
   PylonEvents,
   Transactional,
   type ApiTypes,
+  assertIfMatch,
 } from '@pylon/core';
 import { TenancyService } from '@pylon/tenancy';
 
@@ -103,6 +104,7 @@ export class BudgetsService {
       lock: { mode: 'pessimistic_write' },
     });
     budget ??= this.mapper.toEntity(owner, scope, scopeId, now);
+    assertIfMatch(budget.version, `The ${scope} budget`);
     if (budget.version === 0 || budget.limitUsd !== limit) {
       budget.limitUsd = limit;
       // A new limit is announced again when it nears it, or runs out.

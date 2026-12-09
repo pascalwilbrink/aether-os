@@ -161,6 +161,7 @@ export const zBudgetResponse = z.object({
   spentUsd: zUsd,
   windowStart: z.iso.datetime().nullable(),
   thresholdPercent: z.int(),
+  version: z.int().gte(0),
   updatedAt: z.iso.datetime().nullable(),
 });
 
@@ -179,6 +180,7 @@ export const zModelKeyResponse = z.object({
   agentId: z.uuid().nullable(),
   hint: z.string().nullable(),
   baseUrl: z.string().nullable(),
+  version: z.int().gte(1),
   updatedBy: z.string(),
   updatedAt: z.iso.datetime(),
 });
@@ -399,6 +401,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -590,6 +601,10 @@ export const zGetTaskTreeBudgetResponse = zBudgetResponse;
 
 export const zSetTaskTreeBudgetBody = zSetBudgetRequest;
 
+export const zSetTaskTreeBudgetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zSetTaskTreeBudgetPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -653,6 +668,10 @@ export const zGetModelResponse = zModelResponse;
 
 export const zUpdateModelBody = zUpdateModelRequest;
 
+export const zUpdateModelHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateModelPath = z.object({
   modelId: z.uuid(),
 });
@@ -698,6 +717,10 @@ export const zGetOrganizationBudgetResponse = zBudgetResponse;
 
 export const zSetOrganizationBudgetBody = zSetBudgetRequest;
 
+export const zSetOrganizationBudgetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zSetOrganizationBudgetPath = z.object({
   organizationId: z.uuid(),
 });
@@ -719,6 +742,10 @@ export const zGetProjectBudgetResponse = zBudgetResponse;
 
 export const zSetProjectBudgetBody = zSetBudgetRequest;
 
+export const zSetProjectBudgetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zSetProjectBudgetPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -738,6 +765,10 @@ export const zListOrganizationModelKeysPath = z.object({
  */
 export const zListOrganizationModelKeysResponse = zModelKeyList;
 
+export const zDeleteOrganizationModelKeyHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zDeleteOrganizationModelKeyPath = z.object({
   organizationId: z.uuid(),
   provider: zModelProvider,
@@ -749,6 +780,10 @@ export const zDeleteOrganizationModelKeyPath = z.object({
 export const zDeleteOrganizationModelKeyResponse = z.void();
 
 export const zSetOrganizationModelKeyBody = zSetModelKeyRequest;
+
+export const zSetOrganizationModelKeyHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zSetOrganizationModelKeyPath = z.object({
   organizationId: z.uuid(),
@@ -772,6 +807,10 @@ export const zGetAgentBudgetResponse = zBudgetResponse;
 
 export const zSetAgentBudgetBody = zSetBudgetRequest;
 
+export const zSetAgentBudgetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zSetAgentBudgetPath = z.object({
   organizationId: z.uuid(),
   agentId: z.uuid(),
@@ -792,6 +831,10 @@ export const zListAgentModelKeysPath = z.object({
  */
 export const zListAgentModelKeysResponse = zModelKeyList;
 
+export const zDeleteAgentModelKeyHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zDeleteAgentModelKeyPath = z.object({
   organizationId: z.uuid(),
   agentId: z.uuid(),
@@ -804,6 +847,10 @@ export const zDeleteAgentModelKeyPath = z.object({
 export const zDeleteAgentModelKeyResponse = z.void();
 
 export const zSetAgentModelKeyBody = zSetModelKeyRequest;
+
+export const zSetAgentModelKeyHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zSetAgentModelKeyPath = z.object({
   organizationId: z.uuid(),

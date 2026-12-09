@@ -5,6 +5,7 @@ import {
   PlatformAccess,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@pylon/core';
 
 import { AddModelPriceRequest } from './dto/add-model-price.request.js';
@@ -39,6 +40,7 @@ export class ModelsController {
   @Created()
   @PlatformAccess('platform:manage')
   @ZodSerializerDto(ModelResponse)
+  @ETag()
   create(@Body() body: CreateModelRequest) {
     return this.catalog.create(body);
   }
@@ -46,6 +48,7 @@ export class ModelsController {
   @Get(':modelId')
   @Authenticated()
   @ZodSerializerDto(ModelResponse)
+  @ETag()
   findById(@Param() { modelId }: ModelParams) {
     return this.catalog.findById(modelId);
   }
@@ -53,6 +56,7 @@ export class ModelsController {
   @Put(':modelId')
   @PlatformAccess('platform:manage')
   @ZodSerializerDto(ModelResponse)
+  @ETag()
   update(@Param() { modelId }: ModelParams, @Body() body: UpdateModelRequest) {
     return this.catalog.update(modelId, body);
   }

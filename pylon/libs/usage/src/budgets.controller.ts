@@ -14,6 +14,7 @@ import {
   PlatformAccess,
   RequirePermission,
   ZodSerializerDto,
+  ETag,
 } from '@pylon/core';
 
 import { BudgetsService } from './budgets.service.js';
@@ -44,6 +45,7 @@ export class BudgetsController {
   @Get('budget')
   @RequirePermission('org:read')
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   getOrganization(@Param() { organizationId }: OrganizationBudgetParams) {
     return this.budgets.get(organizationId, 'organization', organizationId);
   }
@@ -51,6 +53,7 @@ export class BudgetsController {
   @Put('budget')
   @RequirePermission('org:manage')
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   setOrganization(
     @Param() { organizationId }: OrganizationBudgetParams,
     @Body() { limitUsd }: SetBudgetRequest,
@@ -66,6 +69,7 @@ export class BudgetsController {
   @Get('projects/:projectId/budget')
   @RequirePermission('project:read', { project: 'projectId' })
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   getProject(@Param() { organizationId, projectId }: ProjectBudgetParams) {
     return this.budgets.get(organizationId, 'project', projectId);
   }
@@ -73,6 +77,7 @@ export class BudgetsController {
   @Put('projects/:projectId/budget')
   @RequirePermission('project:manage', { project: 'projectId' })
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   setProject(
     @Param() { organizationId, projectId }: ProjectBudgetParams,
     @Body() { limitUsd }: SetBudgetRequest,
@@ -89,6 +94,7 @@ export class BudgetsController {
   @Get('agents/:agentId/budget')
   @RequirePermission('agent:read')
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   async getAgent(@Param() { organizationId, agentId }: AgentBudgetParams) {
     await this.agents.assertExists(organizationId, agentId);
     return this.budgets.get(organizationId, 'agent', agentId);
@@ -98,6 +104,7 @@ export class BudgetsController {
   @Put('agents/:agentId/budget')
   @RequirePermission('org:manage')
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   async setAgent(
     @Param() { organizationId, agentId }: AgentBudgetParams,
     @Body() { limitUsd }: SetBudgetRequest,
@@ -120,6 +127,7 @@ export class BudgetsController {
   @RequirePermission('task:read', { project: 'projectId' })
   @PlatformAccess('platform:read')
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   getTaskTree(@Param() { organizationId, taskTreeId }: TaskTreeBudgetParams) {
     return this.budgets.get(organizationId, 'task_tree', taskTreeId);
   }
@@ -127,6 +135,7 @@ export class BudgetsController {
   @Put('projects/:projectId/task-trees/:taskTreeId/budget')
   @RequirePermission('task:create', { project: 'projectId' })
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   setTaskTree(
     @Param() { organizationId, projectId, taskTreeId }: TaskTreeBudgetParams,
     @Body() { limitUsd }: SetBudgetRequest,

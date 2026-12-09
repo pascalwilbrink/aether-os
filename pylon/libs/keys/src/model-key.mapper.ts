@@ -23,6 +23,7 @@ export class ModelKeyMapper {
       provider,
       hint: null,
       baseUrl: null,
+      version: 0,
       updatedBy: '',
       createdAt: now,
       updatedAt: now,
@@ -36,6 +37,7 @@ export class ModelKeyMapper {
       agentId: entity.scope === 'agent' ? entity.scopeId : null,
       hint: entity.hint,
       baseUrl: entity.baseUrl,
+      version: entity.version,
       updatedBy: entity.updatedBy,
       updatedAt: entity.updatedAt.toISOString(),
     };

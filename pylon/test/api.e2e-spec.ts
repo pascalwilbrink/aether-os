@@ -90,7 +90,16 @@ describe('Catalogue, keys and budgets (e2e)', () => {
         provider: 'anthropic',
         scope: 'organization',
         hint: '…1234',
+        version: 1,
       });
+      expect(set.headers.etag).toBe('"1"');
+      // Set from what was read before: refused.
+      const stale = await owner
+        .put(`/v1/organizations/${orgId}/model-keys/anthropic`)
+        .set('If-Match', '"0"')
+        .send({ apiKey: 'sk-ant-other-9999' })
+        .expect(412);
+      expect(stale.body.code).toBe('VERSION_MISMATCH');
       expect(JSON.stringify(set.body)).not.toContain('secret');
       expect(secrets.secrets.get(`orgs/${orgId}/llm/anthropic`)).toEqual({
         apiKey: 'sk-ant-secret-1234',
@@ -142,6 +151,11 @@ describe('Catalogue, keys and budgets (e2e)', () => {
 
       await owner
         .delete(`/v1/organizations/${orgId}/model-keys/anthropic`)
+        .set('If-Match', '"2"')
+        .expect(412);
+      await owner
+        .delete(`/v1/organizations/${orgId}/model-keys/anthropic`)
+        .set('If-Match', '"1"')
         .expect(204);
       expect(secrets.secrets.has(`orgs/${orgId}/llm/anthropic`)).toBe(false);
     });
@@ -164,10 +178,21 @@ describe('Catalogue, keys and budgets (e2e)', () => {
 
   describe('budgets', () => {
     it("sets an organization's, a project's, an agent's and a task tree's, announcing each change", async () => {
-      await owner
+      const unset = await owner
+        .get(`/v1/organizations/${orgId}/budget`)
+        .expect(200);
+      expect(unset.headers.etag).toBe('"0"');
+      const first = await owner
         .put(`/v1/organizations/${orgId}/budget`)
+        .set('If-Match', unset.headers.etag)
         .send({ limitUsd: '100' })
         .expect(200);
+      expect(first.headers.etag).toBe('"1"');
+      await owner
+        .put(`/v1/organizations/${orgId}/budget`)
+        .set('If-Match', unset.headers.etag)
+        .send({ limitUsd: '50' })
+        .expect(412);
       const project = await owner
         .put(`/v1/organizations/${orgId}/projects/${projectId}/budget`)
         .send({ limitUsd: '10.5' })

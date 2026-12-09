@@ -6,6 +6,7 @@ import { ModelCallSessions1795337227319 } from './1795337227319-ModelCallSession
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { AgentVersionPins1796600000000 } from './1796600000000-AgentVersionPins.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
+import { ModelKeyVersions1797300000000 } from './1797300000000-ModelKeyVersions.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -17,4 +18,5 @@ export const migrations = [
   AccessChanges1796500000000,
   AgentVersionPins1796600000000,
   RateLimitWindows1797000000000,
+  ModelKeyVersions1797300000000,
 ];
