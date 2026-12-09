@@ -274,6 +274,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -319,6 +328,10 @@ export const zGetAutomationResponse = zAutomationResponse;
 
 export const zUpdateAutomationBody = zAutomationRequest;
 
+export const zUpdateAutomationHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateAutomationPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -329,6 +342,10 @@ export const zUpdateAutomationPath = z.object({
  * OK
  */
 export const zUpdateAutomationResponse = zAutomationResponse;
+
+export const zPauseAutomationHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zPauseAutomationPath = z.object({
   organizationId: z.uuid(),
@@ -341,6 +358,10 @@ export const zPauseAutomationPath = z.object({
  */
 export const zPauseAutomationResponse = zAutomationResponse;
 
+export const zResumeAutomationHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zResumeAutomationPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -351,6 +372,10 @@ export const zResumeAutomationPath = z.object({
  * OK
  */
 export const zResumeAutomationResponse = zAutomationResponse;
+
+export const zArchiveAutomationHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zArchiveAutomationPath = z.object({
   organizationId: z.uuid(),

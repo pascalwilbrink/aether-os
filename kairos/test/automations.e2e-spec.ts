@@ -144,13 +144,31 @@ describe('Automations (e2e)', () => {
     const stranger = await asMember(app, orgId, ['member']);
     await stranger.get(automations()).expect(404);
 
+    const read = await owner.get(`${automations()}/${created.id}`).expect(200);
+    expect(read.headers.etag).toBe('"1"');
     const updated = await owner
       .put(`${automations()}/${created.id}`)
+      .set('If-Match', read.headers.etag)
       .send(body({ name: 'Renamed' }))
       .expect(200);
     expect(updated.body).toMatchObject({ name: 'Renamed', version: 2 });
+    expect(updated.headers.etag).toBe('"2"');
+    // A change made from the version read before is refused.
+    const stale = await owner
+      .put(`${automations()}/${created.id}`)
+      .set('If-Match', read.headers.etag)
+      .send(body({ name: 'Lost' }))
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
+    await owner
+      .post(`${automations()}/${created.id}/pause`)
+      .set('If-Match', '"1"')
+      .expect(412);
 
-    await owner.post(`${automations()}/${created.id}/pause`).expect(200);
+    await owner
+      .post(`${automations()}/${created.id}/pause`)
+      .set('If-Match', '"2"')
+      .expect(200);
     await create({ name: 'Second' });
     const paused = await owner
       .get(`${automations()}?status=paused`)

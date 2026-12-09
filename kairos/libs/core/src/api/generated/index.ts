@@ -38,6 +38,7 @@ export type {
   GetAutomationResponses,
   GitHubIssueEventType,
   GitHubIssueTrigger,
+  IfMatch,
   Limit,
   ListAutomationRunsData,
   ListAutomationRunsError,

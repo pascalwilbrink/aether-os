@@ -65,6 +65,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -88,6 +89,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AutomationResponse' }
@@ -103,17 +106,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/AutomationRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AutomationResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/pause:
@@ -126,17 +134,22 @@ paths:
       operationId: pauseAutomation
       x-permission: '`automation:manage` in the project'
       description: Stops it firing until resumed (idempotent). Events while paused are not replayed.
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AutomationResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/resume:
@@ -149,17 +162,22 @@ paths:
       operationId: resumeAutomation
       x-permission: '`automation:manage` in the project'
       description: Fires again for events from now on (idempotent).
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AutomationResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/archive:
@@ -172,16 +190,21 @@ paths:
       operationId: archiveAutomation
       x-permission: '`automation:manage` in the project'
       description: Stops it for good (idempotent); it and its runs stay readable.
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AutomationResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/runs:

@@ -110,6 +110,7 @@ describe('Project memberships (e2e)', () => {
       subjectType: 'user',
       subject: 'user-1',
       role: 'editor',
+      version: 1,
       createdBy: 'user-0',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),

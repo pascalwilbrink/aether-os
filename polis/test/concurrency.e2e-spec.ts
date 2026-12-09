@@ -65,7 +65,7 @@ describe('Optimistic concurrency (e2e)', () => {
     const base = `/v1/organizations/${orgId}/memberships`;
     const created = await owner
       .post(base)
-      .send({ subjectType: 'user', subject: 'user-1', roles: ['member'] })
+      .send({ subjectType: 'user', subject: 'user-7', roles: ['member'] })
       .expect(201);
     const url = `${base}/${created.body.id}`;
     expect((await owner.get(url).expect(200)).headers.etag).toBe('"1"');
