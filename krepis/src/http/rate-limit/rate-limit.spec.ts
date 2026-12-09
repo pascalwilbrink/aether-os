@@ -242,6 +242,17 @@ describe('MemoryRateLimitStore', () => {
     });
   });
 
+  it('forgets a key on reset', async () => {
+    const store = new MemoryRateLimitStore();
+    await store.take(count, 0);
+    await store.take(count, 0);
+    await store.reset('k');
+    expect(await store.peek(count, 0)).toEqual({
+      allowed: true,
+      remaining: 1,
+    });
+  });
+
   it('keeps at most maxKeys windows', async () => {
     const store = new MemoryRateLimitStore(2);
     await store.take({ ...count, key: 'a', limit: 1 }, 0);

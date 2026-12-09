@@ -118,11 +118,11 @@ Rules:
 
 Limits protect what can be abused without a token, or cheaply with one: sign-in first. A refused request is `429 RATE_LIMITED` with `Retry-After`, the seconds until the limit's window ends.
 
-- **One implementation, in Krepis:** `RateLimitModule` (`@RateLimit` rules on routes, a default for the others, `RATE_LIMITS` to change them by name) and `RateLimitedException` for problem details. Windows are fixed and aligned to their length, so every instance counts in the same one, in the service's own Postgres (`rate_limit_windows`, one statement per count, shared by its replicas) or in memory (per process: N replicas allow up to N times a limit). A database that doesn't answer lets requests through: limits protect a service, they shouldn't take it down. Pistis still uses the older `RateLimiter` (in memory).
+- **One implementation, in Krepis:** `RateLimitModule` (`@RateLimit` rules on routes, a default for the others, `RATE_LIMITS` to change them by name) and `RateLimitedException` for problem details. Windows are fixed and aligned to their length, so every instance counts in the same one, in the service's own Postgres (`rate_limit_windows`, one statement per count, shared by its replicas) or in memory (per process: N replicas allow up to N times a limit). A database that doesn't answer lets requests through: limits protect a service, they shouldn't take it down.
 - **Whom a rule counts:** the caller (the token's `sub`), the organization (the token's), or the client's address; without a token, per address. Every rule of a route is looked at before any counts, so a caller past their own limit doesn't use up their organization's. Platform services' own tokens are never limited: they're Aether-os itself.
 - **Client addresses** come through the proxies a service trusts (Express's `trust proxy`, Pistis's `TRUST_PROXY`), never from a `X-Forwarded-For` anyone can send.
 - **Count what an attacker needs, not what users do:** Pistis counts failed password sign-ins (per address and per login), never successful ones, so an office behind one address is never refused.
-- **Pistis** (`../pistis/CLAUDE.md`, Rate limits): failed password sign-ins per address and per login, and requests to the token endpoint per address.
+- **Pistis** (`../pistis/CLAUDE.md`, Rate limits): failed password sign-ins per address and per login, and requests to the token endpoint per address, counted in its Postgres through Krepis's store (no route rules, no default).
 - **Hephaestus** (`RATE_LIMITS` in `@hephaestus/core`): creating tasks, directly or from a template (`tasks.create`, 120 a minute per caller; `tasks.create.organization`, 600 per organization), starting sessions (`sessions.create`, 30 per caller) and a session's runs (`sessions.run`, 30 per caller; `sessions.run.organization`, 300 per organization); everything else 1,200 a minute per caller (`RATE_LIMIT_DEFAULT`). Commands over RabbitMQ aren't limited.
 - **Proxenos:** webhook deliveries it refuses (no or a wrong signature, not JSON), 60 a minute per address (`webhooks.github.refused`), checked before the signature; GitHub's own deliveries never count. Everything else 1,200 a minute per caller.
 - **Polis:** creating organizations (`organizations.create`, 10 an hour per caller: anyone signed in may).
@@ -133,7 +133,6 @@ Limits protect what can be abused without a token, or cheaply with one: sign-in 
 - **Kriterion:** judgements (`judgements`, 120 a minute per caller; `judgements.organization`, 600 per organization: each is a model call).
 - **Loculus:** declaring files (`files.create`, 300 a minute per caller; `files.create.organization`, 3,000 per organization).
 - **Agora, Kairos, Kerykes, Ergon, Episteme** and every route above without a limit of its own: 1,200 a minute per caller (`RATE_LIMIT_DEFAULT`; 0 turns it off). Every service but Pistis counts in its own Postgres; each named limit sits in `RATE_LIMITS` in the service's `core` library.
-- Not yet: Pistis on the shared store.
 
 ## Pagination
 

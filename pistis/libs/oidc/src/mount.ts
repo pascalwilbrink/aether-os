@@ -41,19 +41,13 @@ export function configurePistisApp<T extends INestApplication>(app: T): T {
     (req: Request, res: Response, next: NextFunction) => {
       const rateLimits: RateLimits = limits ?? app.get(RateLimits);
       limits = rateLimits;
-      const result = rateLimits.tokenRequest(clientAddress(req));
-      if (result.allowed) {
-        next();
-        return;
-      }
-      res
-        .status(429)
-        .set('Retry-After', String(result.retryAfterSeconds))
-        .set('Cache-Control', 'no-store')
-        .json({
-          error: 'temporarily_unavailable',
-          error_description: 'Too many token requests. Try again later.',
-        });
+      rateLimits.tokenRequest(clientAddress(req)).then((result) => {
+        if (result.allowed) {
+          next();
+          return;
+        }
+        refuse(res, result.retryAfterSeconds);
+      }, next);
     },
   );
 
@@ -64,4 +58,16 @@ export function configurePistisApp<T extends INestApplication>(app: T): T {
   });
 
   return app;
+}
+
+/** The token endpoint's refusal, shaped like its own errors (RFC 6749). */
+function refuse(res: Response, retryAfterSeconds: number): void {
+  res
+    .status(429)
+    .set('Retry-After', String(retryAfterSeconds))
+    .set('Cache-Control', 'no-store')
+    .json({
+      error: 'temporarily_unavailable',
+      error_description: 'Too many token requests. Try again later.',
+    });
 }

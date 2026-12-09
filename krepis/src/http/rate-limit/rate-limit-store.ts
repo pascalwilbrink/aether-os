@@ -14,11 +14,13 @@ export interface RateLimitCount {
  * Where a service's counts live. Windows are fixed and aligned to their
  * length (a minute's window starts on the minute), so every instance
  * counts in the same one. `take` counts one and answers whether it was
- * within the limit; `peek` only looks (for `failuresOnly` rules).
+ * within the limit; `peek` only looks (for `failuresOnly` rules); `reset`
+ * forgets a key's count (Pistis, after a successful sign-in).
  */
 export abstract class RateLimitStore {
   abstract take(count: RateLimitCount, now?: number): Promise<RateLimitResult>;
   abstract peek(count: RateLimitCount, now?: number): Promise<RateLimitResult>;
+  abstract reset(key: string): Promise<void>;
 }
 
 function windowStartOf(now: number, windowMs: number): number {
@@ -80,6 +82,11 @@ export class MemoryRateLimitStore extends RateLimitStore {
     return Promise.resolve(
       answer((current?.count ?? 0) + 1, count, current?.start ?? start, now),
     );
+  }
+
+  reset(key: string): Promise<void> {
+    this.windows.delete(key);
+    return Promise.resolve();
   }
 
   private evict(now: number): void {
@@ -174,6 +181,19 @@ export class PostgresRateLimitStore extends RateLimitStore {
         `Rate limit ${count.key} not read: ${(error as Error).message}`,
       );
       return { allowed: true, remaining: count.limit };
+    }
+  }
+
+  async reset(key: string): Promise<void> {
+    try {
+      await this.dataSource.query(
+        'DELETE FROM rate_limit_windows WHERE key = $1',
+        [key],
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Rate limit ${key} not reset: ${(error as Error).message}`,
+      );
     }
   }
 

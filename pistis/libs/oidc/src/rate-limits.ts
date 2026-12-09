@@ -1,16 +1,33 @@
+import { createHash } from 'node:crypto';
+
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { type Env, RateLimiter, type RateLimitResult } from '@pistis/core';
-
-/** The same normalization as a password identity's login (`PasswordsService`). */
-function loginKey(login: string): string {
-  return login.trim().toLowerCase();
-}
+import {
+  type Env,
+  type RateLimitCount,
+  RateLimitStore,
+  type RateLimitResult,
+} from '@pistis/core';
 
 /**
- * Pistis's rate limits (`../docs/api.md`, Rate limiting), in memory per
- * process, like Krepis's `RateLimiter`:
+ * A login's key: normalized like the password identity's subject
+ * (`PasswordsService`), then hashed, so the table of counts holds no logins
+ * (often email addresses).
+ */
+function loginKey(login: string): string {
+  return createHash('sha256').update(login.trim().toLowerCase()).digest('hex');
+}
+
+const ALLOWED: RateLimitResult = {
+  allowed: true,
+  remaining: Number.POSITIVE_INFINITY,
+};
+
+/**
+ * Pistis's rate limits (`../docs/api.md`, Rate limiting), counted in
+ * Pistis's database by Krepis's `RateLimitStore` (`rate_limit_windows`), so
+ * every instance shares them. Windows are aligned to their length.
  *
  * - **Password sign-in**: failed attempts, per client address
  *   (`SIGN_IN_FAILURES_PER_IP`) and per login (`SIGN_IN_FAILURES_PER_LOGIN`),
@@ -24,36 +41,33 @@ function loginKey(login: string): string {
  */
 @Injectable()
 export class RateLimits {
-  private readonly failuresByAddress: RateLimiter;
-  private readonly failuresByLogin: RateLimiter;
-  private readonly tokenRequests?: RateLimiter;
+  private readonly perAddress: number;
+  private readonly perLogin: number;
+  private readonly windowMs: number;
+  private readonly tokenLimit: number;
 
-  constructor(config: ConfigService<Env, true>) {
-    const windowMs =
+  constructor(
+    config: ConfigService<Env, true>,
+    private readonly store: RateLimitStore,
+  ) {
+    this.windowMs =
       config.get('SIGN_IN_FAILURE_WINDOW_SECONDS', { infer: true }) * 1000;
-    this.failuresByAddress = new RateLimiter({
-      limit: config.get('SIGN_IN_FAILURES_PER_IP', { infer: true }),
-      windowMs,
-    });
-    this.failuresByLogin = new RateLimiter({
-      limit: config.get('SIGN_IN_FAILURES_PER_LOGIN', { infer: true }),
-      windowMs,
-    });
-    const tokenLimit = config.get('TOKEN_REQUESTS_PER_IP_PER_MINUTE', {
+    this.perAddress = config.get('SIGN_IN_FAILURES_PER_IP', { infer: true });
+    this.perLogin = config.get('SIGN_IN_FAILURES_PER_LOGIN', { infer: true });
+    this.tokenLimit = config.get('TOKEN_REQUESTS_PER_IP_PER_MINUTE', {
       infer: true,
     });
-    if (tokenLimit > 0) {
-      this.tokenRequests = new RateLimiter({
-        limit: tokenLimit,
-        windowMs: 60_000,
-      });
-    }
   }
 
   /** Whether a password sign-in from `address` for `login` may be tried. */
-  signInAllowed(address: string, login: string): RateLimitResult {
-    const byAddress = this.failuresByAddress.check(address);
-    const byLogin = this.failuresByLogin.check(loginKey(login));
+  async signInAllowed(
+    address: string,
+    login: string,
+  ): Promise<RateLimitResult> {
+    const [byAddress, byLogin] = await Promise.all([
+      this.store.peek(this.byAddress(address)),
+      this.store.peek(this.byLogin(login)),
+    ]);
     if (!byAddress.allowed || !byLogin.allowed) {
       return {
         allowed: false,
@@ -65,26 +79,47 @@ export class RateLimits {
     }
     return {
       allowed: true,
-      remaining: Math.min(byAddress.remaining, byLogin.remaining),
+      // The attempts left: `peek` answers what's left after one more.
+      remaining: Math.min(byAddress.remaining, byLogin.remaining) + 1,
     };
   }
 
-  signInFailed(address: string, login: string): void {
-    this.failuresByAddress.take(address);
-    this.failuresByLogin.take(loginKey(login));
+  async signInFailed(address: string, login: string): Promise<void> {
+    await Promise.all([
+      this.store.take(this.byAddress(address)),
+      this.store.take(this.byLogin(login)),
+    ]);
   }
 
-  signInSucceeded(login: string): void {
-    this.failuresByLogin.reset(loginKey(login));
+  async signInSucceeded(login: string): Promise<void> {
+    await this.store.reset(this.byLogin(login).key);
   }
 
   /** Counts one request to the token endpoint from `address`. */
-  tokenRequest(address: string): RateLimitResult {
-    return (
-      this.tokenRequests?.take(address) ?? {
-        allowed: true,
-        remaining: Number.POSITIVE_INFINITY,
-      }
-    );
+  async tokenRequest(address: string): Promise<RateLimitResult> {
+    if (this.tokenLimit <= 0) {
+      return ALLOWED;
+    }
+    return this.store.take({
+      key: `token.requests:address:${address}`,
+      limit: this.tokenLimit,
+      windowMs: 60_000,
+    });
+  }
+
+  private byAddress(address: string): RateLimitCount {
+    return {
+      key: `sign-in.failures:address:${address}`,
+      limit: this.perAddress,
+      windowMs: this.windowMs,
+    };
+  }
+
+  private byLogin(login: string): RateLimitCount {
+    return {
+      key: `sign-in.failures:login:${loginKey(login)}`,
+      limit: this.perLogin,
+      windowMs: this.windowMs,
+    };
   }
 }
