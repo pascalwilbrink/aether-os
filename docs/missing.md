@@ -29,7 +29,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Deleting a user and their personal data** | not designed | Pistis can disable a user, not erase one; persons in Polis, assignments in Ergon and stewards in Episteme hold names and addresses. |
 | **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
 | **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
-| **`ETag` / `If-Match` on every API** | `api.md` (Not yet) | Some services have it, not all. |
+| ~~**`ETag` / `If-Match` on every API**~~ | `api.md` (Optimistic concurrency) | Done (2026-12-09): Krepis's `@ETag` and `assertIfMatch` (Express's own content ETags off), on every resource that changes, in every service; what isn't versioned, and why, is in `api.md`. |
 | ~~**Loculus refusing tokens older than an access change**~~ | `identity.md` (Revocation) | Done (2026-12-09): Loculus consumes Polis's access changes over RabbitMQ (its inbox) and refuses older tokens with `403 ACCESS_CHANGED`, like every other service. |
 | **Organization and project deletion** | `events.md` (`organization.deleted`, `project.deleted` not built) | Polis can suspend and archive, never delete. |
 
