@@ -11,6 +11,7 @@ import {
   type Page,
   type PageRequest,
   Transactional,
+  assertIfMatch,
 } from '@agora/core';
 import { SkillsService } from '@agora/skills';
 
@@ -50,7 +51,11 @@ export class AgentVersionsService {
     agentId: string,
     dto: CreateAgentVersionRequest,
   ): Promise<AgentVersionResponse> {
-    await this.agents.lockForVersionChange(organizationId, agentId);
+    const agent = await this.agents.lockForVersionChange(
+      organizationId,
+      agentId,
+    );
+    assertIfMatch(agent.version, `Agent ${agentId}`);
     // Its skills are Agora's own; its model Pylon's, its tools Hephaestus's
     // and its policy pin Themis's.
     await this.skills.assertChoosable(organizationId, dto.skills);

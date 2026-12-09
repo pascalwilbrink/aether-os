@@ -79,6 +79,7 @@ describe('Councils (e2e)', () => {
       createdBy: 'user-1',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
+      version: 1,
     });
     const taken = await owner
       .post(councils)

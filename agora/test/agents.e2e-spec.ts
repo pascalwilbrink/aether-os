@@ -67,6 +67,7 @@ describe('Agents (e2e)', () => {
       createdBy: 'user-1',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
+      version: 1,
     });
 
     const first = await http().get(`${base}?limit=1`).expect(200);
@@ -76,7 +77,18 @@ describe('Agents (e2e)', () => {
       .expect(200);
     expect(rest.body.nextCursor).toBeNull();
 
-    const archived = await http().post(`${base}/${id}/archive`).expect(200);
+    // The agent's version is its ETag; an older one is refused.
+    const read = await http().get(`${base}/${id}`).expect(200);
+    expect(read.headers.etag).toBe(`"${read.body.version}"`);
+    const stale = await http()
+      .post(`${base}/${id}/archive`)
+      .set('If-Match', `"${read.body.version + 1}"`)
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
+    const archived = await http()
+      .post(`${base}/${id}/archive`)
+      .set('If-Match', read.headers.etag)
+      .expect(200);
     expect(archived.body.status).toBe('archived');
     await http().post(`${base}/${id}/archive`).expect(200);
 

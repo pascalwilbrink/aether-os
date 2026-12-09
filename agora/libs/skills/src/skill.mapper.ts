@@ -61,6 +61,7 @@ export class SkillMapper {
       description: entity.description,
       status: entity.status,
       latestVersion: entity.latestVersion,
+      revision: entity.revision,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

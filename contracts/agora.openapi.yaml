@@ -82,6 +82,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -123,6 +124,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentResponse" }
@@ -138,17 +141,25 @@ paths:
       tags: [agents]
       operationId: archiveAgent
       x-permission: "`agent:write`"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/versions:
@@ -181,6 +192,8 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/CreateAgentVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -195,6 +208,10 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
         "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [agent-versions]
@@ -308,6 +325,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -331,6 +349,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SkillResponse" }
@@ -349,17 +369,25 @@ paths:
         Archives it (idempotent): new agent versions can't choose it, and it
         gets no new versions. Agent versions that already pin one of its
         versions keep running with it.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SkillResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/skills/{skillId}/versions:
@@ -396,6 +424,8 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/CreateSkillVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -410,6 +440,10 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/skills/{skillId}/versions/{version}:
@@ -457,6 +491,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -497,6 +532,8 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CouncilResponse" }
@@ -512,17 +549,25 @@ paths:
       operationId: archiveCouncil
       x-permission: "`council:write`"
       description: No new versions or sessions; archiving an archived council returns it unchanged.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CouncilResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/councils/{councilId}/versions:
@@ -545,6 +590,8 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/CreateCouncilVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -559,6 +606,10 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
         "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [councils]
@@ -749,11 +800,16 @@ components:
           description,
           status,
           latestVersionId,
+          version,
           createdBy,
           createdAt,
           updatedAt,
         ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         name: { type: string }
@@ -986,11 +1042,16 @@ components:
           description,
           status,
           latestVersion,
+          revision,
           createdBy,
           createdAt,
           updatedAt,
         ]
       properties:
+        revision:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the skill, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/SkillName" }
@@ -1079,11 +1140,16 @@ components:
           description,
           status,
           latestVersionId,
+          version,
           createdBy,
           createdAt,
           updatedAt,
         ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the council, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         key: { $ref: "#/components/schemas/CouncilKey" }

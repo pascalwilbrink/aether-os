@@ -12,6 +12,7 @@ import {
   type Page,
   type PageRequest,
   Transactional,
+  assertIfMatch,
 } from '@agora/core';
 import { TenancyService } from '@agora/tenancy';
 
@@ -104,6 +105,7 @@ export class CouncilsService {
   ): Promise<ApiTypes.CouncilResponse> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, councilId, true);
+    assertIfMatch(entity.version, `Council ${councilId}`);
     const next = nextCouncilStatus(entity.status, 'archive');
     if (next !== entity.status) {
       entity.status = next;
@@ -138,13 +140,13 @@ export class CouncilsService {
   async lockForVersionChange(
     organizationId: string,
     councilId: string,
-  ): Promise<{ latestVersionId: string | null }> {
+  ): Promise<{ latestVersionId: string | null; version: number }> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, councilId, true);
     if (entity.status !== 'active') {
       throw new CouncilArchivedError(councilId);
     }
-    return { latestVersionId: entity.latestVersionId };
+    return { latestVersionId: entity.latestVersionId, version: entity.version };
   }
 
   /**

@@ -63,6 +63,10 @@ export type UpdatePolicySetRequest = {
 };
 
 export type PolicySetResponse = {
+  /**
+   * Grows with every change to the set, its versions' publishing and deprecation included; its `ETag`, which `If-Match` is compared with.
+   */
+  version: number;
   id: string;
   organizationId: string;
   scope: PolicySetScope;
@@ -108,6 +112,10 @@ export type PolicySetVersionRequest = {
 };
 
 export type PolicySetVersionResponse = {
+  /**
+   * Grows with every change to this version (an edit of the draft, publishing, deprecation); its `ETag`, which `If-Match` is compared with.
+   */
+  revision: number;
   id: string;
   policySetId: string;
   organizationId: string;
@@ -241,6 +249,15 @@ export type Cursor = string;
  *
  */
 export type CommonOpenapiCursor = string;
+
+/**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
 
 /**
  * Page size.
@@ -434,6 +451,16 @@ export type GetPolicySetResponse =
 
 export type UpdatePolicySetData = {
   body: UpdatePolicySetRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     policySetId: string;
@@ -473,6 +500,13 @@ export type UpdatePolicySetErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -495,6 +529,16 @@ export type UpdatePolicySetResponse =
 
 export type ArchivePolicySetData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     policySetId: string;
@@ -533,6 +577,13 @@ export type ArchivePolicySetErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -744,6 +795,16 @@ export type GetPolicySetVersionResponse =
 
 export type UpdatePolicySetVersionData = {
   body: PolicySetVersionRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     policySetId: string;
@@ -783,6 +844,13 @@ export type UpdatePolicySetVersionErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -864,6 +932,16 @@ export type CheckPolicySetVersionResponse =
 
 export type PublishPolicySetVersionData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     policySetId: string;
@@ -904,6 +982,13 @@ export type PublishPolicySetVersionErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * OPA refused the version (`POLICY_CHECK_FAILED`), with its problems.
    */
   422: PolicyCheckProblem;
@@ -930,6 +1015,16 @@ export type PublishPolicySetVersionResponse =
 
 export type DeprecatePolicySetVersionData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     policySetId: string;
@@ -969,6 +1064,13 @@ export type DeprecatePolicySetVersionErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.

@@ -52,6 +52,7 @@ describe('Skills (e2e)', () => {
       createdBy: 'user-1',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
+      revision: 2,
     });
     const one = `${skills()}/${created.body.id}`;
 
@@ -94,7 +95,19 @@ describe('Skills (e2e)', () => {
     expect(listed.body.items).toMatchObject([{ name: 'code-review' }]);
 
     // Archived: no new versions, idempotent, filtered out of active.
-    await member.post(`${one}/archive`).expect(200);
+    const read = await member.get(one).expect(200);
+    expect(read.headers.etag).toBe(`"${read.body.revision}"`);
+    await member
+      .post(`${one}/versions`)
+      .set('If-Match', `"${read.body.revision - 1}"`)
+      .send({
+        files: [{ path: 'SKILL.md', content: skillMd('code-review', 'x') }],
+      })
+      .expect(412);
+    await member
+      .post(`${one}/archive`)
+      .set('If-Match', read.headers.etag)
+      .expect(200);
     const archived = await member.post(`${one}/archive`).expect(200);
     expect(archived.body.status).toBe('archived');
     const refused = await member

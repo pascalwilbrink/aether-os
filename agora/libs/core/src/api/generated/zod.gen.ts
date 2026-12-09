@@ -42,6 +42,7 @@ export const zCreateAgentRequest = z.object({
 });
 
 export const zAgentResponse = z.object({
+  version: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
   name: z.string(),
@@ -169,6 +170,7 @@ export const zCreateSkillVersionRequest = z.object({
 });
 
 export const zSkillResponse = z.object({
+  revision: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
   name: zSkillName,
@@ -208,6 +210,7 @@ export const zCreateCouncilRequest = z.object({
 });
 
 export const zCouncilResponse = z.object({
+  version: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
   key: zCouncilKey,
@@ -434,6 +437,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -478,6 +490,10 @@ export const zGetAgentPath = z.object({
  */
 export const zGetAgentResponse = zAgentResponse;
 
+export const zArchiveAgentHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zArchiveAgentPath = z.object({
   organizationId: z.uuid(),
   agentId: z.uuid(),
@@ -504,6 +520,10 @@ export const zListAgentVersionsQuery = z.object({
 export const zListAgentVersionsResponse = zAgentVersionPage;
 
 export const zCreateAgentVersionBody = zCreateAgentVersionRequest;
+
+export const zCreateAgentVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zCreateAgentVersionPath = z.object({
   organizationId: z.uuid(),
@@ -573,6 +593,10 @@ export const zGetSkillPath = z.object({
  */
 export const zGetSkillResponse = zSkillResponse;
 
+export const zArchiveSkillHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zArchiveSkillPath = z.object({
   organizationId: z.uuid(),
   skillId: z.uuid(),
@@ -599,6 +623,10 @@ export const zListSkillVersionsQuery = z.object({
 export const zListSkillVersionsResponse = zSkillVersionPage;
 
 export const zCreateSkillVersionBody = zCreateSkillVersionRequest;
+
+export const zCreateSkillVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zCreateSkillVersionPath = z.object({
   organizationId: z.uuid(),
@@ -656,6 +684,10 @@ export const zGetCouncilPath = z.object({
  */
 export const zGetCouncilResponse = zCouncilResponse;
 
+export const zArchiveCouncilHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zArchiveCouncilPath = z.object({
   organizationId: z.uuid(),
   councilId: z.uuid(),
@@ -682,6 +714,10 @@ export const zListCouncilVersionsQuery = z.object({
 export const zListCouncilVersionsResponse = zCouncilVersionPage;
 
 export const zCreateCouncilVersionBody = zCreateCouncilVersionRequest;
+
+export const zCreateCouncilVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zCreateCouncilVersionPath = z.object({
   organizationId: z.uuid(),

@@ -9,7 +9,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@agora/core';
+import {
+  RequirePermission,
+  Created,
+  ZodSerializerDto,
+  ETag,
+} from '@agora/core';
 
 import {
   CreateSkillRequest,
@@ -45,6 +50,7 @@ export class SkillsController {
   @Created()
   @RequirePermission('agent:write')
   @ZodSerializerDto(SkillResponse)
+  @ETag('revision')
   create(
     @Param() { organizationId }: SkillsParams,
     @Body() body: CreateSkillRequest,
@@ -55,6 +61,7 @@ export class SkillsController {
   @Get(':skillId')
   @RequirePermission('agent:read')
   @ZodSerializerDto(SkillResponse)
+  @ETag('revision')
   get(@Param() { organizationId, skillId }: SkillParams) {
     return this.skills.get(organizationId, skillId);
   }
@@ -63,6 +70,7 @@ export class SkillsController {
   @RequirePermission('agent:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(SkillResponse)
+  @ETag('revision')
   archive(@Param() { organizationId, skillId }: SkillParams) {
     return this.skills.archive(organizationId, skillId);
   }
