@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { vi } from 'vitest';
 import { DataSource } from 'typeorm';
 import type { App } from 'supertest/types.js';
 
@@ -21,20 +22,24 @@ const versionBody = {
   },
 };
 
+// Low limits, set as a deployment would. Before the imports above run:
+// the app's configuration is read when its module is first imported, and
+// each test file has its own modules.
+vi.hoisted(() => {
+  process.env.RATE_LIMITS =
+    'tasks.create=2/60,tasks.create.organization=3/60,default=off';
+});
+
 describe('Rate limits (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
   let key = 0;
 
   beforeEach(async () => {
-    // Low limits for the test, set as a deployment would.
-    process.env.RATE_LIMITS =
-      'tasks.create=2/60,tasks.create.organization=3/60,default=off';
     ({ app, polis } = await createApp());
   });
 
   afterEach(async () => {
-    delete process.env.RATE_LIMITS;
     await app.close();
   });
 

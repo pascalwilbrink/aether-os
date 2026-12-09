@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { vi } from 'vitest';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
@@ -6,16 +7,21 @@ import { webhookSignature } from '@proxenos/github';
 
 import { createApp, WEBHOOK_SECRET } from './app.js';
 
+// Low limits, set as a deployment would. Before the imports above run:
+// the app's configuration is read when its module is first imported, and
+// each test file has its own modules.
+vi.hoisted(() => {
+  process.env.RATE_LIMITS = 'webhooks.github.refused=2/60';
+});
+
 describe('Rate limits (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
-    process.env.RATE_LIMITS = 'webhooks.github.refused=2/60';
     ({ app } = await createApp());
   });
 
   afterEach(async () => {
-    delete process.env.RATE_LIMITS;
     await app.close();
   });
 
