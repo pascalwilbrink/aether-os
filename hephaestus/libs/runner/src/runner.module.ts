@@ -36,6 +36,7 @@ import { GitHubPullRequests, PullRequests } from './pull-requests.js';
 import { TaskRepositoryAccess } from './task-repository-access.js';
 import { PistisTaskTokens } from './pistis-task-tokens.js';
 import { FileStore, LoculusFileStore, NoFileStore } from './file-store.js';
+import { Judges, KriterionJudges, NoJudges } from './judges.js';
 import {
   HttpKnowledgeBase,
   KnowledgeBase,
@@ -198,6 +199,15 @@ import {
       useFactory: (config: ConfigService<Env, true>) => {
         const url = config.get('SESHAT_URL', { infer: true });
         return url ? new HttpKnowledgeBase(url) : new NoKnowledgeBase();
+      },
+    },
+    {
+      // Judge checks, with KRITERION_URL (kriterion/CLAUDE.md).
+      provide: Judges,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => {
+        const url = config.get('KRITERION_URL', { infer: true });
+        return url ? new KriterionJudges(url) : new NoJudges();
       },
     },
     {

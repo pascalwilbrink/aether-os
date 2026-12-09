@@ -14,6 +14,7 @@ export * from './sandbox-driver.js';
 export * from './docker-sandbox-driver.js';
 export * from './workspace-sandbox-provisioner.js';
 export * from './verifier.js';
+export * from './judges.js';
 export * from './repository-tokens.js';
 export * from './file-store.js';
 export * from './sandbox-files.js';

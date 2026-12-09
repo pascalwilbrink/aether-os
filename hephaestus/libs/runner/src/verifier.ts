@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import type { ApiTypes } from '@hephaestus/core';
 
+import { Judges, subjectsOf } from './judges.js';
 import type { Sandbox } from './sandbox-provisioner.js';
 
 /** A command's output kept in a result: its end, where failures show. */
@@ -17,38 +18,67 @@ export interface VerificationInput {
   /** The run's artifacts and the task's final ones (`artifactsToVerify`). */
   artifacts: ApiTypes.ArtifactResponse[];
   sandbox: Sandbox | null;
+  /** For `judge` checks: the run, and the task's token the judge calls with. */
+  judging?: {
+    token: string;
+    organizationId: string;
+    projectId: string;
+    executionId: string;
+    round: number;
+    signal?: AbortSignal;
+  };
 }
 
 /**
  * Checks a run against the task's acceptance criteria (docs/tasks.md,
  * Verification). Hephaestus runs the checks, never the agent: `command` in
  * the task's sandbox (exit code 0 passes), `artifact` on the recorded
- * artifacts, and `manual` is left to the reviewer. A check that can't run
- * (the sandbox is gone) throws: an infrastructure failure, never a pass.
+ * artifacts, `judge` by Kriterion's evaluator (kriterion/CLAUDE.md), and
+ * `manual` is left to the reviewer. A check that can't run (the sandbox is
+ * gone, the judge doesn't answer) throws: an infrastructure failure, never
+ * a pass.
  */
 @Injectable()
 export class Verifier {
+  constructor(private readonly judges: Judges) {}
+
   async verify(input: VerificationInput): Promise<ApiTypes.CriterionResult[]> {
     const results: ApiTypes.CriterionResult[] = [];
     for (const criterion of input.criteria) {
       results.push({
         key: criterion.key,
-        ...(await this.check(criterion.check, input)),
+        ...(await this.check(criterion, input)),
       });
     }
     return results;
   }
 
   private async check(
-    check: ApiTypes.CriterionCheck,
+    { check, key, description }: ApiTypes.AcceptanceCriterion,
     {
       artifacts,
       sandbox,
       deliverables = [],
       repository = null,
+      judging,
     }: VerificationInput,
   ): Promise<Omit<ApiTypes.CriterionResult, 'key'>> {
     switch (check.type) {
+      case 'judge': {
+        if (!judging) {
+          throw new Error('A judge check needs the run and its token');
+        }
+        const verdict = await this.judges.judge({
+          ...judging,
+          criterion: { key, description },
+          check,
+          subjects: subjectsOf(artifacts),
+        });
+        return {
+          outcome: verdict.passed ? 'passed' : 'failed',
+          output: `Score ${verdict.score.toFixed(2)} (needs ${verdict.threshold.toFixed(2)}).\n${verdict.reasoning}`,
+        };
+      }
       case 'manual':
         return { outcome: 'manual', output: 'Left to the reviewer.' };
       case 'artifact': {

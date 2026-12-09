@@ -42,10 +42,10 @@ Read the root `../CLAUDE.md` first, then `../docs/tasks.md` (Verification), `../
 
 The same as every service (`../docs/engineering.md`), on Themis's template:
 
-- `libs/core`: configuration (`config/env.ts`), the database module, the generated API types (`api/generated`), Polis's generated client (`clients/polis`), Kriterion's events (`events/`, types from `../contracts/kriterion.asyncapi.yaml`).
+- `libs/core`: configuration (`config/env.ts`), `configureKriterionApp` (Krepis's HTTP conventions, and a 2 MB JSON limit so subjects over 512 KiB get the judgement's own `400`, not Express's `413`), the database module, the generated API types (`api/generated`), Polis's generated client (`clients/polis`), Kriterion's events (`events/`, types from `../contracts/kriterion.asyncapi.yaml`).
 - `libs/tenancy`: Polis, asked before evaluator writes (`TenancyService`, `PolisClient`).
 - `libs/evaluators`: evaluators and versions (entities, mappers, `EvaluatorsService` with the permission and tenancy checks and the row lock, `EvaluatorVersionsService` with the lifecycle, controllers).
-- `libs/judgements`: `JudgementsService` (the idempotency key, the version's checks, the judgement kept and published), `Judge` (the port: one model call, `PylonJudge` through Pylon with the AI SDK), `judge-prompt.ts` (the rubric, the criterion and the subjects, pure), `pylon-errors.ts` (Pylon's answers → Kriterion's).
+- `libs/judgements`: `JudgementsService` (the idempotency key, the version's checks, the judgement kept and published), `Judge` (the port: one model call, `PylonJudge` through Pylon with the AI SDK), `judge-prompt.ts` (the rubric, the criterion and the subjects, pure), `judge-failures.ts` (Pylon's answers → Kriterion's).
 - `src/`: the app module, `main.ts` (telemetry first), migrations.
 - `test/`: e2e against Postgres and RabbitMQ with a fake Polis and a fake judge (`FakeJudge`), and `pylon-judge.spec.ts` with a local server standing in for Pylon.
 
@@ -60,7 +60,7 @@ pnpm test:e2e                            # against Postgres and RabbitMQ (Testco
 
 ## Known limits
 
-- **What the judge sees:** text and JSON artifacts whole (each up to 64 KiB, cut beyond), a pull request's title, description and branch, a file's name and type; not a pull request's diff nor a file's content (**Proposal**: the diff from Proxenos, text files from Loculus, with the task token).
+- **What the judge sees:** text and JSON artifacts whole (each up to 64 KiB, cut beyond), a pull request's title, description and branch, a file's name and type; not a pull request's diff nor a file's content (**Proposal**: the diff from Proxenos, text files from Loculus, with the task token). A run's own pull request is made from its commits only after verification passes, so a judge sees the run's summary and other artifacts, and earlier runs' pull requests.
 - **Models aren't checked when a version is published:** Pylon refuses a model that isn't in its catalogue when judging (`JUDGE_MODEL_REFUSED`, the execution fails). **Proposal:** check against Pylon's catalogue on publishing, as Agora does for agents.
 - **One judge per criterion:** no panels, no repeated sampling (**Proposal**, for criteria where one model's score is too noisy).
 - **A judge can be wrong:** the score is advice made binding by its threshold; reviewers still see the reasoning and decide on drafts.

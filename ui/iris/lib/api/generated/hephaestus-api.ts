@@ -1368,7 +1368,7 @@ export interface components {
             source: "template" | "task" | "deliverable";
         };
         /** @description How a criterion is checked; by Hephaestus, never by the agent's word. */
-        CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"];
+        CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"] | components["schemas"]["JudgeCheck"];
         /** @description Run in the task's sandbox (the agent version must need one); exit code 0 passes. */
         CommandCheck: {
             /**
@@ -1401,6 +1401,33 @@ export interface components {
              * @enum {string}
              */
             type: "manual";
+        };
+        /**
+         * @description A Kriterion evaluator (an LLM judge, `kriterion/CLAUDE.md`) scores
+         *     the run's artifacts against the criterion's description; it passes
+         *     at a score of at least the threshold. The judge's model call goes
+         *     through Pylon with the task's token, on the task's budget. Its
+         *     version is pinned when the task is created: the one given (it must
+         *     be published or deprecated) or the evaluator's published one
+         *     (`TASK_CRITERIA_INVALID` without one, or without Kriterion; `503`
+         *     when Kriterion doesn't answer). A template keeps the check as
+         *     written, and each task from it pins it.
+         */
+        JudgeCheck: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "judge";
+            /** Format: uuid */
+            evaluatorId: string;
+            /**
+             * Format: uuid
+             * @description The evaluator version that judges; on a task, always set (pinned).
+             */
+            evaluatorVersionId?: string;
+            /** @description The score needed to pass; the evaluator version's default if left out. */
+            threshold?: number;
         };
         TemplateInput: {
             /** @description Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables). */
@@ -1777,7 +1804,7 @@ export interface components {
             key: string;
             /** @enum {string} */
             outcome: "passed" | "failed" | "manual";
-            /** @description What the check said: a command's output (its last 16 KiB), or why it failed. */
+            /** @description What the check said: a command's output (its last 16 KiB), a judge's score and reasoning, or why it failed. */
             output: string;
         };
         /** @description One artifact; `kind` says which (an open set). */

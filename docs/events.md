@@ -233,7 +233,12 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 
 | Event | Payload | Consumers |
 |---|---|---|
-| `evaluation.completed` | `agentVersionId`, `suiteId`, scores | Agora (show quality per version), Iris |
+| `evaluator.created` | `evaluatorId`, `name`, `createdBy`, `createdAt` (`projectId` null, as for every evaluator event) | none yet |
+| `evaluator.updated` / `.archived` | `evaluatorId` (`.updated`: `name`) | none yet |
+| `evaluator-version.created` / `.published` | `evaluatorId`, `evaluatorVersionId`, `version` (`.published`: `previousVersionId`, the one it deprecated) | none yet |
+| `evaluator-version.deprecated` | `evaluatorId`, `evaluatorVersionId` | none yet |
+| `judgement.recorded` | `judgementId`, `taskId`, `executionId`, `round`, `criterionKey`, `evaluatorId`, `evaluatorVersionId`, `threshold`, `score`, `passed` (no reasoning, no content; the envelope's `projectId` the task's) | none yet (later Kriterion's own quality per version) |
+| `evaluation.completed` (**Proposal**: offline evaluation) | `agentVersionId`, `suiteId`, scores | Agora (show quality per version), Iris |
 
 ## Commands
 

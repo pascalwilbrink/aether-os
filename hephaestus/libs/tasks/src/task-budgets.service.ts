@@ -6,6 +6,7 @@ import { ProjectsService } from '@hephaestus/tenancy';
 
 import type { CreateTaskRequest } from './dto/create-task.request.js';
 import type { TaskResponse } from './dto/task.response.js';
+import { EvaluatorPins } from './evaluator-pins.js';
 import { TaskBudgetInvalidError } from './task.errors.js';
 import { TaskContextSource, type PinnedKnowledge } from './task-context.js';
 import { TasksService } from './tasks.service.js';
@@ -25,6 +26,7 @@ export class TaskBudgetsService {
     private readonly pylon: Pylon,
     private readonly projects: ProjectsService,
     private readonly contextSource: TaskContextSource,
+    private readonly evaluatorPins: EvaluatorPins,
   ) {}
 
   /**
@@ -49,16 +51,23 @@ export class TaskBudgetsService {
         "A task.create command can't set a budget: set it through the API.",
       );
     }
-    const context = await this.pin(
-      organizationId,
-      projectId,
-      dto,
-      idempotencyKey,
-    );
+    const repeated =
+      (await this.tasks.findByIdempotencyKey(
+        organizationId,
+        idempotencyKey,
+      )) !== null;
+    const context = repeated
+      ? []
+      : await this.pin(organizationId, projectId, dto);
+    // Judge checks pin their evaluator versions (kriterion/CLAUDE.md).
+    const acceptanceCriteria = repeated
+      ? dto.acceptanceCriteria
+      : await this.evaluatorPins.pin(organizationId, dto.acceptanceCriteria);
     const result = await this.tasks.create(
       organizationId,
       projectId,
-      dto,
+      // The request's fields (a plain object: the DTO class has no methods).
+      { ...(dto as ApiTypes.CreateTaskRequest), acceptanceCriteria },
       idempotencyKey,
       undefined,
       context,
@@ -77,20 +86,16 @@ export class TaskBudgetsService {
   }
 
   /**
-   * The knowledge the request names, pinned at its current versions; none
-   * when the idempotency key already made the task (it has its own).
+   * The knowledge the request names, pinned at its current versions (not
+   * when the idempotency key already made the task: it has its own).
    */
   private async pin(
     organizationId: string,
     projectId: string,
     dto: CreateTaskRequest,
-    idempotencyKey: string,
   ): Promise<PinnedKnowledge[]> {
     const itemIds = (dto.context ?? []).map((entry) => entry.itemId);
-    if (
-      itemIds.length === 0 ||
-      (await this.tasks.findByIdempotencyKey(organizationId, idempotencyKey))
-    ) {
+    if (itemIds.length === 0) {
       return [];
     }
     return this.contextSource.pin(organizationId, projectId, itemIds);

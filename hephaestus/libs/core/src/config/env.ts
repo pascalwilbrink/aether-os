@@ -191,6 +191,13 @@ export const zEnv = z.object({
    */
   SESHAT_URL: z.url({ protocol: /^https?$/ }).optional(),
   /**
+   * Kriterion's API (kriterion/CLAUDE.md): `judge` acceptance criteria pin
+   * an evaluator version when a task is created (Hephaestus's own token)
+   * and are judged after every run (the task's). Without it, a task with a
+   * `judge` criterion can't be created.
+   */
+  KRITERION_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
    * Policy checks on agent runs (../docs/policies.md, the Agent Policy
    * Specification): `none` (the default) checks nothing; `opa` puts every
    * model call's input, every tool call and every output of tasks and

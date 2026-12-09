@@ -14,6 +14,8 @@ import {
   testRunnerOptions,
 } from '../../../test/fake-runner.js';
 import { createTestingModuleWith } from '../../../test/testing-module.js';
+import { FakeJudges } from '../../../test/fake-kriterion.js';
+import { failureOf, Judges } from './judges.js';
 import { AgentRuntime } from './agent-runtime.js';
 import { ExecutionHistory } from './execution-history.js';
 import { RunnerModule } from './runner.module.js';
@@ -35,6 +37,18 @@ const JSON_OUTCOME: ApiTypes.AcceptanceCriterionRequest = {
   description: 'The outcome is a JSON report',
   check: { type: 'artifact', primaryKind: 'json', titles: ['Report'] },
 };
+const EVALUATOR_ID = '0195f2a0-0000-7000-8000-0000000000e1';
+const EVALUATOR_VERSION_ID = '0195f2a0-0000-7000-8000-0000000000e2';
+const EXPLAINED: ApiTypes.AcceptanceCriterionRequest = {
+  key: 'explained',
+  description: 'The report explains the root cause',
+  check: {
+    type: 'judge',
+    evaluatorId: EVALUATOR_ID,
+    evaluatorVersionId: EVALUATOR_VERSION_ID,
+    threshold: 0.75,
+  },
+};
 const READS_WELL: ApiTypes.AcceptanceCriterionRequest = {
   key: 'reads-well',
   description: 'The report reads well',
@@ -46,6 +60,7 @@ describe('Verification (Postgres)', () => {
   let polis: FakePolis;
   let runtime: FakeAgentRuntime;
   let sandboxes: FakeSandboxProvisioner;
+  let judges: FakeJudges;
   let organizationId: string;
   let projectId: string;
   let tasks: TasksService;
@@ -54,6 +69,7 @@ describe('Verification (Postgres)', () => {
   beforeEach(async () => {
     runtime = new FakeAgentRuntime();
     sandboxes = new FakeSandboxProvisioner();
+    judges = new FakeJudges();
     ({ moduleRef, polis } = await createTestingModuleWith(
       (builder) =>
         builder
@@ -64,7 +80,9 @@ describe('Verification (Postgres)', () => {
           .overrideProvider(TaskTokens)
           .useValue(new FakeTaskTokens())
           .overrideProvider(SandboxProvisioner)
-          .useValue(sandboxes),
+          .useValue(sandboxes)
+          .overrideProvider(Judges)
+          .useValue(judges),
       RunnerModule,
     ));
     organizationId = polis.organization();
@@ -404,5 +422,146 @@ describe('Verification (Postgres)', () => {
     await expect(taskWith([TESTS_PASS, TESTS_PASS])).rejects.toBeInstanceOf(
       InvalidTaskCriteriaError,
     );
+  });
+
+  describe('judge checks', () => {
+    const executionsOf = async (taskId: string) =>
+      (
+        await moduleRef
+          .get(ExecutionHistory)
+          .list(organizationId, projectId, taskId, { limit: 10 })
+      ).items;
+
+    it("has Kriterion judge the run's artifacts with the task's token", async () => {
+      const created = await taskWith([EXPLAINED], { sandboxRequired: false });
+
+      await runOnce();
+
+      await expect(task(created.id)).resolves.toMatchObject({
+        status: 'succeeded',
+      });
+      const [execution] = await executionsOf(created.id);
+      expect(judges.requests).toEqual([
+        expect.objectContaining({
+          token: expect.any(String),
+          organizationId,
+          projectId,
+          executionId: execution.id,
+          round: 1,
+          criterion: {
+            key: 'explained',
+            description: 'The report explains the root cause',
+          },
+          check: EXPLAINED.check,
+          subjects: [
+            {
+              artifactId: expect.any(String),
+              kind: 'json',
+              title: 'Report',
+              content: '{\n  "ok": true\n}',
+            },
+          ],
+        }),
+      ]);
+      const [round] = await verifications(created.id);
+      expect(round.results).toEqual([
+        {
+          key: 'explained',
+          outcome: 'passed',
+          output: 'Score 0.90 (needs 0.75).\nClear and complete.',
+        },
+      ]);
+    });
+
+    it('sends a low score back to the agent with the reasoning', async () => {
+      judges.verdicts = [
+        { score: 0.4, reasoning: "The root cause isn't named." },
+        { score: 0.8, reasoning: 'Now it is.' },
+      ];
+      const created = await taskWith([EXPLAINED], { sandboxRequired: false });
+
+      await runOnce();
+
+      await expect(task(created.id)).resolves.toMatchObject({
+        status: 'succeeded',
+      });
+      expect(runtime.runs[1].failedChecks).toEqual([
+        {
+          key: 'explained',
+          description: 'The report explains the root cause',
+          output: "Score 0.40 (needs 0.75).\nThe root cause isn't named.",
+        },
+      ]);
+      expect(judges.requests.map((r) => r.round)).toEqual([1, 2]);
+    });
+
+    it("never passes a judge that can't answer", async () => {
+      const cases: [Error, Record<string, unknown>, Record<string, unknown>][] =
+        [
+          [
+            failureOf(409, {
+              code: 'JUDGE_MODEL_REFUSED',
+              detail: 'No key for the model',
+            }),
+            { status: 'failed', failureReason: 'infrastructure' },
+            {
+              status: 'failed',
+              failureReason: 'infrastructure',
+              error: 'Kriterion refused the judgement: No key for the model',
+            },
+          ],
+          [
+            failureOf(403, { code: 'MODEL_NOT_ALLOWED', detail: 'denied' }),
+            { status: 'failed', failureReason: 'policy_denied' },
+            { status: 'failed', failureReason: 'policy_denied' },
+          ],
+          [
+            failureOf(402, {
+              code: 'BUDGET_EXHAUSTED',
+              budget: { scope: 'task_tree', scopeId: null },
+            }),
+            { status: 'paused', pausedFor: 'task_tree' },
+            { status: 'paused' },
+          ],
+        ];
+      for (const [failure, taskState, executionState] of cases) {
+        judges.failure = failure;
+        const created = await taskWith([EXPLAINED], { sandboxRequired: false });
+        await runOnce();
+        await expect(task(created.id)).resolves.toMatchObject(taskState);
+        const [execution] = await executionsOf(created.id);
+        expect(execution).toMatchObject(executionState);
+        // No verification round was recorded: nothing passed or failed.
+        expect(await verifications(created.id)).toEqual([]);
+      }
+    });
+
+    it('retries the execution when Kriterion or Pylon is unavailable', async () => {
+      judges.failure = failureOf(503, { detail: 'Pylon is unavailable' });
+      const created = await taskWith([EXPLAINED], { sandboxRequired: false });
+
+      await runOnce();
+
+      await expect(task(created.id)).resolves.toMatchObject({
+        status: 'queued',
+      });
+      expect(await executionsOf(created.id)).toEqual([
+        expect.objectContaining({
+          status: 'failed',
+          failureReason: 'infrastructure',
+          error: "Kriterion couldn't judge: Pylon is unavailable",
+        }),
+      ]);
+      expect(await verifications(created.id)).toEqual([]);
+    });
+
+    it('refuses a judge check whose evaluator version is not pinned', async () => {
+      const { evaluatorVersionId: _, ...unpinned } = EXPLAINED.check as {
+        evaluatorVersionId: string;
+      };
+      await expect(
+        taskWith([{ ...EXPLAINED, check: unpinned as typeof EXPLAINED.check }]),
+      ).rejects.toBeInstanceOf(InvalidTaskCriteriaError);
+    });
   });
 });

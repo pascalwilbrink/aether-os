@@ -202,6 +202,15 @@ export class TasksService {
         'Acceptance criteria need unique keys',
       );
     }
+    // Pinned before (EvaluatorPins): a task is judged by one version.
+    const unpinned = criteria.find(
+      ({ check }) => check.type === 'judge' && !check.evaluatorVersionId,
+    );
+    if (unpinned) {
+      throw new InvalidTaskCriteriaError(
+        `The judge check of ${unpinned.key} names no evaluator version`,
+      );
+    }
     if (dto.concurrency) {
       if (dto.parentTaskId) {
         throw new TaskConcurrencyInvalidError();

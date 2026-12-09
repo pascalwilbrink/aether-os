@@ -246,12 +246,32 @@ export const zManualCheck = z.object({
 });
 
 /**
+ * A Kriterion evaluator (an LLM judge, `kriterion/CLAUDE.md`) scores
+ * the run's artifacts against the criterion's description; it passes
+ * at a score of at least the threshold. The judge's model call goes
+ * through Pylon with the task's token, on the task's budget. Its
+ * version is pinned when the task is created: the one given (it must
+ * be published or deprecated) or the evaluator's published one
+ * (`TASK_CRITERIA_INVALID` without one, or without Kriterion; `503`
+ * when Kriterion doesn't answer). A template keeps the check as
+ * written, and each task from it pins it.
+ *
+ */
+export const zJudgeCheck = z.object({
+    type: z.literal('judge'),
+    evaluatorId: z.uuid(),
+    evaluatorVersionId: z.uuid().optional(),
+    threshold: z.number().gte(0).lte(1).optional()
+});
+
+/**
  * How a criterion is checked; by Hephaestus, never by the agent's word.
  */
 export const zCriterionCheck = z.discriminatedUnion('type', [
     zCommandCheck,
     zArtifactCheck,
-    zManualCheck
+    zManualCheck,
+    zJudgeCheck
 ]);
 
 export const zAcceptanceCriterionRequest = z.object({

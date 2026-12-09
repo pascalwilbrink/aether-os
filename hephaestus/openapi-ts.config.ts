@@ -64,4 +64,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Kriterion's API: evaluators pinned on tasks, judgements for `judge`
+  // checks (kriterion/CLAUDE.md).
+  {
+    input: 'node_modules/@aether-os/contracts/kriterion.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/kriterion/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);
