@@ -17,6 +17,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@episteme/core';
 
 import {
@@ -58,6 +59,7 @@ export class KnowledgeResourcesController {
   @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(ResourceResponse)
+  @ETag()
   create(
     @Param() { organizationId }: OrganizationParams,
     @Body() body: ResourceCreateRequest,
@@ -70,6 +72,7 @@ export class KnowledgeResourcesController {
   // Seshat reads what it indexes.
   @PlatformAccess('platform:read')
   @ZodSerializerDto(ResourceResponse)
+  @ETag()
   get(@Param() { organizationId, resourceId }: ResourceParams) {
     return this.resources.get(organizationId, resourceId);
   }
@@ -77,6 +80,7 @@ export class KnowledgeResourcesController {
   @Put(':resourceId')
   @RequirePermission('org:read')
   @ZodSerializerDto(ResourceResponse)
+  @ETag()
   update(
     @Param() { organizationId, resourceId }: ResourceParams,
     @Body() body: ResourceUpdateRequest,
@@ -99,6 +103,7 @@ export class KnowledgeResourcesController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(ResourceResponse)
+  @ETag()
   archive(
     @Param() { organizationId, resourceId }: ResourceParams,
     @Body() body: ReasonRequest,
@@ -110,6 +115,7 @@ export class KnowledgeResourcesController {
   @Put(':resourceId/scopes')
   @RequirePermission('org:read')
   @ZodSerializerDto(ResourceResponse)
+  @ETag()
   setScopes(
     @Param() { organizationId, resourceId }: ResourceParams,
     @Body() body: ScopesRequest,
@@ -121,6 +127,7 @@ export class KnowledgeResourcesController {
   @Put(':resourceId/stewards')
   @RequirePermission('org:read')
   @ZodSerializerDto(ResourceResponse)
+  @ETag()
   setStewards(
     @Param() { organizationId, resourceId }: ResourceParams,
     @Body() body: StewardsRequest,

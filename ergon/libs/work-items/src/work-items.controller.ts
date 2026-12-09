@@ -16,6 +16,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@ergon/core';
 
 import {
@@ -61,6 +62,7 @@ export class WorkItemsController {
   @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(WorkItemResponse)
+  @ETag()
   create(
     @Param() { organizationId }: OrganizationParams,
     @Body() body: WorkItemRequest,
@@ -73,6 +75,7 @@ export class WorkItemsController {
   // Kairos reads the work it starts an agent on (work in a project only).
   @PlatformAccess('platform:read')
   @ZodSerializerDto(WorkItemResponse)
+  @ETag()
   get(@Param() { organizationId, workItemId }: WorkItemParams) {
     return this.workItems.get(organizationId, workItemId);
   }
@@ -80,6 +83,7 @@ export class WorkItemsController {
   @Put(':workItemId')
   @RequirePermission('org:read')
   @ZodSerializerDto(WorkItemResponse)
+  @ETag()
   update(
     @Param() { organizationId, workItemId }: WorkItemParams,
     @Body() body: WorkItemUpdate,
@@ -92,6 +96,7 @@ export class WorkItemsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('org:read')
   @ZodSerializerDto(WorkItemResponse)
+  @ETag()
   transition(
     @Param() { organizationId, workItemId }: WorkItemParams,
     @Body() body: WorkItemTransitionRequest,

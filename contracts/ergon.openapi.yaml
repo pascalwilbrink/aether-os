@@ -90,6 +90,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -113,6 +114,8 @@ paths:
       responses:
         "200":
           description: The work item
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkItemResponse" }
@@ -138,6 +141,8 @@ paths:
       responses:
         "200":
           description: The changed work item
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkItemResponse" }
@@ -173,6 +178,8 @@ paths:
       responses:
         "200":
           description: The work item in its new status
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkItemResponse" }

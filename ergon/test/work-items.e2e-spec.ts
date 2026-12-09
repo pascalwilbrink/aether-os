@@ -281,6 +281,13 @@ describe('Work items (e2e)', () => {
         .send(content)
         .expect(200);
       expect(updated.body).toMatchObject({ ...content, version: 2 });
+      expect(updated.headers.etag).toBe('"2"');
+      // Krepis's matching: any of a list, or `*`.
+      await owner
+        .put(`${items()}/${item.id}`)
+        .set('if-match', '"1", "2"')
+        .send(content)
+        .expect(200);
 
       // The same again: nothing changes.
       await owner

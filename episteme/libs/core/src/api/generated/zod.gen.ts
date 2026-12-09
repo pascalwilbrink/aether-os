@@ -662,6 +662,10 @@ export const zWithdrawKnowledgeVersionResponse = zKnowledgeVersionResponse;
 
 export const zDecideKnowledgeVersionBody = zKnowledgeDecisionRequest;
 
+export const zDecideKnowledgeVersionHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
 export const zDecideKnowledgeVersionPath = z.object({
   organizationId: z.uuid(),
   resourceId: z.uuid(),

@@ -6,6 +6,7 @@ import {
 
 import {
   AccessControl,
+  ifMatches,
   type OrganizationPermission,
   type ProjectPermission,
 } from '@episteme/core';
@@ -205,14 +206,13 @@ export class KnowledgeAccess {
   }
 }
 
-/** 412 unless `If-Match` names this version (`"3"`, `3` or `W/"3"`). */
+/** 412 unless `If-Match` names this version (Krepis's `ifMatches`: `"3"`, `3`, `W/"3"`, `*` or a list). */
 export function assertMatches(
   ifMatch: string,
   current: number,
   what: string,
 ): void {
-  const match = /^(?:W\/)?"?(\d+)"?$/.exec(ifMatch.trim());
-  if (!match || Number(match[1]) !== current) {
+  if (!ifMatches(ifMatch, current)) {
     throw new PreconditionFailedException(`${what} is at ${current}`);
   }
 }

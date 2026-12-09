@@ -156,6 +156,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -179,6 +180,8 @@ paths:
       responses:
         "200":
           description: The resource
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
@@ -203,6 +206,8 @@ paths:
       responses:
         "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
@@ -254,6 +259,8 @@ paths:
       responses:
         "200":
           description: Archived
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
@@ -286,6 +293,8 @@ paths:
       responses:
         "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
@@ -320,6 +329,8 @@ paths:
       responses:
         "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
@@ -371,6 +382,7 @@ paths:
         "201":
           description: Created
           headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
             Location:
               { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
@@ -394,6 +406,8 @@ paths:
       responses:
         "200":
           description: The version, with its content
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
@@ -416,6 +430,8 @@ paths:
       responses:
         "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
@@ -534,9 +550,13 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/KnowledgeDecisionRequest" }
+      parameters:
+        - $ref: "#/components/parameters/IfMatchRevision"
       responses:
         "200":
           description: Decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
@@ -545,6 +565,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/reviews:
     parameters:
