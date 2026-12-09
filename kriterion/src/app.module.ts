@@ -15,10 +15,17 @@ import {
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
 } from '@kriterion/core';
+import {
+  EvaluationsModule,
+  HEPHAESTUS_SUBSCRIPTIONS,
+} from '@kriterion/evaluations';
 import { EvaluatorsModule } from '@kriterion/evaluators';
 import { JudgementsModule } from '@kriterion/judgements';
+import { SuitesModule } from '@kriterion/suites';
 
-// Evaluators and their versions, and judgements through Pylon (CLAUDE.md).
+// Evaluators and their versions, judgements through Pylon, and offline
+// evaluations: suites run against agent versions through Hephaestus
+// (CLAUDE.md).
 // Validation, the /v1 prefix and problem details: configureHttpApp
 // (server.ts).
 @Module({
@@ -41,8 +48,14 @@ import { JudgementsModule } from '@kriterion/judgements';
     EventsModule.forRoot({
       service: 'kriterion',
       publish: KRITERION_PUBLISHED_EVENTS,
-      // Polis's access changes, through the inbox (AccessChangesModule).
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      // Polis's access changes, through the inbox (AccessChangesModule), and
+      // Hephaestus's answers and task events for evaluations.
+      subscribe: {
+        polis: ACCESS_CHANGE_EVENTS,
+        hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
+      },
+      // Evaluations create their tasks with `task.create` commands.
+      send: { hephaestus: ['task.create'] },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -82,6 +95,8 @@ import { JudgementsModule } from '@kriterion/judgements';
     KriterionEventsModule,
     EvaluatorsModule,
     JudgementsModule,
+    SuitesModule,
+    EvaluationsModule,
   ],
 })
 export class AppModule {}

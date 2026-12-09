@@ -169,9 +169,10 @@ export class TasksService {
         "A task's work context is its own organization's, and its agent the task's",
       );
     }
-    const agentVersionId = await this.agents.publishedVersion(
+    const agentVersionId = await this.agents.versionToPin(
       organizationId,
       dto.agentId,
+      dto.agentVersionId,
     );
 
     let topLevelTaskId: string | null = null;

@@ -8,6 +8,6 @@ export async function resetDatabase(
   await app
     .get(DataSource)
     .query(
-      'TRUNCATE outbox, inbox, evaluators, evaluator_versions, judgements, access_changes, rate_limit_windows',
+      'TRUNCATE outbox, inbox, evaluators, evaluator_versions, judgements, suites, suite_versions, evaluations, evaluation_results, access_changes, rate_limit_windows',
     );
 }

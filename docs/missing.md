@@ -38,7 +38,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | Service | Where it's designed | What waits for it |
 |---|---|---|
 | **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins. |
-| **Kriterion**: offline evaluations (evaluators, their versions and `judge` checks are built: `../kriterion/`) | `../kriterion/CLAUDE.md`, `skills.md`, `learning.md` | Iris's Evaluators page; quality per agent version and skill version; skill evolution (phase 4). |
+| **Kriterion**: offline evaluations (evaluators, their versions and `judge` checks are built: `../kriterion/`) | `../kriterion/CLAUDE.md`, `skills.md`, `learning.md` | First slice done (2026-12-09): suites in versions (cases with acceptance criteria, judges pinned), evaluations of an exact agent version (one Hephaestus task per case and repetition, through `task.create`; Hephaestus's tasks take `agentVersionId`), followed from Hephaestus's events and summarized. Left: Iris's Evaluators and Suites pages; cost and cancelling per evaluation; skill versions' evaluations; skill evolution (phase 4). |
 | **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
 
@@ -115,4 +115,4 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
 4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.
-5. Themis's and Kriterion's pages in Iris (both services' first slices are built), then Kriterion's offline evaluations.
+5. Themis's and Kriterion's pages in Iris (both services' first slices are built, and Kriterion's offline evaluations' backend).

@@ -9,6 +9,7 @@ export type Problem = CommonOpenapiProblem;
 export type DomainErrorCode =
   | 'AGENT_ARCHIVED'
   | 'AGENT_NOT_PUBLISHED'
+  | 'AGENT_VERSION_INVALID'
   | 'ARTIFACT_NOT_DRAFT'
   | 'TASK_BUDGET_INVALID'
   | 'TASK_CONCURRENCY_INVALID'
@@ -259,9 +260,17 @@ export type CreateTaskRequest = {
    */
   deliverables?: Array<TaskDeliverable>;
   /**
-   * Its published version is pinned when the task is created.
+   * Its published version is pinned when the task is created, unless `agentVersionId` names one.
    */
   agentId: string;
+  /**
+   * A version of the agent to pin instead of its published one:
+   * published or deprecated (Kriterion's evaluations run older
+   * versions), else `AGENT_VERSION_INVALID`. The agent must still be
+   * active.
+   *
+   */
+  agentVersionId?: string;
   /**
    * The Pistis service account the task runs as.
    */

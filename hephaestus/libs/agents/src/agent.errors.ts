@@ -12,6 +12,16 @@ export class AgentNotPublishedError extends DomainError {
   }
 }
 
+/** A task names a version the agent doesn't have (in the copy). */
+export class AgentVersionInvalidError extends DomainError {
+  constructor(agentId: string, versionId: string) {
+    super(
+      `Agent ${agentId} has no published or deprecated version ${versionId}.`,
+      'AGENT_VERSION_INVALID',
+    );
+  }
+}
+
 /**
  * An Agora event about an agent Hephaestus hasn't heard of yet (its
  * `agent.created` hasn't arrived): thrown so the consumer retries it later.

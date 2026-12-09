@@ -15,6 +15,7 @@ import {
   AgentArchivedError,
   AgentNotCopiedYetError,
   AgentNotPublishedError,
+  AgentVersionInvalidError,
 } from './agent.errors.js';
 import { AgentMapper } from './agent.mapper.js';
 
@@ -76,6 +77,34 @@ export class AgentsService {
     }
 
     return entity.latestVersionId;
+  }
+
+  /**
+   * The version a new task pins: the one named, if the agent has it (the
+   * copy holds only published and deprecated versions, so either may be
+   * pinned: Kriterion evaluates older ones), else `AGENT_VERSION_INVALID`;
+   * without one, the published version (`publishedVersion`). The agent
+   * must exist and be active either way.
+   */
+  async versionToPin(
+    organizationId: string,
+    agentId: string,
+    versionId?: string | null,
+  ): Promise<string> {
+    if (!versionId) {
+      return this.publishedVersion(organizationId, agentId);
+    }
+    const entity = await this.agents.findOneBy({ id: agentId, organizationId });
+    if (!entity) {
+      throw this.notFound(agentId);
+    }
+    if (entity.status !== 'active') {
+      throw new AgentArchivedError(agentId);
+    }
+    if (!(await this.versions.exists(organizationId, agentId, versionId))) {
+      throw new AgentVersionInvalidError(agentId, versionId);
+    }
+    return versionId;
   }
 
   @OnDomainEvent('agora.agent.created')

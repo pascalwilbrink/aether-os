@@ -5,8 +5,13 @@ import {
   RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
+import {
+  EvaluationEntity,
+  EvaluationResultEntity,
+} from '@kriterion/evaluations';
 import { EvaluatorEntity, EvaluatorVersionEntity } from '@kriterion/evaluators';
 import { JudgementEntity } from '@kriterion/judgements';
+import { SuiteEntity, SuiteVersionEntity } from '@kriterion/suites';
 
 /** Every entity, for the TypeORM CLI and the tests' schema check. */
 export const entities = [
@@ -15,6 +20,10 @@ export const entities = [
   EvaluatorEntity,
   EvaluatorVersionEntity,
   JudgementEntity,
+  SuiteEntity,
+  SuiteVersionEntity,
+  EvaluationEntity,
+  EvaluationResultEntity,
   AccessChangeEntity,
   RateLimitWindowEntity,
 ];

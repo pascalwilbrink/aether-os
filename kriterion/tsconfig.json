@@ -46,6 +46,18 @@
       ],
       "@kriterion/judgements/*": [
         "./libs/judgements/src/*"
+      ],
+      "@kriterion/suites": [
+        "./libs/suites/src/index.ts"
+      ],
+      "@kriterion/suites/*": [
+        "./libs/suites/src/*"
+      ],
+      "@kriterion/evaluations": [
+        "./libs/evaluations/src/index.ts"
+      ],
+      "@kriterion/evaluations/*": [
+        "./libs/evaluations/src/*"
       ]
     },
     "rewriteRelativeImportExtensions": true
