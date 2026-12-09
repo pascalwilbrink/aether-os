@@ -6,6 +6,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
   postgresOptions,
 } from '@aether-os/krepis';
 
@@ -48,6 +49,7 @@ export default new DataSource(
       MembershipEntity,
       OutboxMessageEntity,
       AccessChangeEntity,
+      RateLimitWindowEntity,
       ProjectMembershipEntity,
       DepartmentEntity,
       UserEntity,

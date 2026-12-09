@@ -5,5 +5,5 @@ import { DataSource } from 'typeorm';
 export async function resetDatabase(
   app: INestApplicationContext,
 ): Promise<void> {
-  await app.get(DataSource).query('TRUNCATE files');
+  await app.get(DataSource).query('TRUNCATE files, rate_limit_windows');
 }

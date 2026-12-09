@@ -35,6 +35,8 @@ Shared infrastructure (Postgres, RabbitMQ, OpenBao, OPA, OTel, Jaeger, Langfuse)
 
 Environment variables, validated at startup with the Zod schema in `libs/core/src/config/env.ts` (`polisConfigModule()`, through Krepis's `validateEnv`): `DATABASE_URL` (required, Postgres), `RABBITMQ_URL` (required, AMQP), `PISTIS_ISSUER` (required: whose tokens to trust; keys from `<issuer>/jwks`), `PISTIS_JWKS` (optional: trusted public keys instead, tests), `OUTBOX_RELAY_INTERVAL_MS` (1000; 0 turns the relay off), `PORT` (3001), `NODE_ENV`. Locally they come from `.env` (gitignored; `.env.example` has the defaults for `docker compose`).
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Polis's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Named limits (`RATE_LIMITS` in `@polis/core`): creating organizations (`organizations.create`, 10 an hour per caller); everything else `RATE_LIMIT_DEFAULT` (1,200 a minute per caller). Tests: `test/rate-limits.e2e-spec.ts`. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Database
 
 - **Postgres**, Polis's own database (`polis` in `../docker-compose.yml`). Connection in `libs/core/src/database/database.module.ts`, using Krepis's `postgresOptions` (`snake_case` names, `synchronize` off) and `createTransactionalDataSource`.

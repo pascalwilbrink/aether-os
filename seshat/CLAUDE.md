@@ -46,6 +46,8 @@ Validated at startup (`libs/core/src/config/env.ts`, `seshatConfigModule()`); lo
 - **Episteme's knowledge:** `EPISTEME_URL` (optional: without it Episteme's events are ignored). Seshat reads resources and their published versions with its own token (`platform:read`).
 - **Repository documents:** `PROXENOS_URL` (optional: without it repositories are recorded but not read), `REPOSITORY_SYNC_INTERVAL_MS` (5000; 0 turns the syncer off, as the tests do), `REPOSITORY_DEFAULT_PATHS` (`docs/,specs/,adr/,README.md`: what a newly linked repository indexes) and `REPOSITORY_MAX_DOCUMENTS` (500 per repository).
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Seshat's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Named limits (`RATE_LIMITS` in `@seshat/core`): searching (`knowledge.search`, 120 a minute per caller, a project's and a department's together); everything else `RATE_LIMIT_DEFAULT` (1,200 a minute per caller). Tests: `test/rate-limits.e2e-spec.ts`. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Architecture
 
 Same layout as Agora (`../agora/CLAUDE.md`): `src/` is the app shell, and code lives in libraries under `libs/`, aliased `@seshat/<name>`. Dependency graph: `core` ← `tenancy` ← `knowledge`. Every entity is listed in `src/database/entities.ts`.

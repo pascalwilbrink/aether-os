@@ -125,7 +125,15 @@ Limits protect what can be abused without a token, or cheaply with one: sign-in 
 - **Pistis** (`../pistis/CLAUDE.md`, Rate limits): failed password sign-ins per address and per login, and requests to the token endpoint per address.
 - **Hephaestus** (`RATE_LIMITS` in `@hephaestus/core`): creating tasks, directly or from a template (`tasks.create`, 120 a minute per caller; `tasks.create.organization`, 600 per organization), starting sessions (`sessions.create`, 30 per caller) and a session's runs (`sessions.run`, 30 per caller; `sessions.run.organization`, 300 per organization); everything else 1,200 a minute per caller (`RATE_LIMIT_DEFAULT`). Commands over RabbitMQ aren't limited.
 - **Proxenos:** webhook deliveries it refuses (no or a wrong signature, not JSON), 60 a minute per address (`webhooks.github.refused`), checked before the signature; GitHub's own deliveries never count. Everything else 1,200 a minute per caller.
-- Not yet: the other services' APIs (each needs the table, or the memory store), Pistis on the shared store.
+- **Polis:** creating organizations (`organizations.create`, 10 an hour per caller: anyone signed in may).
+- **Initium:** starting onboardings (`onboardings.create`, 10 an hour per person; starting again counts too).
+- **Pylon:** a provider's API passed through (`models.call`, 1,200 a minute per caller; `models.call.organization`, 6,000 per organization: a task tree's agents share one service account) and embeddings (`embeddings`, 600 a minute per caller; Seshat's own, with its platform token, never).
+- **Seshat:** searching a project's or a department's knowledge (`knowledge.search`, 120 a minute per caller: each search embeds its query).
+- **Themis:** checking and publishing a policy set's version (`policies.check`, 30 a minute per caller: each runs `opa`).
+- **Kriterion:** judgements (`judgements`, 120 a minute per caller; `judgements.organization`, 600 per organization: each is a model call).
+- **Loculus:** declaring files (`files.create`, 300 a minute per caller; `files.create.organization`, 3,000 per organization).
+- **Agora, Kairos, Kerykes, Ergon, Episteme** and every route above without a limit of its own: 1,200 a minute per caller (`RATE_LIMIT_DEFAULT`; 0 turns it off). Every service but Pistis counts in its own Postgres; each named limit sits in `RATE_LIMITS` in the service's `core` library.
+- Not yet: Pistis on the shared store.
 
 ## Pagination
 

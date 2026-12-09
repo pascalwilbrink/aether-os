@@ -2,6 +2,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { AutomationRunEntity } from '../../libs/automations/src/automation-run.entity.js';
@@ -14,4 +15,5 @@ export const entities = [
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,
+  RateLimitWindowEntity,
 ];

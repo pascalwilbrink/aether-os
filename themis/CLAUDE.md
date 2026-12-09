@@ -63,6 +63,8 @@ GOBIN=/tmp/opa-bin go install github.com/open-policy-agent/opa@v1.4.2   # where 
 
 Locally, docker compose's OPA pulls the bundle from Themis on the host (`../infra/opa/config.yaml`, every 5 to 15 seconds), with a token `opa-token` fetches from Pistis (OPA's own oauth2 credentials need an https token URL; a deployment uses them). It keeps the last bundle in its `opa-data` volume. Before Themis has served one, OPA has no `aether.aps` policies and Hephaestus (`POLICY_DRIVER=opa`) denies every run.
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Themis's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Named limits (`RATE_LIMITS` in `@themis/core`): checking and publishing a version (`policies.check`, 30 a minute per caller, together: each runs `opa`); everything else `RATE_LIMIT_DEFAULT` (1,200 a minute per caller). Tests: `test/rate-limits.e2e-spec.ts`. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Known limits
 
 - **Slow policies:** OPA has no time limit per query; a set that's slow to evaluate slows every run's decisions (Hephaestus's `OPA_TIMEOUT_MS` then denies them). Checks catch errors, not slowness.

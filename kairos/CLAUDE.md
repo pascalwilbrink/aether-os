@@ -30,6 +30,8 @@ pnpm test:e2e                  # test/*.e2e-spec.ts against Postgres and RabbitM
 
 Validated at startup (`libs/core/src/config/env.ts`, `kairosConfigModule()`); locally from `.env`: `DATABASE_URL`, `RABBITMQ_URL`, `OUTBOX_RELAY_INTERVAL_MS` (1000), `PORT` (3005), `PISTIS_ISSUER` (and `PISTIS_JWKS` in tests), `PISTIS_CLIENT_ID` (`kairos`) and `PISTIS_CLIENT_SECRET` (Kairos's own client at Pistis, client credentials with `platform:read`; outside production Pistis registers `kairos` / `kairos-dev-secret`), for its calls to Polis (`POLIS_URL`) and Ergon (`ERGON_URL`: the work items `ergon.work-assigned` automations start agents on).
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Kairos's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Every route `RATE_LIMIT_DEFAULT` (1,200 a minute per caller); no named limits yet. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Architecture
 
 Same layout as Proxenos (`../proxenos/CLAUDE.md`): `src/` is the app shell, code lives in libraries under `libs/`, aliased `@kairos/<name>`. Dependency graph: `core` ← `tenancy` ← `automations`. Every entity is listed in `src/database/entities.ts`.

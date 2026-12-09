@@ -11,6 +11,6 @@ export async function resetDatabase(
   await app
     .get(DataSource)
     .query(
-      'TRUNCATE agents, model_keys, model_calls, budgets, outbox, inbox, access_changes',
+      'TRUNCATE agents, model_keys, model_calls, budgets, outbox, inbox, access_changes, rate_limit_windows',
     );
 }

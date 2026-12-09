@@ -402,6 +402,8 @@ pnpm test:e2e                            # the API against Postgres and RabbitMQ
 pnpm generate:api                        # types and Zod from ../contracts/ergon.*.yaml
 ```
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Ergon's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Every route `RATE_LIMIT_DEFAULT` (1,200 a minute per caller); no named limits yet. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## What Ergon must not own
 
 - **Organizational structure:** organizations, departments, teams, memberships, projects, hierarchy (Polis).

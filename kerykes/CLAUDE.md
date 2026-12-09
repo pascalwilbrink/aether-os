@@ -30,6 +30,8 @@ pnpm test:e2e                  # test/*.e2e-spec.ts against Postgres and RabbitM
 
 Validated at startup (`libs/core/src/config/env.ts`, `kerykesConfigModule()`); locally from `.env`: `DATABASE_URL`, `RABBITMQ_URL`, `OUTBOX_RELAY_INTERVAL_MS` (1000; Kerykes publishes nothing yet), `PORT` (3006), `PISTIS_ISSUER` (and `PISTIS_JWKS` in tests), `PISTIS_CLIENT_ID` (`kerykes`) and `PISTIS_CLIENT_SECRET` (Kerykes's own client at Pistis, client credentials with `platform:read`; outside production Pistis registers `kerykes` / `kerykes-dev-secret`), for its calls to Polis (`POLIS_URL`), Ergon (`ERGON_URL`) and Pistis (`PISTIS_URL`, the issuer's origin by default). Email: `EMAIL_DRIVER` (`none`, the default: deliveries are recorded `skipped`; `smtp`: through `SMTP_URL`, Mailpit at `smtp://localhost:1025` locally), `EMAIL_FROM`, `EMAIL_POLL_INTERVAL_MS` (5000; 0 sends nothing on its own), `EMAIL_MAX_ATTEMPTS` (5), `EMAIL_RETRY_BACKOFF_MS` (30 s, doubled per try), and `IRIS_URL` (links in emails).
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Kerykes's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Every route `RATE_LIMIT_DEFAULT` (1,200 a minute per caller); no named limits yet. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Architecture
 
 `src/` is the app shell, code lives in libraries under `libs/`, aliased `@kerykes/<name>`. Dependency graph: `core` ← `directory` ← `memberships` ← `notifications`. Every entity is listed in `src/database/entities.ts`.

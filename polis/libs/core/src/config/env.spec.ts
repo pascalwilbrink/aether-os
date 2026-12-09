@@ -13,6 +13,9 @@ describe('zEnv', () => {
       NODE_ENV: 'development',
       PORT: 3001,
       OUTBOX_RELAY_INTERVAL_MS: 1000,
+      RATE_LIMITS: {},
+      RATE_LIMIT_DEFAULT: 1200,
+      TRUST_PROXY: 'loopback, linklocal, uniquelocal',
     });
   });
 

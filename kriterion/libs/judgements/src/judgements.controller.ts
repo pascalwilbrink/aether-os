@@ -16,6 +16,8 @@ import {
   RequirePermission,
   ValidationProblemException,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@kriterion/core';
 
 import { JudgementParams } from './dto/judgement.params.js';
@@ -32,6 +34,7 @@ export class JudgementsController {
 
   /** 201 for a new judgement, 200 for the one this `Idempotency-Key` made before. */
   @Post()
+  @RateLimit(...RATE_LIMITS.judge)
   @Created()
   @RequirePermission('model:invoke', IN_PROJECT)
   @ZodSerializerDto(JudgementResponse)

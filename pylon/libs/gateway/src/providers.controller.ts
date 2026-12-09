@@ -1,7 +1,12 @@
 import { Controller, Param, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
-import { AccessControl, Authenticated } from '@pylon/core';
+import {
+  AccessControl,
+  Authenticated,
+  RATE_LIMITS,
+  RateLimit,
+} from '@pylon/core';
 
 import { modelCallContext } from './call-context.js';
 import { PassThroughService } from './pass-through.service.js';
@@ -21,6 +26,7 @@ export class ProvidersController {
   ) {}
 
   @Post(':provider/*path')
+  @RateLimit(...RATE_LIMITS.modelCalls)
   @Authenticated()
   async call(
     @Param('provider') provider: string,

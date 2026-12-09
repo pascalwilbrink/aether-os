@@ -15,6 +15,8 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@polis/core';
 
 import { CreateOrganizationRequest } from './dto/create-organization.request.js';
@@ -30,6 +32,7 @@ export class OrganizationsController {
   constructor(private readonly organizations: OrganizationsService) {}
 
   @Post()
+  @RateLimit(...RATE_LIMITS.organizationsCreate)
   @Created()
   @Authenticated()
   @ZodSerializerDto(OrganizationResponse)

@@ -2,6 +2,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { EvaluatorEntity, EvaluatorVersionEntity } from '@kriterion/evaluators';
@@ -15,4 +16,5 @@ export const entities = [
   EvaluatorVersionEntity,
   JudgementEntity,
   AccessChangeEntity,
+  RateLimitWindowEntity,
 ];

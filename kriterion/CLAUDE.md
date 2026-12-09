@@ -58,6 +58,8 @@ pnpm build | lint | test
 pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)
 ```
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Kriterion's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Named limits (`RATE_LIMITS` in `@kriterion/core`): judgements (`judgements`, 120 a minute per caller; `judgements.organization`, 600 per organization); everything else `RATE_LIMIT_DEFAULT` (1,200 a minute per caller). Tests: `test/rate-limits.e2e-spec.ts`. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Known limits
 
 - **What the judge sees:** text and JSON artifacts whole (each up to 64 KiB, cut beyond), a pull request's title, description and branch, a file's name and type; not a pull request's diff nor a file's content (**Proposal**: the diff from Proxenos, text files from Loculus, with the task token). A run's own pull request is made from its commits only after verification passes, so a judge sees the run's summary and other artifacts, and earlier runs' pull requests.

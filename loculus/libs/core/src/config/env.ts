@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { zAuthEnv } from '@aether-os/krepis';
+import { zAuthEnv, zRateLimitEnv } from '@aether-os/krepis';
 
 const MIB = 1024 * 1024;
 
@@ -15,6 +15,13 @@ export const zEnv = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     /** Pistis, whose access tokens every request needs. */
     ...zAuthEnv.shape,
+    /**
+     * Rate limits (`../docs/api.md`, Rate limiting): `RATE_LIMITS` changes
+     * them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+     */
+    ...zRateLimitEnv.shape,
+    /** Requests per caller and minute on routes without a limit of their own; 0 turns it off. */
+    RATE_LIMIT_DEFAULT: z.coerce.number().int().min(0).default(1200),
     /**
      * Polis's API: whether an organization is suspended or a project
      * archived, asked before an upload (with Loculus's own token).

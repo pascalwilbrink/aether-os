@@ -2,6 +2,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { PolicySetEntity, PolicySetVersionEntity } from '@themis/policy-sets';
@@ -13,4 +14,5 @@ export const entities = [
   PolicySetEntity,
   PolicySetVersionEntity,
   AccessChangeEntity,
+  RateLimitWindowEntity,
 ];

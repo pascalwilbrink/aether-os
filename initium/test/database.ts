@@ -7,5 +7,7 @@ export async function resetDatabase(
 ): Promise<void> {
   await app
     .get(DataSource)
-    .query('TRUNCATE onboardings, outbox, inbox, access_changes');
+    .query(
+      'TRUNCATE onboardings, outbox, inbox, access_changes, rate_limit_windows',
+    );
 }

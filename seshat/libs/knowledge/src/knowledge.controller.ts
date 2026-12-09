@@ -15,6 +15,8 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@seshat/core';
 
 import { DocumentsService } from './documents.service.js';
@@ -193,6 +195,7 @@ export class KnowledgeController {
   }
 
   @Post('search')
+  @RateLimit(...RATE_LIMITS.search)
   @HttpCode(HttpStatus.OK)
   @RequirePermission('knowledge:read', IN_PROJECT)
   @ZodSerializerDto(KnowledgeSearchResponse)
