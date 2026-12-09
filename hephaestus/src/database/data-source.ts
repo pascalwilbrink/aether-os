@@ -7,6 +7,7 @@ import {
   InboxMessageEntity,
   OutboxMessageEntity,
   postgresOptions,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { AgentVersionEntity } from '../../libs/agents/src/agent-version.entity.js';
@@ -58,6 +59,7 @@ export default new DataSource(
       InboxMessageEntity,
       OutboxMessageEntity,
       AccessChangeEntity,
+      RateLimitWindowEntity,
       AgentEntity,
       AgentVersionEntity,
       CouncilEntity,

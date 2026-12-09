@@ -12,7 +12,13 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
+import {
+  RequirePermission,
+  Created,
+  RATE_LIMITS,
+  RateLimit,
+  ZodSerializerDto,
+} from '@hephaestus/core';
 
 import { sse } from './agui.js';
 import { CreateSessionRequest } from './dto/create-session.request.js';
@@ -55,6 +61,7 @@ export class SessionsController {
   @Post()
   @Created()
   @RequirePermission('session:use', IN_PROJECT)
+  @RateLimit(...RATE_LIMITS.sessionsCreate)
   @ZodSerializerDto(SessionResponse)
   create(
     @Param() { organizationId, projectId }: SessionsParams,
@@ -208,6 +215,7 @@ export class SessionsController {
   /** AG-UI over server-sent events; refusals before the stream are problem details. */
   @Post(':sessionId/runs')
   @RequirePermission('session:use', IN_PROJECT)
+  @RateLimit(...RATE_LIMITS.sessionsRun)
   async run(
     @Param() { organizationId, projectId, sessionId }: SessionParams,
     @Body() input: RunAgentInput,

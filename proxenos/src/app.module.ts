@@ -14,6 +14,7 @@ import {
   serviceCheck,
   type Env,
   AccessChangesModule,
+  RateLimitModule,
   ACCESS_CHANGE_EVENTS,
 } from '@proxenos/core';
 import { InstallationsModule } from '@proxenos/installations';
@@ -63,6 +64,21 @@ import { WebhooksModule } from '@proxenos/webhooks';
         issuer: config.get('PISTIS_ISSUER', { infer: true }),
         jwks: config.get('PISTIS_JWKS', { infer: true }),
       }),
+    }),
+    // Rate limits (docs/api.md), counted in Proxenos's database so every
+    // instance shares them.
+    RateLimitModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => {
+        const perMinute = config.get('RATE_LIMIT_DEFAULT', { infer: true });
+        return {
+          store: 'postgres' as const,
+          default:
+            perMinute > 0 ? { limit: perMinute, windowSeconds: 60 } : undefined,
+          overrides: config.get('RATE_LIMITS', { infer: true }),
+          trustProxy: config.get('TRUST_PROXY', { infer: true }),
+        };
+      },
     }),
     ProxenosEventsModule,
     InstallationsModule,

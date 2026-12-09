@@ -18,6 +18,8 @@ import {
   ValidationProblemException,
   Created,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@hephaestus/core';
 
 import { BudgetResponse } from './dto/budget.response.js';
@@ -45,6 +47,7 @@ export class TasksController {
   @Post()
   @Created()
   @RequirePermission('task:create', IN_PROJECT)
+  @RateLimit(...RATE_LIMITS.tasksCreate)
   @ZodSerializerDto(TaskResponse)
   async create(
     @Param() { organizationId, projectId }: TasksParams,

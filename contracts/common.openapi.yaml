@@ -130,6 +130,15 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: |
+        `RATE_LIMITED`: past one of the operation's rate limits
+        (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Unavailable:
       description: |
         `UNAVAILABLE`: a service this request depends on can't be reached

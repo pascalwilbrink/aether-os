@@ -2629,6 +2629,12 @@ export type CreateTaskFromTemplateErrors = {
      */
     409: DomainProblem;
     /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
+    /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.
      *
@@ -2760,6 +2766,12 @@ export type CreateTaskErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.
@@ -4005,6 +4017,12 @@ export type CreateSessionErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
 };
 
 export type CreateSessionError = CreateSessionErrors[keyof CreateSessionErrors];
@@ -4626,6 +4644,12 @@ export type RunSessionErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.

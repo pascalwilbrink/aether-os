@@ -2,6 +2,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { ConnectRequestEntity } from '../../libs/installations/src/connect-request.entity.js';
@@ -22,4 +23,5 @@ export const entities = [
   OutboxMessageEntity,
   AccessChangeEntity,
   InboxMessageEntity,
+  RateLimitWindowEntity,
 ];

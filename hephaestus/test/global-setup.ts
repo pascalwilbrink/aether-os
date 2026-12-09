@@ -5,6 +5,7 @@ import {
   InboxMessageEntity,
   OutboxMessageEntity,
   postgresOptions,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 import {
   startTestPostgres,
@@ -79,6 +80,7 @@ export default async function setup(project: TestProject) {
         DeliberationRoundEntity,
         CouncilPlanEntity,
         SessionSynthesisEntity,
+        RateLimitWindowEntity,
       ],
     }),
   );
