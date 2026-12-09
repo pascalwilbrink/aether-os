@@ -5,6 +5,7 @@ import * as z from 'zod';
 export const zDomainErrorCode = z.enum([
     'AGENT_ARCHIVED',
     'AGENT_NOT_PUBLISHED',
+    'AGENT_VERSION_INVALID',
     'ARTIFACT_NOT_DRAFT',
     'TASK_BUDGET_INVALID',
     'TASK_CONCURRENCY_INVALID',
@@ -686,6 +687,7 @@ export const zCreateTaskRequest = z.object({
     constraints: z.array(zTaskItem).max(50).optional(),
     deliverables: z.array(zTaskDeliverable).max(20).optional(),
     agentId: z.uuid(),
+    agentVersionId: z.uuid().optional(),
     serviceAccountId: z.uuid(),
     parentTaskId: z.uuid().nullish(),
     dependsOn: z.array(z.uuid()).max(50).optional(),

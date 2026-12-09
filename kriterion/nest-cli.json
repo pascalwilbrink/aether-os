@@ -42,6 +42,24 @@
       "compilerOptions": {
         "tsConfigPath": "libs/judgements/tsconfig.lib.json"
       }
+    },
+    "suites": {
+      "type": "library",
+      "root": "libs/suites",
+      "entryFile": "index",
+      "sourceRoot": "libs/suites/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/suites/tsconfig.lib.json"
+      }
+    },
+    "evaluations": {
+      "type": "library",
+      "root": "libs/evaluations",
+      "entryFile": "index",
+      "sourceRoot": "libs/evaluations/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/evaluations/tsconfig.lib.json"
+      }
     }
   }
 }

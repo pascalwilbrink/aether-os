@@ -2,6 +2,47 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `evaluation.completed`.
+ */
+export interface EvaluationCompleted {
+  evaluationId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  agentId: string;
+  agentVersionId: string;
+  /**
+   * The evaluation's `EvaluationSummary` (`kriterion.openapi.yaml`).
+   */
+  summary: {
+    results: number;
+    succeeded: number;
+    failed: number;
+    cancelled: number;
+    rejected: number;
+    awaitingReview: number;
+    passRate: number | null;
+    firstRoundPassRate: number | null;
+    meanRounds: number | null;
+    meanJudgeScore: number | null;
+  };
+}
+
+/**
+ * Payload of `evaluation.started`.
+ */
+export interface EvaluationStarted {
+  evaluationId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  agentId: string;
+  agentVersionId: string;
+  /**
+   * Cases times repetitions.
+   */
+  tasks: number;
+}
+
+/**
  * Payload of `evaluator-version.created`.
  */
 export interface EvaluatorVersionCreated {
@@ -72,8 +113,48 @@ export interface JudgementRecorded {
   passed: boolean;
 }
 
+/**
+ * Payload of `suite-version.created`.
+ */
+export interface SuiteVersionCreated {
+  suiteId: string;
+  suiteVersionId: string;
+  version: number;
+  /**
+   * How many cases it has.
+   */
+  cases: number;
+}
+
+/**
+ * Payload of `suite.archived`.
+ */
+export interface SuiteArchived {
+  suiteId: string;
+}
+
+/**
+ * Payload of `suite.created`.
+ */
+export interface SuiteCreated {
+  suiteId: string;
+  name: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+/**
+ * Payload of `suite.updated`.
+ */
+export interface SuiteUpdated {
+  suiteId: string;
+  name: string;
+}
+
 /** Every Kriterion event type, mapped to its payload. */
 export interface KriterionEventPayloads {
+  'evaluation.completed': EvaluationCompleted;
+  'evaluation.started': EvaluationStarted;
   'evaluator-version.created': EvaluatorVersionCreated;
   'evaluator-version.deprecated': EvaluatorVersionDeprecated;
   'evaluator-version.published': EvaluatorVersionPublished;
@@ -81,12 +162,18 @@ export interface KriterionEventPayloads {
   'evaluator.created': EvaluatorCreated;
   'evaluator.updated': EvaluatorUpdated;
   'judgement.recorded': JudgementRecorded;
+  'suite-version.created': SuiteVersionCreated;
+  'suite.archived': SuiteArchived;
+  'suite.created': SuiteCreated;
+  'suite.updated': SuiteUpdated;
 }
 
 export type KriterionEventType = keyof KriterionEventPayloads;
 
 /** Every Kriterion event type in the spec. */
 export const KRITERION_EVENT_TYPES = [
+  'evaluation.completed',
+  'evaluation.started',
   'evaluator-version.created',
   'evaluator-version.deprecated',
   'evaluator-version.published',
@@ -94,4 +181,8 @@ export const KRITERION_EVENT_TYPES = [
   'evaluator.created',
   'evaluator.updated',
   'judgement.recorded',
+  'suite-version.created',
+  'suite.archived',
+  'suite.created',
+  'suite.updated',
 ] as const satisfies readonly KriterionEventType[];

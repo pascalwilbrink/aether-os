@@ -293,6 +293,43 @@ export class EvaluatorVersionsService {
     };
   }
 
+  /**
+   * The version a suite's `judge` check pins (`../CLAUDE.md`, Offline
+   * evaluations): the one it names, if it's the active evaluator's and
+   * published or deprecated, else the evaluator's published version; or
+   * why neither can be pinned.
+   */
+  async versionToPin(
+    organizationId: string,
+    evaluatorId: string,
+    versionId: string | null,
+  ): Promise<string | { problem: string }> {
+    const evaluator = await this.evaluators.find(organizationId, evaluatorId);
+    if (!evaluator) {
+      return { problem: `the organization has no evaluator ${evaluatorId}` };
+    }
+    if (evaluator.status !== 'active') {
+      return { problem: `evaluator ${evaluatorId} is archived` };
+    }
+    if (!versionId) {
+      return (
+        evaluator.publishedVersionId ?? {
+          problem: `evaluator ${evaluatorId} has no published version`,
+        }
+      );
+    }
+    const version = await this.versions.findOneBy({
+      id: versionId,
+      evaluatorId,
+    });
+    if (!version || version.status === 'draft') {
+      return {
+        problem: `evaluator ${evaluatorId} has no published or deprecated version ${versionId}`,
+      };
+    }
+    return version.id;
+  }
+
   /** Scoped to the evaluator: another evaluator's version is a 404. */
   private async load(
     evaluatorId: string,

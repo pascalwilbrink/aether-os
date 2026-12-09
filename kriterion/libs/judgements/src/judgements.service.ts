@@ -160,6 +160,31 @@ export class JudgementsService {
       },
     });
   }
+
+  /**
+   * The mean score of the latest judgement of each of the task's criteria
+   * (an evaluation result's judge score), or null without judgements.
+   */
+  async meanLatestScore(
+    organizationId: string,
+    taskId: string,
+  ): Promise<number | null> {
+    const judgements = await this.judgements.find({
+      where: { organizationId, taskId },
+      select: { criterionKey: true, score: true, createdAt: true },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+    const latest = new Map<string, number>();
+    for (const judgement of judgements) {
+      if (!latest.has(judgement.criterionKey)) {
+        latest.set(judgement.criterionKey, judgement.score);
+      }
+    }
+    if (latest.size === 0) return null;
+    return (
+      [...latest.values()].reduce((sum, score) => sum + score, 0) / latest.size
+    );
+  }
 }
 
 function assertSubjectsSize(subjects: JudgementRequest['subjects']): void {

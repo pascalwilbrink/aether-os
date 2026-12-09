@@ -1489,6 +1489,7 @@ components:
       enum:
         - AGENT_ARCHIVED
         - AGENT_NOT_PUBLISHED
+        - AGENT_VERSION_INVALID
         - ARTIFACT_NOT_DRAFT
         - TASK_BUDGET_INVALID
         - TASK_CONCURRENCY_INVALID
@@ -1771,7 +1772,15 @@ components:
         agentId:
           type: string
           format: uuid
-          description: Its published version is pinned when the task is created.
+          description: Its published version is pinned when the task is created, unless `agentVersionId` names one.
+        agentVersionId:
+          type: string
+          format: uuid
+          description: |
+            A version of the agent to pin instead of its published one:
+            published or deprecated (Kriterion's evaluations run older
+            versions), else `AGENT_VERSION_INVALID`. The agent must still be
+            active.
         serviceAccountId:
           type: string
           format: uuid

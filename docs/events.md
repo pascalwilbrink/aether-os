@@ -134,14 +134,14 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 
 | Event | Payload | Consumers |
 |---|---|---|
-| `task.created` | `taskId`, `parentTaskId`, `topLevelTaskId`, `automationId`, `agentVersionId`, `taskTemplateVersion`, `idempotencyKey`, `workContext` (the Ergon work item it's done for, or null) | Kairos (correlate its command), Iris, Ergon (a task with a `workContext` becomes an execution of its work item) |
-| `task.create-rejected` | `idempotencyKey`, `code`, `message` | Kairos |
+| `task.created` | `taskId`, `parentTaskId`, `topLevelTaskId`, `automationId`, `agentVersionId`, `taskTemplateVersion`, `idempotencyKey`, `workContext` (the Ergon work item it's done for, or null) | Kairos (correlate its command), Kriterion (an evaluation's result), Iris, Ergon (a task with a `workContext` becomes an execution of its work item) |
+| `task.create-rejected` | `idempotencyKey`, `code`, `message` | Kairos, Kriterion |
 | `task.status-changed` | `taskId`, `from`, `to`, `reason` | Iris, Ergon (its executions' status) |
-| `task.awaiting-review` | `taskId`, `topLevelTaskId`, `requestedBy`, draft artifact IDs, `round` | Kerykes, Iris |
+| `task.awaiting-review` | `taskId`, `topLevelTaskId`, `requestedBy`, draft artifact IDs, `round` | Kerykes, Iris, Kriterion |
 | `task.verified` | `taskId`, `executionId`, `round`, per-criterion `key` and `outcome` | Kriterion |
 | `task.succeeded` | `taskId`, `requestedBy`, `primaryArtifactId`, `artifactIds`, `costUsd` | Kriterion, Kairos, Iris, Kerykes, Ergon (its work item to `in_review`) |
 | `task.failed` | `taskId`, `topLevelTaskId`, `requestedBy`, `automationId`, `failureReason`, `partialArtifactIds` | Kriterion, Kairos, Iris, Kerykes, Ergon |
-| `task.cancelled` | `taskId`, `cancelledBy` | Kairos, Iris, Ergon |
+| `task.cancelled` | `taskId`, `cancelledBy` | Kairos, Iris, Ergon, Kriterion |
 | `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Iris |
 | `artifact.created` | `artifactId`, `taskId`, `kind`, `status`, `primary` | Iris, Kriterion |
 | `artifact.status-changed` | `artifactId`, `from`, `to`, `revisionOf` | Iris, Kriterion |
@@ -238,11 +238,17 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 | `evaluator-version.created` / `.published` | `evaluatorId`, `evaluatorVersionId`, `version` (`.published`: `previousVersionId`, the one it deprecated) | none yet |
 | `evaluator-version.deprecated` | `evaluatorId`, `evaluatorVersionId` | none yet |
 | `judgement.recorded` | `judgementId`, `taskId`, `executionId`, `round`, `criterionKey`, `evaluatorId`, `evaluatorVersionId`, `threshold`, `score`, `passed` (no reasoning, no content; the envelope's `projectId` the task's) | none yet (later Kriterion's own quality per version) |
-| `evaluation.completed` (**Proposal**: offline evaluation) | `agentVersionId`, `suiteId`, scores | Agora (show quality per version), Iris |
+| `suite.created` | `suiteId`, `name`, `createdBy`, `createdAt` (`projectId` null, as for every suite event) | none yet |
+| `suite.updated` / `.archived` | `suiteId` (`.updated`: `name`) | none yet |
+| `suite-version.created` | `suiteId`, `suiteVersionId`, `version`, `cases` (how many) | none yet |
+| `evaluation.started` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `repetitions`, `tasks` (the envelope's `projectId` the evaluation's) | none yet |
+| `evaluation.completed` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `summary` (counts and rates, `../kriterion/CLAUDE.md`) | none yet (**Proposal**: Agora to show quality per version, Iris) |
+
+Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`).
 
 ## Commands
 
-**Built:** Hephaestus accepts `task.create` on `hephaestus.commands` (`../contracts/hephaestus.asyncapi.yaml`, the `receive` operation; Krepis's `EventsModule` `commands` option), with `task` (a `CreateTaskRequest`) or `template` (`templateId` plus a `CreateTaskFromTemplateRequest`) and `automationId`. Only platform services (`actor.sub_type: service`) may send it. Differences from the table below: `concurrencyKey` is `concurrency: { key, policy }` inside `task` or `template` (`tasks.md`, Concurrency; a skip is `task.create-rejected` with `TASK_CONCURRENCY_SKIPPED`), no `automationId` on the task itself, and `task.cancel` isn't built. Kairos sends it (`DomainEvents.send` in Krepis: an outbox row for `hephaestus.commands`, with the sending service as `actor`; `EventsModule`'s `send` option declares the receiver's exchange) with a run's ID as its `eventId`.
+**Built:** Hephaestus accepts `task.create` on `hephaestus.commands` (`../contracts/hephaestus.asyncapi.yaml`, the `receive` operation; Krepis's `EventsModule` `commands` option), with `task` (a `CreateTaskRequest`) or `template` (`templateId` plus a `CreateTaskFromTemplateRequest`) and `automationId`. Only platform services (`actor.sub_type: service`) may send it. Differences from the table below: `concurrencyKey` is `concurrency: { key, policy }` inside `task` or `template` (`tasks.md`, Concurrency; a skip is `task.create-rejected` with `TASK_CONCURRENCY_SKIPPED`), no `automationId` on the task itself, and `task.cancel` isn't built. Kairos and Kriterion (an evaluation's tasks, `../kriterion/CLAUDE.md`) send it (`DomainEvents.send` in Krepis: an outbox row for `hephaestus.commands`, with the sending service as `actor`; `EventsModule`'s `send` option declares the receiver's exchange) with a run's ID as its `eventId`.
 
 | Command | Receiver | Payload | Outcome events |
 |---|---|---|---|

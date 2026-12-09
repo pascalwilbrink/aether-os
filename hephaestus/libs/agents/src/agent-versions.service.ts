@@ -20,6 +20,15 @@ export class AgentVersionsService {
     private readonly mapper: AgentVersionMapper,
   ) {}
 
+  /** Whether the organization's agent has this version (in the copy). */
+  async exists(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<boolean> {
+    return this.versions.existsBy({ id: versionId, agentId, organizationId });
+  }
+
   /** A version of the organization's agent; 404 otherwise. */
   async findById(
     organizationId: string,

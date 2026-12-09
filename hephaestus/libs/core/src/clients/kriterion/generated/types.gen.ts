@@ -12,8 +12,11 @@ export type DomainErrorCode =
   | 'EVALUATOR_VERSION_INVALID_TRANSITION'
   | 'EVALUATOR_VERSION_NOT_DRAFT'
   | 'EVALUATOR_VERSION_NOT_USABLE'
+  | 'EVALUATION_TOO_LARGE'
   | 'JUDGE_MODEL_REFUSED'
-  | 'ORGANIZATION_SUSPENDED';
+  | 'ORGANIZATION_SUSPENDED'
+  | 'SUITE_ARCHIVED'
+  | 'SUITE_VERSION_INVALID';
 
 /**
  * Problem details for a business-rule violation.
@@ -186,6 +189,229 @@ export type JudgementResponse = {
   createdAt: Timestamp;
 };
 
+export type SuiteStatus = 'active' | 'archived';
+
+export type CreateSuiteRequest = {
+  name: string;
+  description?: string;
+};
+
+export type UpdateSuiteRequest = {
+  name: string;
+  description: string;
+};
+
+export type SuiteResponse = {
+  id: string;
+  organizationId: string;
+  name: string;
+  description: string;
+  status: SuiteStatus;
+  /**
+   * The newest version's number; 0 without one.
+   */
+  latestVersion: number;
+  createdBy: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export type SuitePage = PageMeta & {
+  items: Array<SuiteResponse>;
+};
+
+export type CaseItem = {
+  key: string;
+  description: string;
+};
+
+/**
+ * An acceptance criterion as Hephaestus takes it (`AcceptanceCriterionRequest`).
+ */
+export type CaseCriterion = {
+  key: string;
+  description: string;
+  requirementKey?: string;
+  /**
+   * Hephaestus's `CriterionCheck`, by its `type`: `command`,
+   * `artifact` or `judge` (`manual` is refused: nobody reviews an
+   * evaluation's tasks). A `judge` check's `evaluatorVersionId` is
+   * filled in when the suite version is created; Hephaestus checks
+   * the rest when an evaluation creates the tasks.
+   *
+   */
+  check: {
+    [key: string]: unknown;
+  };
+};
+
+/**
+ * One task an evaluation creates: its brief and acceptance criteria,
+ * passed to Hephaestus as a `CreateTaskRequest` (which checks them).
+ *
+ */
+export type SuiteCase = {
+  key: string;
+  title: string;
+  description: string;
+  expectedOutcome?: string;
+  requirements?: Array<CaseItem>;
+  constraints?: Array<CaseItem>;
+  /**
+   * Hephaestus's `TaskDeliverable`s.
+   */
+  deliverables?: Array<{
+    [key: string]: unknown;
+  }>;
+  acceptanceCriteria: Array<CaseCriterion>;
+};
+
+export type SuiteVersionRequest = {
+  /**
+   * Keys are unique.
+   */
+  cases: Array<SuiteCase>;
+};
+
+export type SuiteVersionResponse = {
+  id: string;
+  suiteId: string;
+  organizationId: string;
+  version: number;
+  cases: Array<SuiteCase>;
+  createdBy: string;
+  createdAt: Timestamp;
+};
+
+export type SuiteVersionPage = PageMeta & {
+  items: Array<SuiteVersionResponse>;
+};
+
+export type EvaluationStatus = 'running' | 'completed';
+
+export type EvaluationRequest = {
+  suiteId: string;
+  /**
+   * The suite's latest version if left out.
+   */
+  suiteVersion?: number;
+  agentId: string;
+  /**
+   * The version evaluated, published or deprecated (Hephaestus's copy of Agora's).
+   */
+  agentVersionId: string;
+  /**
+   * The Pistis service account the tasks run as (it needs a role in the project).
+   */
+  serviceAccountId: string;
+  /**
+   * How many tasks per case, for cases whose outcome varies.
+   */
+  repetitions?: number;
+};
+
+/**
+ * Counts and rates over the evaluation's results; a rate with nothing to count is null.
+ */
+export type EvaluationSummary = {
+  results: number;
+  succeeded: number;
+  failed: number;
+  cancelled: number;
+  /**
+   * Tasks Hephaestus refused to create.
+   */
+  rejected: number;
+  /**
+   * Tasks whose run passed verification but whose artifacts wait for approval (policy): counted as passing.
+   */
+  awaitingReview: number;
+  /**
+   * Succeeded and awaiting review, over all results.
+   */
+  passRate: number | null;
+  /**
+   * Results whose first verification round passed, over those verified at least once.
+   */
+  firstRoundPassRate: number | null;
+  /**
+   * Verification rounds per result verified at least once.
+   */
+  meanRounds: number | null;
+  /**
+   * The mean of each result's judge score (its criteria's latest judgements).
+   */
+  meanJudgeScore: number | null;
+};
+
+export type EvaluationResponse = {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  suiteVersion: number;
+  agentId: string;
+  agentVersionId: string;
+  serviceAccountId: string;
+  repetitions: number;
+  status: EvaluationStatus;
+  summary: EvaluationSummary;
+  createdBy: string;
+  createdAt: Timestamp;
+  completedAt: Timestamp | null;
+};
+
+export type EvaluationPage = PageMeta & {
+  items: Array<EvaluationResponse>;
+};
+
+/**
+ * `pending`: the command is sent; `running`: Hephaestus created the task; the rest are final.
+ */
+export type EvaluationResultStatus =
+  | 'pending'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'rejected'
+  | 'awaiting_review';
+
+export type EvaluationResultResponse = {
+  id: string;
+  evaluationId: string;
+  caseKey: string;
+  repetition: number;
+  status: EvaluationResultStatus;
+  taskId: string | null;
+  /**
+   * Hephaestus's `failureReason` for a failed task.
+   */
+  failureReason: string | null;
+  /**
+   * Why Hephaestus refused to create the task.
+   */
+  rejection: null | {
+    code: string;
+    message: string;
+  };
+  /**
+   * Verification rounds seen.
+   */
+  rounds: number;
+  firstRoundPassed: boolean | null;
+  /**
+   * The mean of the latest judgement of each of the task's `judge` criteria.
+   */
+  judgeScore: number | null;
+  finishedAt: Timestamp | null;
+};
+
+export type EvaluationResultPage = PageMeta & {
+  items: Array<EvaluationResultResponse>;
+};
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -260,6 +486,10 @@ export type ProjectId = string;
 export type EvaluatorId = string;
 
 export type VersionId = string;
+
+export type SuiteId = string;
+
+export type EvaluationId = string;
 
 /**
  * Page size.
@@ -1067,3 +1297,715 @@ export type GetJudgementResponses = {
 
 export type GetJudgementResponse =
   GetJudgementResponses[keyof GetJudgementResponses];
+
+export type ListSuitesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/suites';
+};
+
+export type ListSuitesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSuitesError = ListSuitesErrors[keyof ListSuitesErrors];
+
+export type ListSuitesResponses = {
+  /**
+   * Newest first
+   */
+  200: SuitePage;
+};
+
+export type ListSuitesResponse = ListSuitesResponses[keyof ListSuitesResponses];
+
+export type CreateSuiteData = {
+  body: CreateSuiteRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites';
+};
+
+export type CreateSuiteErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateSuiteError = CreateSuiteErrors[keyof CreateSuiteErrors];
+
+export type CreateSuiteResponses = {
+  /**
+   * Created
+   */
+  201: SuiteResponse;
+};
+
+export type CreateSuiteResponse =
+  CreateSuiteResponses[keyof CreateSuiteResponses];
+
+export type GetSuiteData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    suiteId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}';
+};
+
+export type GetSuiteErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSuiteError = GetSuiteErrors[keyof GetSuiteErrors];
+
+export type GetSuiteResponses = {
+  /**
+   * OK
+   */
+  200: SuiteResponse;
+};
+
+export type GetSuiteResponse = GetSuiteResponses[keyof GetSuiteResponses];
+
+export type UpdateSuiteData = {
+  body: UpdateSuiteRequest;
+  path: {
+    organizationId: string;
+    suiteId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}';
+};
+
+export type UpdateSuiteErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UpdateSuiteError = UpdateSuiteErrors[keyof UpdateSuiteErrors];
+
+export type UpdateSuiteResponses = {
+  /**
+   * Changed
+   */
+  200: SuiteResponse;
+};
+
+export type UpdateSuiteResponse =
+  UpdateSuiteResponses[keyof UpdateSuiteResponses];
+
+export type ArchiveSuiteData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    suiteId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}/archive';
+};
+
+export type ArchiveSuiteErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ArchiveSuiteError = ArchiveSuiteErrors[keyof ArchiveSuiteErrors];
+
+export type ArchiveSuiteResponses = {
+  /**
+   * Archived (or already archived)
+   */
+  200: SuiteResponse;
+};
+
+export type ArchiveSuiteResponse =
+  ArchiveSuiteResponses[keyof ArchiveSuiteResponses];
+
+export type ListSuiteVersionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    suiteId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions';
+};
+
+export type ListSuiteVersionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSuiteVersionsError =
+  ListSuiteVersionsErrors[keyof ListSuiteVersionsErrors];
+
+export type ListSuiteVersionsResponses = {
+  /**
+   * Highest version first
+   */
+  200: SuiteVersionPage;
+};
+
+export type ListSuiteVersionsResponse =
+  ListSuiteVersionsResponses[keyof ListSuiteVersionsResponses];
+
+export type CreateSuiteVersionData = {
+  body: SuiteVersionRequest;
+  path: {
+    organizationId: string;
+    suiteId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions';
+};
+
+export type CreateSuiteVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateSuiteVersionError =
+  CreateSuiteVersionErrors[keyof CreateSuiteVersionErrors];
+
+export type CreateSuiteVersionResponses = {
+  /**
+   * Created
+   */
+  201: SuiteVersionResponse;
+};
+
+export type CreateSuiteVersionResponse =
+  CreateSuiteVersionResponses[keyof CreateSuiteVersionResponses];
+
+export type GetSuiteVersionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    suiteId: string;
+    version: number;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/suites/{suiteId}/versions/{version}';
+};
+
+export type GetSuiteVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSuiteVersionError =
+  GetSuiteVersionErrors[keyof GetSuiteVersionErrors];
+
+export type GetSuiteVersionResponses = {
+  /**
+   * OK
+   */
+  200: SuiteVersionResponse;
+};
+
+export type GetSuiteVersionResponse =
+  GetSuiteVersionResponses[keyof GetSuiteVersionResponses];
+
+export type ListEvaluationsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    suiteId?: string;
+    agentId?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations';
+};
+
+export type ListEvaluationsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListEvaluationsError =
+  ListEvaluationsErrors[keyof ListEvaluationsErrors];
+
+export type ListEvaluationsResponses = {
+  /**
+   * Newest first
+   */
+  200: EvaluationPage;
+};
+
+export type ListEvaluationsResponse =
+  ListEvaluationsResponses[keyof ListEvaluationsResponses];
+
+export type CreateEvaluationData = {
+  body: EvaluationRequest;
+  headers: {
+    'Idempotency-Key': string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations';
+};
+
+export type CreateEvaluationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateEvaluationError =
+  CreateEvaluationErrors[keyof CreateEvaluationErrors];
+
+export type CreateEvaluationResponses = {
+  /**
+   * Already started with this `Idempotency-Key`
+   */
+  200: EvaluationResponse;
+  /**
+   * Started
+   */
+  201: EvaluationResponse;
+};
+
+export type CreateEvaluationResponse =
+  CreateEvaluationResponses[keyof CreateEvaluationResponses];
+
+export type GetEvaluationData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    evaluationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}';
+};
+
+export type GetEvaluationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetEvaluationError = GetEvaluationErrors[keyof GetEvaluationErrors];
+
+export type GetEvaluationResponses = {
+  /**
+   * OK
+   */
+  200: EvaluationResponse;
+};
+
+export type GetEvaluationResponse =
+  GetEvaluationResponses[keyof GetEvaluationResponses];
+
+export type ListEvaluationResultsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    evaluationId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results';
+};
+
+export type ListEvaluationResultsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListEvaluationResultsError =
+  ListEvaluationResultsErrors[keyof ListEvaluationResultsErrors];
+
+export type ListEvaluationResultsResponses = {
+  /**
+   * In the suite's order
+   */
+  200: EvaluationResultPage;
+};
+
+export type ListEvaluationResultsResponse =
+  ListEvaluationResultsResponses[keyof ListEvaluationResultsResponses];
