@@ -28,6 +28,7 @@ export class AutomationMapper {
       createdAt: now,
       updatedAt: now,
       version: 1,
+      nextFireAt: null,
     } satisfies AutomationEntity);
   }
 
@@ -45,6 +46,7 @@ export class AutomationMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       version: entity.version,
+      nextFireAt: entity.nextFireAt?.toISOString() ?? null,
     };
   }
 

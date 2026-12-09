@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   fieldsOf,
   requestOf,
+  isApiOnlyTrigger,
   triggerSummary,
   type Automation,
 } from "./automations";
@@ -143,5 +144,17 @@ describe("automations", () => {
     ).toBe(
       "When an issue is opened in any linked repository with the label “aether”, by anyone.",
     );
+    expect(
+      triggerSummary(
+        { type: "schedule", cron: "0 9 * * 1-5", timezone: "Europe/Amsterdam" },
+        "acme/api",
+      ),
+    ).toBe(
+      "On the schedule “0 9 * * 1-5” (Europe/Amsterdam), working in acme/api.",
+    );
+    expect(isApiOnlyTrigger({ type: "schedule", cron: "@daily" })).toBe(true);
+    expect(
+      isApiOnlyTrigger({ type: "github.issue", event: "github.issue.opened" }),
+    ).toBe(false);
   });
 });

@@ -66,6 +66,7 @@ export type {
   ResumeAutomationErrors,
   ResumeAutomationResponse,
   ResumeAutomationResponses,
+  ScheduleTrigger,
   UpdateAutomationData,
   UpdateAutomationError,
   UpdateAutomationErrors,

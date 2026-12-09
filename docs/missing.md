@@ -63,7 +63,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Model policy is built (Pylon asks OPA before every call, 2026-12-05); Agora checks a new version's model against it, and its backfill sends versions' pins again (2026-12-06); a project's sets still decide only at call time (`policies.md`, Models).
 
 **Kairos**
-- Other triggers: schedules, Slack, Jira, Hephaestus's own events; comment filters; automation templates; the per-automation concurrency limit (`automations.md`, `tasks.md`).
+- Other triggers: Slack, Jira, Hephaestus's own events (schedules done 2026-12-09: `automations.md`, Schedules; their form in Iris still to come); comment filters; automation templates; the per-automation concurrency limit (`automations.md`, `tasks.md`).
 - Workflows (branching, waits, approvals), which Ergon and Episteme both expect (`../ergon/CLAUDE.md`).
 
 **Kerykes**

@@ -9,6 +9,7 @@ import type {
   StoredWorkTrigger,
 } from './automation.entity.js';
 import type { WorkItem } from './ergon-client.js';
+import { SCHEDULE_FIELDS, scheduleProblems } from './schedules.js';
 
 type IssueEvent = ProxenosEvents.GithubIssueOpened;
 type AssignmentChanged = ErgonEvents.WorkAssignmentChanged;
@@ -47,6 +48,14 @@ export function storedTrigger(
 export function storedTrigger(
   trigger: ApiTypes.AutomationTrigger,
 ): StoredTrigger {
+  if (trigger.type === 'schedule') {
+    return {
+      type: trigger.type,
+      cron: trigger.cron.trim(),
+      timezone: trigger.timezone ?? 'UTC',
+      repositoryLinkId: trigger.repositoryLinkId ?? null,
+    };
+  }
   if (trigger.type === 'ergon.work-assigned') {
     return {
       type: trigger.type,
@@ -94,7 +103,11 @@ export function actionProblems(
       detail: 'Give exactly one of task and template.',
     });
   }
-  const fields: readonly string[] = work ? WORK_FIELDS : FIELDS;
+  const fields: readonly string[] = work
+    ? WORK_FIELDS
+    : trigger.type === 'schedule'
+      ? SCHEDULE_FIELDS
+      : FIELDS;
   const texts: [string, string][] = [
     ...(action.task
       ? ([
@@ -125,6 +138,19 @@ export function actionProblems(
     }
   }
   return problems;
+}
+
+/**
+ * Problems with a trigger itself, as JSON Pointers under `/trigger`: a
+ * schedule's expression and time zone (`scheduleProblems`).
+ */
+export function triggerProblems(
+  trigger: ApiTypes.AutomationTrigger,
+  now: Date,
+): { pointer: string; detail: string }[] {
+  if (trigger.type !== 'schedule') return [];
+  const stored = storedTrigger(trigger);
+  return stored.type === 'schedule' ? scheduleProblems(stored, now) : [];
 }
 
 export function placeholdersIn(text: string): string[] {

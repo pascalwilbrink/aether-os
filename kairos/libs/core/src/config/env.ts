@@ -30,6 +30,8 @@ export const zEnv = z.object({
   POLIS_URL: z.url({ protocol: /^https?$/ }),
   /** Ergon's API: the work items `ergon.work-assigned` automations run (with Kairos's own token). */
   ERGON_URL: z.url({ protocol: /^https?$/ }),
+  /** How often due schedules are looked for (and fired); 0: never (tests fire them). */
+  SCHEDULE_INTERVAL_MS: z.coerce.number().int().min(0).default(30_000),
   /** Kairos's own client at Pistis (client credentials, `platform:read`). */
   PISTIS_CLIENT_ID: z.string().min(1).default('kairos'),
   PISTIS_CLIENT_SECRET: z.string().min(16),

@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.4.0
+  version: 0.5.0
   description: |
-    Automations (`../docs/automations.md`): a **trigger** (for now a GitHub
-    issue event from Proxenos) bound to a **task** an agent runs in
-    Hephaestus. When a matching event arrives, Kairos records a **run** and
+    Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
+    event from Proxenos, work assigned to an agent in Ergon, or a schedule)
+    bound to a **task** an agent runs in Hephaestus. When a matching event
+    arrives, or a schedule comes due, Kairos records a **run** and
     sends Hephaestus a `task.create` command; the run follows Hephaestus's
     answer (`task.created` or `task.create-rejected`).
 
@@ -330,6 +331,38 @@ components:
       oneOf:
         - $ref: "#/components/schemas/GitHubIssueTrigger"
         - $ref: "#/components/schemas/WorkAssignedTrigger"
+        - $ref: "#/components/schemas/ScheduleTrigger"
+    ScheduleTrigger:
+      type: object
+      additionalProperties: false
+      required: [type, cron]
+      description: |
+        A schedule (`../docs/automations.md`, Schedules): fires at each time
+        `cron` names in `timezone`. Times missed while the automation was
+        paused don't fire; times missed while Kairos was down fire once, for
+        the latest of them. The action's texts can use `{{schedule.time}}`
+        (when it was due, ISO 8601 in UTC) and `{{schedule.date}}` (its date
+        in `timezone`, `YYYY-MM-DD`).
+      properties:
+        type: { type: string, const: schedule }
+        cron:
+          type: string
+          minLength: 9
+          maxLength: 100
+          description: |
+            A five-field cron expression (minute, hour, day of the month,
+            month, day of the week; `@daily` and the like too), at most once
+            every 5 minutes, e.g. `0 9 * * 1-5` (weekdays at 9:00).
+          examples: ["0 9 * * 1-5"]
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The IANA time zone `cron` is read in, e.g. `Europe/Amsterdam`. Defaults to `UTC`.
+        repositoryLinkId:
+          description: One of the project's repository links (Proxenos) the task works in; null or left out for none.
+          type: [string, "null"]
+          format: uuid
     WorkAssignedTrigger:
       type: object
       additionalProperties: false
@@ -415,9 +448,10 @@ components:
       required: [serviceAccountId]
       description: |
         The task to start: exactly one of `task` and `template` for a
-        `github.issue` trigger, neither for `ergon.work-assigned` (the task
-        is the work item's). `workInRepository` is for `github.issue` only;
-        a work trigger names its repository link itself.
+        `github.issue` or `schedule` trigger, neither for
+        `ergon.work-assigned` (the task is the work item's).
+        `workInRepository` is for `github.issue` only; work and schedule
+        triggers name their repository link themselves.
       properties:
         task: { $ref: "#/components/schemas/AutomationTaskAction" }
         template: { $ref: "#/components/schemas/AutomationTemplateAction" }
@@ -488,6 +522,7 @@ components:
           createdAt,
           updatedAt,
           version,
+          nextFireAt,
         ]
       properties:
         id: { type: string, format: uuid }
@@ -502,6 +537,10 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         version: { type: integer, minimum: 1 }
+        nextFireAt:
+          description: When an active schedule fires next; null for other triggers and for paused or archived automations. Not part of `version` (Kairos moves it as it fires).
+          type: [string, "null"]
+          format: date-time
     AutomationPage:
       type: object
       required: [items, nextCursor]
@@ -572,6 +611,22 @@ components:
                     type: string,
                     description: The work item's title when it fired.,
                   }
+            - type: object
+              required: [eventId, type, scheduledFor, missed]
+              properties:
+                eventId:
+                  type: string
+                  format: uuid
+                  description: Derived from the automation and `scheduledFor`, so one time never fires twice.
+                type: { type: string, const: schedule }
+                scheduledFor:
+                  type: string
+                  format: date-time
+                  description: The time it was due.
+                missed:
+                  type: integer
+                  minimum: 0
+                  description: Earlier times that came due while Kairos wasn't running and didn't fire of their own.
         taskId:
           type: [string, "null"]
           format: uuid

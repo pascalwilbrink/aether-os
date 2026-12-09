@@ -66,7 +66,7 @@ export function fieldsOf(automation?: Automation): AutomationFields {
     };
   }
   const { action } = automation;
-  // The form edits GitHub issue triggers only (`isWorkTrigger`).
+  // The form edits GitHub issue triggers only (`isApiOnlyTrigger`).
   const trigger =
     automation.trigger.type === "github.issue" ? automation.trigger : null;
   return {
@@ -181,12 +181,12 @@ export function requestOf(
 }
 
 /**
- * Whether an automation starts agents on work assigned to them in Ergon
- * (`ergon.work-assigned`): its task is the work item's, so the form, which
- * writes GitHub issue triggers, doesn't change it.
+ * Whether an automation's trigger is one the form doesn't write (it writes
+ * GitHub issue triggers): work assigned in Ergon (`ergon.work-assigned`)
+ * and schedules, made through Kairos's API for now.
  */
-export function isWorkTrigger(trigger: Automation["trigger"]): boolean {
-  return trigger.type === "ergon.work-assigned";
+export function isApiOnlyTrigger(trigger: Automation["trigger"]): boolean {
+  return trigger.type !== "github.issue";
 }
 
 /** What fires an automation, in a sentence. */
@@ -201,6 +201,10 @@ export function triggerSummary(
       : "an agent";
     const repository = repositoryName ? `, working in ${repositoryName}` : "";
     return `When ${who} is made responsible for work in this project, it starts on it${repository}.`;
+  }
+  if (trigger.type === "schedule") {
+    const repository = repositoryName ? `, working in ${repositoryName}` : "";
+    return `On the schedule “${trigger.cron}” (${trigger.timezone ?? "UTC"})${repository}.`;
   }
   const where = repositoryName ?? "any linked repository";
   const what =

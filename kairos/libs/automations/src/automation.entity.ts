@@ -2,6 +2,8 @@ import { Check, Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 import type { ApiTypes } from '@kairos/core';
 
+import type { StoredScheduleTrigger } from './schedules.js';
+
 export type AutomationStatus = ApiTypes.AutomationStatus;
 
 /** A GitHub issue trigger as stored: every optional field filled in. */
@@ -9,7 +11,8 @@ export type StoredIssueTrigger = Required<ApiTypes.GitHubIssueTrigger>;
 /** A work assignment trigger as stored: every optional field filled in. */
 export type StoredWorkTrigger = Required<ApiTypes.WorkAssignedTrigger>;
 /** The trigger as stored (`AutomationMapper`). */
-export type StoredTrigger = StoredIssueTrigger | StoredWorkTrigger;
+export type StoredTrigger =
+  StoredIssueTrigger | StoredWorkTrigger | StoredScheduleTrigger;
 
 /** The action as stored: every optional field filled in. */
 export type StoredAction = ApiTypes.AutomationAction &
@@ -35,6 +38,8 @@ export type StoredAction = ApiTypes.AutomationAction &
 ])
 // Matching an event: an organization's active automations.
 @Index('ix_automations_organization_id_status', ['organizationId', 'status'])
+// Due schedules (ScheduleRunner).
+@Index('ix_automations_next_fire_at', ['nextFireAt'])
 export class AutomationEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -71,4 +76,12 @@ export class AutomationEntity {
 
   @Column({ type: 'integer' })
   version: number;
+
+  /**
+   * When an active schedule fires next (ScheduleRunner); null for other
+   * triggers and for paused and archived automations. Not part of
+   * `version`: Kairos moves it as the schedule fires.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  nextFireAt: Date | null;
 }

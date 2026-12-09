@@ -1,17 +1,17 @@
 # Automations
 
-How Kairos turns something that happens elsewhere (a GitHub issue, later a schedule, a Slack message, a Jira ticket) into a task an agent runs.
+How Kairos turns something that happens (a GitHub issue, work assigned to an agent, a time on a schedule; later a Slack message, a Jira ticket) into a task an agent runs.
 
 Status: built in its first form (Kairos, `../kairos`); sections marked **Proposal** are not agreed yet. Related: `tasks.md` (tasks, templates, concurrency keys), `git.md` (where GitHub events come from, untrusted input), `events.md` (the `task.create` command), `identity.md` (who tasks run as).
 
 ## The model
 
-| Concept | What it is |
-|---|---|
-| Automation | A **trigger** bound to the **task** an agent runs, in one project. `active`, `paused` or `archived`. Managed by the project's admins (`automation:manage`), read by its members (`automation:read`). |
-| Trigger | What fires it. Built: a GitHub issue event from Proxenos (`github.issue.opened`, `github.issue.labeled`, `github.issue-comment.created`), with filters; and **work assigned to an agent** in Ergon (`ergon.work-assigned`, below). |
-| Action | The task: written in the automation (agent, title, instructions) or from a Hephaestus task template (template, version or latest, inputs), the service account it runs as, whether it works in the event's repository, and which artifact kinds need approval. Texts and inputs can use the event's fields (`{{issue.number}}`, `{{issue.title}}`, `{{issue.url}}`, `{{repository}}`, `{{author}}`, `{{label}}`). |
-| Run | One time it fired: the event, and the task it started or why Hephaestus refused it. |
+| Concept    | What it is                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automation | A **trigger** bound to the **task** an agent runs, in one project. `active`, `paused` or `archived`. Managed by the project's admins (`automation:manage`), read by its members (`automation:read`).                                                                                                                                                                                                              |
+| Trigger    | What fires it. Built: a GitHub issue event from Proxenos (`github.issue.opened`, `github.issue.labeled`, `github.issue-comment.created`), with filters; **work assigned to an agent** in Ergon (`ergon.work-assigned`, below); and a **schedule** (`schedule`, below).                                                                                                                                            |
+| Action     | The task: written in the automation (agent, title, instructions) or from a Hephaestus task template (template, version or latest, inputs), the service account it runs as, whether it works in the event's repository, and which artifact kinds need approval. Texts and inputs can use the event's fields (`{{issue.number}}`, `{{issue.title}}`, `{{issue.url}}`, `{{repository}}`, `{{author}}`, `{{label}}`). |
+| Run        | One time it fired: the event, and the task it started or why Hephaestus refused it.                                                                                                                                                                                                                                                                                                                               |
 
 ## Firing
 
@@ -34,12 +34,23 @@ The way agents start on Ergon's work (`../ergon/CLAUDE.md`, decided: Kairos star
 
 Work outside a project starts no agent (a task belongs to a project). The assignment's pinned agent version isn't used yet: the task runs the agent's published version, as every task does.
 
+## Schedules
+
+A trigger `{ type: 'schedule', cron, timezone?, repositoryLinkId? }` fires at the times a five-field cron expression names (`0 9 * * 1-5`, or `@daily` and the like), read in an IANA time zone (`UTC` by default; daylight saving time followed). Its action is a task or a template like an issue trigger's; their texts and the concurrency key can use `{{schedule.time}}` (when it was due, ISO 8601 in UTC) and `{{schedule.date}}` (its date in the time zone), and the task works in the trigger's repository link, if it names one. Nobody outside writes anything a schedule fires with, so there are no untrusted inputs.
+
+- **Checked when saved:** an expression that isn't five fields, never fires or fires more often than every 5 minutes, or an unknown time zone, is a `400` pointing at `/trigger/cron` or `/trigger/timezone`.
+- **When it fires next** is kept on the automation (`nextFireAt`, in the API; null for other triggers and for paused or archived automations). Creating it, changing its trigger and resuming it count from that moment, so **times while it was paused never fire**.
+- **Firing:** every `SCHEDULE_INTERVAL_MS` (30 s) each instance of Kairos looks for active schedules whose time has come and fires each in a transaction of its own, the automation locked (`SKIP LOCKED`, so instances share the work): a run for the time it was due, its `task.create` and `automation.triggered` (`triggerType: schedule`, `webhookDeliveryId` null) through the outbox, and the next time. The run's source event ID is derived from the automation and the time, so one time never fires twice, even if two instances raced.
+- **Times missed while Kairos was down fire once**, for the latest of them; the run says how many it stood for (`missed`). A concurrency key such as `{{schedule.date}}` with `skip` keeps a slow task from piling up behind itself.
+- `nextFireAt` isn't part of the automation's `version` (`api.md`, Optimistic concurrency): Kairos moves it as it fires, and an edit made in the meantime isn't refused for it.
+- Not yet: a schedule ending on a date, firing once (a time instead of an expression), and pausing schedules of a suspended organization or archived project (until then Hephaestus refuses their tasks and each run says so).
+
 ## Not yet
 
 - **A service account per automation** (`identity.md`): for now the automation names an existing service account, which needs a role in the project. Proposal: Kairos creates one (Pistis) with project `editor` (Polis) when the automation is created, and exchanges for its token when firing (`act` = Kairos).
 - **Comment filters:** Proxenos's events don't carry the comment's body (it's in the stored delivery), so a comment trigger can't yet require e.g. `/aether` at its start.
 - **Automation templates** (`tasks.md`): predefined `task_plan`s materialized when the trigger fires.
-- **Other triggers:** schedules, Slack and Jira (through Proxenos), Hephaestus's own events (a task failed).
+- **Other triggers:** Slack and Jira (through Proxenos), Hephaestus's own events (a task failed).
 - **Watching automations and notifications** (Kerykes).
 
-Iris has the pages: a project's automations, creating and changing one, pausing, resuming and archiving it, and its runs (`../ui/iris/CLAUDE.md`).
+Iris has the pages: a project's automations, creating and changing one, pausing, resuming and archiving it, and its runs (`../ui/iris/CLAUDE.md`). Its form writes GitHub issue triggers only: work and schedule automations are made through Kairos's API for now, and Iris shows them, their runs, and their pause, resume and archive buttons.
