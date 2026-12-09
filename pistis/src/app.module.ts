@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 
 import {
   AuthModule,
+  RateLimitModule,
   DatabaseModule,
   EventsModule,
   HealthModule,
@@ -68,6 +69,10 @@ import { UsersModule } from '@pistis/users';
         jwks: publicKeys(keys),
       }),
     }),
+    // The store Pistis's rate limits count in (`RateLimits`), in Pistis's
+    // database so every instance shares them; no route has a rule of its
+    // own and there's no default (configurePistisApp sets `trust proxy`).
+    RateLimitModule.forRoot({ store: 'postgres' }),
   ],
 })
 export class AppModule {}

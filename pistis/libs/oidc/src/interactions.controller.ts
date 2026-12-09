@@ -81,7 +81,7 @@ export class InteractionsController {
   ): Promise<void> {
     await this.oidc.provider.interactionDetails(req, res);
     const address = clientAddress(req);
-    const allowed = this.limits.signInAllowed(address, form.login);
+    const allowed = await this.limits.signInAllowed(address, form.login);
     if (!allowed.allowed) {
       res
         .status(429)
@@ -100,7 +100,7 @@ export class InteractionsController {
         form.login,
         form.password,
       );
-      this.limits.signInSucceeded(form.login);
+      await this.limits.signInSucceeded(form.login);
       await this.oidc.provider.interactionFinished(
         req,
         res,
@@ -115,7 +115,7 @@ export class InteractionsController {
         error instanceof UserDisabledError
       ) {
         if (error instanceof InvalidCredentialsError) {
-          this.limits.signInFailed(address, form.login);
+          await this.limits.signInFailed(address, form.login);
         }
         res
           .status(401)

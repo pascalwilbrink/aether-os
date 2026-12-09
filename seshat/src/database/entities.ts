@@ -2,6 +2,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { KnowledgeChunkEntity } from '../../libs/knowledge/src/knowledge-chunk.entity.js';
@@ -22,4 +23,5 @@ export const entities = [
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,
+  RateLimitWindowEntity,
 ];

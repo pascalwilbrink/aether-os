@@ -455,7 +455,10 @@ export type CriterionCheck =
     } & ArtifactCheck)
   | ({
       type: 'manual';
-    } & ManualCheck);
+    } & ManualCheck)
+  | ({
+      type: 'judge';
+    } & JudgeCheck);
 
 /**
  * Run in the task's sandbox (the agent version must need one); exit code 0 passes.
@@ -493,6 +496,31 @@ export type ArtifactCheck = {
  */
 export type ManualCheck = {
   type: 'manual';
+};
+
+/**
+ * A Kriterion evaluator (an LLM judge, `kriterion/CLAUDE.md`) scores
+ * the run's artifacts against the criterion's description; it passes
+ * at a score of at least the threshold. The judge's model call goes
+ * through Pylon with the task's token, on the task's budget. Its
+ * version is pinned when the task is created: the one given (it must
+ * be published or deprecated) or the evaluator's published one
+ * (`TASK_CRITERIA_INVALID` without one, or without Kriterion; `503`
+ * when Kriterion doesn't answer). A template keeps the check as
+ * written, and each task from it pins it.
+ *
+ */
+export type JudgeCheck = {
+  type: 'judge';
+  evaluatorId: string;
+  /**
+   * The evaluator version that judges; on a task, always set (pinned).
+   */
+  evaluatorVersionId?: string;
+  /**
+   * The score needed to pass; the evaluator version's default if left out.
+   */
+  threshold?: number;
 };
 
 export type TemplateInput = {
@@ -902,7 +930,7 @@ export type CriterionResult = {
   key: string;
   outcome: 'passed' | 'failed' | 'manual';
   /**
-   * What the check said: a command's output (its last 16 KiB), or why it failed.
+   * What the check said: a command's output (its last 16 KiB), a judge's score and reasoning, or why it failed.
    */
   output: string;
 };

@@ -238,6 +238,7 @@ export type {
   GetWorkspaceResponses,
   HostPattern,
   JsonArtifact,
+  JudgeCheck,
   Limit,
   ListCouncilPlansData,
   ListCouncilPlansError,

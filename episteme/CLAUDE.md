@@ -620,6 +620,8 @@ pnpm test:e2e                            # against Postgres and RabbitMQ (Testco
 pnpm build && pnpm migration:generate src/database/migrations/<Name>   # then review it and add it to migrations/index.ts
 ```
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Episteme's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Every route `RATE_LIMIT_DEFAULT` (1,200 a minute per caller); no named limits yet. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## What Episteme must not own
 
 - **Organizational structure:** organizations, departments, teams, persons, memberships, projects, hierarchy (Polis).

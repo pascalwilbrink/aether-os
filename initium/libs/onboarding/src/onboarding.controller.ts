@@ -18,6 +18,8 @@ import {
   Created,
   ZodSerializerDto,
   type Principal,
+  RATE_LIMITS,
+  RateLimit,
 } from '@initium/core';
 
 import {
@@ -46,6 +48,7 @@ export class OnboardingController {
   constructor(private readonly onboardings: OnboardingService) {}
 
   @Post()
+  @RateLimit(...RATE_LIMITS.onboardingsCreate)
   @Created()
   @ZodSerializerDto(OnboardingResponse)
   async start(

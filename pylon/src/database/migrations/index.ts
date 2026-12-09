@@ -5,6 +5,7 @@ import { EmbeddingModelsSeed1795200018681 } from './1795200018681-EmbeddingModel
 import { ModelCallSessions1795337227319 } from './1795337227319-ModelCallSessions.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { AgentVersionPins1796600000000 } from './1796600000000-AgentVersionPins.js';
+import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -15,4 +16,5 @@ export const migrations = [
   ModelCallSessions1795337227319,
   AccessChanges1796500000000,
   AgentVersionPins1796600000000,
+  RateLimitWindows1797000000000,
 ];

@@ -1,5 +1,6 @@
 import type { ApiTypes } from '@hephaestus/core';
 
+import { NoJudges } from './judges.js';
 import type { Sandbox } from './sandbox-provisioner.js';
 import { Verifier } from './verifier.js';
 
@@ -37,7 +38,7 @@ function sandboxCounting(stdout: string, exitCode = 0) {
 }
 
 describe('Verifier: deliverables', () => {
-  const verifier = new Verifier();
+  const verifier = new Verifier(new NoJudges());
   const deliverables: ApiTypes.TaskDeliverable[] = [
     { key: 'notes', kind: 'text', description: 'Notes' },
     { key: 'pr', kind: 'pull_request', description: 'The fix' },

@@ -2,6 +2,7 @@ import {
   AccessChangeEntity,
   InboxMessageEntity,
   OutboxMessageEntity,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { OnboardingEntity } from '../../libs/onboarding/src/onboarding.entity.js';
@@ -12,4 +13,5 @@ export const entities = [
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,
+  RateLimitWindowEntity,
 ];

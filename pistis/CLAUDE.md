@@ -99,12 +99,12 @@ For a new deployment nobody can sign in to yet (no users, no organizations): **o
 
 ## Rate limits (`libs/oidc/src/rate-limits.ts`)
 
-`RateLimits` keeps Krepis's `RateLimiter`s (in memory, per process; `../docs/api.md`, Rate limiting). Clients' addresses are `req.ip`, through the proxies `TRUST_PROXY` names (`configurePistisApp` sets it on Express).
+`RateLimits` counts in Pistis's database through Krepis's `RateLimitStore` (`RateLimitModule.forRoot({ store: 'postgres' })`, no route rules or default; `rate_limit_windows`, migration `RateLimitWindows`), so every instance shares the counts (`../docs/api.md`, Rate limiting). Windows are aligned to their length (a 15-minute window ends on the quarter hour), so `Retry-After` is what's left of it. Keys: `sign-in.failures:address:<address>`, `sign-in.failures:login:<SHA-256 of the login>` (no logins in the table) and `token.requests:address:<address>`; a database that doesn't answer lets the request through (with a warning). Clients' addresses are `req.ip`, through the proxies `TRUST_PROXY` names (`configurePistisApp` sets it on Express).
 
 - **Password sign-in** (`POST /interaction/:uid/login`): only failures count (`InvalidCredentialsError`; a disabled user's right password doesn't), per address (`SIGN_IN_FAILURES_PER_IP`) and per login (`SIGN_IN_FAILURES_PER_LOGIN`, normalized like the password identity's subject), in a window of `SIGN_IN_FAILURE_WINDOW_SECONDS`. Past either, the sign-in page answers `429` with `Retry-After` and "Too many failed sign-in attempts", before the password is checked and whether or not the login exists. A successful sign-in clears its login's count. Successful sign-ins never count, so many people behind one address are never refused; a login under attack is locked for the window, for its owner too (the price of stopping guessing; the address limit stops one address trying many logins).
 - **The token endpoint** (`/oidc/token`): requests per address and minute (`TOKEN_REQUESTS_PER_IP_PER_MINUTE`), checked before oidc-provider sees the request; a refusal is `429` with `Retry-After` and an OAuth error body (`temporarily_unavailable`).
 - Not limited: external providers' sign-ins (the provider limits its own), the operator API (platform tokens).
-- **Tests:** `test/rate-limits.e2e-spec.ts`, with low limits through `createApp(polis, { rateLimits: testRateLimits({...}) })`; addresses differ by `X-Forwarded-For` from the loopback test client, which `TRUST_PROXY` trusts.
+- **Tests:** `test/rate-limits.e2e-spec.ts`, with low limits through `createApp(polis, { rateLimits: { SIGN_IN_FAILURES_PER_LOGIN: 2 } })` (`testRateLimits`, on the app's store); addresses differ by `X-Forwarded-For` from the loopback test client, which `TRUST_PROXY` trusts.
 
 ## Tokens (`libs/oidc`)
 

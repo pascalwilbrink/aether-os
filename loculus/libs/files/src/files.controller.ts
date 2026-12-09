@@ -15,6 +15,8 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@loculus/core';
 
 import {
@@ -38,6 +40,7 @@ export class FilesController {
   constructor(private readonly files: FilesService) {}
 
   @Post()
+  @RateLimit(...RATE_LIMITS.filesCreate)
   @Created(({ file }, path) => `${path}/${String((file as { id: string }).id)}`)
   @RequirePermission('file:write', IN_PROJECT)
   @ZodSerializerDto(CreatedFileResponse)

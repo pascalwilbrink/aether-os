@@ -68,6 +68,21 @@ describe('PostgresRateLimitStore', () => {
     expect(results.filter((r) => r.allowed)).toHaveLength(10);
   });
 
+  it('forgets a key on reset, and only that key', async () => {
+    await store.take(count, at);
+    await store.take(count, at);
+    await store.take({ ...count, key: 'other' }, at);
+    await store.reset(count.key);
+    expect(await store.peek(count, at)).toEqual({
+      allowed: true,
+      remaining: 1,
+    });
+    expect(await store.peek({ ...count, key: 'other' }, at)).toEqual({
+      allowed: true,
+      remaining: 0,
+    });
+  });
+
   it('prunes ended windows', async () => {
     await store.take(count, at);
     await store.take({ ...count, key: 'other' }, at + 120_000);

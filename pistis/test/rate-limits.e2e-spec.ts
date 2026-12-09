@@ -1,8 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import type { App } from 'supertest/types.js';
 
-import { createApp, operatorAgent, testRateLimits } from './app.js';
+import { createApp, operatorAgent, type RateLimitSettings } from './app.js';
 
 const PASSWORD = 'a long enough password';
 
@@ -13,8 +14,8 @@ describe('Rate limits (e2e)', () => {
     await app.close();
   });
 
-  async function start(settings: Parameters<typeof testRateLimits>[0]) {
-    app = await createApp(undefined, { rateLimits: testRateLimits(settings) });
+  async function start(settings: RateLimitSettings) {
+    app = await createApp(undefined, { rateLimits: settings });
     const operator = await operatorAgent(app);
     for (const login of ['ada@example.com', 'grace@example.com']) {
       await operator
@@ -58,12 +59,31 @@ describe('Rate limits (e2e)', () => {
     await signIn('ADA@example.com ', 'wrong').expect(401);
 
     const refused = await signIn('ada@example.com', PASSWORD).expect(429);
-    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(800);
+    // Until the window ends: windows are aligned to their length (15
+    // minutes), so every instance counts in the same one.
+    const wait = Number(refused.headers['retry-after']);
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(900);
     expect(refused.text).toContain('Too many failed sign-in attempts.');
-    expect(refused.text).toContain('Try again in 15 minutes.');
+    const minutes = Math.ceil(wait / 60);
+    expect(refused.text).toContain(
+      `Try again in ${minutes <= 1 ? 'a minute' : `${minutes} minutes`}.`,
+    );
 
     // Another login, from the same address, is still tried.
     await signIn('grace@example.com', PASSWORD).expect(303);
+    // Counted in Pistis's database, shared by its instances, without the
+    // login itself (hashed).
+    const rows: { key: string; count: number }[] = await app
+      .get(DataSource)
+      .query('SELECT key, count FROM rate_limit_windows ORDER BY key');
+    expect(rows).toEqual([
+      { key: 'sign-in.failures:address:203.0.113.7', count: 2 },
+      {
+        key: expect.stringMatching(/^sign-in\.failures:login:[0-9a-f]{64}$/),
+        count: 2,
+      },
+    ]);
   });
 
   it("forgets a login's failures once it signs in", async () => {

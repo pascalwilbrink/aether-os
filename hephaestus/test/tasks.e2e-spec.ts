@@ -1,10 +1,14 @@
-import type { INestApplication } from '@nestjs/common';
+import {
+  ServiceUnavailableException,
+  type INestApplication,
+} from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
 import { createApp, MISSING_ID } from './app.js';
 import { asMember, type Client } from './auth.js';
 import type { FakeTaskContextSource } from './fake-knowledge.js';
+import type { FakeEvaluatorPins } from './fake-kriterion.js';
 import type { FakePylon } from './fake-models.js';
 import { projectArchived, type FakePolis } from './fake-polis.js';
 import { archiveAgent, createAgent, publishedAgent } from './agora.js';
@@ -28,6 +32,7 @@ describe('Tasks (e2e)', () => {
   let polis: FakePolis;
   let pylon: FakePylon;
   let knowledge: FakeTaskContextSource;
+  let evaluators: FakeEvaluatorPins;
   let orgId: string;
   let projectId: string;
   let owner: Client;
@@ -37,7 +42,7 @@ describe('Tasks (e2e)', () => {
   let key = 0;
 
   beforeEach(async () => {
-    ({ app, polis, pylon, knowledge } = await createApp());
+    ({ app, polis, pylon, knowledge, evaluators } = await createApp());
     orgId = polis.organization();
     projectId = polis.project(orgId);
     owner = await asMember(app, orgId, ['owner']);
@@ -394,6 +399,66 @@ describe('Tasks (e2e)', () => {
     }).expect(503);
     // Nothing was created.
     expect((await owner.get(base).expect(200)).body.items).toEqual([]);
+  });
+
+  it("pins the evaluator version of every judge criterion, and refuses one it can't", async () => {
+    const evaluatorId = '0195f2a0-0000-7000-8000-0000000000e1';
+    const published = '0195f2a0-0000-7000-8000-0000000000e2';
+    const deprecated = '0195f2a0-0000-7000-8000-0000000000e3';
+    evaluators.add(evaluatorId, published, {
+      versions: new Map([[deprecated, true]]),
+    });
+    const judge = (key: string, check: Record<string, unknown> = {}) => ({
+      key,
+      description: 'The fix is explained',
+      check: { type: 'judge', evaluatorId, ...check },
+    });
+    const created = await create(owner, {
+      acceptanceCriteria: [
+        judge('explained', { threshold: 0.8 }),
+        judge('explained-before', { evaluatorVersionId: deprecated }),
+      ],
+    }).expect(201);
+    expect(created.body.acceptanceCriteria).toEqual([
+      {
+        ...judge('explained', { threshold: 0.8 }),
+        check: {
+          type: 'judge',
+          evaluatorId,
+          evaluatorVersionId: published,
+          threshold: 0.8,
+        },
+        source: 'task',
+      },
+      {
+        ...judge('explained-before', { evaluatorVersionId: deprecated }),
+        source: 'task',
+      },
+    ]);
+    // A new published version later doesn't change the task's.
+    evaluators.add(evaluatorId, MISSING_ID);
+    const task = await owner.get(`${base}/${created.body.id}`).expect(200);
+    expect(task.body.acceptanceCriteria[0].check.evaluatorVersionId).toBe(
+      published,
+    );
+
+    for (const check of [
+      { evaluatorId: MISSING_ID },
+      { evaluatorVersionId: '0195f2a0-0000-7000-8000-0000000000e9' },
+      { threshold: 1.5 },
+    ]) {
+      const res = await create(owner, {
+        acceptanceCriteria: [judge('explained', check)],
+      });
+      expect([400, 409]).toContain(res.status);
+      if (res.status === 409)
+        expect(res.body.code).toBe('TASK_CRITERIA_INVALID');
+    }
+    evaluators.unavailable = new ServiceUnavailableException('down');
+    await create(owner, { acceptanceCriteria: [judge('explained')] }).expect(
+      503,
+    );
+    expect((await owner.get(base).expect(200)).body.items).toHaveLength(1);
   });
 
   it('needs an idempotency key, a published agent and an active project', async () => {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { Transactional, type ApiTypes } from '@hephaestus/core';
 import {
+  EvaluatorPins,
   TaskContextSource,
   TasksService,
   type TaskResponse,
@@ -29,6 +30,7 @@ export class TemplatedTasksService {
     private readonly templates: TaskTemplatesService,
     private readonly tasks: TasksService,
     private readonly contextSource: TaskContextSource,
+    private readonly evaluatorPins: EvaluatorPins,
   ) {}
 
   @Transactional()
@@ -60,11 +62,25 @@ export class TemplatedTasksService {
     const itemIds = [...effective.context, ...(request.context ?? [])].map(
       (entry) => entry.itemId,
     );
+    const repeated =
+      (await this.tasks.findByIdempotencyKey(
+        organizationId,
+        idempotencyKey,
+      )) !== null;
     const pinned =
-      itemIds.length > 0 &&
-      !(await this.tasks.findByIdempotencyKey(organizationId, idempotencyKey))
+      itemIds.length > 0 && !repeated
         ? await this.contextSource.pin(organizationId, projectId, itemIds)
         : [];
+    // The template's judge checks are kept as written; each task pins them
+    // (kriterion/CLAUDE.md), the request's too.
+    const pins = (
+      criteria: ApiTypes.AcceptanceCriterionRequest[] | undefined,
+    ) =>
+      repeated
+        ? Promise.resolve(criteria ?? [])
+        : this.evaluatorPins.pin(organizationId, criteria);
+    const templateCriteria = await pins(effective.acceptanceCriteria);
+    const requestCriteria = await pins(request.acceptanceCriteria);
     return this.tasks.create(
       organizationId,
       projectId,
@@ -88,7 +104,7 @@ export class TemplatedTasksService {
         serviceAccountId: request.serviceAccountId,
         parentTaskId: request.parentTaskId,
         dependsOn: request.dependsOn,
-        acceptanceCriteria: request.acceptanceCriteria,
+        acceptanceCriteria: requestCriteria,
         repository: request.repository,
         concurrency: request.concurrency,
         review: {
@@ -104,7 +120,7 @@ export class TemplatedTasksService {
       {
         templateId: resolved.templateId,
         version: resolved.version,
-        acceptanceCriteria: effective.acceptanceCriteria,
+        acceptanceCriteria: templateCriteria,
       },
       pinned,
     );

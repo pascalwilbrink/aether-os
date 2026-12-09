@@ -18,7 +18,7 @@ describe('Health (e2e)', () => {
     await app.close();
   });
 
-  it('checks the database and the object store', async () => {
+  it('checks the database, the object store and RabbitMQ', async () => {
     app = await createApp();
     const { body } = await request(app.getHttpServer()).get('/health');
     const report = body as Report;
@@ -29,8 +29,10 @@ describe('Health (e2e)', () => {
       expect.objectContaining({ status: 'up', required: true }),
     );
     expect(report.checks.storage.bucket).toEqual(expect.any(String));
-    // No RabbitMQ in Loculus.
-    expect(report.checks.rabbitmq).toBeUndefined();
+    // RabbitMQ brings Polis's access changes; not required to serve files.
+    expect(report.checks.rabbitmq).toEqual(
+      expect.objectContaining({ status: 'up', required: false }),
+    );
   });
 
   it("is down, with a 503, when the object store doesn't answer", async () => {

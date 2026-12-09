@@ -9,6 +9,7 @@ import {
   InboxMessageEntity,
   OutboxMessageEntity,
   postgresOptions,
+  RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
 import { OidcPayloadEntity } from '../../libs/oidc/src/oidc-payload.entity.js';
@@ -49,6 +50,7 @@ export default new DataSource(
       OutboxMessageEntity,
       AccessChangeEntity,
       InboxMessageEntity,
+      RateLimitWindowEntity,
     ],
   }),
 );

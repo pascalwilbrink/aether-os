@@ -53,6 +53,8 @@ Validated at startup (`libs/core/src/config/env.ts`, `pylonConfigModule()`); loc
   - `PROVIDER_RETRIES` (2), `PROVIDER_TIMEOUT_MS` (10 minutes for a whole call).
   - `PROVIDER_MAX_REQUEST_BYTES` (20 MiB): the JSON body limit for every route (`configurePylonApp`).
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Pylon's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Named limits (`RATE_LIMITS` in `@pylon/core`): a provider's API passed through (`models.call`, 1,200 a minute per caller; `models.call.organization`, 6,000 per organization) and embeddings (`embeddings`, 600 a minute per caller; Seshat's own token is never limited); everything else `RATE_LIMIT_DEFAULT` (1,200 a minute per caller). Tests: `test/rate-limits.e2e-spec.ts`. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Architecture
 
 Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code lives in libraries under `libs/`, aliased `@pylon/<name>`. Dependency graph: `core` ← `tenancy`, `agents`, `catalog` ← `keys` ← `usage` ← `gateway`. Every entity is listed in `src/database/entities.ts`.

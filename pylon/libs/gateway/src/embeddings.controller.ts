@@ -13,6 +13,8 @@ import {
   PlatformAccess,
   RequirePermission,
   ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
 } from '@pylon/core';
 
 import { projectCallContext } from './call-context.js';
@@ -32,6 +34,7 @@ export class EmbeddingsController {
   ) {}
 
   @Post()
+  @RateLimit(...RATE_LIMITS.embeddings)
   @HttpCode(HttpStatus.OK)
   @RequirePermission('model:invoke', { project: 'projectId' })
   @PlatformAccess('model:invoke')

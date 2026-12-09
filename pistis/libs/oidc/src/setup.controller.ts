@@ -92,7 +92,7 @@ export class SetupController {
     }
     const { login, password } = form.data;
     const address = clientAddress(req);
-    const allowed = this.limits.signInAllowed(address, rateKey(login));
+    const allowed = await this.limits.signInAllowed(address, rateKey(login));
     if (!allowed.allowed) {
       res.set('Retry-After', String(allowed.retryAfterSeconds));
       this.send(
@@ -106,12 +106,12 @@ export class SetupController {
     }
     try {
       const state = await this.root.signIn(login, password);
-      this.limits.signInSucceeded(rateKey(login));
+      await this.limits.signInSucceeded(rateKey(login));
       this.sessions.start(res, state.configuredAt);
       res.redirect(303, '/setup');
     } catch (error) {
       if (!(error instanceof InvalidCredentialsError)) throw error;
-      this.limits.signInFailed(address, rateKey(login));
+      await this.limits.signInFailed(address, rateKey(login));
       this.send(
         res,
         401,

@@ -39,6 +39,7 @@ const SERVICES = [
   ["episteme", "nest", 3014],
   ["initium", "nest", 3015],
   ["themis", "nest", 3016],
+  ["kriterion", "nest", 3018],
   ["iris", "next", 3000],
   ["atlas", "next", 3012],
 ].map(([name, kind, port]) => ({ name, kind, port }));

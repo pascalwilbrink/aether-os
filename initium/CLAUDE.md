@@ -52,6 +52,8 @@ pnpm build | lint | test
 pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)
 ```
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Initium's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Named limits (`RATE_LIMITS` in `@initium/core`): starting onboardings (`onboardings.create`, 10 an hour per person; starting again counts too); everything else `RATE_LIMIT_DEFAULT` (1,200 a minute per caller). Tests: `test/rate-limits.e2e-spec.ts`. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Rules
 
 - Follow `../docs/engineering.md` and `../docs/api.md` like every service: controller → service → store, the domain pure, Zod DTOs from the spec, events through the outbox.

@@ -14,6 +14,7 @@ export const { platform } = deployPlatform({
     'initium',
     'kairos',
     'kerykes',
+    'kriterion',
     'loculus',
     'pistis',
     'polis',

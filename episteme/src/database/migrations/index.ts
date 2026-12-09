@@ -3,6 +3,7 @@ import { KnowledgeResources1795830000000 } from './1795830000000-KnowledgeResour
 import { ResourceOwners1795831000000 } from './1795831000000-ResourceOwners.js';
 import { VersionIndexing1795832000000 } from './1795832000000-VersionIndexing.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
+import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -11,4 +12,5 @@ export const migrations = [
   ResourceOwners1795831000000,
   VersionIndexing1795832000000,
   AccessChanges1796500000000,
+  RateLimitWindows1797000000000,
 ];

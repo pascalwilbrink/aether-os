@@ -25,12 +25,12 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Password reset** | not designed | Pistis has password sign-in but no way to recover a lost password. |
 | **Email verification for password users** | `invitations.md` (open question 1) | Also what makes invitations work for password sign-ups. |
 | **Multi-factor authentication** (TOTP, WebAuthn) | not designed | Nothing in Pistis; external providers may do it themselves. |
-| **Rate limiting** on the public APIs | `api.md` (Rate limiting) | Pistis's password sign-in and token endpoint are limited (2026-12-04, in memory per process). Krepis's `RateLimitModule` (2026-12-09): limits per caller, organization or address, counted in the service's Postgres so replicas share them; Hephaestus (creating tasks, sessions and their runs, a default for the rest) and Proxenos (refused webhooks per address, a default) use it. Not yet: the other services, Pistis on the shared store. |
+| **Rate limiting** on the public APIs | `api.md` (Rate limiting) | Done (2026-12-09): Krepis's `RateLimitModule`, limits per caller, organization or address, counted in each service's Postgres so replicas share them. Pistis counts failed password sign-ins and token requests in its store; every other service has a default per caller, and named limits on what costs (Hephaestus's tasks and sessions, Proxenos's refused webhooks, Pylon's model calls and embeddings, Seshat's search, Themis's checks, Kriterion's judgements, Loculus's uploads, Polis's new organizations, Initium's onboardings). |
 | **Deleting a user and their personal data** | not designed | Pistis can disable a user, not erase one; persons in Polis, assignments in Ergon and stewards in Episteme hold names and addresses. |
 | **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
 | **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
 | **`ETag` / `If-Match` on every API** | `api.md` (Not yet) | Some services have it, not all. |
-| **Loculus refusing tokens older than an access change** | `identity.md` (Revocation) | Every other service refuses them (Krepis's `AccessChangesModule`, 2026-12-05). Loculus has no event bus (no outbox, no RabbitMQ), so a revoked member can still upload and download a project's files until their token expires (15 minutes at most). |
+| ~~**Loculus refusing tokens older than an access change**~~ | `identity.md` (Revocation) | Done (2026-12-09): Loculus consumes Polis's access changes over RabbitMQ (its inbox) and refuses older tokens with `403 ACCESS_CHANGED`, like every other service. |
 | **Organization and project deletion** | `events.md` (`organization.deleted`, `project.deleted` not built) | Polis can suspend and archive, never delete. |
 
 ## 3. Services that don't exist yet
@@ -38,7 +38,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | Service | Where it's designed | What waits for it |
 |---|---|---|
 | **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins. |
-| **Kriterion**: evaluations | `tasks.md`, `skills.md`, `learning.md` | `judge` checks; quality per agent version and skill version; skill evolution (phase 4). |
+| **Kriterion**: offline evaluations (evaluators, their versions and `judge` checks are built: `../kriterion/`) | `../kriterion/CLAUDE.md`, `skills.md`, `learning.md` | Iris's Evaluators page; quality per agent version and skill version; skill evolution (phase 4). |
 | **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
 
@@ -50,7 +50,6 @@ Nothing can be deployed today. Every item here blocks a first production environ
 **Initium**
 - Switching the colleagues step to Polis's invitations once they exist (`../initium/CLAUDE.md`, open question 1).
 - Templates (suggested structure, a starter agent); what happens to abandoned organizations (open questions 3 and 4).
-- Its end-to-end tests have never run (no Docker where they were written): CI's first run is the first.
 
 **Hephaestus**
 - Policy checks: changing a task's output, adding messages to the input (`policies.md`, Next steps 2). `redact` and `transform` on the input and tool calls, denied tool calls returned to the agent, and decisions on the run's trace in Jaeger and Langfuse are built (2026-12-05).
@@ -107,13 +106,13 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 
 
 - ~~`models.md` said policy checks, the gateway's HTTP endpoint and LLM spans to Langfuse weren't built~~: all three are; corrected.
-- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), and since 2026-12-05 every service but Loculus refuses a token older than a change to its principal's access (`AccessChangesModule`; Loculus stays in section 2).
+- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), and since 2026-12-05 every service refuses a token older than a change to its principal's access (`AccessChangesModule`; Loculus since 2026-12-09).
 - ~~`../faber/CLAUDE.md` said services don't read OpenBao yet~~: they do for tenants' secrets; it now says only their own configuration secrets are missing.
 
 ## Suggested order
 
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
-3. Rate limiting on the other services' APIs (Pistis, Hephaestus and Proxenos are done).
+3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
 4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.
-5. Themis's pages in Iris (its first slice and pins are built), then Kriterion.
+5. Themis's and Kriterion's pages in Iris (both services' first slices are built), then Kriterion's offline evaluations.

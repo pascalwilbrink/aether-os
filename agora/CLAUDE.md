@@ -35,6 +35,8 @@ On a Postgres volume made before Agora, create its database once: `docker compos
 
 Validated at startup (`libs/core/src/config/env.ts`, `agoraConfigModule()`); locally from `.env`: `DATABASE_URL`, `RABBITMQ_URL`, `OUTBOX_RELAY_INTERVAL_MS` (1000), `PORT` (3008), `PISTIS_ISSUER` (and `PISTIS_JWKS` in tests), `PISTIS_CLIENT_ID` (`agora`) and `PISTIS_CLIENT_SECRET` (Agora's own client at Pistis, client credentials with `platform:read`; outside production Pistis registers `agora` / `agora-dev-secret`), for its calls to Polis (`POLIS_URL`), Hephaestus (`HEPHAESTUS_URL`), Pylon (`PYLON_URL`) and Themis (`THEMIS_URL`).
 
+**Rate limits** (`../docs/api.md`, Rate limiting): Krepis's `RateLimitModule`, counted in Agora's database (`rate_limit_windows`, migration `RateLimitWindows`); platform services' own tokens are never limited. Every route `RATE_LIMIT_DEFAULT` (1,200 a minute per caller); no named limits yet. `RATE_LIMITS` changes them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
+
 ## Architecture
 
 Same layout as Kairos (`../kairos/CLAUDE.md`): `src/` is the app shell, code lives in libraries under `libs/`, aliased `@agora/<name>`. Dependency graph: `core` ← `tenancy` ← `skills` ← `agents` ← `councils`. Every entity is listed in `src/database/entities.ts`.

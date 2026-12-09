@@ -30,9 +30,9 @@ Aether OS is a set of independently deployable services, each owning its own dom
 | **Initium** | 3015 | Onboarding: a signed-in person creates an organization from scratch and sets it up (departments and teams, a first project, a model key, colleagues), with their own token | Active (API only) |
 | **Faber** | – | Deployments: a command-line tool that generates a Pulumi TypeScript program for each service and the shared platform, for Kubernetes first and other targets later (commander and inquirer) | Scaffold |
 | **Krepis** | – | `@aether-os/krepis`, the shared foundation library for the NestJS services: tokens and permissions, events and the outbox, transactions, pagination, HTTP conventions, telemetry and logging | Active (library) |
-| **Themis** | 3016 | Policies: versioned Rego policy sets per organization and project, served to OPA, enforced with the Agent Policy Specification | Scaffold |
+| **Themis** | 3016 | Policies: versioned Rego policy sets per organization and project, served to OPA, enforced with the Agent Policy Specification | Active (first slice) |
 | **Echo** | 3017 | Voice: talking to agents over WebRTC, in the same session as the chat (Python) | Scaffold |
-| **Kriterion** | – | Evaluation of agent quality, per agent and skill version | Separate project |
+| **Kriterion** | 3018 | Evaluation of agent quality: versioned LLM-judge evaluators per organization, judging tasks' `judge` acceptance criteria through Pylon | Active (first slice) |
 
 The API of each service is specified in [`contracts/`](contracts/) (OpenAPI and AsyncAPI). Every service serves `/health/live` and `/health`.
 

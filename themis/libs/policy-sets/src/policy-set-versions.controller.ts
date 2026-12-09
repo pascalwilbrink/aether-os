@@ -10,7 +10,13 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { Created, RequirePermission, ZodSerializerDto } from '@themis/core';
+import {
+  Created,
+  RequirePermission,
+  ZodSerializerDto,
+  RATE_LIMITS,
+  RateLimit,
+} from '@themis/core';
 
 import { ListPolicySetVersionsQuery } from './dto/list-policy-set-versions.query.js';
 import { PolicyCheckResponse } from './dto/policy-check.response.js';
@@ -67,6 +73,7 @@ export class PolicySetVersionsController {
   }
 
   @Post(':versionId/check')
+  @RateLimit(...RATE_LIMITS.versionChecks)
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(PolicyCheckResponse)
@@ -77,6 +84,7 @@ export class PolicySetVersionsController {
   }
 
   @Post(':versionId/publish')
+  @RateLimit(...RATE_LIMITS.versionChecks)
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(PolicySetVersionResponse)

@@ -3,6 +3,7 @@ export * from './tasks.service.js';
 export * from './task-budgets.service.js';
 export * from './task-queue.js';
 export * from './task-context.js';
+export * from './evaluator-pins.js';
 export * from './task-fields.js';
 export * from './untrusted-inputs.js';
 export type { TaskResponse } from './dto/task.response.js';

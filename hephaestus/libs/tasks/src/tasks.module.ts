@@ -16,6 +16,11 @@ import {
   SeshatTaskContextSource,
   TaskContextSource,
 } from './task-context.js';
+import {
+  EvaluatorPins,
+  KriterionEvaluatorPins,
+  NoEvaluatorPins,
+} from './evaluator-pins.js';
 import { TaskQueue } from './task-queue.js';
 import { TasksService } from './tasks.service.js';
 
@@ -43,7 +48,24 @@ import { TasksService } from './tasks.service.js';
           : new NoTaskContextSource();
       },
     },
+    {
+      // Judge checks pin Kriterion's evaluator versions (kriterion/CLAUDE.md).
+      provide: EvaluatorPins,
+      inject: [ConfigService, ServiceTokens],
+      useFactory: (config: ConfigService<Env, true>, tokens: ServiceTokens) => {
+        const url = config.get('KRITERION_URL', { infer: true });
+        return url
+          ? new KriterionEvaluatorPins(url, tokens)
+          : new NoEvaluatorPins();
+      },
+    },
   ],
-  exports: [TaskBudgetsService, TasksService, TaskQueue, TaskContextSource],
+  exports: [
+    TaskBudgetsService,
+    TasksService,
+    TaskQueue,
+    TaskContextSource,
+    EvaluatorPins,
+  ],
 })
 export class TasksModule {}
