@@ -47,6 +47,7 @@ export class BudgetMapper {
       spentUsd: decimal(spentUsd),
       windowStart: window.start?.toISOString() ?? null,
       thresholdPercent: THRESHOLD_PERCENT,
+      version: budget?.version ?? 0,
       updatedAt:
         budget && budget.version > 0 ? budget.updatedAt.toISOString() : null,
     };

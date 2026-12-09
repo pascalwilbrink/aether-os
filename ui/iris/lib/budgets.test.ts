@@ -15,6 +15,7 @@ const budget = (limitUsd: string | null, spentUsd: string): Budget => ({
   spentUsd,
   windowStart: "2026-11-01T00:00:00.000Z",
   thresholdPercent: 80,
+  version: 0,
   updatedAt: null,
 });
 

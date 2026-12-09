@@ -14,6 +14,7 @@ import {
   Transactional,
   type ApiTypes,
   type Env,
+  assertIfMatch,
 } from '@pylon/core';
 import { ModelKeyInvalidError } from '@pylon/catalog';
 import { TenancyService } from '@pylon/tenancy';
@@ -101,6 +102,8 @@ export class ModelKeysService {
         lock: { mode: 'pessimistic_write' },
       })) ??
       this.mapper.toEntity(organizationId, scope, scopeId, provider, now);
+    assertIfMatch(entity.version, `The ${provider} key`);
+    entity.version += 1;
     entity.hint = settings.apiKey ? hintOf(settings.apiKey) : null;
     entity.baseUrl = settings.baseUrl ?? null;
     entity.updatedBy = this.access.principal().sub;
@@ -122,6 +125,11 @@ export class ModelKeysService {
     provider: ApiTypes.ModelProvider,
   ): Promise<void> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    const entity = await this.keys.findOne({
+      where: { organizationId, scope, scopeId, provider },
+      lock: { mode: 'pessimistic_write' },
+    });
+    assertIfMatch(entity?.version ?? 0, `The ${provider} key`);
     await this.keys.delete({ organizationId, scope, scopeId, provider });
     await this.store(() =>
       this.secrets.delete(this.path(organizationId, scope, scopeId, provider)),

@@ -11,6 +11,7 @@ import {
   type ApiTypes,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@kairos/core';
 import { TenancyService } from '@kairos/tenancy';
 
@@ -201,6 +202,7 @@ export class AutomationsService {
       automationId,
       true,
     );
+    assertIfMatch(entity.version, `Automation ${automationId}`);
     if (apply(entity)) {
       entity.version += 1;
       entity.updatedAt = new Date();

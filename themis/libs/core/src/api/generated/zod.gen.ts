@@ -41,6 +41,7 @@ export const zUpdatePolicySetRequest = z.object({
 });
 
 export const zPolicySetResponse = z.object({
+  version: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
   scope: zPolicySetScope,
@@ -81,6 +82,7 @@ export const zPolicySetVersionRequest = z.object({
 });
 
 export const zPolicySetVersionResponse = z.object({
+  revision: z.int().gte(1),
   id: z.uuid(),
   policySetId: z.uuid(),
   organizationId: z.uuid(),
@@ -200,6 +202,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -242,6 +253,10 @@ export const zGetPolicySetResponse = zPolicySetResponse;
 
 export const zUpdatePolicySetBody = zUpdatePolicySetRequest;
 
+export const zUpdatePolicySetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdatePolicySetPath = z.object({
   organizationId: z.uuid(),
   policySetId: z.uuid(),
@@ -251,6 +266,10 @@ export const zUpdatePolicySetPath = z.object({
  * Changed
  */
 export const zUpdatePolicySetResponse = zPolicySetResponse;
+
+export const zArchivePolicySetHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zArchivePolicySetPath = z.object({
   organizationId: z.uuid(),
@@ -302,6 +321,10 @@ export const zGetPolicySetVersionResponse = zPolicySetVersionResponse;
 
 export const zUpdatePolicySetVersionBody = zPolicySetVersionRequest;
 
+export const zUpdatePolicySetVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdatePolicySetVersionPath = z.object({
   organizationId: z.uuid(),
   policySetId: z.uuid(),
@@ -324,6 +347,10 @@ export const zCheckPolicySetVersionPath = z.object({
  */
 export const zCheckPolicySetVersionResponse = zPolicyCheckResponse;
 
+export const zPublishPolicySetVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zPublishPolicySetVersionPath = z.object({
   organizationId: z.uuid(),
   policySetId: z.uuid(),
@@ -334,6 +361,10 @@ export const zPublishPolicySetVersionPath = z.object({
  * Published
  */
 export const zPublishPolicySetVersionResponse = zPolicySetVersionResponse;
+
+export const zDeprecatePolicySetVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zDeprecatePolicySetVersionPath = z.object({
   organizationId: z.uuid(),

@@ -41,122 +41,144 @@ paths:
     post:
       tags: [organizations]
       operationId: createOrganization
-      x-permission: 'any user (becomes its `owner`), or a platform service with `platform:manage`'
+      x-permission: "any user (becomes its `owner`), or a platform service with `platform:manage`"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateOrganizationRequest' }
+            schema: { $ref: "#/components/schemas/CreateOrganizationRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [organizations]
       operationId: listOrganizations
-      x-permission: 'platform services with `platform:read`'
+      x-permission: "platform services with `platform:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+              schema: { $ref: "#/components/schemas/OrganizationPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /v1/organizations/by-slug/{slug}:
     get:
       tags: [organizations]
       operationId: getOrganizationBySlug
-      x-permission: 'the token''s own organization, or `platform:read`'
+      x-permission: "the token's own organization, or `platform:read`"
       parameters:
         - name: slug
           in: path
           required: true
           schema: { type: string }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [organizations]
       operationId: getOrganization
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/suspend:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [organizations]
       operationId: suspendOrganization
-      x-permission: '`platform:manage`'
+      x-permission: "`platform:manage`"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Suspended (or already suspended)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/activate:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [organizations]
       operationId: activateOrganization
-      x-permission: '`platform:manage`'
+      x-permission: "`platform:manage`"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Active (or already active)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/departments:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [departments]
       operationId: createDepartment
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Creates an active department. Departments are optional: they group
         an organization's projects (a project is in at most one). They grant
@@ -165,65 +187,69 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateDepartmentRequest' }
+            schema: { $ref: "#/components/schemas/CreateDepartmentRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DepartmentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/DepartmentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [departments]
       operationId: listDepartments
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       parameters:
         - name: status
           in: query
           required: false
           description: Only active, or only archived, departments.
-          schema: { $ref: '#/components/schemas/DepartmentStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/DepartmentStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DepartmentPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/DepartmentPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/departments/{departmentId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
     get:
       tags: [departments]
       operationId: getDepartment
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DepartmentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/DepartmentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [departments]
       operationId: updateDepartment
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Replaces the name and description (the slug stays). Unchanged → no
         new version and no event. An archived department can't be changed
@@ -232,47 +258,63 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateDepartmentRequest' }
+            schema: { $ref: "#/components/schemas/UpdateDepartmentRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DepartmentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/DepartmentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/departments/{departmentId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
     post:
       tags: [departments]
       operationId: archiveDepartment
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Archives the department (final). Refused while an active project is
         in it (`DEPARTMENT_HAS_PROJECTS`): move those projects out first.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DepartmentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/DepartmentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/persons/announce:
     post:
       tags: [persons]
       operationId: announcePersons
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Publishes every person of every organization again as `person.updated`,
         at their current version (no new version): the backfill for services
@@ -282,21 +324,21 @@ paths:
         Consumers keep what they have when it's as new, so running it again
         is harmless.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The events are in the outbox
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AnnouncementResponse' }
+              schema: { $ref: "#/components/schemas/AnnouncementResponse" }
 
   /v1/organizations/{organizationId}/persons:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [persons]
       operationId: createPerson
-      x-permission: '`member:manage`'
+      x-permission: "`member:manage`"
       description: |
         Records a person of the organization, in any of its active
         departments (`DEPARTMENT_ARCHIVED`; another organization's is `404`).
@@ -310,24 +352,26 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PersonRequest' }
+            schema: { $ref: "#/components/schemas/PersonRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PersonResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/PersonResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [persons]
       operationId: listPersons
-      x-permission: '`member:read`, or `platform:read`'
+      x-permission: "`member:read`, or `platform:read`"
       parameters:
         - name: departmentId
           in: query
@@ -339,22 +383,22 @@ paths:
           required: false
           description: Only the person linked to this Pistis user.
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PersonPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/PersonPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/persons/{personId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
       - name: personId
         in: path
         required: true
@@ -362,21 +406,23 @@ paths:
     get:
       tags: [persons]
       operationId: getPerson
-      x-permission: '`member:read`, or `platform:read`'
+      x-permission: "`member:read`, or `platform:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PersonResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/PersonResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [persons]
       operationId: updatePerson
-      x-permission: '`member:manage`'
+      x-permission: "`member:manage`"
       description: |
         Replaces the person's fields and departments (departments it joins
         must be active; one it stays in may be archived). A new email
@@ -386,37 +432,51 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PersonRequest' }
+            schema: { $ref: "#/components/schemas/PersonRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PersonResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/PersonResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
     delete:
       tags: [persons]
       operationId: deletePerson
-      x-permission: '`member:manage`'
+      x-permission: "`member:manage`"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Deleted }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/teams:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [teams]
       operationId: createTeam
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Creates an active team of the organization, in any of its active
         departments (`DEPARTMENT_ARCHIVED`; another organization's is
@@ -427,29 +487,31 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateTeamRequest' }
+            schema: { $ref: "#/components/schemas/CreateTeamRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TeamResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [teams]
       operationId: listTeams
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/TeamStatus' }
+          schema: { $ref: "#/components/schemas/TeamStatus" }
         - name: departmentId
           in: query
           required: false
@@ -460,41 +522,43 @@ paths:
           required: false
           description: Only the teams this person is in.
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TeamPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/teams/{teamId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TeamId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TeamId"
     get:
       tags: [teams]
       operationId: getTeam
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TeamResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [teams]
       operationId: updateTeam
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Replaces the name, description and departments (the slug stays;
         departments it joins must be active, one it stays in may be
@@ -504,48 +568,64 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateTeamRequest' }
+            schema: { $ref: "#/components/schemas/UpdateTeamRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TeamResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/teams/{teamId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TeamId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TeamId"
     post:
       tags: [teams]
       operationId: archiveTeam
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: Archives the team (final); its members and departments stay, for the record.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TeamResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/teams/{teamId}/members:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TeamId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TeamId"
     post:
       tags: [teams]
       operationId: addTeamMember
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Adds a person of the organization to the team (another
         organization's is `404`), once (`TEAM_MEMBER_EXISTS`); the team must
@@ -555,40 +635,40 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AddTeamMemberRequest' }
+            schema: { $ref: "#/components/schemas/AddTeamMemberRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Added
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamMemberResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TeamMemberResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [teams]
       operationId: listTeamMembers
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TeamMemberPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TeamMemberPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/teams/{teamId}/members/{personId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TeamId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TeamId"
       - name: personId
         in: path
         required: true
@@ -596,23 +676,23 @@ paths:
     delete:
       tags: [teams]
       operationId: removeTeamMember
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: Takes the person out of the team (`404` when they aren't in it); the team must be active.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Removed }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/projects:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [projects]
       operationId: createProject
-      x-permission: '`project:create`'
+      x-permission: "`project:create`"
       description: |
         Creates an active project. Its creator gets the highest role their
         organization role allows in it (a `member` becomes `approver`, a
@@ -624,90 +704,102 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateProjectRequest' }
+            schema: { $ref: "#/components/schemas/CreateProjectRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ProjectResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [projects]
       operationId: listProjects
-      x-permission: '`org:read`; lists only the projects the caller can read (all with `platform:read`)'
+      x-permission: "`org:read`; lists only the projects the caller can read (all with `platform:read`)"
       parameters:
         - name: departmentId
           in: query
           required: false
           description: Only the projects in this department.
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ProjectPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     get:
       tags: [projects]
       operationId: getProject
-      x-permission: '`project:read` in that project, or `platform:read`'
+      x-permission: "`project:read` in that project, or `platform:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ProjectResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [projects]
       operationId: archiveProject
-      x-permission: '`project:manage` in that project'
+      x-permission: "`project:manage` in that project"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ProjectResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/department:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     put:
       tags: [projects]
       operationId: setProjectDepartment
-      x-permission: '`project:manage` in that project'
+      x-permission: "`project:manage` in that project"
       description: |
         Moves the project into a department, or out of one (`null`). The
         department must be active (`DEPARTMENT_ARCHIVED`) and the project
@@ -716,90 +808,102 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetProjectDepartmentRequest' }
+            schema: { $ref: "#/components/schemas/SetProjectDepartmentRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ProjectResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/memberships:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [memberships]
       operationId: createMembership
-      x-permission: '`member:manage`; granting `owner` needs an `owner`'
+      x-permission: "`member:manage`; granting `owner` needs an `owner`"
       description: Adds a principal to the organization with one or more roles.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateMembershipRequest' }
+            schema: { $ref: "#/components/schemas/CreateMembershipRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MembershipResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/MembershipResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [memberships]
       operationId: listMemberships
-      x-permission: '`member:read`, or `platform:read` (Pistis, for the organization''s people)'
+      x-permission: "`member:read`, or `platform:read` (Pistis, for the organization's people)"
       parameters:
         - name: subjectType
           in: query
           required: false
           description: Only users, or only service accounts.
-          schema: { $ref: '#/components/schemas/SubjectType' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/SubjectType" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MembershipPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/MembershipPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/memberships/{membershipId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/MembershipId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/MembershipId"
     get:
       tags: [memberships]
       operationId: getMembership
-      x-permission: '`member:read`'
+      x-permission: "`member:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MembershipResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/MembershipResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [memberships]
       operationId: updateMembership
-      x-permission: '`member:manage`; changing an `owner`''s roles, or granting `owner`, needs an `owner`'
+      x-permission: "`member:manage`; changing an `owner`'s roles, or granting `owner`, needs an `owner`"
       description: |
         Replaces the membership's roles. The organization keeps at least one
         owner: taking `owner` from the last one is `LAST_OWNER`.
@@ -807,38 +911,52 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateMembershipRequest' }
+            schema: { $ref: "#/components/schemas/UpdateMembershipRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MembershipResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/MembershipResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
     delete:
       tags: [memberships]
       operationId: deleteMembership
-      x-permission: '`member:manage`; removing an `owner` needs an `owner`'
+      x-permission: "`member:manage`; removing an `owner` needs an `owner`"
       description: |
         Removes the principal from the organization; never its last owner
         (`LAST_OWNER`).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Deleted }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/memberships:
     get:
       tags: [memberships]
       operationId: listMembershipsOfSubject
-      x-permission: 'the caller''s own memberships (`subject` = the token''s `sub`), or `platform:read`'
+      x-permission: "the caller's own memberships (`subject` = the token's `sub`), or `platform:read`"
       description: |
         Every organization membership of one principal, across organizations,
         with each organization's name and slug. Pistis uses it to put
@@ -849,31 +967,31 @@ paths:
         - name: subjectType
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/SubjectType' }
+          schema: { $ref: "#/components/schemas/SubjectType" }
         - name: subject
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/Subject' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/Subject" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SubjectMembershipPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+              schema: { $ref: "#/components/schemas/SubjectMembershipPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/memberships:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [project-memberships]
       operationId: createProjectMembership
-      x-permission: '`project-member:manage` in that project'
+      x-permission: "`project-member:manage` in that project"
       description: |
         Grants a member of the organization one role in the project. The
         role can't exceed what the organization role allows (`member` →
@@ -885,89 +1003,109 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateProjectMembershipRequest' }
+            schema:
+              { $ref: "#/components/schemas/CreateProjectMembershipRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectMembershipResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ProjectMembershipResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [project-memberships]
       operationId: listProjectMemberships
-      x-permission: '`project:read` in that project'
+      x-permission: "`project:read` in that project"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectMembershipPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ProjectMembershipPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/memberships/{membershipId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/MembershipId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/MembershipId"
     get:
       tags: [project-memberships]
       operationId: getProjectMembership
-      x-permission: '`project:read` in that project'
+      x-permission: "`project:read` in that project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectMembershipResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ProjectMembershipResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [project-memberships]
       operationId: updateProjectMembership
-      x-permission: '`project-member:manage` in that project'
+      x-permission: "`project-member:manage` in that project"
       description: Replaces the role (same cap as granting).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateProjectMembershipRequest' }
+            schema:
+              { $ref: "#/components/schemas/UpdateProjectMembershipRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectMembershipResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ProjectMembershipResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
     delete:
       tags: [project-memberships]
       operationId: deleteProjectMembership
-      x-permission: '`project-member:manage` in that project'
+      x-permission: "`project-member:manage` in that project"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Deleted }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/project-memberships:
     get:
@@ -985,22 +1123,22 @@ paths:
         - name: subjectType
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/SubjectType' }
+          schema: { $ref: "#/components/schemas/SubjectType" }
         - name: subject
           in: query
           required: true
-          schema: { $ref: '#/components/schemas/Subject' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/Subject" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProjectMembershipPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+              schema: { $ref: "#/components/schemas/ProjectMembershipPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
 components:
   parameters:
@@ -1029,8 +1167,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -1039,19 +1177,21 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -1074,18 +1214,18 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
 
     # ---------- shared ----------
     Slug:
       type: string
       minLength: 3
       maxLength: 63
-      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+      pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
       description: Lowercase letters, digits and single hyphens.
     Timestamp:
       type: string
@@ -1108,28 +1248,29 @@ components:
       required: [name, slug]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        slug: { $ref: '#/components/schemas/Slug' }
+        slug: { $ref: "#/components/schemas/Slug" }
     OrganizationResponse:
       type: object
-      required: [id, name, slug, status, createdBy, createdAt, updatedAt, version]
+      required:
+        [id, name, slug, status, createdBy, createdAt, updatedAt, version]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         slug: { type: string }
-        status: { $ref: '#/components/schemas/OrganizationStatus' }
+        status: { $ref: "#/components/schemas/OrganizationStatus" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
-        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
     OrganizationPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/OrganizationResponse' }
+              items: { $ref: "#/components/schemas/OrganizationResponse" }
 
     # ---------- departments ----------
     DepartmentStatus:
@@ -1142,7 +1283,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         slug:
-          $ref: '#/components/schemas/Slug'
+          $ref: "#/components/schemas/Slug"
           description: Unique within the organization.
         description: { type: string, maxLength: 2000 }
     UpdateDepartmentRequest:
@@ -1154,27 +1295,39 @@ components:
         description: { type: string, maxLength: 2000 }
     DepartmentResponse:
       type: object
-      required: [id, organizationId, name, slug, description, status, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          slug,
+          description,
+          status,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         name: { type: string }
         slug: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/DepartmentStatus' }
+        status: { $ref: "#/components/schemas/DepartmentStatus" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
-        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
     DepartmentPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/DepartmentResponse' }
+              items: { $ref: "#/components/schemas/DepartmentResponse" }
 
     # ---------- persons ----------
     PersonRequest:
@@ -1188,13 +1341,13 @@ components:
           format: email
           maxLength: 320
           description: Unique in the organization (case-insensitive); stored in lowercase. Links the person to the Pistis user with this address.
-        description: { type: string, maxLength: 2000, default: '' }
+        description: { type: string, maxLength: 2000, default: "" }
         role:
-          type: [string, 'null']
+          type: [string, "null"]
           maxLength: 200
           description: Their job title, e.g. "Backend engineer". Informational; permissions stay on memberships.
         gender:
-          type: [string, 'null']
+          type: [string, "null"]
           maxLength: 100
           description: As the person describes it; optional.
         departmentIds:
@@ -1206,26 +1359,41 @@ components:
           description: The organization's departments the person is in.
     PersonResponse:
       type: object
-      required: [id, organizationId, name, email, description, role, gender, departmentIds, userId, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          email,
+          description,
+          role,
+          gender,
+          departmentIds,
+          userId,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         name: { type: string }
         email: { type: string }
         description: { type: string }
-        role: { type: [string, 'null'] }
-        gender: { type: [string, 'null'] }
+        role: { type: [string, "null"] }
+        gender: { type: [string, "null"] }
         departmentIds:
           type: array
           items: { type: string, format: uuid }
         userId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The Pistis user (their `sub`) with the same email address, once linked.
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
-        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
     AnnouncementResponse:
       type: object
       required: [announced]
@@ -1236,13 +1404,13 @@ components:
           description: How many were published.
     PersonPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/PersonResponse' }
+              items: { $ref: "#/components/schemas/PersonResponse" }
 
     # ---------- teams ----------
     TeamStatus:
@@ -1261,11 +1429,11 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         slug:
-          $ref: '#/components/schemas/Slug'
+          $ref: "#/components/schemas/Slug"
           description: Unique within the organization.
-        description: { type: string, maxLength: 2000, default: '' }
+        description: { type: string, maxLength: 2000, default: "" }
         departmentIds:
-          $ref: '#/components/schemas/TeamDepartmentIds'
+          $ref: "#/components/schemas/TeamDepartmentIds"
           default: []
     UpdateTeamRequest:
       type: object
@@ -1274,10 +1442,23 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string, maxLength: 2000 }
-        departmentIds: { $ref: '#/components/schemas/TeamDepartmentIds' }
+        departmentIds: { $ref: "#/components/schemas/TeamDepartmentIds" }
     TeamResponse:
       type: object
-      required: [id, organizationId, name, slug, description, departmentIds, status, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          slug,
+          description,
+          departmentIds,
+          status,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -1287,26 +1468,31 @@ components:
         departmentIds:
           type: array
           items: { type: string, format: uuid }
-        status: { $ref: '#/components/schemas/TeamStatus' }
+        status: { $ref: "#/components/schemas/TeamStatus" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
-        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
     TeamPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/TeamResponse' }
+              items: { $ref: "#/components/schemas/TeamResponse" }
     AddTeamMemberRequest:
       type: object
       additionalProperties: false
       required: [personId]
       properties:
-        personId: { type: string, format: uuid, description: A person of the organization. }
+        personId:
+          {
+            type: string,
+            format: uuid,
+            description: A person of the organization.,
+          }
     TeamMemberResponse:
       type: object
       required: [teamId, personId, addedBy, addedAt]
@@ -1314,16 +1500,16 @@ components:
         teamId: { type: string, format: uuid }
         personId: { type: string, format: uuid }
         addedBy: { type: string }
-        addedAt: { $ref: '#/components/schemas/Timestamp' }
+        addedAt: { $ref: "#/components/schemas/Timestamp" }
     TeamMemberPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/TeamMemberResponse' }
+              items: { $ref: "#/components/schemas/TeamMemberResponse" }
 
     # ---------- projects ----------
     ProjectStatus:
@@ -1336,11 +1522,11 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         slug:
-          $ref: '#/components/schemas/Slug'
+          $ref: "#/components/schemas/Slug"
           description: Unique within the organization.
         description: { type: string, maxLength: 2000 }
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department it's in; none when left out.
     SetProjectDepartmentRequest:
@@ -1349,12 +1535,25 @@ components:
       required: [departmentId]
       properties:
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department to move it into; `null` takes it out of its department.
     ProjectResponse:
       type: object
-      required: [id, organizationId, name, slug, description, departmentId, status, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          slug,
+          description,
+          departmentId,
+          status,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -1362,23 +1561,23 @@ components:
         slug: { type: string }
         description: { type: string }
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department it's in, if any.
-        status: { $ref: '#/components/schemas/ProjectStatus' }
+        status: { $ref: "#/components/schemas/ProjectStatus" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
-        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        version: { $ref: "#/components/schemas/Version" }
     ProjectPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ProjectResponse' }
+              items: { $ref: "#/components/schemas/ProjectResponse" }
 
     # ---------- memberships ----------
     SubjectType:
@@ -1397,7 +1596,7 @@ components:
     OrganizationRoles:
       type: array
       minItems: 1
-      items: { $ref: '#/components/schemas/OrganizationRole' }
+      items: { $ref: "#/components/schemas/OrganizationRole" }
       description: |
         One or more roles. Duplicates are ignored; responses list each role
         once, in the order owner, admin, member, viewer.
@@ -1406,38 +1605,50 @@ components:
       additionalProperties: false
       required: [subjectType, subject, roles]
       properties:
-        subjectType: { $ref: '#/components/schemas/SubjectType' }
-        subject: { $ref: '#/components/schemas/Subject' }
-        roles: { $ref: '#/components/schemas/OrganizationRoles' }
+        subjectType: { $ref: "#/components/schemas/SubjectType" }
+        subject: { $ref: "#/components/schemas/Subject" }
+        roles: { $ref: "#/components/schemas/OrganizationRoles" }
     UpdateMembershipRequest:
       type: object
       additionalProperties: false
       required: [roles]
       properties:
-        roles: { $ref: '#/components/schemas/OrganizationRoles' }
+        roles: { $ref: "#/components/schemas/OrganizationRoles" }
     MembershipResponse:
       type: object
-      required: [id, organizationId, subjectType, subject, roles, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          subjectType,
+          subject,
+          roles,
+          version,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        subjectType: { $ref: '#/components/schemas/SubjectType' }
+        subjectType: { $ref: "#/components/schemas/SubjectType" }
         subject: { type: string }
         roles:
           type: array
-          items: { $ref: '#/components/schemas/OrganizationRole' }
+          items: { $ref: "#/components/schemas/OrganizationRole" }
+        version: { $ref: "#/components/schemas/Version" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     MembershipPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/MembershipResponse' }
+              items: { $ref: "#/components/schemas/MembershipResponse" }
 
     ProjectRole:
       type: string
@@ -1451,41 +1662,54 @@ components:
       additionalProperties: false
       required: [subjectType, subject, role]
       properties:
-        subjectType: { $ref: '#/components/schemas/SubjectType' }
-        subject: { $ref: '#/components/schemas/Subject' }
-        role: { $ref: '#/components/schemas/ProjectRole' }
+        subjectType: { $ref: "#/components/schemas/SubjectType" }
+        subject: { $ref: "#/components/schemas/Subject" }
+        role: { $ref: "#/components/schemas/ProjectRole" }
     UpdateProjectMembershipRequest:
       type: object
       additionalProperties: false
       required: [role]
       properties:
-        role: { $ref: '#/components/schemas/ProjectRole' }
+        role: { $ref: "#/components/schemas/ProjectRole" }
     ProjectMembershipResponse:
       type: object
-      required: [id, organizationId, projectId, subjectType, subject, role, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          subjectType,
+          subject,
+          role,
+          version,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
-        subjectType: { $ref: '#/components/schemas/SubjectType' }
+        subjectType: { $ref: "#/components/schemas/SubjectType" }
         subject: { type: string }
-        role: { $ref: '#/components/schemas/ProjectRole' }
+        role: { $ref: "#/components/schemas/ProjectRole" }
+        version: { $ref: "#/components/schemas/Version" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     ProjectMembershipPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ProjectMembershipResponse' }
+              items: { $ref: "#/components/schemas/ProjectMembershipResponse" }
 
     SubjectMembershipResponse:
       allOf:
-        - $ref: '#/components/schemas/MembershipResponse'
+        - $ref: "#/components/schemas/MembershipResponse"
         - type: object
           required: [organization]
           properties:
@@ -1497,17 +1721,18 @@ components:
                 slug: { type: string }
     SubjectMembershipPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/SubjectMembershipResponse' }
+              items: { $ref: "#/components/schemas/SubjectMembershipResponse" }
 
     # ---------- pagination ----------
     PageMeta:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }

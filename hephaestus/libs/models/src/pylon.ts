@@ -48,6 +48,7 @@ export abstract class Pylon {
     taskTreeId: string,
     limitUsd: string | null,
     callerToken: string,
+    ifMatch?: string,
   ): Promise<ApiTypes.BudgetResponse>;
 
   /** Calls, tokens and cost per execution, for those that made calls. */
@@ -106,6 +107,7 @@ export class HttpPylon extends Pylon {
     taskTreeId: string,
     limitUsd: string | null,
     callerToken: string,
+    ifMatch?: string,
   ): Promise<ApiTypes.BudgetResponse> {
     return this.call(
       (client) =>
@@ -113,6 +115,9 @@ export class HttpPylon extends Pylon {
           client,
           path: { organizationId, projectId, taskTreeId },
           body: { limitUsd },
+          ...(ifMatch === undefined
+            ? {}
+            : { headers: { 'If-Match': ifMatch } }),
         }),
       callerToken,
     );

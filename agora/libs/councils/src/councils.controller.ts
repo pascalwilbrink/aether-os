@@ -9,7 +9,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@agora/core';
+import {
+  RequirePermission,
+  Created,
+  ZodSerializerDto,
+  ETag,
+} from '@agora/core';
 
 import { CouncilVersionsService } from './council-versions.service.js';
 import { CouncilsService } from './councils.service.js';
@@ -39,6 +44,7 @@ export class CouncilsController {
   @Created()
   @RequirePermission('council:write')
   @ZodSerializerDto(CouncilResponse)
+  @ETag()
   create(
     @Param() { organizationId }: CouncilsParams,
     @Body() body: CreateCouncilRequest,
@@ -59,6 +65,7 @@ export class CouncilsController {
   @Get(':councilId')
   @RequirePermission('council:read')
   @ZodSerializerDto(CouncilResponse)
+  @ETag()
   findById(@Param() { organizationId, councilId }: CouncilParams) {
     return this.councils.findById(organizationId, councilId);
   }
@@ -67,6 +74,7 @@ export class CouncilsController {
   @RequirePermission('council:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(CouncilResponse)
+  @ETag()
   archive(@Param() { organizationId, councilId }: CouncilParams) {
     return this.councils.archive(organizationId, councilId);
   }

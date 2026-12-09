@@ -84,6 +84,7 @@ describe('Tasks (e2e)', () => {
     expect(tree).toEqual({
       limitUsd: '2',
       token: expect.stringMatching(/^eyJ/),
+      version: 1,
     });
 
     // Read and raised through any task of the tree.
@@ -98,10 +99,18 @@ describe('Tasks (e2e)', () => {
           limitUsd: '2.000000',
         }),
       );
+    // Pylon checks If-Match against the budget's version.
     await owner
       .put(`${base}/${subtask.body.id}/budget`)
+      .set('If-Match', '"0"')
+      .send({ limitUsd: '5' })
+      .expect(412);
+    const raised = await owner
+      .put(`${base}/${subtask.body.id}/budget`)
+      .set('If-Match', '"1"')
       .send({ limitUsd: '5' })
       .expect(200);
+    expect(raised.headers.etag).toBe('"2"');
     expect(pylon.treeBudgets.get(created.body.id)?.limitUsd).toBe('5');
 
     // Only on a top-level task.
@@ -576,8 +585,15 @@ describe('Tasks (e2e)', () => {
       await create(owner, { parentTaskId: child.id }).expect(201)
     ).body;
 
+    const read = await owner.get(`${base}/${parent.id}`).expect(200);
+    expect(read.headers.etag).toBe(`"${read.body.version}"`);
+    await owner
+      .post(`${base}/${parent.id}/cancel`)
+      .set('If-Match', `"${read.body.version + 1}"`)
+      .expect(412);
     const cancelled = await owner
       .post(`${base}/${parent.id}/cancel`)
+      .set('If-Match', read.headers.etag)
       .expect(200);
     expect(cancelled.body).toMatchObject({
       status: 'cancelled',

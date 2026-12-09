@@ -257,6 +257,10 @@ export type KnowledgeItemResponse = {
   alternatives: Array<DecisionAlternative>;
   status: KnowledgeItemStatus;
   version: number;
+  /**
+   * Grows with every change to the item (its content, status or supersession); its `ETag`, which `If-Match` is compared with.
+   */
+  revision: number;
   tags: Array<string>;
   references: Array<KnowledgeReference>;
   source: KnowledgeSource;
@@ -506,6 +510,15 @@ export type Cursor = string;
 export type CommonOpenapiCursor = string;
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
+
+/**
  * Page size.
  */
 export type CommonOpenapiLimit = number;
@@ -700,6 +713,16 @@ export type GetKnowledgeItemResponse =
 
 export type UpdateKnowledgeItemData = {
   body: UpdateKnowledgeItemRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -739,6 +762,13 @@ export type UpdateKnowledgeItemErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -890,6 +920,16 @@ export type ListKnowledgeItemPassagesResponse =
 
 export type AcceptKnowledgeItemData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -930,6 +970,13 @@ export type AcceptKnowledgeItemErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -952,6 +999,16 @@ export type AcceptKnowledgeItemResponse =
 
 export type RejectKnowledgeItemData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -992,6 +1049,13 @@ export type RejectKnowledgeItemErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -1014,6 +1078,16 @@ export type RejectKnowledgeItemResponse =
 
 export type RetireKnowledgeItemData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -1053,6 +1127,13 @@ export type RetireKnowledgeItemErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1137,6 +1218,16 @@ export type CreateKnowledgeDocumentResponse =
 
 export type UpdateKnowledgeDocumentData = {
   body: UpdateKnowledgeDocumentRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -1176,6 +1267,13 @@ export type UpdateKnowledgeDocumentErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1750,6 +1848,16 @@ export type GetDepartmentKnowledgeItemResponse =
 
 export type UpdateDepartmentKnowledgeItemData = {
   body: UpdateKnowledgeItemRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     /**
@@ -1792,6 +1900,13 @@ export type UpdateDepartmentKnowledgeItemErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1882,6 +1997,16 @@ export type ListDepartmentKnowledgeItemVersionsResponse =
 
 export type AcceptDepartmentKnowledgeItemData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     /**
@@ -1925,6 +2050,13 @@ export type AcceptDepartmentKnowledgeItemErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -1947,6 +2079,16 @@ export type AcceptDepartmentKnowledgeItemResponse =
 
 export type RejectDepartmentKnowledgeItemData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     /**
@@ -1990,6 +2132,13 @@ export type RejectDepartmentKnowledgeItemErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -2012,6 +2161,16 @@ export type RejectDepartmentKnowledgeItemResponse =
 
 export type RetireDepartmentKnowledgeItemData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     /**
@@ -2054,6 +2213,13 @@ export type RetireDepartmentKnowledgeItemErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.

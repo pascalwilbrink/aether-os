@@ -20,6 +20,7 @@ import {
   ZodSerializerDto,
   RATE_LIMITS,
   RateLimit,
+  ETag,
 } from '@hephaestus/core';
 
 import { BudgetResponse } from './dto/budget.response.js';
@@ -49,6 +50,7 @@ export class TasksController {
   @RequirePermission('task:create', IN_PROJECT)
   @RateLimit(...RATE_LIMITS.tasksCreate)
   @ZodSerializerDto(TaskResponse)
+  @ETag()
   async create(
     @Param() { organizationId, projectId }: TasksParams,
     @Body() body: CreateTaskRequest,
@@ -91,6 +93,7 @@ export class TasksController {
   @Get(':taskId')
   @RequirePermission('task:read', IN_PROJECT)
   @ZodSerializerDto(TaskResponse)
+  @ETag()
   findById(@Param() { organizationId, projectId, taskId }: TaskParams) {
     return this.tasks.findById(organizationId, projectId, taskId);
   }
@@ -99,6 +102,7 @@ export class TasksController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('task:cancel', IN_PROJECT)
   @ZodSerializerDto(TaskResponse)
+  @ETag()
   cancel(@Param() { organizationId, projectId, taskId }: TaskParams) {
     return this.tasks.cancel(organizationId, projectId, taskId);
   }
@@ -107,6 +111,7 @@ export class TasksController {
   @Get(':taskId/budget')
   @RequirePermission('task:read', IN_PROJECT)
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   getBudget(@Param() { organizationId, projectId, taskId }: TaskBudgetParams) {
     return this.taskBudgets.get(organizationId, projectId, taskId);
   }
@@ -114,6 +119,7 @@ export class TasksController {
   @Put(':taskId/budget')
   @RequirePermission('task:create', IN_PROJECT)
   @ZodSerializerDto(BudgetResponse)
+  @ETag()
   setBudget(
     @Param() { organizationId, projectId, taskId }: TaskBudgetParams,
     @Body() { limitUsd }: SetBudgetRequest,
@@ -132,6 +138,7 @@ export class TasksController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('task:create', IN_PROJECT)
   @ZodSerializerDto(TaskResponse)
+  @ETag()
   retry(@Param() { organizationId, projectId, taskId }: TaskParams) {
     return this.tasks.retry(organizationId, projectId, taskId);
   }

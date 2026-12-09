@@ -8,6 +8,7 @@ import {
   Transactional,
   type ApiTypes,
   type Env,
+  assertIfMatch,
 } from '@hephaestus/core';
 import { TasksService } from '@hephaestus/tasks';
 import { ProjectsService } from '@hephaestus/tenancy';
@@ -72,6 +73,7 @@ export class ReviewsService {
     if (!artifact) {
       throw new NotFoundException(`Artifact ${artifactId} not found`);
     }
+    assertIfMatch(artifact.version, `Artifact ${artifactId}`);
     if (artifact.status !== 'draft') {
       throw new ArtifactNotDraftError(artifact.id, artifact.status);
     }

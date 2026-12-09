@@ -96,6 +96,7 @@ export type {
   GetUserErrors,
   GetUserResponse,
   GetUserResponses,
+  IfMatch,
   Limit,
   LinkUserProviderData,
   LinkUserProviderError,

@@ -9,7 +9,7 @@ import {
   Put,
 } from '@nestjs/common';
 
-import { RequirePermission, ZodSerializerDto } from '@pylon/core';
+import { RequirePermission, ZodSerializerDto, ETag } from '@pylon/core';
 
 import {
   ModelKeyList,
@@ -35,6 +35,7 @@ export class ModelKeysController {
   @Put(':provider')
   @RequirePermission('org:secret:write')
   @ZodSerializerDto(ModelKeyResponse)
+  @ETag()
   set(
     @Param() { organizationId, provider }: OrganizationModelKeyParams,
     @Body() body: SetModelKeyRequest,

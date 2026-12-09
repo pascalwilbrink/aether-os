@@ -180,10 +180,31 @@ describe('Policy sets (e2e)', () => {
       2, 1,
     ]);
 
-    await admin
+    const read = await admin
+      .get(`${base}/${set.id}/versions/${first.id}`)
+      .expect(200);
+    expect(read.headers.etag).toBe('"1"');
+    const edited = await admin
       .put(`${base}/${set.id}/versions/${first.id}`)
+      .set('If-Match', read.headers.etag)
       .send({ modules: [denyShell], params: { denied: ['rm'] } })
       .expect(200);
+    expect(edited.headers.etag).toBe('"2"');
+    // An edit from the draft as it was before: refused.
+    const stale = await admin
+      .put(`${base}/${set.id}/versions/${first.id}`)
+      .set('If-Match', read.headers.etag)
+      .send({ modules: [denyShell], params: {} })
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
+    // The set's own version is its ETag too.
+    const setRead = await admin.get(`${base}/${set.id}`).expect(200);
+    expect(setRead.headers.etag).toBe(`"${setRead.body.version}"`);
+    await admin
+      .put(`${base}/${set.id}`)
+      .set('If-Match', `"${setRead.body.version + 1}"`)
+      .send({ name: 'Renamed', description: '' })
+      .expect(412);
 
     // Duplicate paths, only tests, a path leaving its directory.
     await admin

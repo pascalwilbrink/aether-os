@@ -103,8 +103,11 @@ describe('Task templates (e2e)', () => {
       updatedAt: expect.any(String),
     });
 
+    const read = await owner.get(`${templates}/${created.id}`).expect(200);
+    expect(read.headers.etag).toBe('"1"');
     const v2 = await owner
       .post(`${templates}/${created.id}/versions`)
+      .set('If-Match', read.headers.etag)
       .send({
         title: 'Fix {{issue}}',
         instructions: 'Fix {{issue}}, with a test that shows it.',
@@ -114,6 +117,18 @@ describe('Task templates (e2e)', () => {
       })
       .expect(201);
     expect(v2.body).toMatchObject({ templateId: created.id, version: 2 });
+    // An edit made from version 1 after someone saved version 2: refused.
+    const stale = await owner
+      .post(`${templates}/${created.id}/versions`)
+      .set('If-Match', read.headers.etag)
+      .send({
+        title: 'Fix {{issue}}',
+        instructions: 'Something else.',
+        agentId,
+        inputs: [{ name: 'issue' }],
+      })
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
 
     const versions = await owner
       .get(`${templates}/${created.id}/versions`)

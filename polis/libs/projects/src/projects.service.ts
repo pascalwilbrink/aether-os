@@ -14,6 +14,7 @@ import {
   type PageRequest,
   type PolisEventPayloads,
   AccessControl,
+  assertIfMatch,
 } from '@polis/core';
 import {
   DepartmentHasProjectsError,
@@ -134,6 +135,7 @@ export class ProjectsService {
     await this.organizations.assertAcceptsWrites(organizationId);
 
     const entity = await this.load(organizationId, projectId, true);
+    assertIfMatch(entity.version, `Project ${projectId}`);
     const next = nextProjectStatus(entity.status, 'archive');
     if (next !== entity.status) {
       entity.status = next;
@@ -165,6 +167,7 @@ export class ProjectsService {
   ): Promise<ProjectResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, projectId, true);
+    assertIfMatch(entity.version, `Project ${projectId}`);
     if (entity.status !== 'active') {
       throw new ProjectArchivedError(projectId);
     }

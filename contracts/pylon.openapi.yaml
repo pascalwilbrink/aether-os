@@ -36,7 +36,7 @@ paths:
     post:
       tags: [providers]
       operationId: callAnthropicMessages
-      x-permission: '`model:invoke` in the token''s project (task tokens, and session tokens: `../docs/interaction.md`)'
+      x-permission: "`model:invoke` in the token's project (task tokens, and session tokens: `../docs/interaction.md`)"
       x-pass-through: true
       description: |
         Anthropic's Messages API (`POST /v1/messages`), passed through: point
@@ -53,24 +53,24 @@ paths:
         Pylon's own refusals are problem details; once the provider
         answered, the status and body are the provider's.
       parameters:
-        - $ref: '#/components/parameters/ExecutionIdHeader'
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/ExecutionIdHeader"
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
-        $ref: '#/components/requestBodies/ProviderRequest'
+        $ref: "#/components/requestBodies/ProviderRequest"
       responses:
-        '200': { $ref: '#/components/responses/ProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/ProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/providers/openai/v1/chat/completions:
     post:
       tags: [providers]
       operationId: callOpenAiChatCompletions
-      x-permission: '`model:invoke` in the token''s project (task tokens, and session tokens: `../docs/interaction.md`)'
+      x-permission: "`model:invoke` in the token's project (task tokens, and session tokens: `../docs/interaction.md`)"
       x-pass-through: true
       description: |
         OpenAI's Chat Completions API, passed through (`baseURL`
@@ -78,66 +78,66 @@ paths:
         A streamed request gets `stream_options.include_usage`, so Pylon
         can meter it. Otherwise as `callAnthropicMessages`.
       parameters:
-        - $ref: '#/components/parameters/ExecutionIdHeader'
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/ExecutionIdHeader"
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
-        $ref: '#/components/requestBodies/ProviderRequest'
+        $ref: "#/components/requestBodies/ProviderRequest"
       responses:
-        '200': { $ref: '#/components/responses/ProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/ProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/providers/openai/v1/responses:
     post:
       tags: [providers]
       operationId: callOpenAiResponses
-      x-permission: '`model:invoke` in the token''s project (task tokens, and session tokens: `../docs/interaction.md`)'
+      x-permission: "`model:invoke` in the token's project (task tokens, and session tokens: `../docs/interaction.md`)"
       x-pass-through: true
       description: OpenAI's Responses API, passed through. Otherwise as `callAnthropicMessages`.
       parameters:
-        - $ref: '#/components/parameters/ExecutionIdHeader'
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/ExecutionIdHeader"
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
-        $ref: '#/components/requestBodies/ProviderRequest'
+        $ref: "#/components/requestBodies/ProviderRequest"
       responses:
-        '200': { $ref: '#/components/responses/ProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/ProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/providers/mistral/v1/chat/completions:
     post:
       tags: [providers]
       operationId: callMistralChatCompletions
-      x-permission: '`model:invoke` in the token''s project (task tokens, and session tokens: `../docs/interaction.md`)'
+      x-permission: "`model:invoke` in the token's project (task tokens, and session tokens: `../docs/interaction.md`)"
       x-pass-through: true
       description: Mistral's Chat Completions API, passed through (`baseURL` `<pylon>/v1/providers/mistral/v1`). Otherwise as `callAnthropicMessages`.
       parameters:
-        - $ref: '#/components/parameters/ExecutionIdHeader'
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/ExecutionIdHeader"
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
-        $ref: '#/components/requestBodies/ProviderRequest'
+        $ref: "#/components/requestBodies/ProviderRequest"
       responses:
-        '200': { $ref: '#/components/responses/ProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/ProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/providers/ollama/v1/chat/completions:
     post:
       tags: [providers]
       operationId: callOllamaChatCompletions
-      x-permission: '`model:invoke` in the token''s project (task tokens, and session tokens: `../docs/interaction.md`)'
+      x-permission: "`model:invoke` in the token's project (task tokens, and session tokens: `../docs/interaction.md`)"
       x-pass-through: true
       description: |
         The organization's Ollama server's OpenAI-compatible API (its
@@ -146,58 +146,62 @@ paths:
         private addresses unless allowed, no redirects). Calls are counted,
         not priced. Otherwise as `callOpenAiChatCompletions`.
       parameters:
-        - $ref: '#/components/parameters/ExecutionIdHeader'
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/ExecutionIdHeader"
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
-        $ref: '#/components/requestBodies/ProviderRequest'
+        $ref: "#/components/requestBodies/ProviderRequest"
       responses:
-        '200': { $ref: '#/components/responses/ProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/ProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/providers/google/v1beta/models/{modelAction}:
     parameters:
       - name: modelAction
         in: path
         required: true
-        description: '`<model>:generateContent` or `<model>:streamGenerateContent` (with `?alt=sse`).'
-        schema: { type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}:(generateContent|streamGenerateContent)$' }
+        description: "`<model>:generateContent` or `<model>:streamGenerateContent` (with `?alt=sse`)."
+        schema:
+          {
+            type: string,
+            pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}:(generateContent|streamGenerateContent)$",
+          }
     post:
       tags: [providers]
       operationId: callGoogleGenerateContent
-      x-permission: '`model:invoke` in the token''s project (task tokens, and session tokens: `../docs/interaction.md`)'
+      x-permission: "`model:invoke` in the token's project (task tokens, and session tokens: `../docs/interaction.md`)"
       x-pass-through: true
       description: |
         Google's Gemini API, passed through (`baseURL`
         `<pylon>/v1/providers/google/v1beta`; the task token as the API key,
         `x-goog-api-key`). Otherwise as `callAnthropicMessages`.
       parameters:
-        - $ref: '#/components/parameters/ExecutionIdHeader'
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/ExecutionIdHeader"
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
-        $ref: '#/components/requestBodies/ProviderRequest'
+        $ref: "#/components/requestBodies/ProviderRequest"
       responses:
-        '200': { $ref: '#/components/responses/ProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/ProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/embeddings:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [embeddings]
       operationId: createEmbeddings
-      x-permission: '`model:invoke` in the project (task tokens and service accounts, not people), or a platform service with `model:invoke` (Seshat)'
+      x-permission: "`model:invoke` in the project (task tokens and service accounts, not people), or a platform service with `model:invoke` (Seshat)"
       description: |
         Embeds texts with an `embedding` model of the catalogue, charged to
         the project (and, for a task token, its task tree and agent), after
@@ -205,34 +209,34 @@ paths:
         `ollama` (OpenAI-compatible embeddings). `MODEL_NOT_AVAILABLE` for a
         model that isn't an active or deprecated `embedding` model.
       parameters:
-        - $ref: '#/components/parameters/PurposeHeader'
+        - $ref: "#/components/parameters/PurposeHeader"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/EmbeddingsRequest' }
+            schema: { $ref: "#/components/schemas/EmbeddingsRequest" }
       responses:
-        '200':
+        "200":
           description: One embedding per input, in order
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EmbeddingsResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '402': { $ref: '#/components/responses/BudgetExhausted' }
-        '403': { $ref: '#/components/responses/ModelForbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '502': { $ref: '#/components/responses/ProviderUnavailable' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/EmbeddingsResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/BudgetExhausted" }
+        "403": { $ref: "#/components/responses/ModelForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/budget-checks:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [budgets]
       operationId: checkBudgets
-      x-permission: '`platform:read` (platform services: Hephaestus, before an execution starts or resumes)'
+      x-permission: "`platform:read` (platform services: Hephaestus, before an execution starts or resumes)"
       description: |
         Whether the budgets that would apply to a call have room: the
         narrowest one that ran out (task tree, agent, project, organization),
@@ -241,24 +245,24 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BudgetCheckRequest' }
+            schema: { $ref: "#/components/schemas/BudgetCheckRequest" }
       responses:
-        '200':
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetCheckResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/BudgetCheckResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /v1/organizations/{organizationId}/model-policy-checks:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [models]
       operationId: checkModelPolicy
-      x-permission: '`platform:read` (platform services: Agora, before it creates an agent version)'
+      x-permission: "`platform:read` (platform services: Agora, before it creates an agent version)"
       description: |
         What model policy decides about a model before any call
         (docs/policies.md, Models): the base policies, the organization's
@@ -269,71 +273,81 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ModelPolicyCheckRequest' }
+            schema: { $ref: "#/components/schemas/ModelPolicyCheckRequest" }
       responses:
-        '200':
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelPolicyCheckResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ModelPolicyCheckResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/task-trees/{taskTreeId}/budget:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskTreeId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskTreeId"
     get:
       tags: [budgets]
       operationId: getTaskTreeBudget
-      x-permission: '`task:read` in the project, or `platform:read`'
+      x-permission: "`task:read` in the project, or `platform:read`"
       description: |
         A task tree's budget, for its whole life, by its top-level task's
         ID. Pylon doesn't know tasks: Hephaestus checks the tree and its
         project and passes the caller's token on.
       responses:
-        '200':
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [budgets]
       operationId: setTaskTreeBudget
-      x-permission: '`task:create` in the project'
+      x-permission: "`task:create` in the project"
       description: Sets (or removes) the tree's limit; its paused tasks resume once it has room (`budget.changed`).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+            schema: { $ref: "#/components/schemas/SetBudgetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '200':
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/usage:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [usage]
       operationId: getUsage
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       description: |
         What model calls cost and used, in total or per group, filtered by
         project, agent, task tree, session, executions and time. Calls a provider
@@ -376,16 +390,16 @@ paths:
         - name: groupBy
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/UsageGroup' }
+          schema: { $ref: "#/components/schemas/UsageGroup" }
       responses:
-        '200':
+        "200":
           description: One item per group (one item without `groupBy`), largest cost first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UsageResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/UsageResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /v1/models:
     get:
@@ -399,11 +413,11 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/ModelStatus' }
+          schema: { $ref: "#/components/schemas/ModelStatus" }
         - name: provider
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/ModelProvider' }
+          schema: { $ref: "#/components/schemas/ModelProvider" }
         - name: model
           in: query
           required: false
@@ -412,60 +426,64 @@ paths:
         - name: kind
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/ModelKind' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/ModelKind" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
           description: By name
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+              schema: { $ref: "#/components/schemas/ModelPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [models]
       operationId: createModel
-      x-permission: '`platform:manage` (platform services only)'
+      x-permission: "`platform:manage` (platform services only)"
       description: Adds a model to the catalogue, with its first price.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateModelRequest' }
+            schema: { $ref: "#/components/schemas/CreateModelRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ModelResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/models/{modelId}:
     parameters:
-      - $ref: '#/components/parameters/ModelId'
+      - $ref: "#/components/parameters/ModelId"
     get:
       tags: [models]
       operationId: getModel
       x-permission: any valid token
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ModelResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [models]
       operationId: updateModel
-      x-permission: '`platform:manage` (platform services only)'
+      x-permission: "`platform:manage` (platform services only)"
       description: |
         Replaces the model's editable fields. `provider` and `model` never
         change (agent versions name them); prices change with
@@ -475,41 +493,49 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateModelRequest' }
+            schema: { $ref: "#/components/schemas/UpdateModelRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ModelResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/models/{modelId}/prices:
     parameters:
-      - $ref: '#/components/parameters/ModelId'
+      - $ref: "#/components/parameters/ModelId"
     get:
       tags: [models]
       operationId: listModelPrices
       x-permission: any valid token
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
           description: Newest `effectiveFrom` first, including scheduled ones
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelPricePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ModelPricePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [models]
       operationId: addModelPrice
-      x-permission: '`platform:manage` (platform services only)'
+      x-permission: "`platform:manage` (platform services only)"
       description: |
         A new price from `effectiveFrom` (now if absent). Prices never
         change once recorded, so past calls keep the cost they had; a price
@@ -518,41 +544,43 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AddModelPriceRequest' }
+            schema: { $ref: "#/components/schemas/AddModelPriceRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelPriceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ModelPriceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/budget:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [budgets]
       operationId: getOrganizationBudget
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       description: The organization's monthly budget for model calls, and what this month's calls cost so far.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [budgets]
       operationId: setOrganizationBudget
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Sets (or, with `limitUsd: null`, removes) the organization's monthly
         limit. Tasks it paused resume once it has room (`budget.changed`).
@@ -560,92 +588,110 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+            schema: { $ref: "#/components/schemas/SetBudgetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/budget:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     get:
       tags: [budgets]
       operationId: getProjectBudget
-      x-permission: '`project:read` in the project'
+      x-permission: "`project:read` in the project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [budgets]
       operationId: setProjectBudget
-      x-permission: '`project:manage` in the project'
+      x-permission: "`project:manage` in the project"
       description: Sets (or removes) the project's monthly limit.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+            schema: { $ref: "#/components/schemas/SetBudgetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/model-keys:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [model-keys]
       operationId: listOrganizationModelKeys
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       description: |
         The organization's provider keys (docs/models.md, Keys): which are
         set, their last characters, who set them and when; never a key.
         Every agent of the organization uses its key for its model's
         provider, unless the agent has its own.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By provider
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelKeyList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ModelKeyList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/model-keys/{provider}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/Provider'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/Provider"
     put:
       tags: [model-keys]
       operationId: setOrganizationModelKey
-      x-permission: '`org:secret:write`'
+      x-permission: "`org:secret:write`"
       description: |
         Stores (or replaces) the organization's key for the provider, in
         OpenBao: `apiKey` for the hosted providers; for `ollama`, its server's
@@ -655,56 +701,72 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetModelKeyRequest' }
+            schema: { $ref: "#/components/schemas/SetModelKeyRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Stored in OpenBao; never returned
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelKeyResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ModelKeyResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [model-keys]
       operationId: deleteOrganizationModelKey
-      x-permission: '`org:secret:write`'
+      x-permission: "`org:secret:write`"
       description: Removes it, with every earlier version; agents without their own key then use the platform's, if allowed, or fail.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Removed (also when there was none) }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed (also when there was none) }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/budget:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
     get:
       tags: [budgets]
       operationId: getAgentBudget
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: The agent's monthly budget for model calls (all its versions, in every project), and what this month's calls cost so far.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [budgets]
       operationId: setAgentBudget
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Sets (or, with `limitUsd: null`, removes) the agent's monthly limit.
         Tasks it paused resume once it has room (`budget.changed`).
@@ -712,104 +774,126 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+            schema: { $ref: "#/components/schemas/SetBudgetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/model-keys:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
     get:
       tags: [model-keys]
       operationId: listAgentModelKeys
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: The agent's own provider keys, used instead of the organization's (e.g. to bill another provider account).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By provider
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelKeyList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ModelKeyList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/model-keys/{provider}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
-      - $ref: '#/components/parameters/Provider'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
+      - $ref: "#/components/parameters/Provider"
     put:
       tags: [model-keys]
       operationId: setAgentModelKey
-      x-permission: '`org:secret:write`'
+      x-permission: "`org:secret:write`"
       description: Stores (or replaces) the agent's own key for the provider, in OpenBao.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetModelKeyRequest' }
+            schema: { $ref: "#/components/schemas/SetModelKeyRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Stored in OpenBao; never returned
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ModelKeyResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ModelKeyResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [model-keys]
       operationId: deleteAgentModelKey
-      x-permission: '`org:secret:write`'
+      x-permission: "`org:secret:write`"
       description: Removes the agent's own key; it uses the organization's again.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Removed (also when there was none) }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed (also when there was none) }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/ollama/models:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [model-keys]
       operationId: listOllamaModels
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: |
         The models the organization's Ollama server has now (its `/api/tags`),
         to choose from for an agent version: asked of the server with the
         organization's settings. `409 MODEL_KEY_INVALID` when the
         organization has no Ollama server set; `503` when it doesn't answer.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By name
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OllamaModelList' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/OllamaModelList" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
 components:
   securitySchemes:
@@ -847,7 +931,7 @@ components:
       name: provider
       in: path
       required: true
-      schema: { $ref: '#/components/schemas/ModelProvider' }
+      schema: { $ref: "#/components/schemas/ModelProvider" }
     ModelId:
       name: modelId
       in: path
@@ -864,9 +948,9 @@ components:
       in: header
       required: false
       description: Why the call is made (`agent`, `judge`, `summary`, `knowledge`, …), recorded with it; `agent` when absent (`knowledge` for embeddings).
-      schema: { type: string, pattern: '^[a-z][a-z0-9-]{0,31}$' }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+      schema: { type: string, pattern: "^[a-z][a-z0-9-]{0,31}$" }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
   requestBodies:
     ProviderRequest:
       required: true
@@ -875,16 +959,19 @@ components:
         application/json:
           schema: { type: object, additionalProperties: true }
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
     ModelForbidden:
       description: |
         The token may not call models here (`FORBIDDEN`), or model policy
@@ -893,12 +980,12 @@ components:
         replaced by another.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/ModelPolicyProblem' }
+          schema: { $ref: "#/components/schemas/ModelPolicyProblem" }
     BudgetExhausted:
       description: A budget that applies to the call has no room (402, `BUDGET_EXHAUSTED`); a task pauses on it.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/BudgetProblem' }
+          schema: { $ref: "#/components/schemas/BudgetProblem" }
     ProviderResponse:
       description: The provider's answer, as it gave it (JSON, or a stream of server-sent events).
       content:
@@ -910,10 +997,10 @@ components:
       description: The provider didn't answer (after Pylon's retries), or its server isn't one Pylon will call.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -928,22 +1015,22 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
     ModelPolicyProblem:
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           properties:
             policyId:
-              type: [string, 'null']
+              type: [string, "null"]
               description: With `MODEL_NOT_ALLOWED`, the policy that denied it.
     BudgetProblem:
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code, budget]
           properties:
@@ -952,13 +1039,14 @@ components:
               type: object
               required: [scope, scopeId]
               properties:
-                scope: { $ref: '#/components/schemas/BudgetScope' }
+                scope: { $ref: "#/components/schemas/BudgetScope" }
                 scopeId: { type: string, format: uuid }
     PageMeta:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- models ----------
     ModelProvider:
@@ -1004,17 +1092,17 @@ components:
         its cache).
       required: [inputPerMTok, outputPerMTok]
       properties:
-        inputPerMTok: { $ref: '#/components/schemas/PricePerMTok' }
-        outputPerMTok: { $ref: '#/components/schemas/PricePerMTok' }
+        inputPerMTok: { $ref: "#/components/schemas/PricePerMTok" }
+        outputPerMTok: { $ref: "#/components/schemas/PricePerMTok" }
         cacheReadPerMTok:
           oneOf:
-            - $ref: '#/components/schemas/PricePerMTok'
-            - type: 'null'
+            - $ref: "#/components/schemas/PricePerMTok"
+            - type: "null"
         cacheWritePerMTok:
           description: Writing to the provider's shortest-lived cache (Anthropic's 5 minutes).
           oneOf:
-            - $ref: '#/components/schemas/PricePerMTok'
-            - type: 'null'
+            - $ref: "#/components/schemas/PricePerMTok"
+            - type: "null"
 
     LongContextRates:
       description: |
@@ -1022,7 +1110,7 @@ components:
         included) is over `aboveInputTokens`: the whole call is priced at
         these rates (e.g. Claude Haiku 5.5 above 100,000 tokens).
       allOf:
-        - $ref: '#/components/schemas/ModelRates'
+        - $ref: "#/components/schemas/ModelRates"
         - type: object
           required: [aboveInputTokens]
           properties:
@@ -1030,17 +1118,17 @@ components:
 
     ModelPriceInput:
       allOf:
-        - $ref: '#/components/schemas/ModelRates'
+        - $ref: "#/components/schemas/ModelRates"
         - type: object
           properties:
             longContext:
               oneOf:
-                - $ref: '#/components/schemas/LongContextRates'
-                - type: 'null'
+                - $ref: "#/components/schemas/LongContextRates"
+                - type: "null"
 
     AddModelPriceRequest:
       allOf:
-        - $ref: '#/components/schemas/ModelPriceInput'
+        - $ref: "#/components/schemas/ModelPriceInput"
         - type: object
           properties:
             effectiveFrom:
@@ -1050,59 +1138,71 @@ components:
 
     ModelPriceResponse:
       type: object
-      required: [id, modelId, effectiveFrom, inputPerMTok, outputPerMTok, cacheReadPerMTok, cacheWritePerMTok, longContext, createdBy, createdAt]
+      required:
+        [
+          id,
+          modelId,
+          effectiveFrom,
+          inputPerMTok,
+          outputPerMTok,
+          cacheReadPerMTok,
+          cacheWritePerMTok,
+          longContext,
+          createdBy,
+          createdAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         modelId: { type: string, format: uuid }
         effectiveFrom: { type: string, format: date-time }
-        inputPerMTok: { $ref: '#/components/schemas/PricePerMTok' }
-        outputPerMTok: { $ref: '#/components/schemas/PricePerMTok' }
+        inputPerMTok: { $ref: "#/components/schemas/PricePerMTok" }
+        outputPerMTok: { $ref: "#/components/schemas/PricePerMTok" }
         cacheReadPerMTok:
           oneOf:
-            - $ref: '#/components/schemas/PricePerMTok'
-            - type: 'null'
+            - $ref: "#/components/schemas/PricePerMTok"
+            - type: "null"
         cacheWritePerMTok:
           oneOf:
-            - $ref: '#/components/schemas/PricePerMTok'
-            - type: 'null'
+            - $ref: "#/components/schemas/PricePerMTok"
+            - type: "null"
         longContext:
           oneOf:
-            - $ref: '#/components/schemas/LongContextRates'
-            - type: 'null'
+            - $ref: "#/components/schemas/LongContextRates"
+            - type: "null"
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
 
     ModelPricePage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ModelPriceResponse' }
+              items: { $ref: "#/components/schemas/ModelPriceResponse" }
 
     CreateModelRequest:
       type: object
       additionalProperties: false
       required: [provider, model, name, price]
       properties:
-        provider: { $ref: '#/components/schemas/ModelProvider' }
+        provider: { $ref: "#/components/schemas/ModelProvider" }
         model:
           type: string
           description: The provider's API model ID (`claude-sonnet-5-5`), as agent versions name it.
-          pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$'
+          pattern: "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
         name:
           type: string
           minLength: 1
           maxLength: 200
           description: For people (`Claude Sonnet 5.5`).
         kind:
-          description: '`chat` when absent.'
-          $ref: '#/components/schemas/ModelKind'
-        contextWindow: { type: [integer, 'null'], minimum: 1 }
-        maxOutputTokens: { type: [integer, 'null'], minimum: 1 }
-        price: { $ref: '#/components/schemas/ModelPriceInput' }
+          description: "`chat` when absent."
+          $ref: "#/components/schemas/ModelKind"
+        contextWindow: { type: [integer, "null"], minimum: 1 }
+        maxOutputTokens: { type: [integer, "null"], minimum: 1 }
+        price: { $ref: "#/components/schemas/ModelPriceInput" }
 
     UpdateModelRequest:
       type: object
@@ -1110,42 +1210,56 @@ components:
       required: [name, status, contextWindow, maxOutputTokens]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        status: { $ref: '#/components/schemas/ModelStatus' }
-        contextWindow: { type: [integer, 'null'], minimum: 1 }
-        maxOutputTokens: { type: [integer, 'null'], minimum: 1 }
+        status: { $ref: "#/components/schemas/ModelStatus" }
+        contextWindow: { type: [integer, "null"], minimum: 1 }
+        maxOutputTokens: { type: [integer, "null"], minimum: 1 }
 
     ModelResponse:
       type: object
-      required: [id, provider, model, kind, name, status, contextWindow, maxOutputTokens, price, version, createdAt, updatedAt]
+      required:
+        [
+          id,
+          provider,
+          model,
+          kind,
+          name,
+          status,
+          contextWindow,
+          maxOutputTokens,
+          price,
+          version,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         provider:
           type: string
           description: A `ModelProvider` (a string here, so a provider removed from the list still reads).
         model: { type: string }
-        kind: { $ref: '#/components/schemas/ModelKind' }
+        kind: { $ref: "#/components/schemas/ModelKind" }
         name: { type: string }
-        status: { $ref: '#/components/schemas/ModelStatus' }
-        contextWindow: { type: [integer, 'null'] }
-        maxOutputTokens: { type: [integer, 'null'] }
+        status: { $ref: "#/components/schemas/ModelStatus" }
+        contextWindow: { type: [integer, "null"] }
+        maxOutputTokens: { type: [integer, "null"] }
         price:
           description: The price in force now; null before its first one starts.
           oneOf:
-            - $ref: '#/components/schemas/ModelPriceResponse'
-            - type: 'null'
+            - $ref: "#/components/schemas/ModelPriceResponse"
+            - type: "null"
         version: { type: integer, minimum: 1 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
     ModelPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ModelResponse' }
+              items: { $ref: "#/components/schemas/ModelResponse" }
 
     BudgetScope:
       type: string
@@ -1163,34 +1277,50 @@ components:
         limitUsd:
           description: The limit; null for none.
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
 
     BudgetResponse:
       type: object
-      required: [scope, scopeId, limitUsd, spentUsd, windowStart, thresholdPercent, updatedAt]
+      required:
+        [
+          scope,
+          scopeId,
+          limitUsd,
+          spentUsd,
+          windowStart,
+          thresholdPercent,
+          version,
+          updatedAt,
+        ]
       properties:
-        scope: { $ref: '#/components/schemas/BudgetScope' }
+        scope: { $ref: "#/components/schemas/BudgetScope" }
         scopeId:
           type: string
           format: uuid
           description: The organization, project, agent or top-level task.
         limitUsd:
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
         spentUsd:
           description: What the scope's model calls cost in the window (this month; a task tree's whole life).
-          $ref: '#/components/schemas/Usd'
+          $ref: "#/components/schemas/Usd"
         windowStart:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: The start of this month (UTC); null for a task tree.
         thresholdPercent:
           type: integer
           description: At this share of the limit, `budget.threshold-reached` is published (once per window).
+        version:
+          type: integer
+          minimum: 0
+          description: |
+            Counted up by every change to the limit (0 for a limit never set);
+            its `ETag`, for `If-Match` on `PUT`.
         updatedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: When the limit was last set; null if it never was.
 
@@ -1207,7 +1337,7 @@ components:
           type: string
           format: uri
           maxLength: 2000
-          pattern: '^https?://'
+          pattern: "^https?://"
           description: |
             For `ollama` only (and required there): where its server is, e.g.
             `https://ollama.example.com` (Pylon calls its OpenAI-compatible
@@ -1216,19 +1346,24 @@ components:
 
     ModelKeyResponse:
       type: object
-      required: [provider, scope, agentId, hint, baseUrl, updatedBy, updatedAt]
+      required:
+        [provider, scope, agentId, hint, baseUrl, version, updatedBy, updatedAt]
       properties:
-        provider: { $ref: '#/components/schemas/ModelProvider' }
+        provider: { $ref: "#/components/schemas/ModelProvider" }
         scope:
           type: string
           enum: [organization, agent]
-        agentId: { type: [string, 'null'], format: uuid }
+        agentId: { type: [string, "null"], format: uuid }
         hint:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The key's last four characters (`…a1b2`), to tell keys apart; null for an `ollama` server without one.
         baseUrl:
-          type: [string, 'null']
+          type: [string, "null"]
           description: For `ollama`, its server; null otherwise.
+        version:
+          type: integer
+          minimum: 1
+          description: Counted up by every change; its `ETag`, for `If-Match`.
         updatedBy: { type: string }
         updatedAt: { type: string, format: date-time }
 
@@ -1244,8 +1379,12 @@ components:
             additionalProperties: false
             required: [name, sizeBytes]
             properties:
-              name: { type: string, description: 'As an agent version names it, e.g. `qwen3:8b`.' }
-              sizeBytes: { type: [integer, 'null'], minimum: 0 }
+              name:
+                {
+                  type: string,
+                  description: "As an agent version names it, e.g. `qwen3:8b`.",
+                }
+              sizeBytes: { type: [integer, "null"], minimum: 0 }
 
     ModelKeyList:
       type: object
@@ -1253,7 +1392,7 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/ModelKeyResponse' }
+          items: { $ref: "#/components/schemas/ModelKeyResponse" }
 
     # ---------- embeddings ----------
     EmbeddingsRequest:
@@ -1261,8 +1400,8 @@ components:
       additionalProperties: false
       required: [provider, model, input]
       properties:
-        provider: { $ref: '#/components/schemas/ModelProvider' }
-        model: { type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$' }
+        provider: { $ref: "#/components/schemas/ModelProvider" }
+        model: { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$" }
         input:
           type: array
           minItems: 1
@@ -1294,11 +1433,11 @@ components:
           type: object
           required: [inputTokens, costUsd]
           properties:
-            inputTokens: { type: [integer, 'null'], minimum: 0 }
+            inputTokens: { type: [integer, "null"], minimum: 0 }
             costUsd:
               oneOf:
-                - $ref: '#/components/schemas/Usd'
-                - type: 'null'
+                - $ref: "#/components/schemas/Usd"
+                - type: "null"
 
     # ---------- budget checks and usage ----------
     ModelPolicyCheckRequest:
@@ -1312,13 +1451,13 @@ components:
           type: string
           enum: [chat, embedding]
           default: chat
-        agentId: { type: [string, 'null'], format: uuid }
+        agentId: { type: [string, "null"], format: uuid }
         agentVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: Left out for a version that doesn't exist yet.
         policySetVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The agent version's pin (Themis), checked with it.
     ModelPolicyCheckResponse:
@@ -1328,17 +1467,17 @@ components:
       properties:
         decision: { type: string, enum: [allow, audit, deny] }
         policyId:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The policy that decided (with `audit` and `deny`).
-        reason: { type: [string, 'null'] }
+        reason: { type: [string, "null"] }
     BudgetCheckRequest:
       type: object
       additionalProperties: false
       required: [projectId]
       properties:
         projectId: { type: string, format: uuid }
-        agentId: { type: [string, 'null'], format: uuid }
-        taskTreeId: { type: [string, 'null'], format: uuid }
+        agentId: { type: [string, "null"], format: uuid }
+        taskTreeId: { type: [string, "null"], format: uuid }
     BudgetCheckResponse:
       type: object
       required: [exhausted]
@@ -1349,15 +1488,23 @@ components:
             - type: object
               required: [scope, scopeId]
               properties:
-                scope: { $ref: '#/components/schemas/BudgetScope' }
+                scope: { $ref: "#/components/schemas/BudgetScope" }
                 scopeId: { type: string, format: uuid }
-            - type: 'null'
+            - type: "null"
     UsageGroup:
       type: string
       enum: [project, agent, task_tree, execution, session, model]
     UsageTotals:
       type: object
-      required: [modelCalls, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
+      required:
+        [
+          modelCalls,
+          inputTokens,
+          outputTokens,
+          cacheReadTokens,
+          cacheWriteTokens,
+          costUsd,
+        ]
       properties:
         modelCalls: { type: integer, minimum: 0 }
         inputTokens:
@@ -1370,21 +1517,21 @@ components:
         costUsd:
           description: Null when none of the calls had a price.
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
     UsageItem:
       allOf:
-        - $ref: '#/components/schemas/UsageTotals'
+        - $ref: "#/components/schemas/UsageTotals"
         - type: object
           required: [group]
           properties:
             group:
-              description: 'The group''s key: a project, agent, task tree, execution or session ID, or `provider/model`; null without `groupBy`.'
-              type: [string, 'null']
+              description: "The group's key: a project, agent, task tree, execution or session ID, or `provider/model`; null without `groupBy`."
+              type: [string, "null"]
     UsageResponse:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/UsageItem' }
+          items: { $ref: "#/components/schemas/UsageItem" }

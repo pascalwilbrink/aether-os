@@ -17,6 +17,7 @@ import {
   ZodSerializerDto,
   RATE_LIMITS,
   RateLimit,
+  ETag,
 } from '@seshat/core';
 
 import {
@@ -51,6 +52,7 @@ export class DepartmentKnowledgeController {
   @Created()
   @RequirePermission('org:knowledge:write')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   create(
     @Param() { organizationId, departmentId }: DepartmentParams,
     @Body() body: CreateKnowledgeItemRequest,
@@ -79,6 +81,7 @@ export class DepartmentKnowledgeController {
   @RequirePermission('org:read')
   @PlatformAccess('platform:read')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   findById(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
   ) {
@@ -91,6 +94,7 @@ export class DepartmentKnowledgeController {
   @Put('items/:itemId')
   @RequirePermission('org:knowledge:write')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   update(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
     @Body() body: UpdateKnowledgeItemRequest,
@@ -120,6 +124,7 @@ export class DepartmentKnowledgeController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('org:knowledge:write')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   accept(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
   ) {
@@ -133,6 +138,7 @@ export class DepartmentKnowledgeController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('org:knowledge:write')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   reject(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
   ) {
@@ -146,6 +152,7 @@ export class DepartmentKnowledgeController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('org:knowledge:write')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   retire(
     @Param() { organizationId, departmentId, itemId }: DepartmentItemParams,
   ) {

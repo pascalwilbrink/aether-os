@@ -15,6 +15,7 @@ import {
   PlatformAccess,
   RequirePermission,
   ZodSerializerDto,
+  ETag,
 } from '@kriterion/core';
 
 import { CreateEvaluatorRequest } from './dto/create-evaluator.request.js';
@@ -34,6 +35,7 @@ export class EvaluatorsController {
   @Created()
   @RequirePermission('org:evaluator:write')
   @ZodSerializerDto(EvaluatorResponse)
+  @ETag()
   create(
     @Param() { organizationId }: EvaluatorsParams,
     @Body() body: CreateEvaluatorRequest,
@@ -56,6 +58,7 @@ export class EvaluatorsController {
   // Hephaestus reads the published version to pin it on a task.
   @PlatformAccess('platform:read')
   @ZodSerializerDto(EvaluatorResponse)
+  @ETag()
   findById(@Param() { organizationId, evaluatorId }: EvaluatorParams) {
     return this.evaluators.findById(organizationId, evaluatorId);
   }
@@ -63,6 +66,7 @@ export class EvaluatorsController {
   @Put(':evaluatorId')
   @RequirePermission('org:evaluator:write')
   @ZodSerializerDto(EvaluatorResponse)
+  @ETag()
   update(
     @Param() { organizationId, evaluatorId }: EvaluatorParams,
     @Body() body: UpdateEvaluatorRequest,
@@ -74,6 +78,7 @@ export class EvaluatorsController {
   @RequirePermission('org:evaluator:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(EvaluatorResponse)
+  @ETag()
   archive(@Param() { organizationId, evaluatorId }: EvaluatorParams) {
     return this.evaluators.archive(organizationId, evaluatorId);
   }

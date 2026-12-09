@@ -16,6 +16,7 @@ import {
   FieldErrorCode,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@themis/core';
 import { TenancyService } from '@themis/tenancy';
 
@@ -142,6 +143,7 @@ export class PolicySetsService {
     dto: UpdatePolicySetRequest,
   ): Promise<PolicySetResponse> {
     const entity = await this.lockForChange(organizationId, policySetId);
+    assertIfMatch(entity.version, `Policy set ${policySetId}`);
     entity.name = dto.name;
     entity.description = dto.description;
     await this.recordChange(entity);
@@ -165,6 +167,7 @@ export class PolicySetsService {
   ): Promise<PolicySetResponse> {
     const entity = await this.load(organizationId, policySetId, true);
     this.assertMayWrite(entity);
+    assertIfMatch(entity.version, `Policy set ${policySetId}`);
     if (entity.status === 'archived') {
       return this.mapper.toResponse(entity);
     }

@@ -32,6 +32,7 @@ export const zUpdateEvaluatorRequest = z.object({
 });
 
 export const zEvaluatorResponse = z.object({
+  version: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
   name: z.string(),
@@ -66,6 +67,7 @@ export const zEvaluatorVersionRequest = z.object({
 });
 
 export const zEvaluatorVersionResponse = z.object({
+  revision: z.int().gte(1),
   id: z.uuid(),
   evaluatorId: z.uuid(),
   organizationId: z.uuid(),
@@ -143,6 +145,7 @@ export const zUpdateSuiteRequest = z.object({
 });
 
 export const zSuiteResponse = z.object({
+  version: z.int().gte(1),
   id: z.uuid(),
   organizationId: z.uuid(),
   name: z.string(),
@@ -407,6 +410,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -448,6 +460,10 @@ export const zGetEvaluatorResponse = zEvaluatorResponse;
 
 export const zUpdateEvaluatorBody = zUpdateEvaluatorRequest;
 
+export const zUpdateEvaluatorHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateEvaluatorPath = z.object({
   organizationId: z.uuid(),
   evaluatorId: z.uuid(),
@@ -457,6 +473,10 @@ export const zUpdateEvaluatorPath = z.object({
  * Changed
  */
 export const zUpdateEvaluatorResponse = zEvaluatorResponse;
+
+export const zArchiveEvaluatorHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zArchiveEvaluatorPath = z.object({
   organizationId: z.uuid(),
@@ -508,6 +528,10 @@ export const zGetEvaluatorVersionResponse = zEvaluatorVersionResponse;
 
 export const zUpdateEvaluatorVersionBody = zEvaluatorVersionRequest;
 
+export const zUpdateEvaluatorVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateEvaluatorVersionPath = z.object({
   organizationId: z.uuid(),
   evaluatorId: z.uuid(),
@@ -519,6 +543,10 @@ export const zUpdateEvaluatorVersionPath = z.object({
  */
 export const zUpdateEvaluatorVersionResponse = zEvaluatorVersionResponse;
 
+export const zPublishEvaluatorVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zPublishEvaluatorVersionPath = z.object({
   organizationId: z.uuid(),
   evaluatorId: z.uuid(),
@@ -529,6 +557,10 @@ export const zPublishEvaluatorVersionPath = z.object({
  * Published
  */
 export const zPublishEvaluatorVersionResponse = zEvaluatorVersionResponse;
+
+export const zDeprecateEvaluatorVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zDeprecateEvaluatorVersionPath = z.object({
   organizationId: z.uuid(),
@@ -605,6 +637,10 @@ export const zGetSuiteResponse = zSuiteResponse;
 
 export const zUpdateSuiteBody = zUpdateSuiteRequest;
 
+export const zUpdateSuiteHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateSuitePath = z.object({
   organizationId: z.uuid(),
   suiteId: z.uuid(),
@@ -614,6 +650,10 @@ export const zUpdateSuitePath = z.object({
  * Changed
  */
 export const zUpdateSuiteResponse = zSuiteResponse;
+
+export const zArchiveSuiteHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zArchiveSuitePath = z.object({
   organizationId: z.uuid(),
@@ -641,6 +681,10 @@ export const zListSuiteVersionsQuery = z.object({
 export const zListSuiteVersionsResponse = zSuiteVersionPage;
 
 export const zCreateSuiteVersionBody = zSuiteVersionRequest;
+
+export const zCreateSuiteVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zCreateSuiteVersionPath = z.object({
   organizationId: z.uuid(),

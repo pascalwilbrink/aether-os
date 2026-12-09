@@ -70,26 +70,26 @@ tags:
 paths:
   /v1/organizations/{organizationId}/knowledge/resources:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [resources]
       operationId: listKnowledgeResources
-      x-permission: '`org:knowledge:read`'
+      x-permission: "`org:knowledge:read`"
       parameters:
         - name: knowledgeType
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/KnowledgeType' }
+          schema: { $ref: "#/components/schemas/KnowledgeType" }
         - name: status
           in: query
           required: false
           description: Leave out for every status but `archived`.
-          schema: { $ref: '#/components/schemas/KnowledgeResourceStatus' }
+          schema: { $ref: "#/components/schemas/KnowledgeResourceStatus" }
         - name: scopeType
           in: query
           required: false
           description: With `scopeId`, only resources that apply there.
-          schema: { $ref: '#/components/schemas/KnowledgeScopeType' }
+          schema: { $ref: "#/components/schemas/KnowledgeScopeType" }
         - name: scopeId
           in: query
           required: false
@@ -117,27 +117,27 @@ paths:
         - name: tag
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/Tag' }
+          schema: { $ref: "#/components/schemas/Tag" }
         - name: q
           in: query
           required: false
           description: Words in the title (not the content; search the content in Seshat).
           schema: { type: string, minLength: 1, maxLength: 200 }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Most recently updated first; a project's resources only where the caller may read the project's knowledge
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourcePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourcePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [resources]
       operationId: createKnowledgeResource
-      x-permission: '`org:knowledge:draft`'
+      x-permission: "`org:knowledge:draft`"
       description: |
         A new resource (`draft`) with its first version, a `draft` with the
         content given, owned by the organization or by the `projectId` or
@@ -150,91 +150,99 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeResourceCreateRequest' }
+            schema:
+              { $ref: "#/components/schemas/KnowledgeResourceCreateRequest" }
       responses:
-        '201':
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
     get:
       tags: [resources]
       operationId: getKnowledgeResource
-      x-permission: '`org:knowledge:read` (or the project''s equivalent), or `platform:read` (Seshat)'
+      x-permission: "`org:knowledge:read` (or the project's equivalent), or `platform:read` (Seshat)"
       description: The resource with its scopes, stewards, published version and open version (without content).
       responses:
-        '200':
+        "200":
           description: The resource
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [resources]
       operationId: updateKnowledgeResource
-      x-permission: '`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners'
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
       description: |
         Its title, description and tags, which aren't versioned with the
         content: they change in place, recorded in the audit.
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeResourceUpdateRequest' }
+            schema:
+              { $ref: "#/components/schemas/KnowledgeResourceUpdateRequest" }
       responses:
-        '200':
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
     delete:
       tags: [resources]
       operationId: deleteKnowledgeResource
-      x-permission: '`org:knowledge:publish`, or `org:knowledge:draft` as one of its owners'
+      x-permission: "`org:knowledge:publish`, or `org:knowledge:draft` as one of its owners"
       description: |
         Only a resource that was never published (`draft`), with its
         versions; one that was is archived instead (`RESOURCE_PUBLISHED`).
         The audit keeps a record.
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       responses:
-        '204': { description: Deleted }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
     post:
       tags: [resources]
       operationId: archiveKnowledgeResource
-      x-permission: '`org:knowledge:publish`, or `org:knowledge:draft` as one of its owners'
+      x-permission: "`org:knowledge:publish`, or `org:knowledge:draft` as one of its owners"
       description: |
         Withdraws it from use: no version of it is current any more
         (`knowledge-version.withdrawn` for its published one), and a version
@@ -242,116 +250,122 @@ paths:
         nothing about it can change afterwards (`RESOURCE_ARCHIVED`).
         Archiving an archived resource returns it unchanged.
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ReasonRequest' }
+            schema: { $ref: "#/components/schemas/ReasonRequest" }
       responses:
-        '200':
+        "200":
           description: Archived
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/scopes:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
     put:
       tags: [stewardship]
       operationId: setKnowledgeResourceScopes
-      x-permission: '`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners'
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
       description: |
         Replaces where it applies (an empty list: the whole organization).
         New departments, teams and projects must be active ones in Polis;
         ones archived since may stay.
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeScopesRequest' }
+            schema: { $ref: "#/components/schemas/KnowledgeScopesRequest" }
       responses:
-        '200':
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/stewards:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
     put:
       tags: [stewardship]
       operationId: setKnowledgeResourceStewards
-      x-permission: '`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners'
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
       description: |
         Replaces who is accountable for it: at least one owner
         (`OWNER_REQUIRED`), so handing ownership over names the new owner in
         the same change. Persons must be active ones of the organization
         (`UNKNOWN_PERSON`).
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeStewardsRequest' }
+            schema: { $ref: "#/components/schemas/KnowledgeStewardsRequest" }
       responses:
-        '200':
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
     get:
       tags: [versions]
       operationId: listKnowledgeVersions
-      x-permission: '`org:knowledge:read`'
+      x-permission: "`org:knowledge:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Newest first, without content
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [versions]
       operationId: createKnowledgeVersion
-      x-permission: '`org:knowledge:draft`'
+      x-permission: "`org:knowledge:draft`"
       description: |
         A new `draft`, numbered after the latest. With `basedOnVersionId` and
         no `content` it restores that version: a new draft with its content
@@ -362,73 +376,81 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeVersionCreateRequest' }
+            schema:
+              { $ref: "#/components/schemas/KnowledgeVersionCreateRequest" }
       responses:
-        '201':
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     get:
       tags: [versions]
       operationId: getKnowledgeVersion
-      x-permission: '`org:knowledge:read`, or `platform:read` (Seshat reads what it indexes)'
+      x-permission: "`org:knowledge:read`, or `platform:read` (Seshat reads what it indexes)"
       responses:
-        '200':
+        "200":
           description: The version, with its content
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [versions]
       operationId: updateKnowledgeVersion
-      x-permission: '`org:knowledge:draft`, as its author or one of the resource''s owners or maintainers'
+      x-permission: "`org:knowledge:draft`, as its author or one of the resource's owners or maintainers"
       description: A draft's content and change summary, edited in place (`NOT_A_DRAFT` otherwise).
       parameters:
-        - $ref: '#/components/parameters/IfMatchRevision'
+        - $ref: "#/components/parameters/IfMatchRevision"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeVersionUpdateRequest' }
+            schema:
+              { $ref: "#/components/schemas/KnowledgeVersionUpdateRequest" }
       responses:
-        '200':
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/diff:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     get:
       tags: [versions]
       operationId: diffKnowledgeVersions
-      x-permission: '`org:knowledge:read`'
+      x-permission: "`org:knowledge:read`"
       description: What changed from another version of the same resource to this one, as a unified diff of the Markdown.
       parameters:
         - name: against
@@ -437,84 +459,84 @@ paths:
           description: The version to compare with (the older one, usually).
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: The diff
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionDiff' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionDiff" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/submit:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [reviews]
       operationId: submitKnowledgeVersion
-      x-permission: '`org:knowledge:draft`, as its author or one of the resource''s owners or maintainers'
+      x-permission: "`org:knowledge:draft`, as its author or one of the resource's owners or maintainers"
       description: |
         `draft` → `in_review`: frozen from now on, and a review is opened for
         its checksum. Submitting a version in review returns it unchanged.
       parameters:
-        - $ref: '#/components/parameters/IfMatchRevision'
+        - $ref: "#/components/parameters/IfMatchRevision"
       requestBody:
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CommentRequest' }
+            schema: { $ref: "#/components/schemas/CommentRequest" }
       responses:
-        '200':
+        "200":
           description: Submitted
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/withdraw:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [reviews]
       operationId: withdrawKnowledgeVersion
-      x-permission: '`org:knowledge:draft`, as whoever submitted it or one of the resource''s owners or maintainers'
-      description: '`in_review` → `draft`: the review is closed as `withdrawn` and the version can be edited again.'
+      x-permission: "`org:knowledge:draft`, as whoever submitted it or one of the resource's owners or maintainers"
+      description: "`in_review` → `draft`: the review is closed as `withdrawn` and the version can be edited again."
       requestBody:
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CommentRequest' }
+            schema: { $ref: "#/components/schemas/CommentRequest" }
       responses:
-        '200':
+        "200":
           description: Back to draft
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/decisions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [reviews]
       operationId: decideKnowledgeVersion
-      x-permission: '`org:knowledge:review` (people only); to approve, one of the resource''s approvers, or `org:knowledge:publish` when it has none (403 otherwise)'
+      x-permission: "`org:knowledge:review` (people only); to approve, one of the resource's approvers, or `org:knowledge:publish` when it has none (403 otherwise)"
       description: |
         A decision on the version's open review (`NOT_IN_REVIEW` otherwise).
         One approval is enough: `approve` → `approved` (recorded against the
@@ -527,51 +549,56 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/KnowledgeDecisionRequest' }
+            schema: { $ref: "#/components/schemas/KnowledgeDecisionRequest" }
+      parameters:
+        - $ref: "#/components/parameters/IfMatchRevision"
       responses:
-        '200':
+        "200":
           description: Decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/reviews:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     get:
       tags: [reviews]
       operationId: listKnowledgeReviews
-      x-permission: '`org:knowledge:read`'
+      x-permission: "`org:knowledge:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Each time it was submitted, newest first, with its decisions
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeReviewPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeReviewPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/publish:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [reviews]
       operationId: publishKnowledgeVersion
-      x-permission: '`org:knowledge:publish` (people only)'
+      x-permission: "`org:knowledge:publish` (people only)"
       description: |
         `approved` → `published` (`NOT_APPROVED` otherwise): the resource's
         authoritative version from now on, and the resource `active`. The
@@ -582,40 +609,40 @@ paths:
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CommentRequest' }
+            schema: { $ref: "#/components/schemas/CommentRequest" }
       responses:
-        '200':
+        "200":
           description: Published
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/audit:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ResourceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
     get:
       tags: [audit]
       operationId: listKnowledgeAudit
-      x-permission: '`org:knowledge:read`'
+      x-permission: "`org:knowledge:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeAuditPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeAuditPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -646,8 +673,8 @@ components:
       required: false
       description: The draft's `revision` as read; leave it out to skip the check.
       schema: { type: string, maxLength: 32 }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -657,25 +684,28 @@ components:
       description: A Pistis access token (`../docs/identity.md`).
 
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     VersionMismatch:
-      description: '`VERSION_MISMATCH`: `If-Match` isn''t the current `version` (or `revision`).'
+      description: "`VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`)."
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       description: |
@@ -704,12 +734,12 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
-    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
+    NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- shared ----------
     Actor:
@@ -722,25 +752,25 @@ components:
       properties:
         sub: { type: string }
         subType: { type: string, enum: [user, service_account, service] }
-        agentId: { type: [string, 'null'], format: uuid }
-        agentVersionId: { type: [string, 'null'], format: uuid }
-        taskId: { type: [string, 'null'] }
+        agentId: { type: [string, "null"], format: uuid }
+        agentVersionId: { type: [string, "null"], format: uuid }
+        taskId: { type: [string, "null"] }
     Tag:
       type: string
       description: Letters, digits and hyphens; stored lowercased.
-      pattern: '^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$'
+      pattern: "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
       minLength: 1
       maxLength: 50
     ReasonRequest:
       type: object
       additionalProperties: false
       properties:
-        reason: { type: [string, 'null'], maxLength: 2000 }
+        reason: { type: [string, "null"], maxLength: 2000 }
     CommentRequest:
       type: object
       additionalProperties: false
       properties:
-        comment: { type: [string, 'null'], maxLength: 4000 }
+        comment: { type: [string, "null"], maxLength: 4000 }
 
     # ---------- resources ----------
     KnowledgeType:
@@ -779,7 +809,7 @@ components:
       additionalProperties: false
       required: [type, id]
       properties:
-        type: { $ref: '#/components/schemas/KnowledgeScopeType' }
+        type: { $ref: "#/components/schemas/KnowledgeScopeType" }
         id: { type: string, format: uuid }
     KnowledgeStewardRole:
       type: string
@@ -793,7 +823,7 @@ components:
       additionalProperties: false
       required: [role, personId]
       properties:
-        role: { $ref: '#/components/schemas/KnowledgeStewardRole' }
+        role: { $ref: "#/components/schemas/KnowledgeStewardRole" }
         personId: { type: string, format: uuid }
     KnowledgeScopesRequest:
       type: object
@@ -804,7 +834,7 @@ components:
           type: array
           maxItems: 100
           description: Empty for the whole organization.
-          items: { $ref: '#/components/schemas/KnowledgeScope' }
+          items: { $ref: "#/components/schemas/KnowledgeScope" }
     KnowledgeStewardsRequest:
       type: object
       additionalProperties: false
@@ -814,94 +844,116 @@ components:
           type: array
           minItems: 1
           maxItems: 100
-          items: { $ref: '#/components/schemas/KnowledgeSteward' }
+          items: { $ref: "#/components/schemas/KnowledgeSteward" }
     KnowledgeResourceCreateRequest:
       type: object
       additionalProperties: false
       required: [knowledgeType, title, stewards, content]
       properties:
         projectId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The project that owns it; leave out (with `departmentId`) for the organization.
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department that owns it; not with `projectId`.
-        knowledgeType: { $ref: '#/components/schemas/KnowledgeType' }
+        knowledgeType: { $ref: "#/components/schemas/KnowledgeType" }
         title: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: [string, 'null'], maxLength: 2000 }
+        description: { type: [string, "null"], maxLength: 2000 }
         tags:
           type: array
           maxItems: 20
-          items: { $ref: '#/components/schemas/Tag' }
+          items: { $ref: "#/components/schemas/Tag" }
         scopes:
           type: array
           maxItems: 100
           description: Empty or left out for the whole organization.
-          items: { $ref: '#/components/schemas/KnowledgeScope' }
+          items: { $ref: "#/components/schemas/KnowledgeScope" }
         stewards:
           type: array
           minItems: 1
           maxItems: 100
-          items: { $ref: '#/components/schemas/KnowledgeSteward' }
-        content: { $ref: '#/components/schemas/MarkdownContent' }
-        changeSummary: { type: [string, 'null'], maxLength: 500 }
+          items: { $ref: "#/components/schemas/KnowledgeSteward" }
+        content: { $ref: "#/components/schemas/MarkdownContent" }
+        changeSummary: { type: [string, "null"], maxLength: 500 }
     KnowledgeResourceUpdateRequest:
       type: object
       additionalProperties: false
       required: [title]
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: [string, 'null'], maxLength: 2000 }
+        description: { type: [string, "null"], maxLength: 2000 }
         tags:
           type: array
           maxItems: 20
-          items: { $ref: '#/components/schemas/Tag' }
+          items: { $ref: "#/components/schemas/Tag" }
     KnowledgeResourceResponse:
       type: object
-      required: [id, organizationId, projectId, departmentId, knowledgeType, title, description, tags, status, scopes, stewards, publishedVersion, openVersion, latestVersionNumber, publishedAt, archivedAt, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          departmentId,
+          knowledgeType,
+          title,
+          description,
+          tags,
+          status,
+          scopes,
+          stewards,
+          publishedVersion,
+          openVersion,
+          latestVersionNumber,
+          publishedAt,
+          archivedAt,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The project that owns it; null for the organization's or a department's.
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department that owns it; null for the organization's or a project's.
-        knowledgeType: { $ref: '#/components/schemas/KnowledgeType' }
+        knowledgeType: { $ref: "#/components/schemas/KnowledgeType" }
         title: { type: string }
-        description: { type: [string, 'null'] }
+        description: { type: [string, "null"] }
         tags:
           type: array
           items: { type: string }
-        status: { $ref: '#/components/schemas/KnowledgeResourceStatus' }
+        status: { $ref: "#/components/schemas/KnowledgeResourceStatus" }
         scopes:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeScope' }
+          items: { $ref: "#/components/schemas/KnowledgeScope" }
         stewards:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeSteward' }
+          items: { $ref: "#/components/schemas/KnowledgeSteward" }
         publishedVersion:
           description: The authoritative version, or null (never published, or archived).
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/KnowledgeVersionSummary'
+            - type: "null"
+            - $ref: "#/components/schemas/KnowledgeVersionSummary"
         openVersion:
           description: The version in `draft` or `in_review`, or null.
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/KnowledgeVersionSummary'
+            - type: "null"
+            - $ref: "#/components/schemas/KnowledgeVersionSummary"
         latestVersionNumber: { type: integer, minimum: 1 }
         publishedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: When its current published version was published.
-        archivedAt: { type: [string, 'null'], format: date-time }
-        createdBy: { $ref: '#/components/schemas/Actor' }
+        archivedAt: { type: [string, "null"], format: date-time }
+        createdBy: { $ref: "#/components/schemas/Actor" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         version:
@@ -914,8 +966,8 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeResourceResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
     # ---------- versions ----------
     MarkdownContent:
@@ -932,36 +984,53 @@ components:
       enum: [draft, in_review, approved, rejected, published, superseded]
     KnowledgeVersionSummary:
       type: object
-      required: [id, resourceId, number, state, checksum, changeSummary, basedOnVersionId, authoredBy, revision, createdAt, updatedAt, submittedAt, approvedAt, publishedAt, indexing]
+      required:
+        [
+          id,
+          resourceId,
+          number,
+          state,
+          checksum,
+          changeSummary,
+          basedOnVersionId,
+          authoredBy,
+          revision,
+          createdAt,
+          updatedAt,
+          submittedAt,
+          approvedAt,
+          publishedAt,
+          indexing,
+        ]
       properties:
         id: { type: string, format: uuid }
         resourceId: { type: string, format: uuid }
         number: { type: integer, minimum: 1 }
-        state: { $ref: '#/components/schemas/KnowledgeVersionState' }
+        state: { $ref: "#/components/schemas/KnowledgeVersionState" }
         checksum:
           type: string
           description: SHA-256 of the content (hex), what an approval is recorded against and Seshat indexes by.
-          pattern: '^[0-9a-f]{64}$'
-        changeSummary: { type: [string, 'null'] }
+          pattern: "^[0-9a-f]{64}$"
+        changeSummary: { type: [string, "null"] }
         basedOnVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The version it was edited or restored from.
-        authoredBy: { $ref: '#/components/schemas/Actor' }
+        authoredBy: { $ref: "#/components/schemas/Actor" }
         revision:
           type: integer
           minimum: 1
           description: Grows with each edit of the draft; `If-Match` for editing and submitting it.
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-        submittedAt: { type: [string, 'null'], format: date-time }
-        approvedAt: { type: [string, 'null'], format: date-time }
-        publishedAt: { type: [string, 'null'], format: date-time }
+        submittedAt: { type: [string, "null"], format: date-time }
+        approvedAt: { type: [string, "null"], format: date-time }
+        publishedAt: { type: [string, "null"], format: date-time }
         indexing:
           description: Whether Seshat made it searchable, for a version that was published; null for one that never was.
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/KnowledgeVersionIndexing'
+            - type: "null"
+            - $ref: "#/components/schemas/KnowledgeVersionIndexing"
     KnowledgeVersionIndexing:
       type: object
       description: |
@@ -973,49 +1042,59 @@ components:
       properties:
         status: { type: string, enum: [pending, indexed, failed] }
         itemId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The Seshat knowledge item that holds it.
-        chunkCount: { type: [integer, 'null'], minimum: 0 }
-        error: { type: [string, 'null'] }
-        requestedAt: { type: string, format: date-time, description: When it was published. }
-        updatedAt: { type: string, format: date-time, description: "When Seshat's answer came, or `requestedAt` before it." }
+        chunkCount: { type: [integer, "null"], minimum: 0 }
+        error: { type: [string, "null"] }
+        requestedAt:
+          {
+            type: string,
+            format: date-time,
+            description: When it was published.,
+          }
+        updatedAt:
+          {
+            type: string,
+            format: date-time,
+            description: "When Seshat's answer came, or `requestedAt` before it.",
+          }
     KnowledgeVersionResponse:
       allOf:
-        - $ref: '#/components/schemas/KnowledgeVersionSummary'
+        - $ref: "#/components/schemas/KnowledgeVersionSummary"
         - type: object
           required: [content]
           properties:
-            content: { $ref: '#/components/schemas/MarkdownContent' }
+            content: { $ref: "#/components/schemas/MarkdownContent" }
     KnowledgeVersionPage:
       type: object
       required: [items, nextCursor]
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeVersionSummary' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/KnowledgeVersionSummary" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
     KnowledgeVersionCreateRequest:
       type: object
       additionalProperties: false
       properties:
         basedOnVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The version it starts from; without `content`, its content is copied (a restore).
         content:
           description: Required without `basedOnVersionId`.
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/MarkdownContent'
-        changeSummary: { type: [string, 'null'], maxLength: 500 }
+            - type: "null"
+            - $ref: "#/components/schemas/MarkdownContent"
+        changeSummary: { type: [string, "null"], maxLength: 500 }
     KnowledgeVersionUpdateRequest:
       type: object
       additionalProperties: false
       required: [content]
       properties:
-        content: { $ref: '#/components/schemas/MarkdownContent' }
-        changeSummary: { type: [string, 'null'], maxLength: 500 }
+        content: { $ref: "#/components/schemas/MarkdownContent" }
+        changeSummary: { type: [string, "null"], maxLength: 500 }
     KnowledgeVersionDiff:
       type: object
       required: [fromVersionId, toVersionId, fromNumber, toNumber, diff]
@@ -1037,9 +1116,9 @@ components:
       additionalProperties: false
       required: [decision]
       properties:
-        decision: { $ref: '#/components/schemas/KnowledgeDecision' }
+        decision: { $ref: "#/components/schemas/KnowledgeDecision" }
         comment:
-          type: [string, 'null']
+          type: [string, "null"]
           maxLength: 4000
           description: Required to reject or to ask for changes.
     KnowledgeReviewState:
@@ -1050,17 +1129,29 @@ components:
       required: [id, decision, comment, personId, decidedBy, decidedAt]
       properties:
         id: { type: string, format: uuid }
-        decision: { $ref: '#/components/schemas/KnowledgeDecision' }
-        comment: { type: [string, 'null'] }
+        decision: { $ref: "#/components/schemas/KnowledgeDecision" }
+        comment: { type: [string, "null"] }
         personId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The person of Polis the deciding user is, when Episteme knows them.
-        decidedBy: { $ref: '#/components/schemas/Actor' }
+        decidedBy: { $ref: "#/components/schemas/Actor" }
         decidedAt: { type: string, format: date-time }
     KnowledgeReviewResponse:
       type: object
-      required: [id, versionId, round, state, checksum, comment, requestedBy, requestedAt, closedAt, decisions]
+      required:
+        [
+          id,
+          versionId,
+          round,
+          state,
+          checksum,
+          comment,
+          requestedBy,
+          requestedAt,
+          closedAt,
+          decisions,
+        ]
       properties:
         id: { type: string, format: uuid }
         versionId: { type: string, format: uuid }
@@ -1068,28 +1159,28 @@ components:
           type: integer
           minimum: 1
           description: The how-manyth time this version was submitted.
-        state: { $ref: '#/components/schemas/KnowledgeReviewState' }
+        state: { $ref: "#/components/schemas/KnowledgeReviewState" }
         checksum:
           type: string
-          pattern: '^[0-9a-f]{64}$'
+          pattern: "^[0-9a-f]{64}$"
           description: The content that was submitted, and approved if it was.
         comment:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The submitter's.
-        requestedBy: { $ref: '#/components/schemas/Actor' }
+        requestedBy: { $ref: "#/components/schemas/Actor" }
         requestedAt: { type: string, format: date-time }
-        closedAt: { type: [string, 'null'], format: date-time }
+        closedAt: { type: [string, "null"], format: date-time }
         decisions:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeReviewDecision' }
+          items: { $ref: "#/components/schemas/KnowledgeReviewDecision" }
     KnowledgeReviewPage:
       type: object
       required: [items, nextCursor]
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeReviewResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/KnowledgeReviewResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
     # ---------- audit ----------
     KnowledgeAuditAction:
@@ -1113,18 +1204,19 @@ components:
     KnowledgeAuditEntry:
       type: object
       description: One governance change, written in the transaction that made it.
-      required: [id, resourceId, versionId, action, actor, reason, changes, occurredAt]
+      required:
+        [id, resourceId, versionId, action, actor, reason, changes, occurredAt]
       properties:
         id: { type: string, format: uuid }
         resourceId: { type: string, format: uuid }
-        versionId: { type: [string, 'null'], format: uuid }
-        action: { $ref: '#/components/schemas/KnowledgeAuditAction' }
+        versionId: { type: [string, "null"], format: uuid }
+        action: { $ref: "#/components/schemas/KnowledgeAuditAction" }
         actor:
           description: Null for Episteme's own changes.
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/Actor'
-        reason: { type: [string, 'null'] }
+            - type: "null"
+            - $ref: "#/components/schemas/Actor"
+        reason: { type: [string, "null"] }
         changes:
           type: object
           description: |
@@ -1139,5 +1231,5 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeAuditEntry' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/KnowledgeAuditEntry" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }

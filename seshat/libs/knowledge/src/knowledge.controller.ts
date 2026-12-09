@@ -17,6 +17,7 @@ import {
   ZodSerializerDto,
   RATE_LIMITS,
   RateLimit,
+  ETag,
 } from '@seshat/core';
 
 import { DocumentsService } from './documents.service.js';
@@ -59,6 +60,7 @@ export class KnowledgeController {
   // Everyone who writes, and session tokens, which only propose.
   @RequirePermission('knowledge:propose', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   async create(
     @Param() { organizationId, projectId }: ProjectParams,
     @Body() body: CreateKnowledgeItemRequest,
@@ -88,6 +90,7 @@ export class KnowledgeController {
   // Platform services read items too (Hephaestus pins them on tasks).
   @PlatformAccess('platform:read')
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   async findById(@Param() { organizationId, projectId, itemId }: ItemParams) {
     return this.items.findById(
       await this.items.projectScope(organizationId, projectId),
@@ -98,6 +101,7 @@ export class KnowledgeController {
   @Put('items/:itemId')
   @RequirePermission('knowledge:write', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   async update(
     @Param() { organizationId, projectId, itemId }: ItemParams,
     @Body() body: UpdateKnowledgeItemRequest,
@@ -141,6 +145,7 @@ export class KnowledgeController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('knowledge:approve', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   async accept(@Param() { organizationId, projectId, itemId }: ItemParams) {
     return this.items.accept(
       await this.items.projectScope(organizationId, projectId),
@@ -152,6 +157,7 @@ export class KnowledgeController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('knowledge:approve', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   async reject(@Param() { organizationId, projectId, itemId }: ItemParams) {
     return this.items.reject(
       await this.items.projectScope(organizationId, projectId),
@@ -163,6 +169,7 @@ export class KnowledgeController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('knowledge:approve', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   async retire(@Param() { organizationId, projectId, itemId }: ItemParams) {
     return this.items.retire(
       await this.items.projectScope(organizationId, projectId),
@@ -177,6 +184,7 @@ export class KnowledgeController {
   )
   @RequirePermission('knowledge:write', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   createDocument(
     @Param() { organizationId, projectId }: ProjectParams,
     @Body() body: CreateKnowledgeDocumentRequest,
@@ -187,6 +195,7 @@ export class KnowledgeController {
   @Put('documents/:itemId')
   @RequirePermission('knowledge:write', IN_PROJECT)
   @ZodSerializerDto(KnowledgeItemResponse)
+  @ETag('revision')
   updateDocument(
     @Param() { organizationId, projectId, itemId }: ItemParams,
     @Body() body: UpdateKnowledgeDocumentRequest,

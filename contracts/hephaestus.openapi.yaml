@@ -46,11 +46,11 @@ tags:
 paths:
   /v1/organizations/{organizationId}/agent-version-checks:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [agent-versions]
       operationId: checkAgentVersion
-      x-permission: '`platform:read` (platform services only: Agora)'
+      x-permission: "`platform:read` (platform services only: Agora)"
       description: |
         Whether an agent version's tools are choosable in the organization,
         for Agora to check before it creates the version (its model Agora
@@ -61,173 +61,174 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AgentVersionCheckRequest' }
+            schema: { $ref: "#/components/schemas/AgentVersionCheckRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204":
           description: Choosable
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/workspaces:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [workspaces]
       operationId: createWorkspace
-      x-permission: '`workspace:manage` in the body''s project'
+      x-permission: "`workspace:manage` in the body's project"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateWorkspaceRequest' }
+            schema: { $ref: "#/components/schemas/CreateWorkspaceRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkspaceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkspaceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [workspaces]
       operationId: listWorkspaces
-      x-permission: '`workspace:read`; lists only workspaces in projects the caller can read'
+      x-permission: "`workspace:read`; lists only workspaces in projects the caller can read"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkspacePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkspacePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/workspaces/{workspaceId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkspaceId"
     get:
       tags: [workspaces]
       operationId: getWorkspace
-      x-permission: '`workspace:read` in the workspace''s project'
+      x-permission: "`workspace:read` in the workspace's project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkspaceResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkspaceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/workspaces/{workspaceId}/acquire:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkspaceId"
     post:
       tags: [workspaces]
       operationId: acquireWorkspace
-      x-permission: '`workspace:manage` in the workspace''s project'
+      x-permission: "`workspace:manage` in the workspace's project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200': { $ref: '#/components/responses/WorkspaceTransition' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200": { $ref: "#/components/responses/WorkspaceTransition" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/workspaces/{workspaceId}/release:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkspaceId"
     post:
       tags: [workspaces]
       operationId: releaseWorkspace
-      x-permission: '`workspace:manage` in the workspace''s project'
+      x-permission: "`workspace:manage` in the workspace's project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200': { $ref: '#/components/responses/WorkspaceTransition' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200": { $ref: "#/components/responses/WorkspaceTransition" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/workspaces/{workspaceId}/suspend:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkspaceId"
     post:
       tags: [workspaces]
       operationId: suspendWorkspace
-      x-permission: '`workspace:manage` in the workspace''s project'
+      x-permission: "`workspace:manage` in the workspace's project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200': { $ref: '#/components/responses/WorkspaceTransition' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200": { $ref: "#/components/responses/WorkspaceTransition" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/workspaces/{workspaceId}/resume:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkspaceId"
     post:
       tags: [workspaces]
       operationId: resumeWorkspace
-      x-permission: '`workspace:manage` in the workspace''s project'
+      x-permission: "`workspace:manage` in the workspace's project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200': { $ref: '#/components/responses/WorkspaceTransition' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200": { $ref: "#/components/responses/WorkspaceTransition" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/workspaces/{workspaceId}/destroy:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkspaceId"
     post:
       tags: [workspaces]
       operationId: destroyWorkspace
-      x-permission: '`workspace:manage` in the workspace''s project'
+      x-permission: "`workspace:manage` in the workspace's project"
       description: Starts teardown (status `stopping`); the provisioner completes it.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200': { $ref: '#/components/responses/WorkspaceTransition' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200": { $ref: "#/components/responses/WorkspaceTransition" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/task-templates:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [task-templates]
       operationId: createTaskTemplate
-      x-permission: '`org:task-template:manage` (organization-wide), or `task-template:manage` in the body''s project'
+      x-permission: "`org:task-template:manage` (organization-wide), or `task-template:manage` in the body's project"
       description: |
         A template and its first version (docs/tasks.md, Task templates).
         Without `projectId` it's organization-wide, visible to every
@@ -236,86 +237,98 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateTaskTemplateRequest' }
+            schema: { $ref: "#/components/schemas/CreateTaskTemplateRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created, with version 1
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplateResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TaskTemplateResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [task-templates]
       operationId: listTaskTemplates
-      x-permission: '`org:read`; with `projectId`, `task:read` in it'
+      x-permission: "`org:read`; with `projectId`, `task:read` in it"
       parameters:
         - name: projectId
           in: query
           required: false
           description: The templates a project sees (its own and the organization's); without it, the organization-wide ones.
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplatePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TaskTemplatePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/task-templates/{templateId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TemplateId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
     get:
       tags: [task-templates]
       operationId: getTaskTemplate
-      x-permission: '`org:read` (organization-wide), or `task:read` in its project'
+      x-permission: "`org:read` (organization-wide), or `task:read` in its project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplateResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TaskTemplateResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/task-templates/{templateId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TemplateId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
     post:
       tags: [task-templates]
       operationId: archiveTaskTemplate
       x-permission: Managing it at its scope
       description: No new tasks from it (`TASK_TEMPLATE_ARCHIVED`); existing tasks and templates extending it keep their pinned version. Idempotent.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplateResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TaskTemplateResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/task-templates/{templateId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TemplateId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
     post:
       tags: [task-templates]
       operationId: createTaskTemplateVersion
@@ -325,42 +338,50 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/TaskTemplateContent' }
+            schema: { $ref: "#/components/schemas/TaskTemplateContent" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplateVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema:
+                { $ref: "#/components/schemas/TaskTemplateVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
     get:
       tags: [task-templates]
       operationId: listTaskTemplateVersions
       x-permission: Reading it
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplateVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TaskTemplateVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/task-templates/{templateId}/versions/{version}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/TemplateId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
       - name: version
         in: path
         required: true
@@ -370,25 +391,26 @@ paths:
       operationId: getTaskTemplateVersion
       x-permission: Reading it
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskTemplateVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema:
+                { $ref: "#/components/schemas/TaskTemplateVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/task-templates/{templateId}/tasks:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TemplateId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TemplateId"
     post:
       tags: [task-templates]
       operationId: createTaskFromTemplate
-      x-permission: '`task:create` in the project (the template must be visible to it)'
+      x-permission: "`task:create` in the project (the template must be visible to it)"
       description: |
         A task from a template version (its latest unless given), pinned
         on the task: its title, description and the other text fields with the inputs filled in,
@@ -403,36 +425,39 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateTaskFromTemplateRequest' }
+            schema:
+              { $ref: "#/components/schemas/CreateTaskFromTemplateRequest" }
       responses:
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '200':
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "200":
           description: Already created with this `Idempotency-Key`
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [tasks]
       operationId: createTask
-      x-permission: '`task:create` in the project'
+      x-permission: "`task:create` in the project"
       description: |
         Creates a task (or, with `parentTaskId`, a subtask) that runs as a
         service account (`docs/identity.md`: tasks never run as a user; the
@@ -453,31 +478,33 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateTaskRequest' }
+            schema: { $ref: "#/components/schemas/CreateTaskRequest" }
       responses:
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '200':
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "200":
           description: Already created with this `Idempotency-Key`
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [tasks]
       operationId: listTasks
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       parameters:
         - name: parentTaskId
           in: query
@@ -487,99 +514,117 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/TaskStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/TaskStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TaskPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
     get:
       tags: [tasks]
       operationId: getTask
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/cancel:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
     post:
       tags: [tasks]
       operationId: cancelTask
-      x-permission: '`task:cancel` in the project'
+      x-permission: "`task:cancel` in the project"
       description: |
         Cancels the task and every unfinished task under it. Idempotent for
         a cancelled task; a task that already succeeded or failed can't be
         cancelled (`TASK_INVALID_TRANSITION`).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Cancelled (or already cancelled)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/retry:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
     post:
       tags: [tasks]
       operationId: retryTask
-      x-permission: '`task:create` in the project'
+      x-permission: "`task:create` in the project"
       description: |
         Retries a failed task with the same pinned inputs (a new attempt of
         the same task, so dependents keep pointing at it). Only failed tasks
         (`TASK_INVALID_TRANSITION`).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Queued again (or blocked on its dependencies)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/TaskResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/TaskResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/artifacts:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
     get:
       tags: [artifacts]
       operationId: listTaskArtifacts
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       description: |
         What the task produced (docs/tasks.md, Artifacts), across its
         executions: the primary artifact and others once it succeeded,
@@ -588,51 +633,53 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/ArtifactStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/ArtifactStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ArtifactPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ArtifactPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/artifacts/{artifactId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/ArtifactId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+      - $ref: "#/components/parameters/ArtifactId"
     get:
       tags: [artifacts]
       operationId: getTaskArtifact
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ArtifactResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ArtifactResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/artifacts/{artifactId}/approve:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/ArtifactId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+      - $ref: "#/components/parameters/ArtifactId"
     post:
       tags: [artifacts]
       operationId: approveArtifact
-      x-permission: '`task:approve` in the project'
+      x-permission: "`task:approve` in the project"
       description: |
         Approves a draft: it becomes `final`. The task succeeds once none of
         its drafts is waiting any more and none needs changes.
@@ -640,29 +687,37 @@ paths:
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
+            schema: { $ref: "#/components/schemas/ReviewDecisionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The artifact, decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ArtifactResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ArtifactResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/artifacts/{artifactId}/reject:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/ArtifactId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+      - $ref: "#/components/parameters/ArtifactId"
     post:
       tags: [artifacts]
       operationId: rejectArtifact
-      x-permission: '`task:approve` in the project'
+      x-permission: "`task:approve` in the project"
       description: |
         Rejects a draft: it becomes `rejected`, and the task fails with
         `rejected` (its other drafts become `partial`).
@@ -670,29 +725,37 @@ paths:
         required: false
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
+            schema: { $ref: "#/components/schemas/ReviewDecisionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The artifact, decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ArtifactResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ArtifactResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/artifacts/{artifactId}/request-changes:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/ArtifactId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+      - $ref: "#/components/parameters/ArtifactId"
     post:
       tags: [artifacts]
       operationId: requestArtifactChanges
-      x-permission: '`task:approve` in the project'
+      x-permission: "`task:approve` in the project"
       description: |
         Sends a draft back with comments: it becomes `changes_requested`.
         Once none of the task's drafts is waiting, the agent runs again with
@@ -703,51 +766,59 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RequestChangesRequest' }
+            schema: { $ref: "#/components/schemas/RequestChangesRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The artifact, decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ArtifactResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/ArtifactResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
     get:
       tags: [tasks]
       operationId: listTaskExecutions
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       description: |
         The task's executions (docs/tasks.md, Executions): one per try in a
         sandbox, including the automatic retries after infrastructure
         failures and those of later attempts.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ExecutionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ExecutionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
       - name: executionId
         in: path
         required: true
@@ -755,7 +826,7 @@ paths:
     get:
       tags: [tasks]
       operationId: listExecutionEvents
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       description: |
         What the execution did, as it happens (docs/tasks.md, Activity): the
         runner's steps, each model call and each tool call, oldest first,
@@ -774,43 +845,45 @@ paths:
           required: false
           schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ExecutionEventPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ExecutionEventPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/budget:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/TaskId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
     get:
       tags: [budgets]
       operationId: getTaskTreeBudget
-      x-permission: '`task:read` in the project'
+      x-permission: "`task:read` in the project"
       description: |
         The budget of the task's tree (its top-level task's), for the tree's
         whole life. Budgets are Pylon's (`../docs/pylon.md`): Hephaestus
         checks the task and reads it there with its own token.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [budgets]
       operationId: setTaskTreeBudget
-      x-permission: '`task:create` in the project'
+      x-permission: "`task:create` in the project"
       description: |
         Sets (or removes) the limit of the task's tree, in Pylon, with the
         caller's own token; its paused tasks resume once it has room. `503`
@@ -819,43 +892,51 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetBudgetRequest' }
+            schema: { $ref: "#/components/schemas/SetBudgetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/BudgetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/BudgetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/tool-servers:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [tool-servers]
       operationId: listToolServers
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: The organization's tool servers, by name (at most 50).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By name
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ToolServerList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ToolServerList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [tool-servers]
       operationId: createToolServer
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Registers an MCP server (Streamable HTTP) that the organization's agent
         versions can take tools from (`tools[].name` is its `name`).
@@ -865,44 +946,48 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateToolServerRequest' }
+            schema: { $ref: "#/components/schemas/CreateToolServerRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ToolServerResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ToolServerResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/tool-servers/{toolServerId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ToolServerId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ToolServerId"
     get:
       tags: [tool-servers]
       operationId: getToolServer
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ToolServerResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ToolServerResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [tool-servers]
       operationId: updateToolServer
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Replaces its description, URL and authentication (the name stays: agent
         versions refer to it). Changing the URL or the authentication removes
@@ -911,43 +996,57 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateToolServerRequest' }
+            schema: { $ref: "#/components/schemas/UpdateToolServerRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ToolServerResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ToolServerResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [tool-servers]
       operationId: deleteToolServer
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Removes it and its credential. Tasks of agent versions that use it
         then fail without retrying until a server with its name exists again.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Removed (also when there was none) }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed (also when there was none) }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/tool-servers/{toolServerId}/credential:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ToolServerId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ToolServerId"
     put:
       tags: [tool-servers]
       operationId: setToolServerCredential
-      x-permission: '`org:secret:write`'
+      x-permission: "`org:secret:write`"
       description: |
         Sets the value sent in the server's `auth.headerName` header (for
         `Authorization`, include the scheme: `Bearer …`). Kept in OpenBao and
@@ -956,72 +1055,87 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetToolServerCredentialRequest' }
+            schema:
+              { $ref: "#/components/schemas/SetToolServerCredentialRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ToolServerResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/ToolServerResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [tool-servers]
       operationId: deleteToolServerCredential
-      x-permission: '`org:secret:write`'
+      x-permission: "`org:secret:write`"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Removed (also when there was none) }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed (also when there was none) }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/tool-servers/{toolServerId}/tools:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ToolServerId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ToolServerId"
     get:
       tags: [tool-servers]
       operationId: listToolServerTools
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: |
         Connects to the server and lists the tools it offers now, to choose
         from for an agent version. A `task-token` server is sent the caller's
         own token.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By name
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ToolList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503':
+              schema: { $ref: "#/components/schemas/ToolList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503":
           description: The tool server couldn't be reached or refused the request (`UNAVAILABLE`); `detail` says what it answered.
           headers:
-            Retry-After: { $ref: './common.openapi.yaml#/components/headers/RetryAfter' }
+            Retry-After:
+              { $ref: "./common.openapi.yaml#/components/headers/RetryAfter" }
           content:
             application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-
+              schema: { $ref: "#/components/schemas/Problem" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [sessions]
       operationId: createSession
-      x-permission: '`session:use` in the project'
+      x-permission: "`session:use` in the project"
       description: |
         Starts a session (`../docs/interaction.md`): a conversation between
         the caller and an agent in the project, or with a council
@@ -1035,260 +1149,262 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateSessionRequest' }
+            schema: { $ref: "#/components/schemas/CreateSessionRequest" }
       responses:
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Started
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [sessions]
       operationId: listSessions
-      x-permission: '`session:use` in the project'
+      x-permission: "`session:use` in the project"
       description: The caller's own sessions in the project, newest first.
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/SessionStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/SessionStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SessionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     get:
       tags: [sessions]
       operationId: getSession
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/messages:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     get:
       tags: [sessions]
       operationId: listSessionMessages
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: The conversation, oldest first.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionMessagePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SessionMessagePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/plans:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     get:
       tags: [sessions]
       operationId: listCouncilPlans
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: A council session's plans (docs/councils.md, Planning and delegation), oldest first.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilPlanPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/CouncilPlanPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/plans/{planId}/approve:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
-      - $ref: '#/components/parameters/PlanId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/PlanId"
     post:
       tags: [sessions]
       operationId: approveCouncilPlan
-      x-permission: '`session:use` and `task:approve` in the project; only the person who started the session'
+      x-permission: "`session:use` and `task:approve` in the project; only the person who started the session"
       description: >-
         Approves a proposed plan. With the council's `allowDelegation` it becomes work: a top-level plan task (`waiting`) with each entry as a subtask, run as `serviceAccountId`, the entries' agents as assigned (the request's `assignments` change some, to other members); without it, the plan is recorded as agreed. Needs `task:approve` and `task:create` in the project. Refused for a plan that isn't `proposed` (`PLAN_NOT_PROPOSED`).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ApproveCouncilPlanRequest' }
+            schema: { $ref: "#/components/schemas/ApproveCouncilPlanRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The plan, decided
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilPlan' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/CouncilPlan" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/plans/{planId}/reject:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
-      - $ref: '#/components/parameters/PlanId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/PlanId"
     post:
       tags: [sessions]
       operationId: rejectCouncilPlan
-      x-permission: '`session:use` and `task:approve` in the project; only the person who started the session'
+      x-permission: "`session:use` and `task:approve` in the project; only the person who started the session"
       description: >-
         Rejects a proposed plan, with an optional comment for the facilitator. Refused for a plan that isn't `proposed` (`PLAN_NOT_PROPOSED`).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RejectCouncilPlanRequest' }
+            schema: { $ref: "#/components/schemas/RejectCouncilPlanRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The plan, decided
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilPlan' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/CouncilPlan" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/plans/{planId}/request-changes:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
-      - $ref: '#/components/parameters/PlanId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
+      - $ref: "#/components/parameters/PlanId"
     post:
       tags: [sessions]
       operationId: requestCouncilPlanChanges
-      x-permission: '`session:use` and `task:approve` in the project; only the person who started the session'
+      x-permission: "`session:use` and `task:approve` in the project; only the person who started the session"
       description: >-
         Sends a proposed plan back with a comment; the facilitator sees it on its next turn and can propose a revised plan. Refused for a plan that isn't `proposed` (`PLAN_NOT_PROPOSED`).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RequestCouncilPlanChangesRequest' }
+            schema:
+              { $ref: "#/components/schemas/RequestCouncilPlanChangesRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The plan, decided
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilPlan' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/CouncilPlan" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/rounds:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     get:
       tags: [sessions]
       operationId: listDeliberationRounds
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: A council session's deliberation rounds (docs/councils.md), oldest first; none in an agent session.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DeliberationRoundPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/DeliberationRoundPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/syntheses:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     get:
       tags: [sessions]
       operationId: listSessionSyntheses
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: |
         A council session's syntheses (docs/councils.md, Synthesis): what
         the facilitator wrote after a discussion (what was asked, concluded,
         decided, and what's open), oldest first; none in an agent session.
         Its decisions are Seshat's items (`GET …/knowledge/items?sessionId=`).
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionSynthesisPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SessionSynthesisPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/mode:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     post:
       tags: [sessions]
       operationId: setSessionMode
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: >-
         Switches a council session's mode, among those its council allows (`direct` with
         `allowDirectInteraction`, `facilitated` always, `discussion` with `allowDiscussion`;
@@ -1299,49 +1415,49 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SetSessionModeRequest' }
+            schema: { $ref: "#/components/schemas/SetSessionModeRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The session, in its mode
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/end:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     post:
       tags: [sessions]
       operationId: endSession
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: Ends the session (its messages stay); ending an ended session returns it unchanged.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Ended
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SessionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SessionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/sessions/{sessionId}/runs:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/SessionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/SessionId"
     post:
       tags: [sessions]
       operationId: runSession
-      x-permission: '`session:use` in the project; only the person who started it'
+      x-permission: "`session:use` in the project; only the person who started it"
       description: |
         The session's AG-UI endpoint (`../docs/interaction.md`; the AG-UI
         protocol, docs.ag-ui.com): takes a `RunAgentInput` and streams AG-UI
@@ -1382,20 +1498,20 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RunAgentInput' }
+            schema: { $ref: "#/components/schemas/RunAgentInput" }
       responses:
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The run's AG-UI events, as server-sent events.
           content:
             text/event-stream:
               schema: { type: string }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
 components:
   parameters:
@@ -1454,8 +1570,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -1464,26 +1580,30 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
-    TooManyRequests: { $ref: './common.openapi.yaml#/components/responses/TooManyRequests' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
+    TooManyRequests:
+      { $ref: "./common.openapi.yaml#/components/responses/TooManyRequests" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
     WorkspaceTransition:
       description: Transition applied
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/WorkspaceResponse' }
+          schema: { $ref: "#/components/schemas/WorkspaceResponse" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -1520,11 +1640,11 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
 
     # ---------- shared ----------
     Timestamp:
@@ -1550,14 +1670,14 @@ components:
         gets them as `<name>_<tool>`. An enabled entry must name an existing
         tool server when the version is created.
       properties:
-        name: { $ref: '#/components/schemas/ToolServerName' }
+        name: { $ref: "#/components/schemas/ToolServerName" }
         enabled: { type: boolean }
         tools:
           description: Which of the server's tools, by name; all of them when left out.
           type: array
           maxItems: 100
           uniqueItems: true
-          items: { $ref: '#/components/schemas/ToolName' }
+          items: { $ref: "#/components/schemas/ToolName" }
     AgentExecutionMode:
       type: string
       enum: [standard, coding]
@@ -1567,7 +1687,7 @@ components:
       required: [provider, executionMode, sandboxRequired]
       properties:
         provider: { type: string, minLength: 1 }
-        executionMode: { $ref: '#/components/schemas/AgentExecutionMode' }
+        executionMode: { $ref: "#/components/schemas/AgentExecutionMode" }
         sandboxRequired: { type: boolean }
         networkAccess:
           description: |
@@ -1582,7 +1702,7 @@ components:
           type: array
           maxItems: 50
           uniqueItems: true
-          items: { $ref: '#/components/schemas/HostPattern' }
+          items: { $ref: "#/components/schemas/HostPattern" }
     HostPattern:
       type: string
       maxLength: 253
@@ -1594,12 +1714,23 @@ components:
       properties:
         tools:
           type: array
-          items: { $ref: '#/components/schemas/AgentToolConfiguration' }
+          items: { $ref: "#/components/schemas/AgentToolConfiguration" }
 
     # ---------- workspaces ----------
     WorkspaceStatus:
       type: string
-      enum: [requested, provisioning, ready, in_use, suspended, stopping, destroyed, failed, expired]
+      enum:
+        [
+          requested,
+          provisioning,
+          ready,
+          in_use,
+          suspended,
+          stopping,
+          destroyed,
+          failed,
+          expired,
+        ]
     RepositoryProvider:
       type: string
       enum: [github, gitlab, bitbucket]
@@ -1608,15 +1739,15 @@ components:
       additionalProperties: false
       required: [provider, repositoryUrl, branch]
       properties:
-        provider: { $ref: '#/components/schemas/RepositoryProvider' }
+        provider: { $ref: "#/components/schemas/RepositoryProvider" }
         repositoryUrl:
           type: string
           format: uri
-          pattern: '^https://'
+          pattern: "^https://"
         branch: { type: string, minLength: 1 }
         commitSha:
           type: string
-          pattern: '^[0-9a-f]{7,40}$'
+          pattern: "^[0-9a-f]{7,40}$"
     NetworkAccess:
       type: string
       enum: [none, restricted, full]
@@ -1629,11 +1760,11 @@ components:
         image: { type: string, minLength: 1 }
         cpuLimit: { type: number, exclusiveMinimum: 0 }
         memoryLimitMb: { type: integer, minimum: 1 }
-        networkAccess: { $ref: '#/components/schemas/NetworkAccess' }
+        networkAccess: { $ref: "#/components/schemas/NetworkAccess" }
         allowedHosts:
           description: For `restricted` access, every host it may reach.
           type: array
-          items: { $ref: '#/components/schemas/HostPattern' }
+          items: { $ref: "#/components/schemas/HostPattern" }
     SandboxReference:
       type: object
       required: [provider, resourceId]
@@ -1650,12 +1781,12 @@ components:
         repository:
           description: The repository to check out; none for a sandbox without one.
           oneOf:
-            - { $ref: '#/components/schemas/RepositoryConfiguration' }
-            - { type: 'null' }
-        sandbox: { $ref: '#/components/schemas/SandboxConfiguration' }
+            - { $ref: "#/components/schemas/RepositoryConfiguration" }
+            - { type: "null" }
+        sandbox: { $ref: "#/components/schemas/SandboxConfiguration" }
         workingDirectory:
           type: string
-          pattern: '^/'
+          pattern: "^/"
           description: Absolute path inside the sandbox.
         expiresAt:
           type: string
@@ -1663,55 +1794,98 @@ components:
           description: Must be in the future.
     WorkspaceResponse:
       type: object
-      required: [id, organizationId, projectId, executionId, status, repository, sandbox, sandboxReference, workingDirectory, blockedHosts, failureReason, expiresAt, createdAt, updatedAt, startedAt, destroyedAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          executionId,
+          status,
+          repository,
+          sandbox,
+          sandboxReference,
+          workingDirectory,
+          blockedHosts,
+          failureReason,
+          expiresAt,
+          createdAt,
+          updatedAt,
+          startedAt,
+          destroyedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         executionId: { type: string, format: uuid }
-        status: { $ref: '#/components/schemas/WorkspaceStatus' }
+        status: { $ref: "#/components/schemas/WorkspaceStatus" }
         repository:
           oneOf:
-            - { $ref: '#/components/schemas/RepositoryConfiguration' }
-            - { type: 'null' }
-        sandbox: { $ref: '#/components/schemas/SandboxConfiguration' }
+            - { $ref: "#/components/schemas/RepositoryConfiguration" }
+            - { type: "null" }
+        sandbox: { $ref: "#/components/schemas/SandboxConfiguration" }
         sandboxReference:
           oneOf:
-            - $ref: '#/components/schemas/SandboxReference'
-            - type: 'null'
+            - $ref: "#/components/schemas/SandboxReference"
+            - type: "null"
         workingDirectory: { type: string }
         blockedHosts:
           description: Hosts the sandbox tried to reach and its proxy refused (`restricted` access), recorded when it's destroyed.
           type: array
           items: { type: string }
-        failureReason: { type: [string, 'null'] }
-        expiresAt: { $ref: '#/components/schemas/Timestamp' }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        failureReason: { type: [string, "null"] }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
         startedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         destroyedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     WorkspacePage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/WorkspaceResponse' }
+              items: { $ref: "#/components/schemas/WorkspaceResponse" }
 
     # ---------- tasks ----------
     TaskStatus:
       type: string
-      enum: [blocked, queued, provisioning, running, verifying, awaiting_review, waiting, paused, delivering, succeeded, failed, cancelled]
+      enum:
+        [
+          blocked,
+          queued,
+          provisioning,
+          running,
+          verifying,
+          awaiting_review,
+          waiting,
+          paused,
+          delivering,
+          succeeded,
+          failed,
+          cancelled,
+        ]
       description: The lifecycle in `docs/tasks.md` (Task lifecycle).
     TaskFailureReason:
       type: string
-      enum: [agent_failed, verification_failed, rejected, timeout, budget_exceeded, infrastructure, subtask_failed, access_denied, policy_denied]
+      enum:
+        [
+          agent_failed,
+          verification_failed,
+          rejected,
+          timeout,
+          budget_exceeded,
+          infrastructure,
+          subtask_failed,
+          access_denied,
+          policy_denied,
+        ]
       description: |
         Why a task failed. `access_denied`: Pistis refused a task token for
         its service account (no role in the project, disabled, or not a
@@ -1747,7 +1921,7 @@ components:
           type: array
           maxItems: 50
           description: 'What must be implemented, e.g. `REQ-1`, "Expose GET /v1/invoices". Keys are unique among requirements and constraints.'
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         expectedOutcome:
           type: string
           maxLength: 65536
@@ -1756,7 +1930,7 @@ components:
           type: array
           maxItems: 50
           description: Limits on how it's done, e.g. "No new dependencies".
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         deliverables:
           type: array
           maxItems: 20
@@ -1768,7 +1942,7 @@ components:
             `pull_request` deliverable that it committed in the task's
             repository (which the task then needs). Keys are unique; at
             most one is `primary`.
-          items: { $ref: '#/components/schemas/TaskDeliverable' }
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
         agentId:
           type: string
           format: uuid
@@ -1788,23 +1962,23 @@ components:
         parentTaskId:
           oneOf:
             - { type: string, format: uuid }
-            - { type: 'null' }
+            - { type: "null" }
           description: Makes this a subtask (in the same project).
         dependsOn:
           type: array
           maxItems: 50
           items: { type: string, format: uuid }
           description: Tasks under the same top-level task that must succeed first.
-        review: { $ref: '#/components/schemas/TaskReviewSettings' }
+        review: { $ref: "#/components/schemas/TaskReviewSettings" }
         acceptanceCriteria:
           type: array
           maxItems: 50
           description: The definition of done (docs/tasks.md); checked after every run. Keys are unique.
-          items: { $ref: '#/components/schemas/AcceptanceCriterionRequest' }
+          items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
         repository:
           oneOf:
-            - $ref: '#/components/schemas/TaskRepository'
-            - { type: 'null' }
+            - $ref: "#/components/schemas/TaskRepository"
+            - { type: "null" }
           description: |
             The repository the task works in: one of its project's links in
             Proxenos (`docs/git.md`). A subtask without one works in its
@@ -1817,12 +1991,12 @@ components:
             API (a `task.create` command can't carry it). Raise it later
             with `PUT …/tasks/{taskId}/budget`.
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
         concurrency:
           oneOf:
-            - $ref: '#/components/schemas/TaskConcurrency'
-            - type: 'null'
+            - $ref: "#/components/schemas/TaskConcurrency"
+            - type: "null"
         inputFiles:
           type: array
           maxItems: 20
@@ -1831,7 +2005,7 @@ components:
             (docs/files.md), uploaded first. The agent finds them in its
             sandbox, in `/workspace/inputs`, so its version needs one
             (else the execution fails without retrying).
-          items: { $ref: '#/components/schemas/TaskInputFile' }
+          items: { $ref: "#/components/schemas/TaskInputFile" }
         context:
           type: array
           maxItems: 50
@@ -1844,7 +2018,7 @@ components:
             with the knowledge tools). An item that isn't an accepted item
             of the project is `TASK_CONTEXT_INVALID`; Seshat not answering
             is `503`.
-          items: { $ref: '#/components/schemas/TaskContextReference' }
+          items: { $ref: "#/components/schemas/TaskContextReference" }
         untrustedInputs:
           type: array
           maxItems: 20
@@ -1854,7 +2028,7 @@ components:
             name each as `{{name}}`. Where people read the task, the value is
             filled in; in the agent's prompt it is filled in marked as data,
             never as instructions. Names are unique (`TASK_FIELDS_INVALID`).
-          items: { $ref: '#/components/schemas/UntrustedInput' }
+          items: { $ref: "#/components/schemas/UntrustedInput" }
         workContext:
           description: |
             The work it's done for, when an Ergon work item started it
@@ -1862,7 +2036,7 @@ components:
             shown in the agent's prompt and given to its tools.
             `organizationId` must be the task's and `agentId` the task's agent
             (`TASK_FIELDS_INVALID`).
-          $ref: '#/components/schemas/TaskWorkContext'
+          $ref: "#/components/schemas/TaskWorkContext"
     TaskWorkContext:
       type: object
       additionalProperties: false
@@ -1870,16 +2044,42 @@ components:
       properties:
         workItemId: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        agentId: { type: string, format: uuid, description: The agent assigned to the work. }
-        departmentId: { type: [string, 'null'], format: uuid, description: The work item's department (Polis). }
-        teamId: { type: [string, 'null'], format: uuid, description: The work item's team (Polis). }
+        agentId:
+          {
+            type: string,
+            format: uuid,
+            description: The agent assigned to the work.,
+          }
+        departmentId:
+          {
+            type: [string, "null"],
+            format: uuid,
+            description: The work item's department (Polis).,
+          }
+        teamId:
+          {
+            type: [string, "null"],
+            format: uuid,
+            description: The work item's team (Polis).,
+          }
     UntrustedInput:
       type: object
       additionalProperties: false
       required: [name, source, value]
       properties:
-        name: { type: string, pattern: '^[a-z][a-z0-9._-]{0,63}$', description: 'Named as `{{name}}` in the text fields, e.g. `issue.title`.' }
-        source: { type: string, minLength: 1, maxLength: 300, description: 'Where it came from, e.g. "GitHub issue #12 in acme/api, opened by @octocat".' }
+        name:
+          {
+            type: string,
+            pattern: "^[a-z][a-z0-9._-]{0,63}$",
+            description: "Named as `{{name}}` in the text fields, e.g. `issue.title`.",
+          }
+        source:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 300,
+            description: 'Where it came from, e.g. "GitHub issue #12 in acme/api, opened by @octocat".',
+          }
         value: { type: string, maxLength: 65536 }
     TaskContextReference:
       type: object
@@ -1890,7 +2090,12 @@ components:
           type: string
           enum: [knowledge]
           description: Only project knowledge (Seshat) so far.
-        itemId: { type: string, format: uuid, description: A knowledge item of the task's project. }
+        itemId:
+          {
+            type: string,
+            format: uuid,
+            description: A knowledge item of the task's project.,
+          }
     PinnedTaskContext:
       type: object
       additionalProperties: false
@@ -1900,22 +2105,31 @@ components:
           type: string
           enum: [knowledge]
         itemId: { type: string, format: uuid }
-        version: { type: integer, minimum: 1, description: The item's version the task got. }
-        type: { type: string, description: 'The item''s kind in Seshat: decision, convention, fact, architecture, lesson or document.' }
+        version:
+          {
+            type: integer,
+            minimum: 1,
+            description: The item's version the task got.,
+          }
+        type:
+          {
+            type: string,
+            description: "The item's kind in Seshat: decision, convention, fact, architecture, lesson or document.",
+          }
         title: { type: string }
     TaskItem:
       type: object
       additionalProperties: false
       required: [key, description]
       properties:
-        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" }
         description: { type: string, minLength: 1, maxLength: 4000 }
     TaskDeliverable:
       type: object
       additionalProperties: false
       required: [key, kind, description]
       properties:
-        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
         kind:
           type: string
           enum: [text, json, file, pull_request]
@@ -1934,7 +2148,12 @@ components:
       additionalProperties: false
       required: [fileId]
       properties:
-        fileId: { type: string, format: uuid, description: A file of the task's project in Loculus. }
+        fileId:
+          {
+            type: string,
+            format: uuid,
+            description: A file of the task's project in Loculus.,
+          }
     TaskRepository:
       type: object
       additionalProperties: false
@@ -1949,16 +2168,16 @@ components:
       additionalProperties: false
       required: [key, description, check]
       properties:
-        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" }
         description: { type: string, minLength: 1, maxLength: 2000 }
         requirementKey:
           type: string
-          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
           description: The requirement or constraint it checks (one of the task's keys, else `TASK_CRITERIA_INVALID`).
-        check: { $ref: '#/components/schemas/CriterionCheck' }
+        check: { $ref: "#/components/schemas/CriterionCheck" }
     AcceptanceCriterion:
       allOf:
-        - $ref: '#/components/schemas/AcceptanceCriterionRequest'
+        - $ref: "#/components/schemas/AcceptanceCriterionRequest"
         - type: object
           required: [source]
           properties:
@@ -1969,17 +2188,17 @@ components:
     CriterionCheck:
       description: How a criterion is checked; by Hephaestus, never by the agent's word.
       oneOf:
-        - $ref: '#/components/schemas/CommandCheck'
-        - $ref: '#/components/schemas/ArtifactCheck'
-        - $ref: '#/components/schemas/ManualCheck'
-        - $ref: '#/components/schemas/JudgeCheck'
+        - $ref: "#/components/schemas/CommandCheck"
+        - $ref: "#/components/schemas/ArtifactCheck"
+        - $ref: "#/components/schemas/ManualCheck"
+        - $ref: "#/components/schemas/JudgeCheck"
       discriminator:
         propertyName: type
         mapping:
-          command: '#/components/schemas/CommandCheck'
-          artifact: '#/components/schemas/ArtifactCheck'
-          manual: '#/components/schemas/ManualCheck'
-          judge: '#/components/schemas/JudgeCheck'
+          command: "#/components/schemas/CommandCheck"
+          artifact: "#/components/schemas/ArtifactCheck"
+          manual: "#/components/schemas/ManualCheck"
+          judge: "#/components/schemas/JudgeCheck"
     CommandCheck:
       type: object
       additionalProperties: false
@@ -1988,7 +2207,13 @@ components:
       properties:
         type: { type: string, const: command }
         command: { type: string, minLength: 1, maxLength: 4000 }
-        timeoutSeconds: { type: integer, minimum: 1, maximum: 900, description: '300 if left out.' }
+        timeoutSeconds:
+          {
+            type: integer,
+            minimum: 1,
+            maximum: 900,
+            description: "300 if left out.",
+          }
     ArtifactCheck:
       type: object
       additionalProperties: false
@@ -1996,7 +2221,12 @@ components:
       description: A structural check on the run's artifacts; every given condition must hold.
       properties:
         type: { type: string, const: artifact }
-        primaryKind: { type: string, minLength: 1, description: The primary artifact's kind. }
+        primaryKind:
+          {
+            type: string,
+            minLength: 1,
+            description: The primary artifact's kind.,
+          }
         titles:
           type: array
           maxItems: 20
@@ -2046,10 +2276,10 @@ components:
       properties:
         name:
           type: string
-          pattern: '^[A-Za-z][A-Za-z0-9_]{0,49}$'
+          pattern: "^[A-Za-z][A-Za-z0-9_]{0,49}$"
           description: Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables).
         description: { type: string, maxLength: 1000 }
-        required: { type: boolean, description: 'true if left out.' }
+        required: { type: boolean, description: "true if left out." }
     TemplateExtends:
       type: object
       additionalProperties: false
@@ -2079,35 +2309,35 @@ components:
         requirements:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         expectedOutcome: { type: string, maxLength: 65536 }
         constraints:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         deliverables:
           type: array
           maxItems: 20
-          items: { $ref: '#/components/schemas/TaskDeliverable' }
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
         context:
           type: array
           maxItems: 50
           description: Knowledge pinned on every task from it (e.g. the project's conventions); a project template adds to what it extends. Only a project's template pins knowledge, which belongs to one project (`TASK_TEMPLATE_INVALID` on an organization-wide one).
-          items: { $ref: '#/components/schemas/TaskContextReference' }
+          items: { $ref: "#/components/schemas/TaskContextReference" }
         agentId: { type: string, format: uuid }
         inputs:
           type: array
           maxItems: 20
-          items: { $ref: '#/components/schemas/TemplateInput' }
+          items: { $ref: "#/components/schemas/TemplateInput" }
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/AcceptanceCriterionRequest' }
-        review: { $ref: '#/components/schemas/TaskReviewSettings' }
-        extends: { $ref: '#/components/schemas/TemplateExtends' }
+          items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
+        review: { $ref: "#/components/schemas/TaskReviewSettings" }
+        extends: { $ref: "#/components/schemas/TemplateExtends" }
     CreateTaskTemplateRequest:
       allOf:
-        - $ref: '#/components/schemas/TaskTemplateContent'
+        - $ref: "#/components/schemas/TaskTemplateContent"
         - type: object
           required: [name]
           properties:
@@ -2119,81 +2349,120 @@ components:
               description: A project template; organization-wide without it.
     TaskTemplateResponse:
       type: object
-      required: [id, organizationId, projectId, name, description, status, latestVersion, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          name,
+          description,
+          status,
+          latestVersion,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        projectId: { type: [string, 'null'], format: uuid }
+        projectId: { type: [string, "null"], format: uuid }
         name: { type: string }
         description: { type: string }
         status: { type: string, enum: [active, archived] }
-        latestVersion: { type: integer, minimum: 1 }
+        latestVersion:
+          type: integer
+          minimum: 1
+          description: |
+            Its newest version's number, counted up by every edit; its `ETag`,
+            for `If-Match` on a new version and on archiving.
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     TaskTemplatePage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/TaskTemplateResponse' }
+              items: { $ref: "#/components/schemas/TaskTemplateResponse" }
     EffectiveTaskTemplate:
       type: object
-      required: [title, description, instructions, requirements, expectedOutcome, constraints, deliverables, context, agentId, inputs, acceptanceCriteria, review]
+      required:
+        [
+          title,
+          description,
+          instructions,
+          requirements,
+          expectedOutcome,
+          constraints,
+          deliverables,
+          context,
+          agentId,
+          inputs,
+          acceptanceCriteria,
+          review,
+        ]
       description: What a task from this version gets, with what it extends merged in.
       properties:
         title: { type: string }
         description: { type: string }
-        instructions: { type: string, deprecated: true, description: The same as `description`, its old name. }
+        instructions:
+          {
+            type: string,
+            deprecated: true,
+            description: The same as `description`,
+            its old name.,
+          }
         requirements:
           type: array
-          items: { $ref: '#/components/schemas/TaskItem' }
-        expectedOutcome: { type: [string, 'null'] }
+          items: { $ref: "#/components/schemas/TaskItem" }
+        expectedOutcome: { type: [string, "null"] }
         constraints:
           type: array
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         deliverables:
           type: array
-          items: { $ref: '#/components/schemas/TaskDeliverable' }
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
         context:
           type: array
-          items: { $ref: '#/components/schemas/TaskContextReference' }
+          items: { $ref: "#/components/schemas/TaskContextReference" }
         agentId: { type: string, format: uuid }
         inputs:
           type: array
-          items: { $ref: '#/components/schemas/TemplateInput' }
+          items: { $ref: "#/components/schemas/TemplateInput" }
         acceptanceCriteria:
           type: array
-          items: { $ref: '#/components/schemas/AcceptanceCriterionRequest' }
-        review: { $ref: '#/components/schemas/TaskReviewSettings' }
+          items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
+        review: { $ref: "#/components/schemas/TaskReviewSettings" }
     TaskTemplateVersionResponse:
       type: object
       required: [templateId, version, content, effective, createdBy, createdAt]
       properties:
         templateId: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
-        content: { $ref: '#/components/schemas/TaskTemplateContent' }
-        effective: { $ref: '#/components/schemas/EffectiveTaskTemplate' }
+        content: { $ref: "#/components/schemas/TaskTemplateContent" }
+        effective: { $ref: "#/components/schemas/EffectiveTaskTemplate" }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
     TaskTemplateVersionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/TaskTemplateVersionResponse' }
+              items:
+                { $ref: "#/components/schemas/TaskTemplateVersionResponse" }
     CreateTaskFromTemplateRequest:
       type: object
       additionalProperties: false
       required: [serviceAccountId]
       properties:
-        version: { type: integer, minimum: 1, description: 'The latest if left out.' }
+        version:
+          { type: integer, minimum: 1, description: "The latest if left out." }
         inputs:
           type: object
           maxProperties: 20
@@ -2209,42 +2478,42 @@ components:
           type: array
           maxItems: 50
           description: Added to the template's (never replacing them).
-          items: { $ref: '#/components/schemas/AcceptanceCriterionRequest' }
+          items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
         review:
-          $ref: '#/components/schemas/TaskReviewSettings'
+          $ref: "#/components/schemas/TaskReviewSettings"
           description: Added to the template's.
         repository:
-          $ref: '#/components/schemas/TaskRepository'
+          $ref: "#/components/schemas/TaskRepository"
           description: The repository the task works in, as for a task written by hand.
         concurrency:
           oneOf:
-            - $ref: '#/components/schemas/TaskConcurrency'
-            - type: 'null'
+            - $ref: "#/components/schemas/TaskConcurrency"
+            - type: "null"
         requirements:
           type: array
           maxItems: 50
           description: Added to the template's.
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         constraints:
           type: array
           maxItems: 50
           description: Added to the template's.
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         deliverables:
           type: array
           maxItems: 20
           description: Added to the template's.
-          items: { $ref: '#/components/schemas/TaskDeliverable' }
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
         context:
           type: array
           maxItems: 50
           description: Knowledge pinned on the task, added to the template's (as on a task written by hand).
-          items: { $ref: '#/components/schemas/TaskContextReference' }
+          items: { $ref: "#/components/schemas/TaskContextReference" }
         untrustedInputs:
           type: array
           maxItems: 20
           description: As on a task written by hand; `inputs` values can name them as `{{name}}`.
-          items: { $ref: '#/components/schemas/UntrustedInput' }
+          items: { $ref: "#/components/schemas/UntrustedInput" }
     TaskConcurrency:
       type: object
       additionalProperties: false
@@ -2276,114 +2545,168 @@ components:
           items: { type: string, minLength: 1, maxLength: 50 }
     TaskResponse:
       type: object
-      required: [id, organizationId, projectId, parentTaskId, topLevelTaskId, title, description, instructions, requirements, expectedOutcome, constraints, deliverables, agentId, agentVersionId, serviceAccountId, requestedBy, status, failureReason, pausedFor, dependsOn, attempt, primaryArtifactId, review, reviewRound, acceptanceCriteria, repository, concurrency, inputFiles, context, untrustedInputs, taskTemplateId, taskTemplateVersion, origin, workContext, createdAt, updatedAt, finishedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          parentTaskId,
+          topLevelTaskId,
+          title,
+          description,
+          instructions,
+          requirements,
+          expectedOutcome,
+          constraints,
+          deliverables,
+          agentId,
+          agentVersionId,
+          serviceAccountId,
+          requestedBy,
+          status,
+          failureReason,
+          pausedFor,
+          dependsOn,
+          attempt,
+          primaryArtifactId,
+          review,
+          reviewRound,
+          acceptanceCriteria,
+          repository,
+          concurrency,
+          inputFiles,
+          context,
+          untrustedInputs,
+          taskTemplateId,
+          taskTemplateVersion,
+          origin,
+          workContext,
+          createdAt,
+          updatedAt,
+          finishedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
-        parentTaskId: { type: [string, 'null'], format: uuid }
+        parentTaskId: { type: [string, "null"], format: uuid }
         topLevelTaskId:
           type: string
           format: uuid
           description: The tree's root (its own ID for a top-level task).
         title: { type: string }
-        description: { type: string, description: What needs to be done and why. }
-        instructions: { type: string, deprecated: true, description: The same as `description`, its old name. }
+        description:
+          { type: string, description: What needs to be done and why. }
+        instructions:
+          {
+            type: string,
+            deprecated: true,
+            description: The same as `description`,
+            its old name.,
+          }
         requirements:
           type: array
-          items: { $ref: '#/components/schemas/TaskItem' }
-        expectedOutcome: { type: [string, 'null'] }
+          items: { $ref: "#/components/schemas/TaskItem" }
+        expectedOutcome: { type: [string, "null"] }
         constraints:
           type: array
-          items: { $ref: '#/components/schemas/TaskItem' }
+          items: { $ref: "#/components/schemas/TaskItem" }
         deliverables:
           type: array
-          items: { $ref: '#/components/schemas/TaskDeliverable' }
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
         agentId: { type: string, format: uuid }
         agentVersionId:
           type: string
           format: uuid
           description: The agent version pinned when the task was created.
         serviceAccountId: { type: string, format: uuid }
-        requestedBy: { type: string, description: The `sub` of whoever created the task. }
-        status: { $ref: '#/components/schemas/TaskStatus' }
+        requestedBy:
+          { type: string, description: The `sub` of whoever created the task. }
+        status: { $ref: "#/components/schemas/TaskStatus" }
         pausedFor:
           description: While `paused`, the budget that ran out; null otherwise.
           oneOf:
-            - $ref: '#/components/schemas/BudgetScope'
-            - type: 'null'
+            - $ref: "#/components/schemas/BudgetScope"
+            - type: "null"
         failureReason:
           oneOf:
-            - $ref: '#/components/schemas/TaskFailureReason'
-            - { type: 'null' }
+            - $ref: "#/components/schemas/TaskFailureReason"
+            - { type: "null" }
         dependsOn:
           type: array
           items: { type: string, format: uuid }
-        attempt: { type: integer, minimum: 1, description: '1, plus one per retry.' }
+        attempt:
+          { type: integer, minimum: 1, description: "1, plus one per retry." }
         primaryArtifactId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The outcome of a succeeded task (docs/tasks.md, Primary artifact); null otherwise.
-        review: { $ref: '#/components/schemas/TaskReviewSettings' }
+        review: { $ref: "#/components/schemas/TaskReviewSettings" }
         reviewRound:
           type: integer
           minimum: 0
           description: How many times the task has waited for review (0 before the first).
         acceptanceCriteria:
           type: array
-          items: { $ref: '#/components/schemas/AcceptanceCriterion' }
+          items: { $ref: "#/components/schemas/AcceptanceCriterion" }
         repository:
           oneOf:
-            - $ref: '#/components/schemas/TaskRepository'
-            - { type: 'null' }
+            - $ref: "#/components/schemas/TaskRepository"
+            - { type: "null" }
           description: The repository it works in (its own, or its parent's), if any.
         concurrency:
           oneOf:
-            - $ref: '#/components/schemas/TaskConcurrency'
-            - type: 'null'
+            - $ref: "#/components/schemas/TaskConcurrency"
+            - type: "null"
         inputFiles:
           type: array
           description: Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox.
-          items: { $ref: '#/components/schemas/TaskInputFile' }
+          items: { $ref: "#/components/schemas/TaskInputFile" }
         context:
           type: array
           description: The project knowledge pinned on it, at the versions it got.
-          items: { $ref: '#/components/schemas/PinnedTaskContext' }
+          items: { $ref: "#/components/schemas/PinnedTaskContext" }
         untrustedInputs:
           type: array
           description: The text from outside it carries; its text fields here have the values filled in.
-          items: { $ref: '#/components/schemas/UntrustedInput' }
+          items: { $ref: "#/components/schemas/UntrustedInput" }
         taskTemplateId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The template it was created from, if any.
         taskTemplateVersion:
-          type: [integer, 'null']
+          type: [integer, "null"]
           minimum: 1
           description: Pinned when it was created, like the agent version.
         origin:
           oneOf:
-            - $ref: '#/components/schemas/TaskOrigin'
-            - type: 'null'
+            - $ref: "#/components/schemas/TaskOrigin"
+            - type: "null"
           description: Where it came from, when not from a request (a council's plan).
         workContext:
           description: The Ergon work item it's done for; null for other tasks.
           oneOf:
-            - $ref: '#/components/schemas/TaskWorkContext'
-            - type: 'null'
+            - $ref: "#/components/schemas/TaskWorkContext"
+            - type: "null"
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-        finishedAt: { type: [string, 'null'], format: date-time }
-        version: { type: integer, minimum: 1, description: The `aggregateVersion` of its latest event. }
+        finishedAt: { type: [string, "null"], format: date-time }
+        version:
+          {
+            type: integer,
+            minimum: 1,
+            description: The `aggregateVersion` of its latest event.,
+          }
     TaskPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/TaskResponse' }
+              items: { $ref: "#/components/schemas/TaskResponse" }
     ArtifactStatus:
       type: string
       enum: [pending, draft, final, rejected, changes_requested, partial]
@@ -2393,7 +2716,27 @@ components:
         `rejected` and `changes_requested` come with reviews.
     ArtifactBase:
       type: object
-      required: [id, organizationId, projectId, taskId, executionId, agentVersionId, kind, status, primary, revisionOf, deliverableKey, title, metadata, approvalRequiredBy, review, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          taskId,
+          executionId,
+          agentVersionId,
+          kind,
+          status,
+          primary,
+          revisionOf,
+          deliverableKey,
+          title,
+          metadata,
+          approvalRequiredBy,
+          review,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -2402,11 +2745,11 @@ components:
         executionId: { type: string, format: uuid }
         agentVersionId: { type: string, format: uuid }
         kind: { type: string }
-        status: { $ref: '#/components/schemas/ArtifactStatus' }
+        status: { $ref: "#/components/schemas/ArtifactStatus" }
         primary: { type: boolean }
-        revisionOf: { type: [string, 'null'], format: uuid }
+        revisionOf: { type: [string, "null"], format: uuid }
         deliverableKey:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The task's deliverable it was submitted for, if any.
         title: { type: string }
         metadata:
@@ -2420,18 +2763,18 @@ components:
             `approval` point, docs/policies.md, Approvals), or both. Empty for
             an artifact that needed none, and for those completed before this
             was recorded.
-          items: { $ref: '#/components/schemas/ArtifactApprovalRequirement' }
+          items: { $ref: "#/components/schemas/ArtifactApprovalRequirement" }
         review:
           description: The decision on a draft; null until someone made one.
           oneOf:
-            - { $ref: '#/components/schemas/ArtifactReview' }
-            - { type: 'null' }
+            - { $ref: "#/components/schemas/ArtifactReview" }
+            - { type: "null" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         version: { type: integer, minimum: 1 }
     TextArtifact:
       allOf:
-        - $ref: '#/components/schemas/ArtifactBase'
+        - $ref: "#/components/schemas/ArtifactBase"
         - type: object
           required: [kind, format, content]
           properties:
@@ -2440,31 +2783,46 @@ components:
             content: { type: string }
     JsonArtifact:
       allOf:
-        - $ref: '#/components/schemas/ArtifactBase'
+        - $ref: "#/components/schemas/ArtifactBase"
         - type: object
           required: [kind, schema, content]
           properties:
             kind: { type: string, const: json }
             schema:
-              type: [string, 'null']
+              type: [string, "null"]
               description: An optional identifier of the content's schema.
             content: {}
     VerificationArtifact:
       allOf:
-        - $ref: '#/components/schemas/ArtifactBase'
+        - $ref: "#/components/schemas/ArtifactBase"
         - type: object
           required: [kind, round, results]
           properties:
             kind: { type: string, const: verification }
-            round: { type: integer, minimum: 1, description: 'Within its execution: 1, plus one per run after failed checks.' }
+            round:
+              {
+                type: integer,
+                minimum: 1,
+                description: "Within its execution: 1, plus one per run after failed checks.",
+              }
             results:
               type: array
-              items: { $ref: '#/components/schemas/CriterionResult' }
+              items: { $ref: "#/components/schemas/CriterionResult" }
     PullRequestArtifact:
       allOf:
-        - $ref: '#/components/schemas/ArtifactBase'
+        - $ref: "#/components/schemas/ArtifactBase"
         - type: object
-          required: [kind, linkId, repository, branch, baseBranch, headSha, description, pullRequest]
+          required:
+            [
+              kind,
+              linkId,
+              repository,
+              branch,
+              baseBranch,
+              headSha,
+              description,
+              pullRequest,
+            ]
           description: |
             The task's commits, pushed to its tree's branch, as a pull
             request to be (docs/git.md, Branches and pull requests): the
@@ -2473,12 +2831,27 @@ components:
             tree's open one); a revision is a new artifact at a newer head.
           properties:
             kind: { type: string, const: pull_request }
-            linkId: { type: string, format: uuid, description: The repository link (Proxenos). }
-            repository: { type: string, description: '`owner/name`.' }
-            branch: { type: string, description: '`aether/<top-level task ID>`.' }
-            baseBranch: { type: string, description: What the pull request goes into (the default branch). }
-            headSha: { type: string, description: The branch's head when it was pushed. }
-            description: { type: string, description: The pull request's body (Markdown). }
+            linkId:
+              {
+                type: string,
+                format: uuid,
+                description: The repository link (Proxenos).,
+              }
+            repository: { type: string, description: "`owner/name`." }
+            branch:
+              { type: string, description: "`aether/<top-level task ID>`." }
+            baseBranch:
+              {
+                type: string,
+                description: What the pull request goes into (the default branch).,
+              }
+            headSha:
+              {
+                type: string,
+                description: The branch's head when it was pushed.,
+              }
+            description:
+              { type: string, description: The pull request's body (Markdown). }
             pullRequest:
               description: The pull request on GitHub, once delivered; null before.
               oneOf:
@@ -2489,10 +2862,10 @@ components:
                     number: { type: integer, minimum: 1 }
                     url: { type: string, format: uri }
                     state: { type: string, enum: [open, merged, closed] }
-                - { type: 'null' }
+                - { type: "null" }
     FileArtifact:
       allOf:
-        - $ref: '#/components/schemas/ArtifactBase'
+        - $ref: "#/components/schemas/ArtifactBase"
         - type: object
           required: [kind, fileId, fileName, contentType, sizeBytes, sha256]
           description: |
@@ -2502,11 +2875,12 @@ components:
             `GET …/projects/{projectId}/files/{fileId}/download`.
           properties:
             kind: { type: string, const: file }
-            fileId: { type: string, format: uuid, description: The file in Loculus. }
+            fileId:
+              { type: string, format: uuid, description: The file in Loculus. }
             fileName: { type: string }
             contentType: { type: string }
             sizeBytes: { type: integer, minimum: 0 }
-            sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+            sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
     CriterionResult:
       type: object
       additionalProperties: false
@@ -2514,23 +2888,27 @@ components:
       properties:
         key: { type: string }
         outcome: { type: string, enum: [passed, failed, manual] }
-        output: { type: string, description: 'What the check said: a command''s output (its last 16 KiB), a judge''s score and reasoning, or why it failed.' }
+        output:
+          {
+            type: string,
+            description: "What the check said: a command's output (its last 16 KiB), a judge's score and reasoning, or why it failed.",
+          }
     ArtifactResponse:
       description: One artifact; `kind` says which (an open set).
       oneOf:
-        - $ref: '#/components/schemas/TextArtifact'
-        - $ref: '#/components/schemas/JsonArtifact'
-        - $ref: '#/components/schemas/VerificationArtifact'
-        - $ref: '#/components/schemas/PullRequestArtifact'
-        - $ref: '#/components/schemas/FileArtifact'
+        - $ref: "#/components/schemas/TextArtifact"
+        - $ref: "#/components/schemas/JsonArtifact"
+        - $ref: "#/components/schemas/VerificationArtifact"
+        - $ref: "#/components/schemas/PullRequestArtifact"
+        - $ref: "#/components/schemas/FileArtifact"
       discriminator:
         propertyName: kind
         mapping:
-          text: '#/components/schemas/TextArtifact'
-          json: '#/components/schemas/JsonArtifact'
-          verification: '#/components/schemas/VerificationArtifact'
-          pull_request: '#/components/schemas/PullRequestArtifact'
-          file: '#/components/schemas/FileArtifact'
+          text: "#/components/schemas/TextArtifact"
+          json: "#/components/schemas/JsonArtifact"
+          verification: "#/components/schemas/VerificationArtifact"
+          pull_request: "#/components/schemas/PullRequestArtifact"
+          file: "#/components/schemas/FileArtifact"
     ArtifactApprovalRequirement:
       type: object
       additionalProperties: false
@@ -2541,18 +2919,19 @@ components:
           enum: [task, policy]
           description: "`task`: its `review.artifactKinds` names the kind; `policy`: the organization's policies require it (or couldn't be evaluated: then it fails closed)."
         policyId:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The policy that required it (e.g. `themis:<set>/v<n>`); null for `task`.
-        reason: { type: [string, 'null'] }
+        reason: { type: [string, "null"] }
     ArtifactReview:
       type: object
       additionalProperties: false
       required: [decision, comments, decidedBy, decidedAt]
       properties:
-        decision: { type: string, enum: [approved, rejected, changes_requested] }
+        decision:
+          { type: string, enum: [approved, rejected, changes_requested] }
         comments:
           type: array
-          items: { $ref: '#/components/schemas/ReviewComment' }
+          items: { $ref: "#/components/schemas/ReviewComment" }
         decidedBy: { type: string, description: The reviewer's `sub`. }
         decidedAt: { type: string, format: date-time }
     ReviewComment:
@@ -2579,16 +2958,16 @@ components:
           type: array
           minItems: 1
           maxItems: 100
-          items: { $ref: '#/components/schemas/ReviewComment' }
+          items: { $ref: "#/components/schemas/ReviewComment" }
     ArtifactPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ArtifactResponse' }
+              items: { $ref: "#/components/schemas/ArtifactResponse" }
     ExecutionEventType:
       type: string
       description: |
@@ -2600,24 +2979,42 @@ components:
     ExecutionEvent:
       type: object
       additionalProperties: false
-      required: [sequence, type, level, message, toolName, input, output, text, inputTokens, outputTokens, createdAt]
+      required:
+        [
+          sequence,
+          type,
+          level,
+          message,
+          toolName,
+          input,
+          output,
+          text,
+          inputTokens,
+          outputTokens,
+          createdAt,
+        ]
       properties:
-        sequence: { type: integer, minimum: 1, description: Its place within the execution. }
-        type: { $ref: '#/components/schemas/ExecutionEventType' }
+        sequence:
+          {
+            type: integer,
+            minimum: 1,
+            description: Its place within the execution.,
+          }
+        type: { $ref: "#/components/schemas/ExecutionEventType" }
         level: { type: string, enum: [info, warn, error] }
         message: { type: string, description: One line about it. }
-        toolName: { type: [string, 'null'], description: For a tool call. }
+        toolName: { type: [string, "null"], description: For a tool call. }
         input:
-          type: [string, 'null']
+          type: [string, "null"]
           description: For a tool call, its input as JSON (shortened, redacted).
         output:
-          type: [string, 'null']
+          type: [string, "null"]
           description: For a tool call, what it returned (shortened, redacted).
         text:
-          type: [string, 'null']
+          type: [string, "null"]
           description: For a model call, the text it produced (shortened, redacted).
-        inputTokens: { type: [integer, 'null'], minimum: 0 }
-        outputTokens: { type: [integer, 'null'], minimum: 0 }
+        inputTokens: { type: [integer, "null"], minimum: 0 }
+        outputTokens: { type: [integer, "null"], minimum: 0 }
         createdAt: { type: string, format: date-time }
     ExecutionEventPage:
       type: object
@@ -2626,19 +3023,28 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/ExecutionEvent' }
+          items: { $ref: "#/components/schemas/ExecutionEvent" }
         nextAfter:
           type: integer
           minimum: 0
           description: Pass as `after` for what comes next (the last sequence returned, or `after` itself).
-        executionStatus: { $ref: '#/components/schemas/ExecutionStatus' }
+        executionStatus: { $ref: "#/components/schemas/ExecutionStatus" }
     ExecutionStatus:
       type: string
-      description: '`paused`: a budget ran out (docs/models.md); the task resumes in a new execution.'
+      description: "`paused`: a budget ran out (docs/models.md); the task resumes in a new execution."
       enum: [provisioning, running, completed, failed, cancelled, paused]
     ExecutionFailureReason:
       type: string
-      enum: [agent_failed, timeout, infrastructure, access_denied, interrupted, verification_failed, policy_denied]
+      enum:
+        [
+          agent_failed,
+          timeout,
+          infrastructure,
+          access_denied,
+          interrupted,
+          verification_failed,
+          policy_denied,
+        ]
       description: |
         `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
         an unreachable dependency, a policy that couldn't be evaluated) is
@@ -2649,41 +3055,63 @@ components:
     ExecutionResponse:
       type: object
       additionalProperties: false
-      required: [id, taskId, attempt, number, status, failureReason, error, summary, usage, repository, sandbox, traceId, startedAt, endedAt]
+      required:
+        [
+          id,
+          taskId,
+          attempt,
+          number,
+          status,
+          failureReason,
+          error,
+          summary,
+          usage,
+          repository,
+          sandbox,
+          traceId,
+          startedAt,
+          endedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         taskId: { type: string, format: uuid }
-        attempt: { type: integer, minimum: 1, description: The task's attempt it belongs to. }
-        number: { type: integer, minimum: 1, description: '1, 2, … within the task.' }
-        status: { $ref: '#/components/schemas/ExecutionStatus' }
+        attempt:
+          {
+            type: integer,
+            minimum: 1,
+            description: The task's attempt it belongs to.,
+          }
+        number:
+          { type: integer, minimum: 1, description: "1, 2, … within the task." }
+        status: { $ref: "#/components/schemas/ExecutionStatus" }
         failureReason:
           oneOf:
-            - { $ref: '#/components/schemas/ExecutionFailureReason' }
-            - { type: 'null' }
+            - { $ref: "#/components/schemas/ExecutionFailureReason" }
+            - { type: "null" }
         error:
-          type: [string, 'null']
+          type: [string, "null"]
           description: What went wrong, for people; never contains secrets.
         summary:
-          type: [string, 'null']
+          type: [string, "null"]
           description: What the agent reported when it finished (until artifacts exist).
-        usage: { $ref: '#/components/schemas/ExecutionUsage' }
+        usage: { $ref: "#/components/schemas/ExecutionUsage" }
         repository:
           oneOf:
-            - $ref: '#/components/schemas/ExecutionRepository'
-            - { type: 'null' }
+            - $ref: "#/components/schemas/ExecutionRepository"
+            - { type: "null" }
         sandbox:
           oneOf:
-            - $ref: '#/components/schemas/ExecutionSandbox'
-            - { type: 'null' }
+            - $ref: "#/components/schemas/ExecutionSandbox"
+            - { type: "null" }
         traceId:
           description: |
             The execution's trace (OpenTelemetry, 32 hex characters): its
             agent run, model and tool calls, in Jaeger and Langfuse. Null
             when Hephaestus wasn't tracing (no `OTEL_EXPORTER_OTLP_ENDPOINT`).
-          type: [string, 'null']
-          pattern: '^[0-9a-f]{32}$'
+          type: [string, "null"]
+          pattern: "^[0-9a-f]{32}$"
         startedAt: { type: string, format: date-time }
-        endedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
     ExecutionSandbox:
       type: object
       additionalProperties: false
@@ -2694,7 +3122,7 @@ components:
       required: [workspaceId, networkAccess, allowedHosts, blockedHosts]
       properties:
         workspaceId: { type: string, format: uuid }
-        networkAccess: { $ref: '#/components/schemas/NetworkAccess' }
+        networkAccess: { $ref: "#/components/schemas/NetworkAccess" }
         allowedHosts:
           description: For `restricted` access, every host it could reach (the platform's and the agent version's); empty otherwise.
           type: array
@@ -2715,19 +3143,43 @@ components:
         succeeded, what the agent committed on top (taken out of the sandbox
         as a bundle) and the branch's head once they were pushed (rebased
         onto whatever the branch had by then). Null until then.
-      required: [linkId, fullName, branch, baseSha, headSha, commits, uncommittedChanges, pushedSha]
+      required:
+        [
+          linkId,
+          fullName,
+          branch,
+          baseSha,
+          headSha,
+          commits,
+          uncommittedChanges,
+          pushedSha,
+        ]
       properties:
         linkId: { type: string, format: uuid }
-        fullName: { type: string, description: '`owner/name`.' }
-        branch: { type: string, description: 'The task tree''s branch, `aether/<top-level task ID>`.' }
-        baseSha: { type: string, description: The commit the execution started from. }
-        headSha: { type: [string, 'null'], description: The last commit at the end (the base if nothing was committed). }
-        commits: { type: [integer, 'null'], minimum: 0, description: Commits on top of the base. }
+        fullName: { type: string, description: "`owner/name`." }
+        branch:
+          {
+            type: string,
+            description: "The task tree's branch, `aether/<top-level task ID>`.",
+          }
+        baseSha:
+          { type: string, description: The commit the execution started from. }
+        headSha:
+          {
+            type: [string, "null"],
+            description: The last commit at the end (the base if nothing was committed).,
+          }
+        commits:
+          {
+            type: [integer, "null"],
+            minimum: 0,
+            description: Commits on top of the base.,
+          }
         uncommittedChanges:
-          type: [boolean, 'null']
+          type: [boolean, "null"]
           description: Changes left uncommitted in the sandbox; they're not kept.
         pushedSha:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The branch's head after the push (differs from `headSha` when the commits were rebased); null when nothing was pushed.
     ExecutionUsage:
       type: object
@@ -2736,7 +3188,15 @@ components:
         The model calls the execution made through the model gateway, and
         their tokens (docs/models.md, Metering). Tokens a provider didn't
         report count as 0.
-      required: [modelCalls, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
+      required:
+        [
+          modelCalls,
+          inputTokens,
+          outputTokens,
+          cacheReadTokens,
+          cacheWriteTokens,
+          costUsd,
+        ]
       properties:
         modelCalls: { type: integer, minimum: 0 }
         inputTokens:
@@ -2752,24 +3212,25 @@ components:
             null when none of them had a price (a model outside the
             catalogue).
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
     ExecutionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ExecutionResponse' }
+              items: { $ref: "#/components/schemas/ExecutionResponse" }
 
     # ---------- pagination ----------
     PageMeta:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- usage and budgets (Pylon's; docs/pylon.md) ----------
     Usd:
@@ -2792,33 +3253,49 @@ components:
         limitUsd:
           description: The limit; null for none.
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
     BudgetResponse:
       type: object
-      required: [scope, scopeId, limitUsd, spentUsd, windowStart, thresholdPercent, updatedAt]
+      required:
+        [
+          scope,
+          scopeId,
+          limitUsd,
+          spentUsd,
+          windowStart,
+          thresholdPercent,
+          version,
+          updatedAt,
+        ]
       properties:
-        scope: { $ref: '#/components/schemas/BudgetScope' }
+        scope: { $ref: "#/components/schemas/BudgetScope" }
         scopeId:
           type: string
           format: uuid
           description: The organization, project, agent or top-level task.
         limitUsd:
           oneOf:
-            - $ref: '#/components/schemas/Usd'
-            - type: 'null'
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
         spentUsd:
           description: What the scope's model calls cost in the window (this month; a task tree's whole life).
-          $ref: '#/components/schemas/Usd'
+          $ref: "#/components/schemas/Usd"
         windowStart:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: The start of this month (UTC); null for a task tree.
         thresholdPercent:
           type: integer
           description: At this share of the limit, `budget.threshold-reached` is published (once per window).
+        version:
+          type: integer
+          minimum: 0
+          description: |
+            Pylon's count of changes to the limit (0 for a limit never set);
+            its `ETag`, for `If-Match` on `PUT`.
         updatedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: When the limit was last set; null if it never was.
 
@@ -2826,12 +3303,12 @@ components:
     ToolServerName:
       type: string
       description: Lowercase letters, digits and hyphens, starting with a letter; unique in the organization.
-      pattern: '^[a-z][a-z0-9-]{0,29}$'
+      pattern: "^[a-z][a-z0-9-]{0,29}$"
     ToolName:
       type: string
       minLength: 1
       maxLength: 64
-      pattern: '^[A-Za-z0-9_.-]+$'
+      pattern: "^[A-Za-z0-9_.-]+$"
     ToolServerAuthType:
       type: string
       description: |
@@ -2846,34 +3323,34 @@ components:
       additionalProperties: false
       required: [type]
       properties:
-        type: { $ref: '#/components/schemas/ToolServerAuthType' }
+        type: { $ref: "#/components/schemas/ToolServerAuthType" }
         headerName:
           description: For `header`; `Authorization` when left out.
           type: string
-          pattern: '^[A-Za-z0-9-]{1,64}$'
+          pattern: "^[A-Za-z0-9-]{1,64}$"
     ToolServerUrl:
       type: string
       format: uri
       maxLength: 2000
       description: The MCP endpoint (Streamable HTTP); `https://`, or `http://` only where Hephaestus may reach private addresses (local development).
-      pattern: '^https?://'
+      pattern: "^https?://"
     CreateToolServerRequest:
       type: object
       additionalProperties: false
       required: [name, url, auth]
       properties:
-        name: { $ref: '#/components/schemas/ToolServerName' }
+        name: { $ref: "#/components/schemas/ToolServerName" }
         description: { type: string, maxLength: 500 }
-        url: { $ref: '#/components/schemas/ToolServerUrl' }
-        auth: { $ref: '#/components/schemas/ToolServerAuth' }
+        url: { $ref: "#/components/schemas/ToolServerUrl" }
+        auth: { $ref: "#/components/schemas/ToolServerAuth" }
     UpdateToolServerRequest:
       type: object
       additionalProperties: false
       required: [description, url, auth]
       properties:
         description: { type: string, maxLength: 500 }
-        url: { $ref: '#/components/schemas/ToolServerUrl' }
-        auth: { $ref: '#/components/schemas/ToolServerAuth' }
+        url: { $ref: "#/components/schemas/ToolServerUrl" }
+        auth: { $ref: "#/components/schemas/ToolServerAuth" }
     SetToolServerCredentialRequest:
       type: object
       additionalProperties: false
@@ -2885,17 +3362,34 @@ components:
       additionalProperties: false
       required: [hint, updatedBy, updatedAt]
       properties:
-        hint: { type: string, description: 'The last four characters, e.g. `…ab12`.' }
+        hint:
+          {
+            type: string,
+            description: "The last four characters, e.g. `…ab12`.",
+          }
         updatedBy: { type: string }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     ToolServerResponse:
       type: object
       additionalProperties: false
-      required: [id, organizationId, name, description, url, auth, credential, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          description,
+          url,
+          auth,
+          credential,
+          version,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        name: { $ref: '#/components/schemas/ToolServerName' }
+        name: { $ref: "#/components/schemas/ToolServerName" }
         description: { type: string }
         url: { type: string }
         auth:
@@ -2903,17 +3397,21 @@ components:
           additionalProperties: false
           required: [type, headerName]
           properties:
-            type: { $ref: '#/components/schemas/ToolServerAuthType' }
+            type: { $ref: "#/components/schemas/ToolServerAuthType" }
             headerName:
-              type: [string, 'null']
+              type: [string, "null"]
         credential:
           description: That a `header` credential is set; null when none is.
           oneOf:
-            - { $ref: '#/components/schemas/ToolServerCredential' }
-            - { type: 'null' }
+            - { $ref: "#/components/schemas/ToolServerCredential" }
+            - { type: "null" }
+        version:
+          type: integer
+          minimum: 1
+          description: Counted up by every change; its `ETag`, for `If-Match`.
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     ToolServerList:
       type: object
       additionalProperties: false
@@ -2921,7 +3419,7 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/ToolServerResponse' }
+          items: { $ref: "#/components/schemas/ToolServerResponse" }
     ToolDescription:
       type: object
       additionalProperties: false
@@ -2936,7 +3434,7 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/ToolDescription' }
+          items: { $ref: "#/components/schemas/ToolDescription" }
 
     # ---------- sessions (../docs/interaction.md) ----------
     SessionStatus:
@@ -2945,13 +3443,13 @@ components:
     SessionMode:
       type: string
       enum: [direct, facilitated, discussion, planning, delegation]
-      description: 'How a council works in a session: `direct` (the person addresses members), `facilitated` (the facilitator answers, asks members, holds rounds), `discussion` (deliberation rounds on the person''s questions), `planning` and `delegation` (plans and the tasks they become).'
+      description: "How a council works in a session: `direct` (the person addresses members), `facilitated` (the facilitator answers, asks members, holds rounds), `discussion` (deliberation rounds on the person's questions), `planning` and `delegation` (plans and the tasks they become)."
     SetSessionModeRequest:
       type: object
       additionalProperties: false
       required: [mode]
       properties:
-        mode: { $ref: '#/components/schemas/SessionMode' }
+        mode: { $ref: "#/components/schemas/SessionMode" }
     CreateSessionRequest:
       type: object
       additionalProperties: false
@@ -2962,14 +3460,24 @@ components:
         title: { type: string, minLength: 1, maxLength: 200 }
     SessionMember:
       type: object
-      required: [agentId, agentVersionId, name, participation, role, when, invited]
+      required:
+        [agentId, agentVersionId, name, participation, role, when, invited]
       properties:
         agentId: { type: string, format: uuid }
-        agentVersionId: { type: string, format: uuid, description: Pinned when the session started. }
+        agentVersionId:
+          {
+            type: string,
+            format: uuid,
+            description: Pinned when the session started.,
+          }
         name: { type: string }
         participation: { type: string, enum: [required, conditional, optional] }
-        role: { type: [string, 'null'] }
-        when: { type: [string, 'null'], description: A conditional member's condition. }
+        role: { type: [string, "null"] }
+        when:
+          {
+            type: [string, "null"],
+            description: A conditional member's condition.,
+          }
         invited:
           type: boolean
           description: Taking part in the conversation (required members always are; others once invited or addressed).
@@ -2980,51 +3488,81 @@ components:
         kind:
           type: string
           enum: [user, agent, facilitator, member]
-          description: '`user`: the person; `agent`: an agent session''s agent; `facilitator` and `member`: a council''s.'
-        agentId: { type: [string, 'null'], format: uuid }
-        agentVersionId: { type: [string, 'null'], format: uuid }
+          description: "`user`: the person; `agent`: an agent session's agent; `facilitator` and `member`: a council's."
+        agentId: { type: [string, "null"], format: uuid }
+        agentVersionId: { type: [string, "null"], format: uuid }
     SessionResponse:
       type: object
-      required: [id, organizationId, projectId, agentId, agentVersionId, councilId, councilVersionId, members, mode, startedBy, title, status, endedReason, running, lastActivityAt, createdAt, endedAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          agentId,
+          agentVersionId,
+          councilId,
+          councilVersionId,
+          members,
+          mode,
+          startedBy,
+          title,
+          status,
+          endedReason,
+          running,
+          lastActivityAt,
+          createdAt,
+          endedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
-        agentId: { type: string, format: uuid, description: The agent; in a council session the facilitator. }
-        agentVersionId: { type: string, format: uuid, description: Pinned when it started. }
-        councilId: { type: [string, 'null'], format: uuid }
-        councilVersionId: { type: [string, 'null'], format: uuid, description: Pinned when it started. }
+        agentId:
+          {
+            type: string,
+            format: uuid,
+            description: The agent; in a council session the facilitator.,
+          }
+        agentVersionId:
+          { type: string, format: uuid, description: Pinned when it started. }
+        councilId: { type: [string, "null"], format: uuid }
+        councilVersionId:
+          {
+            type: [string, "null"],
+            format: uuid,
+            description: Pinned when it started.,
+          }
         members:
           type: array
           description: A council session's members; empty otherwise.
-          items: { $ref: '#/components/schemas/SessionMember' }
+          items: { $ref: "#/components/schemas/SessionMember" }
         mode:
           oneOf:
-            - $ref: '#/components/schemas/SessionMode'
-            - type: 'null'
+            - $ref: "#/components/schemas/SessionMode"
+            - type: "null"
           description: A council session's current way of working (docs/councils.md, Collaboration modes); null in an agent session.
-        startedBy: { type: string, description: 'The person''s `sub`.' }
-        title: { type: [string, 'null'] }
-        status: { $ref: '#/components/schemas/SessionStatus' }
+        startedBy: { type: string, description: "The person's `sub`." }
+        title: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/SessionStatus" }
         endedReason:
-          type: [string, 'null']
+          type: [string, "null"]
           enum: [closed, idle, null]
-          description: '`closed`: the person ended it; `idle`: no run for `SESSION_IDLE_TIMEOUT_MS`.'
+          description: "`closed`: the person ended it; `idle`: no run for `SESSION_IDLE_TIMEOUT_MS`."
         running: { type: boolean, description: A run is under way. }
-        lastActivityAt: { $ref: '#/components/schemas/Timestamp' }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        lastActivityAt: { $ref: "#/components/schemas/Timestamp" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
         endedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     SessionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/SessionResponse' }
+              items: { $ref: "#/components/schemas/SessionResponse" }
     SessionToolCall:
       type: object
       required: [id, name, arguments]
@@ -3034,47 +3572,49 @@ components:
         arguments: { type: string, description: The arguments as JSON text. }
     SessionMessage:
       type: object
-      required: [id, role, author, content, toolCalls, toolCallId, roundId, createdAt]
+      required:
+        [id, role, author, content, toolCalls, toolCallId, roundId, createdAt]
       properties:
         id: { type: string, description: The message's AG-UI ID. }
         role: { type: string, enum: [user, assistant, tool] }
-        author: { $ref: '#/components/schemas/SessionMessageAuthor' }
+        author: { $ref: "#/components/schemas/SessionMessageAuthor" }
         content: { type: string }
         toolCalls:
           type: array
-          items: { $ref: '#/components/schemas/SessionToolCall' }
+          items: { $ref: "#/components/schemas/SessionToolCall" }
         toolCallId:
-          type: [string, 'null']
+          type: [string, "null"]
           description: A tool message's call; a member's answer, the facilitator's `ask_member` call it answers.
         roundId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The deliberation round a member's answer belongs to.
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
     TaskOrigin:
       type: object
       description: A task made from a council's plan (docs/councils.md, Planning and delegation).
-      required: [kind, sessionId, planId, entryKey, outcomeEntryKey, assignedBy, reason]
+      required:
+        [kind, sessionId, planId, entryKey, outcomeEntryKey, assignedBy, reason]
       properties:
         kind: { type: string, enum: [council-plan] }
         sessionId: { type: string, format: uuid }
         planId: { type: string, format: uuid }
         entryKey:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The plan's entry; null for the plan task itself.
         outcomeEntryKey:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The plan task's outcome entry, whose primary artifact becomes the plan task's when all succeed; null for an entry.
         assignedBy:
-          type: [string, 'null']
-          description: 'Who chose its agent: `facilitator`, or the `sub` of the person who changed it; null for the plan task.'
-        reason: { type: [string, 'null'], description: Why that agent. }
+          type: [string, "null"]
+          description: "Who chose its agent: `facilitator`, or the `sub` of the person who changed it; null for the plan task."
+        reason: { type: [string, "null"], description: Why that agent. }
     CouncilPlanMilestone:
       type: object
       additionalProperties: false
       required: [key, title]
       properties:
-        key: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,62}$' }
+        key: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
         title: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string, maxLength: 4000 }
         dependsOn:
@@ -3086,11 +3626,18 @@ components:
       additionalProperties: false
       required: [key, title, description, agentId]
       properties:
-        key: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,62}$' }
+        key: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
         title: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, minLength: 1, maxLength: 20000, description: What to do and why. }
+        description:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 20000,
+            description: What to do and why.,
+          }
         expectedOutcome: { type: string, maxLength: 5000 }
-        agentId: { type: string, format: uuid, description: The member to do it. }
+        agentId:
+          { type: string, format: uuid, description: The member to do it. }
         dependsOn:
           type: array
           maxItems: 20
@@ -3099,52 +3646,79 @@ components:
         reason: { type: string, maxLength: 1000, description: Why this member. }
     CouncilPlan:
       type: object
-      required: [id, sessionId, number, status, title, summary, milestones, entries, outcomeEntryKey, review, taskId, proposedAt]
+      required:
+        [
+          id,
+          sessionId,
+          number,
+          status,
+          title,
+          summary,
+          milestones,
+          entries,
+          outcomeEntryKey,
+          review,
+          taskId,
+          proposedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
         number: { type: integer, minimum: 1 }
-        status: { type: string, enum: [proposed, approved, rejected, changes_requested, superseded] }
+        status:
+          {
+            type: string,
+            enum: [proposed, approved, rejected, changes_requested, superseded],
+          }
         title: { type: string }
         summary: { type: string }
         milestones:
           type: array
-          items: { $ref: '#/components/schemas/CouncilPlanMilestone' }
+          items: { $ref: "#/components/schemas/CouncilPlanMilestone" }
         entries:
           type: array
           description: With their agents as approved (assignments applied).
-          items: { $ref: '#/components/schemas/CouncilPlanEntry' }
+          items: { $ref: "#/components/schemas/CouncilPlanEntry" }
         outcomeEntryKey: { type: string }
         review:
           oneOf:
             - type: object
               required: [decision, comment, decidedBy, decidedAt]
               properties:
-                decision: { type: string, enum: [approved, rejected, changes_requested] }
-                comment: { type: [string, 'null'] }
+                decision:
+                  {
+                    type: string,
+                    enum: [approved, rejected, changes_requested],
+                  }
+                comment: { type: [string, "null"] }
                 decidedBy: { type: string }
                 decidedAt: { type: string, format: date-time }
-            - type: 'null'
+            - type: "null"
         taskId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The plan task an approved plan became (with `allowDelegation`).
         proposedAt: { type: string, format: date-time }
     CouncilPlanPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/CouncilPlan' }
+              items: { $ref: "#/components/schemas/CouncilPlan" }
     ApproveCouncilPlanRequest:
       type: object
       additionalProperties: false
       required: [serviceAccountId]
       properties:
-        serviceAccountId: { type: string, format: uuid, description: 'The service account its tasks run as (a role in the project).' }
+        serviceAccountId:
+          {
+            type: string,
+            format: uuid,
+            description: "The service account its tasks run as (a role in the project).",
+          }
         assignments:
           type: array
           maxItems: 20
@@ -3170,11 +3744,27 @@ components:
     DeliberationRound:
       type: object
       description: One round of a council's discussion (docs/councils.md, Deliberation rounds), opened and concluded by the facilitator.
-      required: [id, sessionId, number, question, participants, status, conclusion, openedAt, concludedAt]
+      required:
+        [
+          id,
+          sessionId,
+          number,
+          question,
+          participants,
+          status,
+          conclusion,
+          openedAt,
+          concludedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
-        number: { type: integer, minimum: 1, description: 'Within the session: 1, 2, …' }
+        number:
+          {
+            type: integer,
+            minimum: 1,
+            description: "Within the session: 1, 2, …",
+          }
         question: { type: string }
         participants:
           type: array
@@ -3182,19 +3772,19 @@ components:
           items: { type: string, format: uuid }
         status: { type: string, enum: [open, concluded] }
         conclusion:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The facilitator's conclusion; null while open, and for a round closed by the next one without a conclusion.
-        openedAt: { $ref: '#/components/schemas/Timestamp' }
-        concludedAt: { type: [string, 'null'], format: date-time }
+        openedAt: { $ref: "#/components/schemas/Timestamp" }
+        concludedAt: { type: [string, "null"], format: date-time }
     DeliberationRoundPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/DeliberationRound' }
+              items: { $ref: "#/components/schemas/DeliberationRound" }
     SessionSynthesis:
       type: object
       required: [id, sessionId, number, content, roundIds, writtenAt]
@@ -3202,31 +3792,36 @@ components:
       properties:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
-        number: { type: integer, minimum: 1, description: 'Within the session: 1, 2, …' }
+        number:
+          {
+            type: integer,
+            minimum: 1,
+            description: "Within the session: 1, 2, …",
+          }
         content: { type: string, description: Markdown. }
         roundIds:
           type: array
           description: The deliberation rounds it sums up.
           items: { type: string, format: uuid }
-        writtenAt: { $ref: '#/components/schemas/Timestamp' }
+        writtenAt: { $ref: "#/components/schemas/Timestamp" }
     SessionSynthesisPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/SessionSynthesis' }
+              items: { $ref: "#/components/schemas/SessionSynthesis" }
     SessionMessagePage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/SessionMessage' }
+              items: { $ref: "#/components/schemas/SessionMessage" }
     RunAgentInput:
       type: object
       description: AG-UI's `RunAgentInput`.
@@ -3237,11 +3832,11 @@ components:
         messages:
           type: array
           maxItems: 1000
-          items: { $ref: '#/components/schemas/AguiMessage' }
+          items: { $ref: "#/components/schemas/AguiMessage" }
         tools:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/AguiTool' }
+          items: { $ref: "#/components/schemas/AguiTool" }
         context:
           type: array
           maxItems: 50
@@ -3251,10 +3846,13 @@ components:
             properties:
               description: { type: string, maxLength: 1000 }
               value: { type: string, maxLength: 20000 }
-        state: { description: "The frontend's shared state (AG-UI): given to the agent as context for this run." }
+        state:
+          {
+            description: "The frontend's shared state (AG-UI): given to the agent as context for this run.",
+          }
         forwardedProps:
           type: object
-          description: 'In a council session, `memberAgentId` addresses that member directly; anything else is ignored.'
+          description: "In a council session, `memberAgentId` addresses that member directly; anything else is ignored."
           properties:
             memberAgentId: { type: string, format: uuid }
     AguiMessage:
@@ -3284,6 +3882,7 @@ components:
       type: object
       required: [name, description, parameters]
       properties:
-        name: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        name: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
         description: { type: string, maxLength: 2000 }
-        parameters: { type: object, description: The tool's input as JSON Schema. }
+        parameters:
+          { type: object, description: The tool's input as JSON Schema. }

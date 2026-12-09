@@ -124,6 +124,7 @@ export type {
   GetSkillVersionResponse,
   GetSkillVersionResponses,
   HostPattern,
+  IfMatch,
   Limit,
   ListAgentsData,
   ListAgentsError,

@@ -52,6 +52,7 @@ describe('Memberships (e2e)', () => {
       subjectType: 'user',
       subject: 'user-1',
       roles: ['admin', 'viewer'],
+      version: 1,
       createdBy: 'user-0',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),

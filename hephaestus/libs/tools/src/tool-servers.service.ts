@@ -14,6 +14,7 @@ import {
   SecretStoreUnavailableError,
   Transactional,
   type ApiTypes,
+  assertIfMatch,
 } from '@hephaestus/core';
 import { OrganizationsService } from '@hephaestus/tenancy';
 
@@ -160,6 +161,7 @@ export class ToolServersService {
   ): Promise<ApiTypes.ToolServerResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, toolServerId, true);
+    assertIfMatch(entity.version, `Tool server ${toolServerId}`);
     this.assertAllowed(dto.url, dto.auth.type);
     const headerName = headerNameOf(dto.auth);
     const moved =
@@ -196,6 +198,7 @@ export class ToolServersService {
     if (!entity) {
       return;
     }
+    assertIfMatch(entity.version, `Tool server ${toolServerId}`);
     await this.servers.delete({ id: entity.id });
     if (entity.credentialHint !== null) {
       await this.store(() =>
@@ -214,6 +217,7 @@ export class ToolServersService {
   ): Promise<ApiTypes.ToolServerResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, toolServerId, true);
+    assertIfMatch(entity.version, `Tool server ${toolServerId}`);
     if (entity.authType !== 'header') {
       throw new ToolServerInvalidError(
         `Tool server ${entity.name} doesn't take a credential: its authentication is ${entity.authType}.`,
@@ -240,6 +244,7 @@ export class ToolServersService {
   ): Promise<void> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, toolServerId, true);
+    assertIfMatch(entity.version, `Tool server ${toolServerId}`);
     if (entity.credentialHint === null) {
       return;
     }

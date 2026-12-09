@@ -13,6 +13,7 @@ import {
   type Page,
   type PageRequest,
   Transactional,
+  assertIfMatch,
 } from '@agora/core';
 
 import { configurationProblem } from './council-configuration.js';
@@ -50,7 +51,11 @@ export class CouncilVersionsService {
     councilId: string,
     dto: ApiTypes.CreateCouncilVersionRequest,
   ): Promise<ApiTypes.CouncilVersionResponse> {
-    await this.councils.lockForVersionChange(organizationId, councilId);
+    const council = await this.councils.lockForVersionChange(
+      organizationId,
+      councilId,
+    );
+    assertIfMatch(council.version, `Council ${councilId}`);
     const current = await this.versions.maximum('version', { councilId });
     const entity = this.mapper.toVersionEntity(
       dto,

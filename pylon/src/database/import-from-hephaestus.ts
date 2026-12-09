@@ -143,7 +143,7 @@ try {
 
   const keys = await source.query(
     `SELECT id, organization_id, scope, scope_id, provider, hint, base_url,
-            updated_by, created_at, updated_at FROM model_keys`,
+            1 AS version, updated_by, created_at, updated_at FROM model_keys`,
   );
   report.push(
     `${await copy(
@@ -156,6 +156,7 @@ try {
         'provider',
         'hint',
         'base_url',
+        'version',
         'updated_by',
         'created_at',
         'updated_at',

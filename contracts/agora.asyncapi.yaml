@@ -42,34 +42,39 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      agentCreated: { $ref: '#/components/messages/agentCreated' }
-      agentArchived: { $ref: '#/components/messages/agentArchived' }
-      agentVersionPublished: { $ref: '#/components/messages/agentVersionPublished' }
-      agentVersionDeprecated: { $ref: '#/components/messages/agentVersionDeprecated' }
-      skillCreated: { $ref: '#/components/messages/skillCreated' }
-      skillArchived: { $ref: '#/components/messages/skillArchived' }
-      skillVersionPublished: { $ref: '#/components/messages/skillVersionPublished' }
-      councilCreated: { $ref: '#/components/messages/councilCreated' }
-      councilArchived: { $ref: '#/components/messages/councilArchived' }
-      councilVersionPublished: { $ref: '#/components/messages/councilVersionPublished' }
-      councilVersionDeprecated: { $ref: '#/components/messages/councilVersionDeprecated' }
+      agentCreated: { $ref: "#/components/messages/agentCreated" }
+      agentArchived: { $ref: "#/components/messages/agentArchived" }
+      agentVersionPublished:
+        { $ref: "#/components/messages/agentVersionPublished" }
+      agentVersionDeprecated:
+        { $ref: "#/components/messages/agentVersionDeprecated" }
+      skillCreated: { $ref: "#/components/messages/skillCreated" }
+      skillArchived: { $ref: "#/components/messages/skillArchived" }
+      skillVersionPublished:
+        { $ref: "#/components/messages/skillVersionPublished" }
+      councilCreated: { $ref: "#/components/messages/councilCreated" }
+      councilArchived: { $ref: "#/components/messages/councilArchived" }
+      councilVersionPublished:
+        { $ref: "#/components/messages/councilVersionPublished" }
+      councilVersionDeprecated:
+        { $ref: "#/components/messages/councilVersionDeprecated" }
 
 operations:
   publishAgoraEvents:
     action: send
-    channel: { $ref: '#/channels/agoraEvents' }
+    channel: { $ref: "#/channels/agoraEvents" }
     messages:
-      - $ref: '#/channels/agoraEvents/messages/agentCreated'
-      - $ref: '#/channels/agoraEvents/messages/agentArchived'
-      - $ref: '#/channels/agoraEvents/messages/agentVersionPublished'
-      - $ref: '#/channels/agoraEvents/messages/agentVersionDeprecated'
-      - $ref: '#/channels/agoraEvents/messages/skillCreated'
-      - $ref: '#/channels/agoraEvents/messages/skillArchived'
-      - $ref: '#/channels/agoraEvents/messages/skillVersionPublished'
-      - $ref: '#/channels/agoraEvents/messages/councilCreated'
-      - $ref: '#/channels/agoraEvents/messages/councilArchived'
-      - $ref: '#/channels/agoraEvents/messages/councilVersionPublished'
-      - $ref: '#/channels/agoraEvents/messages/councilVersionDeprecated'
+      - $ref: "#/channels/agoraEvents/messages/agentCreated"
+      - $ref: "#/channels/agoraEvents/messages/agentArchived"
+      - $ref: "#/channels/agoraEvents/messages/agentVersionPublished"
+      - $ref: "#/channels/agoraEvents/messages/agentVersionDeprecated"
+      - $ref: "#/channels/agoraEvents/messages/skillCreated"
+      - $ref: "#/channels/agoraEvents/messages/skillArchived"
+      - $ref: "#/channels/agoraEvents/messages/skillVersionPublished"
+      - $ref: "#/channels/agoraEvents/messages/councilCreated"
+      - $ref: "#/channels/agoraEvents/messages/councilArchived"
+      - $ref: "#/channels/agoraEvents/messages/councilVersionPublished"
+      - $ref: "#/channels/agoraEvents/messages/councilVersionDeprecated"
 
 components:
   messages:
@@ -78,134 +83,150 @@ components:
       summary: An agent was created (Hephaestus's copy).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: agent.created }
-              payload: { $ref: '#/components/schemas/AgentCreated' }
+              payload: { $ref: "#/components/schemas/AgentCreated" }
     agentArchived:
       name: agent.archived
       summary: An agent was archived; no new tasks start with it (Hephaestus, Kairos).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: agent.archived }
-              payload: { $ref: '#/components/schemas/AgentArchived' }
+              payload: { $ref: "#/components/schemas/AgentArchived" }
     agentVersionPublished:
       name: agent-version.published
       summary: A version became the agent's published one; new tasks run it (Hephaestus, Kairos, Kriterion).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: agent-version.published }
-              payload: { $ref: '#/components/schemas/AgentVersionPublished' }
+              payload: { $ref: "#/components/schemas/AgentVersionPublished" }
     agentVersionDeprecated:
       name: agent-version.deprecated
       summary: A published version was replaced by a newer one (Kairos warns about automations still using it).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: agent-version.deprecated }
-              payload: { $ref: '#/components/schemas/AgentVersionDeprecated' }
+              payload: { $ref: "#/components/schemas/AgentVersionDeprecated" }
     skillCreated:
       name: skill.created
       summary: A skill was created; its first version follows (`skill-version.published`) in the same transaction (Hephaestus's copy).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: skill.created }
-              payload: { $ref: '#/components/schemas/SkillCreated' }
+              payload: { $ref: "#/components/schemas/SkillCreated" }
     skillArchived:
       name: skill.archived
       summary: A skill was archived; new agent versions can't choose it, versions that pinned it keep running with it.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: skill.archived }
-              payload: { $ref: '#/components/schemas/SkillArchived' }
+              payload: { $ref: "#/components/schemas/SkillArchived" }
     councilCreated:
       name: council.created
       summary: A council was created, without a version yet (Hephaestus's copy).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: council.created }
-              payload: { $ref: '#/components/schemas/CouncilCreated' }
+              payload: { $ref: "#/components/schemas/CouncilCreated" }
     councilArchived:
       name: council.archived
       summary: A council was archived; no new sessions start with it.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: council.archived }
-              payload: { $ref: '#/components/schemas/CouncilArchived' }
+              payload: { $ref: "#/components/schemas/CouncilArchived" }
     councilVersionPublished:
       name: council-version.published
       summary: A version became the council's published one; new sessions use it (Hephaestus's copy).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: council-version.published }
-              payload: { $ref: '#/components/schemas/CouncilVersionPublished' }
+              payload: { $ref: "#/components/schemas/CouncilVersionPublished" }
     councilVersionDeprecated:
       name: council-version.deprecated
       summary: A published council version was replaced by a newer one.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: council-version.deprecated }
-              payload: { $ref: '#/components/schemas/CouncilVersionDeprecated' }
+              payload: { $ref: "#/components/schemas/CouncilVersionDeprecated" }
     skillVersionPublished:
       name: skill-version.published
       summary: A skill got a new version, with its files; agent versions can pin it (Hephaestus's copy, Kriterion).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: skill-version.published }
-              payload: { $ref: '#/components/schemas/SkillVersionPublished' }
+              payload: { $ref: "#/components/schemas/SkillVersionPublished" }
 
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
-      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
       properties:
-        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
-        aggregateId: { $ref: '#/components/schemas/Uuid' }
+        aggregateId: { $ref: "#/components/schemas/Uuid" }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         projectId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         actor:
           description: Who made the change; null for system work (an import).
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [sub, sub_type]
               properties:
@@ -217,7 +238,7 @@ components:
       additionalProperties: false
       required: [councilId, key, name, description, createdBy, createdAt]
       properties:
-        councilId: { $ref: '#/components/schemas/Uuid' }
+        councilId: { $ref: "#/components/schemas/Uuid" }
         key: { type: string }
         name: { type: string }
         description: { type: string }
@@ -228,58 +249,81 @@ components:
       additionalProperties: false
       required: [councilId]
       properties:
-        councilId: { $ref: '#/components/schemas/Uuid' }
+        councilId: { $ref: "#/components/schemas/Uuid" }
     CouncilVersionPublished:
       type: object
       additionalProperties: false
       required: [councilId, councilVersionId, previousVersionId, version]
       properties:
-        councilId: { $ref: '#/components/schemas/Uuid' }
-        councilVersionId: { $ref: '#/components/schemas/Uuid' }
+        councilId: { $ref: "#/components/schemas/Uuid" }
+        councilVersionId: { $ref: "#/components/schemas/Uuid" }
         previousVersionId:
           description: The version it replaced, now deprecated (`council-version.deprecated` follows); null for the first.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
-        version: { $ref: '#/components/schemas/CouncilVersion' }
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        version: { $ref: "#/components/schemas/CouncilVersion" }
     CouncilVersionDeprecated:
       type: object
       additionalProperties: false
       required: [councilId, councilVersionId]
       properties:
-        councilId: { $ref: '#/components/schemas/Uuid' }
-        councilVersionId: { $ref: '#/components/schemas/Uuid' }
+        councilId: { $ref: "#/components/schemas/Uuid" }
+        councilVersionId: { $ref: "#/components/schemas/Uuid" }
     CouncilVersion:
       type: object
       description: The whole version, as `CouncilVersionResponse` in `agora.openapi.yaml` (immutable once created).
       additionalProperties: false
-      required: [id, councilId, organizationId, version, status, facilitator, members, settings, discussion, createdBy, createdAt, publishedAt]
+      required:
+        [
+          id,
+          councilId,
+          organizationId,
+          version,
+          status,
+          facilitator,
+          members,
+          settings,
+          discussion,
+          createdBy,
+          createdAt,
+          publishedAt,
+        ]
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        councilId: { $ref: '#/components/schemas/Uuid' }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        councilId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         version: { type: integer, minimum: 1 }
         status: { enum: [draft, published, deprecated] }
         facilitator:
           type: object
           required: [agentId]
           properties:
-            agentId: { $ref: '#/components/schemas/Uuid' }
+            agentId: { $ref: "#/components/schemas/Uuid" }
         members:
           type: array
           items:
             type: object
             required: [agentId, participation]
             properties:
-              agentId: { $ref: '#/components/schemas/Uuid' }
+              agentId: { $ref: "#/components/schemas/Uuid" }
               participation: { enum: [required, conditional, optional] }
               when: { type: string }
               role: { type: string }
         settings:
           type: object
-          required: [defaultMode, allowDirectInteraction, allowDiscussion, allowPlanning, allowDelegation, requireSynthesis]
+          required:
+            [
+              defaultMode,
+              allowDirectInteraction,
+              allowDiscussion,
+              allowPlanning,
+              allowDelegation,
+              requireSynthesis,
+            ]
           properties:
-            defaultMode: { enum: [direct, facilitated, discussion, planning, delegation] }
+            defaultMode:
+              { enum: [direct, facilitated, discussion, planning, delegation] }
             allowDirectInteraction: { type: boolean }
             allowDiscussion: { type: boolean }
             allowPlanning: { type: boolean }
@@ -287,20 +331,21 @@ components:
             requireSynthesis: { type: boolean }
         discussion:
           type: object
-          required: [maxRounds, allowAgentResponses, requireFacilitatorConclusion]
+          required:
+            [maxRounds, allowAgentResponses, requireFacilitatorConclusion]
           properties:
             maxRounds: { type: integer, minimum: 1 }
             allowAgentResponses: { type: boolean }
             requireFacilitatorConclusion: { type: boolean }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
-        publishedAt: { type: [string, 'null'], format: date-time }
+        publishedAt: { type: [string, "null"], format: date-time }
     AgentCreated:
       type: object
       additionalProperties: false
       required: [agentId, name, description, createdBy, createdAt]
       properties:
-        agentId: { $ref: '#/components/schemas/Uuid' }
+        agentId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
         description: { type: string }
         createdBy: { type: string }
@@ -310,41 +355,64 @@ components:
       additionalProperties: false
       required: [agentId]
       properties:
-        agentId: { $ref: '#/components/schemas/Uuid' }
+        agentId: { $ref: "#/components/schemas/Uuid" }
     AgentVersionPublished:
       type: object
       additionalProperties: false
-      required: [agentId, agentVersionId, policySetVersionId, previousVersionId, version]
+      required:
+        [
+          agentId,
+          agentVersionId,
+          policySetVersionId,
+          previousVersionId,
+          version,
+        ]
       properties:
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
         policySetVersionId:
           description: The agent-scoped policy set version (Themis) it pins, as `version.policySetVersionId`; null for none.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         previousVersionId:
           description: The version it replaced, now deprecated (`agent-version.deprecated` follows); null for the first.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
-        version: { $ref: '#/components/schemas/AgentVersion' }
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        version: { $ref: "#/components/schemas/AgentVersion" }
     AgentVersionDeprecated:
       type: object
       additionalProperties: false
       required: [agentId, agentVersionId]
       properties:
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
     AgentVersion:
       type: object
       description: The whole version, as `AgentVersionResponse` in `agora.openapi.yaml` (immutable once created).
       additionalProperties: false
-      required: [id, agentId, organizationId, version, status, instructions, model, capabilities, tools, skills, runtime, createdBy, createdAt, publishedAt]
+      required:
+        [
+          id,
+          agentId,
+          organizationId,
+          version,
+          status,
+          instructions,
+          model,
+          capabilities,
+          tools,
+          skills,
+          runtime,
+          createdBy,
+          createdAt,
+          publishedAt,
+        ]
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         version: { type: integer, minimum: 1 }
         status: { enum: [draft, published, deprecated] }
         instructions: { type: string }
@@ -393,20 +461,20 @@ components:
         policySetVersionId:
           description: The agent-scoped policy set version (Themis) it pins; null for none. Left out by versions published before pins existed.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         publishedAt:
           oneOf:
             - { type: string, format: date-time }
-            - type: 'null'
+            - type: "null"
     SkillCreated:
       type: object
       additionalProperties: false
       required: [skillId, name, createdBy, createdAt]
       properties:
-        skillId: { $ref: '#/components/schemas/Uuid' }
+        skillId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
@@ -415,24 +483,37 @@ components:
       additionalProperties: false
       required: [skillId]
       properties:
-        skillId: { $ref: '#/components/schemas/Uuid' }
+        skillId: { $ref: "#/components/schemas/Uuid" }
     SkillVersionPublished:
       type: object
       additionalProperties: false
       required: [skillId, skillVersionId, version]
       properties:
-        skillId: { $ref: '#/components/schemas/Uuid' }
-        skillVersionId: { $ref: '#/components/schemas/Uuid' }
-        version: { $ref: '#/components/schemas/SkillVersion' }
+        skillId: { $ref: "#/components/schemas/Uuid" }
+        skillVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { $ref: "#/components/schemas/SkillVersion" }
     SkillVersion:
       type: object
       description: The whole version, as `SkillVersionResponse` in `agora.openapi.yaml` with its files (immutable once created).
       additionalProperties: false
-      required: [id, skillId, organizationId, name, version, description, files, fileCount, sizeBytes, createdBy, createdAt]
+      required:
+        [
+          id,
+          skillId,
+          organizationId,
+          name,
+          version,
+          description,
+          files,
+          fileCount,
+          sizeBytes,
+          createdBy,
+          createdAt,
+        ]
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
-        skillId: { $ref: '#/components/schemas/Uuid' }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
+        skillId: { $ref: "#/components/schemas/Uuid" }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
         version: { type: integer, minimum: 1 }
         description: { type: string }

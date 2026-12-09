@@ -22,7 +22,10 @@ import { ProblemException } from './problem.exception.js';
 import { InvalidCursorError } from '../pagination/cursor.js';
 import { configureHttpApp } from './http-app.js';
 import {
+  assertIfMatch,
   Created,
+  ETag,
+  ifMatches,
   createZodDto,
   RateLimitedException,
   ZodSerializerDto,
@@ -161,6 +164,25 @@ class GadgetsController {
   @Post('plain')
   plain() {
     return { id: 'p-1' };
+  }
+
+  @Get('versioned')
+  @ETag()
+  versioned() {
+    return { id: 'v-1', version: 4 };
+  }
+
+  @Get('draft')
+  @ETag('revision')
+  draft() {
+    return { id: 'd-1', version: 2, revision: 7 };
+  }
+
+  @Post('versioned/change')
+  @ETag()
+  change() {
+    assertIfMatch(4, 'Gadget v-1');
+    return { id: 'v-1', version: 5 };
   }
 
   @Get('limited')
@@ -362,6 +384,62 @@ describe('configureHttpApp', () => {
 
       const plain = await http().post('/v1/gadgets/plain').expect(201);
       expect(plain.headers.location).toBeUndefined();
+    });
+  });
+
+  describe('@ETag and If-Match', () => {
+    it('answers ETag from the version, or the field named', async () => {
+      const versioned = await http().get('/v1/gadgets/versioned').expect(200);
+      expect(versioned.headers.etag).toBe('"4"');
+
+      const draft = await http().get('/v1/gadgets/draft').expect(200);
+      expect(draft.headers.etag).toBe('"7"');
+
+      const plain = await http().post('/v1/gadgets/plain').expect(201);
+      expect(plain.headers.etag).toBeUndefined();
+    });
+
+    it('lets a change through without If-Match or with the current version', async () => {
+      await http().post('/v1/gadgets/versioned/change').expect(201);
+      const res = await http()
+        .post('/v1/gadgets/versioned/change')
+        .set('If-Match', '"4"')
+        .expect(201);
+      expect(res.headers.etag).toBe('"5"');
+      await http()
+        .post('/v1/gadgets/versioned/change')
+        .set('If-Match', 'W/"3", W/"4"')
+        .expect(201);
+      await http()
+        .post('/v1/gadgets/versioned/change')
+        .set('If-Match', '*')
+        .expect(201);
+    });
+
+    it('refuses a stale If-Match with 412 VERSION_MISMATCH', async () => {
+      const res = await http()
+        .post('/v1/gadgets/versioned/change')
+        .set('If-Match', '"3"')
+        .expect(412)
+        .expect('Content-Type', /application\/problem\+json/);
+      expect(res.body.code).toBe('VERSION_MISMATCH');
+      expect(res.body.detail).toContain('version 4');
+      expect(res.headers.etag).toBeUndefined();
+    });
+
+    it('parses entity tags strictly', () => {
+      expect(ifMatches('"4"', 4)).toBe(true);
+      expect(ifMatches('4', 4)).toBe(true);
+      expect(ifMatches('W/"4"', '4')).toBe(true);
+      expect(ifMatches('"3", "4"', 4)).toBe(true);
+      expect(ifMatches('*', 9)).toBe(true);
+      expect(ifMatches('"40"', 4)).toBe(false);
+      expect(ifMatches('"4', 4)).toBe(false);
+      expect(ifMatches('', 4)).toBe(false);
+    });
+
+    it('passes outside a request', () => {
+      expect(() => assertIfMatch(1)).not.toThrow();
     });
   });
 

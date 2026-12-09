@@ -47,12 +47,12 @@ tags:
 paths:
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [knowledge]
       operationId: createKnowledgeItem
-      x-permission: '`knowledge:propose` in the project (everyone with `knowledge:write`, and session tokens)'
+      x-permission: "`knowledge:propose` in the project (everyone with `knowledge:write`, and session tokens)"
       description: |
         A decision, fact, convention, architecture note or lesson. A person's
         item is `accepted` at once; one from a service account (an agent's task
@@ -72,73 +72,85 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateKnowledgeItemRequest' }
+            schema: { $ref: "#/components/schemas/CreateKnowledgeItemRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [knowledge]
       operationId: listKnowledgeItems
-      x-permission: '`knowledge:read` in the project'
+      x-permission: "`knowledge:read` in the project"
       description: |
         Newest first; `document` items too, and the items of the project's
         department (`departmentId` set, `projectId` null), which the project
         reads but doesn't change (`KNOWLEDGE_ITEM_READ_ONLY` through its
         routes).
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - { name: type, in: query, schema: { $ref: '#/components/schemas/KnowledgeItemType' } }
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/KnowledgeItemStatus' } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - {
+            name: type,
+            in: query,
+            schema: { $ref: "#/components/schemas/KnowledgeItemType" },
+          }
+        - {
+            name: status,
+            in: query,
+            schema: { $ref: "#/components/schemas/KnowledgeItemStatus" },
+          }
         - name: sessionId
           in: query
           description: Only items proposed in this session (`source.sessionId`).
           schema: { type: string, format: uuid }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     get:
       tags: [knowledge]
       operationId: getKnowledgeItem
-      x-permission: '`knowledge:read` in the project, or `platform:read` (platform services: Hephaestus pins items on tasks)'
+      x-permission: "`knowledge:read` in the project, or `platform:read` (platform services: Hephaestus pins items on tasks)"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [knowledge]
       operationId: updateKnowledgeItem
-      x-permission: '`knowledge:write` in the project'
+      x-permission: "`knowledge:write` in the project"
       description: |
         A new version of a proposed or accepted item (its title, body, tags,
         references, `reviewBy`); the history is kept. A changed decision is better
@@ -147,144 +159,176 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateKnowledgeItemRequest' }
+            schema: { $ref: "#/components/schemas/UpdateKnowledgeItemRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The new version
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     get:
       tags: [knowledge]
       operationId: listKnowledgeItemVersions
-      x-permission: '`knowledge:read` in the project'
+      x-permission: "`knowledge:read` in the project"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/passages:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     get:
       tags: [knowledge]
       operationId: listKnowledgeItemPassages
-      x-permission: '`knowledge:read` in the project'
+      x-permission: "`knowledge:read` in the project"
       description: |
         The item's current version as searchable passages, in order: for a
         document, its text (the title leads the first one). How agents read a
         document a part at a time (Hephaestus's `read_knowledge`).
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: In order
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgePassagePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgePassagePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/accept:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     post:
       tags: [knowledge]
       operationId: acceptKnowledgeItem
-      x-permission: '`knowledge:approve` in the project (people only)'
+      x-permission: "`knowledge:approve` in the project (people only)"
       description: |
         A proposal becomes knowledge (people only); the item it supersedes becomes `superseded`. Accepting an accepted item returns it unchanged.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/reject:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     post:
       tags: [knowledge]
       operationId: rejectKnowledgeItem
-      x-permission: '`knowledge:approve` in the project (people only)'
+      x-permission: "`knowledge:approve` in the project (people only)"
       description: |
         A proposal is turned down (people only). Rejecting a rejected item returns it unchanged.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/retire:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     post:
       tags: [knowledge]
       operationId: retireKnowledgeItem
-      x-permission: '`knowledge:approve` in the project (people only)'
+      x-permission: "`knowledge:approve` in the project (people only)"
       description: |
         An accepted item is no longer true and nothing replaces it. Retiring a retired item returns it unchanged.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/documents:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [knowledge]
       operationId: createKnowledgeDocument
-      x-permission: '`knowledge:write` in the project'
+      x-permission: "`knowledge:write` in the project"
       description: |
         Registers a file of the project in Loculus (uploaded first, `available`)
         as a `document` item. Seshat indexes it in the background: it reads the
@@ -297,57 +341,69 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateKnowledgeDocumentRequest' }
+            schema:
+              { $ref: "#/components/schemas/CreateKnowledgeDocumentRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/documents/{itemId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/ItemId"
     put:
       tags: [knowledge]
       operationId: updateKnowledgeDocument
-      x-permission: '`knowledge:write` in the project'
+      x-permission: "`knowledge:write` in the project"
       description: |
         A new version of the document: another file (and title, tags), indexed again.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateKnowledgeDocumentRequest' }
+            schema:
+              { $ref: "#/components/schemas/UpdateKnowledgeDocumentRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The new version
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     get:
       tags: [knowledge]
       operationId: listKnowledgeRepositories
-      x-permission: '`knowledge:read` in the project'
+      x-permission: "`knowledge:read` in the project"
       description: |
         The project's repositories whose documents Seshat indexes, oldest
         first. Linking a repository to the project (Proxenos) adds it with
@@ -355,41 +411,42 @@ paths:
         (`source.kind: repository`), indexed at the default branch's head
         and again on every push to it.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeRepositoryPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeRepositoryPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories/{linkId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/LinkId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LinkId"
     get:
       tags: [knowledge]
       operationId: getKnowledgeRepository
-      x-permission: '`knowledge:read` in the project'
+      x-permission: "`knowledge:read` in the project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeRepositoryResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema:
+                { $ref: "#/components/schemas/KnowledgeRepositoryResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [knowledge]
       operationId: putKnowledgeRepository
-      x-permission: '`knowledge:approve` in the project (people only)'
+      x-permission: "`knowledge:approve` in the project (people only)"
       description: |
         Which paths of a repository linked to the project are indexed (a
         folder ends in `/`). Starts indexing a link that isn't indexed yet
@@ -400,64 +457,67 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PutKnowledgeRepositoryRequest' }
+            schema:
+              { $ref: "#/components/schemas/PutKnowledgeRepositoryRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeRepositoryResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema:
+                { $ref: "#/components/schemas/KnowledgeRepositoryResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     delete:
       tags: [knowledge]
       operationId: deleteKnowledgeRepository
-      x-permission: '`knowledge:approve` in the project (people only)'
+      x-permission: "`knowledge:approve` in the project (people only)"
       description: |
         Stops indexing the repository: its documents are retired (still
         readable, no longer searched). Unlinking it in Proxenos does the same.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Stopped }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Stopped }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories/{linkId}/sync:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/LinkId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LinkId"
     post:
       tags: [knowledge]
       operationId: syncKnowledgeRepository
-      x-permission: '`knowledge:approve` in the project (people only)'
+      x-permission: "`knowledge:approve` in the project (people only)"
       description: Reads the repository again soon (e.g. after a push Seshat missed, or a failure).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeRepositoryResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema:
+                { $ref: "#/components/schemas/KnowledgeRepositoryResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/projects/{projectId}/knowledge/search:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [knowledge]
       operationId: searchKnowledge
-      x-permission: '`knowledge:read` in the project'
+      x-permission: "`knowledge:read` in the project"
       description: |
         Searches the project's knowledge, and its department's (by keywords
         only, for now): accepted items and indexed documents
@@ -473,26 +533,26 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SearchKnowledgeRequest' }
+            schema: { $ref: "#/components/schemas/SearchKnowledgeRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Best first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeSearchResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeSearchResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
     post:
       tags: [department-knowledge]
       operationId: createDepartmentKnowledgeItem
-      x-permission: '`org:knowledge:write` (organization owners and admins)'
+      x-permission: "`org:knowledge:write` (organization owners and admins)"
       description: |
         A decision, fact, convention, architecture note or lesson of the
         department, `accepted` at once when a person writes it. Every project
@@ -504,192 +564,236 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateKnowledgeItemRequest' }
+            schema: { $ref: "#/components/schemas/CreateKnowledgeItemRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [department-knowledge]
       operationId: listDepartmentKnowledgeItems
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       description: The department's own items, newest first, proposals included.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - { name: type, in: query, schema: { $ref: '#/components/schemas/KnowledgeItemType' } }
-        - { name: status, in: query, schema: { $ref: '#/components/schemas/KnowledgeItemStatus' } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - {
+            name: type,
+            in: query,
+            schema: { $ref: "#/components/schemas/KnowledgeItemType" },
+          }
+        - {
+            name: status,
+            in: query,
+            schema: { $ref: "#/components/schemas/KnowledgeItemStatus" },
+          }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
+      - $ref: "#/components/parameters/ItemId"
     get:
       tags: [department-knowledge]
       operationId: getDepartmentKnowledgeItem
-      x-permission: '`org:read`, or `platform:read`'
+      x-permission: "`org:read`, or `platform:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [department-knowledge]
       operationId: updateDepartmentKnowledgeItem
-      x-permission: '`org:knowledge:write`'
+      x-permission: "`org:knowledge:write`"
       description: A new version of a proposed or accepted item of the department.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateKnowledgeItemRequest' }
+            schema: { $ref: "#/components/schemas/UpdateKnowledgeItemRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The new version
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
+      - $ref: "#/components/parameters/ItemId"
     get:
       tags: [department-knowledge]
       operationId: listDepartmentKnowledgeItemVersions
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/accept:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
+      - $ref: "#/components/parameters/ItemId"
     post:
       tags: [department-knowledge]
       operationId: acceptDepartmentKnowledgeItem
-      x-permission: '`org:knowledge:write`, people only'
+      x-permission: "`org:knowledge:write`, people only"
       description: A proposal to the department becomes its knowledge; the item it supersedes becomes `superseded`.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/reject:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
+      - $ref: "#/components/parameters/ItemId"
     post:
       tags: [department-knowledge]
       operationId: rejectDepartmentKnowledgeItem
-      x-permission: '`org:knowledge:write`, people only'
+      x-permission: "`org:knowledge:write`, people only"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/retire:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
-      - $ref: '#/components/parameters/ItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
+      - $ref: "#/components/parameters/ItemId"
     post:
       tags: [department-knowledge]
       operationId: retireDepartmentKnowledgeItem
-      x-permission: '`org:knowledge:write`, people only'
+      x-permission: "`org:knowledge:write`, people only"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/KnowledgeItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/organizations/{organizationId}/departments/{departmentId}/knowledge/search:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DepartmentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DepartmentId"
     post:
       tags: [department-knowledge]
       operationId: searchDepartmentKnowledge
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       description: Searches the department's own items, by keywords (`semantic` is false for now).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SearchKnowledgeRequest' }
+            schema: { $ref: "#/components/schemas/SearchKnowledgeRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Best first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/KnowledgeSearchResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/KnowledgeSearchResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -720,8 +824,8 @@ components:
       required: true
       description: The repository link's ID in Proxenos.
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -730,19 +834,22 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -756,16 +863,17 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
     PageMeta:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
     Timestamp:
       type: string
       format: date-time
@@ -785,7 +893,7 @@ components:
       type: string
       minLength: 1
       maxLength: 50
-      pattern: '^[a-z0-9][a-z0-9-]*$'
+      pattern: "^[a-z0-9][a-z0-9-]*$"
     KnowledgeReference:
       type: object
       additionalProperties: false
@@ -795,7 +903,7 @@ components:
         kind:
           type: string
           enum: [item, document, file, task, artifact, url, session, round]
-          description: '`session` and `round`: a session (e.g. a council''s) and one of its deliberation rounds, in Hephaestus.'
+          description: "`session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus."
         id:
           type: string
           minLength: 1
@@ -815,25 +923,26 @@ components:
         (the published version of a resource in Episteme, with `episteme`;
         read-only: publish a new version there).
       properties:
-        kind: { type: string, enum: [person, task, session, repository, episteme] }
+        kind:
+          { type: string, enum: [person, task, session, repository, episteme] }
         taskId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         sessionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         agentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The agent that proposed it in the session.
         repository:
           oneOf:
-            - $ref: '#/components/schemas/KnowledgeRepositoryFile'
-            - type: 'null'
+            - $ref: "#/components/schemas/KnowledgeRepositoryFile"
+            - type: "null"
         episteme:
           oneOf:
-            - $ref: '#/components/schemas/EpistemeVersionRef'
-            - type: 'null'
+            - $ref: "#/components/schemas/EpistemeVersionRef"
+            - type: "null"
     EpistemeVersionRef:
       type: object
       required: [resourceId, versionId, versionNumber, knowledgeType]
@@ -842,18 +951,33 @@ components:
         resourceId: { type: string, format: uuid }
         versionId: { type: string, format: uuid }
         versionNumber: { type: integer, minimum: 1 }
-        knowledgeType: { type: string, description: "Episteme's `KnowledgeType` (policy, procedure, runbook, …)." }
+        knowledgeType:
+          {
+            type: string,
+            description: "Episteme's `KnowledgeType` (policy, procedure, runbook, …).",
+          }
     KnowledgeRepositoryFile:
       type: object
       required: [linkId, fullName, path, commit, blobSha, url]
       description: A file in a repository linked to the project, at a commit of its default branch.
       properties:
-        linkId: { type: string, format: uuid, description: The repository link in Proxenos. }
-        fullName: { type: string, description: '`owner/name`.' }
+        linkId:
+          {
+            type: string,
+            format: uuid,
+            description: The repository link in Proxenos.,
+          }
+        fullName: { type: string, description: "`owner/name`." }
         path: { type: string }
         commit: { type: string }
-        blobSha: { type: string, description: "Git's blob SHA of the file's content." }
-        url: { type: string, format: uri, description: The file at that commit on GitHub. }
+        blobSha:
+          { type: string, description: "Git's blob SHA of the file's content." }
+        url:
+          {
+            type: string,
+            format: uri,
+            description: The file at that commit on GitHub.,
+          }
     DocumentIndexing:
       type: object
       required: [status, chunkCount, error, indexedAt]
@@ -861,11 +985,11 @@ components:
         status:
           type: string
           enum: [pending, indexed, failed, unsupported]
-          description: '`unsupported`: a type Seshat has no text for (yet), kept but not searchable.'
+          description: "`unsupported`: a type Seshat has no text for (yet), kept but not searchable."
         chunkCount: { type: integer, minimum: 0 }
-        error: { type: [string, 'null'] }
+        error: { type: [string, "null"] }
         indexedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     KnowledgeDocumentFile:
       type: object
@@ -876,31 +1000,43 @@ components:
         `fileId` and `sha256` are null).
       properties:
         fileId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         fileName: { type: string }
         contentType: { type: string }
         sizeBytes: { type: integer, minimum: 0 }
-        sha256: { type: [string, 'null'] }
+        sha256: { type: [string, "null"] }
         repository:
           oneOf:
-            - $ref: '#/components/schemas/KnowledgeRepositoryFile'
-            - type: 'null'
+            - $ref: "#/components/schemas/KnowledgeRepositoryFile"
+            - type: "null"
     KnowledgeDocument:
       allOf:
-        - $ref: '#/components/schemas/KnowledgeDocumentFile'
+        - $ref: "#/components/schemas/KnowledgeDocumentFile"
         - type: object
           required: [indexing]
           properties:
-            indexing: { $ref: '#/components/schemas/DocumentIndexing' }
+            indexing: { $ref: "#/components/schemas/DocumentIndexing" }
 
     DecisionAlternative:
       type: object
       additionalProperties: false
       required: [option, reason]
       properties:
-        option: { type: string, minLength: 1, maxLength: 500, description: What was considered. }
-        reason: { type: string, minLength: 1, maxLength: 2000, description: Why it wasn't chosen. }
+        option:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 500,
+            description: What was considered.,
+          }
+        reason:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 2000,
+            description: Why it wasn't chosen.,
+          }
     CreateKnowledgeItemRequest:
       type: object
       additionalProperties: false
@@ -910,7 +1046,7 @@ components:
           type: string
           enum: [project, department]
           description: On a project's route, `department` proposes it to the project's department instead; `project` when left out.
-        type: { $ref: '#/components/schemas/WritableKnowledgeItemType' }
+        type: { $ref: "#/components/schemas/WritableKnowledgeItemType" }
         title: { type: string, minLength: 1, maxLength: 200 }
         body:
           type: string
@@ -918,29 +1054,29 @@ components:
           maxLength: 20000
           description: Markdown. For a decision, its context, the decision and its consequences.
         rationale:
-          type: [string, 'null']
+          type: [string, "null"]
           maxLength: 5000
           description: A decision's rationale (Markdown); only on a `decision`.
         alternatives:
           type: array
           maxItems: 10
           description: What else a decision considered, and why not; only on a `decision`.
-          items: { $ref: '#/components/schemas/DecisionAlternative' }
+          items: { $ref: "#/components/schemas/DecisionAlternative" }
         tags:
           type: array
           maxItems: 20
           uniqueItems: true
-          items: { $ref: '#/components/schemas/Tag' }
+          items: { $ref: "#/components/schemas/Tag" }
         references:
           type: array
           maxItems: 20
-          items: { $ref: '#/components/schemas/KnowledgeReference' }
+          items: { $ref: "#/components/schemas/KnowledgeReference" }
         supersedes:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: An accepted item of the same project (or department) this one replaces once accepted.
         reviewBy:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
           description: After this date Iris flags it as possibly stale.
     UpdateKnowledgeItemRequest:
@@ -951,25 +1087,25 @@ components:
         title: { type: string, minLength: 1, maxLength: 200 }
         body: { type: string, minLength: 1, maxLength: 20000 }
         rationale:
-          type: [string, 'null']
+          type: [string, "null"]
           maxLength: 5000
           description: "A decision's rationale (Markdown); only on a `decision`. Left out, it's kept."
         alternatives:
           type: array
           maxItems: 10
           description: What else a decision considered, and why not; only on a `decision`. Left out, they're kept.
-          items: { $ref: '#/components/schemas/DecisionAlternative' }
+          items: { $ref: "#/components/schemas/DecisionAlternative" }
         tags:
           type: array
           maxItems: 20
           uniqueItems: true
-          items: { $ref: '#/components/schemas/Tag' }
+          items: { $ref: "#/components/schemas/Tag" }
         references:
           type: array
           maxItems: 20
-          items: { $ref: '#/components/schemas/KnowledgeReference' }
+          items: { $ref: "#/components/schemas/KnowledgeReference" }
         reviewBy:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
     CreateKnowledgeDocumentRequest:
       type: object
@@ -989,7 +1125,7 @@ components:
           type: array
           maxItems: 20
           uniqueItems: true
-          items: { $ref: '#/components/schemas/Tag' }
+          items: { $ref: "#/components/schemas/Tag" }
     UpdateKnowledgeDocumentRequest:
       type: object
       additionalProperties: false
@@ -1001,107 +1137,152 @@ components:
           type: array
           maxItems: 20
           uniqueItems: true
-          items: { $ref: '#/components/schemas/Tag' }
+          items: { $ref: "#/components/schemas/Tag" }
 
     KnowledgeItemResponse:
       type: object
-      required: [id, organizationId, projectId, departmentId, type, title, body, rationale, alternatives, status, version, tags, references, source, supersedes, supersededBy, reviewBy, document, createdBy, updatedBy, acceptedBy, acceptedAt, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          departmentId,
+          type,
+          title,
+          body,
+          rationale,
+          alternatives,
+          status,
+          version,
+          revision,
+          tags,
+          references,
+          source,
+          supersedes,
+          supersededBy,
+          reviewBy,
+          document,
+          createdBy,
+          updatedBy,
+          acceptedBy,
+          acceptedAt,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The project it belongs to; null for a department's or the organization's item.
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department it belongs to (seen by every project in it); null for a project's or the organization's item. Both null is the organization's (Episteme's only, for now), seen by every project and department.
-        type: { $ref: '#/components/schemas/KnowledgeItemType' }
+        type: { $ref: "#/components/schemas/KnowledgeItemType" }
         title: { type: string }
         body:
           type: string
           description: Markdown; for a document, empty (its text is in its chunks), except Episteme's, whose body is the published version's content.
         rationale:
-          type: [string, 'null']
+          type: [string, "null"]
           description: A decision's rationale; null for anything else, or none given.
         alternatives:
           type: array
-          items: { $ref: '#/components/schemas/DecisionAlternative' }
-        status: { $ref: '#/components/schemas/KnowledgeItemStatus' }
+          items: { $ref: "#/components/schemas/DecisionAlternative" }
+        status: { $ref: "#/components/schemas/KnowledgeItemStatus" }
         version: { type: integer, minimum: 1 }
+        revision:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the item (its content, status or supersession); its `ETag`, which `If-Match` is compared with.
         tags:
           type: array
           items: { type: string }
         references:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeReference' }
-        source: { $ref: '#/components/schemas/KnowledgeSource' }
+          items: { $ref: "#/components/schemas/KnowledgeReference" }
+        source: { $ref: "#/components/schemas/KnowledgeSource" }
         supersedes:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         supersededBy:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         reviewBy:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date
         document:
           oneOf:
-            - $ref: '#/components/schemas/KnowledgeDocument'
-            - type: 'null'
+            - $ref: "#/components/schemas/KnowledgeDocument"
+            - type: "null"
         createdBy: { type: string }
         updatedBy: { type: string }
-        acceptedBy: { type: [string, 'null'] }
+        acceptedBy: { type: [string, "null"] }
         acceptedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     KnowledgeItemPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/KnowledgeItemResponse' }
+              items: { $ref: "#/components/schemas/KnowledgeItemResponse" }
     KnowledgeItemVersionResponse:
       type: object
-      required: [itemId, version, title, body, rationale, alternatives, tags, references, document, createdBy, createdAt]
+      required:
+        [
+          itemId,
+          version,
+          title,
+          body,
+          rationale,
+          alternatives,
+          tags,
+          references,
+          document,
+          createdBy,
+          createdAt,
+        ]
       properties:
         itemId: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
         title: { type: string }
         body: { type: string }
         rationale:
-          type: [string, 'null']
+          type: [string, "null"]
           description: A decision's rationale; null for anything else, or none given.
         alternatives:
           type: array
-          items: { $ref: '#/components/schemas/DecisionAlternative' }
+          items: { $ref: "#/components/schemas/DecisionAlternative" }
         tags:
           type: array
           items: { type: string }
         references:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeReference' }
+          items: { $ref: "#/components/schemas/KnowledgeReference" }
         document:
           oneOf:
-            - $ref: '#/components/schemas/KnowledgeDocumentFile'
-            - type: 'null'
+            - $ref: "#/components/schemas/KnowledgeDocumentFile"
+            - type: "null"
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
     KnowledgeItemVersionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/KnowledgeItemVersionResponse' }
+              items:
+                { $ref: "#/components/schemas/KnowledgeItemVersionResponse" }
 
     RepositoryPath:
       type: string
@@ -1119,21 +1300,41 @@ components:
           minItems: 1
           maxItems: 20
           uniqueItems: true
-          items: { $ref: '#/components/schemas/RepositoryPath' }
+          items: { $ref: "#/components/schemas/RepositoryPath" }
     KnowledgeRepositoryResponse:
       type: object
-      required: [linkId, organizationId, projectId, fullName, paths, status, commit, documentCount, skippedCount, error, syncedAt, createdAt, updatedAt]
+      required:
+        [
+          linkId,
+          organizationId,
+          projectId,
+          fullName,
+          paths,
+          status,
+          commit,
+          documentCount,
+          skippedCount,
+          error,
+          syncedAt,
+          createdAt,
+          updatedAt,
+        ]
       properties:
-        linkId: { type: string, format: uuid, description: The repository link in Proxenos. }
+        linkId:
+          {
+            type: string,
+            format: uuid,
+            description: The repository link in Proxenos.,
+          }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         fullName:
-          type: [string, 'null']
-          description: '`owner/name`; null until it was first read.'
+          type: [string, "null"]
+          description: "`owner/name`; null until it was first read."
         paths:
           type: array
           items: { type: string }
-          description: 'What is indexed: folders (ending in `/`) and files.'
+          description: "What is indexed: folders (ending in `/`) and files."
         status:
           type: string
           enum: [pending, synced, failed]
@@ -1143,45 +1344,57 @@ components:
             `document.indexing`). `failed`: it couldn't be read (`error`);
             a push, `PUT` or `POST …/sync` tries again.
         commit:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The default branch's commit its documents were last read at.
-        documentCount: { type: integer, minimum: 0, description: Its current documents. }
+        documentCount:
+          { type: integer, minimum: 0, description: Its current documents. }
         skippedCount:
           type: integer
           minimum: 0
           description: Files under its paths that aren't indexed (a type Seshat can't read, too large, or past the most per repository).
-        error: { type: [string, 'null'] }
+        error: { type: [string, "null"] }
         syncedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     KnowledgeRepositoryPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/KnowledgeRepositoryResponse' }
+              items:
+                { $ref: "#/components/schemas/KnowledgeRepositoryResponse" }
 
     KnowledgePassage:
       type: object
       required: [ordinal, version, text]
       properties:
-        ordinal: { type: integer, minimum: 0, description: 'Its place in the item, from 0.' }
-        version: { type: integer, minimum: 1, description: "The item's version it belongs to." }
+        ordinal:
+          {
+            type: integer,
+            minimum: 0,
+            description: "Its place in the item, from 0.",
+          }
+        version:
+          {
+            type: integer,
+            minimum: 1,
+            description: "The item's version it belongs to.",
+          }
         text: { type: string }
     KnowledgePassagePage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/KnowledgePassage' }
+              items: { $ref: "#/components/schemas/KnowledgePassage" }
 
     SearchKnowledgeRequest:
       type: object
@@ -1192,7 +1405,7 @@ components:
         types:
           type: array
           uniqueItems: true
-          items: { $ref: '#/components/schemas/KnowledgeItemType' }
+          items: { $ref: "#/components/schemas/KnowledgeItemType" }
         includeProposed:
           type: boolean
           description: Also proposed items, marked by their status. Default false.
@@ -1201,7 +1414,7 @@ components:
       type: object
       required: [item, passage, score, matchedBy]
       properties:
-        item: { $ref: '#/components/schemas/KnowledgeItemResponse' }
+        item: { $ref: "#/components/schemas/KnowledgeItemResponse" }
         passage:
           type: string
           description: The part that matched best (for a document, a chunk of its text).
@@ -1222,7 +1435,7 @@ components:
       properties:
         results:
           type: array
-          items: { $ref: '#/components/schemas/KnowledgeSearchResult' }
+          items: { $ref: "#/components/schemas/KnowledgeSearchResult" }
         semantic:
           type: boolean
           description: Whether the query's embedding was compared with the passages'; false when search was by keyword only.

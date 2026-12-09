@@ -219,6 +219,12 @@ export type BudgetResponse = {
    */
   thresholdPercent: number;
   /**
+   * Counted up by every change to the limit (0 for a limit never set);
+   * its `ETag`, for `If-Match` on `PUT`.
+   *
+   */
+  version: number;
+  /**
    * When the limit was last set; null if it never was.
    */
   updatedAt: string | null;
@@ -251,6 +257,10 @@ export type ModelKeyResponse = {
    * For `ollama`, its server; null otherwise.
    */
   baseUrl: string | null;
+  /**
+   * Counted up by every change; its `ETag`, for `If-Match`.
+   */
+  version: number;
   updatedBy: string;
   updatedAt: string;
 };
@@ -474,6 +484,15 @@ export type Cursor = string;
  *
  */
 export type CommonOpenapiCursor = string;
+
+/**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
 
 /**
  * Page size.
@@ -1176,6 +1195,16 @@ export type GetTaskTreeBudgetResponse =
 
 export type SetTaskTreeBudgetData = {
   body: SetBudgetRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -1218,6 +1247,13 @@ export type SetTaskTreeBudgetErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1441,6 +1477,16 @@ export type GetModelResponse = GetModelResponses[keyof GetModelResponses];
 
 export type UpdateModelData = {
   body: UpdateModelRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     modelId: string;
   };
@@ -1474,6 +1520,13 @@ export type UpdateModelErrors = {
    * `NOT_FOUND`: the resource doesn't exist.
    */
   404: CommonOpenapiProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type UpdateModelError = UpdateModelErrors[keyof UpdateModelErrors];
@@ -1646,6 +1699,16 @@ export type GetOrganizationBudgetResponse =
 
 export type SetOrganizationBudgetData = {
   body: SetBudgetRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
   };
@@ -1683,6 +1746,13 @@ export type SetOrganizationBudgetErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1757,6 +1827,16 @@ export type GetProjectBudgetResponse =
 
 export type SetProjectBudgetData = {
   body: SetBudgetRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -1795,6 +1875,13 @@ export type SetProjectBudgetErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1868,6 +1955,16 @@ export type ListOrganizationModelKeysResponse =
 
 export type DeleteOrganizationModelKeyData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     provider: ModelProvider;
@@ -1907,6 +2004,13 @@ export type DeleteOrganizationModelKeyErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -1929,6 +2033,16 @@ export type DeleteOrganizationModelKeyResponse =
 
 export type SetOrganizationModelKeyData = {
   body: SetModelKeyRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     provider: ModelProvider;
@@ -1967,6 +2081,13 @@ export type SetOrganizationModelKeyErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -2041,6 +2162,16 @@ export type GetAgentBudgetResponse =
 
 export type SetAgentBudgetData = {
   body: SetBudgetRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     agentId: string;
@@ -2079,6 +2210,13 @@ export type SetAgentBudgetErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -2153,6 +2291,16 @@ export type ListAgentModelKeysResponse =
 
 export type DeleteAgentModelKeyData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     agentId: string;
@@ -2193,6 +2341,13 @@ export type DeleteAgentModelKeyErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -2215,6 +2370,16 @@ export type DeleteAgentModelKeyResponse =
 
 export type SetAgentModelKeyData = {
   body: SetModelKeyRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     agentId: string;
@@ -2254,6 +2419,13 @@ export type SetAgentModelKeyErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.

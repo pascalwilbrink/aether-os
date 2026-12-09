@@ -49,6 +49,7 @@ export class MembershipMapper {
       subjectType: entity.subjectType,
       subject: entity.subject,
       roles: normalizeRoles(entity.roles),
+      version: entity.version,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

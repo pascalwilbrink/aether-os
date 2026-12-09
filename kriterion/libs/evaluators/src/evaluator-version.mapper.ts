@@ -28,6 +28,7 @@ export class EvaluatorVersionMapper {
       createdAt: now,
       updatedAt: now,
       publishedAt: null,
+      revision: 1,
     } satisfies EvaluatorVersionEntity);
   }
 
@@ -45,6 +46,7 @@ export class EvaluatorVersionMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       publishedAt: entity.publishedAt?.toISOString() ?? null,
+      revision: entity.revision,
     };
   }
 }

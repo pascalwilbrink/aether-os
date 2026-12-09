@@ -15,6 +15,7 @@ import {
   PlatformAccess,
   RequirePermission,
   ZodSerializerDto,
+  ETag,
 } from '@kriterion/core';
 
 import { EvaluatorParams } from './dto/evaluator.params.js';
@@ -33,6 +34,7 @@ export class EvaluatorVersionsController {
   @Created()
   @RequirePermission('org:evaluator:write')
   @ZodSerializerDto(EvaluatorVersionResponse)
+  @ETag('revision')
   create(
     @Param() { organizationId, evaluatorId }: EvaluatorParams,
     @Body() body: EvaluatorVersionRequest,
@@ -55,6 +57,7 @@ export class EvaluatorVersionsController {
   // Hephaestus checks a version a criterion names before pinning it.
   @PlatformAccess('platform:read')
   @ZodSerializerDto(EvaluatorVersionResponse)
+  @ETag('revision')
   findById(
     @Param() { organizationId, evaluatorId, versionId }: EvaluatorVersionParams,
   ) {
@@ -64,6 +67,7 @@ export class EvaluatorVersionsController {
   @Put(':versionId')
   @RequirePermission('org:evaluator:write')
   @ZodSerializerDto(EvaluatorVersionResponse)
+  @ETag('revision')
   update(
     @Param() { organizationId, evaluatorId, versionId }: EvaluatorVersionParams,
     @Body() body: EvaluatorVersionRequest,
@@ -75,6 +79,7 @@ export class EvaluatorVersionsController {
   @RequirePermission('org:evaluator:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(EvaluatorVersionResponse)
+  @ETag('revision')
   publish(
     @Param() { organizationId, evaluatorId, versionId }: EvaluatorVersionParams,
   ) {
@@ -85,6 +90,7 @@ export class EvaluatorVersionsController {
   @RequirePermission('org:evaluator:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(EvaluatorVersionResponse)
+  @ETag('revision')
   deprecate(
     @Param() { organizationId, evaluatorId, versionId }: EvaluatorVersionParams,
   ) {

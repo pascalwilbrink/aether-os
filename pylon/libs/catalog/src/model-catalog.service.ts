@@ -11,6 +11,7 @@ import {
   type ApiTypes,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@pylon/core';
 
 import type { AddModelPriceRequest } from './dto/add-model-price.request.js';
@@ -127,6 +128,7 @@ export class ModelCatalogService {
     dto: UpdateModelRequest,
   ): Promise<ModelResponse> {
     const entity = await this.load(modelId, true);
+    assertIfMatch(entity.version, `Model ${modelId}`);
     if (this.mapper.update(entity, dto)) {
       entity.version += 1;
       entity.updatedAt = new Date();

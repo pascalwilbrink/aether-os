@@ -10,7 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { Created, RequirePermission, ZodSerializerDto } from '@kriterion/core';
+import {
+  Created,
+  RequirePermission,
+  ZodSerializerDto,
+  ETag,
+} from '@kriterion/core';
 
 import { CreateSuiteRequest } from './dto/create-suite.request.js';
 import { ListSuitesQuery } from './dto/list-suites.query.js';
@@ -29,6 +34,7 @@ export class SuitesController {
   @Created()
   @RequirePermission('org:evaluator:write')
   @ZodSerializerDto(SuiteResponse)
+  @ETag()
   create(
     @Param() { organizationId }: SuitesParams,
     @Body() body: CreateSuiteRequest,
@@ -49,6 +55,7 @@ export class SuitesController {
   @Get(':suiteId')
   @RequirePermission('org:read')
   @ZodSerializerDto(SuiteResponse)
+  @ETag()
   findById(@Param() { organizationId, suiteId }: SuiteParams) {
     return this.suites.findById(organizationId, suiteId);
   }
@@ -56,6 +63,7 @@ export class SuitesController {
   @Put(':suiteId')
   @RequirePermission('org:evaluator:write')
   @ZodSerializerDto(SuiteResponse)
+  @ETag()
   update(
     @Param() { organizationId, suiteId }: SuiteParams,
     @Body() body: UpdateSuiteRequest,
@@ -67,6 +75,7 @@ export class SuitesController {
   @RequirePermission('org:evaluator:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(SuiteResponse)
+  @ETag()
   archive(@Param() { organizationId, suiteId }: SuiteParams) {
     return this.suites.archive(organizationId, suiteId);
   }

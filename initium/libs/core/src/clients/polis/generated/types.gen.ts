@@ -292,6 +292,7 @@ export type MembershipResponse = {
   subjectType: SubjectType;
   subject: string;
   roles: Array<OrganizationRole>;
+  version: Version;
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -326,6 +327,7 @@ export type ProjectMembershipResponse = {
   subjectType: SubjectType;
   subject: string;
   role: ProjectRole;
+  version: Version;
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -447,6 +449,15 @@ export type Cursor = string;
  *
  */
 export type CommonOpenapiCursor = string;
+
+/**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
 
 /**
  * Page size.
@@ -653,6 +664,16 @@ export type GetOrganizationResponse =
 
 export type SuspendOrganizationData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
   };
@@ -686,6 +707,13 @@ export type SuspendOrganizationErrors = {
    * `NOT_FOUND`: the resource doesn't exist.
    */
   404: CommonOpenapiProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type SuspendOrganizationError =
@@ -703,6 +731,16 @@ export type SuspendOrganizationResponse =
 
 export type ActivateOrganizationData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
   };
@@ -736,6 +774,13 @@ export type ActivateOrganizationErrors = {
    * `NOT_FOUND`: the resource doesn't exist.
    */
   404: CommonOpenapiProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type ActivateOrganizationError =
@@ -923,6 +968,16 @@ export type GetDepartmentResponse =
 
 export type UpdateDepartmentData = {
   body: UpdateDepartmentRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     departmentId: string;
@@ -961,6 +1016,13 @@ export type UpdateDepartmentErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type UpdateDepartmentError =
@@ -978,6 +1040,16 @@ export type UpdateDepartmentResponse =
 
 export type ArchiveDepartmentData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     departmentId: string;
@@ -1016,6 +1088,13 @@ export type ArchiveDepartmentErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type ArchiveDepartmentError =
@@ -1193,6 +1272,16 @@ export type CreatePersonResponse =
 
 export type DeletePersonData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     personId: string;
@@ -1231,6 +1320,13 @@ export type DeletePersonErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type DeletePersonError = DeletePersonErrors[keyof DeletePersonErrors];
@@ -1296,6 +1392,16 @@ export type GetPersonResponse = GetPersonResponses[keyof GetPersonResponses];
 
 export type UpdatePersonData = {
   body: PersonRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     personId: string;
@@ -1334,6 +1440,13 @@ export type UpdatePersonErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type UpdatePersonError = UpdatePersonErrors[keyof UpdatePersonErrors];
@@ -1520,6 +1633,16 @@ export type GetTeamResponse = GetTeamResponses[keyof GetTeamResponses];
 
 export type UpdateTeamData = {
   body: UpdateTeamRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     teamId: string;
@@ -1558,6 +1681,13 @@ export type UpdateTeamErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type UpdateTeamError = UpdateTeamErrors[keyof UpdateTeamErrors];
@@ -1573,6 +1703,16 @@ export type UpdateTeamResponse = UpdateTeamResponses[keyof UpdateTeamResponses];
 
 export type ArchiveTeamData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     teamId: string;
@@ -1611,6 +1751,13 @@ export type ArchiveTeamErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type ArchiveTeamError = ArchiveTeamErrors[keyof ArchiveTeamErrors];
@@ -1967,6 +2114,16 @@ export type GetProjectResponse = GetProjectResponses[keyof GetProjectResponses];
 
 export type ArchiveProjectData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -2005,6 +2162,13 @@ export type ArchiveProjectErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type ArchiveProjectError =
@@ -2022,6 +2186,16 @@ export type ArchiveProjectResponse =
 
 export type SetProjectDepartmentData = {
   body: SetProjectDepartmentRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -2060,6 +2234,13 @@ export type SetProjectDepartmentErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type SetProjectDepartmentError =
@@ -2197,6 +2378,16 @@ export type CreateMembershipResponse =
 
 export type DeleteMembershipData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     membershipId: string;
@@ -2235,6 +2426,13 @@ export type DeleteMembershipErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type DeleteMembershipError =
@@ -2302,6 +2500,16 @@ export type GetMembershipResponse =
 
 export type UpdateMembershipData = {
   body: UpdateMembershipRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     membershipId: string;
@@ -2340,6 +2548,13 @@ export type UpdateMembershipErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type UpdateMembershipError =
@@ -2533,6 +2748,16 @@ export type CreateProjectMembershipResponse =
 
 export type DeleteProjectMembershipData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -2572,6 +2797,13 @@ export type DeleteProjectMembershipErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type DeleteProjectMembershipError =
@@ -2641,6 +2873,16 @@ export type GetProjectMembershipResponse =
 
 export type UpdateProjectMembershipData = {
   body: UpdateProjectMembershipRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     projectId: string;
@@ -2680,6 +2922,13 @@ export type UpdateProjectMembershipErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
 };
 
 export type UpdateProjectMembershipError =

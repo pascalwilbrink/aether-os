@@ -15,6 +15,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@polis/core';
 
 import { CreateDepartmentRequest } from './dto/create-department.request.js';
@@ -34,6 +35,7 @@ export class DepartmentsController {
   @Created()
   @RequirePermission('org:manage')
   @ZodSerializerDto(DepartmentResponse)
+  @ETag()
   create(
     @Param() { organizationId }: DepartmentsParams,
     @Body() body: CreateDepartmentRequest,
@@ -56,6 +58,7 @@ export class DepartmentsController {
   @RequirePermission('org:read')
   @PlatformAccess('platform:read')
   @ZodSerializerDto(DepartmentResponse)
+  @ETag()
   findById(@Param() { organizationId, departmentId }: DepartmentParams) {
     return this.departments.findById(organizationId, departmentId);
   }
@@ -63,6 +66,7 @@ export class DepartmentsController {
   @Put(':departmentId')
   @RequirePermission('org:manage')
   @ZodSerializerDto(DepartmentResponse)
+  @ETag()
   update(
     @Param() { organizationId, departmentId }: DepartmentParams,
     @Body() body: UpdateDepartmentRequest,
@@ -74,6 +78,7 @@ export class DepartmentsController {
   @RequirePermission('org:manage')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(DepartmentResponse)
+  @ETag()
   archive(@Param() { organizationId, departmentId }: DepartmentParams) {
     return this.departments.archive(organizationId, departmentId);
   }

@@ -224,6 +224,7 @@ export const zMembershipResponse = z.object({
     subjectType: zSubjectType,
     subject: z.string(),
     roles: z.array(zOrganizationRole),
+    version: zVersion,
     createdBy: z.string(),
     createdAt: zTimestamp,
     updatedAt: zTimestamp
@@ -258,6 +259,7 @@ export const zProjectMembershipResponse = z.object({
     subjectType: zSubjectType,
     subject: z.string(),
     role: zProjectRole,
+    version: zVersion,
     createdBy: z.string(),
     createdAt: zTimestamp,
     updatedAt: zTimestamp
@@ -387,6 +389,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -426,6 +437,10 @@ export const zGetOrganizationPath = z.object({
  */
 export const zGetOrganizationResponse = zOrganizationResponse;
 
+export const zSuspendOrganizationHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zSuspendOrganizationPath = z.object({
     organizationId: z.uuid()
 });
@@ -434,6 +449,10 @@ export const zSuspendOrganizationPath = z.object({
  * Suspended (or already suspended)
  */
 export const zSuspendOrganizationResponse = zOrganizationResponse;
+
+export const zActivateOrganizationHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zActivateOrganizationPath = z.object({
     organizationId: z.uuid()
@@ -482,6 +501,10 @@ export const zGetDepartmentResponse = zDepartmentResponse;
 
 export const zUpdateDepartmentBody = zUpdateDepartmentRequest;
 
+export const zUpdateDepartmentHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zUpdateDepartmentPath = z.object({
     organizationId: z.uuid(),
     departmentId: z.uuid()
@@ -491,6 +514,10 @@ export const zUpdateDepartmentPath = z.object({
  * Updated
  */
 export const zUpdateDepartmentResponse = zDepartmentResponse;
+
+export const zArchiveDepartmentHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zArchiveDepartmentPath = z.object({
     organizationId: z.uuid(),
@@ -534,6 +561,10 @@ export const zCreatePersonPath = z.object({
  */
 export const zCreatePersonResponse = zPersonResponse;
 
+export const zDeletePersonHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zDeletePersonPath = z.object({
     organizationId: z.uuid(),
     personId: z.uuid()
@@ -555,6 +586,10 @@ export const zGetPersonPath = z.object({
 export const zGetPersonResponse = zPersonResponse;
 
 export const zUpdatePersonBody = zPersonRequest;
+
+export const zUpdatePersonHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zUpdatePersonPath = z.object({
     organizationId: z.uuid(),
@@ -606,6 +641,10 @@ export const zGetTeamResponse = zTeamResponse;
 
 export const zUpdateTeamBody = zUpdateTeamRequest;
 
+export const zUpdateTeamHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zUpdateTeamPath = z.object({
     organizationId: z.uuid(),
     teamId: z.uuid()
@@ -615,6 +654,10 @@ export const zUpdateTeamPath = z.object({
  * Updated
  */
 export const zUpdateTeamResponse = zTeamResponse;
+
+export const zArchiveTeamHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zArchiveTeamPath = z.object({
     organizationId: z.uuid(),
@@ -700,6 +743,10 @@ export const zGetProjectPath = z.object({
  */
 export const zGetProjectResponse = zProjectResponse;
 
+export const zArchiveProjectHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zArchiveProjectPath = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid()
@@ -711,6 +758,10 @@ export const zArchiveProjectPath = z.object({
 export const zArchiveProjectResponse = zProjectResponse;
 
 export const zSetProjectDepartmentBody = zSetProjectDepartmentRequest;
+
+export const zSetProjectDepartmentHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zSetProjectDepartmentPath = z.object({
     organizationId: z.uuid(),
@@ -748,6 +799,10 @@ export const zCreateMembershipPath = z.object({
  */
 export const zCreateMembershipResponse = zMembershipResponse;
 
+export const zDeleteMembershipHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zDeleteMembershipPath = z.object({
     organizationId: z.uuid(),
     membershipId: z.uuid()
@@ -769,6 +824,10 @@ export const zGetMembershipPath = z.object({
 export const zGetMembershipResponse = zMembershipResponse;
 
 export const zUpdateMembershipBody = zUpdateMembershipRequest;
+
+export const zUpdateMembershipHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zUpdateMembershipPath = z.object({
     organizationId: z.uuid(),
@@ -819,6 +878,10 @@ export const zCreateProjectMembershipPath = z.object({
  */
 export const zCreateProjectMembershipResponse = zProjectMembershipResponse;
 
+export const zDeleteProjectMembershipHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zDeleteProjectMembershipPath = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid(),
@@ -842,6 +905,10 @@ export const zGetProjectMembershipPath = z.object({
 export const zGetProjectMembershipResponse = zProjectMembershipResponse;
 
 export const zUpdateProjectMembershipBody = zUpdateProjectMembershipRequest;
+
+export const zUpdateProjectMembershipHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zUpdateProjectMembershipPath = z.object({
     organizationId: z.uuid(),

@@ -44,7 +44,7 @@ paths:
     post:
       tags: [agents]
       operationId: announceAgents
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Publishes every agent of every organization again, replaying its
         events at their versions (no new version): `agent.created` at
@@ -56,108 +56,120 @@ paths:
         Consumers keep what they have when it's as new, so running it again
         is harmless.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The events are in the outbox
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AnnouncementResponse' }
+              schema: { $ref: "#/components/schemas/AnnouncementResponse" }
 
   /v1/organizations/{organizationId}/agents:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [agents]
       operationId: createAgent
-      x-permission: '`agent:write`'
+      x-permission: "`agent:write`"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateAgentRequest' }
+            schema: { $ref: "#/components/schemas/CreateAgentRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [agents]
       operationId: listAgents
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
     get:
       tags: [agents]
       operationId: getAgent
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
     post:
       tags: [agents]
       operationId: archiveAgent
-      x-permission: '`agent:write`'
+      x-permission: "`agent:write`"
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
     post:
       tags: [agent-versions]
       operationId: createAgentVersion
-      x-permission: '`agent:write`'
+      x-permission: "`agent:write`"
       description: |
         Creates a draft version; the version number is assigned by the
         server. Its model must be an `active` model of Pylon's catalogue
@@ -179,117 +191,124 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateAgentVersionRequest' }
+            schema: { $ref: "#/components/schemas/CreateAgentVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [agent-versions]
       operationId: listAgentVersions
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Highest version first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
+      - $ref: "#/components/parameters/VersionId"
     get:
       tags: [agent-versions]
       operationId: getAgentVersion
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/publish:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/AgentId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/AgentId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [agent-versions]
       operationId: publishAgentVersion
-      x-permission: '`agent:publish`'
+      x-permission: "`agent:publish`"
       description: |
         Publishes a draft and deprecates the previously published version.
         Publishing the version that's already published returns it unchanged;
         a deprecated version can't be published again (409).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Published
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AgentVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AgentVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/skills:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [skills]
       operationId: listSkills
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: The organization's skills, by name, without their files.
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/SkillStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/SkillStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By name
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/SkillPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     post:
       tags: [skills]
       operationId: createSkill
-      x-permission: '`agent:write`'
+      x-permission: "`agent:write`"
       description: |
         Creates a skill with its first version: a folder of text files in the
         Agent Skills format, with `SKILL.md` at its root (YAML front matter
@@ -299,92 +318,104 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateSkillRequest' }
+            schema: { $ref: "#/components/schemas/CreateSkillRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/SkillResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/skills/{skillId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/SkillId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SkillId"
     get:
       tags: [skills]
       operationId: getSkill
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SkillResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/skills/{skillId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/SkillId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SkillId"
     post:
       tags: [skills]
       operationId: archiveSkill
-      x-permission: '`agent:write`'
+      x-permission: "`agent:write`"
       description: |
         Archives it (idempotent): new agent versions can't choose it, and it
         gets no new versions. Agent versions that already pin one of its
         versions keep running with it.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/SkillResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/skills/{skillId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/SkillId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SkillId"
     get:
       tags: [skills]
       operationId: listSkillVersions
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: Newest first, without their files.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SkillVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [skills]
       operationId: createSkillVersion
-      x-permission: '`agent:write`'
+      x-permission: "`agent:write`"
       description: |
         A new version (versions never change): the whole folder again, its
         `SKILL.md` naming the same skill. Numbered by the server.
@@ -392,26 +423,33 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateSkillVersionRequest' }
+            schema: { $ref: "#/components/schemas/CreateSkillVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/SkillVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/skills/{skillId}/versions/{version}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/SkillId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/SkillId"
       - name: version
         in: path
         required: true
@@ -419,26 +457,26 @@ paths:
     get:
       tags: [skills]
       operationId: getSkillVersion
-      x-permission: '`agent:read`'
+      x-permission: "`agent:read`"
       description: The version with its files.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SkillVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/SkillVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/councils:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [councils]
       operationId: createCouncil
-      x-permission: '`council:write`'
+      x-permission: "`council:write`"
       description: |
         Creates a council, without a version yet. Its `key` is unique in the
         organization (`COUNCIL_ALREADY_EXISTS`).
@@ -446,88 +484,100 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateCouncilRequest' }
+            schema: { $ref: "#/components/schemas/CreateCouncilRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/CouncilResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [councils]
       operationId: listCouncils
-      x-permission: '`council:read`'
+      x-permission: "`council:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/CouncilPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/councils/{councilId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/CouncilId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/CouncilId"
     get:
       tags: [councils]
       operationId: getCouncil
-      x-permission: '`council:read`'
+      x-permission: "`council:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/CouncilResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/councils/{councilId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/CouncilId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/CouncilId"
     post:
       tags: [councils]
       operationId: archiveCouncil
-      x-permission: '`council:write`'
+      x-permission: "`council:write`"
       description: No new versions or sessions; archiving an archived council returns it unchanged.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/CouncilResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/councils/{councilId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/CouncilId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/CouncilId"
     post:
       tags: [councils]
       operationId: createCouncilVersion
-      x-permission: '`council:write`'
+      x-permission: "`council:write`"
       description: |
         Creates a draft version (numbered by the server). Its facilitator and
         members are agents of the organization, referenced by ID: each must
@@ -539,68 +589,75 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateCouncilVersionRequest' }
+            schema: { $ref: "#/components/schemas/CreateCouncilVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/CouncilVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [councils]
       operationId: listCouncilVersions
-      x-permission: '`council:read`'
+      x-permission: "`council:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Highest version first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/CouncilVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/councils/{councilId}/versions/{versionId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/CouncilId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/CouncilId"
+      - $ref: "#/components/parameters/VersionId"
     get:
       tags: [councils]
       operationId: getCouncilVersion
-      x-permission: '`council:read`'
+      x-permission: "`council:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/CouncilVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/councils/{councilId}/versions/{versionId}/publish:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/CouncilId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/CouncilId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [councils]
       operationId: publishCouncilVersion
-      x-permission: '`council:publish`'
+      x-permission: "`council:publish`"
       description: |
         Publishes a draft and deprecates the previously published version.
         Its agents are checked again (one may have been archived since the
@@ -608,17 +665,17 @@ paths:
         version returns it unchanged; a deprecated version can't be published
         again (409).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Published
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CouncilVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/CouncilVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
 components:
   parameters:
@@ -647,8 +704,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -657,20 +714,23 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -693,11 +753,11 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
 
     # ---------- shared ----------
     Timestamp:
@@ -706,17 +766,18 @@ components:
     ToolServerName:
       type: string
       description: Lowercase letters, digits and hyphens, starting with a letter; unique in the organization.
-      pattern: '^[a-z][a-z0-9-]{0,29}$'
+      pattern: "^[a-z][a-z0-9-]{0,29}$"
     ToolName:
       type: string
       minLength: 1
       maxLength: 64
-      pattern: '^[A-Za-z0-9_.-]+$'
+      pattern: "^[A-Za-z0-9_.-]+$"
     PageMeta:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- agents ----------
     AgentStatus:
@@ -731,20 +792,36 @@ components:
         description: { type: string, maxLength: 2000 }
     AgentResponse:
       type: object
-      required: [id, organizationId, name, description, status, latestVersionId, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          description,
+          status,
+          latestVersionId,
+          version,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/AgentStatus' }
+        status: { $ref: "#/components/schemas/AgentStatus" }
         latestVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The currently published version, if any.
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     AnnouncementResponse:
       type: object
       required: [announced]
@@ -755,13 +832,13 @@ components:
           description: How many were published.
     AgentPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/AgentResponse' }
+              items: { $ref: "#/components/schemas/AgentResponse" }
 
     # ---------- agent versions ----------
     AgentVersionStatus:
@@ -785,14 +862,14 @@ components:
         gets them as `<name>_<tool>`. An enabled entry must name an existing
         tool server when the version is created.
       properties:
-        name: { $ref: '#/components/schemas/ToolServerName' }
+        name: { $ref: "#/components/schemas/ToolServerName" }
         enabled: { type: boolean }
         tools:
           description: Which of the server's tools, by name; all of them when left out.
           type: array
           maxItems: 100
           uniqueItems: true
-          items: { $ref: '#/components/schemas/ToolName' }
+          items: { $ref: "#/components/schemas/ToolName" }
     AgentSkillConfiguration:
       type: object
       additionalProperties: false
@@ -815,7 +892,7 @@ components:
       required: [provider, executionMode, sandboxRequired]
       properties:
         provider: { type: string, minLength: 1 }
-        executionMode: { $ref: '#/components/schemas/AgentExecutionMode' }
+        executionMode: { $ref: "#/components/schemas/AgentExecutionMode" }
         sandboxRequired: { type: boolean }
         networkAccess:
           description: |
@@ -830,7 +907,7 @@ components:
           type: array
           maxItems: 50
           uniqueItems: true
-          items: { $ref: '#/components/schemas/HostPattern' }
+          items: { $ref: "#/components/schemas/HostPattern" }
     HostPattern:
       type: string
       maxLength: 253
@@ -841,66 +918,83 @@ components:
       required: [instructions, model, capabilities, tools, skills, runtime]
       properties:
         instructions: { type: string, minLength: 1 }
-        model: { $ref: '#/components/schemas/AgentModelConfiguration' }
+        model: { $ref: "#/components/schemas/AgentModelConfiguration" }
         capabilities:
           type: array
           items: { type: string }
         tools:
           type: array
-          items: { $ref: '#/components/schemas/AgentToolConfiguration' }
+          items: { $ref: "#/components/schemas/AgentToolConfiguration" }
         skills:
           type: array
-          items: { $ref: '#/components/schemas/AgentSkillConfiguration' }
-        runtime: { $ref: '#/components/schemas/AgentRuntimeConfiguration' }
+          items: { $ref: "#/components/schemas/AgentSkillConfiguration" }
+        runtime: { $ref: "#/components/schemas/AgentRuntimeConfiguration" }
         policySetVersionId:
           description: The agent-scoped policy set version (Themis) this version pins; null or left out for none.
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
     AgentVersionResponse:
       type: object
-      required: [id, agentId, organizationId, version, status, instructions, model, capabilities, tools, skills, runtime, policySetVersionId, createdBy, createdAt, publishedAt]
+      required:
+        [
+          id,
+          agentId,
+          organizationId,
+          version,
+          status,
+          instructions,
+          model,
+          capabilities,
+          tools,
+          skills,
+          runtime,
+          policySetVersionId,
+          createdBy,
+          createdAt,
+          publishedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         agentId: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
-        status: { $ref: '#/components/schemas/AgentVersionStatus' }
+        status: { $ref: "#/components/schemas/AgentVersionStatus" }
         instructions: { type: string }
-        model: { $ref: '#/components/schemas/AgentModelConfiguration' }
+        model: { $ref: "#/components/schemas/AgentModelConfiguration" }
         capabilities:
           type: array
           items: { type: string }
         tools:
           type: array
-          items: { $ref: '#/components/schemas/AgentToolConfiguration' }
+          items: { $ref: "#/components/schemas/AgentToolConfiguration" }
         skills:
           type: array
-          items: { $ref: '#/components/schemas/AgentSkillConfiguration' }
-        runtime: { $ref: '#/components/schemas/AgentRuntimeConfiguration' }
+          items: { $ref: "#/components/schemas/AgentSkillConfiguration" }
+        runtime: { $ref: "#/components/schemas/AgentRuntimeConfiguration" }
         policySetVersionId:
           description: The agent-scoped policy set version (Themis) it pins; null for none.
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
         publishedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     AgentVersionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/AgentVersionResponse' }
+              items: { $ref: "#/components/schemas/AgentVersionResponse" }
 
     # ---------- skills ----------
     SkillName:
       type: string
       description: Lowercase letters, digits and hyphens (the Agent Skills format), unique in the organization.
-      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
       maxLength: 64
     SkillStatus:
       type: string
@@ -914,7 +1008,7 @@ components:
           type: string
           description: Relative to the skill's folder, e.g. `SKILL.md` or `references/checklist.md`; no `..`.
           maxLength: 200
-          pattern: '^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$'
+          pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
         content:
           type: string
           description: The file's text (UTF-8).
@@ -923,54 +1017,82 @@ components:
       description: The skill's folder, with `SKILL.md` at its root; at most 100 files and 1 MiB in all.
       minItems: 1
       maxItems: 100
-      items: { $ref: '#/components/schemas/SkillFile' }
+      items: { $ref: "#/components/schemas/SkillFile" }
     CreateSkillRequest:
       type: object
       additionalProperties: false
       required: [name, files]
       properties:
-        name: { $ref: '#/components/schemas/SkillName' }
-        files: { $ref: '#/components/schemas/SkillFiles' }
+        name: { $ref: "#/components/schemas/SkillName" }
+        files: { $ref: "#/components/schemas/SkillFiles" }
     CreateSkillVersionRequest:
       type: object
       additionalProperties: false
       required: [files]
       properties:
-        files: { $ref: '#/components/schemas/SkillFiles' }
+        files: { $ref: "#/components/schemas/SkillFiles" }
     SkillResponse:
       type: object
       additionalProperties: false
-      required: [id, organizationId, name, description, status, latestVersion, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          description,
+          status,
+          latestVersion,
+          revision,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
+        revision:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the skill, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        name: { $ref: '#/components/schemas/SkillName' }
+        name: { $ref: "#/components/schemas/SkillName" }
         description:
           type: string
           description: The latest version's, from its `SKILL.md`.
-        status: { $ref: '#/components/schemas/SkillStatus' }
+        status: { $ref: "#/components/schemas/SkillStatus" }
         latestVersion: { type: integer, minimum: 1 }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     SkillPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/SkillResponse' }
+              items: { $ref: "#/components/schemas/SkillResponse" }
     SkillVersionResponse:
       type: object
       additionalProperties: false
-      required: [id, skillId, organizationId, name, version, description, sizeBytes, fileCount, createdBy, createdAt]
+      required:
+        [
+          id,
+          skillId,
+          organizationId,
+          name,
+          version,
+          description,
+          sizeBytes,
+          fileCount,
+          createdBy,
+          createdAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         skillId: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        name: { $ref: '#/components/schemas/SkillName' }
+        name: { $ref: "#/components/schemas/SkillName" }
         version: { type: integer, minimum: 1 }
         description: { type: string }
         sizeBytes: { type: integer, minimum: 0 }
@@ -978,18 +1100,18 @@ components:
         files:
           description: Only when reading one version.
           type: array
-          items: { $ref: '#/components/schemas/SkillFile' }
+          items: { $ref: "#/components/schemas/SkillFile" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
     SkillVersionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/SkillVersionResponse' }
+              items: { $ref: "#/components/schemas/SkillVersionResponse" }
 
     # ---------- councils (../docs/councils.md) ----------
     CouncilStatus:
@@ -998,41 +1120,58 @@ components:
     CouncilKey:
       type: string
       description: Lowercase letters, digits and hyphens, starting with a letter; unique in the organization.
-      pattern: '^[a-z][a-z0-9-]{0,62}$'
+      pattern: "^[a-z][a-z0-9-]{0,62}$"
     CreateCouncilRequest:
       type: object
       additionalProperties: false
       required: [key, name, description]
       properties:
-        key: { $ref: '#/components/schemas/CouncilKey' }
+        key: { $ref: "#/components/schemas/CouncilKey" }
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string, maxLength: 2000 }
     CouncilResponse:
       type: object
-      required: [id, organizationId, key, name, description, status, latestVersionId, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          key,
+          name,
+          description,
+          status,
+          latestVersionId,
+          version,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the council, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        key: { $ref: '#/components/schemas/CouncilKey' }
+        key: { $ref: "#/components/schemas/CouncilKey" }
         name: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/CouncilStatus' }
+        status: { $ref: "#/components/schemas/CouncilStatus" }
         latestVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The currently published version, if any.
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     CouncilPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/CouncilResponse' }
+              items: { $ref: "#/components/schemas/CouncilResponse" }
     CouncilVersionStatus:
       type: string
       enum: [draft, published, deprecated]
@@ -1047,20 +1186,30 @@ components:
     CouncilParticipation:
       type: string
       enum: [required, conditional, optional]
-      description: '`required`: always takes part; `conditional`: when the facilitator judges `when` applies; `optional`: only when invited.'
+      description: "`required`: always takes part; `conditional`: when the facilitator judges `when` applies; `optional`: only when invited."
     CouncilFacilitator:
       type: object
       additionalProperties: false
       required: [agentId]
       properties:
-        agentId: { type: string, format: uuid, description: An agent of the organization. }
+        agentId:
+          {
+            type: string,
+            format: uuid,
+            description: An agent of the organization.,
+          }
     CouncilMember:
       type: object
       additionalProperties: false
       required: [agentId, participation]
       properties:
-        agentId: { type: string, format: uuid, description: An agent of the organization. }
-        participation: { $ref: '#/components/schemas/CouncilParticipation' }
+        agentId:
+          {
+            type: string,
+            format: uuid,
+            description: An agent of the organization.,
+          }
+        participation: { $ref: "#/components/schemas/CouncilParticipation" }
         when:
           type: string
           minLength: 1
@@ -1076,7 +1225,11 @@ components:
       additionalProperties: false
       description: Every field optional; a missing one takes its default.
       properties:
-        defaultMode: { $ref: '#/components/schemas/CouncilMode', description: 'Default `facilitated`.' }
+        defaultMode:
+          {
+            $ref: "#/components/schemas/CouncilMode",
+            description: "Default `facilitated`.",
+          }
         allowDirectInteraction: { type: boolean, description: Default true. }
         allowDiscussion: { type: boolean, description: Default true. }
         allowPlanning: { type: boolean, description: Default true. }
@@ -1084,9 +1237,17 @@ components:
         requireSynthesis: { type: boolean, description: Default true. }
     CouncilSettings:
       type: object
-      required: [defaultMode, allowDirectInteraction, allowDiscussion, allowPlanning, allowDelegation, requireSynthesis]
+      required:
+        [
+          defaultMode,
+          allowDirectInteraction,
+          allowDiscussion,
+          allowPlanning,
+          allowDelegation,
+          requireSynthesis,
+        ]
       properties:
-        defaultMode: { $ref: '#/components/schemas/CouncilMode' }
+        defaultMode: { $ref: "#/components/schemas/CouncilMode" }
         allowDirectInteraction: { type: boolean }
         allowDiscussion: { type: boolean }
         allowPlanning: { type: boolean }
@@ -1097,9 +1258,15 @@ components:
       additionalProperties: false
       description: Every field optional; a missing one takes its default.
       properties:
-        maxRounds: { type: integer, minimum: 1, maximum: 10, description: Default 3. }
-        allowAgentResponses: { type: boolean, description: 'Default true: later participants in a round see earlier answers.' }
-        requireFacilitatorConclusion: { type: boolean, description: Default true. }
+        maxRounds:
+          { type: integer, minimum: 1, maximum: 10, description: Default 3. }
+        allowAgentResponses:
+          {
+            type: boolean,
+            description: "Default true: later participants in a round see earlier answers.",
+          }
+        requireFacilitatorConclusion:
+          { type: boolean, description: Default true. }
     CouncilDiscussion:
       type: object
       required: [maxRounds, allowAgentResponses, requireFacilitatorConclusion]
@@ -1112,40 +1279,54 @@ components:
       additionalProperties: false
       required: [facilitator, members]
       properties:
-        facilitator: { $ref: '#/components/schemas/CouncilFacilitator' }
+        facilitator: { $ref: "#/components/schemas/CouncilFacilitator" }
         members:
           type: array
           minItems: 1
           maxItems: 12
-          items: { $ref: '#/components/schemas/CouncilMember' }
-        settings: { $ref: '#/components/schemas/CouncilSettingsRequest' }
-        discussion: { $ref: '#/components/schemas/CouncilDiscussionRequest' }
+          items: { $ref: "#/components/schemas/CouncilMember" }
+        settings: { $ref: "#/components/schemas/CouncilSettingsRequest" }
+        discussion: { $ref: "#/components/schemas/CouncilDiscussionRequest" }
     CouncilVersionResponse:
       type: object
-      required: [id, councilId, organizationId, version, status, facilitator, members, settings, discussion, createdBy, createdAt, publishedAt]
+      required:
+        [
+          id,
+          councilId,
+          organizationId,
+          version,
+          status,
+          facilitator,
+          members,
+          settings,
+          discussion,
+          createdBy,
+          createdAt,
+          publishedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         councilId: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
-        status: { $ref: '#/components/schemas/CouncilVersionStatus' }
-        facilitator: { $ref: '#/components/schemas/CouncilFacilitator' }
+        status: { $ref: "#/components/schemas/CouncilVersionStatus" }
+        facilitator: { $ref: "#/components/schemas/CouncilFacilitator" }
         members:
           type: array
-          items: { $ref: '#/components/schemas/CouncilMember' }
-        settings: { $ref: '#/components/schemas/CouncilSettings' }
-        discussion: { $ref: '#/components/schemas/CouncilDiscussion' }
+          items: { $ref: "#/components/schemas/CouncilMember" }
+        settings: { $ref: "#/components/schemas/CouncilSettings" }
+        discussion: { $ref: "#/components/schemas/CouncilDiscussion" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
         publishedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     CouncilVersionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/CouncilVersionResponse' }
+              items: { $ref: "#/components/schemas/CouncilVersionResponse" }

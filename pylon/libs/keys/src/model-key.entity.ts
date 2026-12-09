@@ -44,6 +44,10 @@ export class ModelKeyEntity {
   @Column({ type: 'text', nullable: true })
   baseUrl: string | null;
 
+  /** Counted up by every change; its `ETag`, for `If-Match`. */
+  @Column({ type: 'integer' })
+  version: number;
+
   @Column({ type: 'text' })
   updatedBy: string;
 

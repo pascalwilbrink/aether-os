@@ -284,6 +284,7 @@ describe('Knowledge (e2e)', () => {
       })
       .expect(200);
     expect(edited.body).toMatchObject({ revision: 2 });
+    expect(edited.headers.etag).toBe('"2"');
     expect(edited.body.content).not.toContain('sk-ant-');
     await olga
       .put(path)

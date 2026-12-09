@@ -54,6 +54,10 @@ export type UpdateEvaluatorRequest = {
 };
 
 export type EvaluatorResponse = {
+  /**
+   * Grows with every change to the evaluator, its versions' publishing and deprecation included; its `ETag`, which `If-Match` is compared with.
+   */
+  version: number;
   id: string;
   organizationId: string;
   name: string;
@@ -103,6 +107,10 @@ export type EvaluatorVersionRequest = {
 };
 
 export type EvaluatorVersionResponse = {
+  /**
+   * Grows with every change to this version (an edit of the draft, publishing, deprecation); its `ETag`, which `If-Match` is compared with.
+   */
+  revision: number;
   id: string;
   evaluatorId: string;
   organizationId: string;
@@ -202,6 +210,10 @@ export type UpdateSuiteRequest = {
 };
 
 export type SuiteResponse = {
+  /**
+   * Grows with every change to the suite, a new version of it included; its `ETag`, which `If-Match` is compared with (also when creating a version).
+   */
+  version: number;
   id: string;
   organizationId: string;
   name: string;
@@ -513,6 +525,15 @@ export type Cursor = string;
 export type CommonOpenapiCursor = string;
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
+
+/**
  * Page size.
  */
 export type CommonOpenapiLimit = number;
@@ -691,6 +712,16 @@ export type GetEvaluatorResponse =
 
 export type UpdateEvaluatorData = {
   body: UpdateEvaluatorRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     evaluatorId: string;
@@ -730,6 +761,13 @@ export type UpdateEvaluatorErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -752,6 +790,16 @@ export type UpdateEvaluatorResponse =
 
 export type ArchiveEvaluatorData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     evaluatorId: string;
@@ -790,6 +838,13 @@ export type ArchiveEvaluatorErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -989,6 +1044,16 @@ export type GetEvaluatorVersionResponse =
 
 export type UpdateEvaluatorVersionData = {
   body: EvaluatorVersionRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     evaluatorId: string;
@@ -1029,6 +1094,13 @@ export type UpdateEvaluatorVersionErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -1051,6 +1123,16 @@ export type UpdateEvaluatorVersionResponse =
 
 export type PublishEvaluatorVersionData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     evaluatorId: string;
@@ -1091,6 +1173,13 @@ export type PublishEvaluatorVersionErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -1113,6 +1202,16 @@ export type PublishEvaluatorVersionResponse =
 
 export type DeprecateEvaluatorVersionData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     evaluatorId: string;
@@ -1152,6 +1251,13 @@ export type DeprecateEvaluatorVersionErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1468,6 +1574,16 @@ export type GetSuiteResponse = GetSuiteResponses[keyof GetSuiteResponses];
 
 export type UpdateSuiteData = {
   body: UpdateSuiteRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     suiteId: string;
@@ -1507,6 +1623,13 @@ export type UpdateSuiteErrors = {
    */
   409: DomainProblem;
   /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
    *
@@ -1528,6 +1651,16 @@ export type UpdateSuiteResponse =
 
 export type ArchiveSuiteData = {
   body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     suiteId: string;
@@ -1566,6 +1699,13 @@ export type ArchiveSuiteErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.
@@ -1651,6 +1791,16 @@ export type ListSuiteVersionsResponse =
 
 export type CreateSuiteVersionData = {
   body: SuiteVersionRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
   path: {
     organizationId: string;
     suiteId: string;
@@ -1689,6 +1839,13 @@ export type CreateSuiteVersionErrors = {
    * A business rule forbids this (409, with a `DomainErrorCode`).
    */
   409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
   /**
    * `UNAVAILABLE`: a service this request depends on can't be reached
    * right now. Safe to retry, after `Retry-After`.

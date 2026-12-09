@@ -191,6 +191,7 @@ export const zKnowledgeItemResponse = z.object({
   alternatives: z.array(zDecisionAlternative),
   status: zKnowledgeItemStatus,
   version: z.int().gte(1),
+  revision: z.int().gte(1),
   tags: z.array(z.string()),
   references: z.array(zKnowledgeReference),
   source: zKnowledgeSource,
@@ -383,6 +384,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -430,6 +440,10 @@ export const zGetKnowledgeItemResponse = zKnowledgeItemResponse;
 
 export const zUpdateKnowledgeItemBody = zUpdateKnowledgeItemRequest;
 
+export const zUpdateKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -473,6 +487,10 @@ export const zListKnowledgeItemPassagesQuery = z.object({
  */
 export const zListKnowledgeItemPassagesResponse = zKnowledgePassagePage;
 
+export const zAcceptKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zAcceptKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -484,6 +502,10 @@ export const zAcceptKnowledgeItemPath = z.object({
  */
 export const zAcceptKnowledgeItemResponse = zKnowledgeItemResponse;
 
+export const zRejectKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zRejectKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
   projectId: z.uuid(),
@@ -494,6 +516,10 @@ export const zRejectKnowledgeItemPath = z.object({
  * OK
  */
 export const zRejectKnowledgeItemResponse = zKnowledgeItemResponse;
+
+export const zRetireKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zRetireKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
@@ -519,6 +545,10 @@ export const zCreateKnowledgeDocumentPath = z.object({
 export const zCreateKnowledgeDocumentResponse = zKnowledgeItemResponse;
 
 export const zUpdateKnowledgeDocumentBody = zUpdateKnowledgeDocumentRequest;
+
+export const zUpdateKnowledgeDocumentHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zUpdateKnowledgeDocumentPath = z.object({
   organizationId: z.uuid(),
@@ -646,6 +676,10 @@ export const zGetDepartmentKnowledgeItemResponse = zKnowledgeItemResponse;
 
 export const zUpdateDepartmentKnowledgeItemBody = zUpdateKnowledgeItemRequest;
 
+export const zUpdateDepartmentKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zUpdateDepartmentKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
   departmentId: z.uuid(),
@@ -674,6 +708,10 @@ export const zListDepartmentKnowledgeItemVersionsQuery = z.object({
 export const zListDepartmentKnowledgeItemVersionsResponse =
   zKnowledgeItemVersionPage;
 
+export const zAcceptDepartmentKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zAcceptDepartmentKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
   departmentId: z.uuid(),
@@ -685,6 +723,10 @@ export const zAcceptDepartmentKnowledgeItemPath = z.object({
  */
 export const zAcceptDepartmentKnowledgeItemResponse = zKnowledgeItemResponse;
 
+export const zRejectDepartmentKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
 export const zRejectDepartmentKnowledgeItemPath = z.object({
   organizationId: z.uuid(),
   departmentId: z.uuid(),
@@ -695,6 +737,10 @@ export const zRejectDepartmentKnowledgeItemPath = z.object({
  * OK
  */
 export const zRejectDepartmentKnowledgeItemResponse = zKnowledgeItemResponse;
+
+export const zRetireDepartmentKnowledgeItemHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
 
 export const zRetireDepartmentKnowledgeItemPath = z.object({
   organizationId: z.uuid(),

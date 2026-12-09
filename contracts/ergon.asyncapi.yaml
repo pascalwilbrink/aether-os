@@ -40,28 +40,34 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      workItemCreated: { $ref: '#/components/messages/workItemCreated' }
-      workItemUpdated: { $ref: '#/components/messages/workItemUpdated' }
-      workItemStatusChanged: { $ref: '#/components/messages/workItemStatusChanged' }
-      workAssignmentChanged: { $ref: '#/components/messages/workAssignmentChanged' }
-      workDependencyCreated: { $ref: '#/components/messages/workDependencyCreated' }
-      workDependencyRemoved: { $ref: '#/components/messages/workDependencyRemoved' }
-      workExecutionStarted: { $ref: '#/components/messages/workExecutionStarted' }
-      workExecutionCompleted: { $ref: '#/components/messages/workExecutionCompleted' }
+      workItemCreated: { $ref: "#/components/messages/workItemCreated" }
+      workItemUpdated: { $ref: "#/components/messages/workItemUpdated" }
+      workItemStatusChanged:
+        { $ref: "#/components/messages/workItemStatusChanged" }
+      workAssignmentChanged:
+        { $ref: "#/components/messages/workAssignmentChanged" }
+      workDependencyCreated:
+        { $ref: "#/components/messages/workDependencyCreated" }
+      workDependencyRemoved:
+        { $ref: "#/components/messages/workDependencyRemoved" }
+      workExecutionStarted:
+        { $ref: "#/components/messages/workExecutionStarted" }
+      workExecutionCompleted:
+        { $ref: "#/components/messages/workExecutionCompleted" }
 
 operations:
   publishErgonEvents:
     action: send
-    channel: { $ref: '#/channels/ergonEvents' }
+    channel: { $ref: "#/channels/ergonEvents" }
     messages:
-      - $ref: '#/channels/ergonEvents/messages/workItemCreated'
-      - $ref: '#/channels/ergonEvents/messages/workItemUpdated'
-      - $ref: '#/channels/ergonEvents/messages/workItemStatusChanged'
-      - $ref: '#/channels/ergonEvents/messages/workAssignmentChanged'
-      - $ref: '#/channels/ergonEvents/messages/workDependencyCreated'
-      - $ref: '#/channels/ergonEvents/messages/workDependencyRemoved'
-      - $ref: '#/channels/ergonEvents/messages/workExecutionStarted'
-      - $ref: '#/channels/ergonEvents/messages/workExecutionCompleted'
+      - $ref: "#/channels/ergonEvents/messages/workItemCreated"
+      - $ref: "#/channels/ergonEvents/messages/workItemUpdated"
+      - $ref: "#/channels/ergonEvents/messages/workItemStatusChanged"
+      - $ref: "#/channels/ergonEvents/messages/workAssignmentChanged"
+      - $ref: "#/channels/ergonEvents/messages/workDependencyCreated"
+      - $ref: "#/channels/ergonEvents/messages/workDependencyRemoved"
+      - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
+      - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
 
 components:
   messages:
@@ -70,104 +76,120 @@ components:
       summary: A work item was created.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-item.created }
-              payload: { $ref: '#/components/schemas/WorkItemCreated' }
+              payload: { $ref: "#/components/schemas/WorkItemCreated" }
     workItemUpdated:
       name: work-item.updated
       summary: A work item's content changed (not its status).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-item.updated }
-              payload: { $ref: '#/components/schemas/WorkItemUpdated' }
+              payload: { $ref: "#/components/schemas/WorkItemUpdated" }
     workItemStatusChanged:
       name: work-item.status-changed
       summary: A work item moved through its lifecycle (done and cancelled included).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-item.status-changed }
-              payload: { $ref: '#/components/schemas/WorkItemStatusChanged' }
+              payload: { $ref: "#/components/schemas/WorkItemStatusChanged" }
     workAssignmentChanged:
       name: work-assignment.changed
       summary: An assignment started or ended (Kairos starts agents on it; Kerykes tells people).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-assignment.changed }
-              payload: { $ref: '#/components/schemas/WorkAssignmentChanged' }
+              payload: { $ref: "#/components/schemas/WorkAssignmentChanged" }
     workDependencyCreated:
       name: work-dependency.created
       summary: A dependency between two work items was added.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-dependency.created }
-              payload: { $ref: '#/components/schemas/WorkDependency' }
+              payload: { $ref: "#/components/schemas/WorkDependency" }
     workDependencyRemoved:
       name: work-dependency.removed
       summary: A dependency between two work items was removed.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-dependency.removed }
-              payload: { $ref: '#/components/schemas/WorkDependency' }
+              payload: { $ref: "#/components/schemas/WorkDependency" }
 
     workExecutionStarted:
       name: work-execution.started
       summary: A Hephaestus task was started for a work item.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-execution.started }
-              payload: { $ref: '#/components/schemas/WorkExecution' }
+              payload: { $ref: "#/components/schemas/WorkExecution" }
     workExecutionCompleted:
       name: work-execution.completed
       summary: A work item's task succeeded, failed or was cancelled.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: work-execution.completed }
-              payload: { $ref: '#/components/schemas/WorkExecution' }
+              payload: { $ref: "#/components/schemas/WorkExecution" }
 
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
-      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
       properties:
-        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
-        aggregateId: { $ref: '#/components/schemas/Uuid' }
+        aggregateId: { $ref: "#/components/schemas/Uuid" }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         projectId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         actor:
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [sub, sub_type]
               properties:
@@ -181,46 +203,59 @@ components:
       type: object
       description: The work item as it is after the change (its text fields left out).
       additionalProperties: false
-      required: [id, parentId, departmentId, teamId, type, title, status, priority, needsReview, dueAt, source]
+      required:
+        [
+          id,
+          parentId,
+          departmentId,
+          teamId,
+          type,
+          title,
+          status,
+          priority,
+          needsReview,
+          dueAt,
+          source,
+        ]
       properties:
-        id: { $ref: '#/components/schemas/Uuid' }
+        id: { $ref: "#/components/schemas/Uuid" }
         parentId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         departmentId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         teamId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
-        type: { type: string, description: 'The API''s `WorkItemType`.' }
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        type: { type: string, description: "The API's `WorkItemType`." }
         title: { type: string }
-        status: { $ref: '#/components/schemas/WorkItemStatus' }
+        status: { $ref: "#/components/schemas/WorkItemStatus" }
         priority: { type: string, enum: [low, medium, high, urgent] }
         needsReview: { type: boolean }
-        dueAt: { type: [string, 'null'], format: date-time }
+        dueAt: { type: [string, "null"], format: date-time }
         source:
           type: object
           additionalProperties: false
           required: [kind, reference]
           properties:
             kind: { type: string, enum: [person, agent, automation, external] }
-            reference: { type: [string, 'null'] }
+            reference: { type: [string, "null"] }
     WorkItemCreated:
       type: object
       additionalProperties: false
       required: [workItem]
       properties:
-        workItem: { $ref: '#/components/schemas/WorkItem' }
+        workItem: { $ref: "#/components/schemas/WorkItem" }
     WorkItemUpdated:
       type: object
       additionalProperties: false
       required: [workItem, changedFields]
       properties:
-        workItem: { $ref: '#/components/schemas/WorkItem' }
+        workItem: { $ref: "#/components/schemas/WorkItem" }
         changedFields:
           type: array
           items: { type: string }
@@ -229,19 +264,28 @@ components:
       additionalProperties: false
       required: [workItem, from, to, action, reason]
       properties:
-        workItem: { $ref: '#/components/schemas/WorkItem' }
-        from: { $ref: '#/components/schemas/WorkItemStatus' }
-        to: { $ref: '#/components/schemas/WorkItemStatus' }
-        action: { type: string, description: 'The API''s `WorkItemAction`.' }
-        reason: { type: [string, 'null'] }
+        workItem: { $ref: "#/components/schemas/WorkItem" }
+        from: { $ref: "#/components/schemas/WorkItemStatus" }
+        to: { $ref: "#/components/schemas/WorkItemStatus" }
+        action: { type: string, description: "The API's `WorkItemAction`." }
+        reason: { type: [string, "null"] }
     WorkAssignmentChanged:
       type: object
       additionalProperties: false
-      required: [change, assignmentId, workItemId, workItemTitle, assignee, role, reason]
+      required:
+        [
+          change,
+          assignmentId,
+          workItemId,
+          workItemTitle,
+          assignee,
+          role,
+          reason,
+        ]
       properties:
         change: { type: string, enum: [started, ended] }
-        assignmentId: { $ref: '#/components/schemas/Uuid' }
-        workItemId: { $ref: '#/components/schemas/Uuid' }
+        assignmentId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
         workItemTitle: { type: string }
         assignee:
           type: object
@@ -249,36 +293,46 @@ components:
           required: [kind, id, versionId]
           properties:
             kind: { type: string, enum: [person, agent] }
-            id: { $ref: '#/components/schemas/Uuid' }
+            id: { $ref: "#/components/schemas/Uuid" }
             versionId:
               oneOf:
-                - $ref: '#/components/schemas/Uuid'
-                - type: 'null'
-        role: { type: string, enum: [responsible, contributor, reviewer, observer] }
+                - $ref: "#/components/schemas/Uuid"
+                - type: "null"
+        role:
+          { type: string, enum: [responsible, contributor, reviewer, observer] }
         reason:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Why it started, or why it ended (`Person deleted` and `Agent archived` when Ergon ended it, with a null actor).
     WorkDependency:
       type: object
       additionalProperties: false
       required: [dependencyId, kind, fromWorkItemId, toWorkItemId]
       properties:
-        dependencyId: { $ref: '#/components/schemas/Uuid' }
+        dependencyId: { $ref: "#/components/schemas/Uuid" }
         kind: { type: string, enum: [blocks, relates_to] }
-        fromWorkItemId: { $ref: '#/components/schemas/Uuid' }
-        toWorkItemId: { $ref: '#/components/schemas/Uuid' }
+        fromWorkItemId: { $ref: "#/components/schemas/Uuid" }
+        toWorkItemId: { $ref: "#/components/schemas/Uuid" }
     WorkExecution:
       type: object
       additionalProperties: false
-      required: [executionId, workItemId, taskId, agentId, status, failureReason, primaryArtifactId]
+      required:
+        [
+          executionId,
+          workItemId,
+          taskId,
+          agentId,
+          status,
+          failureReason,
+          primaryArtifactId,
+        ]
       properties:
-        executionId: { $ref: '#/components/schemas/Uuid' }
-        workItemId: { $ref: '#/components/schemas/Uuid' }
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        agentId: { $ref: '#/components/schemas/Uuid' }
+        executionId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
         status: { type: string, description: The task's status in Hephaestus. }
-        failureReason: { type: [string, 'null'] }
+        failureReason: { type: [string, "null"] }
         primaryArtifactId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"

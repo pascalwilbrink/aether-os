@@ -535,6 +535,11 @@ export type TaskTemplateResponse = {
     name: string;
     description: string;
     status: 'active' | 'archived';
+    /**
+     * Its newest version's number, counted up by every edit; its `ETag`,
+     * for `If-Match` on a new version and on archiving.
+     *
+     */
     latestVersion: number;
     createdBy: string;
     createdAt: string;
@@ -1171,6 +1176,12 @@ export type BudgetResponse = {
      */
     thresholdPercent: number;
     /**
+     * Pylon's count of changes to the limit (0 for a limit never set);
+     * its `ETag`, for `If-Match` on `PUT`.
+     *
+     */
+    version: number;
+    /**
      * When the limit was last set; null if it never was.
      */
     updatedAt: string | null;
@@ -1246,6 +1257,10 @@ export type ToolServerResponse = {
      * That a `header` credential is set; null when none is.
      */
     credential: ToolServerCredential | null;
+    /**
+     * Counted up by every change; its `ETag`, for `If-Match`.
+     */
+    version: number;
     createdBy: string;
     createdAt: Timestamp;
     updatedAt: Timestamp;
@@ -1713,6 +1728,15 @@ export type Cursor = string;
  *
  */
 export type CommonOpenapiCursor = string;
+
+/**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
 
 /**
  * Page size.
@@ -2408,6 +2432,16 @@ export type GetTaskTemplateResponse = GetTaskTemplateResponses[keyof GetTaskTemp
 
 export type ArchiveTaskTemplateData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         templateId: string;
@@ -2442,6 +2476,13 @@ export type ArchiveTaskTemplateErrors = {
      * `NOT_FOUND`: the resource doesn't exist.
      */
     404: CommonOpenapiProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type ArchiveTaskTemplateError = ArchiveTaskTemplateErrors[keyof ArchiveTaskTemplateErrors];
@@ -2518,6 +2559,16 @@ export type ListTaskTemplateVersionsResponse = ListTaskTemplateVersionsResponses
 
 export type CreateTaskTemplateVersionData = {
     body: TaskTemplateContent;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         templateId: string;
@@ -2556,6 +2607,13 @@ export type CreateTaskTemplateVersionErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type CreateTaskTemplateVersionError = CreateTaskTemplateVersionErrors[keyof CreateTaskTemplateVersionErrors];
@@ -2882,6 +2940,16 @@ export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses];
 
 export type CancelTaskData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         projectId: string;
@@ -2921,6 +2989,13 @@ export type CancelTaskErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type CancelTaskError = CancelTaskErrors[keyof CancelTaskErrors];
@@ -2936,6 +3011,16 @@ export type CancelTaskResponse = CancelTaskResponses[keyof CancelTaskResponses];
 
 export type RetryTaskData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         projectId: string;
@@ -2975,6 +3060,13 @@ export type RetryTaskErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type RetryTaskError = RetryTaskErrors[keyof RetryTaskErrors];
@@ -3104,6 +3196,16 @@ export type GetTaskArtifactResponse = GetTaskArtifactResponses[keyof GetTaskArti
 
 export type ApproveArtifactData = {
     body?: ReviewDecisionRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         projectId: string;
@@ -3144,6 +3246,13 @@ export type ApproveArtifactErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type ApproveArtifactError = ApproveArtifactErrors[keyof ApproveArtifactErrors];
@@ -3159,6 +3268,16 @@ export type ApproveArtifactResponse = ApproveArtifactResponses[keyof ApproveArti
 
 export type RejectArtifactData = {
     body?: ReviewDecisionRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         projectId: string;
@@ -3199,6 +3318,13 @@ export type RejectArtifactErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type RejectArtifactError = RejectArtifactErrors[keyof RejectArtifactErrors];
@@ -3214,6 +3340,16 @@ export type RejectArtifactResponse = RejectArtifactResponses[keyof RejectArtifac
 
 export type RequestArtifactChangesData = {
     body: RequestChangesRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         projectId: string;
@@ -3254,6 +3390,13 @@ export type RequestArtifactChangesErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type RequestArtifactChangesError = RequestArtifactChangesErrors[keyof RequestArtifactChangesErrors];
@@ -3438,6 +3581,16 @@ export type GetTaskTreeBudgetResponse = GetTaskTreeBudgetResponses[keyof GetTask
 
 export type SetTaskTreeBudgetData = {
     body: SetBudgetRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         projectId: string;
@@ -3477,6 +3630,13 @@ export type SetTaskTreeBudgetErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.
@@ -3610,6 +3770,16 @@ export type CreateToolServerResponse = CreateToolServerResponses[keyof CreateToo
 
 export type DeleteToolServerData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         toolServerId: string;
@@ -3648,6 +3818,13 @@ export type DeleteToolServerErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.
@@ -3718,6 +3895,16 @@ export type GetToolServerResponse = GetToolServerResponses[keyof GetToolServerRe
 
 export type UpdateToolServerData = {
     body: UpdateToolServerRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         toolServerId: string;
@@ -3757,6 +3944,13 @@ export type UpdateToolServerErrors = {
      */
     409: DomainProblem;
     /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
+    /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.
      *
@@ -3777,6 +3971,16 @@ export type UpdateToolServerResponse = UpdateToolServerResponses[keyof UpdateToo
 
 export type DeleteToolServerCredentialData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         toolServerId: string;
@@ -3816,6 +4020,13 @@ export type DeleteToolServerCredentialErrors = {
      */
     409: DomainProblem;
     /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
+    /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.
      *
@@ -3836,6 +4047,16 @@ export type DeleteToolServerCredentialResponse = DeleteToolServerCredentialRespo
 
 export type SetToolServerCredentialData = {
     body: SetToolServerCredentialRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         organizationId: string;
         toolServerId: string;
@@ -3874,6 +4095,13 @@ export type SetToolServerCredentialErrors = {
      * A business rule forbids this (409, with a `DomainErrorCode`).
      */
     409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
     /**
      * `UNAVAILABLE`: a service this request depends on can't be reached
      * right now. Safe to retry, after `Retry-After`.

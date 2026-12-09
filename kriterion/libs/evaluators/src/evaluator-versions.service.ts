@@ -11,6 +11,7 @@ import {
   Transactional,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@kriterion/core';
 
 import type { EvaluatorVersionRequest } from './dto/evaluator-version.request.js';
@@ -132,6 +133,7 @@ export class EvaluatorVersionsService {
   ): Promise<EvaluatorVersionResponse> {
     await this.evaluators.lockForChange(organizationId, evaluatorId);
     const entity = await this.load(evaluatorId, versionId, true);
+    assertIfMatch(entity.revision, `Evaluator version ${versionId}`);
     if (entity.status !== 'draft') {
       throw new EvaluatorVersionNotDraftError(entity.id, entity.status);
     }
@@ -160,6 +162,7 @@ export class EvaluatorVersionsService {
       evaluatorId,
     );
     const version = await this.load(evaluatorId, versionId, true);
+    assertIfMatch(version.revision, `Evaluator version ${versionId}`);
     const next = nextEvaluatorVersionStatus(version.status, 'publish');
     if (!next) {
       throw new InvalidEvaluatorVersionTransitionError(
@@ -229,6 +232,7 @@ export class EvaluatorVersionsService {
       evaluatorId,
     );
     const version = await this.load(evaluatorId, versionId, true);
+    assertIfMatch(version.revision, `Evaluator version ${versionId}`);
     const next = nextEvaluatorVersionStatus(version.status, 'deprecate');
     if (!next) {
       throw new InvalidEvaluatorVersionTransitionError(

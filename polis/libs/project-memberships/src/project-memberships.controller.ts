@@ -17,6 +17,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@polis/core';
 
 import { CreateProjectMembershipRequest } from './dto/create-project-membership.request.js';
@@ -39,6 +40,7 @@ export class ProjectMembershipsController {
   @Created()
   @RequirePermission('project-member:manage', IN_PROJECT)
   @ZodSerializerDto(ProjectMembershipResponse)
+  @ETag()
   create(
     @Param() { organizationId, projectId }: ProjectMembershipsParams,
     @Body() body: CreateProjectMembershipRequest,
@@ -59,6 +61,7 @@ export class ProjectMembershipsController {
   @Get(':membershipId')
   @RequirePermission('project:read', IN_PROJECT)
   @ZodSerializerDto(ProjectMembershipResponse)
+  @ETag()
   findById(
     @Param()
     { organizationId, projectId, membershipId }: ProjectMembershipParams,
@@ -69,6 +72,7 @@ export class ProjectMembershipsController {
   @Put(':membershipId')
   @RequirePermission('project-member:manage', IN_PROJECT)
   @ZodSerializerDto(ProjectMembershipResponse)
+  @ETag()
   update(
     @Param()
     { organizationId, projectId, membershipId }: ProjectMembershipParams,

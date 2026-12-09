@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { Transactional, type ApiTypes } from '@hephaestus/core';
+import {
+  currentRequestContext,
+  Transactional,
+  type ApiTypes,
+} from '@hephaestus/core';
 import { Pylon } from '@hephaestus/models';
 import { ProjectsService } from '@hephaestus/tenancy';
 
@@ -123,12 +127,14 @@ export class TaskBudgetsService {
   ): Promise<ApiTypes.BudgetResponse> {
     await this.projects.assertAcceptsWrites(organizationId, projectId);
     const task = await this.tasks.findById(organizationId, projectId, taskId);
+    // Pylon checks the caller's If-Match against its budget's version.
     return this.pylon.setTaskTreeBudget(
       organizationId,
       projectId,
       task.topLevelTaskId,
       limitUsd,
       callerToken,
+      currentRequestContext()?.ifMatch,
     );
   }
 }

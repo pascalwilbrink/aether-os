@@ -18,6 +18,7 @@ const key = (
   agentId,
   hint,
   baseUrl: null,
+  version: 1,
   updatedBy: "user-1",
   updatedAt: "2026-11-18T10:00:00.000Z",
 });

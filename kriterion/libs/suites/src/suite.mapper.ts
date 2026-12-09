@@ -36,6 +36,7 @@ export class SuiteMapper {
       description: entity.description,
       status: entity.status,
       latestVersion: entity.latestVersion,
+      version: entity.version,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

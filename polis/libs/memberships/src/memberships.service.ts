@@ -17,6 +17,7 @@ import {
   type MembershipEventBase,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@polis/core';
 import { OrganizationsService } from '@polis/organizations';
 
@@ -169,6 +170,7 @@ export class MembershipsService {
 
     const owners = await this.lockOwners(organizationId);
     const entity = await this.load(organizationId, membershipId, true);
+    assertIfMatch(entity.version, `Membership ${membershipId}`);
     this.assertMayTouchOwners([...entity.roles, ...dto.roles]);
     const from = entity.roles;
     this.mapper.applyTo(entity, dto, new Date());
@@ -203,6 +205,7 @@ export class MembershipsService {
 
     const owners = await this.lockOwners(organizationId);
     const entity = await this.load(organizationId, membershipId, true);
+    assertIfMatch(entity.version, `Membership ${membershipId}`);
     this.assertMayTouchOwners(entity.roles);
     if (owners.length === 1 && owners[0] === entity.id) {
       throw new LastOwnerError();

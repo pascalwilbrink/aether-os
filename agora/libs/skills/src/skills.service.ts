@@ -12,6 +12,7 @@ import {
   type ApiTypes,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@agora/core';
 import { TenancyService } from '@agora/tenancy';
 
@@ -133,6 +134,7 @@ export class SkillsService {
   ): Promise<ApiTypes.SkillResponse> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const skill = await this.load(organizationId, skillId, true);
+    assertIfMatch(skill.revision, `Skill ${skillId}`);
     if (skill.status !== 'archived') {
       skill.status = 'archived';
       skill.updatedAt = new Date();
@@ -158,6 +160,7 @@ export class SkillsService {
   ): Promise<ApiTypes.SkillVersionResponse> {
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
     const skill = await this.load(organizationId, skillId, true);
+    assertIfMatch(skill.revision, `Skill ${skillId}`);
     if (skill.status === 'archived') {
       throw new SkillArchivedError(skill.name);
     }

@@ -43,11 +43,11 @@ tags:
 paths:
   /v1/organizations/{organizationId}/policy-sets:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [policy-sets]
       operationId: createPolicySet
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project for a project set)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project for a project set)"
       description: |
         Creates an active set without versions. `projectId` is required for
         a `project` set and refused for the others (400).
@@ -55,25 +55,27 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreatePolicySetRequest' }
+            schema: { $ref: "#/components/schemas/CreatePolicySetRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [policy-sets]
       operationId: listPolicySets
-      x-permission: '`org:read` (and `project:read` in the project with `projectId`)'
+      x-permission: "`org:read` (and `project:read` in the project with `projectId`)"
       description: |
         Without `projectId`, the organization's `organization` and `agent`
         sets; with it, that project's sets. Newest first.
@@ -82,97 +84,115 @@ paths:
           in: query
           required: false
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
     get:
       tags: [policy-sets]
       operationId: getPolicySet
-      x-permission: '`org:read` (and `project:read` for a project set)'
+      x-permission: "`org:read` (and `project:read` for a project set)"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     put:
       tags: [policy-sets]
       operationId: updatePolicySet
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: Changes an active set's name and description.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdatePolicySetRequest' }
+            schema: { $ref: "#/components/schemas/UpdatePolicySetRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Changed
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
     post:
       tags: [policy-sets]
       operationId: archivePolicySet
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: |
         Archives the set: its published version stops applying to its
         organization's or project's runs, and nothing about it changes any
         more. Its versions stay in the bundle, so agent versions pinned to
         one keep running with it. Archiving an archived set returns it
         unchanged.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}/versions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
     post:
       tags: [policy-set-versions]
       operationId: createPolicySetVersion
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: |
         Creates a draft version of an active set; the number is assigned by
         the server. Drafts aren't checked until they're checked or
@@ -181,168 +201,196 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PolicySetVersionRequest' }
+            schema: { $ref: "#/components/schemas/PolicySetVersionRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [policy-set-versions]
       operationId: listPolicySetVersions
-      x-permission: '`org:read` (and `project:read` for a project set)'
+      x-permission: "`org:read` (and `project:read` for a project set)"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Highest version first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetVersionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}/versions/{versionId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
+      - $ref: "#/components/parameters/VersionId"
     get:
       tags: [policy-set-versions]
       operationId: getPolicySetVersion
-      x-permission: '`org:read` (and `project:read` for a project set)'
+      x-permission: "`org:read` (and `project:read` for a project set)"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     put:
       tags: [policy-set-versions]
       operationId: updatePolicySetVersion
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: Replaces a draft's modules and params (`POLICY_SET_VERSION_NOT_DRAFT` once it's published).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PolicySetVersionRequest' }
+            schema: { $ref: "#/components/schemas/PolicySetVersionRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Changed
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}/versions/{versionId}/check:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [policy-set-versions]
       operationId: checkPolicySetVersion
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: |
         Runs the checks publishing would, without changing anything:
         whether the version would be accepted, and OPA's problems if not.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Checked (passed or not)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicyCheckResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicyCheckResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}/versions/{versionId}/publish:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [policy-set-versions]
       operationId: publishPolicySetVersion
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: |
         Checks the draft, publishes it and deprecates the set's previously
         published version. Publishing the published version returns it
         unchanged; a deprecated version can't be published again (409).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Published
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '422': { $ref: '#/components/responses/PolicyCheckFailed' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "422": { $ref: "#/components/responses/PolicyCheckFailed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-sets/{policySetId}/versions/{versionId}/deprecate:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/PolicySetId'
-      - $ref: '#/components/parameters/VersionId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PolicySetId"
+      - $ref: "#/components/parameters/VersionId"
     post:
       tags: [policy-set-versions]
       operationId: deprecatePolicySetVersion
-      x-permission: '`org:read`, then `org:policy:write` (or `policy:write` in the project)'
+      x-permission: "`org:read`, then `org:policy:write` (or `policy:write` in the project)"
       description: |
         Deprecates the published version: the set stops applying until
         another version is published (agent versions pinned to it keep it).
         Deprecating a deprecated version returns it unchanged; a draft can't
         be deprecated (409).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Deprecated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PolicySetVersionResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/PolicySetVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/policy-pin-checks:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [policy-set-versions]
       operationId: checkPolicyPin
-      x-permission: '`platform:read` (platform services only: Agora)'
+      x-permission: "`platform:read` (platform services only: Agora)"
       description: |
         Whether an agent version in the organization may pin this policy set
         version, for Agora to check before it creates the version: a
@@ -353,20 +401,20 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PolicyPinCheckRequest' }
+            schema: { $ref: "#/components/schemas/PolicyPinCheckRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204":
           description: Pinnable
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/bundles/aether:
     get:
       tags: [bundles]
       operationId: getBundle
-      x-permission: '`platform:read` (the platform''s OPA, client `opa`)'
+      x-permission: "`platform:read` (the platform's OPA, client `opa`)"
       description: |
         The platform's OPA bundle (a gzipped tarball, `opa build`): the base
         policies, every published and deprecated policy set version (each in
@@ -379,9 +427,9 @@ paths:
           required: false
           schema: { type: string }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The bundle
           headers:
             ETag:
@@ -390,9 +438,9 @@ paths:
           content:
             application/gzip:
               schema: { type: string, format: binary }
-        '304':
+        "304":
           description: OPA has this revision already
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
 components:
   parameters:
@@ -411,8 +459,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -422,25 +470,28 @@ components:
       description: A Pistis access token (`../docs/identity.md`).
 
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
     PolicyCheckFailed:
       description: OPA refused the version (`POLICY_CHECK_FAILED`), with its problems.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/PolicyCheckProblem' }
+          schema: { $ref: "#/components/schemas/PolicyCheckProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -454,21 +505,21 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
     PolicyCheckProblem:
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code, problems]
           properties:
             code: { type: string, const: POLICY_CHECK_FAILED }
             problems:
               type: array
-              items: { $ref: '#/components/schemas/PolicyProblem' }
+              items: { $ref: "#/components/schemas/PolicyProblem" }
 
     # ---------- shared ----------
     Timestamp:
@@ -478,7 +529,8 @@ components:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- pins ----------
     PolicyPinCheckRequest:
@@ -505,8 +557,8 @@ components:
       required: [name, scope]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 2000, default: '' }
-        scope: { $ref: '#/components/schemas/PolicySetScope' }
+        description: { type: string, maxLength: 2000, default: "" }
+        scope: { $ref: "#/components/schemas/PolicySetScope" }
         projectId:
           type: string
           format: uuid
@@ -520,33 +572,51 @@ components:
         description: { type: string, maxLength: 2000 }
     PolicySetResponse:
       type: object
-      required: [id, organizationId, scope, projectId, name, description, status, publishedVersionId, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          scope,
+          projectId,
+          name,
+          description,
+          status,
+          publishedVersionId,
+          version,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the set, its versions' publishing and deprecation included; its `ETag`, which `If-Match` is compared with.
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        scope: { $ref: '#/components/schemas/PolicySetScope' }
+        scope: { $ref: "#/components/schemas/PolicySetScope" }
         projectId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         name: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/PolicySetStatus' }
+        status: { $ref: "#/components/schemas/PolicySetStatus" }
         publishedVersionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The version that applies now, if any.
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     PolicySetPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/PolicySetResponse' }
+              items: { $ref: "#/components/schemas/PolicySetResponse" }
 
     # ---------- versions ----------
     PolicySetVersionStatus:
@@ -576,7 +646,7 @@ components:
           type: array
           minItems: 1
           maxItems: 100
-          items: { $ref: '#/components/schemas/PolicyModule' }
+          items: { $ref: "#/components/schemas/PolicyModule" }
         params:
           type: object
           additionalProperties: true
@@ -584,35 +654,53 @@ components:
           description: The version's data, at `data.policy.params` (at most 256 KiB as JSON).
     PolicySetVersionResponse:
       type: object
-      required: [id, policySetId, organizationId, version, status, modules, params, createdBy, createdAt, updatedAt, publishedAt]
+      required:
+        [
+          id,
+          policySetId,
+          organizationId,
+          version,
+          status,
+          modules,
+          params,
+          createdBy,
+          createdAt,
+          updatedAt,
+          publishedAt,
+          revision,
+        ]
       properties:
+        revision:
+          type: integer
+          minimum: 1
+          description: Grows with every change to this version (an edit of the draft, publishing, deprecation); its `ETag`, which `If-Match` is compared with.
         id: { type: string, format: uuid }
         policySetId: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
-        status: { $ref: '#/components/schemas/PolicySetVersionStatus' }
+        status: { $ref: "#/components/schemas/PolicySetVersionStatus" }
         modules:
           type: array
-          items: { $ref: '#/components/schemas/PolicyModule' }
+          items: { $ref: "#/components/schemas/PolicyModule" }
         params:
           type: object
           additionalProperties: true
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
         publishedAt:
           oneOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
     PolicySetVersionPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/PolicySetVersionResponse' }
+              items: { $ref: "#/components/schemas/PolicySetVersionResponse" }
 
     # ---------- checks ----------
     PolicyProblem:
@@ -628,10 +716,10 @@ components:
           enum: [rules, compile, test, evaluate]
         message: { type: string }
         path:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The module, when OPA names one.
         row:
-          type: [integer, 'null']
+          type: [integer, "null"]
     PolicyCheckResponse:
       type: object
       required: [passed, problems]
@@ -639,4 +727,4 @@ components:
         passed: { type: boolean }
         problems:
           type: array
-          items: { $ref: '#/components/schemas/PolicyProblem' }
+          items: { $ref: "#/components/schemas/PolicyProblem" }

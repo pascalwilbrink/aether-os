@@ -11,6 +11,7 @@ import {
   type ApiTypes,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@kriterion/core';
 import { EvaluatorVersionsService } from '@kriterion/evaluators';
 
@@ -58,6 +59,7 @@ export class SuiteVersionsService {
     dto: SuiteVersionRequest,
   ): Promise<SuiteVersionResponse> {
     const suite = await this.suites.lockForChange(organizationId, suiteId);
+    assertIfMatch(suite.version, `Suite ${suiteId}`);
     const cases = await this.pinJudges(organizationId, dto.cases);
     const entity = this.mapper.toEntity(
       cases,

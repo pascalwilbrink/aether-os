@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
   ErgonEvents,
+  ifMatches,
   Transactional,
   ValidationProblemException,
   type ApiTypes,
@@ -303,7 +304,7 @@ export class WorkItemsService {
   ): Promise<WorkItemEntity> {
     const entity = await this.items.get(organizationId, workItemId, true);
     this.access.assertCanOnItem(entity, 'write');
-    if (ifMatch !== undefined && parseVersion(ifMatch) !== entity.version) {
+    if (ifMatch !== undefined && !ifMatches(ifMatch, entity.version)) {
       throw new PreconditionFailedException(
         `Work item ${entity.id} is at version ${entity.version}`,
       );
@@ -339,10 +340,4 @@ export class WorkItemsService {
       ),
     );
   }
-}
-
-/** `3`, `"3"` or `W/"3"`; anything else matches no version. */
-function parseVersion(ifMatch: string): number | null {
-  const match = /^(?:W\/)?"?(\d+)"?$/.exec(ifMatch.trim());
-  return match ? Number(match[1]) : null;
 }

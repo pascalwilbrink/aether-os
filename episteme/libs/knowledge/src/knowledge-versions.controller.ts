@@ -16,6 +16,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@episteme/core';
 
 import {
@@ -59,6 +60,7 @@ export class KnowledgeVersionsController {
   @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   create(
     @Param() { organizationId, resourceId }: ResourceParams,
     @Body() body: VersionCreateRequest,
@@ -71,6 +73,7 @@ export class KnowledgeVersionsController {
   // Seshat reads the content it indexes.
   @PlatformAccess('platform:read')
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   get(@Param() { organizationId, resourceId, versionId }: VersionParams) {
     return this.versions.get(organizationId, resourceId, versionId);
   }
@@ -78,6 +81,7 @@ export class KnowledgeVersionsController {
   @Put(':versionId')
   @RequirePermission('org:read')
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   update(
     @Param() { organizationId, resourceId, versionId }: VersionParams,
     @Body() body: VersionUpdateRequest,
@@ -106,6 +110,7 @@ export class KnowledgeVersionsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   submit(
     @Param() { organizationId, resourceId, versionId }: VersionParams,
     @Body() body: CommentRequest,
@@ -124,6 +129,7 @@ export class KnowledgeVersionsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   withdraw(
     @Param() { organizationId, resourceId, versionId }: VersionParams,
     @Body() body: CommentRequest,
@@ -135,6 +141,7 @@ export class KnowledgeVersionsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   decide(
     @Param() { organizationId, resourceId, versionId }: VersionParams,
     @Body() body: DecisionRequest,
@@ -156,6 +163,7 @@ export class KnowledgeVersionsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
   publish(
     @Param() { organizationId, resourceId, versionId }: VersionParams,
     @Body() body: CommentRequest,

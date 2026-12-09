@@ -185,6 +185,7 @@ export type {
   GetTeamErrors,
   GetTeamResponse,
   GetTeamResponses,
+  IfMatch,
   Limit,
   ListDepartmentsData,
   ListDepartmentsError,

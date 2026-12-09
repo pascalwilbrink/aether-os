@@ -50,16 +50,26 @@ describe('Users (e2e)', () => {
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
       lastSignInAt: null,
+      version: 1,
     });
 
     const updated = await http()
       .put(`/v1/users/${user.id}`)
+      .set('If-Match', '"1"')
       .send({ displayName: 'Ada Lovelace', email: null })
       .expect(200);
     expect(updated.body).toMatchObject({
       displayName: 'Ada Lovelace',
       email: null,
+      version: 2,
     });
+    expect(updated.headers.etag).toBe('"2"');
+    // A change from the user as they were before: refused.
+    const stale = await http()
+      .post(`/v1/users/${user.id}/disable`)
+      .set('If-Match', '"1"')
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
     await http()
       .put(`/v1/users/${user.id}`)
       .send({ displayName: 'X' })

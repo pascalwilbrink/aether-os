@@ -19,6 +19,7 @@ import {
   type PageRequest,
   type PolisEventPayloads,
   type ProjectMembershipEventBase,
+  assertIfMatch,
 } from '@polis/core';
 import { MembershipsService } from '@polis/memberships';
 import { ProjectsService } from '@polis/projects';
@@ -115,6 +116,7 @@ export class ProjectMembershipsService {
       membershipId,
       true,
     );
+    assertIfMatch(entity.version, `Project membership ${membershipId}`);
     if (entity.role === dto.role) {
       return this.mapper.toResponse(entity);
     }
@@ -136,9 +138,14 @@ export class ProjectMembershipsService {
     membershipId: string,
   ): Promise<void> {
     await this.projects.assertActive(organizationId, projectId);
-    await this.revoke(
-      await this.load(organizationId, projectId, membershipId, true),
+    const entity = await this.load(
+      organizationId,
+      projectId,
+      membershipId,
+      true,
     );
+    assertIfMatch(entity.version, `Project membership ${membershipId}`);
+    await this.revoke(entity);
   }
 
   /**

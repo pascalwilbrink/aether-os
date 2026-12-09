@@ -10,6 +10,7 @@ import {
   Transactional,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@polis/core';
 import { OrganizationsService } from '@polis/organizations';
 
@@ -136,6 +137,7 @@ export class TeamsService {
   ): Promise<TeamResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.loadActive(organizationId, teamId);
+    assertIfMatch(entity.version, `Team ${teamId}`);
     const name = dto.name.trim();
     const description = dto.description.trim();
     const fieldsChanged =
@@ -162,6 +164,7 @@ export class TeamsService {
   async archive(organizationId: string, teamId: string): Promise<TeamResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, teamId, true);
+    assertIfMatch(entity.version, `Team ${teamId}`);
     const departmentIds =
       (await this.departments.of([entity.id])).get(entity.id) ?? [];
     if (entity.status === 'archived') {

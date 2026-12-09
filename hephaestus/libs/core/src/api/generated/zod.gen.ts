@@ -758,6 +758,7 @@ export const zBudgetResponse = z.object({
     spentUsd: zUsd,
     windowStart: z.iso.datetime().nullable(),
     thresholdPercent: z.int(),
+    version: z.int().gte(0),
     updatedAt: z.iso.datetime().nullable()
 });
 
@@ -842,6 +843,7 @@ export const zToolServerResponse = z.object({
         headerName: z.string().nullable()
     }),
     credential: zToolServerCredential.nullable(),
+    version: z.int().gte(1),
     createdBy: z.string(),
     createdAt: zTimestamp,
     updatedAt: zTimestamp
@@ -1280,6 +1282,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -1416,6 +1427,10 @@ export const zGetTaskTemplatePath = z.object({
  */
 export const zGetTaskTemplateResponse = zTaskTemplateResponse;
 
+export const zArchiveTaskTemplateHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zArchiveTaskTemplatePath = z.object({
     organizationId: z.uuid(),
     templateId: z.uuid()
@@ -1442,6 +1457,10 @@ export const zListTaskTemplateVersionsQuery = z.object({
 export const zListTaskTemplateVersionsResponse = zTaskTemplateVersionPage;
 
 export const zCreateTaskTemplateVersionBody = zTaskTemplateContent;
+
+export const zCreateTaskTemplateVersionHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zCreateTaskTemplateVersionPath = z.object({
     organizationId: z.uuid(),
@@ -1525,6 +1544,10 @@ export const zGetTaskPath = z.object({
  */
 export const zGetTaskResponse = zTaskResponse;
 
+export const zCancelTaskHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zCancelTaskPath = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid(),
@@ -1535,6 +1558,10 @@ export const zCancelTaskPath = z.object({
  * Cancelled (or already cancelled)
  */
 export const zCancelTaskResponse = zTaskResponse;
+
+export const zRetryTaskHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zRetryTaskPath = z.object({
     organizationId: z.uuid(),
@@ -1578,6 +1605,10 @@ export const zGetTaskArtifactResponse = zArtifactResponse;
 
 export const zApproveArtifactBody = zReviewDecisionRequest;
 
+export const zApproveArtifactHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zApproveArtifactPath = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid(),
@@ -1592,6 +1623,10 @@ export const zApproveArtifactResponse = zArtifactResponse;
 
 export const zRejectArtifactBody = zReviewDecisionRequest;
 
+export const zRejectArtifactHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zRejectArtifactPath = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid(),
@@ -1605,6 +1640,10 @@ export const zRejectArtifactPath = z.object({
 export const zRejectArtifactResponse = zArtifactResponse;
 
 export const zRequestArtifactChangesBody = zRequestChangesRequest;
+
+export const zRequestArtifactChangesHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zRequestArtifactChangesPath = z.object({
     organizationId: z.uuid(),
@@ -1664,6 +1703,10 @@ export const zGetTaskTreeBudgetResponse = zBudgetResponse;
 
 export const zSetTaskTreeBudgetBody = zSetBudgetRequest;
 
+export const zSetTaskTreeBudgetHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zSetTaskTreeBudgetPath = z.object({
     organizationId: z.uuid(),
     projectId: z.uuid(),
@@ -1695,6 +1738,10 @@ export const zCreateToolServerPath = z.object({
  */
 export const zCreateToolServerResponse = zToolServerResponse;
 
+export const zDeleteToolServerHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zDeleteToolServerPath = z.object({
     organizationId: z.uuid(),
     toolServerId: z.uuid()
@@ -1717,6 +1764,10 @@ export const zGetToolServerResponse = zToolServerResponse;
 
 export const zUpdateToolServerBody = zUpdateToolServerRequest;
 
+export const zUpdateToolServerHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zUpdateToolServerPath = z.object({
     organizationId: z.uuid(),
     toolServerId: z.uuid()
@@ -1726,6 +1777,10 @@ export const zUpdateToolServerPath = z.object({
  * OK
  */
 export const zUpdateToolServerResponse = zToolServerResponse;
+
+export const zDeleteToolServerCredentialHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zDeleteToolServerCredentialPath = z.object({
     organizationId: z.uuid(),
@@ -1738,6 +1793,10 @@ export const zDeleteToolServerCredentialPath = z.object({
 export const zDeleteToolServerCredentialResponse = z.void();
 
 export const zSetToolServerCredentialBody = zSetToolServerCredentialRequest;
+
+export const zSetToolServerCredentialHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zSetToolServerCredentialPath = z.object({
     organizationId: z.uuid(),

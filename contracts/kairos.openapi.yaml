@@ -26,187 +26,223 @@ tags:
 paths:
   /v1/organizations/{organizationId}/projects/{projectId}/automations:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     get:
       tags: [automations]
       operationId: listAutomations
-      x-permission: '`automation:read` in the project'
+      x-permission: "`automation:read` in the project"
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/AutomationStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/AutomationStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/AutomationPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [automations]
       operationId: createAutomation
-      x-permission: '`automation:manage` in the project'
+      x-permission: "`automation:manage` in the project"
       description: An automation, `active` at once.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AutomationRequest' }
+            schema: { $ref: "#/components/schemas/AutomationRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/AutomationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AutomationId"
     get:
       tags: [automations]
       operationId: getAutomation
-      x-permission: '`automation:read` in the project'
+      x-permission: "`automation:read` in the project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [automations]
       operationId: updateAutomation
-      x-permission: '`automation:manage` in the project'
+      x-permission: "`automation:manage` in the project"
       description: Replaces its name, description, trigger and task (not an archived one). Runs already started keep what they were sent.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/AutomationRequest' }
+            schema: { $ref: "#/components/schemas/AutomationRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/pause:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/AutomationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AutomationId"
     post:
       tags: [automations]
       operationId: pauseAutomation
-      x-permission: '`automation:manage` in the project'
+      x-permission: "`automation:manage` in the project"
       description: Stops it firing until resumed (idempotent). Events while paused are not replayed.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/resume:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/AutomationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AutomationId"
     post:
       tags: [automations]
       operationId: resumeAutomation
-      x-permission: '`automation:manage` in the project'
+      x-permission: "`automation:manage` in the project"
       description: Fires again for events from now on (idempotent).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/archive:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/AutomationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AutomationId"
     post:
       tags: [automations]
       operationId: archiveAutomation
-      x-permission: '`automation:manage` in the project'
+      x-permission: "`automation:manage` in the project"
       description: Stops it for good (idempotent); it and its runs stay readable.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/AutomationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/automations/{automationId}/runs:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/AutomationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/AutomationId"
     get:
       tags: [runs]
       operationId: listAutomationRuns
-      x-permission: '`automation:read` in the project'
+      x-permission: "`automation:read` in the project"
       description: Each time it fired, newest first, with the task it started or why Hephaestus refused it.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AutomationRunPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/AutomationRunPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -225,8 +261,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -235,20 +271,23 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -258,22 +297,27 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
-    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
+    NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- automations ----------
     AutomationStatus:
       type: string
-      description: '`active` fires; `paused` doesn''t until resumed; `archived` never again.'
+      description: "`active` fires; `paused` doesn't until resumed; `archived` never again."
       enum: [active, paused, archived]
     GitHubIssueEventType:
       type: string
       description: The Proxenos event that fires it (`../docs/git.md`, Webhooks).
-      enum: [github.issue.opened, github.issue.labeled, github.issue-comment.created]
+      enum:
+        [
+          github.issue.opened,
+          github.issue.labeled,
+          github.issue-comment.created,
+        ]
     RepositoryPermission:
       type: string
       description: |
@@ -284,8 +328,8 @@ components:
     AutomationTrigger:
       description: What fires it; `type` says which kind.
       oneOf:
-        - $ref: '#/components/schemas/GitHubIssueTrigger'
-        - $ref: '#/components/schemas/WorkAssignedTrigger'
+        - $ref: "#/components/schemas/GitHubIssueTrigger"
+        - $ref: "#/components/schemas/WorkAssignedTrigger"
     WorkAssignedTrigger:
       type: object
       additionalProperties: false
@@ -302,11 +346,11 @@ components:
         type: { type: string, const: ergon.work-assigned }
         agentId:
           description: Only for this agent; null or left out for any agent assigned work in the project.
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         repositoryLinkId:
           description: One of the project's repository links (Proxenos) the task works in; null or left out for none.
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
     GitHubIssueTrigger:
       type: object
@@ -314,22 +358,22 @@ components:
       required: [type, event]
       properties:
         type: { type: string, const: github.issue }
-        event: { $ref: '#/components/schemas/GitHubIssueEventType' }
+        event: { $ref: "#/components/schemas/GitHubIssueEventType" }
         repositoryLinkId:
           description: One of the project's repository links (Proxenos); null or left out for any repository linked to the project.
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         label:
           description: |
             For `github.issue.labeled`, the label that must be added; for the
             other events, a label the issue must carry. Null or left out: no
             label needed.
-          type: [string, 'null']
+          type: [string, "null"]
           minLength: 1
           maxLength: 100
         minimumPermission:
           description: Defaults to `write`.
-          $ref: '#/components/schemas/RepositoryPermission'
+          $ref: "#/components/schemas/RepositoryPermission"
         includePullRequests:
           type: boolean
           description: Also fire for pull requests' conversations (GitHub sends their comments as issue comments). Defaults to false.
@@ -360,7 +404,7 @@ components:
         templateId: { type: string, format: uuid }
         version:
           description: The template version; null or left out for its latest when the automation fires.
-          type: [integer, 'null']
+          type: [integer, "null"]
           minimum: 1
         inputs:
           type: object
@@ -375,8 +419,8 @@ components:
         is the work item's). `workInRepository` is for `github.issue` only;
         a work trigger names its repository link itself.
       properties:
-        task: { $ref: '#/components/schemas/AutomationTaskAction' }
-        template: { $ref: '#/components/schemas/AutomationTemplateAction' }
+        task: { $ref: "#/components/schemas/AutomationTaskAction" }
+        template: { $ref: "#/components/schemas/AutomationTemplateAction" }
         serviceAccountId:
           type: string
           format: uuid
@@ -392,7 +436,7 @@ components:
             `queue` (the new task waits for the earlier ones), `cancel-previous`
             or `skip` (the run is `skipped`). Null or left out for none.
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               additionalProperties: false
               required: [key, policy]
@@ -426,20 +470,34 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string, maxLength: 2000 }
-        trigger: { $ref: '#/components/schemas/AutomationTrigger' }
-        action: { $ref: '#/components/schemas/AutomationAction' }
+        trigger: { $ref: "#/components/schemas/AutomationTrigger" }
+        action: { $ref: "#/components/schemas/AutomationAction" }
     AutomationResponse:
       type: object
-      required: [id, organizationId, projectId, name, description, status, trigger, action, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          name,
+          description,
+          status,
+          trigger,
+          action,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/AutomationStatus' }
-        trigger: { $ref: '#/components/schemas/AutomationTrigger' }
-        action: { $ref: '#/components/schemas/AutomationAction' }
+        status: { $ref: "#/components/schemas/AutomationStatus" }
+        trigger: { $ref: "#/components/schemas/AutomationTrigger" }
+        action: { $ref: "#/components/schemas/AutomationAction" }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -450,53 +508,77 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/AutomationResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/AutomationResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
     # ---------- runs ----------
     AutomationRunStatus:
       type: string
-      description: '`requested`: the command is sent, Hephaestus hasn''t answered; `created`: a task was created; `skipped`: its concurrency key''s task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.'
+      description: "`requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created; `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it."
       enum: [requested, created, skipped, rejected]
     AutomationRunResponse:
       type: object
-      required: [id, automationId, status, event, taskId, rejection, createdAt, updatedAt]
+      required:
+        [
+          id,
+          automationId,
+          status,
+          event,
+          taskId,
+          rejection,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
           type: string
           format: uuid
           description: Also the `task.create` command's idempotency key.
         automationId: { type: string, format: uuid }
-        status: { $ref: '#/components/schemas/AutomationRunStatus' }
+        status: { $ref: "#/components/schemas/AutomationRunStatus" }
         event:
           description: What fired it.
           oneOf:
             - type: object
-              required: [eventId, type, webhookDeliveryId, repository, issueNumber, url, author]
+              required:
+                [
+                  eventId,
+                  type,
+                  webhookDeliveryId,
+                  repository,
+                  issueNumber,
+                  url,
+                  author,
+                ]
               properties:
                 eventId: { type: string, format: uuid }
-                type: { $ref: '#/components/schemas/GitHubIssueEventType' }
+                type: { $ref: "#/components/schemas/GitHubIssueEventType" }
                 webhookDeliveryId: { type: string, format: uuid }
                 repository: { type: string }
                 issueNumber: { type: integer, minimum: 1 }
                 url: { type: string }
                 author: { type: string }
             - type: object
-              required: [eventId, type, workItemId, assignmentId, agentId, title]
+              required:
+                [eventId, type, workItemId, assignmentId, agentId, title]
               properties:
                 eventId: { type: string, format: uuid }
                 type: { type: string, const: ergon.work-assigned }
                 workItemId: { type: string, format: uuid }
                 assignmentId: { type: string, format: uuid }
                 agentId: { type: string, format: uuid }
-                title: { type: string, description: The work item's title when it fired. }
+                title:
+                  {
+                    type: string,
+                    description: The work item's title when it fired.,
+                  }
         taskId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         rejection:
           description: Hephaestus's reason, for a `rejected` or `skipped` run.
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [code, message]
               properties:
@@ -510,5 +592,5 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/AutomationRunResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/AutomationRunResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }

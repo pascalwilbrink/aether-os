@@ -36,6 +36,7 @@ export class ProjectMembershipMapper {
       subjectType: entity.subjectType,
       subject: entity.subject,
       role: entity.role,
+      version: entity.version,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

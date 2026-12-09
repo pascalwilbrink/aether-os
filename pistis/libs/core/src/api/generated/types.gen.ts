@@ -44,6 +44,10 @@ export type UpdateUserRequest = {
 
 export type UserResponse = {
     /**
+     * Grows with every change to the user (profile, status; not a sign-in); its `ETag`, which `If-Match` is compared with.
+     */
+    version: number;
+    /**
      * The user's Pistis `sub`.
      */
     id: string;
@@ -308,6 +312,15 @@ export type Cursor = string;
 export type CommonOpenapiCursor = string;
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
+
+/**
  * Page size.
  */
 export type CommonOpenapiLimit = number;
@@ -462,6 +475,16 @@ export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
 
 export type UpdateUserData = {
     body: UpdateUserRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         userId: string;
     };
@@ -495,6 +518,13 @@ export type UpdateUserErrors = {
      * `NOT_FOUND`: the resource doesn't exist.
      */
     404: CommonOpenapiProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type UpdateUserError = UpdateUserErrors[keyof UpdateUserErrors];
@@ -510,6 +540,16 @@ export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
 
 export type DisableUserData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         userId: string;
     };
@@ -543,6 +583,13 @@ export type DisableUserErrors = {
      * `NOT_FOUND`: the resource doesn't exist.
      */
     404: CommonOpenapiProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type DisableUserError = DisableUserErrors[keyof DisableUserErrors];
@@ -558,6 +605,16 @@ export type DisableUserResponse = DisableUserResponses[keyof DisableUserResponse
 
 export type EnableUserData = {
     body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
     path: {
         userId: string;
     };
@@ -591,6 +648,13 @@ export type EnableUserErrors = {
      * `NOT_FOUND`: the resource doesn't exist.
      */
     404: CommonOpenapiProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
 };
 
 export type EnableUserError = EnableUserErrors[keyof EnableUserErrors];

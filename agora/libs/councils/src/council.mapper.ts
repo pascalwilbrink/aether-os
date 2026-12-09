@@ -40,6 +40,7 @@ export class CouncilMapper {
       description: entity.description,
       status: entity.status,
       latestVersionId: entity.latestVersionId,
+      version: entity.version,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

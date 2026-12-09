@@ -9,6 +9,7 @@ import { v7 as uuidv7 } from 'uuid';
 
 import {
   AccessControl,
+  assertIfMatch,
   type ApiTypes,
   findPage,
   mapPage,
@@ -307,6 +308,7 @@ export class KnowledgeItemsService {
   ): Promise<ItemResponse> {
     await this.assertWritable(scope);
     const item = await this.loadOwned(scope, itemId);
+    assertIfMatch(item.revision, `Knowledge item ${itemId}`);
     assertNotSourced(item);
     if (item.type === 'document') {
       throw new KnowledgeItemInvalidError(
@@ -335,6 +337,7 @@ export class KnowledgeItemsService {
     this.assertApprover(scope);
     await this.assertWritable(scope);
     const item = await this.loadOwned(scope, itemId);
+    assertIfMatch(item.revision, `Knowledge item ${itemId}`);
     assertNotSourced(item);
     if (item.status === 'accepted') {
       return this.mapper.toResponse(item);
@@ -418,6 +421,7 @@ export class KnowledgeItemsService {
       { organizationId, projectId, departmentId: null },
       itemId,
     );
+    assertIfMatch(item.revision, `Knowledge item ${itemId}`);
     assertNotSourced(item);
     if (item.type !== 'document') {
       throw new KnowledgeItemInvalidError(
@@ -1009,6 +1013,7 @@ export class KnowledgeItemsService {
     this.assertApprover(scope);
     await this.assertWritable(scope);
     const item = await this.loadOwned(scope, itemId);
+    assertIfMatch(item.revision, `Knowledge item ${itemId}`);
     assertNotSourced(item);
     if (item.status !== done) {
       this.move(item, action);

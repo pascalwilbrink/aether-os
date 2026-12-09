@@ -36,6 +36,7 @@ export class EvaluatorMapper {
       description: entity.description,
       status: entity.status,
       publishedVersionId: entity.publishedVersionId,
+      version: entity.version,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

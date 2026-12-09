@@ -11,7 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { PlatformAccess, Created, ZodSerializerDto } from '@pistis/core';
+import { PlatformAccess, Created, ZodSerializerDto, ETag } from '@pistis/core';
 
 import { AccountsService } from './accounts.service.js';
 import { ChangePasswordRequest } from './dto/change-password.request.js';
@@ -44,6 +44,7 @@ export class UsersController {
   @Post()
   @Created()
   @ZodSerializerDto(UserResponse)
+  @ETag()
   create(@Body() body: CreateUserRequest) {
     return this.accounts.createUser(body);
   }
@@ -67,12 +68,14 @@ export class UsersController {
   // email address).
   @PlatformAccess('platform:read')
   @ZodSerializerDto(UserResponse)
+  @ETag()
   findById(@Param() { userId }: UserParams) {
     return this.users.findById(userId);
   }
 
   @Put(':userId')
   @ZodSerializerDto(UserResponse)
+  @ETag()
   update(@Param() { userId }: UserParams, @Body() body: UpdateUserRequest) {
     return this.users.update(userId, body);
   }
@@ -80,6 +83,7 @@ export class UsersController {
   @Post(':userId/disable')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(UserResponse)
+  @ETag()
   disable(@Param() { userId }: UserParams) {
     return this.users.disable(userId);
   }
@@ -87,6 +91,7 @@ export class UsersController {
   @Post(':userId/enable')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(UserResponse)
+  @ETag()
   enable(@Param() { userId }: UserParams) {
     return this.users.enable(userId);
   }

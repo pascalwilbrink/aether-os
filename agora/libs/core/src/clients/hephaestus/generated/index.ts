@@ -237,6 +237,7 @@ export type {
   GetWorkspaceResponse,
   GetWorkspaceResponses,
   HostPattern,
+  IfMatch,
   JsonArtifact,
   JudgeCheck,
   Limit,

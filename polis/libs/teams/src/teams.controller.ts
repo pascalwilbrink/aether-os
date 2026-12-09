@@ -16,6 +16,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@polis/core';
 
 import { AddTeamMemberRequest } from './dto/add-team-member.request.js';
@@ -40,6 +41,7 @@ export class TeamsController {
   @Created()
   @RequirePermission('org:manage')
   @ZodSerializerDto(TeamResponse)
+  @ETag()
   create(
     @Param() { organizationId }: TeamsParams,
     @Body() body: CreateTeamRequest,
@@ -62,6 +64,7 @@ export class TeamsController {
   @RequirePermission('org:read')
   @PlatformAccess('platform:read')
   @ZodSerializerDto(TeamResponse)
+  @ETag()
   findById(@Param() { organizationId, teamId }: TeamParams) {
     return this.teams.findById(organizationId, teamId);
   }
@@ -69,6 +72,7 @@ export class TeamsController {
   @Put(':teamId')
   @RequirePermission('org:manage')
   @ZodSerializerDto(TeamResponse)
+  @ETag()
   update(
     @Param() { organizationId, teamId }: TeamParams,
     @Body() body: UpdateTeamRequest,
@@ -80,6 +84,7 @@ export class TeamsController {
   @RequirePermission('org:manage')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(TeamResponse)
+  @ETag()
   archive(@Param() { organizationId, teamId }: TeamParams) {
     return this.teams.archive(organizationId, teamId);
   }

@@ -37,7 +37,7 @@ paths:
     post:
       tags: [users]
       operationId: createUser
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Creates a user with a first identity, so the user can sign in from the
         start: either an external one (`provider`) or a password
@@ -47,117 +47,145 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateUserRequest' }
+            schema: { $ref: "#/components/schemas/CreateUserRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/UserResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [users]
       operationId: listUsers
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /v1/users/{userId}:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: "#/components/parameters/UserId"
     get:
       tags: [users]
       operationId: getUser
-      x-permission: '`platform:read` (platform services, e.g. Kerykes for a recipient''s email), or `platform:manage`'
+      x-permission: "`platform:read` (platform services, e.g. Kerykes for a recipient's email), or `platform:manage`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/UserResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [users]
       operationId: updateUser
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: Replaces the user's profile (display name and contact email); a change publishes `user.updated`.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+            schema: { $ref: "#/components/schemas/UpdateUserRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/UserResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/users/{userId}/disable:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: "#/components/parameters/UserId"
     post:
       tags: [users]
       operationId: disableUser
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: Blocks sign-in through every linked identity; publishes `user.disabled` when it changes something. Idempotent.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Disabled (or already disabled)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/UserResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/users/{userId}/enable:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: "#/components/parameters/UserId"
     post:
       tags: [users]
       operationId: enableUser
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: Allows sign-in again; publishes `user.enabled` when it changes something. Idempotent.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Active (or already active)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/UserResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/users/announce:
     post:
       tags: [users]
       operationId: announceUsers
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Publishes every user's current state as `user.updated`, at their
         current version (no new version): the backfill for services that
@@ -165,21 +193,21 @@ paths:
         before Pistis published events. Consumers keep what they have when
         it's as new, so running it again is harmless.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The events are in the outbox
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserAnnouncementResponse' }
+              schema: { $ref: "#/components/schemas/UserAnnouncementResponse" }
 
   /v1/users/{userId}/password:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: "#/components/parameters/UserId"
     post:
       tags: [user-providers]
       operationId: setUpPassword
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Gives the user a password identity: a login (normalized to lowercase)
         and a password. `PASSWORD_ALREADY_SET` if they have one;
@@ -188,42 +216,42 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PasswordIdentityRequest' }
+            schema: { $ref: "#/components/schemas/PasswordIdentityRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/UserProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     put:
       tags: [user-providers]
       operationId: changePassword
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: Replaces the password of the user's password identity (404 if they have none).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Changed }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Changed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/users/{userId}/providers:
     parameters:
-      - $ref: '#/components/parameters/UserId'
+      - $ref: "#/components/parameters/UserId"
     post:
       tags: [user-providers]
       operationId: linkUserProvider
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Links another external identity to the user, so either signs in as
         the same user. An identity belongs to at most one user
@@ -234,89 +262,89 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LinkUserProviderRequest' }
+            schema: { $ref: "#/components/schemas/LinkUserProviderRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Linked
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserProviderResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/UserProviderResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [user-providers]
       operationId: listUserProviders
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserProviderPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/UserProviderPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/users/{userId}/providers/{userProviderId}:
     parameters:
-      - $ref: '#/components/parameters/UserId'
-      - $ref: '#/components/parameters/UserProviderId'
+      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/UserProviderId"
     delete:
       tags: [user-providers]
       operationId: unlinkUserProvider
-      x-permission: '`platform:manage` (platform operators)'
+      x-permission: "`platform:manage` (platform operators)"
       description: |
         Unlinks an identity. The last one can't be unlinked
         (`USER_LAST_PROVIDER`): a user always has a way to sign in.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Unlinked }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Unlinked }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/users:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [users]
       operationId: listOrganizationUsers
-      x-permission: '`member:read`'
+      x-permission: "`member:read`"
       description: |
         The organization's people: the users with a membership in Polis,
         newest membership first, with their profile. Pistis pages through
         Polis's memberships (`cursor` is Polis's), so a page can hold fewer
         items than `limit`. Roles stay in Polis.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest membership first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OrganizationUserPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/OrganizationUserPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/service-accounts:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [service-accounts]
       operationId: createServiceAccount
-      x-permission: '`service-account:manage`'
+      x-permission: "`service-account:manage`"
       description: |
         A service account in the organization: the identity an automation or
         an integration acts as (`sub_type: service_account`). Its roles are
@@ -325,104 +353,105 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateServiceAccountRequest' }
+            schema: { $ref: "#/components/schemas/CreateServiceAccountRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ServiceAccountResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ServiceAccountResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     get:
       tags: [service-accounts]
       operationId: listServiceAccounts
-      x-permission: '`member:read`'
+      x-permission: "`member:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ServiceAccountPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ServiceAccountPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/service-accounts/{serviceAccountId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ServiceAccountId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ServiceAccountId"
     get:
       tags: [service-accounts]
       operationId: getServiceAccount
-      x-permission: '`member:read`'
+      x-permission: "`member:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ServiceAccountResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ServiceAccountResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/service-accounts/{serviceAccountId}/disable:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ServiceAccountId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ServiceAccountId"
     post:
       tags: [service-accounts]
       operationId: disableServiceAccount
-      x-permission: '`service-account:manage`'
+      x-permission: "`service-account:manage`"
       description: No more tokens for it, through any API key or exchange. Idempotent.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Disabled (or already disabled)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ServiceAccountResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ServiceAccountResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/service-accounts/{serviceAccountId}/enable:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ServiceAccountId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ServiceAccountId"
     post:
       tags: [service-accounts]
       operationId: enableServiceAccount
-      x-permission: '`service-account:manage`'
+      x-permission: "`service-account:manage`"
       description: Idempotent.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Enabled (or already enabled)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ServiceAccountResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ServiceAccountResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ServiceAccountId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ServiceAccountId"
     post:
       tags: [service-accounts]
       operationId: createApiKey
-      x-permission: '`service-account:manage`'
+      x-permission: "`service-account:manage`"
       description: |
         A new API key for the service account. The key is in this response
         only: Pistis keeps a hash. Exchange it for an access token at
@@ -432,52 +461,52 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateApiKeyRequest' }
+            schema: { $ref: "#/components/schemas/CreateApiKeyRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created; `key` is shown only here
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CreatedApiKeyResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/CreatedApiKeyResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
     get:
       tags: [service-accounts]
       operationId: listApiKeys
-      x-permission: '`member:read`'
+      x-permission: "`member:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first, without the keys
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ApiKeyPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ApiKeyPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ServiceAccountId'
-      - $ref: '#/components/parameters/ApiKeyId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ServiceAccountId"
+      - $ref: "#/components/parameters/ApiKeyId"
     delete:
       tags: [service-accounts]
       operationId: revokeApiKey
-      x-permission: '`service-account:manage`'
+      x-permission: "`service-account:manage`"
       description: The key stops working at once (tokens it got expire within minutes).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Revoked }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Revoked }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -506,8 +535,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -516,20 +545,23 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -541,11 +573,11 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
 
     # ---------- shared ----------
     Timestamp:
@@ -573,10 +605,10 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 200 }
         email:
           oneOf:
-            - $ref: '#/components/schemas/Email'
-            - type: 'null'
-        provider: { $ref: '#/components/schemas/LinkUserProviderRequest' }
-        password: { $ref: '#/components/schemas/PasswordIdentityRequest' }
+            - $ref: "#/components/schemas/Email"
+            - type: "null"
+        provider: { $ref: "#/components/schemas/LinkUserProviderRequest" }
+        password: { $ref: "#/components/schemas/PasswordIdentityRequest" }
     UpdateUserRequest:
       type: object
       additionalProperties: false
@@ -585,23 +617,37 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 200 }
         email:
           oneOf:
-            - $ref: '#/components/schemas/Email'
-            - type: 'null'
+            - $ref: "#/components/schemas/Email"
+            - type: "null"
     UserResponse:
       type: object
-      required: [id, displayName, email, status, createdAt, updatedAt, lastSignInAt]
+      required:
+        [
+          id,
+          displayName,
+          email,
+          status,
+          createdAt,
+          updatedAt,
+          lastSignInAt,
+          version,
+        ]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the user (profile, status; not a sign-in); its `ETag`, which `If-Match` is compared with.
         id:
           type: string
           format: uuid
           description: The user's Pistis `sub`.
         displayName: { type: string }
-        email: { type: [string, 'null'] }
-        status: { $ref: '#/components/schemas/UserStatus' }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        email: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/UserStatus" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
         lastSignInAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     UserAnnouncementResponse:
       type: object
@@ -621,31 +667,31 @@ components:
           format: uuid
           description: The user's Pistis `sub` (a membership's `subject`).
         displayName: { type: string }
-        email: { type: [string, 'null'] }
-        status: { $ref: '#/components/schemas/UserStatus' }
+        email: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/UserStatus" }
     OrganizationUserPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/OrganizationUserResponse' }
+              items: { $ref: "#/components/schemas/OrganizationUserResponse" }
     UserPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/UserResponse' }
+              items: { $ref: "#/components/schemas/UserResponse" }
 
     # ---------- linked identities ----------
     Provider:
       type: string
-      pattern: '^[a-z0-9][a-z0-9:._-]{0,62}$'
+      pattern: "^[a-z0-9][a-z0-9:._-]{0,62}$"
       description: |
         The identity provider, as configured in Pistis: `google`, `github`,
         `entra:<tenant id>`, … Lowercase letters, digits and `:._-`.
@@ -662,12 +708,12 @@ components:
       additionalProperties: false
       required: [provider, subject, email, emailVerified]
       properties:
-        provider: { $ref: '#/components/schemas/Provider' }
-        subject: { $ref: '#/components/schemas/ProviderSubject' }
+        provider: { $ref: "#/components/schemas/Provider" }
+        subject: { $ref: "#/components/schemas/ProviderSubject" }
         email:
           oneOf:
-            - $ref: '#/components/schemas/Email'
-            - type: 'null'
+            - $ref: "#/components/schemas/Email"
+            - type: "null"
         emailVerified:
           type: boolean
           description: Whether the provider says it verified the email.
@@ -688,37 +734,47 @@ components:
       additionalProperties: false
       required: [login, password]
       properties:
-        login: { $ref: '#/components/schemas/Login' }
-        password: { $ref: '#/components/schemas/Password' }
+        login: { $ref: "#/components/schemas/Login" }
+        password: { $ref: "#/components/schemas/Password" }
     ChangePasswordRequest:
       type: object
       additionalProperties: false
       required: [password]
       properties:
-        password: { $ref: '#/components/schemas/Password' }
+        password: { $ref: "#/components/schemas/Password" }
     UserProviderResponse:
       type: object
-      required: [id, userId, provider, subject, email, emailVerified, createdAt, lastSignInAt]
+      required:
+        [
+          id,
+          userId,
+          provider,
+          subject,
+          email,
+          emailVerified,
+          createdAt,
+          lastSignInAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid }
         provider: { type: string }
         subject: { type: string }
-        email: { type: [string, 'null'] }
+        email: { type: [string, "null"] }
         emailVerified: { type: boolean }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
         lastSignInAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     UserProviderPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/UserProviderResponse' }
+              items: { $ref: "#/components/schemas/UserProviderResponse" }
 
     # ---------- service accounts ----------
     ServiceAccountStatus:
@@ -733,7 +789,17 @@ components:
         description: { type: string, maxLength: 2000 }
     ServiceAccountResponse:
       type: object
-      required: [id, organizationId, name, description, status, createdBy, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          name,
+          description,
+          status,
+          createdBy,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id:
           type: string
@@ -742,33 +808,49 @@ components:
         organizationId: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/ServiceAccountStatus' }
+        status: { $ref: "#/components/schemas/ServiceAccountStatus" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     ServiceAccountPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ServiceAccountResponse' }
+              items: { $ref: "#/components/schemas/ServiceAccountResponse" }
     CreateApiKeyRequest:
       type: object
       additionalProperties: false
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 200, description: What the key is for. }
+        name:
+          {
+            type: string,
+            minLength: 1,
+            maxLength: 200,
+            description: What the key is for.,
+          }
         expiresAt:
           oneOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
           description: Optional; after it, the key stops working.
     ApiKeyResponse:
       type: object
-      required: [id, serviceAccountId, name, prefix, expiresAt, lastUsedAt, createdBy, createdAt]
+      required:
+        [
+          id,
+          serviceAccountId,
+          name,
+          prefix,
+          expiresAt,
+          lastUsedAt,
+          createdBy,
+          createdAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         serviceAccountId: { type: string, format: uuid }
@@ -778,17 +860,17 @@ components:
           description: The key's first characters, to recognise it; never the whole key.
         expiresAt:
           oneOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
         lastUsedAt:
           oneOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
     CreatedApiKeyResponse:
       allOf:
-        - $ref: '#/components/schemas/ApiKeyResponse'
+        - $ref: "#/components/schemas/ApiKeyResponse"
         - type: object
           required: [key]
           properties:
@@ -797,17 +879,18 @@ components:
               description: The API key itself (`aos_…`), shown only in this response.
     ApiKeyPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/ApiKeyResponse' }
+              items: { $ref: "#/components/schemas/ApiKeyResponse" }
 
     # ---------- pagination ----------
     PageMeta:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }

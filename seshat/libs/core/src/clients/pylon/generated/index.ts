@@ -148,6 +148,7 @@ export type {
   GetUsageErrors,
   GetUsageResponse,
   GetUsageResponses,
+  IfMatch,
   Limit,
   ListAgentModelKeysData,
   ListAgentModelKeysError,

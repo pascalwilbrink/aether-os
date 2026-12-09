@@ -10,7 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@kairos/core';
+import {
+  RequirePermission,
+  Created,
+  ZodSerializerDto,
+  ETag,
+} from '@kairos/core';
 
 import { AutomationRunsService } from './automation-runs.service.js';
 import { AutomationsService } from './automations.service.js';
@@ -49,6 +54,7 @@ export class AutomationsController {
   @Created()
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
+  @ETag()
   create(
     @Param() { organizationId, projectId }: AutomationsParams,
     @Body() body: AutomationRequest,
@@ -59,6 +65,7 @@ export class AutomationsController {
   @Get(':automationId')
   @RequirePermission('automation:read', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
+  @ETag()
   get(@Param() { organizationId, projectId, automationId }: AutomationParams) {
     return this.automations.get(organizationId, projectId, automationId);
   }
@@ -66,6 +73,7 @@ export class AutomationsController {
   @Put(':automationId')
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
+  @ETag()
   update(
     @Param() { organizationId, projectId, automationId }: AutomationParams,
     @Body() body: AutomationRequest,
@@ -82,6 +90,7 @@ export class AutomationsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
+  @ETag()
   pause(
     @Param() { organizationId, projectId, automationId }: AutomationParams,
   ) {
@@ -92,6 +101,7 @@ export class AutomationsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
+  @ETag()
   resume(
     @Param() { organizationId, projectId, automationId }: AutomationParams,
   ) {
@@ -102,6 +112,7 @@ export class AutomationsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(AutomationResponse)
+  @ETag()
   archive(
     @Param() { organizationId, projectId, automationId }: AutomationParams,
   ) {

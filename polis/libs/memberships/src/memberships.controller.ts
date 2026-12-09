@@ -17,6 +17,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@polis/core';
 
 import { CreateMembershipRequest } from './dto/create-membership.request.js';
@@ -38,6 +39,7 @@ export class MembershipsController {
   @Created()
   @RequirePermission('member:manage')
   @ZodSerializerDto(MembershipResponse)
+  @ETag()
   create(
     @Param() { organizationId }: MembershipsParams,
     @Body() body: CreateMembershipRequest,
@@ -59,6 +61,7 @@ export class MembershipsController {
   @Get(':membershipId')
   @RequirePermission('member:read')
   @ZodSerializerDto(MembershipResponse)
+  @ETag()
   findById(@Param() { organizationId, membershipId }: MembershipParams) {
     return this.memberships.findById(organizationId, membershipId);
   }
@@ -66,6 +69,7 @@ export class MembershipsController {
   @Put(':membershipId')
   @RequirePermission('member:manage')
   @ZodSerializerDto(MembershipResponse)
+  @ETag()
   update(
     @Param() { organizationId, membershipId }: MembershipParams,
     @Body() body: UpdateMembershipRequest,

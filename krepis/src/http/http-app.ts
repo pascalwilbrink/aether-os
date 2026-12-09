@@ -6,6 +6,7 @@ import { runWithRequestContext } from '../auth/request-context.js';
 import { runWithTraceContext } from '../telemetry/trace-context.js';
 
 import { LocationInterceptor } from './created.js';
+import { ETagInterceptor, ifMatchOf } from './etag.js';
 import { ProblemDetailsFilter } from './problem-details.filter.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
@@ -19,7 +20,9 @@ export const UNVERSIONED_PATHS = ['health', 'health/live'];
  * Applies the platform's HTTP conventions to a Nest app: the `/v1` prefix,
  * strict validation of Zod DTOs (`ZodValidationPipe`), responses checked and stripped
  * against their schema where a handler declares `@ZodSerializerDto`,
- * `Location` on `201`s from handlers marked `@Created`,
+ * `Location` on `201`s from handlers marked `@Created`, `ETag` on
+ * responses of handlers marked `@ETag` and the request's `If-Match` kept
+ * for `assertIfMatch`,
  * problem details for every error, and the request's trace context
  * (`traceparent`) kept for the request, so events emitted while handling it
  * carry it on, and a request context in which the `AuthGuard` (if the
@@ -43,6 +46,12 @@ export function configureHttpApp(
   app: INestApplication,
   options: HttpAppOptions = {},
 ): INestApplication {
+  // Only versions are entity tags (`@ETag`): Express's own, a hash of each
+  // body, would be sent back as `If-Match` and never match.
+  const express = app.getHttpAdapter().getInstance() as {
+    set?: (setting: string, value: unknown) => void;
+  };
+  express.set?.('etag', false);
   app.setGlobalPrefix(API_VERSION_PREFIX, {
     exclude: [...UNVERSIONED_PATHS, ...(options.unversionedPaths ?? [])],
   });
@@ -52,11 +61,14 @@ export function configureHttpApp(
       _response: unknown,
       next: () => void,
     ) =>
-      runWithTraceContext(request.headers, () => runWithRequestContext(next)),
+      runWithTraceContext(request.headers, () =>
+        runWithRequestContext(next, { ifMatch: ifMatchOf(request.headers) }),
+      ),
   );
   app.useGlobalPipes(new ZodValidationPipe());
   const reflector = app.get(Reflector);
   app.useGlobalInterceptors(
+    new ETagInterceptor(reflector),
     new LocationInterceptor(reflector),
     new ZodSerializerInterceptor(reflector),
   );

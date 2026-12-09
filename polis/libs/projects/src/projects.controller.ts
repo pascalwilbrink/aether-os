@@ -15,6 +15,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@polis/core';
 
 import { CreateProjectRequest } from './dto/create-project.request.js';
@@ -34,6 +35,7 @@ export class ProjectsController {
   @Created()
   @RequirePermission('project:create')
   @ZodSerializerDto(ProjectResponse)
+  @ETag()
   create(
     @Param() { organizationId }: ProjectsParams,
     @Body() body: CreateProjectRequest,
@@ -56,6 +58,7 @@ export class ProjectsController {
   @RequirePermission('project:read', { project: 'projectId' })
   @PlatformAccess('platform:read')
   @ZodSerializerDto(ProjectResponse)
+  @ETag()
   findById(@Param() { organizationId, projectId }: ProjectParams) {
     return this.projects.findById(organizationId, projectId);
   }
@@ -64,6 +67,7 @@ export class ProjectsController {
   @RequirePermission('project:manage', { project: 'projectId' })
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(ProjectResponse)
+  @ETag()
   archive(@Param() { organizationId, projectId }: ProjectParams) {
     return this.projects.archive(organizationId, projectId);
   }
@@ -71,6 +75,7 @@ export class ProjectsController {
   @Put(':projectId/department')
   @RequirePermission('project:manage', { project: 'projectId' })
   @ZodSerializerDto(ProjectResponse)
+  @ETag()
   setDepartment(
     @Param() { organizationId, projectId }: ProjectParams,
     @Body() body: SetProjectDepartmentRequest,

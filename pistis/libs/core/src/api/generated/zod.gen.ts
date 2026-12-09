@@ -28,6 +28,7 @@ export const zUpdateUserRequest = z.object({
 });
 
 export const zUserResponse = z.object({
+    version: z.int().gte(1),
     id: z.uuid(),
     displayName: z.string(),
     email: z.string().nullable(),
@@ -254,6 +255,15 @@ export const zCursor = z.string().min(1).max(1024);
 export const zCommonOpenapiCursor = z.string().min(1).max(1024);
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export const zIfMatch = z.string().max(256);
+
+/**
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
@@ -286,6 +296,10 @@ export const zGetUserResponse = zUserResponse;
 
 export const zUpdateUserBody = zUpdateUserRequest;
 
+export const zUpdateUserHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zUpdateUserPath = z.object({
     userId: z.uuid()
 });
@@ -295,6 +309,10 @@ export const zUpdateUserPath = z.object({
  */
 export const zUpdateUserResponse = zUserResponse;
 
+export const zDisableUserHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
 export const zDisableUserPath = z.object({
     userId: z.uuid()
 });
@@ -303,6 +321,10 @@ export const zDisableUserPath = z.object({
  * Disabled (or already disabled)
  */
 export const zDisableUserResponse = zUserResponse;
+
+export const zEnableUserHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
 
 export const zEnableUserPath = z.object({
     userId: z.uuid()

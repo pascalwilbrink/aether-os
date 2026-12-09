@@ -9,7 +9,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@agora/core';
+import {
+  RequirePermission,
+  Created,
+  ZodSerializerDto,
+  ETag,
+} from '@agora/core';
 
 import { AgentPage } from './dto/agent-page.response.js';
 import { AgentParams } from './dto/agent.params.js';
@@ -27,6 +32,7 @@ export class AgentsController {
   @Created()
   @RequirePermission('agent:write')
   @ZodSerializerDto(AgentResponse)
+  @ETag()
   create(
     @Param() { organizationId }: AgentsParams,
     @Body() body: CreateAgentRequest,
@@ -47,6 +53,7 @@ export class AgentsController {
   @Get(':agentId')
   @RequirePermission('agent:read')
   @ZodSerializerDto(AgentResponse)
+  @ETag()
   findById(@Param() { organizationId, agentId }: AgentParams) {
     return this.agents.findById(organizationId, agentId);
   }
@@ -55,6 +62,7 @@ export class AgentsController {
   @RequirePermission('agent:write')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(AgentResponse)
+  @ETag()
   archive(@Param() { organizationId, agentId }: AgentParams) {
     return this.agents.archive(organizationId, agentId);
   }
