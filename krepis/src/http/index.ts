@@ -1,4 +1,5 @@
 export * from './created.js';
+export * from './etag.js';
 export * from './http-app.js';
 export * from './problem.js';
 export * from './problem-details.filter.js';

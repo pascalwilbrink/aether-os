@@ -53,6 +53,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -91,6 +92,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OrganizationResponse' }
@@ -108,6 +111,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OrganizationResponse' }
@@ -121,16 +126,21 @@ paths:
       tags: [organizations]
       operationId: suspendOrganization
       x-permission: '`platform:manage`'
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Suspended (or already suspended)
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OrganizationResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/activate:
     parameters:
@@ -139,16 +149,21 @@ paths:
       tags: [organizations]
       operationId: activateOrganization
       x-permission: '`platform:manage`'
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Active (or already active)
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OrganizationResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/departments:
     parameters:
@@ -172,6 +187,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -215,6 +231,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DepartmentResponse' }
@@ -233,17 +251,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateDepartmentRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DepartmentResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/departments/{departmentId}/archive:
     parameters:
@@ -256,17 +279,22 @@ paths:
       description: |
         Archives the department (final). Refused while an active project is
         in it (`DEPARTMENT_HAS_PROJECTS`): move those projects out first.
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DepartmentResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/persons/announce:
     post:
@@ -317,6 +345,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -368,6 +397,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PersonResponse' }
@@ -387,21 +418,28 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/PersonRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PersonResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
     delete:
       tags: [persons]
       operationId: deletePerson
       x-permission: '`member:manage`'
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -409,6 +447,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/teams:
     parameters:
@@ -434,6 +473,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -486,6 +526,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TeamResponse' }
@@ -505,17 +547,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateTeamRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TeamResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/teams/{teamId}/archive:
     parameters:
@@ -526,17 +573,22 @@ paths:
       operationId: archiveTeam
       x-permission: '`org:manage`'
       description: Archives the team (final); its members and departments stay, for the record.
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TeamResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/teams/{teamId}/members:
     parameters:
@@ -631,6 +683,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -674,6 +727,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectResponse' }
@@ -688,17 +743,22 @@ paths:
       tags: [projects]
       operationId: archiveProject
       x-permission: '`project:manage` in that project'
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Archived (or already archived)
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/projects/{projectId}/department:
     parameters:
@@ -717,17 +777,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SetProjectDepartmentRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/organizations/{organizationId}/memberships:
     parameters:
@@ -748,6 +813,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -791,6 +857,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MembershipResponse' }
@@ -808,17 +876,22 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateMembershipRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MembershipResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
     delete:
       tags: [memberships]
       operationId: deleteMembership
@@ -826,6 +899,8 @@ paths:
       description: |
         Removes the principal from the organization; never its last owner
         (`LAST_OWNER`).
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -833,6 +908,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/memberships:
     get:
@@ -892,6 +968,7 @@ paths:
         '201':
           description: Created
           headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
             Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
           content:
             application/json:
@@ -931,6 +1008,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: OK
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectMembershipResponse' }
@@ -946,21 +1025,28 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateProjectMembershipRequest' }
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: './common.openapi.yaml#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectMembershipResponse' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
     delete:
       tags: [project-memberships]
       operationId: deleteProjectMembership
       x-permission: '`project-member:manage` in that project'
+      parameters:
+        - $ref: './common.openapi.yaml#/components/parameters/IfMatch'
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -968,6 +1054,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/DomainError' }
+        '412': { $ref: './common.openapi.yaml#/components/responses/VersionMismatch' }
 
   /v1/project-memberships:
     get:
@@ -1417,7 +1504,7 @@ components:
         roles: { $ref: '#/components/schemas/OrganizationRoles' }
     MembershipResponse:
       type: object
-      required: [id, organizationId, subjectType, subject, roles, createdBy, createdAt, updatedAt]
+      required: [id, organizationId, subjectType, subject, roles, version, createdBy, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -1426,6 +1513,7 @@ components:
         roles:
           type: array
           items: { $ref: '#/components/schemas/OrganizationRole' }
+        version: { $ref: '#/components/schemas/Version' }
         createdBy: { type: string }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }
@@ -1462,7 +1550,7 @@ components:
         role: { $ref: '#/components/schemas/ProjectRole' }
     ProjectMembershipResponse:
       type: object
-      required: [id, organizationId, projectId, subjectType, subject, role, createdBy, createdAt, updatedAt]
+      required: [id, organizationId, projectId, subjectType, subject, role, version, createdBy, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -1470,6 +1558,7 @@ components:
         subjectType: { $ref: '#/components/schemas/SubjectType' }
         subject: { type: string }
         role: { $ref: '#/components/schemas/ProjectRole' }
+        version: { $ref: '#/components/schemas/Version' }
         createdBy: { type: string }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         updatedAt: { $ref: '#/components/schemas/Timestamp' }

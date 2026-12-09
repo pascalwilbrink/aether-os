@@ -17,6 +17,7 @@ import {
   ZodSerializerDto,
   RATE_LIMITS,
   RateLimit,
+  ETag,
 } from '@polis/core';
 
 import { CreateOrganizationRequest } from './dto/create-organization.request.js';
@@ -36,6 +37,7 @@ export class OrganizationsController {
   @Created()
   @Authenticated()
   @ZodSerializerDto(OrganizationResponse)
+  @ETag()
   create(@Body() body: CreateOrganizationRequest) {
     return this.organizations.create(body);
   }
@@ -50,6 +52,7 @@ export class OrganizationsController {
   @Get('by-slug/:slug')
   @Authenticated()
   @ZodSerializerDto(OrganizationResponse)
+  @ETag()
   findBySlug(@Param() { slug }: OrganizationBySlugParams) {
     return this.organizations.findBySlug(slug);
   }
@@ -58,6 +61,7 @@ export class OrganizationsController {
   @RequirePermission('org:read')
   @PlatformAccess('platform:read')
   @ZodSerializerDto(OrganizationResponse)
+  @ETag()
   findById(@Param() { organizationId }: OrganizationParams) {
     return this.organizations.findById(organizationId);
   }
@@ -66,6 +70,7 @@ export class OrganizationsController {
   @PlatformAccess('platform:manage')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(OrganizationResponse)
+  @ETag()
   suspend(@Param() { organizationId }: OrganizationParams) {
     return this.organizations.suspend(organizationId);
   }
@@ -74,6 +79,7 @@ export class OrganizationsController {
   @PlatformAccess('platform:manage')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(OrganizationResponse)
+  @ETag()
   activate(@Param() { organizationId }: OrganizationParams) {
     return this.organizations.activate(organizationId);
   }

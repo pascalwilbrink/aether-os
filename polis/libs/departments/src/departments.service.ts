@@ -11,6 +11,7 @@ import {
   Transactional,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@polis/core';
 import { OrganizationsService } from '@polis/organizations';
 
@@ -113,6 +114,7 @@ export class DepartmentsService {
   ): Promise<DepartmentResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, departmentId, true);
+    assertIfMatch(entity.version, `Department ${departmentId}`);
     if (entity.status !== 'active') {
       throw new DepartmentArchivedError(departmentId);
     }
@@ -143,6 +145,7 @@ export class DepartmentsService {
   ): Promise<DepartmentResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, departmentId, true);
+    assertIfMatch(entity.version, `Department ${departmentId}`);
     if (entity.status === 'archived') {
       return this.mapper.toResponse(entity);
     }

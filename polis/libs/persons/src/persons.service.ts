@@ -12,6 +12,7 @@ import {
   type DomainEvent,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@polis/core';
 import { OrganizationsService } from '@polis/organizations';
 import { UsersService, type UserSnapshot } from '@polis/users';
@@ -153,6 +154,7 @@ export class PersonsService {
   ): Promise<PersonResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, personId, true);
+    assertIfMatch(entity.version, `Person ${personId}`);
     const fields = personFields(dto);
     const fieldsChanged = (Object.keys(fields) as (keyof typeof fields)[]).some(
       (key) => entity[key] !== fields[key],
@@ -192,6 +194,7 @@ export class PersonsService {
   async delete(organizationId: string, personId: string): Promise<void> {
     await this.organizations.assertAcceptsWrites(organizationId);
     const entity = await this.load(organizationId, personId, true);
+    assertIfMatch(entity.version, `Person ${personId}`);
     const version = entity.version + 1;
     await this.departments.removeAll(entity.id);
     await this.persons.delete({ id: entity.id });

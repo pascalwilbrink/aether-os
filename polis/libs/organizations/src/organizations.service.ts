@@ -15,6 +15,7 @@ import {
   type Page,
   type PageRequest,
   AccessControl,
+  assertIfMatch,
 } from '@polis/core';
 
 import type { CreateOrganizationRequest } from './dto/create-organization.request.js';
@@ -163,6 +164,7 @@ export class OrganizationsService {
     action: OrganizationAction,
   ): Promise<OrganizationResponse> {
     const entity = await this.load(id, true);
+    assertIfMatch(entity.version, `Organization ${id}`);
     const next = nextOrganizationStatus(entity.status, action);
     if (next !== entity.status) {
       entity.status = next;

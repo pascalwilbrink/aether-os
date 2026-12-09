@@ -16,6 +16,7 @@ import {
   RequirePermission,
   Created,
   ZodSerializerDto,
+  ETag,
 } from '@polis/core';
 
 import { ListPersonsQuery } from './dto/list-persons.query.js';
@@ -34,6 +35,7 @@ export class PersonsController {
   @Created()
   @RequirePermission('member:manage')
   @ZodSerializerDto(PersonResponse)
+  @ETag()
   create(
     @Param() { organizationId }: PersonsParams,
     @Body() body: PersonRequest,
@@ -56,6 +58,7 @@ export class PersonsController {
   @RequirePermission('member:read')
   @PlatformAccess('platform:read')
   @ZodSerializerDto(PersonResponse)
+  @ETag()
   findById(@Param() { organizationId, personId }: PersonParams) {
     return this.persons.findById(organizationId, personId);
   }
@@ -63,6 +66,7 @@ export class PersonsController {
   @Put(':personId')
   @RequirePermission('member:manage')
   @ZodSerializerDto(PersonResponse)
+  @ETag()
   update(
     @Param() { organizationId, personId }: PersonParams,
     @Body() body: PersonRequest,

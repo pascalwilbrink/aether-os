@@ -7,13 +7,18 @@ import type { Principal } from './principal.js';
 export interface RequestContext {
   /** Set by the authentication guard once the token checks out. */
   principal?: Principal;
+  /** The request's `If-Match` header, for `assertIfMatch` (`http/etag.ts`). */
+  ifMatch?: string;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
-/** Runs `fn` with a fresh request context. */
-export function runWithRequestContext<T>(fn: () => T): T {
-  return storage.run({}, fn);
+/** Runs `fn` with a fresh request context, starting from `initial`. */
+export function runWithRequestContext<T>(
+  fn: () => T,
+  initial: RequestContext = {},
+): T {
+  return storage.run({ ...initial }, fn);
 }
 
 export function currentRequestContext(): RequestContext | undefined {

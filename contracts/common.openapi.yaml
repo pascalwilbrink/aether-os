@@ -27,6 +27,16 @@ components:
         the first page. A cursor only works with the filters it was made with
         (otherwise `400 INVALID_CURSOR`).
       schema: { type: string, minLength: 1, maxLength: 1024 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+        or a bare `3` too, `*` for any). The change is refused with
+        `412 VERSION_MISMATCH` when the resource has changed since; leave it
+        out to skip the check (`docs/api.md`, Optimistic concurrency).
+      schema: { type: string, maxLength: 256 }
 
   schemas:
     Problem:
@@ -88,6 +98,11 @@ components:
       description: Pass as `cursor` to get the next page; `null` on the last page.
 
   headers:
+    ETag:
+      description: |
+        The resource's `version` as an entity tag (`"3"`), for `If-Match`
+        on a change (`docs/api.md`, Optimistic concurrency).
+      schema: { type: string }
     Location:
       description: |
         Where the created resource is (a path under `/v1`, e.g.
@@ -101,6 +116,14 @@ components:
       schema: { type: integer, minimum: 0 }
 
   responses:
+    VersionMismatch:
+      description: |
+        `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+        `version`; someone changed it since it was read. Read it again and
+        retry.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     BadRequest:
       description: |
         The request is invalid: `VALIDATION_FAILED` (with `errors`) or
