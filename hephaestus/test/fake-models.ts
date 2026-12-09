@@ -1,6 +1,7 @@
 import type { MastraModelConfig } from '@mastra/core/llm';
 
-import { SecretStore, type ApiTypes } from '@hephaestus/core';
+import { PreconditionFailedException } from '@nestjs/common';
+import { ifMatches, SecretStore, type ApiTypes } from '@hephaestus/core';
 import {
   Pylon,
   PylonModels,
@@ -275,7 +276,7 @@ export class FakePylon extends Pylon {
   readonly checks: TaskBudgets[] = [];
   readonly treeBudgets = new Map<
     string,
-    { limitUsd: string | null; token: string }
+    { limitUsd: string | null; token: string; version: number }
   >();
 
   constructor(private readonly models?: ScriptedPylonModels) {
@@ -301,8 +302,17 @@ export class FakePylon extends Pylon {
     taskTreeId: string,
     limitUsd: string | null,
     callerToken: string,
+    ifMatch?: string,
   ): Promise<ApiTypes.BudgetResponse> {
-    this.treeBudgets.set(taskTreeId, { limitUsd, token: callerToken });
+    const version = this.treeBudgets.get(taskTreeId)?.version ?? 0;
+    if (ifMatch !== undefined && !ifMatches(ifMatch, version)) {
+      throw new PreconditionFailedException(`Budget at version ${version}`);
+    }
+    this.treeBudgets.set(taskTreeId, {
+      limitUsd,
+      token: callerToken,
+      version: version + 1,
+    });
     return Promise.resolve(this.response(taskTreeId));
   }
 
@@ -327,6 +337,7 @@ export class FakePylon extends Pylon {
       spentUsd: '0.000000',
       windowStart: null,
       thresholdPercent: 80,
+      version: this.treeBudgets.get(taskTreeId)?.version ?? 0,
       updatedAt: limitUsd === null ? null : new Date().toISOString(),
     };
   }

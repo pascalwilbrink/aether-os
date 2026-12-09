@@ -28,11 +28,11 @@ tags:
 paths:
   /v1/organizations/{organizationId}/github/connect:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [installations]
       operationId: connectGitHub
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Starts connecting the GitHub App: a single-use `state` (10 minutes)
         bound to this organization and the caller, and the app's installation
@@ -41,25 +41,25 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GitHubConnectRequest' }
+            schema: { $ref: "#/components/schemas/GitHubConnectRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GitHubConnectResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/GitHubConnectResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/github/setup:
     get:
       tags: [github]
       operationId: githubSetup
-      x-permission: 'none: GitHub sends the browser here after an installation; the single-use `state` and the installing person''s GitHub authorization (`code`) are the proof'
+      x-permission: "none: GitHub sends the browser here after an installation; the single-use `state` and the installing person's GitHub authorization (`code`) are the proof"
       security: []
       description: |
         Where GitHub sends people after installing the app (its callback
@@ -70,12 +70,32 @@ paths:
         repositories for the state's organization. Always answers with a
         redirect back to Iris: `?github=connected`, or `?github=failed&reason=…`.
       parameters:
-        - { name: installation_id, in: query, required: false, schema: { type: string, pattern: '^[0-9]{1,20}$' } }
-        - { name: setup_action, in: query, required: false, schema: { type: string, maxLength: 50 } }
-        - { name: state, in: query, required: false, schema: { type: string, maxLength: 200 } }
-        - { name: code, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - {
+            name: installation_id,
+            in: query,
+            required: false,
+            schema: { type: string, pattern: "^[0-9]{1,20}$" },
+          }
+        - {
+            name: setup_action,
+            in: query,
+            required: false,
+            schema: { type: string, maxLength: 50 },
+          }
+        - {
+            name: state,
+            in: query,
+            required: false,
+            schema: { type: string, maxLength: 200 },
+          }
+        - {
+            name: code,
+            in: query,
+            required: false,
+            schema: { type: string, maxLength: 200 },
+          }
       responses:
-        '303':
+        "303":
           description: Back to Iris.
           headers:
             Location: { schema: { type: string } }
@@ -84,7 +104,7 @@ paths:
     post:
       tags: [github]
       operationId: githubWebhook
-      x-permission: 'none: every delivery is verified with `X-Hub-Signature-256` (the app''s webhook secret) before anything else'
+      x-permission: "none: every delivery is verified with `X-Hub-Signature-256` (the app's webhook secret) before anything else"
       security: []
       description: |
         GitHub's webhook deliveries. Unverified requests are refused (`401`).
@@ -95,119 +115,134 @@ paths:
         `pull_request` events on connected repositories publish
         `git.pull-request.updated`.
       parameters:
-        - { name: x-github-event, in: header, required: true, schema: { type: string, maxLength: 100 } }
-        - { name: x-github-delivery, in: header, required: true, schema: { type: string, maxLength: 100 } }
-        - { name: x-hub-signature-256, in: header, required: true, schema: { type: string, maxLength: 100 } }
+        - {
+            name: x-github-event,
+            in: header,
+            required: true,
+            schema: { type: string, maxLength: 100 },
+          }
+        - {
+            name: x-github-delivery,
+            in: header,
+            required: true,
+            schema: { type: string, maxLength: 100 },
+          }
+        - {
+            name: x-hub-signature-256,
+            in: header,
+            required: true,
+            schema: { type: string, maxLength: 100 },
+          }
       requestBody:
         required: true
         content:
           application/json:
             schema: { type: object }
       responses:
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-        '202': { description: Accepted (or already received). }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "202": { description: Accepted (or already received). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/installations:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [installations]
       operationId: listInstallations
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/InstallationPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/InstallationPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/installations/{installationId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/InstallationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/InstallationId"
     get:
       tags: [installations]
       operationId: getInstallation
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/InstallationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/InstallationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/installations/{installationId}/sync:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/InstallationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/InstallationId"
     post:
       tags: [installations]
       operationId: syncInstallation
-      x-permission: '`org:manage`'
+      x-permission: "`org:manage`"
       description: |
         Reads the installation and its repositories from GitHub again (when a
         webhook was missed). Same effect as the webhooks: repositories it no
         longer covers lose their links.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/InstallationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/InstallationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/repositories:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [repositories]
       operationId: listRepositories
-      x-permission: '`org:read`'
+      x-permission: "`org:read`"
       description: The repositories the organization's installations cover (`available`), to link to projects.
       parameters:
         - name: installationId
           in: query
           required: false
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: By full name
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RepositoryPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/RepositoryPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/repositories:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [repositories]
       operationId: linkRepository
-      x-permission: '`project:manage` in that project'
+      x-permission: "`project:manage` in that project"
       description: |
         Links one of the organization's available repositories to the
         project, which is then repository-backed (`../docs/tasks.md`). A
@@ -216,79 +251,80 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LinkRepositoryRequest' }
+            schema: { $ref: "#/components/schemas/LinkRepositoryRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RepositoryLinkResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/RepositoryLinkResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [repositories]
       operationId: listRepositoryLinks
-      x-permission: '`project:read` in that project'
+      x-permission: "`project:read` in that project"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RepositoryLinkPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/RepositoryLinkPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/repositories/{linkId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/LinkId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LinkId"
     get:
       tags: [repositories]
       operationId: getRepositoryLink
-      x-permission: '`project:read` in that project'
+      x-permission: "`project:read` in that project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RepositoryLinkResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/RepositoryLinkResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [repositories]
       operationId: unlinkRepository
-      x-permission: '`project:manage` in that project'
+      x-permission: "`project:manage` in that project"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Unlinked }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Unlinked }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/repositories/{linkId}/tokens:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/LinkId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LinkId"
     post:
       tags: [repositories]
       operationId: createRepositoryToken
-      x-permission: '`repository:token` in that project, with a task token (Hephaestus, for one of the project''s tasks)'
+      x-permission: "`repository:token` in that project, with a task token (Hephaestus, for one of the project's tasks)"
       description: |
         A GitHub installation token for this one repository, at most an hour,
         never stored. `read`: contents and metadata, to clone and fetch.
@@ -298,29 +334,30 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateRepositoryTokenRequest' }
+            schema:
+              { $ref: "#/components/schemas/CreateRepositoryTokenRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RepositoryTokenResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/RepositoryTokenResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/repositories/{linkId}/files:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/LinkId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LinkId"
     get:
       tags: [repositories]
       operationId: listRepositoryFiles
-      x-permission: '`project:read` in that project; platform services with `platform:read` (Seshat)'
+      x-permission: "`project:read` in that project; platform services with `platform:read` (Seshat)"
       description: |
         The files of the linked repository at the head of its default
         branch, under the given paths: a path ending in `/` is a folder
@@ -339,51 +376,51 @@ paths:
             type: array
             minItems: 1
             maxItems: 20
-            items: { $ref: '#/components/schemas/RepositoryPath' }
+            items: { $ref: "#/components/schemas/RepositoryPath" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RepositoryFilesResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/RepositoryFilesResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/repositories/{linkId}/blobs/{sha}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/LinkId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LinkId"
       - name: sha
         in: path
         required: true
         description: A blob's SHA, from `GET …/files`.
-        schema: { type: string, pattern: '^[0-9a-f]{40}$' }
+        schema: { type: string, pattern: "^[0-9a-f]{40}$" }
     get:
       tags: [repositories]
       operationId: getRepositoryBlob
-      x-permission: '`project:read` in that project; platform services with `platform:read` (Seshat)'
+      x-permission: "`project:read` in that project; platform services with `platform:read` (Seshat)"
       description: A file's bytes in the linked repository, by its blob SHA (at most 10 MiB).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: The blob's bytes.
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/webhook-deliveries/{deliveryId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
       - name: deliveryId
         in: path
         required: true
@@ -392,22 +429,22 @@ paths:
     get:
       tags: [webhooks]
       operationId: getWebhookDelivery
-      x-permission: '`org:read`; platform services with `platform:read` (Kairos)'
+      x-permission: "`org:read`; platform services with `platform:read` (Kairos)"
       description: |
         A webhook delivery GitHub sent for one of the organization's
         installations, with its full payload: what an event left out, such
         as an issue's body or a comment (untrusted: written by whoever
         opened or commented).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WebhookDeliveryResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WebhookDeliveryResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -431,8 +468,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -441,21 +478,25 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
-    TooManyRequests: { $ref: './common.openapi.yaml#/components/responses/TooManyRequests' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
+    TooManyRequests:
+      { $ref: "./common.openapi.yaml#/components/responses/TooManyRequests" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -468,11 +509,11 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
 
     # ---------- shared ----------
     Timestamp:
@@ -482,7 +523,8 @@ components:
       type: object
       required: [nextCursor]
       properties:
-        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- connecting ----------
     GitHubConnectRequest:
@@ -492,7 +534,7 @@ components:
         returnTo:
           type: string
           maxLength: 500
-          pattern: '^/[A-Za-z0-9_-]'
+          pattern: "^/[A-Za-z0-9_-]"
           description: A path in Iris to come back to after the installation (default `/orgs/<organizationId>`).
     GitHubConnectResponse:
       type: object
@@ -502,16 +544,29 @@ components:
           type: string
           format: uri
           description: The GitHub App's installation page, with the `state`.
-        expiresAt: { $ref: '#/components/schemas/Timestamp' }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
 
     # ---------- installations ----------
     InstallationStatus:
       type: string
       enum: [active, suspended, deleted]
-      description: '`deleted`: uninstalled on GitHub; its repositories are unavailable and their links gone.'
+      description: "`deleted`: uninstalled on GitHub; its repositories are unavailable and their links gone."
     InstallationResponse:
       type: object
-      required: [id, organizationId, provider, externalId, account, repositorySelection, status, createdBy, createdAt, updatedAt, version]
+      required:
+        [
+          id,
+          organizationId,
+          provider,
+          externalId,
+          account,
+          repositorySelection,
+          status,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -529,29 +584,41 @@ components:
           type: string
           enum: [all, selected]
           description: Whether the installation covers all the account's repositories or a chosen few.
-        status: { $ref: '#/components/schemas/InstallationStatus' }
+        status: { $ref: "#/components/schemas/InstallationStatus" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
         version: { type: integer, minimum: 1 }
     InstallationPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/InstallationResponse' }
+              items: { $ref: "#/components/schemas/InstallationResponse" }
 
     # ---------- repositories ----------
     RepositoryStatus:
       type: string
       enum: [available, removed]
-      description: '`removed`: the installation no longer covers it (or was uninstalled).'
+      description: "`removed`: the installation no longer covers it (or was uninstalled)."
     RepositoryResponse:
       type: object
-      required: [id, organizationId, installationId, externalId, fullName, defaultBranch, private, status, createdAt, updatedAt]
+      required:
+        [
+          id,
+          organizationId,
+          installationId,
+          externalId,
+          fullName,
+          defaultBranch,
+          private,
+          status,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -561,21 +628,21 @@ components:
           description: GitHub's repository ID.
         fullName:
           type: string
-          description: '`owner/name`.'
+          description: "`owner/name`."
         defaultBranch: { type: string }
         private: { type: boolean }
-        status: { $ref: '#/components/schemas/RepositoryStatus' }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        status: { $ref: "#/components/schemas/RepositoryStatus" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
     RepositoryPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/RepositoryResponse' }
+              items: { $ref: "#/components/schemas/RepositoryResponse" }
 
     # ---------- links ----------
     LinkRepositoryRequest:
@@ -586,23 +653,24 @@ components:
         repositoryId: { type: string, format: uuid }
     RepositoryLinkResponse:
       type: object
-      required: [id, organizationId, projectId, repository, createdBy, createdAt]
+      required:
+        [id, organizationId, projectId, repository, createdBy, createdAt]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
-        repository: { $ref: '#/components/schemas/RepositoryResponse' }
+        repository: { $ref: "#/components/schemas/RepositoryResponse" }
         createdBy: { type: string }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
     RepositoryLinkPage:
       allOf:
-        - $ref: '#/components/schemas/PageMeta'
+        - $ref: "#/components/schemas/PageMeta"
         - type: object
           required: [items]
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/RepositoryLinkResponse' }
+              items: { $ref: "#/components/schemas/RepositoryLinkResponse" }
 
     # ---------- tokens ----------
     RepositoryAccess:
@@ -613,7 +681,7 @@ components:
       additionalProperties: false
       required: [access]
       properties:
-        access: { $ref: '#/components/schemas/RepositoryAccess' }
+        access: { $ref: "#/components/schemas/RepositoryAccess" }
     RepositoryTokenResponse:
       type: object
       required: [token, expiresAt, access, repository, committer]
@@ -621,8 +689,8 @@ components:
         token:
           type: string
           description: Use as the password with user `x-access-token` for HTTPS Git, or as a bearer token for GitHub's API. Never store it.
-        expiresAt: { $ref: '#/components/schemas/Timestamp' }
-        access: { $ref: '#/components/schemas/RepositoryAccess' }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        access: { $ref: "#/components/schemas/RepositoryAccess" }
         repository:
           type: object
           required: [fullName, cloneUrl, defaultBranch, apiUrl]
@@ -654,14 +722,19 @@ components:
       properties:
         fullName: { type: string }
         defaultBranch: { type: string }
-        commit: { type: string, description: The default branch's head commit, which the files are at. }
+        commit:
+          {
+            type: string,
+            description: The default branch's head commit,
+            which the files are at.,
+          }
         files:
           type: array
           description: By path.
-          items: { $ref: '#/components/schemas/RepositoryFile' }
+          items: { $ref: "#/components/schemas/RepositoryFile" }
         truncated:
           type: boolean
-          description: 'GitHub listed the repository in part (too many entries), so files may be missing.'
+          description: "GitHub listed the repository in part (too many entries), so files may be missing."
     RepositoryFile:
       type: object
       required: [path, sha, sizeBytes, url]
@@ -669,19 +742,30 @@ components:
         path: { type: string }
         sha: { type: string, description: The blob's SHA. }
         sizeBytes: { type: integer, minimum: 0 }
-        url: { type: string, format: uri, description: The file at that commit on GitHub. }
+        url:
+          {
+            type: string,
+            format: uri,
+            description: The file at that commit on GitHub.,
+          }
 
     # ---------- webhook deliveries ----------
     WebhookDeliveryResponse:
       type: object
-      required: [id, organizationId, deliveryId, event, action, receivedAt, payload]
+      required:
+        [id, organizationId, deliveryId, event, action, receivedAt, payload]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        deliveryId: { type: string, description: "GitHub's `X-GitHub-Delivery`." }
-        event: { type: string, description: "GitHub's `X-GitHub-Event` (`issues`, `issue_comment`, …)." }
-        action: { type: [string, 'null'] }
-        receivedAt: { $ref: '#/components/schemas/Timestamp' }
+        deliveryId:
+          { type: string, description: "GitHub's `X-GitHub-Delivery`." }
+        event:
+          {
+            type: string,
+            description: "GitHub's `X-GitHub-Event` (`issues`, `issue_comment`, …).",
+          }
+        action: { type: [string, "null"] }
+        receivedAt: { $ref: "#/components/schemas/Timestamp" }
         payload:
           type: object
           additionalProperties: true

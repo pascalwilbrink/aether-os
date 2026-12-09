@@ -12,6 +12,7 @@ import {
   Transactional,
   type ApiTypes,
   type Page,
+  assertIfMatch,
 } from '@hephaestus/core';
 import { AgentsService } from '@hephaestus/agents';
 import type { BudgetScope } from '@hephaestus/models';
@@ -366,6 +367,7 @@ export class TasksService {
   ): Promise<TaskResponse> {
     await this.organizations.assertExists(organizationId);
     const task = await this.load(organizationId, projectId, taskId, true);
+    assertIfMatch(task.version, `Task ${taskId}`);
     if (task.status === 'cancelled') {
       return this.mapper.toResponse(task);
     }
@@ -399,6 +401,7 @@ export class TasksService {
   ): Promise<TaskResponse> {
     await this.projects.assertAcceptsWrites(organizationId, projectId);
     const task = await this.load(organizationId, projectId, taskId, true);
+    assertIfMatch(task.version, `Task ${taskId}`);
     if (!nextTaskStatus(task.status, 'retry')) {
       throw new InvalidTaskTransitionError(task.id, task.status, 'retry');
     }

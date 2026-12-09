@@ -40,10 +40,20 @@ describe('Suites (e2e)', () => {
       .expect(201)
       .expect('location', `${base}/${suiteId}/versions/1`);
     expect(first.body).toMatchObject({ suiteId, version: 1 });
+    const read = await admin.get(`${base}/${suiteId}`).expect(200);
+    expect(read.headers.etag).toBe(`"${read.body.version}"`);
     const second = await admin
       .post(`${base}/${suiteId}/versions`)
+      .set('If-Match', read.headers.etag)
       .send({ cases: [suiteCase('a'), suiteCase('b')] })
       .expect(201);
+    // A version made from the suite as it was before: refused.
+    const stale = await admin
+      .post(`${base}/${suiteId}/versions`)
+      .set('If-Match', read.headers.etag)
+      .send({ cases: [suiteCase('c')] })
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
     expect(second.body.version).toBe(2);
 
     const viewer = await asMember(app, organizationId, ['viewer']);

@@ -1,4 +1,12 @@
-import { Check, Column, Entity, Index, PrimaryColumn, Unique } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  Index,
+  PrimaryColumn,
+  Unique,
+  VersionColumn,
+} from 'typeorm';
 
 import type { ApiTypes } from '@themis/core';
 
@@ -53,4 +61,8 @@ export class PolicySetVersionEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   publishedAt: Date | null;
+
+  /** Grows with every change to the version: its `ETag`. */
+  @VersionColumn()
+  revision: number;
 }

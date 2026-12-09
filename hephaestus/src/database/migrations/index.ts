@@ -47,6 +47,7 @@ import { PolicyPins1796200000000 } from './1796200000000-PolicyPins.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { ArtifactApprovalRequirements1796700000000 } from './1796700000000-ArtifactApprovalRequirements.js';
 import { RateLimitWindows1796800000000 } from './1796800000000-RateLimitWindows.js';
+import { ToolServerVersions1797300000000 } from './1797300000000-ToolServerVersions.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -104,4 +105,5 @@ export const migrations = [
   AccessChanges1796500000000,
   ArtifactApprovalRequirements1796700000000,
   RateLimitWindows1796800000000,
+  ToolServerVersions1797300000000,
 ];

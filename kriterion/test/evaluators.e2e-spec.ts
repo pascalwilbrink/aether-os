@@ -54,13 +54,25 @@ describe('Evaluators (e2e)', () => {
     const member = await asMember(app, organizationId, ['viewer']);
     const list = await member.get(base).expect(200);
     expect(list.body).toMatchObject({ items: [{ id }], nextCursor: null });
-    await member.get(`${base}/${id}`).expect(200);
+    const read = await member.get(`${base}/${id}`).expect(200);
+    expect(read.headers.etag).toBe('"1"');
 
-    await admin
+    const changed = await admin
       .put(`${base}/${id}`)
+      .set('If-Match', read.headers.etag)
       .send({ name: 'Root causes', description: '' })
       .expect(200);
-    const archived = await admin.post(`${base}/${id}/archive`).expect(200);
+    expect(changed.headers.etag).toBe('"2"');
+    // A change from an older read is refused.
+    const stale = await admin
+      .post(`${base}/${id}/archive`)
+      .set('If-Match', read.headers.etag)
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
+    const archived = await admin
+      .post(`${base}/${id}/archive`)
+      .set('If-Match', changed.headers.etag)
+      .expect(200);
     expect(archived.body.status).toBe('archived');
     await admin.post(`${base}/${id}/archive`).expect(200);
     const refused = await admin
@@ -112,12 +124,21 @@ describe('Evaluators (e2e)', () => {
       passThreshold: 0.7,
       model: { provider: 'anthropic', model: 'claude-test' },
     });
-    await admin
+    expect(first.headers.etag).toBe('"1"');
+    const edited = await admin
       .put(`${base}/${id}/versions/${first.body.id}`)
+      .set('If-Match', first.headers.etag)
       .send({ ...version('Better'), passThreshold: 0.9 })
       .expect(200);
+    expect(edited.headers.etag).toBe('"2"');
+    // Publishing what was read before the edit: refused.
     await admin
       .post(`${base}/${id}/versions/${first.body.id}/publish`)
+      .set('If-Match', first.headers.etag)
+      .expect(412);
+    await admin
+      .post(`${base}/${id}/versions/${first.body.id}/publish`)
+      .set('If-Match', edited.headers.etag)
       .expect(200);
     // Published: no longer a draft.
     const notDraft = await admin

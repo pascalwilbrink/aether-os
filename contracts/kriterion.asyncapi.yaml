@@ -40,195 +40,220 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      evaluatorCreated: { $ref: '#/components/messages/evaluatorCreated' }
-      evaluatorUpdated: { $ref: '#/components/messages/evaluatorUpdated' }
-      evaluatorArchived: { $ref: '#/components/messages/evaluatorArchived' }
-      evaluatorVersionCreated: { $ref: '#/components/messages/evaluatorVersionCreated' }
-      evaluatorVersionPublished: { $ref: '#/components/messages/evaluatorVersionPublished' }
-      evaluatorVersionDeprecated: { $ref: '#/components/messages/evaluatorVersionDeprecated' }
-      judgementRecorded: { $ref: '#/components/messages/judgementRecorded' }
-      suiteCreated: { $ref: '#/components/messages/suiteCreated' }
-      suiteUpdated: { $ref: '#/components/messages/suiteUpdated' }
-      suiteArchived: { $ref: '#/components/messages/suiteArchived' }
-      suiteVersionCreated: { $ref: '#/components/messages/suiteVersionCreated' }
-      evaluationStarted: { $ref: '#/components/messages/evaluationStarted' }
-      evaluationCompleted: { $ref: '#/components/messages/evaluationCompleted' }
+      evaluatorCreated: { $ref: "#/components/messages/evaluatorCreated" }
+      evaluatorUpdated: { $ref: "#/components/messages/evaluatorUpdated" }
+      evaluatorArchived: { $ref: "#/components/messages/evaluatorArchived" }
+      evaluatorVersionCreated:
+        { $ref: "#/components/messages/evaluatorVersionCreated" }
+      evaluatorVersionPublished:
+        { $ref: "#/components/messages/evaluatorVersionPublished" }
+      evaluatorVersionDeprecated:
+        { $ref: "#/components/messages/evaluatorVersionDeprecated" }
+      judgementRecorded: { $ref: "#/components/messages/judgementRecorded" }
+      suiteCreated: { $ref: "#/components/messages/suiteCreated" }
+      suiteUpdated: { $ref: "#/components/messages/suiteUpdated" }
+      suiteArchived: { $ref: "#/components/messages/suiteArchived" }
+      suiteVersionCreated: { $ref: "#/components/messages/suiteVersionCreated" }
+      evaluationStarted: { $ref: "#/components/messages/evaluationStarted" }
+      evaluationCompleted: { $ref: "#/components/messages/evaluationCompleted" }
 
 operations:
   publishKriterionEvents:
     action: send
-    channel: { $ref: '#/channels/kriterionEvents' }
+    channel: { $ref: "#/channels/kriterionEvents" }
     messages:
-      - $ref: '#/channels/kriterionEvents/messages/evaluatorCreated'
-      - $ref: '#/channels/kriterionEvents/messages/evaluatorUpdated'
-      - $ref: '#/channels/kriterionEvents/messages/evaluatorArchived'
-      - $ref: '#/channels/kriterionEvents/messages/evaluatorVersionCreated'
-      - $ref: '#/channels/kriterionEvents/messages/evaluatorVersionPublished'
-      - $ref: '#/channels/kriterionEvents/messages/evaluatorVersionDeprecated'
-      - $ref: '#/channels/kriterionEvents/messages/judgementRecorded'
-      - $ref: '#/channels/kriterionEvents/messages/suiteCreated'
-      - $ref: '#/channels/kriterionEvents/messages/suiteUpdated'
-      - $ref: '#/channels/kriterionEvents/messages/suiteArchived'
-      - $ref: '#/channels/kriterionEvents/messages/suiteVersionCreated'
-      - $ref: '#/channels/kriterionEvents/messages/evaluationStarted'
-      - $ref: '#/channels/kriterionEvents/messages/evaluationCompleted'
+      - $ref: "#/channels/kriterionEvents/messages/evaluatorCreated"
+      - $ref: "#/channels/kriterionEvents/messages/evaluatorUpdated"
+      - $ref: "#/channels/kriterionEvents/messages/evaluatorArchived"
+      - $ref: "#/channels/kriterionEvents/messages/evaluatorVersionCreated"
+      - $ref: "#/channels/kriterionEvents/messages/evaluatorVersionPublished"
+      - $ref: "#/channels/kriterionEvents/messages/evaluatorVersionDeprecated"
+      - $ref: "#/channels/kriterionEvents/messages/judgementRecorded"
+      - $ref: "#/channels/kriterionEvents/messages/suiteCreated"
+      - $ref: "#/channels/kriterionEvents/messages/suiteUpdated"
+      - $ref: "#/channels/kriterionEvents/messages/suiteArchived"
+      - $ref: "#/channels/kriterionEvents/messages/suiteVersionCreated"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationStarted"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationCompleted"
 
 components:
   messages:
     evaluatorCreated:
       name: evaluator.created
-      summary: 'An evaluator was created (without versions).'
+      summary: "An evaluator was created (without versions)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluator.created }
-              payload: { $ref: '#/components/schemas/EvaluatorCreated' }
+              payload: { $ref: "#/components/schemas/EvaluatorCreated" }
     evaluatorUpdated:
       name: evaluator.updated
-      summary: 'An evaluator''s name or description changed.'
+      summary: "An evaluator's name or description changed."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluator.updated }
-              payload: { $ref: '#/components/schemas/EvaluatorUpdated' }
+              payload: { $ref: "#/components/schemas/EvaluatorUpdated" }
     evaluatorArchived:
       name: evaluator.archived
-      summary: 'An evaluator was archived: new tasks can''t pin it (versions pinned already keep judging).'
+      summary: "An evaluator was archived: new tasks can't pin it (versions pinned already keep judging)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluator.archived }
-              payload: { $ref: '#/components/schemas/EvaluatorArchived' }
+              payload: { $ref: "#/components/schemas/EvaluatorArchived" }
     evaluatorVersionCreated:
       name: evaluator-version.created
-      summary: 'A draft version was created.'
+      summary: "A draft version was created."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluator-version.created }
-              payload: { $ref: '#/components/schemas/EvaluatorVersionCreated' }
+              payload: { $ref: "#/components/schemas/EvaluatorVersionCreated" }
     evaluatorVersionPublished:
       name: evaluator-version.published
-      summary: 'A version was published: new `judge` criteria pin it. The previously published version is deprecated (an `evaluator-version.deprecated` follows).'
+      summary: "A version was published: new `judge` criteria pin it. The previously published version is deprecated (an `evaluator-version.deprecated` follows)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluator-version.published }
-              payload: { $ref: '#/components/schemas/EvaluatorVersionPublished' }
+              payload:
+                { $ref: "#/components/schemas/EvaluatorVersionPublished" }
     evaluatorVersionDeprecated:
       name: evaluator-version.deprecated
-      summary: 'A published version was deprecated: new tasks no longer pin it (tasks that pinned it keep judging with it).'
+      summary: "A published version was deprecated: new tasks no longer pin it (tasks that pinned it keep judging with it)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluator-version.deprecated }
-              payload: { $ref: '#/components/schemas/EvaluatorVersionDeprecated' }
+              payload:
+                { $ref: "#/components/schemas/EvaluatorVersionDeprecated" }
     judgementRecorded:
       name: judgement.recorded
-      summary: 'An evaluator version judged a task''s criterion (its reasoning is in Kriterion''s API).'
+      summary: "An evaluator version judged a task's criterion (its reasoning is in Kriterion's API)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: judgement.recorded }
-              payload: { $ref: '#/components/schemas/JudgementRecorded' }
+              payload: { $ref: "#/components/schemas/JudgementRecorded" }
 
     suiteCreated:
       name: suite.created
-      summary: 'A suite was created (without versions).'
+      summary: "A suite was created (without versions)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: suite.created }
-              payload: { $ref: '#/components/schemas/SuiteCreated' }
+              payload: { $ref: "#/components/schemas/SuiteCreated" }
     suiteUpdated:
       name: suite.updated
-      summary: 'A suite''s name or description changed.'
+      summary: "A suite's name or description changed."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: suite.updated }
-              payload: { $ref: '#/components/schemas/SuiteUpdated' }
+              payload: { $ref: "#/components/schemas/SuiteUpdated" }
     suiteArchived:
       name: suite.archived
-      summary: 'A suite was archived: no new versions or evaluations.'
+      summary: "A suite was archived: no new versions or evaluations."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: suite.archived }
-              payload: { $ref: '#/components/schemas/SuiteArchived' }
+              payload: { $ref: "#/components/schemas/SuiteArchived" }
     suiteVersionCreated:
       name: suite-version.created
-      summary: 'A new, immutable version of a suite (its cases are in Kriterion''s API).'
+      summary: "A new, immutable version of a suite (its cases are in Kriterion's API)."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: suite-version.created }
-              payload: { $ref: '#/components/schemas/SuiteVersionCreated' }
+              payload: { $ref: "#/components/schemas/SuiteVersionCreated" }
     evaluationStarted:
       name: evaluation.started
-      summary: 'An evaluation sent its tasks'' commands to Hephaestus.'
+      summary: "An evaluation sent its tasks' commands to Hephaestus."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluation.started }
-              payload: { $ref: '#/components/schemas/EvaluationStarted' }
+              payload: { $ref: "#/components/schemas/EvaluationStarted" }
     evaluationCompleted:
       name: evaluation.completed
-      summary: 'Every task of an evaluation finished; the payload has its summary.'
+      summary: "Every task of an evaluation finished; the payload has its summary."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: evaluation.completed }
-              payload: { $ref: '#/components/schemas/EvaluationCompleted' }
+              payload: { $ref: "#/components/schemas/EvaluationCompleted" }
 
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
-      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
       properties:
-        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
-        aggregateId: { $ref: '#/components/schemas/Uuid', description: 'The evaluator, the judgement, the suite or the evaluation.' }
+        aggregateId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "The evaluator, the judgement, the suite or the evaluation.",
+          }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         projectId:
           description: "A judgement's or an evaluation's project; null for evaluator and suite events."
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         actor:
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [sub, sub_type]
               properties:
@@ -241,7 +266,7 @@ components:
       additionalProperties: false
       required: [evaluatorId, name, createdBy, createdAt]
       properties:
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
@@ -250,63 +275,75 @@ components:
       additionalProperties: false
       required: [evaluatorId, name]
       properties:
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
     EvaluatorArchived:
       type: object
       additionalProperties: false
       required: [evaluatorId]
       properties:
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
     EvaluatorVersionCreated:
       type: object
       additionalProperties: false
       required: [evaluatorId, evaluatorVersionId, version]
       properties:
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
-        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
+        evaluatorVersionId: { $ref: "#/components/schemas/Uuid" }
         version: { type: integer, minimum: 1 }
     EvaluatorVersionPublished:
       type: object
       additionalProperties: false
       required: [evaluatorId, evaluatorVersionId, version, previousVersionId]
       properties:
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
-        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
+        evaluatorVersionId: { $ref: "#/components/schemas/Uuid" }
         version: { type: integer, minimum: 1 }
         previousVersionId:
           description: The version this one replaced (deprecated), if any.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
     EvaluatorVersionDeprecated:
       type: object
       additionalProperties: false
       required: [evaluatorId, evaluatorVersionId]
       properties:
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
-        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
+        evaluatorVersionId: { $ref: "#/components/schemas/Uuid" }
     JudgementRecorded:
       type: object
       additionalProperties: false
-      required: [judgementId, taskId, executionId, round, criterionKey, evaluatorId, evaluatorVersionId, threshold, score, passed]
+      required:
+        [
+          judgementId,
+          taskId,
+          executionId,
+          round,
+          criterionKey,
+          evaluatorId,
+          evaluatorVersionId,
+          threshold,
+          score,
+          passed,
+        ]
       properties:
-        judgementId: { $ref: '#/components/schemas/Uuid' }
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        executionId: { $ref: '#/components/schemas/Uuid' }
+        judgementId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        executionId: { $ref: "#/components/schemas/Uuid" }
         round: { type: integer, minimum: 1 }
         criterionKey: { type: string }
-        evaluatorId: { $ref: '#/components/schemas/Uuid' }
-        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
-        threshold: { $ref: '#/components/schemas/Score' }
-        score: { $ref: '#/components/schemas/Score' }
+        evaluatorId: { $ref: "#/components/schemas/Uuid" }
+        evaluatorVersionId: { $ref: "#/components/schemas/Uuid" }
+        threshold: { $ref: "#/components/schemas/Score" }
+        score: { $ref: "#/components/schemas/Score" }
         passed: { type: boolean }
     SuiteCreated:
       type: object
       additionalProperties: false
       required: [suiteId, name, createdBy, createdAt]
       properties:
-        suiteId: { $ref: '#/components/schemas/Uuid' }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
@@ -315,49 +352,72 @@ components:
       additionalProperties: false
       required: [suiteId, name]
       properties:
-        suiteId: { $ref: '#/components/schemas/Uuid' }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
     SuiteArchived:
       type: object
       additionalProperties: false
       required: [suiteId]
       properties:
-        suiteId: { $ref: '#/components/schemas/Uuid' }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
     SuiteVersionCreated:
       type: object
       additionalProperties: false
       required: [suiteId, suiteVersionId, version, cases]
       properties:
-        suiteId: { $ref: '#/components/schemas/Uuid' }
-        suiteVersionId: { $ref: '#/components/schemas/Uuid' }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
         version: { type: integer, minimum: 1 }
-        cases: { type: integer, minimum: 1, description: How many cases it has. }
+        cases:
+          { type: integer, minimum: 1, description: How many cases it has. }
     EvaluationStarted:
       type: object
       additionalProperties: false
-      required: [evaluationId, suiteId, suiteVersionId, agentId, agentVersionId, tasks]
+      required:
+        [evaluationId, suiteId, suiteVersionId, agentId, agentVersionId, tasks]
       properties:
-        evaluationId: { $ref: '#/components/schemas/Uuid' }
-        suiteId: { $ref: '#/components/schemas/Uuid' }
-        suiteVersionId: { $ref: '#/components/schemas/Uuid' }
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
-        tasks: { type: integer, minimum: 1, description: Cases times repetitions. }
+        evaluationId: { $ref: "#/components/schemas/Uuid" }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        tasks:
+          { type: integer, minimum: 1, description: Cases times repetitions. }
     EvaluationCompleted:
       type: object
       additionalProperties: false
-      required: [evaluationId, suiteId, suiteVersionId, agentId, agentVersionId, summary]
+      required:
+        [
+          evaluationId,
+          suiteId,
+          suiteVersionId,
+          agentId,
+          agentVersionId,
+          summary,
+        ]
       properties:
-        evaluationId: { $ref: '#/components/schemas/Uuid' }
-        suiteId: { $ref: '#/components/schemas/Uuid' }
-        suiteVersionId: { $ref: '#/components/schemas/Uuid' }
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
+        evaluationId: { $ref: "#/components/schemas/Uuid" }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
         summary:
           type: object
           additionalProperties: false
           description: The evaluation's `EvaluationSummary` (`kriterion.openapi.yaml`).
-          required: [results, succeeded, failed, cancelled, rejected, awaitingReview, passRate, firstRoundPassRate, meanRounds, meanJudgeScore]
+          required:
+            [
+              results,
+              succeeded,
+              failed,
+              cancelled,
+              rejected,
+              awaitingReview,
+              passRate,
+              firstRoundPassRate,
+              meanRounds,
+              meanJudgeScore,
+            ]
           properties:
             results: { type: integer, minimum: 0 }
             succeeded: { type: integer, minimum: 0 }
@@ -365,7 +425,7 @@ components:
             cancelled: { type: integer, minimum: 0 }
             rejected: { type: integer, minimum: 0 }
             awaitingReview: { type: integer, minimum: 0 }
-            passRate: { type: [number, 'null'] }
-            firstRoundPassRate: { type: [number, 'null'] }
-            meanRounds: { type: [number, 'null'] }
-            meanJudgeScore: { type: [number, 'null'] }
+            passRate: { type: [number, "null"] }
+            firstRoundPassRate: { type: [number, "null"] }
+            meanRounds: { type: [number, "null"] }
+            meanJudgeScore: { type: [number, "null"] }

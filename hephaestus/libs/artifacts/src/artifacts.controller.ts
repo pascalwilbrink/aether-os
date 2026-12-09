@@ -13,6 +13,7 @@ import {
   RequirePermission,
   zArtifactResponse,
   ZodSerializerDto,
+  ETag,
 } from '@hephaestus/core';
 
 import { ArtifactsService } from './artifacts.service.js';
@@ -48,6 +49,7 @@ export class ArtifactsController {
   @Get(':artifactId')
   @RequirePermission('task:read', IN_PROJECT)
   @ZodSerializerDto(zArtifactResponse)
+  @ETag()
   findById(
     @Param() { organizationId, projectId, taskId, artifactId }: ArtifactParams,
   ) {
@@ -63,6 +65,7 @@ export class ArtifactsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('task:approve', IN_PROJECT)
   @ZodSerializerDto(zArtifactResponse)
+  @ETag()
   approve(
     @Param() { organizationId, projectId, taskId, artifactId }: ArtifactParams,
     @Body() body: ReviewDecisionRequest,
@@ -81,6 +84,7 @@ export class ArtifactsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('task:approve', IN_PROJECT)
   @ZodSerializerDto(zArtifactResponse)
+  @ETag()
   reject(
     @Param() { organizationId, projectId, taskId, artifactId }: ArtifactParams,
     @Body() body: ReviewDecisionRequest,
@@ -99,6 +103,7 @@ export class ArtifactsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('task:approve', IN_PROJECT)
   @ZodSerializerDto(zArtifactResponse)
+  @ETag()
   requestChanges(
     @Param() { organizationId, projectId, taskId, artifactId }: ArtifactParams,
     @Body() body: RequestChangesRequest,

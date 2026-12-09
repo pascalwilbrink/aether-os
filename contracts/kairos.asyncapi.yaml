@@ -35,14 +35,14 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      automationTriggered: { $ref: '#/components/messages/automationTriggered' }
+      automationTriggered: { $ref: "#/components/messages/automationTriggered" }
 
 operations:
   publishKairosEvents:
     action: send
-    channel: { $ref: '#/channels/kairosEvents' }
+    channel: { $ref: "#/channels/kairosEvents" }
     messages:
-      - $ref: '#/channels/kairosEvents/messages/automationTriggered'
+      - $ref: "#/channels/kairosEvents/messages/automationTriggered"
 
 components:
   messages:
@@ -51,34 +51,50 @@ components:
       summary: An automation fired; a task was requested from Hephaestus (Iris activity, Kriterion).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: automation.triggered }
-              payload: { $ref: '#/components/schemas/AutomationTriggered' }
+              payload: { $ref: "#/components/schemas/AutomationTriggered" }
 
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
-      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
       properties:
-        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
-        aggregateId: { $ref: '#/components/schemas/Uuid' }
+        aggregateId: { $ref: "#/components/schemas/Uuid" }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         projectId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         actor:
           description: Null for system work (Kairos reacting to events).
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [sub, sub_type]
               properties:
@@ -88,16 +104,21 @@ components:
     AutomationTriggered:
       type: object
       additionalProperties: false
-      required: [automationId, runId, triggerType, sourceEventId, webhookDeliveryId]
+      required:
+        [automationId, runId, triggerType, sourceEventId, webhookDeliveryId]
       properties:
-        automationId: { $ref: '#/components/schemas/Uuid' }
+        automationId: { $ref: "#/components/schemas/Uuid" }
         runId:
           description: Also the `task.create` command's idempotency key.
-          $ref: '#/components/schemas/Uuid'
-        triggerType: { type: string, description: 'The event that fired it, e.g. `github.issue.opened` or `ergon.work-assigned`.' }
-        sourceEventId: { $ref: '#/components/schemas/Uuid' }
+          $ref: "#/components/schemas/Uuid"
+        triggerType:
+          {
+            type: string,
+            description: "The event that fired it, e.g. `github.issue.opened` or `ergon.work-assigned`.",
+          }
+        sourceEventId: { $ref: "#/components/schemas/Uuid" }
         webhookDeliveryId:
           description: The GitHub webhook delivery; null for a work assignment.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"

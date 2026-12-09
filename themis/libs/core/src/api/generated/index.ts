@@ -54,6 +54,7 @@ export type {
   GetPolicySetVersionErrors,
   GetPolicySetVersionResponse,
   GetPolicySetVersionResponses,
+  IfMatch,
   Limit,
   ListPolicySetsData,
   ListPolicySetsError,

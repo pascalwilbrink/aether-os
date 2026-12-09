@@ -49,8 +49,8 @@ components:
       properties:
         type:
           type: string
-          description: '`urn:aether-os:problem:<code in kebab case>`, one per `code`.'
-          examples: ['urn:aether-os:problem:organization-suspended']
+          description: "`urn:aether-os:problem:<code in kebab case>`, one per `code`."
+          examples: ["urn:aether-os:problem:organization-suspended"]
         title:
           type: string
           description: Short summary, the same for every occurrence of the type.
@@ -72,29 +72,29 @@ components:
             `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
             a domain error code listed by the operation.
         traceId:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The request's trace ID, for finding it in Jaeger.
         errors:
           type: array
           description: One entry per invalid input (`VALIDATION_FAILED`); otherwise empty.
-          items: { $ref: '#/components/schemas/ProblemFieldError' }
+          items: { $ref: "#/components/schemas/ProblemFieldError" }
     ProblemFieldError:
       type: object
       description: One invalid input. Exactly one of `pointer` and `parameter` is set.
       required: [pointer, parameter, code, detail]
       properties:
         pointer:
-          type: [string, 'null']
+          type: [string, "null"]
           description: JSON Pointer (RFC 6901) into the request body, e.g. `/name`.
         parameter:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Name of the invalid query or path parameter.
         code:
           type: string
           enum: [REQUIRED, UNKNOWN_FIELD, INVALID]
         detail: { type: string }
     NextCursor:
-      type: [string, 'null']
+      type: [string, "null"]
       description: Pass as `cursor` to get the next page; `null` on the last page.
 
   headers:
@@ -123,26 +123,26 @@ components:
         retry.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     BadRequest:
       description: |
         The request is invalid: `VALIDATION_FAILED` (with `errors`) or
         `INVALID_CURSOR`.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     NotFound:
-      description: '`NOT_FOUND`: the resource doesn''t exist.'
+      description: "`NOT_FOUND`: the resource doesn't exist."
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     Unauthorized:
       description: |
         `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
         access token (signature, issuer, audience, expiry).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     Forbidden:
       description: |
         `FORBIDDEN`: the token is valid but lacks the permission
@@ -152,22 +152,22 @@ components:
         organization; get a fresh token and try again.
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     TooManyRequests:
       description: |
         `RATE_LIMITED`: past one of the operation's rate limits
         (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
       headers:
-        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     Unavailable:
       description: |
         `UNAVAILABLE`: a service this request depends on can't be reached
         right now. Safe to retry, after `Retry-After`.
       headers:
-        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }

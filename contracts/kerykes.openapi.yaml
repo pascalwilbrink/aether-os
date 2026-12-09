@@ -27,104 +27,104 @@ tags:
 paths:
   /v1/organizations/{organizationId}/notifications:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [notifications]
       operationId: listNotifications
-      x-permission: '`org:read`; the caller''s own (users only)'
+      x-permission: "`org:read`; the caller's own (users only)"
       parameters:
         - name: unread
           in: query
           required: false
           description: Only unread ones (`true`), or only read ones (`false`).
           schema: { type: boolean }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/NotificationPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/NotificationPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/notifications/unread-count:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [notifications]
       operationId: countUnreadNotifications
-      x-permission: '`org:read`; the caller''s own (users only)'
+      x-permission: "`org:read`; the caller's own (users only)"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UnreadCount' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/UnreadCount" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/notifications/read-all:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [notifications]
       operationId: readAllNotifications
-      x-permission: '`org:read`; the caller''s own (users only)'
+      x-permission: "`org:read`; the caller's own (users only)"
       description: Marks every unread notification of the caller in the organization read.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: How many there were, now none
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ReadAllResponse' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/ReadAllResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/notifications/{notificationId}/read:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/NotificationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/NotificationId"
     post:
       tags: [notifications]
       operationId: readNotification
-      x-permission: '`org:read`; the caller''s own (users only)'
+      x-permission: "`org:read`; the caller's own (users only)"
       description: Marks it read (idempotent); another user's is a 404.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/NotificationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/NotificationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/notifications/{notificationId}/unread:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/NotificationId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/NotificationId"
     post:
       tags: [notifications]
       operationId: unreadNotification
-      x-permission: '`org:read`; the caller''s own (users only)'
+      x-permission: "`org:read`; the caller's own (users only)"
       description: Marks it unread again (idempotent).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/NotificationResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/NotificationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -138,8 +138,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -148,14 +148,16 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
 
   schemas:
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
-    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
+    NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     NotificationType:
       type: string
@@ -170,19 +172,42 @@ components:
         person given a role on a work item in Ergon,
         `work-assignment.changed`) and `work_review_requested` (a work item
         moved to `in_review`, for its reviewers, `work-item.status-changed`).
-      enum: [review_requested, task_failed, task_succeeded, task_paused, budget_threshold, membership_granted, plan_review_requested, work_assigned, work_review_requested]
+      enum:
+        [
+          review_requested,
+          task_failed,
+          task_succeeded,
+          task_paused,
+          budget_threshold,
+          membership_granted,
+          plan_review_requested,
+          work_assigned,
+          work_review_requested,
+        ]
     NotificationResponse:
       type: object
       additionalProperties: false
-      required: [id, organizationId, projectId, type, title, body, link, taskId, readAt, createdAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          type,
+          title,
+          body,
+          link,
+          taskId,
+          readAt,
+          createdAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
         projectId:
           description: The project it's about; null for the organization.
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
-        type: { $ref: '#/components/schemas/NotificationType' }
+        type: { $ref: "#/components/schemas/NotificationType" }
         title:
           type: string
           description: One line, from Aether-os's own data only (never a task title, issue or agent output).
@@ -191,10 +216,10 @@ components:
           type: string
           description: Where it points in Iris, as a path (`/orgs/…`).
         taskId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         readAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
         createdAt: { type: string, format: date-time }
     NotificationPage:
@@ -204,8 +229,8 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/NotificationResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/NotificationResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
     UnreadCount:
       type: object
       additionalProperties: false
@@ -217,4 +242,5 @@ components:
       additionalProperties: false
       required: [read]
       properties:
-        read: { type: integer, minimum: 0, description: How many were marked read. }
+        read:
+          { type: integer, minimum: 0, description: How many were marked read. }

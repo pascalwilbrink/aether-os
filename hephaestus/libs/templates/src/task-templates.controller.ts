@@ -9,7 +9,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
+import {
+  RequirePermission,
+  Created,
+  ZodSerializerDto,
+  ETag,
+} from '@hephaestus/core';
 
 import { CreateTaskTemplateRequest } from './dto/create-task-template.request.js';
 import { ListTaskTemplateVersionsQuery } from './dto/list-task-template-versions.query.js';
@@ -37,6 +42,7 @@ export class TaskTemplatesController {
   @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(TaskTemplateResponse)
+  @ETag('latestVersion')
   create(
     @Param() { organizationId }: TaskTemplatesParams,
     @Body() body: CreateTaskTemplateRequest,
@@ -57,6 +63,7 @@ export class TaskTemplatesController {
   @Get(':templateId')
   @RequirePermission('org:read')
   @ZodSerializerDto(TaskTemplateResponse)
+  @ETag('latestVersion')
   findById(@Param() { organizationId, templateId }: TaskTemplateParams) {
     return this.templates.findById(organizationId, templateId);
   }
@@ -65,6 +72,7 @@ export class TaskTemplatesController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('org:read')
   @ZodSerializerDto(TaskTemplateResponse)
+  @ETag('latestVersion')
   archive(@Param() { organizationId, templateId }: TaskTemplateParams) {
     return this.templates.archive(organizationId, templateId);
   }

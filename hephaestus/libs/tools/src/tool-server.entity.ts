@@ -1,4 +1,11 @@
-import { Check, Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  Index,
+  PrimaryColumn,
+  VersionColumn,
+} from 'typeorm';
 
 import type { ApiTypes } from '@hephaestus/core';
 
@@ -56,6 +63,10 @@ export class ToolServerEntity {
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;
+
+  /** Counted up by every save; its `ETag`, for `If-Match`. */
+  @VersionColumn()
+  version: number;
 
   @Column({ type: 'timestamptz' })
   updatedAt: Date;

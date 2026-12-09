@@ -28,12 +28,12 @@ tags:
 paths:
   /v1/organizations/{organizationId}/projects/{projectId}/files:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
     post:
       tags: [files]
       operationId: createFile
-      x-permission: '`file:write` in the project'
+      x-permission: "`file:write` in the project"
       description: |
         Declares a file and returns where to upload it. The file stays
         `pending` until it's completed, and is deleted if it isn't within
@@ -45,107 +45,108 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CreateFileRequest' }
+            schema: { $ref: "#/components/schemas/CreateFileRequest" }
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '201':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
           description: Created, with its upload
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CreatedFileResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/CreatedFileResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
     get:
       tags: [files]
       operationId: listFiles
-      x-permission: '`file:read` in the project'
+      x-permission: "`file:read` in the project"
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/FileStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/FileStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FilePage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/FilePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/files/{fileId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/FileId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/FileId"
     get:
       tags: [files]
       operationId: getFile
-      x-permission: '`file:read` in the project, or `platform:read` (platform services: Seshat indexing documents)'
+      x-permission: "`file:read` in the project, or `platform:read` (platform services: Seshat indexing documents)"
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FileResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/FileResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [files]
       operationId: deleteFile
-      x-permission: '`file:write` in the project'
+      x-permission: "`file:write` in the project"
       description: Removes the file and its object (idempotent).
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '204': { description: Deleted, or gone already }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Deleted, or gone already }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/files/{fileId}/upload:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/FileId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/FileId"
     get:
       tags: [files]
       operationId: getFileUpload
-      x-permission: '`file:write` in the project'
+      x-permission: "`file:write` in the project"
       description: A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available). Refused in a suspended organization or archived project, as declaring is.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FileUpload' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/FileUpload" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/files/{fileId}/complete:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/FileId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/FileId"
     post:
       tags: [files]
       operationId: completeFile
-      x-permission: '`file:write` in the project'
+      x-permission: "`file:write` in the project"
       description: |
         Checks the uploaded object against the declaration (size and
         SHA-256) and makes the file `available` (idempotent).
@@ -153,41 +154,41 @@ paths:
         A pending file isn't completed in a suspended organization or an
         archived project; one already available is still answered.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: Available
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FileResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/FileResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/files/{fileId}/download:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/ProjectId'
-      - $ref: '#/components/parameters/FileId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/FileId"
     get:
       tags: [files]
       operationId: getFileDownload
-      x-permission: '`file:read` in the project, or `platform:read` (platform services: Seshat indexing documents)'
+      x-permission: "`file:read` in the project, or `platform:read` (platform services: Seshat indexing documents)"
       description: |
         A signed URL that downloads the file as an attachment, with its
         name. `FILE_NOT_AVAILABLE` while it's pending.
       responses:
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '200':
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FileDownload' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+              schema: { $ref: "#/components/schemas/FileDownload" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
 components:
   parameters:
@@ -206,8 +207,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -216,20 +217,23 @@ components:
       bearerFormat: JWT
       description: A Pistis access token (`../docs/identity.md`).
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       description: |
@@ -250,22 +254,22 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
-    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
+    NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- files ----------
     FileStatus:
       type: string
-      description: '`pending` until its upload is completed, then `available`.'
+      description: "`pending` until its upload is completed, then `available`."
       enum: [pending, available]
     Sha256:
       type: string
       description: The SHA-256 of the file's bytes, in lowercase hex.
-      pattern: '^[0-9a-f]{64}$'
+      pattern: "^[0-9a-f]{64}$"
     CreateFileRequest:
       type: object
       additionalProperties: false
@@ -282,15 +286,28 @@ components:
           description: Its media type, e.g. `text/html` or `image/png`.
           minLength: 3
           maxLength: 255
-          pattern: '^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*(; ?[a-zA-Z0-9!#$&^_.+-]+=[a-zA-Z0-9!#$&^_.+-]+)*$'
+          pattern: "^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]*(; ?[a-zA-Z0-9!#$&^_.+-]+=[a-zA-Z0-9!#$&^_.+-]+)*$"
         sizeBytes:
           type: integer
           minimum: 0
-        sha256: { $ref: '#/components/schemas/Sha256' }
+        sha256: { $ref: "#/components/schemas/Sha256" }
     FileResponse:
       type: object
       additionalProperties: false
-      required: [id, organizationId, projectId, fileName, contentType, sizeBytes, sha256, status, createdBy, createdAt, completedAt]
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          fileName,
+          contentType,
+          sizeBytes,
+          sha256,
+          status,
+          createdBy,
+          createdAt,
+          completedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
@@ -298,14 +315,14 @@ components:
         fileName: { type: string }
         contentType: { type: string }
         sizeBytes: { type: integer, minimum: 0 }
-        sha256: { $ref: '#/components/schemas/Sha256' }
-        status: { $ref: '#/components/schemas/FileStatus' }
+        sha256: { $ref: "#/components/schemas/Sha256" }
+        status: { $ref: "#/components/schemas/FileStatus" }
         createdBy:
           type: string
           description: Who declared it (the token's `sub`).
         createdAt: { type: string, format: date-time }
         completedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
     FileUpload:
       type: object
@@ -329,8 +346,8 @@ components:
       additionalProperties: false
       required: [file, upload]
       properties:
-        file: { $ref: '#/components/schemas/FileResponse' }
-        upload: { $ref: '#/components/schemas/FileUpload' }
+        file: { $ref: "#/components/schemas/FileResponse" }
+        upload: { $ref: "#/components/schemas/FileUpload" }
     FileDownload:
       type: object
       additionalProperties: false
@@ -348,5 +365,5 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/FileResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/FileResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }

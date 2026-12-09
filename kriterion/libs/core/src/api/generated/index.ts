@@ -105,6 +105,7 @@ export type {
   GetSuiteVersionErrors,
   GetSuiteVersionResponse,
   GetSuiteVersionResponses,
+  IfMatch,
   JudgementCriterion,
   JudgementRequest,
   JudgementResponse,

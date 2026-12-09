@@ -16,6 +16,7 @@ import {
   ZodSerializerDto,
   RATE_LIMITS,
   RateLimit,
+  ETag,
 } from '@themis/core';
 
 import { ListPolicySetVersionsQuery } from './dto/list-policy-set-versions.query.js';
@@ -36,6 +37,7 @@ export class PolicySetVersionsController {
   @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(PolicySetVersionResponse)
+  @ETag('revision')
   create(
     @Param() { organizationId, policySetId }: PolicySetParams,
     @Body() body: PolicySetVersionRequest,
@@ -56,6 +58,7 @@ export class PolicySetVersionsController {
   @Get(':versionId')
   @RequirePermission('org:read')
   @ZodSerializerDto(PolicySetVersionResponse)
+  @ETag('revision')
   findById(
     @Param() { organizationId, policySetId, versionId }: PolicySetVersionParams,
   ) {
@@ -65,6 +68,7 @@ export class PolicySetVersionsController {
   @Put(':versionId')
   @RequirePermission('org:read')
   @ZodSerializerDto(PolicySetVersionResponse)
+  @ETag('revision')
   update(
     @Param() { organizationId, policySetId, versionId }: PolicySetVersionParams,
     @Body() body: PolicySetVersionRequest,
@@ -88,6 +92,7 @@ export class PolicySetVersionsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(PolicySetVersionResponse)
+  @ETag('revision')
   publish(
     @Param() { organizationId, policySetId, versionId }: PolicySetVersionParams,
   ) {
@@ -98,6 +103,7 @@ export class PolicySetVersionsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(PolicySetVersionResponse)
+  @ETag('revision')
   deprecate(
     @Param() { organizationId, policySetId, versionId }: PolicySetVersionParams,
   ) {

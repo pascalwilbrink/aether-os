@@ -11,7 +11,12 @@ import {
   Put,
 } from '@nestjs/common';
 
-import { RequirePermission, Created, ZodSerializerDto } from '@hephaestus/core';
+import {
+  RequirePermission,
+  Created,
+  ZodSerializerDto,
+  ETag,
+} from '@hephaestus/core';
 
 import {
   CreateToolServerRequest,
@@ -41,6 +46,7 @@ export class ToolServersController {
   @Created()
   @RequirePermission('org:manage')
   @ZodSerializerDto(ToolServerResponse)
+  @ETag()
   create(
     @Param() { organizationId }: ToolServersParams,
     @Body() body: CreateToolServerRequest,
@@ -51,6 +57,7 @@ export class ToolServersController {
   @Get(':toolServerId')
   @RequirePermission('agent:read')
   @ZodSerializerDto(ToolServerResponse)
+  @ETag()
   get(@Param() { organizationId, toolServerId }: ToolServerParams) {
     return this.servers.get(organizationId, toolServerId);
   }
@@ -58,6 +65,7 @@ export class ToolServersController {
   @Put(':toolServerId')
   @RequirePermission('org:manage')
   @ZodSerializerDto(ToolServerResponse)
+  @ETag()
   update(
     @Param() { organizationId, toolServerId }: ToolServerParams,
     @Body() body: UpdateToolServerRequest,
@@ -75,6 +83,7 @@ export class ToolServersController {
   @Put(':toolServerId/credential')
   @RequirePermission('org:secret:write')
   @ZodSerializerDto(ToolServerResponse)
+  @ETag()
   setCredential(
     @Param() { organizationId, toolServerId }: ToolServerParams,
     @Body() { value }: SetToolServerCredentialRequest,

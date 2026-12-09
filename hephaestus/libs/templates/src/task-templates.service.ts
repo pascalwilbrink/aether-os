@@ -15,6 +15,7 @@ import {
   type ApiTypes,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@hephaestus/core';
 import { OrganizationsService, ProjectsService } from '@hephaestus/tenancy';
 
@@ -106,6 +107,7 @@ export class TaskTemplatesService {
     content: TemplateContent,
   ): Promise<ApiTypes.TaskTemplateVersionResponse> {
     const template = await this.load(organizationId, templateId, true);
+    assertIfMatch(template.latestVersion, `Task template ${templateId}`);
     await this.assertMayManage(organizationId, template.projectId);
     const effective = await this.effectiveOf(template, content);
     const now = new Date();
@@ -132,6 +134,7 @@ export class TaskTemplatesService {
     templateId: string,
   ): Promise<ApiTypes.TaskTemplateResponse> {
     const template = await this.load(organizationId, templateId, true);
+    assertIfMatch(template.latestVersion, `Task template ${templateId}`);
     await this.assertMayManage(organizationId, template.projectId);
     if (template.status !== 'archived') {
       template.status = 'archived';

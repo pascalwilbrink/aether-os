@@ -11,6 +11,7 @@ import {
   Transactional,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@themis/core';
 import { RegoToolchain } from '@themis/rego';
 
@@ -135,6 +136,7 @@ export class PolicySetVersionsService {
     assertVersionContent(dto);
     await this.sets.lockForChange(organizationId, policySetId);
     const entity = await this.load(policySetId, versionId, true);
+    assertIfMatch(entity.revision, `Policy set version ${versionId}`);
     if (entity.status !== 'draft') {
       throw new PolicySetVersionNotDraftError(entity.id, entity.status);
     }
@@ -171,6 +173,7 @@ export class PolicySetVersionsService {
   ): Promise<PolicySetVersionResponse> {
     const set = await this.sets.lockForChange(organizationId, policySetId);
     const version = await this.load(policySetId, versionId, true);
+    assertIfMatch(version.revision, `Policy set version ${versionId}`);
     const next = nextPolicySetVersionStatus(version.status, 'publish');
     if (!next) {
       throw new InvalidPolicySetVersionTransitionError(
@@ -244,6 +247,7 @@ export class PolicySetVersionsService {
   ): Promise<PolicySetVersionResponse> {
     const set = await this.sets.lockForChange(organizationId, policySetId);
     const version = await this.load(policySetId, versionId, true);
+    assertIfMatch(version.revision, `Policy set version ${versionId}`);
     const next = nextPolicySetVersionStatus(version.status, 'deprecate');
     if (!next) {
       throw new InvalidPolicySetVersionTransitionError(

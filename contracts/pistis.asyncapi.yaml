@@ -40,20 +40,20 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      userCreated: { $ref: '#/components/messages/userCreated' }
-      userUpdated: { $ref: '#/components/messages/userUpdated' }
-      userDisabled: { $ref: '#/components/messages/userDisabled' }
-      userEnabled: { $ref: '#/components/messages/userEnabled' }
+      userCreated: { $ref: "#/components/messages/userCreated" }
+      userUpdated: { $ref: "#/components/messages/userUpdated" }
+      userDisabled: { $ref: "#/components/messages/userDisabled" }
+      userEnabled: { $ref: "#/components/messages/userEnabled" }
 
 operations:
   publishPistisEvents:
     action: send
-    channel: { $ref: '#/channels/pistisEvents' }
+    channel: { $ref: "#/channels/pistisEvents" }
     messages:
-      - $ref: '#/channels/pistisEvents/messages/userCreated'
-      - $ref: '#/channels/pistisEvents/messages/userUpdated'
-      - $ref: '#/channels/pistisEvents/messages/userDisabled'
-      - $ref: '#/channels/pistisEvents/messages/userEnabled'
+      - $ref: "#/channels/pistisEvents/messages/userCreated"
+      - $ref: "#/channels/pistisEvents/messages/userUpdated"
+      - $ref: "#/channels/pistisEvents/messages/userDisabled"
+      - $ref: "#/channels/pistisEvents/messages/userEnabled"
 
 components:
   messages:
@@ -62,62 +62,84 @@ components:
       summary: A user was created (through the API, or at their first sign-in with an external provider).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: user.created }
-              payload: { $ref: '#/components/schemas/UserCreated' }
+              payload: { $ref: "#/components/schemas/UserCreated" }
 
     userUpdated:
       name: user.updated
       summary: "A user's display name or email address changed; also re-sent for every user, at their current version, by `POST /v1/users/announce`."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: user.updated }
-              payload: { $ref: '#/components/schemas/UserUpdated' }
+              payload: { $ref: "#/components/schemas/UserUpdated" }
     userDisabled:
       name: user.disabled
       summary: "A user was disabled: they can't sign in, and their tokens stop being issued."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: user.disabled }
-              payload: { $ref: '#/components/schemas/UserDisabled' }
+              payload: { $ref: "#/components/schemas/UserDisabled" }
     userEnabled:
       name: user.enabled
       summary: "A disabled user was enabled again."
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: user.enabled }
-              payload: { $ref: '#/components/schemas/UserEnabled' }
+              payload: { $ref: "#/components/schemas/UserEnabled" }
 
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
-      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
       properties:
-        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
-        aggregateId: { $ref: '#/components/schemas/Uuid', description: The user's ID. }
-        aggregateVersion: { type: integer, minimum: 1, description: "The user's version in Pistis: 1 when created, one more with every change." }
+        aggregateId:
+          { $ref: "#/components/schemas/Uuid", description: The user's ID. }
+        aggregateVersion:
+          {
+            type: integer,
+            minimum: 1,
+            description: "The user's version in Pistis: 1 when created, one more with every change.",
+          }
         occurredAt: { type: string, format: date-time }
-        organizationId: { type: 'null' }
-        projectId: { type: 'null' }
+        organizationId: { type: "null" }
+        projectId: { type: "null" }
         actor:
           description: The caller who created or changed the user (a platform service or operator); null when the user was created at their first sign-in.
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [sub, sub_type]
               properties:
@@ -131,14 +153,14 @@ components:
       required: [userId, displayName, email, status]
       properties:
         userId:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: The user's ID, their `sub` in every Pistis token.
         displayName: { type: string }
         email:
           description: Contact only; never used to find or link a user.
           oneOf:
             - type: string
-            - type: 'null'
+            - type: "null"
         status: { enum: [active, disabled] }
     UserUpdated:
       type: object
@@ -147,14 +169,14 @@ components:
       required: [userId, displayName, email, status]
       properties:
         userId:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: The user's ID, their `sub` in every Pistis token.
         displayName: { type: string }
         email:
           description: Contact only; never used to find or link a user.
           oneOf:
             - type: string
-            - type: 'null'
+            - type: "null"
         status: { enum: [active, disabled] }
     UserDisabled:
       type: object
@@ -163,14 +185,14 @@ components:
       required: [userId, displayName, email, status]
       properties:
         userId:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: The user's ID, their `sub` in every Pistis token.
         displayName: { type: string }
         email:
           description: Contact only; never used to find or link a user.
           oneOf:
             - type: string
-            - type: 'null'
+            - type: "null"
         status: { enum: [active, disabled] }
     UserEnabled:
       type: object
@@ -179,12 +201,12 @@ components:
       required: [userId, displayName, email, status]
       properties:
         userId:
-          $ref: '#/components/schemas/Uuid'
+          $ref: "#/components/schemas/Uuid"
           description: The user's ID, their `sub` in every Pistis token.
         displayName: { type: string }
         email:
           description: Contact only; never used to find or link a user.
           oneOf:
             - type: string
-            - type: 'null'
+            - type: "null"
         status: { enum: [active, disabled] }

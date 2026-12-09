@@ -21,6 +21,7 @@ export class KnowledgeItemMapper {
       alternatives: entity.alternatives,
       status: entity.status,
       version: entity.version,
+      revision: entity.revision,
       tags: entity.tags,
       references: entity.references,
       source: {

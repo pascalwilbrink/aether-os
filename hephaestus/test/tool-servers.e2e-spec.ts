@@ -57,6 +57,7 @@ describe('Tool servers (e2e)', () => {
       createdBy: 'user-1',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
+      version: 1,
     });
     const one = `${servers()}/${created.body.id}`;
 
@@ -138,7 +139,12 @@ describe('Tool servers (e2e)', () => {
       .expect(409);
     expect(refused.body.code).toBe('TOOL_SERVER_INVALID');
 
-    await owner.delete(one).expect(204);
+    // Changes from a version read before someone else's are refused.
+    const current = await owner.get(one).expect(200);
+    expect(current.headers.etag).toBe(`"${current.body.version}"`);
+    const stale = await owner.delete(one).set('If-Match', '"1"').expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
+    await owner.delete(one).set('If-Match', current.headers.etag).expect(204);
     await owner.delete(one).expect(204);
     await owner.get(one).expect(404);
     await owner.get(`${servers()}/${MISSING_ID}`).expect(404);

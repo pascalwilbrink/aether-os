@@ -27,6 +27,7 @@ export class PolicySetVersionMapper {
       createdAt: now,
       updatedAt: now,
       publishedAt: null,
+      revision: 1,
     } satisfies PolicySetVersionEntity);
   }
 
@@ -43,6 +44,7 @@ export class PolicySetVersionMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       publishedAt: entity.publishedAt?.toISOString() ?? null,
+      revision: entity.revision,
     };
   }
 }

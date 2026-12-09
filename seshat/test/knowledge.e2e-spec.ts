@@ -108,6 +108,22 @@ describe('Knowledge (e2e)', () => {
     // Left out, tags are kept.
     expect(updated.body.tags).toEqual(['database']);
 
+    // The revision is the ETag; an edit from an older read is refused.
+    expect(created.headers.etag).toBe(`"${created.body.revision}"`);
+    expect(updated.body.revision).toBeGreaterThan(created.body.revision);
+    const stale = await admin
+      .put(`${base}/items/${id}`)
+      .set('If-Match', created.headers.etag)
+      .send({ title: 'Use MySQL', body: 'Another engine.' })
+      .expect(412);
+    expect(stale.body.code).toBe('VERSION_MISMATCH');
+    await admin
+      .post(`${base}/items/${id}/retire`)
+      .set('If-Match', created.headers.etag)
+      .expect(412);
+    const read = await admin.get(`${base}/items/${id}`).expect(200);
+    expect(read.headers.etag).toBe(`"${updated.body.revision}"`);
+
     const versions = await admin
       .get(`${base}/items/${id}/versions`)
       .expect(200);

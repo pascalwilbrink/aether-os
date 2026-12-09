@@ -54,72 +54,73 @@ paths:
     post:
       tags: [onboardings]
       operationId: startOnboarding
-      x-permission: 'any user (people only)'
+      x-permission: "any user (people only)"
       description: |
         Starts an onboarding for the caller, or returns the one they have in
         progress (`200`). No body.
       responses:
-        '201':
+        "201":
           description: Started
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OnboardingResponse' }
-        '200':
+              schema: { $ref: "#/components/schemas/OnboardingResponse" }
+        "200":
           description: The one in progress
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OnboardingResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/OnboardingResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
     get:
       tags: [onboardings]
       operationId: listOnboardings
-      x-permission: 'any user: their own'
+      x-permission: "any user: their own"
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/OnboardingStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/OnboardingStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OnboardingPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: "#/components/schemas/OnboardingPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /v1/onboardings/{onboardingId}:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     get:
       tags: [onboardings]
       operationId: getOnboarding
-      x-permission: 'the person who started it'
+      x-permission: "the person who started it"
       responses:
-        '200':
+        "200":
           description: The onboarding
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OnboardingResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/OnboardingResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/onboardings/{onboardingId}/organization:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [steps]
       operationId: createOnboardingOrganization
-      x-permission: 'the person who started it, with any user token'
+      x-permission: "the person who started it, with any user token"
       description: |
         Creates the organization in Polis with the caller's token, which makes
         them its `owner`. A slug Polis already has is taken over only if it's
@@ -133,23 +134,23 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/OrganizationStepRequest' }
+            schema: { $ref: "#/components/schemas/OrganizationStepRequest" }
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/onboardings/{onboardingId}/structure:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [steps]
       operationId: createOnboardingStructure
-      x-permission: 'the person who started it, with a token for its organization (Polis checks `org:manage`)'
+      x-permission: "the person who started it, with a token for its organization (Polis checks `org:manage`)"
       description: |
         Creates the departments, then the teams (in the departments named by
         their `key`s), in Polis. Slugs default to the names, made into slugs.
@@ -157,23 +158,23 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/StructureStepRequest' }
+            schema: { $ref: "#/components/schemas/StructureStepRequest" }
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/onboardings/{onboardingId}/project:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [steps]
       operationId: createOnboardingProject
-      x-permission: 'the person who started it, with a token for its organization (Polis checks `project:create`)'
+      x-permission: "the person who started it, with a token for its organization (Polis checks `project:create`)"
       description: |
         Creates the first project in Polis; `departmentKey` puts it in a
         department of the `structure` step, which must be done.
@@ -181,23 +182,23 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ProjectStepRequest' }
+            schema: { $ref: "#/components/schemas/ProjectStepRequest" }
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/onboardings/{onboardingId}/model-key:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [steps]
       operationId: setOnboardingModelKey
-      x-permission: 'the person who started it, with a token for its organization (Pylon checks `org:secret:write`)'
+      x-permission: "the person who started it, with a token for its organization (Pylon checks `org:secret:write`)"
       description: |
         Stores the organization's key for a model provider in Pylon (which
         keeps it in OpenBao). The key is passed on and never stored or
@@ -207,23 +208,23 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ModelKeyStepRequest' }
+            schema: { $ref: "#/components/schemas/ModelKeyStepRequest" }
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/onboardings/{onboardingId}/invitations:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [steps]
       operationId: inviteOnboardingColleagues
-      x-permission: 'the person who started it, with a token for its organization (Polis checks `member:manage`)'
+      x-permission: "the person who started it, with a token for its organization (Polis checks `member:manage`)"
       description: |
         Records each colleague as a person of the organization in Polis (in
         the departments of the `structure` step named by `departmentKeys`),
@@ -236,78 +237,78 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/InvitationsStepRequest' }
+            schema: { $ref: "#/components/schemas/InvitationsStepRequest" }
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/onboardings/{onboardingId}/steps/{step}/skip:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
       - name: step
         in: path
         required: true
-        schema: { $ref: '#/components/schemas/SkippableStep' }
+        schema: { $ref: "#/components/schemas/SkippableStep" }
     post:
       tags: [steps]
       operationId: skipOnboardingStep
-      x-permission: 'the person who started it'
+      x-permission: "the person who started it"
       description: |
         Skips a step that hasn't started (`STEP_DONE` for one that's done,
         `STEP_IN_PROGRESS` for one half done: finish it instead). Skipping a
         skipped step returns the onboarding unchanged.
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/onboardings/{onboardingId}/complete:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [onboardings]
       operationId: completeOnboarding
-      x-permission: 'the person who started it'
+      x-permission: "the person who started it"
       description: |
         Finishes it: the organization must exist (`ORGANIZATION_REQUIRED`),
         no step may be half done (`STEP_IN_PROGRESS`), and the steps not yet
         started are skipped. Completing a completed onboarding returns it
         unchanged.
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
   /v1/onboardings/{onboardingId}/abandon:
     parameters:
-      - $ref: '#/components/parameters/OnboardingId'
+      - $ref: "#/components/parameters/OnboardingId"
     post:
       tags: [onboardings]
       operationId: abandonOnboarding
-      x-permission: 'the person who started it'
+      x-permission: "the person who started it"
       description: |
         Gives it up. What it created stays (an organization made is the
         person's, to suspend or keep in Polis); a new onboarding can start.
         Abandoning an abandoned onboarding returns it unchanged; a completed
         one can't be (`INVALID_TRANSITION`).
       responses:
-        '200': { $ref: '#/components/responses/Onboarding' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
 
 components:
   parameters:
@@ -316,8 +317,8 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -327,16 +328,19 @@ components:
       description: A Pistis access token (`../docs/identity.md`).
 
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     Onboarding:
       description: The onboarding after the step
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/OnboardingResponse' }
+          schema: { $ref: "#/components/schemas/OnboardingResponse" }
     DomainError:
       description: |
         A business rule forbids this (409, with a `DomainErrorCode`), or Polis
@@ -345,11 +349,11 @@ components:
         `MODEL_KEY_INVALID`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       description: |
@@ -367,7 +371,7 @@ components:
         - STEP_IN_PROGRESS
         - STEP_PLAN_CHANGED
         - ORGANIZATION_TOKEN_REQUIRED
-    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+    NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- shared ----------
     Timestamp: { type: string, format: date-time }
@@ -375,17 +379,17 @@ components:
       type: string
       minLength: 3
       maxLength: 63
-      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+      pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
       description: Lowercase letters, digits and single hyphens (Polis's slugs).
     Key:
       type: string
       minLength: 1
       maxLength: 50
-      pattern: '^[A-Za-z0-9_-]+$'
+      pattern: "^[A-Za-z0-9_-]+$"
       description: The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists.
     StepStatus:
       type: string
-      description: '`in_progress`: started and not finished (send the same request again).'
+      description: "`in_progress`: started and not finished (send the same request again)."
       enum: [pending, in_progress, done, skipped]
     OnboardingStatus:
       type: string
@@ -412,7 +416,7 @@ components:
       required: [name, slug]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        slug: { $ref: '#/components/schemas/Slug' }
+        slug: { $ref: "#/components/schemas/Slug" }
     StructureStepRequest:
       type: object
       additionalProperties: false
@@ -421,53 +425,53 @@ components:
         departments:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/DepartmentPlan' }
+          items: { $ref: "#/components/schemas/DepartmentPlan" }
         teams:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/TeamPlan' }
+          items: { $ref: "#/components/schemas/TeamPlan" }
     DepartmentPlan:
       type: object
       additionalProperties: false
       required: [key, name]
       properties:
-        key: { $ref: '#/components/schemas/Key' }
+        key: { $ref: "#/components/schemas/Key" }
         name: { type: string, minLength: 1, maxLength: 200 }
-        slug: { $ref: '#/components/schemas/Slug' }
-        description: { type: string, maxLength: 2000, default: '' }
+        slug: { $ref: "#/components/schemas/Slug" }
+        description: { type: string, maxLength: 2000, default: "" }
     TeamPlan:
       type: object
       additionalProperties: false
       required: [key, name]
       properties:
-        key: { $ref: '#/components/schemas/Key' }
+        key: { $ref: "#/components/schemas/Key" }
         name: { type: string, minLength: 1, maxLength: 200 }
-        slug: { $ref: '#/components/schemas/Slug' }
-        description: { type: string, maxLength: 2000, default: '' }
+        slug: { $ref: "#/components/schemas/Slug" }
+        description: { type: string, maxLength: 2000, default: "" }
         departmentKeys:
           type: array
           maxItems: 20
           default: []
-          items: { $ref: '#/components/schemas/Key' }
+          items: { $ref: "#/components/schemas/Key" }
     ProjectStepRequest:
       type: object
       additionalProperties: false
       required: [name, slug]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        slug: { $ref: '#/components/schemas/Slug' }
-        description: { type: string, maxLength: 2000, default: '' }
+        slug: { $ref: "#/components/schemas/Slug" }
+        description: { type: string, maxLength: 2000, default: "" }
         departmentKey:
           oneOf:
-            - $ref: '#/components/schemas/Key'
-            - type: 'null'
+            - $ref: "#/components/schemas/Key"
+            - type: "null"
           default: null
     ModelKeyStepRequest:
       type: object
       additionalProperties: false
       required: [provider]
       properties:
-        provider: { $ref: '#/components/schemas/ModelProvider' }
+        provider: { $ref: "#/components/schemas/ModelProvider" }
         apiKey:
           type: string
           minLength: 8
@@ -477,7 +481,7 @@ components:
           type: string
           format: uri
           maxLength: 2000
-          pattern: '^https?://'
+          pattern: "^https?://"
           description: For `ollama` only (and required there).
     InvitationsStepRequest:
       type: object
@@ -488,7 +492,7 @@ components:
           type: array
           minItems: 1
           maxItems: 50
-          items: { $ref: '#/components/schemas/InvitationPlan' }
+          items: { $ref: "#/components/schemas/InvitationPlan" }
     InvitationPlan:
       type: object
       additionalProperties: false
@@ -496,37 +500,49 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         email: { type: string, format: email, maxLength: 320 }
-        role: { $ref: '#/components/schemas/InvitationRole' }
+        role: { $ref: "#/components/schemas/InvitationRole" }
         departmentKeys:
           type: array
           maxItems: 20
           default: []
-          items: { $ref: '#/components/schemas/Key' }
+          items: { $ref: "#/components/schemas/Key" }
 
     # ---------- responses ----------
     OnboardingResponse:
       type: object
-      required: [id, userId, status, organizationId, nextStep, steps, createdAt, updatedAt, completedAt, version]
+      required:
+        [
+          id,
+          userId,
+          status,
+          organizationId,
+          nextStep,
+          steps,
+          createdAt,
+          updatedAt,
+          completedAt,
+          version,
+        ]
       properties:
         id: { type: string, format: uuid }
         userId: { type: string, description: The person's Pistis `sub`. }
-        status: { $ref: '#/components/schemas/OnboardingStatus' }
+        status: { $ref: "#/components/schemas/OnboardingStatus" }
         organizationId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: Once the `organization` step is done.
         nextStep:
           oneOf:
-            - $ref: '#/components/schemas/Step'
-            - type: 'null'
+            - $ref: "#/components/schemas/Step"
+            - type: "null"
           description: The first step still `in_progress` or `pending`; null when none is left.
-        steps: { $ref: '#/components/schemas/OnboardingSteps' }
-        createdAt: { $ref: '#/components/schemas/Timestamp' }
-        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        steps: { $ref: "#/components/schemas/OnboardingSteps" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
         completedAt:
           oneOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
         version: { type: integer, minimum: 1 }
     OnboardingSteps:
       type: object
@@ -536,15 +552,15 @@ components:
           type: object
           required: [status, organizationId, name, slug]
           properties:
-            status: { $ref: '#/components/schemas/StepStatus' }
-            organizationId: { type: [string, 'null'], format: uuid }
-            name: { type: [string, 'null'] }
-            slug: { type: [string, 'null'] }
+            status: { $ref: "#/components/schemas/StepStatus" }
+            organizationId: { type: [string, "null"], format: uuid }
+            name: { type: [string, "null"] }
+            slug: { type: [string, "null"] }
         structure:
           type: object
           required: [status, departments, teams]
           properties:
-            status: { $ref: '#/components/schemas/StepStatus' }
+            status: { $ref: "#/components/schemas/StepStatus" }
             departments:
               type: array
               items:
@@ -554,7 +570,12 @@ components:
                   key: { type: string }
                   name: { type: string }
                   slug: { type: string }
-                  departmentId: { type: [string, 'null'], format: uuid, description: Null until created. }
+                  departmentId:
+                    {
+                      type: [string, "null"],
+                      format: uuid,
+                      description: Null until created.,
+                    }
             teams:
               type: array
               items:
@@ -565,44 +586,51 @@ components:
                   name: { type: string }
                   slug: { type: string }
                   departmentKeys: { type: array, items: { type: string } }
-                  teamId: { type: [string, 'null'], format: uuid }
+                  teamId: { type: [string, "null"], format: uuid }
         project:
           type: object
           required: [status, projectId, name, slug, departmentKey]
           properties:
-            status: { $ref: '#/components/schemas/StepStatus' }
-            projectId: { type: [string, 'null'], format: uuid }
-            name: { type: [string, 'null'] }
-            slug: { type: [string, 'null'] }
-            departmentKey: { type: [string, 'null'] }
+            status: { $ref: "#/components/schemas/StepStatus" }
+            projectId: { type: [string, "null"], format: uuid }
+            name: { type: [string, "null"] }
+            slug: { type: [string, "null"] }
+            departmentKey: { type: [string, "null"] }
         modelKey:
           type: object
           required: [status, provider]
           properties:
-            status: { $ref: '#/components/schemas/StepStatus' }
+            status: { $ref: "#/components/schemas/StepStatus" }
             provider:
               oneOf:
-                - $ref: '#/components/schemas/ModelProvider'
-                - type: 'null'
+                - $ref: "#/components/schemas/ModelProvider"
+                - type: "null"
         invitations:
           type: object
           required: [status, invitations]
           properties:
-            status: { $ref: '#/components/schemas/StepStatus' }
+            status: { $ref: "#/components/schemas/StepStatus" }
             invitations:
               type: array
-              items: { $ref: '#/components/schemas/Invitation' }
+              items: { $ref: "#/components/schemas/Invitation" }
     Invitation:
       type: object
-      required: [name, email, role, departmentKeys, personId, membershipId, outcome]
+      required:
+        [name, email, role, departmentKeys, personId, membershipId, outcome]
       properties:
         name: { type: string }
         email: { type: string, description: In lowercase. }
-        role: { $ref: '#/components/schemas/InvitationRole' }
+        role: { $ref: "#/components/schemas/InvitationRole" }
         departmentKeys: { type: array, items: { type: string } }
-        personId: { type: [string, 'null'], format: uuid, description: The person in Polis, once recorded. }
+        personId:
+          {
+            type: [string, "null"],
+            format: uuid,
+            description: The person in Polis,
+            once recorded.,
+          }
         membershipId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: Their membership, when Initium created it (null when they had one already).
         outcome:
@@ -618,5 +646,5 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/OnboardingResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/OnboardingResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }

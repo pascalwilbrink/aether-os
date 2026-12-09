@@ -10,6 +10,7 @@ import {
   Transactional,
   type Page,
   type PageRequest,
+  assertIfMatch,
 } from '@kriterion/core';
 import { TenancyService } from '@kriterion/tenancy';
 
@@ -94,6 +95,7 @@ export class EvaluatorsService {
     dto: UpdateEvaluatorRequest,
   ): Promise<EvaluatorResponse> {
     const entity = await this.lockForChange(organizationId, evaluatorId);
+    assertIfMatch(entity.version, `Evaluator ${evaluatorId}`);
     entity.name = dto.name;
     entity.description = dto.description;
     await this.recordChange(entity);
@@ -115,6 +117,7 @@ export class EvaluatorsService {
     evaluatorId: string,
   ): Promise<EvaluatorResponse> {
     const entity = await this.load(organizationId, evaluatorId, true);
+    assertIfMatch(entity.version, `Evaluator ${evaluatorId}`);
     if (entity.status === 'archived') {
       return this.mapper.toResponse(entity);
     }

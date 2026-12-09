@@ -16,6 +16,7 @@ import {
   ZodSerializerDto,
   RATE_LIMITS,
   RateLimit,
+  ETag,
 } from '@hephaestus/core';
 
 import { CreateTaskFromTemplateRequest } from './dto/create-task-from-template.request.js';
@@ -38,6 +39,7 @@ export class TemplatedTasksController {
   @RequirePermission('task:create', { project: 'projectId' })
   @RateLimit(...RATE_LIMITS.tasksCreate)
   @ZodSerializerDto(TaskResponseDto)
+  @ETag()
   async create(
     @Param() { organizationId, projectId, templateId }: TemplatedTaskParams,
     @Body() body: CreateTaskFromTemplateRequest,

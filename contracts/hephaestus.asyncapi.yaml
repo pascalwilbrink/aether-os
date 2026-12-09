@@ -44,22 +44,24 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      taskCreated: { $ref: '#/components/messages/taskCreated' }
-      taskCreateRejected: { $ref: '#/components/messages/taskCreateRejected' }
-      taskStatusChanged: { $ref: '#/components/messages/taskStatusChanged' }
-      taskSucceeded: { $ref: '#/components/messages/taskSucceeded' }
-      taskFailed: { $ref: '#/components/messages/taskFailed' }
-      taskCancelled: { $ref: '#/components/messages/taskCancelled' }
-      taskAwaitingReview: { $ref: '#/components/messages/taskAwaitingReview' }
-      taskVerified: { $ref: '#/components/messages/taskVerified' }
-      taskPaused: { $ref: '#/components/messages/taskPaused' }
-      taskResumed: { $ref: '#/components/messages/taskResumed' }
-      artifactCreated: { $ref: '#/components/messages/artifactCreated' }
-      artifactStatusChanged: { $ref: '#/components/messages/artifactStatusChanged' }
-      sessionStarted: { $ref: '#/components/messages/sessionStarted' }
-      sessionEnded: { $ref: '#/components/messages/sessionEnded' }
-      deliberationRoundConcluded: { $ref: '#/components/messages/deliberationRoundConcluded' }
-      councilPlanProposed: { $ref: '#/components/messages/councilPlanProposed' }
+      taskCreated: { $ref: "#/components/messages/taskCreated" }
+      taskCreateRejected: { $ref: "#/components/messages/taskCreateRejected" }
+      taskStatusChanged: { $ref: "#/components/messages/taskStatusChanged" }
+      taskSucceeded: { $ref: "#/components/messages/taskSucceeded" }
+      taskFailed: { $ref: "#/components/messages/taskFailed" }
+      taskCancelled: { $ref: "#/components/messages/taskCancelled" }
+      taskAwaitingReview: { $ref: "#/components/messages/taskAwaitingReview" }
+      taskVerified: { $ref: "#/components/messages/taskVerified" }
+      taskPaused: { $ref: "#/components/messages/taskPaused" }
+      taskResumed: { $ref: "#/components/messages/taskResumed" }
+      artifactCreated: { $ref: "#/components/messages/artifactCreated" }
+      artifactStatusChanged:
+        { $ref: "#/components/messages/artifactStatusChanged" }
+      sessionStarted: { $ref: "#/components/messages/sessionStarted" }
+      sessionEnded: { $ref: "#/components/messages/sessionEnded" }
+      deliberationRoundConcluded:
+        { $ref: "#/components/messages/deliberationRoundConcluded" }
+      councilPlanProposed: { $ref: "#/components/messages/councilPlanProposed" }
 
   hephaestusCommands:
     address: hephaestus.commands
@@ -73,34 +75,34 @@ channels:
           durable: true
           autoDelete: false
     messages:
-      taskCreate: { $ref: '#/components/messages/taskCreate' }
+      taskCreate: { $ref: "#/components/messages/taskCreate" }
 
 operations:
   receiveHephaestusCommands:
     action: receive
-    channel: { $ref: '#/channels/hephaestusCommands' }
+    channel: { $ref: "#/channels/hephaestusCommands" }
     messages:
-      - $ref: '#/channels/hephaestusCommands/messages/taskCreate'
+      - $ref: "#/channels/hephaestusCommands/messages/taskCreate"
   publishHephaestusEvents:
     action: send
-    channel: { $ref: '#/channels/hephaestusEvents' }
+    channel: { $ref: "#/channels/hephaestusEvents" }
     messages:
-      - $ref: '#/channels/hephaestusEvents/messages/taskCreated'
-      - $ref: '#/channels/hephaestusEvents/messages/taskCreateRejected'
-      - $ref: '#/channels/hephaestusEvents/messages/taskStatusChanged'
-      - $ref: '#/channels/hephaestusEvents/messages/taskSucceeded'
-      - $ref: '#/channels/hephaestusEvents/messages/taskFailed'
-      - $ref: '#/channels/hephaestusEvents/messages/taskCancelled'
-      - $ref: '#/channels/hephaestusEvents/messages/taskAwaitingReview'
-      - $ref: '#/channels/hephaestusEvents/messages/taskVerified'
-      - $ref: '#/channels/hephaestusEvents/messages/taskPaused'
-      - $ref: '#/channels/hephaestusEvents/messages/taskResumed'
-      - $ref: '#/channels/hephaestusEvents/messages/artifactCreated'
-      - $ref: '#/channels/hephaestusEvents/messages/artifactStatusChanged'
-      - $ref: '#/channels/hephaestusEvents/messages/sessionStarted'
-      - $ref: '#/channels/hephaestusEvents/messages/sessionEnded'
-      - $ref: '#/channels/hephaestusEvents/messages/deliberationRoundConcluded'
-      - $ref: '#/channels/hephaestusEvents/messages/councilPlanProposed'
+      - $ref: "#/channels/hephaestusEvents/messages/taskCreated"
+      - $ref: "#/channels/hephaestusEvents/messages/taskCreateRejected"
+      - $ref: "#/channels/hephaestusEvents/messages/taskStatusChanged"
+      - $ref: "#/channels/hephaestusEvents/messages/taskSucceeded"
+      - $ref: "#/channels/hephaestusEvents/messages/taskFailed"
+      - $ref: "#/channels/hephaestusEvents/messages/taskCancelled"
+      - $ref: "#/channels/hephaestusEvents/messages/taskAwaitingReview"
+      - $ref: "#/channels/hephaestusEvents/messages/taskVerified"
+      - $ref: "#/channels/hephaestusEvents/messages/taskPaused"
+      - $ref: "#/channels/hephaestusEvents/messages/taskResumed"
+      - $ref: "#/channels/hephaestusEvents/messages/artifactCreated"
+      - $ref: "#/channels/hephaestusEvents/messages/artifactStatusChanged"
+      - $ref: "#/channels/hephaestusEvents/messages/sessionStarted"
+      - $ref: "#/channels/hephaestusEvents/messages/sessionEnded"
+      - $ref: "#/channels/hephaestusEvents/messages/deliberationRoundConcluded"
+      - $ref: "#/channels/hephaestusEvents/messages/councilPlanProposed"
 
 components:
   messages:
@@ -118,173 +120,174 @@ components:
         with `task.create-rejected` and not retried.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             required: [projectId, actor]
             properties:
               eventType: { const: task.create }
-              projectId: { $ref: '#/components/schemas/Uuid' }
-              payload: { $ref: '#/components/schemas/TaskCreate' }
+              projectId: { $ref: "#/components/schemas/Uuid" }
+              payload: { $ref: "#/components/schemas/TaskCreate" }
     taskCreateRejected:
       name: task.create-rejected
       summary: A `task.create` command couldn't become a task; its aggregate is the command (`aggregateId` = its `eventId`).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.create-rejected }
-              payload: { $ref: '#/components/schemas/TaskCreateRejected' }
+              payload: { $ref: "#/components/schemas/TaskCreateRejected" }
     taskPaused:
       name: task.paused
       summary: A budget ran out (docs/models.md); the task resumes when it's raised or renewed (Kerykes tells the budget's admins).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.paused }
-              payload: { $ref: '#/components/schemas/TaskPaused' }
+              payload: { $ref: "#/components/schemas/TaskPaused" }
     taskResumed:
       name: task.resumed
       summary: The budget that paused a task has room again; it's queued.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.resumed }
-              payload: { $ref: '#/components/schemas/TaskResumed' }
+              payload: { $ref: "#/components/schemas/TaskResumed" }
     sessionStarted:
       name: session.started
       summary: A person started a session with an agent (docs/interaction.md); its agent version is pinned.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: session.started }
-              payload: { $ref: '#/components/schemas/SessionStarted' }
+              payload: { $ref: "#/components/schemas/SessionStarted" }
     sessionEnded:
       name: session.ended
       summary: A session ended (closed by its person, or idle).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: session.ended }
-              payload: { $ref: '#/components/schemas/SessionEnded' }
+              payload: { $ref: "#/components/schemas/SessionEnded" }
     deliberationRoundConcluded:
       name: deliberation-round.concluded
       summary: A council session's deliberation round ended (docs/councils.md), with the facilitator's conclusion when it gave one.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: deliberation-round.concluded }
-              payload: { $ref: '#/components/schemas/DeliberationRoundConcluded' }
+              payload:
+                { $ref: "#/components/schemas/DeliberationRoundConcluded" }
     councilPlanProposed:
       name: council-plan.proposed
       summary: A council's facilitator proposed a plan in a session (docs/councils.md); it waits for the person's review.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: council-plan.proposed }
-              payload: { $ref: '#/components/schemas/CouncilPlanProposed' }
+              payload: { $ref: "#/components/schemas/CouncilPlanProposed" }
     taskVerified:
       name: task.verified
       summary: Hephaestus checked a run against the task's acceptance criteria (Kriterion tracks pass rates).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.verified }
-              payload: { $ref: '#/components/schemas/TaskVerified' }
+              payload: { $ref: "#/components/schemas/TaskVerified" }
     taskAwaitingReview:
       name: task.awaiting-review
       summary: A task's drafts wait for someone with `task:approve` (Kerykes tells them).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.awaiting-review }
-              payload: { $ref: '#/components/schemas/TaskAwaitingReview' }
+              payload: { $ref: "#/components/schemas/TaskAwaitingReview" }
     artifactCreated:
       name: artifact.created
       summary: An agent recorded an artifact (`pending` until its execution ends).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: artifact.created }
-              payload: { $ref: '#/components/schemas/ArtifactCreated' }
+              payload: { $ref: "#/components/schemas/ArtifactCreated" }
     artifactStatusChanged:
       name: artifact.status-changed
       summary: An artifact's status changed (e.g. `pending` → `final` or `partial`).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: artifact.status-changed }
-              payload: { $ref: '#/components/schemas/ArtifactStatusChanged' }
+              payload: { $ref: "#/components/schemas/ArtifactStatusChanged" }
     taskCreated:
       name: task.created
       summary: A task (or subtask) was created; its agent version is pinned.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.created }
-              payload: { $ref: '#/components/schemas/TaskCreated' }
+              payload: { $ref: "#/components/schemas/TaskCreated" }
     taskStatusChanged:
       name: task.status-changed
       summary: A task moved from one state to another.
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.status-changed }
-              payload: { $ref: '#/components/schemas/TaskStatusChanged' }
+              payload: { $ref: "#/components/schemas/TaskStatusChanged" }
     taskSucceeded:
       name: task.succeeded
       summary: A task succeeded (terminal).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.succeeded }
-              payload: { $ref: '#/components/schemas/TaskSucceeded' }
+              payload: { $ref: "#/components/schemas/TaskSucceeded" }
     taskFailed:
       name: task.failed
       summary: A task failed (terminal; it can be retried).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.failed }
-              payload: { $ref: '#/components/schemas/TaskFailed' }
+              payload: { $ref: "#/components/schemas/TaskFailed" }
     taskCancelled:
       name: task.cancelled
       summary: A task was cancelled (terminal).
       payload:
         allOf:
-          - $ref: '#/components/schemas/Envelope'
+          - $ref: "#/components/schemas/Envelope"
           - type: object
             properties:
               eventType: { const: task.cancelled }
-              payload: { $ref: '#/components/schemas/TaskCancelled' }
+              payload: { $ref: "#/components/schemas/TaskCancelled" }
 
   schemas:
     # ---------- command payloads ----------
@@ -296,8 +299,8 @@ components:
         automationId:
           description: The Kairos automation that sent it, echoed in `task.create-rejected`.
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         task:
           type: object
           description: |
@@ -322,8 +325,8 @@ components:
           description: The command's `eventId`.
         automationId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         code:
           type: string
           description: The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `AGENT_NOT_PUBLISHED`, `PROJECT_ARCHIVED`, `NOT_FOUND`, …).
@@ -333,23 +336,39 @@ components:
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
-      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
       properties:
-        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
-        aggregateId: { $ref: '#/components/schemas/Uuid' }
+        aggregateId: { $ref: "#/components/schemas/Uuid" }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
-        organizationId: { $ref: '#/components/schemas/Uuid' }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
         projectId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         actor:
           description: The caller whose request caused the event (from its Pistis token); null for system work.
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               required: [sub, sub_type]
               properties:
@@ -364,79 +383,99 @@ components:
     TaskCreated:
       type: object
       additionalProperties: false
-      required: [taskId, parentTaskId, topLevelTaskId, agentId, agentVersionId, serviceAccountId, requestedBy, idempotencyKey, status, taskTemplateId, taskTemplateVersion, workContext]
+      required:
+        [
+          taskId,
+          parentTaskId,
+          topLevelTaskId,
+          agentId,
+          agentVersionId,
+          serviceAccountId,
+          requestedBy,
+          idempotencyKey,
+          status,
+          taskTemplateId,
+          taskTemplateVersion,
+          workContext,
+        ]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
         parentTaskId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
-        serviceAccountId: { $ref: '#/components/schemas/Uuid' }
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        serviceAccountId: { $ref: "#/components/schemas/Uuid" }
         requestedBy: { type: string }
         idempotencyKey: { type: string }
-        status: { $ref: '#/components/schemas/TaskStatus' }
+        status: { $ref: "#/components/schemas/TaskStatus" }
         taskTemplateId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
         taskTemplateVersion:
-          type: [integer, 'null']
+          type: [integer, "null"]
           minimum: 1
         workContext:
           description: The Ergon work item it's done for (`TaskWorkContext` of the HTTP API), so Ergon can link the work to its tasks; null for other tasks.
           oneOf:
-            - type: 'null'
+            - type: "null"
             - type: object
               additionalProperties: false
-              required: [workItemId, organizationId, agentId, departmentId, teamId]
+              required:
+                [workItemId, organizationId, agentId, departmentId, teamId]
               properties:
-                workItemId: { $ref: '#/components/schemas/Uuid' }
-                organizationId: { $ref: '#/components/schemas/Uuid' }
-                agentId: { $ref: '#/components/schemas/Uuid' }
+                workItemId: { $ref: "#/components/schemas/Uuid" }
+                organizationId: { $ref: "#/components/schemas/Uuid" }
+                agentId: { $ref: "#/components/schemas/Uuid" }
                 departmentId:
                   oneOf:
-                    - $ref: '#/components/schemas/Uuid'
-                    - type: 'null'
+                    - $ref: "#/components/schemas/Uuid"
+                    - type: "null"
                 teamId:
                   oneOf:
-                    - $ref: '#/components/schemas/Uuid'
-                    - type: 'null'
+                    - $ref: "#/components/schemas/Uuid"
+                    - type: "null"
     TaskStatusChanged:
       type: object
       additionalProperties: false
       required: [taskId, from, to, reason]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        from: { $ref: '#/components/schemas/TaskStatus' }
-        to: { $ref: '#/components/schemas/TaskStatus' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        from: { $ref: "#/components/schemas/TaskStatus" }
+        to: { $ref: "#/components/schemas/TaskStatus" }
         reason:
-          type: [string, 'null']
+          type: [string, "null"]
           description: Why, when there is one (a failure reason, `retry`, `cancelled-with-parent`, `dependencies-met`).
     TaskSucceeded:
       type: object
       additionalProperties: false
-      required: [taskId, topLevelTaskId, requestedBy, primaryArtifactId, artifactIds]
+      required:
+        [taskId, topLevelTaskId, requestedBy, primaryArtifactId, artifactIds]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
         requestedBy: { type: string }
-        primaryArtifactId: { $ref: '#/components/schemas/Uuid' }
+        primaryArtifactId: { $ref: "#/components/schemas/Uuid" }
         artifactIds:
           type: array
           description: Every `final` artifact of the task, the primary one included.
-          items: { $ref: '#/components/schemas/Uuid' }
+          items: { $ref: "#/components/schemas/Uuid" }
     TaskVerified:
       type: object
       additionalProperties: false
       required: [taskId, executionId, agentVersionId, round, passed, results]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        executionId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        executionId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
         round: { type: integer, minimum: 1 }
-        passed: { type: boolean, description: No criterion failed (manual ones are left to the reviewer). }
+        passed:
+          {
+            type: boolean,
+            description: No criterion failed (manual ones are left to the reviewer).,
+          }
         results:
           type: array
           items:
@@ -451,34 +490,43 @@ components:
       additionalProperties: false
       required: [taskId, topLevelTaskId, requestedBy, draftArtifactIds, round]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
         requestedBy: { type: string }
         draftArtifactIds:
           type: array
-          items: { $ref: '#/components/schemas/Uuid' }
-        round: { type: integer, minimum: 1, description: '1 for the first review, plus one per revision.' }
+          items: { $ref: "#/components/schemas/Uuid" }
+        round:
+          {
+            type: integer,
+            minimum: 1,
+            description: "1 for the first review, plus one per revision.",
+          }
     ArtifactCreated:
       type: object
       additionalProperties: false
       required: [artifactId, taskId, executionId, kind, status, primary]
       properties:
-        artifactId: { $ref: '#/components/schemas/Uuid' }
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        executionId: { $ref: '#/components/schemas/Uuid' }
-        kind: { type: string, description: 'An open set: `text`, `json`, `verification`, `pull_request` so far.' }
-        status: { $ref: '#/components/schemas/ArtifactStatus' }
+        artifactId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        executionId: { $ref: "#/components/schemas/Uuid" }
+        kind:
+          {
+            type: string,
+            description: "An open set: `text`, `json`, `verification`, `pull_request` so far.",
+          }
+        status: { $ref: "#/components/schemas/ArtifactStatus" }
         primary: { type: boolean }
     ArtifactStatusChanged:
       type: object
       additionalProperties: false
       required: [artifactId, taskId, from, to, revisionOf]
       properties:
-        artifactId: { $ref: '#/components/schemas/Uuid' }
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        from: { $ref: '#/components/schemas/ArtifactStatus' }
-        to: { $ref: '#/components/schemas/ArtifactStatus' }
-        revisionOf: { type: [string, 'null'], format: uuid }
+        artifactId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        from: { $ref: "#/components/schemas/ArtifactStatus" }
+        to: { $ref: "#/components/schemas/ArtifactStatus" }
+        revisionOf: { type: [string, "null"], format: uuid }
     ArtifactStatus:
       enum: [pending, draft, final, rejected, changes_requested, partial]
     TaskFailed:
@@ -486,19 +534,19 @@ components:
       additionalProperties: false
       required: [taskId, topLevelTaskId, requestedBy, failureReason]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
         requestedBy: { type: string }
-        failureReason: { $ref: '#/components/schemas/TaskFailureReason' }
+        failureReason: { $ref: "#/components/schemas/TaskFailureReason" }
     TaskCancelled:
       type: object
       additionalProperties: false
       required: [taskId, topLevelTaskId, cancelledBy]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
         cancelledBy:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The `sub` of whoever cancelled it (the task itself or an ancestor); null when the system did.
     BudgetScope:
       enum: [organization, project, agent, task_tree]
@@ -507,80 +555,142 @@ components:
       additionalProperties: false
       required: [taskId, topLevelTaskId, requestedBy, scope]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
         requestedBy: { type: string }
         scope:
           description: The budget that ran out.
-          $ref: '#/components/schemas/BudgetScope'
+          $ref: "#/components/schemas/BudgetScope"
     TaskResumed:
       type: object
       additionalProperties: false
       required: [taskId, topLevelTaskId]
       properties:
-        taskId: { $ref: '#/components/schemas/Uuid' }
-        topLevelTaskId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
     SessionStarted:
       type: object
       additionalProperties: false
-      required: [sessionId, agentId, agentVersionId, councilId, councilVersionId, startedBy]
+      required:
+        [
+          sessionId,
+          agentId,
+          agentVersionId,
+          councilId,
+          councilVersionId,
+          startedBy,
+        ]
       properties:
-        sessionId: { $ref: '#/components/schemas/Uuid' }
+        sessionId: { $ref: "#/components/schemas/Uuid" }
         agentId:
           description: The agent; in a council session the facilitator.
-          $ref: '#/components/schemas/Uuid'
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
+          $ref: "#/components/schemas/Uuid"
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
         councilId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         councilVersionId:
           oneOf:
-            - $ref: '#/components/schemas/Uuid'
-            - type: 'null'
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         startedBy: { type: string }
     SessionEnded:
       type: object
       additionalProperties: false
       required: [sessionId, agentId, agentVersionId, startedBy, reason]
       properties:
-        sessionId: { $ref: '#/components/schemas/Uuid' }
-        agentId: { $ref: '#/components/schemas/Uuid' }
-        agentVersionId: { $ref: '#/components/schemas/Uuid' }
+        sessionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
         startedBy: { type: string }
         reason: { enum: [closed, idle] }
     CouncilPlanProposed:
       type: object
       additionalProperties: false
-      required: [sessionId, councilId, councilVersionId, planId, number, title, entries, startedBy]
+      required:
+        [
+          sessionId,
+          councilId,
+          councilVersionId,
+          planId,
+          number,
+          title,
+          entries,
+          startedBy,
+        ]
       properties:
-        sessionId: { $ref: '#/components/schemas/Uuid' }
-        councilId: { $ref: '#/components/schemas/Uuid' }
-        councilVersionId: { $ref: '#/components/schemas/Uuid' }
-        planId: { $ref: '#/components/schemas/Uuid' }
+        sessionId: { $ref: "#/components/schemas/Uuid" }
+        councilId: { $ref: "#/components/schemas/Uuid" }
+        councilVersionId: { $ref: "#/components/schemas/Uuid" }
+        planId: { $ref: "#/components/schemas/Uuid" }
         number: { type: integer, minimum: 1 }
         title: { type: string }
-        entries: { type: integer, minimum: 1, description: How many tasks it would make. }
-        startedBy: { type: string, description: The person who reviews it (the session's). }
+        entries:
+          {
+            type: integer,
+            minimum: 1,
+            description: How many tasks it would make.,
+          }
+        startedBy:
+          {
+            type: string,
+            description: The person who reviews it (the session's).,
+          }
     DeliberationRoundConcluded:
       type: object
       additionalProperties: false
-      required: [sessionId, councilId, councilVersionId, roundId, number, question, participants, conclusion]
+      required:
+        [
+          sessionId,
+          councilId,
+          councilVersionId,
+          roundId,
+          number,
+          question,
+          participants,
+          conclusion,
+        ]
       properties:
-        sessionId: { $ref: '#/components/schemas/Uuid' }
-        councilId: { $ref: '#/components/schemas/Uuid' }
-        councilVersionId: { $ref: '#/components/schemas/Uuid' }
-        roundId: { $ref: '#/components/schemas/Uuid' }
+        sessionId: { $ref: "#/components/schemas/Uuid" }
+        councilId: { $ref: "#/components/schemas/Uuid" }
+        councilVersionId: { $ref: "#/components/schemas/Uuid" }
+        roundId: { $ref: "#/components/schemas/Uuid" }
         number: { type: integer, minimum: 1 }
         question: { type: string }
         participants:
           type: array
           description: The members who answered, in order (agent IDs).
-          items: { $ref: '#/components/schemas/Uuid' }
+          items: { $ref: "#/components/schemas/Uuid" }
         conclusion:
-          type: [string, 'null']
+          type: [string, "null"]
           description: The facilitator's conclusion; null for a round the next one closed without one.
     TaskStatus:
-      enum: [blocked, queued, provisioning, running, verifying, awaiting_review, waiting, paused, delivering, succeeded, failed, cancelled]
+      enum:
+        [
+          blocked,
+          queued,
+          provisioning,
+          running,
+          verifying,
+          awaiting_review,
+          waiting,
+          paused,
+          delivering,
+          succeeded,
+          failed,
+          cancelled,
+        ]
     TaskFailureReason:
-      enum: [agent_failed, verification_failed, rejected, timeout, budget_exceeded, infrastructure, subtask_failed, access_denied, policy_denied]
+      enum:
+        [
+          agent_failed,
+          verification_failed,
+          rejected,
+          timeout,
+          budget_exceeded,
+          infrastructure,
+          subtask_failed,
+          access_denied,
+          policy_denied,
+        ]

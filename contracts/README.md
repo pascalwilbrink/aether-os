@@ -6,36 +6,36 @@ Every spec follows `../docs/api.md`: only `GET`, `POST`, `PUT` and `DELETE` (nev
 
 Shared definitions (the `Problem` schema, the `Limit` and `Cursor` parameters, `NextCursor`, the `BadRequest` and `NotFound` responses) live in `common.openapi.yaml`; service specs reference them with `$ref: './common.openapi.yaml#/components/...'`, and the generator bundles them into each consumer's types.
 
-| Spec | Served by | Consumed by |
-|---|---|---|
-| `polis.openapi.yaml` | Polis | Hephaestus, Pistis, Kairos, Kerykes, Agora, Seshat and Pylon (generated HTTP clients); later Iris |
-| `hephaestus.openapi.yaml` | Hephaestus | Iris; Agora (`checkAgentVersion`, generated HTTP client) |
-| `agora.openapi.yaml` | Agora (agents and their versions) | Iris |
-| `agora.asyncapi.yaml` | Agora (agent and version events on `agora.events`) | Hephaestus (its copy of agents and published versions), Pylon (its copy of agents); later Kairos, Kriterion |
-| `pistis.openapi.yaml` | Pistis | Iris; Kerykes (users' email addresses, generated HTTP client) |
-| `proxenos.openapi.yaml` | Proxenos (the GitHub App, repository links, tokens, webhooks) | later Hephaestus (repository tokens) and Iris |
-| `proxenos.asyncapi.yaml` | Proxenos (events on `proxenos.events`) | Hephaestus (pull requests), Kairos (issues) |
-| `kairos.openapi.yaml` | Kairos (automations and their runs) | later Iris |
-| `kairos.asyncapi.yaml` | Kairos (events on `kairos.events`) | later Iris, Kriterion |
-| `kerykes.openapi.yaml` | Kerykes (each user's inbox) | Iris |
-| `loculus.openapi.yaml` | Loculus (each project's files) | Hephaestus, Iris, Seshat (documents' files, generated HTTP client) |
-| `seshat.openapi.yaml` | Seshat (each project's knowledge) | later Hephaestus (agents' knowledge tools) and Iris |
-| `pylon.openapi.yaml` | Pylon (the model gateway: provider pass-through, embeddings, catalogue, keys, budgets, usage) | Hephaestus (budget checks, task trees' budgets, usage) and Agora (`listModels`), generated HTTP clients; Iris; later Seshat |
-| `pylon.asyncapi.yaml` | Pylon (budget events on `pylon.events`) | Kerykes (`budget.threshold-reached`); later Hephaestus, Iris |
-| `ergon.openapi.yaml` | Ergon (work items, their lifecycle and activity, assignments, dependencies) | later Iris, Kairos and agents' tools |
-| `ergon.asyncapi.yaml` | Ergon (`work-item.*`, `work-assignment.changed`, `work-dependency.*` on `ergon.events`) | later Kairos (starting agents on assigned work), Kerykes, Iris |
-| `episteme.openapi.yaml` | Episteme (knowledge governance: resources, versions, reviews and publication, scopes, stewards, audit) | later Iris, Atlas, Seshat (content to index) and agents' tools |
-| `episteme.asyncapi.yaml` | Episteme (`knowledge-resource.*`, `knowledge-version.*` on `episteme.events`) | later Seshat (indexing), Kerykes, Iris, Atlas |
-| `initium.openapi.yaml` | Initium (onboarding: a signed-in person creates an organization and sets it up step by step) | later Iris |
-| `initium.asyncapi.yaml` | Initium (`onboarding.*` on `initium.events`) | none yet |
-| `themis.openapi.yaml` | Themis (policy sets, their versions and checks, the platform's OPA bundle) | OPA (the bundle); later Iris |
-| `themis.asyncapi.yaml` | Themis (`policy-set.*`, `policy-set-version.*` on `themis.events`) | (none yet) |
-| `kriterion.openapi.yaml` | Kriterion (evaluators, their versions, judgements of `judge` criteria) | Hephaestus (pins and judge checks); later Iris |
-| `kriterion.asyncapi.yaml` | Kriterion (`evaluator.*`, `evaluator-version.*`, `judgement.recorded` on `kriterion.events`) | (none yet) |
-| `seshat.asyncapi.yaml` | Seshat (knowledge item events on `seshat.events`) | later Hephaestus (embeddings), Kerykes, Iris |
-| `pistis.asyncapi.yaml` | Pistis (`user.created` on `pistis.events`) | Polis (its copy of users) |
-| `polis.asyncapi.yaml` | Polis (events on `polis.events`) | Hephaestus (organization and project events), Kerykes (membership events); later Pistis and others |
-| `hephaestus.asyncapi.yaml` | Hephaestus (task events on `hephaestus.events`; the `task.create` command it receives on `hephaestus.commands`) | Kairos (`task.created`, `task.create-rejected`), Kerykes (tasks that need people, budgets); later Kriterion, Iris |
+| Spec                       | Served by                                                                                                       | Consumed by                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `polis.openapi.yaml`       | Polis                                                                                                           | Hephaestus, Pistis, Kairos, Kerykes, Agora, Seshat and Pylon (generated HTTP clients); later Iris                           |
+| `hephaestus.openapi.yaml`  | Hephaestus                                                                                                      | Iris; Agora (`checkAgentVersion`, generated HTTP client)                                                                    |
+| `agora.openapi.yaml`       | Agora (agents and their versions)                                                                               | Iris                                                                                                                        |
+| `agora.asyncapi.yaml`      | Agora (agent and version events on `agora.events`)                                                              | Hephaestus (its copy of agents and published versions), Pylon (its copy of agents); later Kairos, Kriterion                 |
+| `pistis.openapi.yaml`      | Pistis                                                                                                          | Iris; Kerykes (users' email addresses, generated HTTP client)                                                               |
+| `proxenos.openapi.yaml`    | Proxenos (the GitHub App, repository links, tokens, webhooks)                                                   | later Hephaestus (repository tokens) and Iris                                                                               |
+| `proxenos.asyncapi.yaml`   | Proxenos (events on `proxenos.events`)                                                                          | Hephaestus (pull requests), Kairos (issues)                                                                                 |
+| `kairos.openapi.yaml`      | Kairos (automations and their runs)                                                                             | later Iris                                                                                                                  |
+| `kairos.asyncapi.yaml`     | Kairos (events on `kairos.events`)                                                                              | later Iris, Kriterion                                                                                                       |
+| `kerykes.openapi.yaml`     | Kerykes (each user's inbox)                                                                                     | Iris                                                                                                                        |
+| `loculus.openapi.yaml`     | Loculus (each project's files)                                                                                  | Hephaestus, Iris, Seshat (documents' files, generated HTTP client)                                                          |
+| `seshat.openapi.yaml`      | Seshat (each project's knowledge)                                                                               | later Hephaestus (agents' knowledge tools) and Iris                                                                         |
+| `pylon.openapi.yaml`       | Pylon (the model gateway: provider pass-through, embeddings, catalogue, keys, budgets, usage)                   | Hephaestus (budget checks, task trees' budgets, usage) and Agora (`listModels`), generated HTTP clients; Iris; later Seshat |
+| `pylon.asyncapi.yaml`      | Pylon (budget events on `pylon.events`)                                                                         | Kerykes (`budget.threshold-reached`); later Hephaestus, Iris                                                                |
+| `ergon.openapi.yaml`       | Ergon (work items, their lifecycle and activity, assignments, dependencies)                                     | later Iris, Kairos and agents' tools                                                                                        |
+| `ergon.asyncapi.yaml`      | Ergon (`work-item.*`, `work-assignment.changed`, `work-dependency.*` on `ergon.events`)                         | later Kairos (starting agents on assigned work), Kerykes, Iris                                                              |
+| `episteme.openapi.yaml`    | Episteme (knowledge governance: resources, versions, reviews and publication, scopes, stewards, audit)          | later Iris, Atlas, Seshat (content to index) and agents' tools                                                              |
+| `episteme.asyncapi.yaml`   | Episteme (`knowledge-resource.*`, `knowledge-version.*` on `episteme.events`)                                   | later Seshat (indexing), Kerykes, Iris, Atlas                                                                               |
+| `initium.openapi.yaml`     | Initium (onboarding: a signed-in person creates an organization and sets it up step by step)                    | later Iris                                                                                                                  |
+| `initium.asyncapi.yaml`    | Initium (`onboarding.*` on `initium.events`)                                                                    | none yet                                                                                                                    |
+| `themis.openapi.yaml`      | Themis (policy sets, their versions and checks, the platform's OPA bundle)                                      | OPA (the bundle); later Iris                                                                                                |
+| `themis.asyncapi.yaml`     | Themis (`policy-set.*`, `policy-set-version.*` on `themis.events`)                                              | (none yet)                                                                                                                  |
+| `kriterion.openapi.yaml`   | Kriterion (evaluators, their versions, judgements of `judge` criteria)                                          | Hephaestus (pins and judge checks); later Iris                                                                              |
+| `kriterion.asyncapi.yaml`  | Kriterion (`evaluator.*`, `evaluator-version.*`, `judgement.recorded` on `kriterion.events`)                    | (none yet)                                                                                                                  |
+| `seshat.asyncapi.yaml`     | Seshat (knowledge item events on `seshat.events`)                                                               | later Hephaestus (embeddings), Kerykes, Iris                                                                                |
+| `pistis.asyncapi.yaml`     | Pistis (`user.created` on `pistis.events`)                                                                      | Polis (its copy of users)                                                                                                   |
+| `polis.asyncapi.yaml`      | Polis (events on `polis.events`)                                                                                | Hephaestus (organization and project events), Kerykes (membership events); later Pistis and others                          |
+| `hephaestus.asyncapi.yaml` | Hephaestus (task events on `hephaestus.events`; the `task.create` command it receives on `hephaestus.commands`) | Kairos (`task.created`, `task.create-rejected`), Kerykes (tasks that need people, budgets); later Kriterion, Iris           |
 
 ## Authentication in the specs
 

@@ -25,6 +25,7 @@ export class ToolServerMapper {
       credentialHint: null,
       credentialUpdatedBy: null,
       credentialUpdatedAt: null,
+      version: 1,
       createdBy,
       createdAt: now,
       updatedAt: now,
@@ -47,6 +48,7 @@ export class ToolServerMapper {
               updatedAt: entity.credentialUpdatedAt.toISOString(),
             }
           : null,
+      version: entity.version,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

@@ -38,11 +38,11 @@ tags:
 paths:
   /v1/organizations/{organizationId}/work-items:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     get:
       tags: [work-items]
       operationId: listWorkItems
-      x-permission: '`work:read` in `projectId`, or `org:work:read` without it'
+      x-permission: "`work:read` in `projectId`, or `org:work:read` without it"
       description: |
         A project's work items with `projectId`, otherwise the
         organization's work outside any project. Newest first.
@@ -54,28 +54,28 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/WorkItemStatus' }
+          schema: { $ref: "#/components/schemas/WorkItemStatus" }
         - name: parentId
           in: query
           required: false
           description: Only the children of this work item.
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkItemPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WorkItemPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [work-items]
       operationId: createWorkItem
-      x-permission: '`work:write` in `projectId`, or `org:work:write` without it'
+      x-permission: "`work:write` in `projectId`, or `org:work:write` without it"
       description: |
         A work item, `backlog` unless `status` says `todo`. A child
         (`parentId`) is in its parent's project, so `projectId` must match
@@ -85,77 +85,78 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkItemRequest' }
+            schema: { $ref: "#/components/schemas/WorkItemRequest" }
       responses:
-        '201':
+        "201":
           description: Created
           headers:
-            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
     get:
       tags: [work-items]
       operationId: getWorkItem
-      x-permission: '`work:read` (`org:work:read` outside a project), or `platform:read` for work in a project (Kairos)'
+      x-permission: "`work:read` (`org:work:read` outside a project), or `platform:read` for work in a project (Kairos)"
       responses:
-        '200':
+        "200":
           description: The work item
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WorkItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [work-items]
       operationId: updateWorkItem
-      x-permission: '`work:write` (`org:work:write` outside a project)'
+      x-permission: "`work:write` (`org:work:write` outside a project)"
       description: |
         Replaces the work item's content (the full representation; the
         status changes only through transitions). Not for a `cancelled` work
         item (`WORK_ITEM_CLOSED`).
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkItemUpdate' }
+            schema: { $ref: "#/components/schemas/WorkItemUpdate" }
       responses:
-        '200':
+        "200":
           description: The changed work item
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}/transitions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
     post:
       tags: [work-items]
       operationId: transitionWorkItem
-      x-permission: '`work:write` (`org:work:write` outside a project)'
+      x-permission: "`work:write` (`org:work:write` outside a project)"
       description: |
         Moves the work item through its lifecycle (`WorkItemAction`). An
         action the status doesn't allow is `INVALID_TRANSITION`; `complete`
@@ -163,103 +164,103 @@ paths:
         through `submit` and `approve`); `complete` and `approve` while a
         child is open are `CHILDREN_OPEN`.
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkItemTransitionRequest' }
+            schema: { $ref: "#/components/schemas/WorkItemTransitionRequest" }
       responses:
-        '200':
+        "200":
           description: The work item in its new status
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkItemResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}/activity:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
     get:
       tags: [activity]
       operationId: listWorkActivity
-      x-permission: '`work:read` (`org:work:read` outside a project)'
+      x-permission: "`work:read` (`org:work:read` outside a project)"
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Oldest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkActivityPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WorkActivityPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}/executions:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
     get:
       tags: [executions]
       operationId: listWorkExecutions
-      x-permission: '`work:read` (`org:work:read` outside a project)'
+      x-permission: "`work:read` (`org:work:read` outside a project)"
       description: |
         The attempts at the work: each Hephaestus task started for it (a
         task whose `workContext` names it), with its status as Hephaestus
         last announced it. Hephaestus stays the source of truth.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Newest first
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkExecutionPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WorkExecutionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}/assignments:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
     get:
       tags: [assignments]
       operationId: listWorkAssignments
-      x-permission: '`work:read` (`org:work:read` outside a project), or `platform:read` for work in a project (Kerykes)'
+      x-permission: "`work:read` (`org:work:read` outside a project), or `platform:read` for work in a project (Kerykes)"
       parameters:
         - name: status
           in: query
           required: false
-          schema: { $ref: '#/components/schemas/WorkAssignmentStatus' }
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+          schema: { $ref: "#/components/schemas/WorkAssignmentStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
-        '200':
+        "200":
           description: Newest first, ended ones too unless `status` says otherwise
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkAssignmentPage' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WorkAssignmentPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     post:
       tags: [assignments]
       operationId: createWorkAssignment
-      x-permission: '`work:write` (`org:work:write` outside a project)'
+      x-permission: "`work:write` (`org:work:write` outside a project)"
       description: |
         Assigns someone a role on the work item. A work item has at most one
         active `responsible` assignment: a new one ends the old one (a
@@ -274,77 +275,77 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkAssignmentRequest' }
+            schema: { $ref: "#/components/schemas/WorkAssignmentRequest" }
       responses:
-        '201':
+        "201":
           description: The new assignment
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkAssignmentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkAssignmentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}/assignments/{assignmentId}/end:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
-      - $ref: '#/components/parameters/AssignmentId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/AssignmentId"
     post:
       tags: [assignments]
       operationId: endWorkAssignment
-      x-permission: '`work:write` (`org:work:write` outside a project)'
+      x-permission: "`work:write` (`org:work:write` outside a project)"
       description: Ends an active assignment; ending an ended one returns it unchanged.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkAssignmentEndRequest' }
+            schema: { $ref: "#/components/schemas/WorkAssignmentEndRequest" }
       responses:
-        '200':
+        "200":
           description: The ended assignment
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkAssignmentResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkAssignmentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/work-items/{workItemId}/dependencies:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/WorkItemId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
     get:
       tags: [dependencies]
       operationId: listWorkItemDependencies
-      x-permission: '`work:read` (`org:work:read` outside a project)'
+      x-permission: "`work:read` (`org:work:read` outside a project)"
       description: |
         Every dependency the work item is on either side of (at most
         `200`), oldest first.
       responses:
-        '200':
+        "200":
           description: The work item's dependencies
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkDependencyList' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: { $ref: "#/components/schemas/WorkDependencyList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/work-dependencies:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [dependencies]
       operationId: createWorkDependency
-      x-permission: '`work:write` on both work items'
+      x-permission: "`work:write` on both work items"
       description: |
         `from` `blocks` `to` (stored once; "blocked by" is the same edge from
         the other side), or the two `relates_to` each other. Both work items
@@ -357,35 +358,35 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkDependencyRequest' }
+            schema: { $ref: "#/components/schemas/WorkDependencyRequest" }
       responses:
-        '201':
+        "201":
           description: The new dependency
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WorkDependencyResponse' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/DomainError' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+              schema: { $ref: "#/components/schemas/WorkDependencyResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/work-dependencies/{dependencyId}:
     parameters:
-      - $ref: '#/components/parameters/OrganizationId'
-      - $ref: '#/components/parameters/DependencyId'
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/DependencyId"
     delete:
       tags: [dependencies]
       operationId: deleteWorkDependency
-      x-permission: '`work:write` on both work items'
+      x-permission: "`work:write` on both work items"
       responses:
-        '204': { description: Removed }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { $ref: '#/components/responses/Unavailable' }
+        "204": { description: Removed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
 components:
   parameters:
@@ -415,8 +416,8 @@ components:
       required: false
       description: The work item's `version` as read (`"3"` or `3`); leave it out to skip the check.
       schema: { type: string, maxLength: 32 }
-    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
-    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
 
   securitySchemes:
     pistis:
@@ -426,25 +427,28 @@ components:
       description: A Pistis access token (`../docs/identity.md`).
 
   responses:
-    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
-    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
-    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
-    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
-    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     VersionMismatch:
-      description: '`VERSION_MISMATCH`: `If-Match` isn''t the work item''s current version.'
+      description: "`VERSION_MISMATCH`: `If-Match` isn't the work item's current version."
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+          schema: { $ref: "#/components/schemas/Problem" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
         application/problem+json:
-          schema: { $ref: '#/components/schemas/DomainProblem' }
+          schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
     # ---------- errors ----------
-    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:
       type: string
       enum:
@@ -464,12 +468,12 @@ components:
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: "#/components/schemas/Problem"
         - type: object
           required: [code]
           properties:
-            code: { $ref: '#/components/schemas/DomainErrorCode' }
-    NextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+            code: { $ref: "#/components/schemas/DomainErrorCode" }
+    NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- shared ----------
     Actor:
@@ -482,15 +486,25 @@ components:
       properties:
         sub: { type: string }
         subType: { type: string, enum: [user, service_account, service] }
-        agentId: { type: [string, 'null'], format: uuid }
-        agentVersionId: { type: [string, 'null'], format: uuid }
-        taskId: { type: [string, 'null'] }
+        agentId: { type: [string, "null"], format: uuid }
+        agentVersionId: { type: [string, "null"], format: uuid }
+        taskId: { type: [string, "null"] }
 
     # ---------- work items ----------
     WorkItemType:
       type: string
       description: A fixed set for now; configurable per organization later.
-      enum: [task, bug, feature, incident, research, improvement, review, initiative]
+      enum:
+        [
+          task,
+          bug,
+          feature,
+          incident,
+          research,
+          improvement,
+          review,
+          initiative,
+        ]
     WorkItemStatus:
       type: string
       enum: [backlog, todo, in_progress, in_review, done, cancelled]
@@ -506,7 +520,19 @@ components:
         in_review → done; `complete` in_progress → done (only without
         `needsReview`); `cancel` any open status → cancelled; `reopen` done →
         in_progress, cancelled → todo.
-      enum: [plan, defer, start, stop, submit, request_changes, approve, complete, cancel, reopen]
+      enum:
+        [
+          plan,
+          defer,
+          start,
+          stop,
+          submit,
+          request_changes,
+          approve,
+          complete,
+          cancel,
+          reopen,
+        ]
     WorkItemSourceKind:
       type: string
       description: How the work came to exist.
@@ -516,9 +542,9 @@ components:
       additionalProperties: false
       required: [kind]
       properties:
-        kind: { $ref: '#/components/schemas/WorkItemSourceKind' }
+        kind: { $ref: "#/components/schemas/WorkItemSourceKind" }
         reference:
-          type: [string, 'null']
+          type: [string, "null"]
           maxLength: 2000
           description: E.g. a Kairos run ID, or a GitHub issue's URL.
     WorkBriefItem:
@@ -527,43 +553,43 @@ components:
       additionalProperties: false
       required: [key, description]
       properties:
-        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" }
         description: { type: string, minLength: 1, maxLength: 4000 }
     WorkItemUpdate:
       type: object
       additionalProperties: false
       required: [type, title]
       properties:
-        type: { $ref: '#/components/schemas/WorkItemType' }
+        type: { $ref: "#/components/schemas/WorkItemType" }
         title: { type: string, minLength: 1, maxLength: 300 }
         description:
           type: string
           maxLength: 65536
           description: What and why (Markdown).
-        priority: { $ref: '#/components/schemas/WorkItemPriority' }
+        priority: { $ref: "#/components/schemas/WorkItemPriority" }
         needsReview:
           type: boolean
           description: Whether it reaches `done` only through `in_review` (default false).
         requirements:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
-        expectedOutcome: { type: [string, 'null'], maxLength: 65536 }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        expectedOutcome: { type: [string, "null"], maxLength: 65536 }
         constraints:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
-        dueAt: { type: [string, 'null'], format: date-time }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        dueAt: { type: [string, "null"], format: date-time }
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
         teamId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The team that owns the work (Polis's, active, in the organization).
     WorkItemRequest:
@@ -571,38 +597,38 @@ components:
       additionalProperties: false
       required: [type, title]
       properties:
-        projectId: { type: [string, 'null'], format: uuid }
-        parentId: { type: [string, 'null'], format: uuid }
+        projectId: { type: [string, "null"], format: uuid }
+        parentId: { type: [string, "null"], format: uuid }
         status:
           type: string
           enum: [backlog, todo]
           description: Where it starts (default `backlog`).
-        source: { $ref: '#/components/schemas/WorkItemSource' }
-        type: { $ref: '#/components/schemas/WorkItemType' }
+        source: { $ref: "#/components/schemas/WorkItemSource" }
+        type: { $ref: "#/components/schemas/WorkItemType" }
         title: { type: string, minLength: 1, maxLength: 300 }
         description: { type: string, maxLength: 65536 }
-        priority: { $ref: '#/components/schemas/WorkItemPriority' }
+        priority: { $ref: "#/components/schemas/WorkItemPriority" }
         needsReview: { type: boolean }
         requirements:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
-        expectedOutcome: { type: [string, 'null'], maxLength: 65536 }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        expectedOutcome: { type: [string, "null"], maxLength: 65536 }
         constraints:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
-        dueAt: { type: [string, 'null'], format: date-time }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        dueAt: { type: [string, "null"], format: date-time }
         departmentId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
         teamId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The team that owns the work (Polis's, active, in the organization).
     WorkItemTransitionRequest:
@@ -610,7 +636,7 @@ components:
       additionalProperties: false
       required: [action]
       properties:
-        action: { $ref: '#/components/schemas/WorkItemAction' }
+        action: { $ref: "#/components/schemas/WorkItemAction" }
         reason: { type: string, maxLength: 2000 }
     WorkItemResponse:
       type: object
@@ -644,50 +670,50 @@ components:
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        projectId: { type: [string, 'null'], format: uuid }
-        parentId: { type: [string, 'null'], format: uuid }
-        departmentId: { type: [string, 'null'], format: uuid }
-        teamId: { type: [string, 'null'], format: uuid }
-        type: { $ref: '#/components/schemas/WorkItemType' }
+        projectId: { type: [string, "null"], format: uuid }
+        parentId: { type: [string, "null"], format: uuid }
+        departmentId: { type: [string, "null"], format: uuid }
+        teamId: { type: [string, "null"], format: uuid }
+        type: { $ref: "#/components/schemas/WorkItemType" }
         title: { type: string }
         description: { type: string }
-        status: { $ref: '#/components/schemas/WorkItemStatus' }
+        status: { $ref: "#/components/schemas/WorkItemStatus" }
         blocked:
           type: boolean
           description: Derived; an item that `blocks` this one is neither `done` nor `cancelled`.
-        priority: { $ref: '#/components/schemas/WorkItemPriority' }
+        priority: { $ref: "#/components/schemas/WorkItemPriority" }
         needsReview: { type: boolean }
         requirements:
           type: array
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
-        expectedOutcome: { type: [string, 'null'] }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        expectedOutcome: { type: [string, "null"] }
         constraints:
           type: array
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
         acceptanceCriteria:
           type: array
-          items: { $ref: '#/components/schemas/WorkBriefItem' }
-        dueAt: { type: [string, 'null'], format: date-time }
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        dueAt: { type: [string, "null"], format: date-time }
         startedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: When it was first started.
         completedAt:
-          type: [string, 'null']
+          type: [string, "null"]
           format: date-time
           description: When it reached `done`; cleared when reopened.
         source:
           type: object
           required: [kind, reference]
           properties:
-            kind: { $ref: '#/components/schemas/WorkItemSourceKind' }
-            reference: { type: [string, 'null'] }
+            kind: { $ref: "#/components/schemas/WorkItemSourceKind" }
+            reference: { type: [string, "null"] }
         responsible:
           description: The active `responsible` assignee, if any.
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/Assignee'
-        createdBy: { $ref: '#/components/schemas/Actor' }
+            - type: "null"
+            - $ref: "#/components/schemas/Assignee"
+        createdBy: { $ref: "#/components/schemas/Actor" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         version: { type: integer, minimum: 1 }
@@ -697,8 +723,8 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/WorkItemResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/WorkItemResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
     # ---------- assignments ----------
     AssigneeKind:
@@ -714,10 +740,10 @@ components:
       additionalProperties: false
       required: [kind, id]
       properties:
-        kind: { $ref: '#/components/schemas/AssigneeKind' }
+        kind: { $ref: "#/components/schemas/AssigneeKind" }
         id: { type: string, format: uuid }
         versionId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: The agent's version, when the assignment is pinned to one.
     WorkAssignmentRole:
@@ -732,8 +758,8 @@ components:
       additionalProperties: false
       required: [assignee, role]
       properties:
-        assignee: { $ref: '#/components/schemas/Assignee' }
-        role: { $ref: '#/components/schemas/WorkAssignmentRole' }
+        assignee: { $ref: "#/components/schemas/Assignee" }
+        role: { $ref: "#/components/schemas/WorkAssignmentRole" }
         reason: { type: string, maxLength: 2000 }
     WorkAssignmentEndRequest:
       type: object
@@ -742,7 +768,20 @@ components:
         reason: { type: string, maxLength: 2000 }
     WorkAssignmentResponse:
       type: object
-      required: [id, workItemId, assignee, role, status, reason, assignedBy, startedAt, endedAt, endedBy, endReason]
+      required:
+        [
+          id,
+          workItemId,
+          assignee,
+          role,
+          status,
+          reason,
+          assignedBy,
+          startedAt,
+          endedAt,
+          endedBy,
+          endReason,
+        ]
       properties:
         id: { type: string, format: uuid }
         workItemId: { type: string, format: uuid }
@@ -750,28 +789,28 @@ components:
           type: object
           required: [kind, id, versionId]
           properties:
-            kind: { $ref: '#/components/schemas/AssigneeKind' }
+            kind: { $ref: "#/components/schemas/AssigneeKind" }
             id: { type: string, format: uuid }
-            versionId: { type: [string, 'null'], format: uuid }
-        role: { $ref: '#/components/schemas/WorkAssignmentRole' }
-        status: { $ref: '#/components/schemas/WorkAssignmentStatus' }
-        reason: { type: [string, 'null'] }
-        assignedBy: { $ref: '#/components/schemas/Actor' }
+            versionId: { type: [string, "null"], format: uuid }
+        role: { $ref: "#/components/schemas/WorkAssignmentRole" }
+        status: { $ref: "#/components/schemas/WorkAssignmentStatus" }
+        reason: { type: [string, "null"] }
+        assignedBy: { $ref: "#/components/schemas/Actor" }
         startedAt: { type: string, format: date-time }
-        endedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
         endedBy:
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/Actor'
-        endReason: { type: [string, 'null'] }
+            - type: "null"
+            - $ref: "#/components/schemas/Actor"
+        endReason: { type: [string, "null"] }
     WorkAssignmentPage:
       type: object
       required: [items, nextCursor]
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/WorkAssignmentResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/WorkAssignmentResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
     # ---------- dependencies ----------
     WorkDependencyKind:
@@ -782,7 +821,7 @@ components:
       additionalProperties: false
       required: [kind, fromWorkItemId, toWorkItemId]
       properties:
-        kind: { $ref: '#/components/schemas/WorkDependencyKind' }
+        kind: { $ref: "#/components/schemas/WorkDependencyKind" }
         fromWorkItemId:
           type: string
           format: uuid
@@ -796,10 +835,10 @@ components:
       required: [id, kind, fromWorkItemId, toWorkItemId, createdBy, createdAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { $ref: '#/components/schemas/WorkDependencyKind' }
+        kind: { $ref: "#/components/schemas/WorkDependencyKind" }
         fromWorkItemId: { type: string, format: uuid }
         toWorkItemId: { type: string, format: uuid }
-        createdBy: { $ref: '#/components/schemas/Actor' }
+        createdBy: { $ref: "#/components/schemas/Actor" }
         createdAt: { type: string, format: date-time }
     WorkDependencyList:
       type: object
@@ -807,7 +846,7 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/WorkDependencyResponse' }
+          items: { $ref: "#/components/schemas/WorkDependencyResponse" }
 
     # ---------- activity ----------
     WorkActivityKind:
@@ -836,12 +875,12 @@ components:
       properties:
         id: { type: string, format: uuid }
         workItemId: { type: string, format: uuid }
-        kind: { $ref: '#/components/schemas/WorkActivityKind' }
+        kind: { $ref: "#/components/schemas/WorkActivityKind" }
         actor:
           description: Null for Ergon's own work.
           oneOf:
-            - type: 'null'
-            - $ref: '#/components/schemas/Actor'
+            - type: "null"
+            - $ref: "#/components/schemas/Actor"
         details:
           type: object
           additionalProperties: true
@@ -852,8 +891,8 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/WorkActivityResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/WorkActivityResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
     # ---------- executions ----------
     WorkExecutionResponse:
@@ -864,7 +903,20 @@ components:
         to `in_progress`; when it succeeds, an `in_progress` one moves to
         `in_review` for a person to decide (never to `done` by itself); a
         failed or cancelled one changes nothing but its record.
-      required: [id, workItemId, taskId, agentId, agentVersionId, status, failureReason, primaryArtifactId, startedAt, finishedAt, updatedAt]
+      required:
+        [
+          id,
+          workItemId,
+          taskId,
+          agentId,
+          agentVersionId,
+          status,
+          failureReason,
+          primaryArtifactId,
+          startedAt,
+          finishedAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid }
         workItemId: { type: string, format: uuid }
@@ -874,13 +926,18 @@ components:
         status:
           type: string
           description: The task's status in Hephaestus (`queued`, `running`, `succeeded`, `failed`, …).
-        failureReason: { type: [string, 'null'] }
+        failureReason: { type: [string, "null"] }
         primaryArtifactId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
           description: A succeeded task's outcome (Hephaestus's artifact).
-        startedAt: { type: string, format: date-time, description: When the task was created. }
-        finishedAt: { type: [string, 'null'], format: date-time }
+        startedAt:
+          {
+            type: string,
+            format: date-time,
+            description: When the task was created.,
+          }
+        finishedAt: { type: [string, "null"], format: date-time }
         updatedAt: { type: string, format: date-time }
     WorkExecutionPage:
       type: object
@@ -888,5 +945,5 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/WorkExecutionResponse' }
-        nextCursor: { $ref: '#/components/schemas/NextCursor' }
+          items: { $ref: "#/components/schemas/WorkExecutionResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }

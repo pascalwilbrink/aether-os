@@ -10,7 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { Created, RequirePermission, ZodSerializerDto } from '@themis/core';
+import {
+  Created,
+  RequirePermission,
+  ZodSerializerDto,
+  ETag,
+} from '@themis/core';
 
 import { CreatePolicySetRequest } from './dto/create-policy-set.request.js';
 import { ListPolicySetsQuery } from './dto/list-policy-sets.query.js';
@@ -33,6 +38,7 @@ export class PolicySetsController {
   @Created()
   @RequirePermission('org:read')
   @ZodSerializerDto(PolicySetResponse)
+  @ETag()
   create(
     @Param() { organizationId }: PolicySetsParams,
     @Body() body: CreatePolicySetRequest,
@@ -53,6 +59,7 @@ export class PolicySetsController {
   @Get(':policySetId')
   @RequirePermission('org:read')
   @ZodSerializerDto(PolicySetResponse)
+  @ETag()
   findById(@Param() { organizationId, policySetId }: PolicySetParams) {
     return this.sets.findById(organizationId, policySetId);
   }
@@ -60,6 +67,7 @@ export class PolicySetsController {
   @Put(':policySetId')
   @RequirePermission('org:read')
   @ZodSerializerDto(PolicySetResponse)
+  @ETag()
   update(
     @Param() { organizationId, policySetId }: PolicySetParams,
     @Body() body: UpdatePolicySetRequest,
@@ -71,6 +79,7 @@ export class PolicySetsController {
   @RequirePermission('org:read')
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(PolicySetResponse)
+  @ETag()
   archive(@Param() { organizationId, policySetId }: PolicySetParams) {
     return this.sets.archive(organizationId, policySetId);
   }
