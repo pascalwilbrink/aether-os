@@ -13,6 +13,13 @@ export const zEnv = z
     PORT: z.coerce.number().int().positive().default(3007),
     /** Loculus's own Postgres database: the files' metadata. */
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    /**
+     * RabbitMQ: Polis's access changes come in (revoked and changed
+     * memberships), so tokens issued before them are refused.
+     */
+    RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
+    /** How often the outbox relay runs (Loculus publishes nothing yet); 0 turns it off. */
+    OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
     /** Pistis, whose access tokens every request needs. */
     ...zAuthEnv.shape,
     /**

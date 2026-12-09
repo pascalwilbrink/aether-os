@@ -6,8 +6,10 @@ import { initializeTransactions } from '@aether-os/krepis';
 
 import { TEST_ACCESS_KEY, TEST_BUCKET, TEST_SECRET_KEY } from './storage.js';
 
-// Every test app connects to the run's Postgres and RustFS containers.
+// Every test app connects to the run's Postgres, RabbitMQ and RustFS containers.
 process.env.DATABASE_URL = inject('databaseUrl');
+process.env.RABBITMQ_URL = inject('rabbitmqUrl');
+process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 process.env.S3_ENDPOINT = inject('storageEndpoint');
 process.env.S3_BUCKET = TEST_BUCKET;

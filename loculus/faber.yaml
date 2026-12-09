@@ -12,7 +12,7 @@ resources:
   cpu: 250m
   memory: 512Mi
 database: loculus
-bus: false
+bus: true
 pistisClient: loculus
 calls:
   - polis

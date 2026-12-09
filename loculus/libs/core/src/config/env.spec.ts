@@ -2,6 +2,7 @@ import { zEnv } from './env.js';
 
 const base = {
   DATABASE_URL: 'postgres://aether:aether@localhost:5432/loculus',
+  RABBITMQ_URL: 'amqp://aether:aether@localhost:5672',
   PISTIS_ISSUER: 'http://localhost:3003/oidc',
   PISTIS_CLIENT_SECRET: 'loculus-dev-secret',
   POLIS_URL: 'http://localhost:3001',
@@ -21,6 +22,7 @@ describe('Loculus env', () => {
       PISTIS_CLIENT_ID: 'loculus',
       PENDING_FILE_TTL_HOURS: 24,
       PENDING_FILE_SWEEP_INTERVAL_MS: 15 * 60 * 1000,
+      OUTBOX_RELAY_INTERVAL_MS: 1000,
     });
   });
 
@@ -39,13 +41,14 @@ describe('Loculus env', () => {
     ).toMatchObject({ S3_ACCESS_KEY_ID: 'loculus', S3_FORCE_PATH_STYLE: true });
   });
 
-  it('needs its database, Pistis (with its own client) and Polis', () => {
+  it('needs its database, RabbitMQ, Pistis (with its own client) and Polis', () => {
     const result = zEnv.safeParse({});
     expect(result.error?.issues.map((issue) => issue.path[0]).sort()).toEqual([
       'DATABASE_URL',
       'PISTIS_CLIENT_SECRET',
       'PISTIS_ISSUER',
       'POLIS_URL',
+      'RABBITMQ_URL',
     ]);
   });
 });

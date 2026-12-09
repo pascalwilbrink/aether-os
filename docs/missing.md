@@ -30,7 +30,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **A service account per automation** | `automations.md` (Not yet), `identity.md` | An automation names an existing service account for now. |
 | **Kairos's delegation and chat action tokens** | `identity.md` (Not yet) | |
 | **`ETag` / `If-Match` on every API** | `api.md` (Not yet) | Some services have it, not all. |
-| **Loculus refusing tokens older than an access change** | `identity.md` (Revocation) | Every other service refuses them (Krepis's `AccessChangesModule`, 2026-12-05). Loculus has no event bus (no outbox, no RabbitMQ), so a revoked member can still upload and download a project's files until their token expires (15 minutes at most). |
+| ~~**Loculus refusing tokens older than an access change**~~ | `identity.md` (Revocation) | Done (2026-12-09): Loculus consumes Polis's access changes over RabbitMQ (its inbox) and refuses older tokens with `403 ACCESS_CHANGED`, like every other service. |
 | **Organization and project deletion** | `events.md` (`organization.deleted`, `project.deleted` not built) | Polis can suspend and archive, never delete. |
 
 ## 3. Services that don't exist yet
@@ -50,7 +50,6 @@ Nothing can be deployed today. Every item here blocks a first production environ
 **Initium**
 - Switching the colleagues step to Polis's invitations once they exist (`../initium/CLAUDE.md`, open question 1).
 - Templates (suggested structure, a starter agent); what happens to abandoned organizations (open questions 3 and 4).
-- Its end-to-end tests have never run (no Docker where they were written): CI's first run is the first.
 
 **Hephaestus**
 - Policy checks: changing a task's output, adding messages to the input (`policies.md`, Next steps 2). `redact` and `transform` on the input and tool calls, denied tool calls returned to the agent, and decisions on the run's trace in Jaeger and Langfuse are built (2026-12-05).
@@ -107,7 +106,7 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 
 
 - ~~`models.md` said policy checks, the gateway's HTTP endpoint and LLM spans to Langfuse weren't built~~: all three are; corrected.
-- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), and since 2026-12-05 every service but Loculus refuses a token older than a change to its principal's access (`AccessChangesModule`; Loculus stays in section 2).
+- ~~`identity.md`'s "reacting to Polis's revocation events"~~: made precise. Suspension is enforced (Hephaestus from the event, the others by asking Polis on writes), and since 2026-12-05 every service refuses a token older than a change to its principal's access (`AccessChangesModule`; Loculus since 2026-12-09).
 - ~~`../faber/CLAUDE.md` said services don't read OpenBao yet~~: they do for tenants' secrets; it now says only their own configuration secrets are missing.
 
 ## Suggested order

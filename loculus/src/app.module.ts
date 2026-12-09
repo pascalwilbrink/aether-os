@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import {
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
   AuthModule,
+  EventsModule,
   RateLimitModule,
   DatabaseModule,
   HealthModule,
@@ -13,12 +16,11 @@ import {
 import { FilesModule } from '@loculus/files';
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
-// Loculus publishes and consumes no events yet.
 @Module({
   imports: [
     loculusConfigModule(),
     DatabaseModule,
-    // /health and /health/live (Krepis): the database, and what it calls.
+    // /health and /health/live (Krepis): the database, RabbitMQ, and what it calls.
     HealthModule.forRoot({
       service: 'loculus',
       inject: [ConfigService],
@@ -27,6 +29,25 @@ import { FilesModule } from '@loculus/files';
         serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
       ],
     }),
+    // Consumes Polis's access changes (loculus.polis-events: inbox, retries,
+    // dead-lettering). Loculus publishes nothing yet.
+    EventsModule.forRoot({
+      service: 'loculus',
+      publish: [],
+      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      rabbitmq: {
+        inject: [ConfigService],
+        useFactory: (config: ConfigService<Env, true>) => ({
+          url: config.get('RABBITMQ_URL', { infer: true }),
+          relayIntervalMs: config.get('OUTBOX_RELAY_INTERVAL_MS', {
+            infer: true,
+          }),
+        }),
+      },
+    }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
     // Pistis tokens on every request, and the permission table (Krepis).
     AuthModule.forRootAsync({
       inject: [ConfigService],
