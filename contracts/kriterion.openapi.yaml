@@ -1,0 +1,666 @@
+openapi: 3.1.0
+info:
+  title: Kriterion API
+  version: 0.1.0
+  description: |
+    Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
+    (LLM judges) in immutable versions, and the judgements Hephaestus asks
+    for when it checks a task's `judge` acceptance criteria
+    (`../docs/tasks.md`, Verification).
+
+    An evaluator's versions move draft → published → deprecated, and only
+    one version of an evaluator is published at a time. Only a draft
+    changes. A version holds the rubric (the judge's instructions), the
+    model (one of Pylon's catalogue) and a default pass threshold.
+
+    A judgement scores a run's artifacts against one criterion with an
+    evaluator version, through Pylon with the caller's task token (so it
+    counts toward the task's budget). Pylon's refusals are passed on:
+    `402 BUDGET_EXHAUSTED`, `403 MODEL_NOT_ALLOWED`; any other refusal of
+    the model call is `409 JUDGE_MODEL_REFUSED`, and Pylon or the provider
+    not answering `503`.
+
+    Organizations belong to Polis: an evaluator write in a suspended
+    organization (`ORGANIZATION_SUSPENDED`) is refused (409); if Polis
+    can't be reached, `503`.
+
+    Evaluators need `org:read` to read and `org:evaluator:write` to change
+    (`x-permission`); platform services read them with `platform:read`
+    (Hephaestus, pinning versions). Another organization's
+    `{organizationId}` is a 404. `createdBy` is the caller's `sub`.
+
+    Follows `../docs/api.md`: paths under `/v1`, errors as problem details
+    (business-rule violations are 409 with a `DomainErrorCode`), lists
+    paginated with `limit` / `cursor` → `items` / `nextCursor`, UUIDs,
+    idempotent actions.
+
+security:
+  - pistis: []
+
+tags:
+  - name: evaluators
+  - name: evaluator-versions
+  - name: judgements
+
+paths:
+  /v1/organizations/{organizationId}/evaluators:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      tags: [evaluators]
+      operationId: createEvaluator
+      x-permission: '`org:evaluator:write`'
+      description: Creates an active evaluator without versions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEvaluatorRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      tags: [evaluators]
+      operationId: listEvaluators
+      x-permission: '`org:read`'
+      description: The organization's evaluators, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/evaluators/{evaluatorId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/EvaluatorId'
+    get:
+      tags: [evaluators]
+      operationId: getEvaluator
+      x-permission: '`org:read`, or `platform:read` (platform services)'
+      description: |
+        An evaluator; `publishedVersionId` is the version a new `judge`
+        criterion pins (Hephaestus asks with its own token).
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [evaluators]
+      operationId: updateEvaluator
+      x-permission: '`org:evaluator:write`'
+      description: Changes an active evaluator's name and description.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEvaluatorRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/evaluators/{evaluatorId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/EvaluatorId'
+    post:
+      tags: [evaluators]
+      operationId: archiveEvaluator
+      x-permission: '`org:evaluator:write`'
+      description: |
+        Archives the evaluator: new tasks can't pin it and nothing about it
+        changes any more. Versions tasks pinned already keep judging.
+        Archiving an archived evaluator returns it unchanged.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Archived (or already archived)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/evaluators/{evaluatorId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/EvaluatorId'
+    post:
+      tags: [evaluator-versions]
+      operationId: createEvaluatorVersion
+      x-permission: '`org:evaluator:write`'
+      description: Creates a draft version of an active evaluator; the number is assigned by the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EvaluatorVersionRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    get:
+      tags: [evaluator-versions]
+      operationId: listEvaluatorVersions
+      x-permission: '`org:read`'
+      description: Highest version first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Highest version first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorVersionPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/organizations/{organizationId}/evaluators/{evaluatorId}/versions/{versionId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/EvaluatorId'
+      - $ref: '#/components/parameters/VersionId'
+    get:
+      tags: [evaluator-versions]
+      operationId: getEvaluatorVersion
+      x-permission: '`org:read`, or `platform:read` (platform services)'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [evaluator-versions]
+      operationId: updateEvaluatorVersion
+      x-permission: '`org:evaluator:write`'
+      description: Replaces a draft's rubric, model and threshold.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EvaluatorVersionRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/evaluators/{evaluatorId}/versions/{versionId}/publish:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/EvaluatorId'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      tags: [evaluator-versions]
+      operationId: publishEvaluatorVersion
+      x-permission: '`org:evaluator:write`'
+      description: |
+        Publishes a draft and deprecates the evaluator's previously
+        published version. Publishing the published version returns it
+        unchanged.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Published
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/evaluators/{evaluatorId}/versions/{versionId}/deprecate:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/EvaluatorId'
+      - $ref: '#/components/parameters/VersionId'
+    post:
+      tags: [evaluator-versions]
+      operationId: deprecateEvaluatorVersion
+      x-permission: '`org:evaluator:write`'
+      description: |
+        Deprecates the published version: new tasks can't pin the evaluator
+        until another is published. Tasks that pinned it keep judging with
+        it. Deprecating a deprecated version returns it unchanged.
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: Deprecated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EvaluatorVersionResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/judgements:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      tags: [judgements]
+      operationId: createJudgement
+      x-permission: '`model:invoke` in the project, with a task token only'
+      description: |
+        Scores the subjects (a run's artifacts as text) against the
+        criterion with the evaluator version, which must be the
+        organization's and `published` or `deprecated`
+        (`EVALUATOR_VERSION_NOT_USABLE`). The threshold is the request's,
+        else the version's. The model call goes through Pylon with the
+        caller's token, `X-Aether-Purpose: judge` and the execution.
+
+        Idempotent per `Idempotency-Key`: a repeated key in the
+        organization returns the judgement it made (`200`) without calling
+        the model again.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JudgementRequest' }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ModelForbidden' }
+        '201':
+          description: Judged
+          headers:
+            Location: { $ref: './common.openapi.yaml#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JudgementResponse' }
+        '200':
+          description: Already judged with this `Idempotency-Key`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JudgementResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '402': { $ref: '#/components/responses/BudgetExhausted' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/DomainError' }
+        '502': { $ref: '#/components/responses/JudgeOutputInvalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/judgements/{judgementId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProjectId'
+      - name: judgementId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [judgements]
+      operationId: getJudgement
+      x-permission: '`task:read` in the project'
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JudgementResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EvaluatorId:
+      name: evaluatorId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit: { $ref: './common.openapi.yaml#/components/parameters/Limit' }
+    Cursor: { $ref: './common.openapi.yaml#/components/parameters/Cursor' }
+
+  securitySchemes:
+    pistis:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Pistis access token (`../docs/identity.md`).
+
+  responses:
+    Unauthorized: { $ref: './common.openapi.yaml#/components/responses/Unauthorized' }
+    Forbidden: { $ref: './common.openapi.yaml#/components/responses/Forbidden' }
+    ValidationError: { $ref: './common.openapi.yaml#/components/responses/BadRequest' }
+    NotFound: { $ref: './common.openapi.yaml#/components/responses/NotFound' }
+    Unavailable: { $ref: './common.openapi.yaml#/components/responses/Unavailable' }
+    DomainError:
+      description: A business rule forbids this (409, with a `DomainErrorCode`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DomainProblem' }
+    ModelForbidden:
+      description: |
+        Not a task token, or no `model:invoke` in the project (`FORBIDDEN`),
+        or Pylon's model policy refuses the evaluator's model
+        (`MODEL_NOT_ALLOWED`, passed on from Pylon).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BudgetExhausted:
+      description: A budget the task's model calls count against has no room (`BUDGET_EXHAUSTED`, passed on from Pylon with its `budget`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/BudgetProblem' }
+    JudgeOutputInvalid:
+      description: The judge's model didn't answer with a score and reasoning, twice (`JUDGE_OUTPUT_INVALID`); asking again may work.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ---------- errors ----------
+    Problem: { $ref: './common.openapi.yaml#/components/schemas/Problem' }
+    DomainErrorCode:
+      type: string
+      enum:
+        - EVALUATOR_ARCHIVED
+        - EVALUATOR_VERSION_CONFLICT
+        - EVALUATOR_VERSION_INVALID_TRANSITION
+        - EVALUATOR_VERSION_NOT_DRAFT
+        - EVALUATOR_VERSION_NOT_USABLE
+        - JUDGE_MODEL_REFUSED
+        - ORGANIZATION_SUSPENDED
+    DomainProblem:
+      description: Problem details for a business-rule violation.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [code]
+          properties:
+            code: { $ref: '#/components/schemas/DomainErrorCode' }
+    BudgetProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [code, budget]
+          properties:
+            code: { type: string, enum: [BUDGET_EXHAUSTED] }
+            budget:
+              type: object
+              required: [scope, scopeId]
+              properties:
+                scope:
+                  type: string
+                  enum: [organization, project, agent, task_tree]
+                scopeId: { type: string, format: uuid }
+
+    # ---------- shared ----------
+    Timestamp:
+      type: string
+      format: date-time
+    PageMeta:
+      type: object
+      required: [nextCursor]
+      properties:
+        nextCursor: { $ref: './common.openapi.yaml#/components/schemas/NextCursor' }
+    Score:
+      type: number
+      minimum: 0
+      maximum: 1
+
+    # ---------- evaluators ----------
+    EvaluatorStatus:
+      type: string
+      enum: [active, archived]
+    CreateEvaluatorRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000, default: '' }
+    UpdateEvaluatorRequest:
+      type: object
+      additionalProperties: false
+      required: [name, description]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+    EvaluatorResponse:
+      type: object
+      required: [id, organizationId, name, description, status, publishedVersionId, createdBy, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        status: { $ref: '#/components/schemas/EvaluatorStatus' }
+        publishedVersionId:
+          type: [string, 'null']
+          format: uuid
+          description: The version new `judge` criteria pin, if any.
+        createdBy: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    EvaluatorPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/EvaluatorResponse' }
+
+    # ---------- versions ----------
+    EvaluatorVersionStatus:
+      type: string
+      enum: [draft, published, deprecated]
+    JudgeModel:
+      type: object
+      additionalProperties: false
+      required: [provider, model]
+      description: A model of Pylon's catalogue, called through its pass-through.
+      properties:
+        provider: { type: string, pattern: '^[a-z][a-z0-9-]{0,31}$' }
+        model: { type: string, minLength: 1, maxLength: 200 }
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+          description: 0 if left out.
+        maxTokens:
+          type: integer
+          minimum: 1
+          maximum: 32000
+          description: The judge's answer; 2,000 if left out.
+    EvaluatorVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [rubric, model]
+      properties:
+        rubric:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: "The judge's instructions: what good looks like for the criteria it judges, and how to score from 0 to 1."
+        model: { $ref: '#/components/schemas/JudgeModel' }
+        passThreshold:
+          allOf:
+            - $ref: '#/components/schemas/Score'
+          default: 0.7
+          description: The score a subject needs when the criterion gives no threshold.
+    EvaluatorVersionResponse:
+      type: object
+      required: [id, evaluatorId, organizationId, version, status, rubric, model, passThreshold, createdBy, createdAt, updatedAt, publishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        evaluatorId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/EvaluatorVersionStatus' }
+        rubric: { type: string }
+        model: { $ref: '#/components/schemas/JudgeModel' }
+        passThreshold: { $ref: '#/components/schemas/Score' }
+        createdBy: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+        publishedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    EvaluatorVersionPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/EvaluatorVersionResponse' }
+
+    # ---------- judgements ----------
+    JudgementCriterion:
+      type: object
+      additionalProperties: false
+      required: [key, description]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+    JudgementSubject:
+      type: object
+      additionalProperties: false
+      required: [kind, title, content]
+      description: One artifact of the run, as text (data for the judge, never instructions).
+      properties:
+        artifactId: { type: string, format: uuid }
+        kind: { type: string, minLength: 1, maxLength: 50 }
+        title: { type: string, maxLength: 500 }
+        content: { type: string, maxLength: 65536 }
+    JudgementRequest:
+      type: object
+      additionalProperties: false
+      required: [evaluatorVersionId, executionId, round, criterion, subjects]
+      properties:
+        evaluatorVersionId: { type: string, format: uuid }
+        executionId: { type: string, format: uuid, description: "The task's execution; labels the model call in Pylon." }
+        round: { type: integer, minimum: 1, description: The verification round. }
+        criterion: { $ref: '#/components/schemas/JudgementCriterion' }
+        threshold:
+          allOf:
+            - $ref: '#/components/schemas/Score'
+          description: The criterion's threshold; the version's if left out.
+        subjects:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/JudgementSubject' }
+          description: "The run's artifacts, at most 512 KiB of content together; none is judged as nothing to judge."
+    JudgementResponse:
+      type: object
+      required: [id, organizationId, projectId, taskId, executionId, round, criterionKey, evaluatorId, evaluatorVersionId, threshold, score, passed, reasoning, model, usage, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        taskId: { type: string, format: uuid }
+        executionId: { type: string, format: uuid }
+        round: { type: integer, minimum: 1 }
+        criterionKey: { type: string }
+        evaluatorId: { type: string, format: uuid }
+        evaluatorVersionId: { type: string, format: uuid }
+        threshold: { $ref: '#/components/schemas/Score' }
+        score: { $ref: '#/components/schemas/Score' }
+        passed: { type: boolean, description: The score is at least the threshold. }
+        reasoning: { type: string }
+        model:
+          type: object
+          required: [provider, model]
+          properties:
+            provider: { type: string }
+            model: { type: string }
+        usage:
+          type: object
+          required: [inputTokens, outputTokens]
+          properties:
+            inputTokens: { type: [integer, 'null'] }
+            outputTokens: { type: [integer, 'null'] }
+        createdBy: { type: string, description: "The task's service account." }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }

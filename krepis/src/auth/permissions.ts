@@ -38,6 +38,9 @@ const ORGANIZATION_PERMISSIONS = {
   'council:publish': ['owner', 'admin'],
   'org:task-template:manage': ['owner', 'admin'],
   'org:policy:write': ['owner', 'admin'],
+  // Kriterion's evaluators (kriterion/CLAUDE.md): writing, publishing and
+  // archiving them.
+  'org:evaluator:write': ['owner', 'admin'],
   'org:secret:write': ['owner', 'admin'],
   // Organization-wide project knowledge in Seshat (docs/knowledge.md).
   'org:knowledge:write': ['owner', 'admin'],

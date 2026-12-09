@@ -62,6 +62,12 @@ export const { url } = await deployService({
       secretPath: 'platform/pistis-clients/kerykes',
     },
     {
+      id: 'kriterion',
+      kind: 'service',
+      permissions: ['platform:read'],
+      secretPath: 'platform/pistis-clients/kriterion',
+    },
+    {
       id: 'loculus',
       kind: 'service',
       permissions: ['platform:read'],

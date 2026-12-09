@@ -15,6 +15,7 @@ packages:
   - episteme
   - initium
   - themis
+  - kriterion
   - faber
   - deploy
   - echo

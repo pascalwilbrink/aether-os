@@ -1,0 +1,226 @@
+asyncapi: 3.0.0
+info:
+  title: Kriterion events
+  version: 0.1.0
+  description: |
+    Events Kriterion publishes to the `kriterion.events` topic exchange on
+    RabbitMQ; the routing key is the event type. Every message is the Krepis
+    `DomainEvent` envelope (see `../docs/events.md`), JSON, persistent, with
+    the event ID as AMQP `messageId` and the event type as `type`.
+
+    Delivery is at least once (transactional outbox and relay): deduplicate
+    on `eventId`. Evaluator events have the **evaluator** as aggregate and
+    its `version` as `aggregateVersion`, and no project; `judgement.recorded`
+    has the **judgement** as aggregate (version 1) and the task's project.
+    Payloads carry IDs, numbers and names, never a rubric, a judge's
+    reasoning or what it judged (read them from Kriterion's API).
+
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: RabbitMQ from ../docker-compose.yml
+
+channels:
+  kriterionEvents:
+    address: kriterion.events
+    description: Topic exchange; consumers bind their own durable queue (`<consumer>.kriterion-events`) to the routing keys they need.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: kriterion.events
+          type: topic
+          durable: true
+          autoDelete: false
+    messages:
+      evaluatorCreated: { $ref: '#/components/messages/evaluatorCreated' }
+      evaluatorUpdated: { $ref: '#/components/messages/evaluatorUpdated' }
+      evaluatorArchived: { $ref: '#/components/messages/evaluatorArchived' }
+      evaluatorVersionCreated: { $ref: '#/components/messages/evaluatorVersionCreated' }
+      evaluatorVersionPublished: { $ref: '#/components/messages/evaluatorVersionPublished' }
+      evaluatorVersionDeprecated: { $ref: '#/components/messages/evaluatorVersionDeprecated' }
+      judgementRecorded: { $ref: '#/components/messages/judgementRecorded' }
+
+operations:
+  publishKriterionEvents:
+    action: send
+    channel: { $ref: '#/channels/kriterionEvents' }
+    messages:
+      - $ref: '#/channels/kriterionEvents/messages/evaluatorCreated'
+      - $ref: '#/channels/kriterionEvents/messages/evaluatorUpdated'
+      - $ref: '#/channels/kriterionEvents/messages/evaluatorArchived'
+      - $ref: '#/channels/kriterionEvents/messages/evaluatorVersionCreated'
+      - $ref: '#/channels/kriterionEvents/messages/evaluatorVersionPublished'
+      - $ref: '#/channels/kriterionEvents/messages/evaluatorVersionDeprecated'
+      - $ref: '#/channels/kriterionEvents/messages/judgementRecorded'
+
+components:
+  messages:
+    evaluatorCreated:
+      name: evaluator.created
+      summary: 'An evaluator was created (without versions).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: evaluator.created }
+              payload: { $ref: '#/components/schemas/EvaluatorCreated' }
+    evaluatorUpdated:
+      name: evaluator.updated
+      summary: 'An evaluator''s name or description changed.'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: evaluator.updated }
+              payload: { $ref: '#/components/schemas/EvaluatorUpdated' }
+    evaluatorArchived:
+      name: evaluator.archived
+      summary: 'An evaluator was archived: new tasks can''t pin it (versions pinned already keep judging).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: evaluator.archived }
+              payload: { $ref: '#/components/schemas/EvaluatorArchived' }
+    evaluatorVersionCreated:
+      name: evaluator-version.created
+      summary: 'A draft version was created.'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: evaluator-version.created }
+              payload: { $ref: '#/components/schemas/EvaluatorVersionCreated' }
+    evaluatorVersionPublished:
+      name: evaluator-version.published
+      summary: 'A version was published: new `judge` criteria pin it. The previously published version is deprecated (an `evaluator-version.deprecated` follows).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: evaluator-version.published }
+              payload: { $ref: '#/components/schemas/EvaluatorVersionPublished' }
+    evaluatorVersionDeprecated:
+      name: evaluator-version.deprecated
+      summary: 'A published version was deprecated: new tasks no longer pin it (tasks that pinned it keep judging with it).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: evaluator-version.deprecated }
+              payload: { $ref: '#/components/schemas/EvaluatorVersionDeprecated' }
+    judgementRecorded:
+      name: judgement.recorded
+      summary: 'An evaluator version judged a task''s criterion (its reasoning is in Kriterion''s API).'
+      payload:
+        allOf:
+          - $ref: '#/components/schemas/Envelope'
+          - type: object
+            properties:
+              eventType: { const: judgement.recorded }
+              payload: { $ref: '#/components/schemas/JudgementRecorded' }
+
+  schemas:
+    Uuid: { type: string, format: uuid }
+    Envelope:
+      type: object
+      description: Krepis's `DomainEvent`.
+      required: [eventId, eventType, schemaVersion, aggregateId, aggregateVersion, occurredAt, organizationId, projectId, actor, payload]
+      properties:
+        eventId: { $ref: '#/components/schemas/Uuid', description: 'UUIDv7; the deduplication key.' }
+        eventType: { type: string }
+        schemaVersion: { type: integer, const: 1 }
+        aggregateId: { $ref: '#/components/schemas/Uuid', description: The evaluator, or the judgement. }
+        aggregateVersion: { type: integer, minimum: 1 }
+        occurredAt: { type: string, format: date-time }
+        organizationId: { $ref: '#/components/schemas/Uuid' }
+        projectId:
+          description: A judgement's project; null for evaluator events.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+        actor:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [sub, sub_type]
+              properties:
+                sub: { type: string }
+                sub_type: { enum: [user, service_account, service] }
+        payload: { type: object }
+    Score: { type: number, minimum: 0, maximum: 1 }
+    EvaluatorCreated:
+      type: object
+      additionalProperties: false
+      required: [evaluatorId, name, createdBy, createdAt]
+      properties:
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    EvaluatorUpdated:
+      type: object
+      additionalProperties: false
+      required: [evaluatorId, name]
+      properties:
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+    EvaluatorArchived:
+      type: object
+      additionalProperties: false
+      required: [evaluatorId]
+      properties:
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+    EvaluatorVersionCreated:
+      type: object
+      additionalProperties: false
+      required: [evaluatorId, evaluatorVersionId, version]
+      properties:
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+        version: { type: integer, minimum: 1 }
+    EvaluatorVersionPublished:
+      type: object
+      additionalProperties: false
+      required: [evaluatorId, evaluatorVersionId, version, previousVersionId]
+      properties:
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+        version: { type: integer, minimum: 1 }
+        previousVersionId:
+          description: The version this one replaced (deprecated), if any.
+          oneOf:
+            - $ref: '#/components/schemas/Uuid'
+            - type: 'null'
+    EvaluatorVersionDeprecated:
+      type: object
+      additionalProperties: false
+      required: [evaluatorId, evaluatorVersionId]
+      properties:
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+    JudgementRecorded:
+      type: object
+      additionalProperties: false
+      required: [judgementId, taskId, executionId, round, criterionKey, evaluatorId, evaluatorVersionId, threshold, score, passed]
+      properties:
+        judgementId: { $ref: '#/components/schemas/Uuid' }
+        taskId: { $ref: '#/components/schemas/Uuid' }
+        executionId: { $ref: '#/components/schemas/Uuid' }
+        round: { type: integer, minimum: 1 }
+        criterionKey: { type: string }
+        evaluatorId: { $ref: '#/components/schemas/Uuid' }
+        evaluatorVersionId: { $ref: '#/components/schemas/Uuid' }
+        threshold: { $ref: '#/components/schemas/Score' }
+        score: { $ref: '#/components/schemas/Score' }
+        passed: { type: boolean }

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src",
+  "compilerOptions": {
+    "deleteOutDir": true
+  },
+  "entryFile": "src/main",
+  "projects": {
+    "core": {
+      "type": "library",
+      "root": "libs/core",
+      "entryFile": "index",
+      "sourceRoot": "libs/core/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/core/tsconfig.lib.json"
+      }
+    },
+    "tenancy": {
+      "type": "library",
+      "root": "libs/tenancy",
+      "entryFile": "index",
+      "sourceRoot": "libs/tenancy/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/tenancy/tsconfig.lib.json"
+      }
+    },
+    "evaluators": {
+      "type": "library",
+      "root": "libs/evaluators",
+      "entryFile": "index",
+      "sourceRoot": "libs/evaluators/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/evaluators/tsconfig.lib.json"
+      }
+    },
+    "judgements": {
+      "type": "library",
+      "root": "libs/judgements",
+      "entryFile": "index",
+      "sourceRoot": "libs/judgements/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/judgements/tsconfig.lib.json"
+      }
+    }
+  }
+}

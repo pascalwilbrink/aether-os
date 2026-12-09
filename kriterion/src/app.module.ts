@@ -1,0 +1,71 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import {
+  AuthModule,
+  DatabaseModule,
+  EventsModule,
+  HealthModule,
+  serviceCheck,
+  KRITERION_PUBLISHED_EVENTS,
+  KriterionEventsModule,
+  kriterionConfigModule,
+  type Env,
+  AccessChangesModule,
+  ACCESS_CHANGE_EVENTS,
+} from '@kriterion/core';
+import { EvaluatorsModule } from '@kriterion/evaluators';
+import { JudgementsModule } from '@kriterion/judgements';
+
+// Evaluators and their versions, and judgements through Pylon (CLAUDE.md).
+// Validation, the /v1 prefix and problem details: configureHttpApp
+// (server.ts).
+@Module({
+  imports: [
+    kriterionConfigModule(),
+    DatabaseModule,
+    // /health and /health/live (Krepis): the database, RabbitMQ, Pistis,
+    // Polis and Pylon.
+    HealthModule.forRoot({
+      service: 'kriterion',
+      inject: [ConfigService],
+      checks: (config: ConfigService<Env, true>) => [
+        serviceCheck('pistis', config.get('PISTIS_ISSUER', { infer: true })),
+        serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
+        serviceCheck('pylon', config.get('PYLON_URL', { infer: true })),
+      ],
+    }),
+    // The outbox and the relay: every event in ../contracts/kriterion.asyncapi.yaml
+    // goes to kriterion.events.
+    EventsModule.forRoot({
+      service: 'kriterion',
+      publish: KRITERION_PUBLISHED_EVENTS,
+      // Polis's access changes, through the inbox (AccessChangesModule).
+      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      rabbitmq: {
+        inject: [ConfigService],
+        useFactory: (config: ConfigService<Env, true>) => ({
+          url: config.get('RABBITMQ_URL', { infer: true }),
+          relayIntervalMs: config.get('OUTBOX_RELAY_INTERVAL_MS', {
+            infer: true,
+          }),
+        }),
+      },
+    }),
+    // Refusing tokens issued before Polis revoked or changed the principal's
+    // access (docs/identity.md, Revocation).
+    AccessChangesModule.forRoot(),
+    // Pistis tokens on every request, and the permission table (Krepis).
+    AuthModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        issuer: config.get('PISTIS_ISSUER', { infer: true }),
+        jwks: config.get('PISTIS_JWKS', { infer: true }),
+      }),
+    }),
+    KriterionEventsModule,
+    EvaluatorsModule,
+    JudgementsModule,
+  ],
+})
+export class AppModule {}

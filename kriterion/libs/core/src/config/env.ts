@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+import { zAuthEnv } from '@aether-os/krepis';
+
+/** Kriterion's environment, validated at startup; see `.env.example`. */
+export const zEnv = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().positive().default(3018),
+  /** Kriterion's own Postgres database. */
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** RabbitMQ: Kriterion's events go out through the outbox. */
+  RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
+  /** How often the relay publishes waiting events; 0 turns it off. */
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
+  /** Pistis, whose access tokens every request needs. */
+  ...zAuthEnv.shape,
+  /**
+   * Polis's API: whether an organization is suspended, asked before an
+   * evaluator changes (with Kriterion's own token).
+   */
+  POLIS_URL: z.url({ protocol: /^https?$/ }),
+  /** Kriterion's own client in Pistis (client credentials, `platform:read`). */
+  PISTIS_CLIENT_ID: z.string().min(1).default('kriterion'),
+  PISTIS_CLIENT_SECRET: z.string().min(16),
+  /**
+   * Pylon, the model gateway: every judge's model call goes through its
+   * pass-through with the caller's task token (CLAUDE.md, Decisions).
+   */
+  PYLON_URL: z.url({ protocol: /^https?$/ }),
+  /** How long one judge's model call may take (Pylon retries inside it). */
+  JUDGE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(120_000),
+});
+
+export type Env = z.infer<typeof zEnv>;
