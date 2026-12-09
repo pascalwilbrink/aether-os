@@ -120,7 +120,7 @@ Proxenos, the integrations service (see `git.md`), turns verified provider webho
 
 | Event | Payload | Consumers |
 |---|---|---|
-Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate. Kairos consumes Proxenos's issue events and Hephaestus's `task.created` / `task.create-rejected` (`automations.md`).
+Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and Hephaestus's `task.created` / `task.create-rejected` (`automations.md`).
 
 | Event | Payload | Consumers |
 |---|---|---|

@@ -10,7 +10,7 @@ import {
   CONCURRENCY_POLICIES,
   fieldsOf,
   runStatusLabel,
-  isWorkTrigger,
+  isApiOnlyTrigger,
   triggerSummary,
 } from "@/lib/automations";
 import { formatTime } from "@/lib/tasks";
@@ -189,10 +189,17 @@ async function AutomationDetails({ params }: Props) {
                       </td>
                       <td className="py-2 pr-2">{run.event.author}</td>
                     </>
-                  ) : (
+                  ) : "title" in run.event ? (
                     <>
                       <td className="py-2 pr-2">{run.event.title}</td>
                       <td className="py-2 pr-2">The assigned agent</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="py-2 pr-2">
+                        Due {formatTime(run.event.scheduledFor)}
+                      </td>
+                      <td className="py-2 pr-2">The schedule</td>
                     </>
                   )}
                   <td className="py-2 pr-2">
@@ -222,7 +229,7 @@ async function AutomationDetails({ params }: Props) {
         )}
       </section>
 
-      {automation.status === "archived" ? null : isWorkTrigger(
+      {automation.status === "archived" ? null : isApiOnlyTrigger(
           automation.trigger,
         ) ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">

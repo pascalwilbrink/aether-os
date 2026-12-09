@@ -114,11 +114,11 @@ components:
         triggerType:
           {
             type: string,
-            description: "The event that fired it, e.g. `github.issue.opened` or `ergon.work-assigned`.",
+            description: "The event that fired it, e.g. `github.issue.opened`, `ergon.work-assigned` or `schedule`.",
           }
         sourceEventId: { $ref: "#/components/schemas/Uuid" }
         webhookDeliveryId:
-          description: The GitHub webhook delivery; null for a work assignment.
+          description: The GitHub webhook delivery; null for a work assignment or a schedule.
           oneOf:
             - $ref: "#/components/schemas/Uuid"
             - type: "null"

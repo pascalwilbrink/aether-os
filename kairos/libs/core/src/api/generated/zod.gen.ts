@@ -38,6 +38,22 @@ export const zRepositoryPermission = z.enum([
 ]);
 
 /**
+ * A schedule (`../docs/automations.md`, Schedules): fires at each time
+ * `cron` names in `timezone`. Times missed while the automation was
+ * paused don't fire; times missed while Kairos was down fire once, for
+ * the latest of them. The action's texts can use `{{schedule.time}}`
+ * (when it was due, ISO 8601 in UTC) and `{{schedule.date}}` (its date
+ * in `timezone`, `YYYY-MM-DD`).
+ *
+ */
+export const zScheduleTrigger = z.object({
+  type: z.literal('schedule'),
+  cron: z.string().min(9).max(100),
+  timezone: z.string().min(1).max(64).optional(),
+  repositoryLinkId: z.uuid().nullish(),
+});
+
+/**
  * An agent became `responsible` for a work item of the automation's
  * project in Ergon (`work-assignment.changed`). The task is the work
  * item's: its title, description, requirements, expected outcome,
@@ -69,6 +85,7 @@ export const zGitHubIssueTrigger = z.object({
 export const zAutomationTrigger = z.union([
   zGitHubIssueTrigger,
   zWorkAssignedTrigger,
+  zScheduleTrigger,
 ]);
 
 /**
@@ -97,9 +114,10 @@ export const zAutomationTemplateAction = z.object({
 
 /**
  * The task to start: exactly one of `task` and `template` for a
- * `github.issue` trigger, neither for `ergon.work-assigned` (the task
- * is the work item's). `workInRepository` is for `github.issue` only;
- * a work trigger names its repository link itself.
+ * `github.issue` or `schedule` trigger, neither for
+ * `ergon.work-assigned` (the task is the work item's).
+ * `workInRepository` is for `github.issue` only; work and schedule
+ * triggers name their repository link themselves.
  *
  */
 export const zAutomationAction = z.object({
@@ -145,6 +163,7 @@ export const zAutomationResponse = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   version: z.int().gte(1),
+  nextFireAt: z.iso.datetime().nullable(),
 });
 
 /**
@@ -178,6 +197,12 @@ export const zAutomationRunResponse = z.object({
       assignmentId: z.uuid(),
       agentId: z.uuid(),
       title: z.string(),
+    }),
+    z.object({
+      eventId: z.uuid(),
+      type: z.literal('schedule'),
+      scheduledFor: z.iso.datetime(),
+      missed: z.int().gte(0),
     }),
   ]),
   taskId: z.uuid().nullable(),

@@ -820,6 +820,9 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
+      croner:
+        specifier: ^10.0.1
+        version: 10.0.1
       jose:
         specifier: ^6.2.17
         version: 6.2.17

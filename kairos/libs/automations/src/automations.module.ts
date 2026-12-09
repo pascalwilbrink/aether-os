@@ -14,6 +14,11 @@ import { AutomationsController } from './automations.controller.js';
 import { AutomationsService } from './automations.service.js';
 import { ErgonClient } from './ergon-client.js';
 import {
+  SCHEDULE_RUNNER_OPTIONS,
+  ScheduleRunner,
+  type ScheduleRunnerOptions,
+} from './schedule-runner.js';
+import {
   ERGON_CLIENT_OPTIONS,
   HttpErgonClient,
   type ErgonClientOptions,
@@ -37,7 +42,17 @@ import {
       }),
     },
     { provide: ErgonClient, useClass: HttpErgonClient },
+    ScheduleRunner,
+    {
+      provide: SCHEDULE_RUNNER_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<Env, true>,
+      ): ScheduleRunnerOptions => ({
+        intervalMs: config.get('SCHEDULE_INTERVAL_MS', { infer: true }),
+      }),
+    },
   ],
-  exports: [AutomationsService, AutomationRunsService],
+  exports: [AutomationsService, AutomationRunsService, ScheduleRunner],
 })
 export class AutomationsModule {}

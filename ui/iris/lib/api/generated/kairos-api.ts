@@ -191,7 +191,33 @@ export interface components {
          */
         RepositoryPermission: "admin" | "maintain" | "write" | "triage" | "read" | "any";
         /** @description What fires it; `type` says which kind. */
-        AutomationTrigger: components["schemas"]["GitHubIssueTrigger"] | components["schemas"]["WorkAssignedTrigger"];
+        AutomationTrigger: components["schemas"]["GitHubIssueTrigger"] | components["schemas"]["WorkAssignedTrigger"] | components["schemas"]["ScheduleTrigger"];
+        /**
+         * @description A schedule (`../docs/automations.md`, Schedules): fires at each time
+         *     `cron` names in `timezone`. Times missed while the automation was
+         *     paused don't fire; times missed while Kairos was down fire once, for
+         *     the latest of them. The action's texts can use `{{schedule.time}}`
+         *     (when it was due, ISO 8601 in UTC) and `{{schedule.date}}` (its date
+         *     in `timezone`, `YYYY-MM-DD`).
+         */
+        ScheduleTrigger: {
+            /** @constant */
+            type: "schedule";
+            /**
+             * @description A five-field cron expression (minute, hour, day of the month,
+             *     month, day of the week; `@daily` and the like too), at most once
+             *     every 5 minutes, e.g. `0 9 * * 1-5` (weekdays at 9:00).
+             * @example 0 9 * * 1-5
+             */
+            cron: string;
+            /** @description The IANA time zone `cron` is read in, e.g. `Europe/Amsterdam`. Defaults to `UTC`. */
+            timezone?: string;
+            /**
+             * Format: uuid
+             * @description One of the project's repository links (Proxenos) the task works in; null or left out for none.
+             */
+            repositoryLinkId?: string | null;
+        };
         /**
          * @description An agent became `responsible` for a work item of the automation's
          *     project in Ergon (`work-assignment.changed`). The task is the work
@@ -263,9 +289,10 @@ export interface components {
         };
         /**
          * @description The task to start: exactly one of `task` and `template` for a
-         *     `github.issue` trigger, neither for `ergon.work-assigned` (the task
-         *     is the work item's). `workInRepository` is for `github.issue` only;
-         *     a work trigger names its repository link itself.
+         *     `github.issue` or `schedule` trigger, neither for
+         *     `ergon.work-assigned` (the task is the work item's).
+         *     `workInRepository` is for `github.issue` only; work and schedule
+         *     triggers name their repository link themselves.
          */
         AutomationAction: {
             task?: components["schemas"]["AutomationTaskAction"];
@@ -328,6 +355,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             version: number;
+            /**
+             * Format: date-time
+             * @description When an active schedule fires next; null for other triggers and for paused or archived automations. Not part of `version` (Kairos moves it as it fires).
+             */
+            nextFireAt: string | null;
         };
         AutomationPage: {
             items: components["schemas"]["AutomationResponse"][];
@@ -371,6 +403,21 @@ export interface components {
                 agentId: string;
                 /** @description The work item's title when it fired. */
                 title: string;
+            } | {
+                /**
+                 * Format: uuid
+                 * @description Derived from the automation and `scheduledFor`, so one time never fires twice.
+                 */
+                eventId: string;
+                /** @constant */
+                type: "schedule";
+                /**
+                 * Format: date-time
+                 * @description The time it was due.
+                 */
+                scheduledFor: string;
+                /** @description Earlier times that came due while Kairos wasn't running and didn't fire of their own. */
+                missed: number;
             };
             /** Format: uuid */
             taskId: string | null;

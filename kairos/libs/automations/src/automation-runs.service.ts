@@ -26,6 +26,11 @@ import { ErgonClient } from './ergon-client.js';
 import { AutomationMapper } from './automation.mapper.js';
 import { AutomationsService } from './automations.service.js';
 import {
+  scheduleEventId,
+  scheduleFieldsOf,
+  type StoredScheduleTrigger,
+} from './schedules.js';
+import {
   concurrencyKey,
   fieldsOf,
   match,
@@ -183,6 +188,41 @@ export class AutomationRunsService {
     }
   }
 
+  /**
+   * A schedule came due (`ScheduleRunner`, in its transaction, the
+   * automation locked): a run for the time it fires for, unless that time
+   * already fired, and its `task.create`, with `{{schedule.*}}` filled in.
+   */
+  async fireSchedule(
+    automation: AutomationEntity,
+    scheduledFor: Date,
+    missed: number,
+  ): Promise<void> {
+    const trigger = automation.trigger as StoredScheduleTrigger;
+    const sourceEventId = scheduleEventId(automation.id, scheduledFor);
+    const run = await this.insertRun(automation, sourceEventId, {
+      eventId: sourceEventId,
+      type: 'schedule',
+      scheduledFor: scheduledFor.toISOString(),
+      missed,
+    });
+    if (!run) return;
+    await this.sendTaskCreate(
+      automation,
+      run.id,
+      taskCreate(
+        automation,
+        scheduleFieldsOf(trigger, scheduledFor),
+        trigger.repositoryLinkId,
+        false,
+      ),
+    );
+    await this.announce(automation, run.id, 'schedule', sourceEventId, null);
+    this.logger.log(
+      `Automation ${automation.id} fired for ${scheduledFor.toISOString()}${missed > 0 ? ` (${missed} missed)` : ''} (run ${run.id})`,
+    );
+  }
+
   /** Hephaestus created the task a run asked for (or had already). */
   @OnDomainEvent('hephaestus.task.created')
   async onTaskCreated(
@@ -253,7 +293,12 @@ export class AutomationRunsService {
     await this.sendTaskCreate(
       automation,
       run.id,
-      taskCreate(automation, fieldsOf(payload), linkId),
+      taskCreate(
+        automation,
+        fieldsOf(payload),
+        automation.action.workInRepository ? linkId : null,
+        true,
+      ),
     );
     await this.announce(
       automation,
@@ -347,16 +392,21 @@ export class AutomationRunsService {
   }
 }
 
-/** The `task.create` command for an automation and an event's fields. */
+/**
+ * The `task.create` command for an automation and the fields of what fired
+ * it: the repository link the task works in, if any, and whether the fields
+ * hold an issue's untrusted ones.
+ */
 function taskCreate(
   automation: AutomationEntity,
   fields: Record<string, string>,
-  linkId: string,
+  linkId: string | null,
+  fromIssue: boolean,
 ): TaskCreate {
   const { action } = automation;
   const common = {
     serviceAccountId: action.serviceAccountId,
-    ...(action.workInRepository ? { repository: { linkId } } : {}),
+    ...(linkId ? { repository: { linkId } } : {}),
     ...(action.reviewArtifactKinds.length > 0
       ? { review: { artifactKinds: action.reviewArtifactKinds } }
       : {}),
@@ -369,7 +419,7 @@ function taskCreate(
         }
       : {}),
     // The issue's title is the opener's: data for the agent, never instructions.
-    untrustedInputs: untrustedInputsOf(fields),
+    ...(fromIssue ? { untrustedInputs: untrustedInputsOf(fields) } : {}),
     ...(action.context?.length ? { context: action.context } : {}),
   };
   if (action.task) {

@@ -43,7 +43,36 @@ export type RepositoryPermission =
 /**
  * What fires it; `type` says which kind.
  */
-export type AutomationTrigger = GitHubIssueTrigger | WorkAssignedTrigger;
+export type AutomationTrigger =
+  GitHubIssueTrigger | WorkAssignedTrigger | ScheduleTrigger;
+
+/**
+ * A schedule (`../docs/automations.md`, Schedules): fires at each time
+ * `cron` names in `timezone`. Times missed while the automation was
+ * paused don't fire; times missed while Kairos was down fire once, for
+ * the latest of them. The action's texts can use `{{schedule.time}}`
+ * (when it was due, ISO 8601 in UTC) and `{{schedule.date}}` (its date
+ * in `timezone`, `YYYY-MM-DD`).
+ *
+ */
+export type ScheduleTrigger = {
+  type: 'schedule';
+  /**
+   * A five-field cron expression (minute, hour, day of the month,
+   * month, day of the week; `@daily` and the like too), at most once
+   * every 5 minutes, e.g. `0 9 * * 1-5` (weekdays at 9:00).
+   *
+   */
+  cron: string;
+  /**
+   * The IANA time zone `cron` is read in, e.g. `Europe/Amsterdam`. Defaults to `UTC`.
+   */
+  timezone?: string;
+  /**
+   * One of the project's repository links (Proxenos) the task works in; null or left out for none.
+   */
+  repositoryLinkId?: string | null;
+};
 
 /**
  * An agent became `responsible` for a work item of the automation's
@@ -126,9 +155,10 @@ export type AutomationTemplateAction = {
 
 /**
  * The task to start: exactly one of `task` and `template` for a
- * `github.issue` trigger, neither for `ergon.work-assigned` (the task
- * is the work item's). `workInRepository` is for `github.issue` only;
- * a work trigger names its repository link itself.
+ * `github.issue` or `schedule` trigger, neither for
+ * `ergon.work-assigned` (the task is the work item's).
+ * `workInRepository` is for `github.issue` only; work and schedule
+ * triggers name their repository link themselves.
  *
  */
 export type AutomationAction = {
@@ -191,6 +221,10 @@ export type AutomationResponse = {
   createdAt: string;
   updatedAt: string;
   version: number;
+  /**
+   * When an active schedule fires next; null for other triggers and for paused or archived automations. Not part of `version` (Kairos moves it as it fires).
+   */
+  nextFireAt: string | null;
 };
 
 export type AutomationPage = {
@@ -234,6 +268,21 @@ export type AutomationRunResponse = {
          * The work item's title when it fired.
          */
         title: string;
+      }
+    | {
+        /**
+         * Derived from the automation and `scheduledFor`, so one time never fires twice.
+         */
+        eventId: string;
+        type: 'schedule';
+        /**
+         * The time it was due.
+         */
+        scheduledFor: string;
+        /**
+         * Earlier times that came due while Kairos wasn't running and didn't fire of their own.
+         */
+        missed: number;
       };
   taskId: string | null;
   /**

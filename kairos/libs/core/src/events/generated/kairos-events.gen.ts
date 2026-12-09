@@ -8,12 +8,12 @@ export interface AutomationTriggered {
   automationId: string;
   runId: string;
   /**
-   * The event that fired it, e.g. `github.issue.opened` or `ergon.work-assigned`.
+   * The event that fired it, e.g. `github.issue.opened`, `ergon.work-assigned` or `schedule`.
    */
   triggerType: string;
   sourceEventId: string;
   /**
-   * The GitHub webhook delivery; null for a work assignment.
+   * The GitHub webhook delivery; null for a work assignment or a schedule.
    */
   webhookDeliveryId: string | null;
 }

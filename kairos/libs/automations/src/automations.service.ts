@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { LessThanOrEqual, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -18,7 +18,13 @@ import { TenancyService } from '@kairos/tenancy';
 import { AutomationEntity } from './automation.entity.js';
 import { AutomationArchivedError } from './automation.errors.js';
 import { AutomationMapper } from './automation.mapper.js';
-import { actionProblems, storedAction, storedTrigger } from './triggers.js';
+import { nextFireAt } from './schedules.js';
+import {
+  actionProblems,
+  storedAction,
+  storedTrigger,
+  triggerProblems,
+} from './triggers.js';
 
 type Response = ApiTypes.AutomationResponse;
 
@@ -72,14 +78,16 @@ export class AutomationsService {
     projectId: string,
     request: ApiTypes.AutomationRequest,
   ): Promise<Response> {
-    assertValid(request);
+    const now = new Date();
+    assertValid(request, now);
     await this.tenancy.assertProjectAcceptsWrites(organizationId, projectId);
     const entity = this.mapper.toEntity(
       { organizationId, projectId },
       request,
       this.access.principal().sub,
-      new Date(),
+      now,
     );
+    entity.nextFireAt = scheduledFireAt(entity, now);
     await this.automations.insert(entity);
     return this.mapper.toResponse(entity);
   }
@@ -91,7 +99,7 @@ export class AutomationsService {
     automationId: string,
     request: ApiTypes.AutomationRequest,
   ): Promise<Response> {
-    assertValid(request);
+    assertValid(request, new Date());
     await this.tenancy.assertProjectAcceptsWrites(organizationId, projectId);
     return this.change(organizationId, projectId, automationId, (entity) => {
       if (entity.status === 'archived') {
@@ -164,6 +172,41 @@ export class AutomationsService {
       .getMany();
   }
 
+  /** IDs of active schedules due at `now`, the longest due first (`ScheduleRunner`). */
+  async dueSchedules(now: Date, limit: number): Promise<string[]> {
+    const due = await this.automations.find({
+      select: { id: true },
+      where: { status: 'active', nextFireAt: LessThanOrEqual(now) },
+      order: { nextFireAt: 'ASC', id: 'ASC' },
+      take: limit,
+    });
+    return due.map((automation) => automation.id);
+  }
+
+  /**
+   * The schedule, locked, if it's still active and due at `now`; null when
+   * it isn't any more or another instance has it (`SKIP LOCKED`). In the
+   * caller's transaction.
+   */
+  async lockDueSchedule(
+    automationId: string,
+    now: Date,
+  ): Promise<AutomationEntity | null> {
+    return this.automations
+      .createQueryBuilder('automation')
+      .setLock('pessimistic_write')
+      .setOnLocked('skip_locked')
+      .where('automation.id = :automationId', { automationId })
+      .andWhere("automation.status = 'active'")
+      .andWhere('automation.nextFireAt <= :now', { now })
+      .getOne();
+  }
+
+  /** When a schedule fires next (`ScheduleRunner`); its `version` stays. */
+  async setNextFireAt(automationId: string, next: Date | null): Promise<void> {
+    await this.automations.update({ id: automationId }, { nextFireAt: next });
+  }
+
   /** 404 unless the automation is in that project (`AutomationRunsService`). */
   async assertExists(
     organizationId: string,
@@ -203,9 +246,19 @@ export class AutomationsService {
       true,
     );
     assertIfMatch(entity.version, `Automation ${automationId}`);
+    const before = { status: entity.status, trigger: entity.trigger };
     if (apply(entity)) {
+      const now = new Date();
+      // A new schedule, or one paused or resumed, counts from now: times
+      // missed while it was paused don't fire.
+      if (
+        entity.status !== before.status ||
+        JSON.stringify(entity.trigger) !== JSON.stringify(before.trigger)
+      ) {
+        entity.nextFireAt = scheduledFireAt(entity, now);
+      }
       entity.version += 1;
-      entity.updatedAt = new Date();
+      entity.updatedAt = now;
       await this.automations.save(entity);
     }
     return this.mapper.toResponse(entity);
@@ -228,8 +281,18 @@ export class AutomationsService {
   }
 }
 
-function assertValid(request: ApiTypes.AutomationRequest): void {
-  const problems = actionProblems(request.trigger, request.action);
+/** When an automation's schedule fires next, from `now`; null unless an active schedule. */
+function scheduledFireAt(entity: AutomationEntity, now: Date): Date | null {
+  return entity.status === 'active' && entity.trigger.type === 'schedule'
+    ? nextFireAt(entity.trigger, now)
+    : null;
+}
+
+function assertValid(request: ApiTypes.AutomationRequest, now: Date): void {
+  const problems = [
+    ...triggerProblems(request.trigger, now),
+    ...actionProblems(request.trigger, request.action),
+  ];
   if (problems.length > 0) {
     throw new ValidationProblemException(
       problems.map(({ pointer, detail }) => ({
