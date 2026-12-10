@@ -245,6 +245,7 @@ export type CreateTaskRequest = {
      */
     budgetUsd?: Usd | null;
     concurrency?: TaskConcurrency | null;
+    concurrencyLimit?: TaskConcurrencyLimit | null;
     /**
      * Files the task starts from: files of its project in Loculus
      * (docs/files.md), uploaded first. The agent finds them in its
@@ -613,6 +614,7 @@ export type CreateTaskFromTemplateRequest = {
      */
     repository?: TaskRepository;
     concurrency?: TaskConcurrency | null;
+    concurrencyLimit?: TaskConcurrencyLimit | null;
     /**
      * Added to the template's.
      */
@@ -647,6 +649,23 @@ export type CreateTaskFromTemplateRequest = {
 export type TaskConcurrency = {
     key: string;
     policy: 'queue' | 'cancel-previous' | 'skip';
+};
+
+/**
+ * A limit on how many task trees of a group run at once in the
+ * project (docs/tasks.md, Concurrency; Kairos's per-automation limit,
+ * group `automation:<automationId>`). A tree holds a slot while any of
+ * its tasks is in a counting state (`provisioning`, `running`,
+ * `verifying`, `delivering`): the runner doesn't start a queued
+ * top-level task of the group while `maxActive` of its trees do;
+ * their subtasks aren't held back. The limit of the task being
+ * started is the one applied. Only on top-level tasks
+ * (`TASK_CONCURRENCY_INVALID`).
+ *
+ */
+export type TaskConcurrencyLimit = {
+    group: string;
+    maxActive: number;
 };
 
 /**
@@ -722,6 +741,7 @@ export type TaskResponse = {
      */
     repository: TaskRepository | null;
     concurrency: TaskConcurrency | null;
+    concurrencyLimit: TaskConcurrencyLimit | null;
     /**
      * Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox.
      */

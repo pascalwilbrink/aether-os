@@ -107,6 +107,7 @@ export class TemplatedTasksService {
         acceptanceCriteria: requestCriteria,
         repository: request.repository,
         concurrency: request.concurrency,
+        concurrencyLimit: request.concurrencyLimit,
         review: {
           artifactKinds: [
             ...new Set([

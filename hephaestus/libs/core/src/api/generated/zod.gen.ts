@@ -336,6 +336,23 @@ export const zTaskConcurrency = z.object({
 });
 
 /**
+ * A limit on how many task trees of a group run at once in the
+ * project (docs/tasks.md, Concurrency; Kairos's per-automation limit,
+ * group `automation:<automationId>`). A tree holds a slot while any of
+ * its tasks is in a counting state (`provisioning`, `running`,
+ * `verifying`, `delivering`): the runner doesn't start a queued
+ * top-level task of the group while `maxActive` of its trees do;
+ * their subtasks aren't held back. The limit of the task being
+ * started is the one applied. Only on top-level tasks
+ * (`TASK_CONCURRENCY_INVALID`).
+ *
+ */
+export const zTaskConcurrencyLimit = z.object({
+    group: z.string().min(1).max(200),
+    maxActive: z.int().gte(1).lte(100)
+});
+
+/**
  * Which of the task's artifacts need approval before they're final
  * (docs/tasks.md, What needs approval). Pinned when the task is
  * created; automations and Themis policy will add to it later.
@@ -413,6 +430,7 @@ export const zCreateTaskFromTemplateRequest = z.object({
     review: zTaskReviewSettings.optional(),
     repository: zTaskRepository.optional(),
     concurrency: zTaskConcurrency.nullish(),
+    concurrencyLimit: zTaskConcurrencyLimit.nullish(),
     requirements: z.array(zTaskItem).max(50).optional(),
     constraints: z.array(zTaskItem).max(50).optional(),
     deliverables: z.array(zTaskDeliverable).max(20).optional(),
@@ -696,6 +714,7 @@ export const zCreateTaskRequest = z.object({
     repository: zTaskRepository.nullish(),
     budgetUsd: zUsd.nullish(),
     concurrency: zTaskConcurrency.nullish(),
+    concurrencyLimit: zTaskConcurrencyLimit.nullish(),
     inputFiles: z.array(zTaskInputFile).max(20).optional(),
     context: z.array(zTaskContextReference).max(50).optional(),
     untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
@@ -995,6 +1014,7 @@ export const zTaskResponse = z.object({
     acceptanceCriteria: z.array(zAcceptanceCriterion),
     repository: zTaskRepository.nullable(),
     concurrency: zTaskConcurrency.nullable(),
+    concurrencyLimit: zTaskConcurrencyLimit.nullable(),
     inputFiles: z.array(zTaskInputFile),
     context: z.array(zPinnedTaskContext),
     untrustedInputs: z.array(zUntrustedInput),

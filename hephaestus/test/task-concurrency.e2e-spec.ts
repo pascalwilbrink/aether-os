@@ -34,7 +34,7 @@ const versionBody = {
   },
 };
 
-describe('Concurrency keys (e2e)', () => {
+describe('Concurrency keys and limits (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
   let runtime: FakeAgentRuntime;
@@ -156,6 +156,71 @@ describe('Concurrency keys (e2e)', () => {
     expect(await status(second.id)).toBe('succeeded');
   });
 
+  const limited = (maxActive: number, group = 'automation:a') => ({
+    concurrencyLimit: { group, maxActive },
+  });
+
+  /** Runs held until `release`, so one round claims what it can. */
+  const hold = () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    runtime.behaviour = async () => {
+      await held;
+      return { outcome: 'completed', summary: 'Done.' };
+    };
+    return release;
+  };
+
+  it("starts at most a group's limit of trees at once", async () => {
+    const first = (await create(limited(2)).expect(201)).body;
+    expect(first.concurrencyLimit).toEqual({
+      group: 'automation:a',
+      maxActive: 2,
+    });
+    const second = (await create(limited(2)).expect(201)).body;
+    const third = (await create(limited(2)).expect(201)).body;
+    const other = (await create(limited(1, 'automation:b')).expect(201)).body;
+    const plain = (await create().expect(201)).body;
+    expect(plain.concurrencyLimit).toBeNull();
+
+    const release = hold();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    expect(await status(first.id)).not.toBe('queued');
+    expect(await status(second.id)).not.toBe('queued');
+    expect(await status(third.id)).toBe('queued');
+    // Other groups, and tasks in none, aren't held back.
+    expect(await status(other.id)).not.toBe('queued');
+    release();
+    await runner.drain();
+    expect(await status(third.id)).toBe('queued');
+    expect(await status(plain.id)).toBe('succeeded');
+    expect(runtime.runs.map((run) => run.task.id)).not.toContain(third.id);
+
+    await round();
+    expect(await status(third.id)).toBe('succeeded');
+  });
+
+  it("holds a group's slot for a whole tree, not holding back its subtasks", async () => {
+    const parent = (await create(limited(1)).expect(201)).body;
+    const subtask = (await create({ parentTaskId: parent.id }).expect(201))
+      .body;
+    const next = (await create(limited(1)).expect(201)).body;
+
+    const release = hold();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    expect(await status(parent.id)).not.toBe('queued');
+    expect(await status(subtask.id)).not.toBe('queued');
+    expect(await status(next.id)).toBe('queued');
+    release();
+    await runner.drain();
+    expect(await status(next.id)).toBe('queued');
+
+    await round();
+    expect(await status(next.id)).toBe('succeeded');
+  });
+
   it('keeps keys on top-level tasks', async () => {
     const parent = (await create().expect(201)).body;
     const refused = await create({
@@ -165,5 +230,13 @@ describe('Concurrency keys (e2e)', () => {
     expect(refused.body.code).toBe('TASK_CONCURRENCY_INVALID');
     await create({ concurrency: { key: '', policy: 'queue' } }).expect(400);
     await create({ concurrency: { key: 'k', policy: 'later' } }).expect(400);
+    const limitedChild = await create({
+      parentTaskId: parent.id,
+      ...limited(1),
+    }).expect(409);
+    expect(limitedChild.body.code).toBe('TASK_CONCURRENCY_INVALID');
+    await create(limited(0)).expect(400);
+    await create(limited(101)).expect(400);
+    await create({ concurrencyLimit: { group: '', maxActive: 1 } }).expect(400);
   });
 });
