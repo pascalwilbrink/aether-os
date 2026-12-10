@@ -18,6 +18,7 @@ packages:
   - kriterion
   - faber
   - deploy
+  - e2e
   - echo
   - ui/iris
   - ui/atlas

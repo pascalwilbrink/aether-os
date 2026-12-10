@@ -508,9 +508,13 @@ describe('MastraAgentRuntime (Postgres)', () => {
     models.replies = [
       {
         error: {
-          message: 'No key for model provider scripted',
+          message: 'Conflict',
           statusCode: 409,
-          responseBody: JSON.stringify({ code: 'MODEL_KEY_MISSING' }),
+          responseBody: JSON.stringify({
+            code: 'MODEL_KEY_MISSING',
+            detail:
+              "No key for model provider scripted: set the organization's (or the agent's) scripted key.",
+          }),
         },
       },
     ];
@@ -523,7 +527,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
       failureReason: 'infrastructure',
     });
     expect((await executionsOf(created.id))[0].error).toContain(
-      'The model provider refused the call (409)',
+      "The model provider refused the call (409): MODEL_KEY_MISSING: No key for model provider scripted: set the organization's (or the agent's) scripted key.",
     );
   });
 

@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## E2E
+
+`@aether-os/e2e` runs **the whole flow against a running Aether-os** (`../CLAUDE.md`), through the services' public APIs and the tokens a person or client would have, so what fails here fails for people too:
+
+1. a user with a password (Pistis's operator API, the `operator` development client);
+2. signing in as Iris does (authorization code with PKCE, Pistis's password form), first without an organization;
+3. an organization (Polis; the user becomes its owner), then a token for it (`urn:aether-os:org:<id>`, roles from Polis);
+4. a department, the user as a person in it, a team in it with the person, and a project in it (Polis);
+5. the agent's model: the first active chat model of Pylon's catalogue, or `E2E_MODEL_PROVIDER` / `E2E_MODEL`; with `E2E_PROVIDER_KEY`, the organization's key for that provider (Pylon);
+6. an agent and its first version, published (Agora, which checks the model with Pylon and its policy with OPA);
+7. a service account, an organization `member` and a project `editor` (Pistis, Polis);
+8. a task for the agent (Hephaestus, tried again until its copy of the agent is in), followed until it succeeds, fails, waits for a review or pauses; then its executions and artifacts are printed.
+
+It passes when the task succeeds with a primary artifact. Every run makes its own user and organization (`e2e-<run>`); nothing is cleaned up.
+
+Not covered yet: Ergon's work items and Kairos's `ergon.work-assigned` automations (the agent starting on assigned work), sandboxes, repositories, Iris's pages.
+
+## Running it
+
+```bash
+pnpm start:dev                     # from ../: infrastructure and every service
+pnpm --filter @aether-os/e2e flow  # or `pnpm flow` here
+```
+
+It needs Pistis, Polis, Agora, Pylon, Hephaestus and Themis running, and OPA with Themis's bundle (Agora's check of the model's policy fails closed without it; Themis needs the `opa` binary, `OPA_PATH`, `../themis/CLAUDE.md`). Hephaestus's `.env.example` has `AGENT_RUNTIME=echo`: the agent answers without a model, so the flow passes without a provider key. With `AGENT_RUNTIME=mastra` the agent calls its model through Pylon; give it a key:
+
+```bash
+E2E_MODEL_PROVIDER=anthropic E2E_PROVIDER_KEY=sk-ant-… pnpm flow
+```
+
+Without one the run fails at the model call, with Pylon's reason in the execution's error (`MODEL_KEY_MISSING`).
+
+Configuration (`src/config.ts`): `PISTIS_URL`, `POLIS_URL`, `AGORA_URL`, `PYLON_URL`, `HEPHAESTUS_URL` (the local ports by default), `E2E_OPERATOR_CLIENT_ID` / `E2E_OPERATOR_CLIENT_SECRET` (`operator` / `operator-dev-secret`), `E2E_CLIENT_ID` and `E2E_REDIRECT_URI` (Iris's public client), `E2E_MODEL_PROVIDER`, `E2E_MODEL`, `E2E_PROVIDER_KEY`, `E2E_TASK_TIMEOUT_MS` (5 minutes).
+
+## Code
+
+Plain TypeScript run by Node's type stripping (`node src/flow.ts`; Node 22.18 or later): no build step, no dependencies at runtime, imports with `.ts` extensions and only erasable syntax (`erasableSyntaxOnly`). `pnpm build` only type-checks.
+
+- `src/flow.ts`: the steps (`step` prints each with its time, or which one failed).
+- `src/sign-in.ts`: `signIn` (the browser's side of Pistis's sign-in, with a `CookieJar`), `clientToken` (client credentials).
+- `src/http.ts`: `call` (JSON, `ApiError` with the problem's status, code, detail and errors; no answer names the URL), `eventually` (tries until there's an answer).
+- `src/config.ts`: the configuration from the environment.
+
+```bash
+pnpm build | lint | test | format    # unit tests: configuration, the cookie jar, errors and waiting
+```
+
+`pnpm flow` isn't `test:e2e`, so CI doesn't run it: CI has no running Aether-os.

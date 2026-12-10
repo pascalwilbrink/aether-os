@@ -910,12 +910,46 @@ function pylonModelNotAllowed(error: unknown): string | null {
   return null;
 }
 
+/**
+ * Pylon's problem details on a refused call (`code` and `detail`), looking
+ * through the causes: the AI SDK's own message is only the status text
+ * ("Conflict"), while Pylon says what to do ("No key for model provider …").
+ */
+function pylonProblem(error: unknown): string | null {
+  for (let current = error, depth = 0; current && depth < 5; depth++) {
+    const { responseBody, cause } = current as {
+      responseBody?: unknown;
+      cause?: unknown;
+    };
+    if (typeof responseBody === 'string') {
+      try {
+        const problem = JSON.parse(responseBody) as {
+          code?: unknown;
+          detail?: unknown;
+        };
+        const detail =
+          typeof problem.detail === 'string' ? problem.detail : null;
+        const code = typeof problem.code === 'string' ? problem.code : null;
+        if (detail || code) {
+          return [code, detail].filter(Boolean).join(': ');
+        }
+      } catch {
+        // Not problem details.
+      }
+    }
+    current = cause;
+  }
+  return null;
+}
+
 function toFailure(error: unknown): RunnerFailure {
   if (error instanceof RunnerFailure) {
     return error;
   }
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
-  const message = error instanceof Error ? error.message : String(error);
+  const message =
+    pylonProblem(error) ??
+    (error instanceof Error ? error.message : String(error));
   // 409: Pylon refusing a call it never will make (no key, a retired model).
   if (
     typeof status === 'number' &&
