@@ -9,7 +9,7 @@
     "start": "next start -p 3012",
     "lint": "eslint",
     "test": "vitest run",
-    "generate:api": "openapi-typescript node_modules/@aether-os/contracts/polis.openapi.yaml -o lib/api/generated/polis-api.ts && openapi-typescript node_modules/@aether-os/contracts/pistis.openapi.yaml -o lib/api/generated/pistis-api.ts"
+    "generate:api": "openapi-typescript node_modules/@aether-os/contracts/polis.openapi.yaml -o lib/api/generated/polis-api.ts && openapi-typescript node_modules/@aether-os/contracts/pistis.openapi.yaml -o lib/api/generated/pistis-api.ts && openapi-typescript node_modules/@aether-os/contracts/agora.openapi.yaml -o lib/api/generated/agora-api.ts && openapi-typescript node_modules/@aether-os/contracts/ergon.openapi.yaml -o lib/api/generated/ergon-api.ts && openapi-typescript node_modules/@aether-os/contracts/seshat.openapi.yaml -o lib/api/generated/seshat-api.ts && openapi-typescript node_modules/@aether-os/contracts/pylon.openapi.yaml -o lib/api/generated/pylon-api.ts && openapi-typescript node_modules/@aether-os/contracts/hephaestus.openapi.yaml -o lib/api/generated/hephaestus-api.ts"
   },
   "dependencies": {
     "@aether-os/design": "workspace:*",

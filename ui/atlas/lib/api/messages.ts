@@ -24,8 +24,19 @@ export const POLIS_MESSAGES: Record<string, string> = {
   PROJECT_ARCHIVED: "The project is archived.",
 };
 
+/** Messages for Agora's problem codes (`contracts/agora.openapi.yaml`). */
+export const AGORA_MESSAGES: Record<string, string> = {
+  AGENT_ARCHIVED: "This agent is archived: it can't get new versions.",
+  AGENT_VERSION_CONFLICT: "Someone changed this agent at the same time. Try again.",
+  AGENT_VERSION_INVALID_TRANSITION: "Only a draft can be published.",
+  MODEL_NOT_AVAILABLE: "That model isn't available in Pylon's catalogue any more.",
+  TOOL_SERVER_INVALID: "One of the tool servers doesn't exist (any more).",
+  SKILL_INVALID: "One of the skills or its version doesn't exist, or is archived.",
+  SKILL_ARCHIVED: "One of the skills is archived.",
+};
+
 /**
- * A message for people from an API error: Polis's code, then common
+ * A message for people from an API error: Polis's or Agora's code, then common
  * statuses. Anything that isn't an API error (a redirect) is thrown on.
  */
 export function messageOf(error: unknown): string {
@@ -34,6 +45,9 @@ export function messageOf(error: unknown): string {
   }
   if (error.code && POLIS_MESSAGES[error.code]) {
     return POLIS_MESSAGES[error.code];
+  }
+  if (error.code && AGORA_MESSAGES[error.code]) {
+    return AGORA_MESSAGES[error.code];
   }
   if (error.status === 403) {
     return "You aren't allowed to do that.";

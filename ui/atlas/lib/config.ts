@@ -52,6 +52,30 @@ export const config = {
   get polisUrl() {
     return value("POLIS_URL", "http://localhost:3001");
   },
+  /** Agents and councils, counted on the dashboard (read only: they're managed in Iris). */
+  get agoraUrl() {
+    return value("AGORA_URL", "http://localhost:3008");
+  },
+  /** Work items, for projects' progress (read only). */
+  get ergonUrl() {
+    return value("ERGON_URL", "http://localhost:3013");
+  },
+  /** Department knowledge (read only). */
+  get seshatUrl() {
+    return value("SESHAT_URL", "http://localhost:3009");
+  },
+  /** The model catalogue, provider keys and usage (read only). */
+  get pylonUrl() {
+    return value("PYLON_URL", "http://localhost:3011");
+  },
+  /** The organization's tool servers, for an agent's tools (read only). */
+  get hephaestusUrl() {
+    return value("HEPHAESTUS_URL", "http://localhost:3002");
+  },
+  /** Iris, where agents are created and managed; the dashboard links there. */
+  get irisUrl() {
+    return value("IRIS_URL", "http://localhost:3010");
+  },
   get secureCookies() {
     return production();
   },
