@@ -89,7 +89,7 @@ export function fieldsOf(automation?: Automation): AutomationFields {
     inputs: Object.entries(action.template?.inputs ?? {})
       .map(([name, value]) => `${name}=${value}`)
       .join("\n"),
-    serviceAccountId: action.serviceAccountId,
+    serviceAccountId: action.serviceAccountId ?? "",
     workInRepository: action.workInRepository === false ? "" : "on",
     review: (action.reviewArtifactKinds ?? []).length > 0 ? "all" : "",
     concurrencyKey: action.concurrency?.key ?? "",

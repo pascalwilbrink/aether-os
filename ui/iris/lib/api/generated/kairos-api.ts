@@ -16,7 +16,14 @@ export interface paths {
         };
         get: operations["listAutomations"];
         put?: never;
-        /** @description An automation, `active` at once. */
+        /**
+         * @description An automation, `active` at once. Without `action.serviceAccountId`
+         *     it gets its own service account (Pistis, then its memberships in
+         *     Polis), made with the caller's token before the automation is
+         *     stored: Pistis's and Polis's refusals come back with their status
+         *     and code, either not answering is `503`, and an account made for a
+         *     request that then failed is disabled again.
+         */
         post: operations["createAutomation"];
         delete?: never;
         options?: never;
@@ -100,7 +107,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stops it for good (idempotent); it and its runs stay readable. */
+        /**
+         * @description Stops it for good (idempotent); it and its runs stay readable. Its
+         *     own service account is disabled in Pistis first, with the caller's
+         *     token (Pistis not answering is `503`, and nothing changes).
+         */
         post: operations["archiveAutomation"];
         delete?: never;
         options?: never;
@@ -299,9 +310,18 @@ export interface components {
             template?: components["schemas"]["AutomationTemplateAction"];
             /**
              * Format: uuid
-             * @description The Pistis service account the tasks run as; it needs a role in the project.
+             * @description The Pistis service account the tasks run as. Leave it out when
+             *     creating an automation to give it **its own** (docs/identity.md):
+             *     Kairos creates one in Pistis and makes it an organization
+             *     `member` and a project `editor` in Polis, with the caller's token
+             *     (`ownServiceAccount`), and disables it when the automation is
+             *     archived. Naming an existing one (it needs a role in the
+             *     project) is still allowed (**Proposal**: drop it once existing
+             *     automations have their own). On `PUT`, leaving it out keeps the
+             *     current one; an automation's own can't be swapped for another.
+             *     Always set in a response.
              */
-            serviceAccountId: string;
+            serviceAccountId?: string;
             /** @description The task works in the repository the event came from (its link in this project). Defaults to true. */
             workInRepository?: boolean;
             /**
@@ -360,6 +380,8 @@ export interface components {
              * @description When an active schedule fires next; null for other triggers and for paused or archived automations. Not part of `version` (Kairos moves it as it fires).
              */
             nextFireAt: string | null;
+            /** @description Whether `action.serviceAccountId` is the automation's own (Kairos made it, and disables it when the automation is archived). */
+            ownServiceAccount: boolean;
         };
         AutomationPage: {
             items: components["schemas"]["AutomationResponse"][];

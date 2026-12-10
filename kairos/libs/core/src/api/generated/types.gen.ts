@@ -165,9 +165,19 @@ export type AutomationAction = {
   task?: AutomationTaskAction;
   template?: AutomationTemplateAction;
   /**
-   * The Pistis service account the tasks run as; it needs a role in the project.
+   * The Pistis service account the tasks run as. Leave it out when
+   * creating an automation to give it **its own** (docs/identity.md):
+   * Kairos creates one in Pistis and makes it an organization
+   * `member` and a project `editor` in Polis, with the caller's token
+   * (`ownServiceAccount`), and disables it when the automation is
+   * archived. Naming an existing one (it needs a role in the
+   * project) is still allowed (**Proposal**: drop it once existing
+   * automations have their own). On `PUT`, leaving it out keeps the
+   * current one; an automation's own can't be swapped for another.
+   * Always set in a response.
+   *
    */
-  serviceAccountId: string;
+  serviceAccountId?: string;
   /**
    * The task works in the repository the event came from (its link in this project). Defaults to true.
    */
@@ -225,6 +235,10 @@ export type AutomationResponse = {
    * When an active schedule fires next; null for other triggers and for paused or archived automations. Not part of `version` (Kairos moves it as it fires).
    */
   nextFireAt: string | null;
+  /**
+   * Whether `action.serviceAccountId` is the automation's own (Kairos made it, and disables it when the automation is archived).
+   */
+  ownServiceAccount: boolean;
 };
 
 export type AutomationPage = {

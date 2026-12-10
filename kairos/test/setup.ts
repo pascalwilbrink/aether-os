@@ -18,5 +18,6 @@ process.env.PISTIS_ISSUER = tokens.issuer;
 process.env.PISTIS_JWKS = JSON.stringify(tokens.jwks);
 process.env.PISTIS_CLIENT_SECRET = 'not-used-polis-is-faked';
 process.env.POLIS_URL = 'http://polis.invalid';
+process.env.PISTIS_URL = 'http://pistis.invalid';
 process.env.ERGON_URL = 'http://ergon.invalid';
 initializeTransactions();

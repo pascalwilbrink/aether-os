@@ -16,6 +16,7 @@ bus: true
 pistisClient: kairos
 calls:
   - ergon
+  - pistis
   - polis
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/kairos

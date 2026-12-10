@@ -9,25 +9,33 @@ import { storedAction, storedTrigger } from './triggers.js';
 
 @Injectable()
 export class AutomationMapper {
-  /** A new automation, `active`; its ID (UUIDv7) is generated here. */
+  /** A new automation's ID (UUIDv7), known before its own account is made. */
+  newId(): string {
+    return uuidv7();
+  }
+
+  /** A new automation, `active`, running as `account`. */
   toEntity(
+    id: string,
     owner: { organizationId: string; projectId: string },
     request: ApiTypes.AutomationRequest,
+    account: { serviceAccountId: string; own: boolean },
     createdBy: string,
     now: Date,
   ): AutomationEntity {
     return Object.assign(new AutomationEntity(), {
-      id: uuidv7(),
+      id,
       ...owner,
       name: request.name,
       description: request.description ?? '',
       status: 'active',
       trigger: storedTrigger(request.trigger),
-      action: storedAction(request.action),
+      action: storedAction(request.action, account.serviceAccountId),
       createdBy,
       createdAt: now,
       updatedAt: now,
       version: 1,
+      ownServiceAccount: account.own,
       nextFireAt: null,
     } satisfies AutomationEntity);
   }
@@ -46,6 +54,7 @@ export class AutomationMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       version: entity.version,
+      ownServiceAccount: entity.ownServiceAccount,
       nextFireAt: entity.nextFireAt?.toISOString() ?? null,
     };
   }

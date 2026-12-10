@@ -123,7 +123,7 @@ export const zAutomationTemplateAction = z.object({
 export const zAutomationAction = z.object({
   task: zAutomationTaskAction.optional(),
   template: zAutomationTemplateAction.optional(),
-  serviceAccountId: z.uuid(),
+  serviceAccountId: z.uuid().optional(),
   workInRepository: z.boolean().optional(),
   concurrency: z
     .object({
@@ -164,6 +164,7 @@ export const zAutomationResponse = z.object({
   updatedAt: z.iso.datetime(),
   version: z.int().gte(1),
   nextFireAt: z.iso.datetime().nullable(),
+  ownServiceAccount: z.boolean(),
 });
 
 /**
