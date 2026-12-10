@@ -279,6 +279,22 @@ async function Project({ params, searchParams }: Props) {
         )}
       </section>
 
+      <section id="work" className="space-y-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-medium">Work</h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              The project&apos;s work items: who is responsible for each, a
+              person or an agent, how far it is, and the tasks agents ran for
+              it.
+            </p>
+          </div>
+          <Link href={`${path}/work`} className="text-sm underline">
+            Open work
+          </Link>
+        </div>
+      </section>
+
       <section id="sessions" className="space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>

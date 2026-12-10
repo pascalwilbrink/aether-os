@@ -16,6 +16,7 @@ pistisClient: iris
 calls:
   - agora
   - atlas
+  - ergon
   - hephaestus
   - kairos
   - kerykes

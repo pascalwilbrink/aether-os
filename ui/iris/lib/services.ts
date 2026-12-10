@@ -17,6 +17,7 @@ export const SERVICES = (): Service[] => [
   { name: "Agora", url: config.agoraUrl },
   { name: "Pylon", url: config.pylonUrl },
   { name: "Seshat", url: config.seshatUrl },
+  { name: "Ergon", url: config.ergonUrl },
 ];
 
 /** The name of the service at `url` (by origin), for messages. */
