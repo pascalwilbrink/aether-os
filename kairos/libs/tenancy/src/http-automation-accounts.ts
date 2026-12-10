@@ -68,7 +68,7 @@ export class HttpAutomationAccounts extends AutomationAccounts {
 
   async create(
     callerToken: string,
-    { organizationId, projectId, automationId, name }: NewAutomationAccount,
+    { organizationId, projectId, owner, name }: NewAutomationAccount,
   ): Promise<string> {
     const headers = bearer(callerToken);
     const account = await this.call('Pistis', () =>
@@ -77,8 +77,11 @@ export class HttpAutomationAccounts extends AutomationAccounts {
         headers,
         path: { organizationId },
         body: {
-          name: `Automation: ${name}`.slice(0, 200),
-          description: `The tasks of Kairos automation ${automationId} (project ${projectId}) run as this account. Kairos disables it when the automation is archived.`,
+          name: `${owner.kind === 'workflow' ? 'Workflow' : 'Automation'}: ${name}`.slice(
+            0,
+            200,
+          ),
+          description: `The tasks of Kairos ${owner.kind} ${owner.id} (project ${projectId}) run as this account. Kairos disables it when the ${owner.kind} is archived.`,
         },
       }),
     );

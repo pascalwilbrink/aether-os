@@ -1,9 +1,10 @@
-/** What an automation's own service account is made for. */
+/** What an automation's (or a workflow's) own service account is made for. */
 export interface NewAutomationAccount {
   organizationId: string;
   projectId: string;
-  automationId: string;
-  /** The automation's name, for people reading the account list. */
+  /** Whose account it is: an automation's, or a workflow's (runs started by hand). */
+  owner: { kind: 'automation' | 'workflow'; id: string };
+  /** The owner's name, for people reading the account list. */
   name: string;
 }
 

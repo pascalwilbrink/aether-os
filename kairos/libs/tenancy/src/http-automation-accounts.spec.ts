@@ -69,7 +69,7 @@ const membership = (body: Record<string, unknown>) => ({
 const account = {
   organizationId: ORG,
   projectId: PROJECT,
-  automationId: AUTOMATION,
+  owner: { kind: 'automation' as const, id: AUTOMATION },
   name: 'Triage',
 };
 
@@ -122,6 +122,26 @@ describe('HttpAutomationAccounts', () => {
         },
       },
     ]);
+  });
+
+  it("names a workflow's own account after the workflow", async () => {
+    const server = await upstream(({ url, body }) =>
+      url.endsWith('/service-accounts')
+        ? { status: 201, body: serviceAccount }
+        : { status: 201, body: membership(body as Record<string, unknown>) },
+    );
+    close = server.close;
+    const workflowId = '0193a1b2-c3d4-7e5f-8a9b-0000000000f1';
+
+    await accounts(server.url).create('caller-token', {
+      ...account,
+      owner: { kind: 'workflow', id: workflowId },
+      name: 'Nightly triage',
+    });
+    expect(server.seen[0].body).toEqual({
+      name: 'Workflow: Nightly triage',
+      description: expect.stringContaining(`workflow ${workflowId}`),
+    });
   });
 
   it('disables the account again when a membership is refused, and passes the refusal on', async () => {

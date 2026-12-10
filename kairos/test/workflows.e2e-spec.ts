@@ -6,12 +6,18 @@ import { v7 as uuidv7 } from 'uuid';
 import { ScheduleRunner, WorkflowRunner } from '@kairos/automations';
 import { EventInbox, type DomainEvent } from '@kairos/core';
 
+import type { WorkItem } from '@kairos/automations';
+
 import { asMember, createApp, type Client } from './app.js';
+import type { FakeAutomationAccounts } from './fake-automation-accounts.js';
+import type { FakeErgon } from './fake-ergon.js';
 import type { FakePolis } from './fake-polis.js';
 
 const AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a1';
 const FIX_AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a5';
 const SERVICE_ACCOUNT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a2';
+const LINK = '0193a1b2-c3d4-7e5f-8a9b-0000000000a4';
+const DEPARTMENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000d1';
 const HOUR = 3_600_000;
 
 /**
@@ -76,7 +82,10 @@ type Run = {
   id: string;
   status: string;
   currentStep: string | null;
-  automationRunId: string;
+  automationId: string | null;
+  automationRunId: string | null;
+  startedBy: string | null;
+  workItemId: string | null;
   failure: { code: string; stepKey: string | null } | null;
   version: number;
   steps: Step[];
@@ -85,13 +94,15 @@ type Run = {
 describe('Workflows (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
+  let ergon: FakeErgon;
+  let accounts: FakeAutomationAccounts;
   let orgId: string;
   let projectId: string;
   let owner: Client;
   let approver: Client;
 
   beforeEach(async () => {
-    ({ app, polis } = await createApp());
+    ({ app, polis, ergon, accounts } = await createApp());
     orgId = polis.organization();
     projectId = polis.project(orgId);
     owner = await asMember(app, orgId, ['owner']);
@@ -178,8 +189,7 @@ describe('Workflows (e2e)', () => {
   });
 
   /** Hephaestus created the task a step asked for; its ID. */
-  const created = async (stepRunId: string) => {
-    const taskId = uuidv7();
+  const created = async (stepRunId: string, taskId = uuidv7()) => {
     await deliver(
       hephaestusEvent('task.created', taskId, {
         parentTaskId: null,
@@ -231,6 +241,11 @@ describe('Workflows (e2e)', () => {
     );
 
   const current = (run: Run) => run.steps[run.steps.length - 1];
+
+  const kairosEvents = async (eventType: string) =>
+    (await outbox('kairos.events')).filter(
+      (event) => event.eventType === eventType,
+    );
 
   it('keeps versions: drafts change, one is published at a time', async () => {
     const workflow = (
@@ -551,6 +566,339 @@ describe('Workflows (e2e)', () => {
     expect(await read(workflowId, run.id)).toMatchObject({
       status: 'failed',
       failure: { code: 'STEP_FAILED', stepKey: 'only' },
+    });
+  });
+
+  it('keeps a cancellation that overtook its task until the task is known', async () => {
+    const { workflowId, run } = await started();
+    const taskId = uuidv7();
+    // Hephaestus's task.cancelled handled before its task.created.
+    await deliver(
+      hephaestusEvent('task.cancelled', taskId, {
+        topLevelTaskId: taskId,
+        cancelledBy: 'user-2',
+      }),
+    );
+    expect(current(await read(workflowId, run.id)).status).toBe('running');
+    await created(current(run).id, taskId);
+    const after = await read(workflowId, run.id);
+    // The step ended cancelled and went to its onFailure (check, then later).
+    expect(after.steps.find((step) => step.key === 'triage')).toMatchObject({
+      status: 'completed',
+      taskId,
+      result: { outcome: 'cancelled' },
+    });
+    expect(after).toMatchObject({ status: 'running', currentStep: 'later' });
+    // Held cancellations of tasks that never come are forgotten after a day.
+    await deliver(
+      hephaestusEvent('task.cancelled', uuidv7(), {
+        topLevelTaskId: uuidv7(),
+        cancelledBy: null,
+      }),
+    );
+    const held = () =>
+      app
+        .get(DataSource)
+        .query('SELECT task_id FROM workflow_task_cancellations') as Promise<
+        unknown[]
+      >;
+    expect(await held()).toHaveLength(1);
+    await app.get(WorkflowRunner).tick(new Date(Date.now() + 25 * HOUR));
+    expect(await held()).toHaveLength(0);
+  });
+
+  it("starts a run by hand, as the workflow's own service account", async () => {
+    const definition = {
+      start: 'report',
+      steps: {
+        report: {
+          type: 'task',
+          task: {
+            agentId: AGENT,
+            title: 'Report for {{trigger.input.customer}}',
+            instructions: 'Started by hand; no automation ({{automation.id}}).',
+          },
+          next: 'check',
+        },
+        check: {
+          type: 'branch',
+          cases: [
+            {
+              when: { field: 'trigger.input.urgent', equals: 'yes' },
+              next: 'review',
+            },
+          ],
+        },
+        review: { type: 'approval', title: 'Send it?' },
+      },
+    };
+    // Nothing published yet: nothing to start.
+    const unpublished = (
+      await owner.post(workflows()).send({ name: 'Draft only' }).expect(201)
+    ).body as { id: string };
+    const refused = await owner
+      .post(`${workflows()}/${unpublished.id}/runs`)
+      .send({})
+      .expect(409);
+    expect(refused.body.code).toBe('WORKFLOW_NOT_PUBLISHED');
+    expect(accounts.created).toEqual([]);
+
+    const { workflowId } = await publishedWorkflow(definition);
+    // Approvers decide approvals; only those who manage automations start runs.
+    await approver
+      .post(`${workflows()}/${workflowId}/runs`)
+      .send({})
+      .expect(403);
+
+    const run = (
+      await owner
+        .post(`${workflows()}/${workflowId}/runs`)
+        .send({
+          inputs: { customer: 'Acme', urgent: 'yes' },
+          repositoryLinkId: LINK,
+        })
+        .expect(201)
+    ).body as Run & { serviceAccountId: string };
+    expect(run).toMatchObject({
+      status: 'running',
+      currentStep: 'report',
+      automationId: null,
+      automationRunId: null,
+      startedBy: 'user-1',
+      workItemId: null,
+    });
+
+    // Its own account, made with the caller's token, shown on the workflow.
+    expect(accounts.created).toEqual([
+      expect.objectContaining({
+        organizationId: orgId,
+        projectId,
+        owner: { kind: 'workflow', id: workflowId },
+        name: 'Nightly triage',
+      }),
+    ]);
+    const [{ serviceAccountId, token }] = accounts.created;
+    expect(token).toMatch(/^ey/);
+    expect(run.serviceAccountId).toBe(serviceAccountId);
+    const workflow = (
+      await owner.get(`${workflows()}/${workflowId}`).expect(200)
+    ).body as { serviceAccountId: string; version: number };
+    expect(workflow.serviceAccountId).toBe(serviceAccountId);
+
+    const [command] = await commands('task.create');
+    expect(command.payload).toEqual({
+      automationId: null,
+      task: {
+        agentId: AGENT,
+        title: 'Report for Acme',
+        description: 'Started by hand; no automation ().',
+        serviceAccountId,
+        repository: { linkId: LINK },
+      },
+    });
+    expect(await kairosEvents('workflow-run.started')).toMatchObject([
+      {
+        payload: {
+          runId: run.id,
+          automationId: null,
+          automationRunId: null,
+          startedBy: 'user-1',
+          workItemId: null,
+        },
+      },
+    ]);
+
+    // The task's end moves it on, like any step's (it fires nothing else).
+    const taskId = await created(current(run).id);
+    await ended(taskId, 'succeeded');
+    const waiting = await read(workflowId, run.id);
+    expect(waiting).toMatchObject({ status: 'running', currentStep: 'review' });
+    expect(await kairosEvents('workflow-run.approval-requested')).toMatchObject(
+      [{ payload: { automationId: null, stepKey: 'review' } }],
+    );
+
+    // Another start reuses the account; naming one uses that.
+    await owner.post(`${workflows()}/${workflowId}/runs`).send({}).expect(201);
+    const named = (
+      await owner
+        .post(`${workflows()}/${workflowId}/runs`)
+        .send({ serviceAccountId: SERVICE_ACCOUNT })
+        .expect(201)
+    ).body as { serviceAccountId: string };
+    expect(named.serviceAccountId).toBe(SERVICE_ACCOUNT);
+    expect(accounts.created).toHaveLength(1);
+
+    // Archiving disables it; an archived workflow can't be started.
+    const latest = (await owner.get(`${workflows()}/${workflowId}`).expect(200))
+      .body as { version: number };
+    await owner
+      .post(`${workflows()}/${workflowId}/archive`)
+      .set('If-Match', `"${latest.version}"`)
+      .expect(200);
+    expect(accounts.disabled).toEqual([
+      expect.objectContaining({ serviceAccountId }),
+    ]);
+    const archived = await owner
+      .post(`${workflows()}/${workflowId}/runs`)
+      .send({})
+      .expect(409);
+    expect(archived.body.code).toBe('WORKFLOW_ARCHIVED');
+  });
+
+  it('fails a task step without an agent outside work', async () => {
+    const { workflowId } = await publishedWorkflow({
+      start: 'only',
+      steps: {
+        only: { type: 'task', task: { title: 'Who?', instructions: 'Go.' } },
+      },
+    });
+    const run = (
+      await owner
+        .post(`${workflows()}/${workflowId}/runs`)
+        .send({ serviceAccountId: SERVICE_ACCOUNT })
+        .expect(201)
+    ).body as Run;
+    expect(run).toMatchObject({
+      status: 'failed',
+      failure: { code: 'STEP_FAILED', stepKey: 'only' },
+    });
+    expect(current(run).result).toMatchObject({
+      outcome: 'rejected',
+      failureReason: 'AGENT_REQUIRED',
+    });
+    expect(await commands('task.create')).toEqual([]);
+  });
+
+  it('starts a run for work assigned to an agent, its tasks in the work', async () => {
+    const { workflowId } = await publishedWorkflow({
+      start: 'draft',
+      steps: {
+        draft: {
+          type: 'task',
+          task: {
+            title: 'Draft {{trigger.workItem.title}}',
+            instructions: 'Work item {{trigger.workItem.id}}.',
+          },
+          next: 'polish',
+        },
+        polish: {
+          type: 'task',
+          task: {
+            agentId: FIX_AGENT,
+            title: 'Polish it',
+            instructions: 'Make it read well.',
+          },
+        },
+      },
+    });
+    const automation = (
+      await owner
+        .post(`${project()}/automations`)
+        .send({
+          name: 'Reports go through drafting',
+          trigger: { type: 'ergon.work-assigned', agentId: AGENT },
+          action: {
+            serviceAccountId: SERVICE_ACCOUNT,
+            workflow: { workflowId },
+          },
+        })
+        .expect(201)
+    ).body as { id: string };
+    const item = {
+      id: uuidv7(),
+      organizationId: orgId,
+      projectId,
+      parentId: null,
+      departmentId: DEPARTMENT,
+      teamId: null,
+      type: 'task',
+      title: 'the quarterly report',
+      description: 'For the board.',
+      status: 'todo',
+      blocked: false,
+      priority: 'high',
+      needsReview: true,
+      requirements: [],
+      expectedOutcome: null,
+      constraints: [],
+      acceptanceCriteria: [],
+      dueAt: null,
+      startedAt: null,
+      completedAt: null,
+      source: { kind: 'person', reference: null },
+      responsible: { kind: 'agent', id: AGENT, versionId: null },
+      createdBy: {
+        sub: 'user-1',
+        subType: 'user',
+        agentId: null,
+        agentVersionId: null,
+        taskId: null,
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      version: 2,
+    } as WorkItem;
+    ergon.workItems.set(item.id, item);
+    await app.get(EventInbox).receive('ergon', {
+      eventId: uuidv7(),
+      eventType: 'work-assignment.changed',
+      schemaVersion: 1,
+      aggregateId: uuidv7(),
+      aggregateVersion: 1,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId,
+      actor: { sub: 'user-1', sub_type: 'user' },
+      payload: {
+        change: 'started',
+        assignmentId: uuidv7(),
+        workItemId: item.id,
+        workItemTitle: item.title,
+        assignee: { kind: 'agent', id: AGENT, versionId: null },
+        role: 'responsible',
+        reason: null,
+      },
+    });
+
+    const [automationRun] = (
+      await owner
+        .get(`${project()}/automations/${automation.id}/runs`)
+        .expect(200)
+    ).body.items as { id: string; status: string; workflowRunId: string }[];
+    expect(automationRun.status).toBe('created');
+    const run = await read(workflowId, automationRun.workflowRunId);
+    expect(run).toMatchObject({
+      automationId: automation.id,
+      automationRunId: automationRun.id,
+      startedBy: null,
+      workItemId: item.id,
+    });
+    const workContext = {
+      workItemId: item.id,
+      organizationId: orgId,
+      departmentId: DEPARTMENT,
+      teamId: null,
+    };
+    // The first step runs the agent the work was assigned to.
+    const [draft] = await commands('task.create');
+    expect(draft.payload).toMatchObject({
+      automationId: automation.id,
+      task: {
+        agentId: AGENT,
+        title: 'Draft the quarterly report',
+        description: `Work item ${item.id}.`,
+        workContext: { ...workContext, agentId: AGENT },
+      },
+    });
+    // The next names its own agent; the work's context goes with it.
+    const taskId = await created(current(run).id);
+    await ended(taskId, 'succeeded');
+    const [, polish] = await commands('task.create');
+    expect(polish.payload).toMatchObject({
+      task: {
+        agentId: FIX_AGENT,
+        workContext: { ...workContext, agentId: FIX_AGENT },
+      },
     });
   });
 });

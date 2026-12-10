@@ -90,6 +90,21 @@ describe('notification rules', () => {
     expect(approval(null).render(null).body).toBe(
       'A workflow run in a project is waiting at its step review for an approval.',
     );
+    // Started by hand: no automation, the project's page instead.
+    expect(
+      planFor(
+        event('workflow-run.approval-requested', {
+          runId: TASK,
+          workflowId: SUBTASK,
+          automationId: null,
+          stepRunId: '0193a1b2-c3d4-7e5f-8a9b-000000000007',
+          stepKey: 'review',
+          title: 'Ship it?',
+          timeoutAt: null,
+        }),
+        'kairos',
+      )?.link,
+    ).toBe(`/orgs/${ORG}/projects/${PROJECT}`);
     // Only Kairos's event counts.
     expect(
       planFor(event('workflow-run.approval-requested', {}), 'hephaestus'),

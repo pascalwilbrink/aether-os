@@ -7,6 +7,15 @@ import type { StepResult } from './definitions.js';
 export type WorkflowRunStatus = ApiTypes.WorkflowRunStatus;
 export type WorkflowRunFailure = Exclude<ApiTypes.WorkflowRunFailure, null>;
 
+/** What a run Ergon's work started passes on to its tasks' `workContext`. */
+export interface WorkflowRunWorkContext {
+  workItemId: string;
+  /** The agent the work was assigned to (a task step's agent by default). */
+  agentId: string;
+  departmentId: string | null;
+  teamId: string | null;
+}
+
 /**
  * One time a workflow ran (docs/workflows.md, Running): the version it
  * pinned, what started it, what its tasks run as and with, the trigger's
@@ -46,11 +55,24 @@ export class WorkflowRunEntity {
   @Column({ type: 'integer' })
   workflowVersionNumber: number;
 
-  @Column({ type: 'uuid' })
-  automationId: string;
+  /** The automation (and its run) that started it; null for a start by hand. */
+  @Column({ type: 'uuid', nullable: true })
+  automationId: string | null;
 
-  @Column({ type: 'uuid' })
-  automationRunId: string;
+  @Column({ type: 'uuid', nullable: true })
+  automationRunId: string | null;
+
+  /** Who started it by hand (their `sub`); null when an automation did. */
+  @Column({ type: 'text', nullable: true })
+  startedBy: string | null;
+
+  /** The Ergon work item it's for (an `ergon.work-assigned` automation started it). */
+  @Column({ type: 'uuid', nullable: true })
+  workItemId: string | null;
+
+  /** The work's context its task steps carry (Hephaestus's `workContext`, less the agent). */
+  @Column({ type: 'jsonb', nullable: true })
+  workContext: WorkflowRunWorkContext | null;
 
   @Column({ type: 'text' })
   status: WorkflowRunStatus;
@@ -62,7 +84,7 @@ export class WorkflowRunEntity {
   @Column({ type: 'uuid', nullable: true })
   currentStepRunId: string | null;
 
-  /** What its tasks run as: the automation's service account. */
+  /** What its tasks run as: the automation's service account, or the one a start by hand gave. */
   @Column({ type: 'uuid' })
   serviceAccountId: string;
 

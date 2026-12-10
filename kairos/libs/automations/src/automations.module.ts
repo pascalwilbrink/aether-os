@@ -22,6 +22,8 @@ import {
 } from './workflows/workflow-runner.js';
 import { WorkflowRunsService } from './workflows/workflow-runs.service.js';
 import { WorkflowStepRunEntity } from './workflows/workflow-step-run.entity.js';
+import { WorkflowTaskCancellationEntity } from './workflows/workflow-task-cancellation.entity.js';
+import { WorkflowTaskCancellations } from './workflows/workflow-task-cancellations.js';
 import { WorkflowVersionEntity } from './workflows/workflow-version.entity.js';
 import { WorkflowEntity } from './workflows/workflow.entity.js';
 import { WorkflowMapper } from './workflows/workflow.mapper.js';
@@ -47,6 +49,7 @@ import {
       WorkflowVersionEntity,
       WorkflowRunEntity,
       WorkflowStepRunEntity,
+      WorkflowTaskCancellationEntity,
     ]),
     TenancyModule,
   ],
@@ -59,6 +62,7 @@ import {
     WorkflowsService,
     WorkflowRunsService,
     WorkflowMapper,
+    WorkflowTaskCancellations,
     WorkflowRunner,
     {
       provide: WORKFLOW_RUNNER_OPTIONS,

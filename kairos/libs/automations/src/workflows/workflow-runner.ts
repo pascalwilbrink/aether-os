@@ -9,6 +9,10 @@ import {
 import { Transactional } from '@kairos/core';
 
 import { WorkflowRunsService } from './workflow-runs.service.js';
+import { WorkflowTaskCancellations } from './workflow-task-cancellations.js';
+
+/** How long a cancellation waits for its task to be known. */
+const HELD_FOR_MS = 24 * 60 * 60 * 1000;
 
 export const WORKFLOW_RUNNER_OPTIONS = Symbol('WORKFLOW_RUNNER_OPTIONS');
 
@@ -36,6 +40,7 @@ export class WorkflowRunner
 
   constructor(
     private readonly runs: WorkflowRunsService,
+    private readonly cancellations: WorkflowTaskCancellations,
     @Inject(WORKFLOW_RUNNER_OPTIONS)
     private readonly options: WorkflowRunnerOptions,
   ) {}
@@ -62,8 +67,12 @@ export class WorkflowRunner
     await this.ticking;
   }
 
-  /** Wakes every run due at `now`; how many woke. */
+  /**
+   * Wakes every run due at `now`, and forgets task cancellations held for
+   * more than a day; how many runs woke.
+   */
   async tick(now = new Date()): Promise<number> {
+    await this.cancellations.prune(new Date(now.getTime() - HELD_FOR_MS));
     let woke = 0;
     for (const runId of await this.runs.due(now, BATCH)) {
       try {

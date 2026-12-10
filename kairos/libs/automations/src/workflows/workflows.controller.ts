@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -12,7 +13,9 @@ import {
 
 import {
   Created,
+  CurrentPrincipal,
   ETag,
+  type Principal,
   RequirePermission,
   ZodSerializerDto,
 } from '@kairos/core';
@@ -22,6 +25,7 @@ import {
   ListWorkflowRunsQuery,
   ListWorkflowsQuery,
   ListWorkflowVersionsQuery,
+  StartWorkflowRunRequest,
   WorkflowPage,
   WorkflowParams,
   WorkflowRequest,
@@ -36,6 +40,7 @@ import {
   WorkflowVersionRequest,
   WorkflowVersionResponse,
 } from './dto/workflow.dto.js';
+import { bearerToken } from '../automations.controller.js';
 import { WorkflowRunsService } from './workflow-runs.service.js';
 import { WorkflowsService } from './workflows.service.js';
 
@@ -95,8 +100,16 @@ export class WorkflowsController {
   @RequirePermission('automation:manage', IN_PROJECT)
   @ZodSerializerDto(WorkflowResponse)
   @ETag()
-  archive(@Param() { organizationId, projectId, workflowId }: WorkflowParams) {
-    return this.workflows.archive(organizationId, projectId, workflowId);
+  archive(
+    @Param() { organizationId, projectId, workflowId }: WorkflowParams,
+    @Headers('authorization') authorization: string,
+  ) {
+    return this.workflows.archive(
+      organizationId,
+      projectId,
+      workflowId,
+      bearerToken(authorization),
+    );
   }
 
   @Get(':workflowId/versions')
@@ -192,6 +205,28 @@ export class WorkflowsController {
     return this.runs.list(organizationId, projectId, workflowId, query);
   }
 
+  /** Starts a run by hand (docs/workflows.md, Starting by hand). */
+  @Post(':workflowId/runs')
+  @Created()
+  @RequirePermission('automation:manage', IN_PROJECT)
+  @ZodSerializerDto(WorkflowRunDetail)
+  @ETag()
+  startRun(
+    @Param() { organizationId, projectId, workflowId }: WorkflowParams,
+    @Body() body: StartWorkflowRunRequest,
+    @Headers('authorization') authorization: string,
+    @CurrentPrincipal() principal: Principal,
+  ) {
+    return this.runs.startByHand(
+      organizationId,
+      projectId,
+      workflowId,
+      body,
+      bearerToken(authorization),
+      principal.sub,
+    );
+  }
+
   @Get(':workflowId/runs/:runId')
   @RequirePermission('automation:read', IN_PROJECT)
   @ZodSerializerDto(WorkflowRunDetail)
@@ -230,6 +265,7 @@ export class WorkflowsController {
       stepRunId,
     }: WorkflowStepParams,
     @Body() body: ApprovalDecision,
+    @CurrentPrincipal() principal: Principal,
   ) {
     return this.runs.decide(
       organizationId,
@@ -237,8 +273,11 @@ export class WorkflowsController {
       workflowId,
       runId,
       stepRunId,
-      'approved',
-      body.comment ?? null,
+      {
+        outcome: 'approved',
+        decidedBy: principal.sub,
+        comment: body.comment ?? null,
+      },
     );
   }
 
@@ -257,6 +296,7 @@ export class WorkflowsController {
       stepRunId,
     }: WorkflowStepParams,
     @Body() body: ApprovalDecision,
+    @CurrentPrincipal() principal: Principal,
   ) {
     return this.runs.decide(
       organizationId,
@@ -264,8 +304,11 @@ export class WorkflowsController {
       workflowId,
       runId,
       stepRunId,
-      'rejected',
-      body.comment ?? null,
+      {
+        outcome: 'rejected',
+        decidedBy: principal.sub,
+        comment: body.comment ?? null,
+      },
     );
   }
 }

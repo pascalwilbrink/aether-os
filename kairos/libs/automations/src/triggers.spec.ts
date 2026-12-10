@@ -221,10 +221,20 @@ describe('triggers', () => {
         concurrency: { key: '{{issue.number}}', policy: 'queue' },
       }).map((problem) => problem.pointer),
     ).toEqual(['/action/reviewArtifactKinds', '/action/concurrency']);
+    // Work assigned to an agent can start a workflow, never a task of its own.
     expect(
       actionProblems(
         { type: 'ergon.work-assigned' },
         { serviceAccountId: 'sa', workflow },
+      ),
+    ).toEqual([]);
+    expect(
+      actionProblems(
+        { type: 'ergon.work-assigned' },
+        {
+          serviceAccountId: 'sa',
+          task: { agentId: 'a', title: 't', instructions: 'i' },
+        },
       ).map((problem) => problem.pointer),
     ).toEqual(['/action']);
   });

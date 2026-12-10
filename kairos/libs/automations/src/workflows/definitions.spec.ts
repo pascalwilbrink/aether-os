@@ -134,6 +134,27 @@ describe('definitionProblems', () => {
     expect(problems[0].detail).toContain('Unknown field issue.number');
   });
 
+  it("knows a start by hand's inputs and the work's fields", () => {
+    const problems = definitionProblems({
+      start: 'a',
+      steps: {
+        a: {
+          ...task(null),
+          task: {
+            title: '{{trigger.workItem.title}} for {{trigger.input.customer}}',
+            instructions:
+              '{{trigger.workItem.id}} {{trigger.agent.id}} {{trigger.input.9bad}}',
+          },
+        },
+      },
+    });
+    // An agent may be left out (the work's); an input name starts with a letter.
+    expect(problems.map((problem) => problem.pointer)).toEqual([
+      '/definition/steps/a/task/instructions',
+    ]);
+    expect(problems[0].detail).toContain('input.<name>');
+  });
+
   it('checks the shape of conditions', () => {
     expect(
       pointers({
@@ -296,6 +317,20 @@ describe('conditions and texts', () => {
         scope,
       ),
     ).toBe(true);
+  });
+
+  it('leaves automation.id out of a run started by hand', () => {
+    const byHand = scopeOf({
+      id: 'run-2',
+      workflowId: 'wf-1',
+      automationId: null,
+      fields: { 'input.customer': 'Acme' },
+      results: {},
+    });
+    expect(
+      renderText('{{trigger.input.customer}}/{{automation.id}}', byHand),
+    ).toBe('Acme/');
+    expect(holds({ field: 'automation.id', exists: true }, byHand)).toBe(false);
   });
 
   it('fills in texts, leaving the issue title for Hephaestus', () => {

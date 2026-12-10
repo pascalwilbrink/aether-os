@@ -7,6 +7,7 @@ export const zDomainErrorCode = z.enum([
   'PROJECT_ARCHIVED',
   'AUTOMATION_ARCHIVED',
   'WORKFLOW_ARCHIVED',
+  'WORKFLOW_NOT_PUBLISHED',
   'WORKFLOW_VERSION_NOT_DRAFT',
   'WORKFLOW_RUN_ENDED',
   'WORKFLOW_STEP_NOT_WAITING',
@@ -160,8 +161,9 @@ export const zAutomationTemplateAction = z.object({
 
 /**
  * What to start: exactly one of `task`, `template` and `workflow` for
- * a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
- * `ergon.work-assigned` (the task is the work item's). A `workflow`
+ * a `github.issue`, `schedule` or `hephaestus.task` trigger; for
+ * `ergon.work-assigned` none (the task is the work item's) or a
+ * `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
  * runs its published version's steps (`../docs/workflows.md`); its
  * tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
  * and set their own review kinds, so `reviewArtifactKinds` and
@@ -301,6 +303,7 @@ export const zWorkflowResponse = z.object({
   status: zWorkflowStatus,
   publishedVersionId: z.uuid().nullable(),
   latestVersion: z.int().gte(0),
+  serviceAccountId: z.uuid().nullable(),
   createdBy: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -335,14 +338,27 @@ export const zDuration = z
   .regex(/^P(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$/);
 
 /**
+ * A task written in the step; `title` and `instructions` use the
+ * workflow's fields (`{{trigger.*}}`, `{{steps.<key>.<result>}}`, …).
+ *
+ */
+export const zWorkflowTaskStepTask = z.object({
+  agentId: z.uuid().optional(),
+  title: z.string().min(1).max(200),
+  instructions: z.string().min(1).max(100000),
+});
+
+/**
  * Starts a task in Hephaestus: exactly one of `task` and `template`.
- * It runs as the starting automation's service account, with its
- * pinned knowledge and `maxActiveTasks`.
+ * It runs as the run's service account (the starting automation's, or
+ * the one a start by hand gave), with the automation's pinned
+ * knowledge and `maxActiveTasks`. In a run Ergon's work started, it
+ * carries the work's context (Ergon follows it).
  *
  */
 export const zTaskStep = z.object({
   type: z.literal('task'),
-  task: zAutomationTaskAction.optional(),
+  task: zWorkflowTaskStepTask.optional(),
   template: zAutomationTemplateAction.optional(),
   workInRepository: z.boolean().optional(),
   reviewArtifactKinds: z.array(z.string().min(1).max(50)).max(20).optional(),
@@ -480,8 +496,10 @@ export const zWorkflowRunResponse = z.object({
   workflowId: z.uuid(),
   workflowVersionId: z.uuid(),
   workflowVersionNumber: z.int().gte(1),
-  automationId: z.uuid(),
-  automationRunId: z.uuid(),
+  automationId: z.uuid().nullable(),
+  automationRunId: z.uuid().nullable(),
+  startedBy: z.string().nullable(),
+  workItemId: z.uuid().nullable(),
   status: zWorkflowRunStatus,
   currentStep: z.string().nullable(),
   serviceAccountId: z.uuid(),
@@ -520,6 +538,12 @@ export const zWorkflowRunDetail = zWorkflowRunResponse.and(
     steps: z.array(zWorkflowStepRunResponse),
   }),
 );
+
+export const zStartWorkflowRunRequest = z.object({
+  inputs: z.record(z.string(), z.string().max(2000)).optional(),
+  serviceAccountId: z.uuid().optional(),
+  repositoryLinkId: z.uuid().optional(),
+});
 
 export const zApprovalDecisionRequest = z.object({
   comment: z.string().max(2000).optional(),
@@ -923,6 +947,19 @@ export const zListWorkflowRunsQuery = z.object({
  * Newest first
  */
 export const zListWorkflowRunsResponse = zWorkflowRunPage;
+
+export const zStartWorkflowRunBody = zStartWorkflowRunRequest;
+
+export const zStartWorkflowRunPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+/**
+ * Started; it has run every step that didn't have to wait.
+ */
+export const zStartWorkflowRunResponse = zWorkflowRunDetail;
 
 export const zGetWorkflowRunPath = z.object({
   organizationId: z.uuid(),

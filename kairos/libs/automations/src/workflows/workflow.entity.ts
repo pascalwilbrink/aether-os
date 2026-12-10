@@ -41,6 +41,13 @@ export class WorkflowEntity {
   @Column({ type: 'integer' })
   latestVersion: number;
 
+  /**
+   * Its own service account (runs started by hand without one): made on
+   * the first such start, disabled when it's archived; null until then.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  serviceAccountId: string | null;
+
   @Column({ type: 'text' })
   createdBy: string;
 

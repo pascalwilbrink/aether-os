@@ -11,6 +11,7 @@ import {
   zListWorkflowsPath,
   zListWorkflowsQuery,
   zListWorkflowVersionsQuery,
+  zStartWorkflowRunRequest,
   zWorkflowPage,
   zWorkflowRequest,
   zWorkflowResponse,
@@ -31,6 +32,9 @@ export class WorkflowVersionResponse extends createZodDto(
   zWorkflowVersionResponse,
 ) {}
 export class WorkflowVersionPage extends createZodDto(zWorkflowVersionPage) {}
+export class StartWorkflowRunRequest extends createZodDto(
+  zStartWorkflowRunRequest,
+) {}
 export class WorkflowRunPage extends createZodDto(zWorkflowRunPage) {}
 export class WorkflowRunDetail extends createZodDto(zWorkflowRunDetail) {}
 /** The body is optional: none is no comment. */

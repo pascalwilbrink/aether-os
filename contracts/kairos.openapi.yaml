@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -558,6 +558,37 @@ paths:
               schema: { $ref: "#/components/schemas/WorkflowRunPage" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [workflow-runs]
+      operationId: startWorkflowRun
+      x-permission: "`automation:manage` in the project"
+      summary: Start a run by hand
+      description: |
+        Starts the workflow's published version by hand (`../docs/workflows.md`,
+        Starting by hand), with `inputs` as its `trigger.input.*` fields. Its
+        tasks run as `serviceAccountId`, or, left out, as **the workflow's own**
+        service account: made on the first start that needs it, in Pistis with
+        organization `member` and project `editor` in Polis, with the caller's
+        token, and disabled when the workflow is archived. `409` when no version
+        is published (`WORKFLOW_NOT_PUBLISHED`) or it's archived
+        (`WORKFLOW_ARCHIVED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartWorkflowRunRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Started; it has run every step that didn't have to wait.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowRunDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}:
     parameters:
@@ -751,6 +782,7 @@ components:
         - PROJECT_ARCHIVED
         - AUTOMATION_ARCHIVED
         - WORKFLOW_ARCHIVED
+        - WORKFLOW_NOT_PUBLISHED
         - WORKFLOW_VERSION_NOT_DRAFT
         - WORKFLOW_RUN_ENDED
         - WORKFLOW_STEP_NOT_WAITING
@@ -969,8 +1001,9 @@ components:
       additionalProperties: false
       description: |
         What to start: exactly one of `task`, `template` and `workflow` for
-        a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
-        `ergon.work-assigned` (the task is the work item's). A `workflow`
+        a `github.issue`, `schedule` or `hephaestus.task` trigger; for
+        `ergon.work-assigned` none (the task is the work item's) or a
+        `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
         runs its published version's steps (`../docs/workflows.md`); its
         tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
         and set their own review kinds, so `reviewArtifactKinds` and
@@ -1250,6 +1283,7 @@ components:
           status,
           publishedVersionId,
           latestVersion,
+          serviceAccountId,
           createdBy,
           createdAt,
           updatedAt,
@@ -1270,6 +1304,13 @@ components:
           description: The highest version number; 0 before the first.
           type: integer
           minimum: 0
+        serviceAccountId:
+          description: |
+            Its own service account, which runs started by hand without
+            naming one run as: made on the first such start, disabled when
+            the workflow is archived; null until then.
+          type: [string, "null"]
+          format: uuid
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -1379,11 +1420,13 @@ components:
       required: [type]
       description: |
         Starts a task in Hephaestus: exactly one of `task` and `template`.
-        It runs as the starting automation's service account, with its
-        pinned knowledge and `maxActiveTasks`.
+        It runs as the run's service account (the starting automation's, or
+        the one a start by hand gave), with the automation's pinned
+        knowledge and `maxActiveTasks`. In a run Ergon's work started, it
+        carries the work's context (Ergon follows it).
       properties:
         type: { type: string, const: task }
-        task: { $ref: "#/components/schemas/AutomationTaskAction" }
+        task: { $ref: "#/components/schemas/WorkflowTaskStepTask" }
         template: { $ref: "#/components/schemas/AutomationTemplateAction" }
         workInRepository:
           type: boolean
@@ -1403,6 +1446,24 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/StepKey"
+    WorkflowTaskStepTask:
+      type: object
+      additionalProperties: false
+      required: [title, instructions]
+      description: |
+        A task written in the step; `title` and `instructions` use the
+        workflow's fields (`{{trigger.*}}`, `{{steps.<key>.<result>}}`, …).
+      properties:
+        agentId:
+          description: |
+            The agent that runs it. Left out: the agent the work was
+            assigned to (`trigger.agent.id`, in a run Ergon's work started);
+            in any other run the step is refused (`AGENT_REQUIRED`) and goes
+            to its `onFailure`.
+          type: string
+          format: uuid
+        title: { type: string, minLength: 1, maxLength: 200 }
+        instructions: { type: string, minLength: 1, maxLength: 100000 }
     WaitStep:
       type: object
       additionalProperties: false
@@ -1538,6 +1599,8 @@ components:
           workflowVersionNumber,
           automationId,
           automationRunId,
+          startedBy,
+          workItemId,
           status,
           currentStep,
           serviceAccountId,
@@ -1553,8 +1616,20 @@ components:
         workflowId: { type: string, format: uuid }
         workflowVersionId: { type: string, format: uuid }
         workflowVersionNumber: { type: integer, minimum: 1 }
-        automationId: { type: string, format: uuid }
-        automationRunId: { type: string, format: uuid }
+        automationId:
+          description: The automation that started it; null for a start by hand.
+          type: [string, "null"]
+          format: uuid
+        automationRunId:
+          type: [string, "null"]
+          format: uuid
+        startedBy:
+          description: Who started it by hand (their `sub`); null when an automation did.
+          type: [string, "null"]
+        workItemId:
+          description: The Ergon work item it's for, when an `ergon.work-assigned` automation started it.
+          type: [string, "null"]
+          format: uuid
         status: { $ref: "#/components/schemas/WorkflowRunStatus" }
         currentStep:
           description: The step running or waiting; null once it ended.
@@ -1622,6 +1697,29 @@ components:
               type: array
               description: Every step it ran, in order (at most 200).
               items: { $ref: "#/components/schemas/WorkflowStepRunResponse" }
+    StartWorkflowRunRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        inputs:
+          type: object
+          description: |
+            The run's `trigger.input.<name>` fields (texts and conditions);
+            names start with a letter, then letters, digits and `_`.
+          maxProperties: 20
+          propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$" }
+          additionalProperties: { type: string, maxLength: 2000 }
+        serviceAccountId:
+          description: |
+            The service account its tasks run as (it needs a role in the
+            project). Left out: the workflow's own (`serviceAccountId` on the
+            workflow), made on the first start that needs it.
+          type: string
+          format: uuid
+        repositoryLinkId:
+          description: A repository link of the project its task steps work in (unless a step says not to).
+          type: string
+          format: uuid
     ApprovalDecisionRequest:
       type: object
       additionalProperties: false

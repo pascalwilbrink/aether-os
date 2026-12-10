@@ -148,6 +148,6 @@ export class AutomationsController {
  * automation's own service account (the route is authenticated, so it's
  * there).
  */
-function bearerToken(authorization: string): string {
+export function bearerToken(authorization: string): string {
   return authorization.replace(/^Bearer\s+/i, '');
 }

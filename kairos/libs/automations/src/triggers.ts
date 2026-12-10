@@ -128,11 +128,11 @@ export function actionProblems(
   const given = [action.task, action.template, action.workflow].filter(
     (entry) => entry !== undefined,
   ).length;
-  if (work && given > 0) {
+  if (work && (action.task || action.template)) {
     problems.push({
       pointer: '/action',
       detail:
-        "A work trigger's task is the work item's: give none of task, template and workflow.",
+        "A work trigger's task is the work item's: give neither task nor template (a workflow is fine).",
     });
   } else if (!work && given !== 1) {
     problems.push({
@@ -312,7 +312,7 @@ export function workSkipReason(
   return null;
 }
 
-/** A work item's fields for `{{…}}` (a work trigger's concurrency key). */
+/** A work item's fields for `{{…}}` (a work trigger's concurrency key, a workflow's `trigger.*`). */
 export function workFieldsOf(
   workItem: WorkItem,
   agentId: string,
@@ -320,6 +320,7 @@ export function workFieldsOf(
   return {
     'workItem.id': workItem.id,
     'workItem.type': workItem.type,
+    'workItem.title': workItem.title,
     'agent.id': agentId,
   };
 }
