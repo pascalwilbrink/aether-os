@@ -17,6 +17,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Production sandboxes** for Hephaestus | `../CLAUDE.md` (step 6), `../faber/CLAUDE.md` | Only the Docker driver exists; no microVM provider (Docker's sandboxes, probably). |
 | **Backups and restore** of the Postgres databases and of Loculus's storage | not designed | CloudNativePG can do it; nothing says how often, where, or how a restore is tested. |
 | **A release process** | decided: none in the repository (`../faber/CLAUDE.md`) | Still needs to exist somewhere: image tags, migration order, rollbacks. |
+| **A test of the whole flow** | `../e2e/CLAUDE.md` | Built (2026-12-10): `@aether-os/e2e` signs in, creates an organization, a department, a person, a team, a project, an agent and a service account, and follows a task until the agent completes it, against a running Aether-os. Not yet: in CI (it needs the services running, e.g. the all-in-one image), Ergon's work items and Kairos's `ergon.work-assigned` automations, sandboxes and repositories. |
 
 ## 2. Security and identity
 
