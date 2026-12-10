@@ -75,9 +75,13 @@ export function storedTrigger(
 }
 
 /** Defaults filled in, so stored actions are explicit. */
-export function storedAction(action: ApiTypes.AutomationAction): StoredAction {
+export function storedAction(
+  action: ApiTypes.AutomationAction,
+  serviceAccountId: string,
+): StoredAction {
   return {
     ...action,
+    serviceAccountId,
     workInRepository: action.workInRepository ?? true,
     reviewArtifactKinds: action.reviewArtifactKinds ?? [],
     concurrency: action.concurrency ?? null,

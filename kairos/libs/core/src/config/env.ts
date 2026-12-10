@@ -28,6 +28,11 @@ export const zEnv = z.object({
   RATE_LIMIT_DEFAULT: z.coerce.number().int().min(0).default(1200),
   /** Polis's API: organizations and projects (with Kairos's own token). */
   POLIS_URL: z.url({ protocol: /^https?$/ }),
+  /**
+   * Pistis's API (not its issuer): an automation's own service account,
+   * made and disabled with the caller's token.
+   */
+  PISTIS_URL: z.url({ protocol: /^https?$/ }),
   /** Ergon's API: the work items `ergon.work-assigned` automations run (with Kairos's own token). */
   ERGON_URL: z.url({ protocol: /^https?$/ }),
   /** How often due schedules are looked for (and fired); 0: never (tests fire them). */

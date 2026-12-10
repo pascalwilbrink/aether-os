@@ -13,6 +13,7 @@ import {
 } from '@kairos/core';
 
 import { asMember, createApp, type Client } from './app.js';
+import type { FakeAutomationAccounts } from './fake-automation-accounts.js';
 import type { FakePolis } from './fake-polis.js';
 
 const AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a1';
@@ -24,12 +25,13 @@ const LINK = '0193a1b2-c3d4-7e5f-8a9b-0000000000a4';
 describe('Automations (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
+  let accounts: FakeAutomationAccounts;
   let orgId: string;
   let projectId: string;
   let owner: Client;
 
   beforeEach(async () => {
-    ({ app, polis } = await createApp());
+    ({ app, polis, accounts } = await createApp());
     orgId = polis.organization();
     projectId = polis.project(orgId);
     owner = await asMember(app, orgId, ['owner']);
@@ -183,6 +185,87 @@ describe('Automations (e2e)', () => {
       .post(`${automations()}/${created.id}/resume`)
       .expect(409);
     expect(refused.body.code).toBe('AUTOMATION_ARCHIVED');
+  });
+
+  it('gives an automation created without a service account its own, and disables it when archived', async () => {
+    const { serviceAccountId: _named, ...action } = body().action;
+    const created = await create({ action });
+    expect(accounts.created).toEqual([
+      expect.objectContaining({
+        organizationId: orgId,
+        projectId,
+        automationId: created.id,
+        name: 'Fix labelled bugs',
+      }),
+    ]);
+    const [{ serviceAccountId, token }] = accounts.created;
+    // The caller's own token, so Pistis and Polis check their permissions.
+    expect(token).toMatch(/^ey/);
+    expect(created).toMatchObject({
+      ownServiceAccount: true,
+      action: { serviceAccountId },
+    });
+
+    // Its tasks run as it.
+    await deliver('proxenos', issueEvent('github.issue.opened'));
+    const [command] = await outbox('hephaestus.commands');
+    expect(command.payload).toMatchObject({ task: { serviceAccountId } });
+
+    // A change keeps it; naming another is refused.
+    const kept = await owner
+      .put(`${automations()}/${created.id}`)
+      .send(body({ name: 'Renamed', action }))
+      .expect(200);
+    expect(kept.body).toMatchObject({
+      ownServiceAccount: true,
+      action: { serviceAccountId },
+    });
+    const swapped = await owner
+      .put(`${automations()}/${created.id}`)
+      .send(body())
+      .expect(400);
+    expect(swapped.body.errors[0].pointer).toBe('/action/serviceAccountId');
+
+    // Archiving disables it first; Pistis down leaves the automation as it was.
+    accounts.down = true;
+    await owner.post(`${automations()}/${created.id}/archive`).expect(503);
+    expect(
+      (await owner.get(`${automations()}/${created.id}`).expect(200)).body
+        .status,
+    ).toBe('active');
+    accounts.down = false;
+    await owner.post(`${automations()}/${created.id}/archive`).expect(200);
+    await owner.post(`${automations()}/${created.id}/archive`).expect(200);
+    expect(accounts.disabled).toEqual([{ token, serviceAccountId }]);
+
+    // One named by the caller is its own business: kept, never disabled.
+    const named = await create({ name: 'Named' });
+    expect(named).toMatchObject({
+      ownServiceAccount: false,
+      action: { serviceAccountId: SERVICE_ACCOUNT },
+    });
+    await owner.post(`${automations()}/${named.id}/archive`).expect(200);
+    expect(accounts.created).toHaveLength(1);
+    expect(accounts.disabled).toHaveLength(1);
+  });
+
+  it("stores nothing when its own service account can't be made", async () => {
+    const { serviceAccountId: _named, ...action } = body().action;
+    accounts.refuse = true;
+    const refused = await owner
+      .post(automations())
+      .send(body({ action }))
+      .expect(403);
+    expect(refused.body).toMatchObject({
+      code: 'FORBIDDEN',
+      upstream: 'pistis',
+    });
+    accounts.refuse = false;
+    accounts.down = true;
+    await owner.post(automations()).send(body({ action })).expect(503);
+    expect(
+      (await owner.get(automations()).expect(200)).body.items,
+    ).toHaveLength(0);
   });
 
   it('refuses invalid actions and archived projects', async () => {

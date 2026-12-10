@@ -35,4 +35,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Pistis's API: a typed HTTP client, used behind AutomationAccounts
+  // (an automation's own service account, made with the caller's token).
+  {
+    input: 'node_modules/@aether-os/contracts/pistis.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/pistis/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

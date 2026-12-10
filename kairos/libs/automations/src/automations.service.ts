@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, type Repository } from 'typeorm';
 
@@ -13,7 +13,7 @@ import {
   type PageRequest,
   assertIfMatch,
 } from '@kairos/core';
-import { TenancyService } from '@kairos/tenancy';
+import { AutomationAccounts, TenancyService } from '@kairos/tenancy';
 
 import { AutomationEntity } from './automation.entity.js';
 import { AutomationArchivedError } from './automation.errors.js';
@@ -33,15 +33,23 @@ type Response = ApiTypes.AutomationResponse;
  * archived by the project's admins (`automation:manage`, checked on the
  * route), in a project that accepts writes (Polis). What fires them is
  * `AutomationRunsService`.
+ *
+ * An automation created without a `serviceAccountId` gets its own service
+ * account (docs/identity.md), made through `AutomationAccounts` with the
+ * caller's token before the automation is stored, and disabled when it's
+ * archived. Neither call is made inside a database transaction.
  */
 @Injectable()
 export class AutomationsService {
+  private readonly logger = new Logger(AutomationsService.name);
+
   constructor(
     @InjectRepository(AutomationEntity)
     private readonly automations: Repository<AutomationEntity>,
     private readonly mapper: AutomationMapper,
     private readonly tenancy: TenancyService,
     private readonly access: AccessControl,
+    private readonly accounts: AutomationAccounts,
   ) {}
 
   async list(
@@ -72,23 +80,48 @@ export class AutomationsService {
     );
   }
 
-  @Transactional()
   async create(
     organizationId: string,
     projectId: string,
     request: ApiTypes.AutomationRequest,
+    callerToken: string,
   ): Promise<Response> {
     const now = new Date();
     assertValid(request, now);
     await this.tenancy.assertProjectAcceptsWrites(organizationId, projectId);
+    const id = this.mapper.newId();
+    const named = request.action.serviceAccountId;
+    const serviceAccountId =
+      named ??
+      (await this.accounts.create(callerToken, {
+        organizationId,
+        projectId,
+        automationId: id,
+        name: request.name,
+      }));
     const entity = this.mapper.toEntity(
+      id,
       { organizationId, projectId },
       request,
+      { serviceAccountId, own: named === undefined },
       this.access.principal().sub,
       now,
     );
     entity.nextFireAt = scheduledFireAt(entity, now);
-    await this.automations.insert(entity);
+    try {
+      await this.automations.insert(entity);
+    } catch (error) {
+      if (entity.ownServiceAccount) {
+        await this.accounts
+          .disable(callerToken, organizationId, serviceAccountId)
+          .catch((failure: unknown) =>
+            this.logger.warn(
+              `Service account ${serviceAccountId} of automation ${id}, never stored, couldn't be disabled: ${failure instanceof Error ? failure.message : String(failure)}`,
+            ),
+          );
+      }
+      throw error;
+    }
     return this.mapper.toResponse(entity);
   }
 
@@ -108,7 +141,10 @@ export class AutomationsService {
       entity.name = request.name;
       entity.description = request.description ?? '';
       entity.trigger = storedTrigger(request.trigger);
-      entity.action = storedAction(request.action);
+      entity.action = storedAction(
+        request.action,
+        serviceAccountFor(entity, request.action),
+      );
       return true;
     });
   }
@@ -133,9 +169,31 @@ export class AutomationsService {
     return this.setStatus(organizationId, projectId, automationId, 'active');
   }
 
-  /** For good; allowed in a suspended organization or archived project too. */
-  @Transactional()
+  /**
+   * For good; allowed in a suspended organization or archived project too.
+   * Its own service account is disabled first, with the caller's token
+   * (Pistis not answering is a `503`, and the automation stays as it was).
+   */
   async archive(
+    organizationId: string,
+    projectId: string,
+    automationId: string,
+    callerToken: string,
+  ): Promise<Response> {
+    const entity = await this.load(organizationId, projectId, automationId);
+    if (entity.ownServiceAccount && entity.status !== 'archived') {
+      assertIfMatch(entity.version, `Automation ${automationId}`);
+      await this.accounts.disable(
+        callerToken,
+        organizationId,
+        entity.action.serviceAccountId,
+      );
+    }
+    return this.markArchived(organizationId, projectId, automationId);
+  }
+
+  @Transactional()
+  private async markArchived(
     organizationId: string,
     projectId: string,
     automationId: string,
@@ -286,6 +344,30 @@ function scheduledFireAt(entity: AutomationEntity, now: Date): Date | null {
   return entity.status === 'active' && entity.trigger.type === 'schedule'
     ? nextFireAt(entity.trigger, now)
     : null;
+}
+
+/**
+ * The service account a changed action runs as: an automation's own stays
+ * (naming another is refused), any other is the one named, else the same.
+ */
+function serviceAccountFor(
+  entity: AutomationEntity,
+  action: ApiTypes.AutomationAction,
+): string {
+  const current = entity.action.serviceAccountId;
+  const named = action.serviceAccountId;
+  if (entity.ownServiceAccount && named !== undefined && named !== current) {
+    throw new ValidationProblemException([
+      {
+        pointer: '/action/serviceAccountId',
+        parameter: null,
+        code: 'INVALID',
+        detail:
+          "This automation runs as its own service account, which can't be replaced: leave serviceAccountId out, or give its own.",
+      },
+    ]);
+  }
+  return named ?? current;
 }
 
 function assertValid(request: ApiTypes.AutomationRequest, now: Date): void {

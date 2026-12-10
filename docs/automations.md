@@ -10,7 +10,7 @@ Status: built in its first form (Kairos, `../kairos`); sections marked **Proposa
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Automation | A **trigger** bound to the **task** an agent runs, in one project. `active`, `paused` or `archived`. Managed by the project's admins (`automation:manage`), read by its members (`automation:read`).                                                                                                                                                                                                              |
 | Trigger    | What fires it. Built: a GitHub issue event from Proxenos (`github.issue.opened`, `github.issue.labeled`, `github.issue-comment.created`), with filters; **work assigned to an agent** in Ergon (`ergon.work-assigned`, below); and a **schedule** (`schedule`, below).                                                                                                                                            |
-| Action     | The task: written in the automation (agent, title, instructions) or from a Hephaestus task template (template, version or latest, inputs), the service account it runs as, whether it works in the event's repository, and which artifact kinds need approval. Texts and inputs can use the event's fields (`{{issue.number}}`, `{{issue.title}}`, `{{issue.url}}`, `{{repository}}`, `{{author}}`, `{{label}}`). |
+| Action     | The task: written in the automation (agent, title, instructions) or from a Hephaestus task template (template, version or latest, inputs), the service account it runs as (its own, made by Kairos, when none is named: Its own service account, below), whether it works in the event's repository, and which artifact kinds need approval. Texts and inputs can use the event's fields (`{{issue.number}}`, `{{issue.title}}`, `{{issue.url}}`, `{{repository}}`, `{{author}}`, `{{label}}`). |
 | Run        | One time it fired: the event, and the task it started or why Hephaestus refused it.                                                                                                                                                                                                                                                                                                                               |
 
 ## Firing
@@ -45,9 +45,20 @@ A trigger `{ type: 'schedule', cron, timezone?, repositoryLinkId? }` fires at th
 - `nextFireAt` isn't part of the automation's `version` (`api.md`, Optimistic concurrency): Kairos moves it as it fires, and an edit made in the meantime isn't refused for it.
 - Not yet: a schedule ending on a date, firing once (a time instead of an expression), and pausing schedules of a suspended organization or archived project (until then Hephaestus refuses their tasks and each run says so).
 
+## Its own service account
+
+Every automation runs its tasks as a service account (`identity.md`: tasks never run as a user), the action's `serviceAccountId`.
+
+- **Created without one, an automation gets its own:** Kairos makes it in Pistis (`Automation: <name>`, its description naming the automation), then makes it an organization `member` and a project `editor` in Polis (the least a task needs: `model:invoke` and the rest of the task token's permissions), **with the caller's own token**, so Pistis and Polis check their permissions (`service-account:manage`, `member:manage`, `project-member:manage`, which whoever may manage automations has) and Kairos gets no platform permission. Then it stores the automation with `ownServiceAccount: true`.
+- **Nothing half made:** the calls are made before the automation is stored, outside any transaction. A membership refused disables the account again; storing it failing disables it too. Pistis's and Polis's refusals come back with their status and code (`upstream` naming who refused), and not answering is a `503`; nothing is stored then.
+- **Kept on a change:** a `PUT` without `serviceAccountId` keeps the current account; one naming another is refused for an automation with its own (`400` at `/action/serviceAccountId`).
+- **Disabled when archived:** archiving disables its own account in Pistis first, with the caller's token (Pistis not answering is a `503`, and the automation stays as it was). Its memberships stay: a disabled account gets no token. (Proposal) Remove them too.
+- **Naming an existing one** is still allowed (`ownServiceAccount: false`): Kairos never changes or disables it, and it needs a role in the project.
+
 ## Not yet
 
-- **A service account per automation** (`identity.md`): for now the automation names an existing service account, which needs a role in the project. Proposal: Kairos creates one (Pistis) with project `editor` (Polis) when the automation is created, and exchanges for its token when firing (`act` = Kairos).
+- **Delegation tokens when firing** (`identity.md`, Delegation): not needed yet. Kairos sends `task.create` commands, and Hephaestus exchanges for the task token of the automation's service account when the task runs. (Proposal) Kairos exchanges for a token of its own (`sub` = the automation's account, `act` = Kairos) only once it calls something as the automation itself.
+- **Only its own service account** (Proposal): drop naming an existing one, after moving existing automations onto their own.
 - **Comment filters:** Proxenos's events don't carry the comment's body (it's in the stored delivery), so a comment trigger can't yet require e.g. `/aether` at its start.
 - **Automation templates** (`tasks.md`): predefined `task_plan`s materialized when the trigger fires.
 - **Other triggers:** Slack and Jira (through Proxenos), Hephaestus's own events (a task failed).

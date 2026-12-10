@@ -19,7 +19,10 @@ export type StoredAction = ApiTypes.AutomationAction &
   Required<
     Pick<
       ApiTypes.AutomationAction,
-      'workInRepository' | 'reviewArtifactKinds' | 'concurrency'
+      | 'serviceAccountId'
+      | 'workInRepository'
+      | 'reviewArtifactKinds'
+      | 'concurrency'
     >
   >;
 
@@ -76,6 +79,14 @@ export class AutomationEntity {
 
   @Column({ type: 'integer' })
   version: number;
+
+  /**
+   * Whether `action.serviceAccountId` is the automation's own (made by
+   * Kairos when it was created, disabled when it's archived), not one the
+   * caller named.
+   */
+  @Column({ type: 'boolean', default: false })
+  ownServiceAccount: boolean;
 
   /**
    * When an active schedule fires next (ScheduleRunner); null for other

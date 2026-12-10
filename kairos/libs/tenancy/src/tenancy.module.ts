@@ -12,10 +12,19 @@ import {
   POLIS_CLIENT_OPTIONS,
   type PolisClientOptions,
 } from './http-polis.client.js';
+import { AutomationAccounts } from './automation-accounts.js';
+import {
+  AUTOMATION_ACCOUNTS_OPTIONS,
+  HttpAutomationAccounts,
+  type AutomationAccountsOptions,
+} from './http-automation-accounts.js';
 import { PolisClient } from './polis-client.js';
 import { TenancyService } from './tenancy.service.js';
 
-/** Organizations and projects, from Polis with Kairos's own token. */
+/**
+ * Organizations and projects, from Polis with Kairos's own token; and
+ * automations' own service accounts, with the caller's (Pistis, Polis).
+ */
 @Module({
   providers: [
     TenancyService,
@@ -38,8 +47,19 @@ import { TenancyService } from './tenancy.service.js';
         }),
     },
     { provide: PolisClient, useClass: HttpPolisClient },
+    {
+      provide: AUTOMATION_ACCOUNTS_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<Env, true>,
+      ): AutomationAccountsOptions => ({
+        pistisUrl: config.get('PISTIS_URL', { infer: true }),
+        polisUrl: config.get('POLIS_URL', { infer: true }),
+      }),
+    },
+    { provide: AutomationAccounts, useClass: HttpAutomationAccounts },
   ],
   // ServiceTokens too: Kairos's own token, for its other calls (Ergon).
-  exports: [TenancyService, ServiceTokens],
+  exports: [TenancyService, ServiceTokens, AutomationAccounts],
 })
 export class TenancyModule {}

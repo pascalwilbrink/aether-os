@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -58,8 +59,14 @@ export class AutomationsController {
   create(
     @Param() { organizationId, projectId }: AutomationsParams,
     @Body() body: AutomationRequest,
+    @Headers('authorization') authorization: string,
   ) {
-    return this.automations.create(organizationId, projectId, body);
+    return this.automations.create(
+      organizationId,
+      projectId,
+      body,
+      bearerToken(authorization),
+    );
   }
 
   @Get(':automationId')
@@ -115,8 +122,14 @@ export class AutomationsController {
   @ETag()
   archive(
     @Param() { organizationId, projectId, automationId }: AutomationParams,
+    @Headers('authorization') authorization: string,
   ) {
-    return this.automations.archive(organizationId, projectId, automationId);
+    return this.automations.archive(
+      organizationId,
+      projectId,
+      automationId,
+      bearerToken(authorization),
+    );
   }
 
   @Get(':automationId/runs')
@@ -128,4 +141,13 @@ export class AutomationsController {
   ) {
     return this.runs.list(organizationId, projectId, automationId, query);
   }
+}
+
+/**
+ * The caller's own token, passed on to Pistis and Polis for the
+ * automation's own service account (the route is authenticated, so it's
+ * there).
+ */
+function bearerToken(authorization: string): string {
+  return authorization.replace(/^Bearer\s+/i, '');
 }
