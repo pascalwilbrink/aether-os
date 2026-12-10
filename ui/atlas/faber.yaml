@@ -14,8 +14,14 @@ resources:
 bus: false
 pistisClient: atlas
 calls:
+  - agora
+  - ergon
+  - hephaestus
+  - iris
   - pistis
   - polis
+  - pylon
+  - seshat
 route:
   host: admin
   path: /
