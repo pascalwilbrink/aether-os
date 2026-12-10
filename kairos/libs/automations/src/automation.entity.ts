@@ -10,9 +10,14 @@ export type AutomationStatus = ApiTypes.AutomationStatus;
 export type StoredIssueTrigger = Required<ApiTypes.GitHubIssueTrigger>;
 /** A work assignment trigger as stored: every optional field filled in. */
 export type StoredWorkTrigger = Required<ApiTypes.WorkAssignedTrigger>;
+/** A task outcome trigger as stored: every optional field filled in. */
+export type StoredTaskTrigger = Required<ApiTypes.TaskOutcomeTrigger>;
 /** The trigger as stored (`AutomationMapper`). */
 export type StoredTrigger =
-  StoredIssueTrigger | StoredWorkTrigger | StoredScheduleTrigger;
+  | StoredIssueTrigger
+  | StoredWorkTrigger
+  | StoredScheduleTrigger
+  | StoredTaskTrigger;
 
 /** The action as stored: every optional field filled in. */
 export type StoredAction = ApiTypes.AutomationAction &

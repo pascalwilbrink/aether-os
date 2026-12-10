@@ -145,6 +145,8 @@ describe('TasksService (Postgres)', () => {
     ).toEqual([
       expect.objectContaining({
         taskId: first.id,
+        // Kairos's task outcome triggers filter on the agent.
+        agentId: first.agentId,
         primaryArtifactId: ARTIFACT,
         artifactIds: [ARTIFACT],
       }),

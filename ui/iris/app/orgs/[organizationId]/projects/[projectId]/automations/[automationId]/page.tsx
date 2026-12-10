@@ -194,6 +194,21 @@ async function AutomationDetails({ params }: Props) {
                       <td className="py-2 pr-2">{run.event.title}</td>
                       <td className="py-2 pr-2">The assigned agent</td>
                     </>
+                  ) : run.event.type === "hephaestus.task" ? (
+                    <>
+                      <td className="py-2 pr-2">
+                        <Link
+                          href={`${projectPath}/tasks/${run.event.sourceTaskId}`}
+                          className="hover:underline"
+                        >
+                          A task {run.event.outcome}
+                          {run.event.failureReason
+                            ? ` (${run.event.failureReason})`
+                            : ""}
+                        </Link>
+                      </td>
+                      <td className="py-2 pr-2">The task&apos;s outcome</td>
+                    </>
                   ) : (
                     <>
                       <td className="py-2 pr-2">

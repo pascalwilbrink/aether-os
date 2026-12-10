@@ -183,7 +183,8 @@ export function requestOf(
 /**
  * Whether an automation's trigger is one the form doesn't write (it writes
  * GitHub issue triggers): work assigned in Ergon (`ergon.work-assigned`)
- * and schedules, made through Kairos's API for now.
+ * schedules and task outcomes in Hephaestus (`hephaestus.task`), made
+ * through Kairos's API for now.
  */
 export function isApiOnlyTrigger(trigger: Automation["trigger"]): boolean {
   return trigger.type !== "github.issue";
@@ -205,6 +206,14 @@ export function triggerSummary(
   if (trigger.type === "schedule") {
     const repository = repositoryName ? `, working in ${repositoryName}` : "";
     return `On the schedule “${trigger.cron}” (${trigger.timezone ?? "UTC"})${repository}.`;
+  }
+  if (trigger.type === "hephaestus.task") {
+    const who = trigger.agentId
+      ? (agentName ?? "a particular agent")
+      : "an agent";
+    const outcomes = trigger.outcomes.join(" or ");
+    const repository = repositoryName ? `, working in ${repositoryName}` : "";
+    return `When a task of ${who} in this project has ${outcomes}, it starts a task${repository}.`;
   }
   const where = repositoryName ?? "any linked repository";
   const what =

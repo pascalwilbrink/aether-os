@@ -54,6 +54,47 @@ export const zScheduleTrigger = z.object({
 });
 
 /**
+ * A task of the automation's project ended a certain way in Hephaestus
+ * (`task.failed`, `task.succeeded`, `task.paused`), e.g. to have an
+ * agent look into failures (docs/automations.md, Task outcomes). The
+ * action's texts can use `{{task.id}}`, `{{task.topLevelId}}`,
+ * `{{task.outcome}}`, `{{task.failureReason}}` and
+ * `{{task.budgetScope}}` (empty unless it failed or paused),
+ * `{{task.primaryArtifactId}}` (empty unless it succeeded) and
+ * `{{agent.id}}`. No loops: tasks automations started never fire it
+ * unless `includeAutomationTasks`, and even then never the
+ * automation's own, nor those of automations with this trigger.
+ *
+ */
+export const zTaskOutcomeTrigger = z.object({
+  type: z.literal('hephaestus.task'),
+  outcomes: z
+    .array(z.enum(['failed', 'succeeded', 'paused']))
+    .min(1)
+    .max(3),
+  agentId: z.uuid().nullish(),
+  failureReasons: z
+    .array(
+      z.enum([
+        'agent_failed',
+        'verification_failed',
+        'rejected',
+        'timeout',
+        'budget_exceeded',
+        'infrastructure',
+        'subtask_failed',
+        'access_denied',
+        'policy_denied',
+      ]),
+    )
+    .min(1)
+    .nullish(),
+  includeSubtasks: z.boolean().optional(),
+  includeAutomationTasks: z.boolean().optional(),
+  repositoryLinkId: z.uuid().nullish(),
+});
+
+/**
  * An agent became `responsible` for a work item of the automation's
  * project in Ergon (`work-assignment.changed`). The task is the work
  * item's: its title, description, requirements, expected outcome,
@@ -86,6 +127,7 @@ export const zAutomationTrigger = z.union([
   zGitHubIssueTrigger,
   zWorkAssignedTrigger,
   zScheduleTrigger,
+  zTaskOutcomeTrigger,
 ]);
 
 /**
@@ -114,10 +156,10 @@ export const zAutomationTemplateAction = z.object({
 
 /**
  * The task to start: exactly one of `task` and `template` for a
- * `github.issue` or `schedule` trigger, neither for
+ * `github.issue`, `schedule` or `hephaestus.task` trigger, neither for
  * `ergon.work-assigned` (the task is the work item's).
- * `workInRepository` is for `github.issue` only; work and schedule
- * triggers name their repository link themselves.
+ * `workInRepository` is for `github.issue` only; the other triggers
+ * name their repository link themselves.
  *
  */
 export const zAutomationAction = z.object({
@@ -205,6 +247,14 @@ export const zAutomationRunResponse = z.object({
       type: z.literal('schedule'),
       scheduledFor: z.iso.datetime(),
       missed: z.int().gte(0),
+    }),
+    z.object({
+      eventId: z.uuid(),
+      type: z.literal('hephaestus.task'),
+      sourceTaskId: z.uuid(),
+      outcome: z.enum(['failed', 'succeeded', 'paused']),
+      agentId: z.uuid(),
+      failureReason: z.string().nullable(),
     }),
   ]),
   taskId: z.uuid().nullable(),

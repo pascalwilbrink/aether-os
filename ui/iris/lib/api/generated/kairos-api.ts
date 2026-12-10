@@ -202,7 +202,7 @@ export interface components {
          */
         RepositoryPermission: "admin" | "maintain" | "write" | "triage" | "read" | "any";
         /** @description What fires it; `type` says which kind. */
-        AutomationTrigger: components["schemas"]["GitHubIssueTrigger"] | components["schemas"]["WorkAssignedTrigger"] | components["schemas"]["ScheduleTrigger"];
+        AutomationTrigger: components["schemas"]["GitHubIssueTrigger"] | components["schemas"]["WorkAssignedTrigger"] | components["schemas"]["ScheduleTrigger"] | components["schemas"]["TaskOutcomeTrigger"];
         /**
          * @description A schedule (`../docs/automations.md`, Schedules): fires at each time
          *     `cron` names in `timezone`. Times missed while the automation was
@@ -223,6 +223,44 @@ export interface components {
             cron: string;
             /** @description The IANA time zone `cron` is read in, e.g. `Europe/Amsterdam`. Defaults to `UTC`. */
             timezone?: string;
+            /**
+             * Format: uuid
+             * @description One of the project's repository links (Proxenos) the task works in; null or left out for none.
+             */
+            repositoryLinkId?: string | null;
+        };
+        /**
+         * @description A task of the automation's project ended a certain way in Hephaestus
+         *     (`task.failed`, `task.succeeded`, `task.paused`), e.g. to have an
+         *     agent look into failures (docs/automations.md, Task outcomes). The
+         *     action's texts can use `{{task.id}}`, `{{task.topLevelId}}`,
+         *     `{{task.outcome}}`, `{{task.failureReason}}` and
+         *     `{{task.budgetScope}}` (empty unless it failed or paused),
+         *     `{{task.primaryArtifactId}}` (empty unless it succeeded) and
+         *     `{{agent.id}}`. No loops: tasks automations started never fire it
+         *     unless `includeAutomationTasks`, and even then never the
+         *     automation's own, nor those of automations with this trigger.
+         */
+        TaskOutcomeTrigger: {
+            /** @constant */
+            type: "hephaestus.task";
+            outcomes: ("failed" | "succeeded" | "paused")[];
+            /**
+             * Format: uuid
+             * @description Only tasks this agent ran; null or left out for any agent.
+             */
+            agentId?: string | null;
+            /** @description Only failures for these reasons (needs `failed` in `outcomes`); null or left out for any. */
+            failureReasons?: null | ("agent_failed" | "verification_failed" | "rejected" | "timeout" | "budget_exceeded" | "infrastructure" | "subtask_failed" | "access_denied" | "policy_denied")[];
+            /** @description Subtasks too, not only top-level tasks. Defaults to false. */
+            includeSubtasks?: boolean;
+            /**
+             * @description Tasks other automations started too (people's and services'
+             *     tasks always fire it). Defaults to false. Even with it, the
+             *     automation's own tasks and those started by an automation with
+             *     a `hephaestus.task` trigger never fire it.
+             */
+            includeAutomationTasks?: boolean;
             /**
              * Format: uuid
              * @description One of the project's repository links (Proxenos) the task works in; null or left out for none.
@@ -300,10 +338,10 @@ export interface components {
         };
         /**
          * @description The task to start: exactly one of `task` and `template` for a
-         *     `github.issue` or `schedule` trigger, neither for
+         *     `github.issue`, `schedule` or `hephaestus.task` trigger, neither for
          *     `ergon.work-assigned` (the task is the work item's).
-         *     `workInRepository` is for `github.issue` only; work and schedule
-         *     triggers name their repository link themselves.
+         *     `workInRepository` is for `github.issue` only; the other triggers
+         *     name their repository link themselves.
          */
         AutomationAction: {
             task?: components["schemas"]["AutomationTaskAction"];
@@ -449,6 +487,22 @@ export interface components {
                 scheduledFor: string;
                 /** @description Earlier times that came due while Kairos wasn't running and didn't fire of their own. */
                 missed: number;
+            } | {
+                /** Format: uuid */
+                eventId: string;
+                /** @constant */
+                type: "hephaestus.task";
+                /**
+                 * Format: uuid
+                 * @description The task whose outcome fired it (`taskId` is the one the run started).
+                 */
+                sourceTaskId: string;
+                /** @enum {string} */
+                outcome: "failed" | "succeeded" | "paused";
+                /** Format: uuid */
+                agentId: string;
+                /** @description Why it failed; null unless `outcome` is `failed`. */
+                failureReason: string | null;
             };
             /** Format: uuid */
             taskId: string | null;

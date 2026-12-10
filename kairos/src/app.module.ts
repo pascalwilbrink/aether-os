@@ -27,10 +27,16 @@ export const PROXENOS_SUBSCRIPTIONS = [
 /** Ergon's assignments, which `ergon.work-assigned` automations fire on. */
 export const ERGON_SUBSCRIPTIONS = ['work-assignment.changed'] as const;
 
-/** Hephaestus's answers to Kairos's `task.create` commands. */
+/**
+ * Hephaestus's answers to Kairos's `task.create` commands, and the task
+ * outcomes `hephaestus.task` automations fire on.
+ */
 export const HEPHAESTUS_SUBSCRIPTIONS = [
   'task.created',
   'task.create-rejected',
+  'task.failed',
+  'task.succeeded',
+  'task.paused',
 ] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).

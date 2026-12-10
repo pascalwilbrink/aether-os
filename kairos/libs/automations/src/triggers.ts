@@ -5,6 +5,7 @@ import type { ApiTypes, ErgonEvents, ProxenosEvents } from '@kairos/core';
 import type {
   StoredAction,
   StoredIssueTrigger,
+  StoredTaskTrigger,
   StoredTrigger,
   StoredWorkTrigger,
 } from './automation.entity.js';
@@ -36,6 +37,23 @@ export const WORK_FIELDS = [
   'agent.id',
 ] as const;
 
+/** The fields a task outcome trigger's action can name. */
+export const TASK_FIELDS = [
+  'task.id',
+  'task.topLevelId',
+  'task.outcome',
+  'task.failureReason',
+  'task.budgetScope',
+  'task.primaryArtifactId',
+  'agent.id',
+] as const;
+
+/**
+ * Who Hephaestus records as `requestedBy` for the tasks Kairos's commands
+ * start: Kairos itself (Krepis's commands carry the service as their actor).
+ */
+export const KAIROS_SERVICE = 'kairos';
+
 const PLACEHOLDER = /{{\s*([A-Za-z.]+)\s*}}/g;
 
 /** Defaults filled in, so stored triggers are explicit. */
@@ -60,6 +78,17 @@ export function storedTrigger(
     return {
       type: trigger.type,
       agentId: trigger.agentId ?? null,
+      repositoryLinkId: trigger.repositoryLinkId ?? null,
+    };
+  }
+  if (trigger.type === 'hephaestus.task') {
+    return {
+      type: trigger.type,
+      outcomes: trigger.outcomes,
+      agentId: trigger.agentId ?? null,
+      failureReasons: trigger.failureReasons ?? null,
+      includeSubtasks: trigger.includeSubtasks ?? false,
+      includeAutomationTasks: trigger.includeAutomationTasks ?? false,
       repositoryLinkId: trigger.repositoryLinkId ?? null,
     };
   }
@@ -112,7 +141,9 @@ export function actionProblems(
     ? WORK_FIELDS
     : trigger.type === 'schedule'
       ? SCHEDULE_FIELDS
-      : FIELDS;
+      : trigger.type === 'hephaestus.task'
+        ? TASK_FIELDS
+        : FIELDS;
   const texts: [string, string][] = [
     ...(action.task
       ? ([
@@ -153,6 +184,18 @@ export function triggerProblems(
   trigger: ApiTypes.AutomationTrigger,
   now: Date,
 ): { pointer: string; detail: string }[] {
+  if (
+    trigger.type === 'hephaestus.task' &&
+    trigger.failureReasons?.length &&
+    !trigger.outcomes.includes('failed')
+  ) {
+    return [
+      {
+        pointer: '/trigger/failureReasons',
+        detail: 'Failure reasons need `failed` among the outcomes.',
+      },
+    ];
+  }
   if (trigger.type !== 'schedule') return [];
   const stored = storedTrigger(trigger);
   return stored.type === 'schedule' ? scheduleProblems(stored, now) : [];
@@ -396,4 +439,62 @@ export function concurrencyLimit(
   return maxActiveTasks === null
     ? null
     : { group: `automation:${automationId}`, maxActive: maxActiveTasks };
+}
+
+export type TaskOutcome = 'failed' | 'succeeded' | 'paused';
+
+/** What a task outcome trigger looks at in Hephaestus's event. */
+export interface TaskOutcomeEvent {
+  outcome: TaskOutcome;
+  taskId: string;
+  topLevelTaskId: string;
+  agentId: string;
+  requestedBy: string;
+  failureReason: string | null;
+  budgetScope: string | null;
+  primaryArtifactId: string | null;
+}
+
+/**
+ * Whether a task's outcome fires a task outcome trigger of a project, before
+ * the loop rules that need Kairos's runs (`AutomationRunsService`): the
+ * task is the project's, ended one of the trigger's ways (for one of its
+ * failure reasons), was run by its agent, and is a top-level task unless
+ * subtasks are included. A task an automation started (`requestedBy`
+ * Kairos) only with `includeAutomationTasks`.
+ */
+export function matchesTaskOutcome(
+  trigger: StoredTrigger,
+  event: TaskOutcomeEvent,
+  eventProjectId: string | null,
+  projectId: string,
+): trigger is StoredTaskTrigger {
+  return (
+    trigger.type === 'hephaestus.task' &&
+    eventProjectId === projectId &&
+    trigger.outcomes.includes(event.outcome) &&
+    (trigger.agentId === null || trigger.agentId === event.agentId) &&
+    // Failure reasons narrow failures only.
+    (event.outcome !== 'failed' ||
+      trigger.failureReasons === null ||
+      (event.failureReason !== null &&
+        (trigger.failureReasons as string[]).includes(event.failureReason))) &&
+    (trigger.includeSubtasks || event.taskId === event.topLevelTaskId) &&
+    (trigger.includeAutomationTasks || event.requestedBy !== KAIROS_SERVICE)
+  );
+}
+
+/** A task outcome's fields for `{{…}}` (`TASK_FIELDS`); none are untrusted. */
+export function taskOutcomeFieldsOf(
+  event: TaskOutcomeEvent,
+): Record<string, string> {
+  return {
+    'task.id': event.taskId,
+    'task.topLevelId': event.topLevelTaskId,
+    'task.outcome': event.outcome,
+    'task.failureReason': event.failureReason ?? '',
+    'task.budgetScope': event.budgetScope ?? '',
+    'task.primaryArtifactId': event.primaryArtifactId ?? '',
+    'agent.id': event.agentId,
+  };
 }

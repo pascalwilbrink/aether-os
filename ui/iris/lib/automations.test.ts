@@ -154,6 +154,17 @@ describe("automations", () => {
     );
     expect(isApiOnlyTrigger({ type: "schedule", cron: "@daily" })).toBe(true);
     expect(
+      triggerSummary(
+        { type: "hephaestus.task", outcomes: ["failed", "paused"] },
+        null,
+      ),
+    ).toBe(
+      "When a task of an agent in this project has failed or paused, it starts a task.",
+    );
+    expect(
+      isApiOnlyTrigger({ type: "hephaestus.task", outcomes: ["failed"] }),
+    ).toBe(true);
+    expect(
       isApiOnlyTrigger({ type: "github.issue", event: "github.issue.opened" }),
     ).toBe(false);
   });

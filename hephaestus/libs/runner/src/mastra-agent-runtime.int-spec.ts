@@ -935,6 +935,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
         {
           taskId: created.id,
           topLevelTaskId: created.id,
+          agentId: created.agentId,
           requestedBy: 'user-1',
           scope: 'task_tree',
         },

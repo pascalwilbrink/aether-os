@@ -22,6 +22,7 @@ import { AutomationAccessDeniedError, AutomationTokens } from '@kairos/tenancy';
 import { AutomationRunEntity, type RunEvent } from './automation-run.entity.js';
 import type {
   AutomationEntity,
+  StoredTaskTrigger,
   StoredWorkTrigger,
 } from './automation.entity.js';
 import { ErgonClient, type WorkItem } from './ergon-client.js';
@@ -37,8 +38,12 @@ import {
   concurrencyLimit,
   fieldsOf,
   match,
+  KAIROS_SERVICE,
+  matchesTaskOutcome,
   matchesWork,
   renderForTask,
+  taskOutcomeFieldsOf,
+  type TaskOutcomeEvent,
   untrustedInputsOf,
   workFieldsOf,
   workSkipReason,
@@ -295,6 +300,113 @@ export class AutomationRunsService {
     });
   }
 
+  @OnDomainEvent('hephaestus.task.failed')
+  onTaskFailed(event: DomainEvent<HephaestusEvents.TaskFailed>): Promise<void> {
+    const { payload } = event;
+    return this.onTaskOutcome(event, {
+      ...outcomeOf(payload, 'failed'),
+      failureReason: payload.failureReason,
+    });
+  }
+
+  @OnDomainEvent('hephaestus.task.succeeded')
+  onTaskSucceeded(
+    event: DomainEvent<HephaestusEvents.TaskSucceeded>,
+  ): Promise<void> {
+    const { payload } = event;
+    return this.onTaskOutcome(event, {
+      ...outcomeOf(payload, 'succeeded'),
+      primaryArtifactId: payload.primaryArtifactId,
+    });
+  }
+
+  @OnDomainEvent('hephaestus.task.paused')
+  onTaskPaused(event: DomainEvent<HephaestusEvents.TaskPaused>): Promise<void> {
+    const { payload } = event;
+    return this.onTaskOutcome(event, {
+      ...outcomeOf(payload, 'paused'),
+      budgetScope: payload.scope,
+    });
+  }
+
+  /**
+   * A task ended a certain way (docs/automations.md, Task outcomes): each
+   * active `hephaestus.task` automation of its project that matches gets a
+   * run and sends a `task.create`. No loops: a task an automation started
+   * (`requestedBy` Kairos) fires only automations with
+   * `includeAutomationTasks`, never the automation that started it, and
+   * never when that automation has a task outcome trigger itself. Which run
+   * started it is found by its `taskId`; while Hephaestus's `task.created`
+   * for it isn't in yet, the event throws and is retried.
+   */
+  private async onTaskOutcome(
+    event: DomainEvent<unknown>,
+    outcome: TaskOutcomeEvent,
+  ): Promise<void> {
+    const organizationId = event.organizationId;
+    if (!organizationId || !event.projectId) return;
+    const automations = (
+      await this.automations.activeForTaskOutcomes(organizationId)
+    ).filter((automation) =>
+      matchesTaskOutcome(
+        automation.trigger,
+        outcome,
+        event.projectId,
+        automation.projectId,
+      ),
+    );
+    if (automations.length === 0) return;
+    let origin: AutomationRunEntity | null = null;
+    if (outcome.requestedBy === KAIROS_SERVICE) {
+      origin = await this.runs.findOneBy({
+        organizationId,
+        taskId: outcome.taskId,
+      });
+      if (!origin) {
+        throw new TaskOriginUnknownError(outcome.taskId);
+      }
+    }
+    for (const automation of automations) {
+      if (
+        origin &&
+        (origin.automationId === automation.id ||
+          origin.event.type === 'hephaestus.task')
+      ) {
+        continue;
+      }
+      const trigger = automation.trigger as StoredTaskTrigger;
+      const run = await this.insertRun(automation, event.eventId, {
+        eventId: event.eventId,
+        type: 'hephaestus.task',
+        sourceTaskId: outcome.taskId,
+        outcome: outcome.outcome,
+        agentId: outcome.agentId,
+        failureReason: outcome.failureReason,
+      });
+      if (!run) continue;
+      await this.sendTaskCreate(
+        automation,
+        run.id,
+        taskCreate(
+          automation,
+          taskOutcomeFieldsOf(outcome),
+          trigger.repositoryLinkId,
+          false,
+        ),
+      );
+      await this.announce(
+        automation,
+        run.id,
+        `hephaestus.task.${outcome.outcome}`,
+        event.eventId,
+        null,
+      );
+      this.logger.log(
+        `Automation ${automation.id} fired for task ${outcome.taskId} (${outcome.outcome}, run ${run.id})`,
+      );
+    }
+  }
+
   private async fire(
     type: ApiTypes.GitHubIssueEventType,
     event: DomainEvent<IssueEvent>,
@@ -504,4 +616,38 @@ function limitOf(automation: AutomationEntity): {
     automation.action.maxActiveTasks ?? null,
   );
   return limit ? { concurrencyLimit: limit } : {};
+}
+
+/** The fields every task outcome event has. */
+function outcomeOf(
+  payload: {
+    taskId: string;
+    topLevelTaskId: string;
+    agentId: string;
+    requestedBy: string;
+  },
+  outcome: TaskOutcomeEvent['outcome'],
+): TaskOutcomeEvent {
+  return {
+    outcome,
+    taskId: payload.taskId,
+    topLevelTaskId: payload.topLevelTaskId,
+    agentId: payload.agentId,
+    requestedBy: payload.requestedBy,
+    failureReason: null,
+    budgetScope: null,
+    primaryArtifactId: null,
+  };
+}
+
+/**
+ * A task an automation started ended before Kairos heard which: the
+ * `task.created` answer comes on the same queue and is retried into place.
+ */
+export class TaskOriginUnknownError extends Error {
+  constructor(taskId: string) {
+    super(
+      `Task ${taskId} was started by an automation, but no run has it yet; retrying`,
+    );
+  }
 }

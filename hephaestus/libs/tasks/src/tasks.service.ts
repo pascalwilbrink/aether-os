@@ -697,6 +697,7 @@ export class TasksService {
         payload: {
           taskId: task.id,
           topLevelTaskId: task.topLevelTaskId,
+          agentId: task.agentId,
           requestedBy: task.requestedBy,
           primaryArtifactId: task.primaryArtifactId!,
           artifactIds,
@@ -709,6 +710,7 @@ export class TasksService {
         payload: {
           taskId: task.id,
           topLevelTaskId: task.topLevelTaskId,
+          agentId: task.agentId,
           requestedBy: task.requestedBy,
           failureReason,
         },
@@ -732,6 +734,7 @@ export class TasksService {
         payload: {
           taskId: task.id,
           topLevelTaskId: task.topLevelTaskId,
+          agentId: task.agentId,
           requestedBy: task.requestedBy,
           scope: task.pausedFor,
         },
