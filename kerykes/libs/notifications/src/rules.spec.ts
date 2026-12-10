@@ -58,6 +58,44 @@ describe('notification rules', () => {
     );
   });
 
+  it("asks the approvers to decide a workflow's approval, once, without its title", () => {
+    const automationId = '0193a1b2-c3d4-7e5f-8a9b-000000000005';
+    const approval = (timeoutAt: string | null) =>
+      planFor(
+        event('workflow-run.approval-requested', {
+          runId: TASK,
+          workflowId: SUBTASK,
+          automationId,
+          stepRunId: '0193a1b2-c3d4-7e5f-8a9b-000000000006',
+          stepKey: 'review',
+          title: 'Ship what mallory asked for?',
+          timeoutAt,
+        }),
+        'kairos',
+      )!;
+    const plan = approval('2026-11-20T10:00:00.000Z');
+    expect(plan).toMatchObject({
+      type: 'workflow_approval_requested',
+      taskId: null,
+      audience: { kind: 'approvers', projectId: PROJECT },
+      requires: { project: 'task:approve' },
+      link: `/orgs/${ORG}/projects/${PROJECT}/automations/${automationId}`,
+      groupKey: 'workflow-approval:0193a1b2-c3d4-7e5f-8a9b-000000000006',
+      email: true,
+    });
+    expect(plan.render('Website')).toEqual({
+      title: 'A workflow is waiting for your approval',
+      body: 'A workflow run in Website is waiting at its step review for an approval. It stops waiting at 2026-11-20 10:00:00 UTC.',
+    });
+    expect(approval(null).render(null).body).toBe(
+      'A workflow run in a project is waiting at its step review for an approval.',
+    );
+    // Only Kairos's event counts.
+    expect(
+      planFor(event('workflow-run.approval-requested', {}), 'hephaestus'),
+    ).toBeNull();
+  });
+
   it("asks the session's person to review a council's plan, without its title", () => {
     const plan = planFor(
       event('council-plan.proposed', {

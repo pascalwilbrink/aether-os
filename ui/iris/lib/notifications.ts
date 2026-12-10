@@ -14,6 +14,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   plan_review_requested: "Plan",
   work_assigned: "Work",
   work_review_requested: "Review",
+  workflow_approval_requested: "Approval",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;

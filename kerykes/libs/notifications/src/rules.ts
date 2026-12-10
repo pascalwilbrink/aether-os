@@ -2,6 +2,7 @@ import type {
   DomainEvent,
   ErgonEvents,
   HephaestusEvents,
+  KairosEvents,
   PylonEvents,
   OrganizationPermission,
   PolisEvents,
@@ -14,6 +15,7 @@ type Hephaestus = HephaestusEvents.HephaestusEventPayloads;
 type Pylon = PylonEvents.PylonEventPayloads;
 type Polis = PolisEvents.PolisEventPayloads;
 type Ergon = ErgonEvents.ErgonEventPayloads;
+type Kairos = KairosEvents.KairosEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -145,9 +147,45 @@ export function planFor(
       return workReviewRequested(
         event as DomainEvent<Ergon['work-item.status-changed']>,
       );
+    case 'kairos.workflow-run.approval-requested':
+      return workflowApprovalRequested(
+        event as DomainEvent<Kairos['workflow-run.approval-requested']>,
+      );
     default:
       return null;
   }
+}
+
+/**
+ * A workflow run waiting at an approval step (docs/workflows.md), for the
+ * project's approvers, once per step run. Never the step's title: it is
+ * filled in from the trigger (an issue's author, a label). The link is the
+ * automation that started the run, until Iris has workflow pages.
+ */
+function workflowApprovalRequested(
+  event: DomainEvent<Kairos['workflow-run.approval-requested']>,
+): NotificationPlan | null {
+  const { organizationId, projectId, payload } = event;
+  if (!organizationId || !projectId) return null;
+  return {
+    type: 'workflow_approval_requested',
+    organizationId,
+    projectId,
+    taskId: null,
+    audience: { kind: 'approvers', projectId },
+    requires: { project: 'task:approve' },
+    link: `/orgs/${organizationId}/projects/${projectId}/automations/${payload.automationId}`,
+    groupKey: `workflow-approval:${payload.stepRunId}`,
+    email: true,
+    render: (projectName) => ({
+      title: 'A workflow is waiting for your approval',
+      body:
+        `A workflow run ${inProject(projectName)} is waiting at its step ${payload.stepKey} for an approval.` +
+        (payload.timeoutAt
+          ? ` It stops waiting at ${payload.timeoutAt.replace('T', ' ').replace(/\.\d+Z$|Z$/, ' UTC')}.`
+          : ''),
+    }),
+  };
 }
 
 /** Drafts waiting: one notification per task and review round. */

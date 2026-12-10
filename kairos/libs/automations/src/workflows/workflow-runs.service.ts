@@ -517,6 +517,7 @@ export class WorkflowRunsService {
               payload: {
                 runId: run.id,
                 workflowId: run.workflowId,
+                automationId: run.automationId,
                 stepRunId: stepRun.id,
                 stepKey: key,
                 title: renderText(step.title, scope),

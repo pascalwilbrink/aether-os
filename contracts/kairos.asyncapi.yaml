@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kairos events
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Events Kairos publishes to the `kairos.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -177,10 +177,22 @@ components:
     WorkflowRunApprovalRequested:
       type: object
       additionalProperties: false
-      required: [runId, workflowId, stepRunId, stepKey, title, timeoutAt]
+      required:
+        [
+          runId,
+          workflowId,
+          automationId,
+          stepRunId,
+          stepKey,
+          title,
+          timeoutAt,
+        ]
       properties:
         runId: { $ref: "#/components/schemas/Uuid" }
         workflowId: { $ref: "#/components/schemas/Uuid" }
+        automationId:
+          description: The automation that started the run (Kerykes links its page).
+          $ref: "#/components/schemas/Uuid"
         stepRunId:
           description: What the decision is made on (`…/steps/{stepRunId}/approve`).
           $ref: "#/components/schemas/Uuid"

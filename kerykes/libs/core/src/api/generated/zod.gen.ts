@@ -11,8 +11,11 @@ import * as z from 'zod';
  * `plan_review_requested` (a council's plan waiting for the person who
  * started the session, `council-plan.proposed`), `work_assigned` (a
  * person given a role on a work item in Ergon,
- * `work-assignment.changed`) and `work_review_requested` (a work item
- * moved to `in_review`, for its reviewers, `work-item.status-changed`).
+ * `work-assignment.changed`), `work_review_requested` (a work item
+ * moved to `in_review`, for its reviewers, `work-item.status-changed`)
+ * and `workflow_approval_requested` (a Kairos workflow waiting at an
+ * approval step, for the project's approvers,
+ * `workflow-run.approval-requested`).
  *
  */
 export const zNotificationType = z.enum([
@@ -25,6 +28,7 @@ export const zNotificationType = z.enum([
   'plan_review_requested',
   'work_assigned',
   'work_review_requested',
+  'workflow_approval_requested',
 ]);
 
 export const zNotificationResponse = z.object({

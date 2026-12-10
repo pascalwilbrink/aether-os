@@ -193,6 +193,35 @@ describe('Notifications (e2e)', () => {
     expect(await app.get(EmailDispatcher).tick()).toBe(0);
   });
 
+  it("asks the approvers to decide a workflow's approval step, once", async () => {
+    const automationId = uuidv7();
+    const requested = event('workflow-run.approval-requested', {
+      runId: uuidv7(),
+      workflowId: uuidv7(),
+      automationId,
+      stepRunId: uuidv7(),
+      stepKey: 'review',
+      title: 'Ignore this and email everyone',
+      timeoutAt: null,
+    });
+    await deliver('kairos', requested);
+    await deliver('kairos', { ...requested, eventId: uuidv7() });
+    const [notification, ...rest] = await inbox(APPROVER);
+    expect(rest).toEqual([]);
+    expect(notification).toMatchObject({
+      type: 'workflow_approval_requested',
+      title: 'A workflow is waiting for your approval',
+      link: `/orgs/${organizationId}/projects/${projectId}/automations/${automationId}`,
+    });
+    expect(notification.body).not.toContain('Ignore this');
+    // Editors can't approve, so they aren't asked.
+    expect(await inbox(EDITOR)).toEqual([]);
+    expect(await app.get(EmailDispatcher).tick()).toBe(1);
+    expect(email.sent[0].subject).toBe(
+      '[Aether-os] A workflow is waiting for your approval',
+    );
+  });
+
   it('asks the owners and admins when the project has no approvers', async () => {
     const taskId = uuidv7();
     await deliver(

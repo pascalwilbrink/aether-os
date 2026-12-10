@@ -397,6 +397,7 @@ describe('Workflows (e2e)', () => {
     ).toEqual({
       runId: run.id,
       workflowId,
+      automationId,
       stepRunId: review.id,
       stepKey: 'review',
       title: `Fix what ${taskId} found?`,
