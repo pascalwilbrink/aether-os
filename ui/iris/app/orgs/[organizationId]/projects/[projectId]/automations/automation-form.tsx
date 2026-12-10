@@ -14,6 +14,7 @@ import {
   FORM_TRIGGERS,
   PERMISSIONS,
   WORK_FIELDS,
+  concurrencyKeyFor,
   type AutomationFields,
   type FormTrigger,
 } from "@/lib/automations";
@@ -348,9 +349,11 @@ export function AutomationForm({
           <label className="block text-sm">
             Concurrency key <span className="text-zinc-500">(optional)</span>
             <input
+              // Keyed on the trigger: each trigger has its own fields.
+              key={`concurrencyKey:${trigger}:${values.concurrencyKey}`}
               name="concurrencyKey"
               maxLength={150}
-              defaultValue={values.concurrencyKey}
+              defaultValue={concurrencyKeyFor(trigger, values)}
               placeholder={
                 work ? "{{workItem.id}}" : "{{repository}}#{{issue.number}}"
               }

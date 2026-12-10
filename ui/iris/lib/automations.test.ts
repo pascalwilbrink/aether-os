@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  concurrencyKeyFor,
   fieldsOf,
   requestOf,
   isApiOnlyTrigger,
@@ -209,10 +210,43 @@ describe("automations", () => {
       concurrencyKey: "{{workItem.id}}",
     });
     expect(
-      requestOf(fields({ trigger: "ergon.work-assigned", workAgentId: "" })),
+      requestOf(
+        fields({
+          trigger: "ergon.work-assigned",
+          workAgentId: "",
+          concurrencyKey: "",
+        }),
+      ),
     ).toMatchObject({
       request: { trigger: { agentId: null, repositoryLinkId: null } },
     });
     expect(isApiOnlyTrigger({ type: "ergon.work-assigned" })).toBe(false);
+    expect(
+      requestOf(
+        fields({
+          trigger: "ergon.work-assigned",
+          concurrencyKey: "{{repository}}#{{issue.number}}",
+        }),
+      ),
+    ).toEqual({
+      error:
+        "The concurrency key can use {{workItem.id}}, {{workItem.type}}, {{agent.id}}, not {{repository}}.",
+    });
+  });
+
+  it("gives each trigger its own concurrency key in the form", () => {
+    const issue = fieldsOf();
+    expect(concurrencyKeyFor("github.issue", issue)).toBe(
+      "{{repository}}#{{issue.number}}",
+    );
+    expect(concurrencyKeyFor("ergon.work-assigned", issue)).toBe(
+      "{{workItem.id}}",
+    );
+    expect(
+      concurrencyKeyFor("ergon.work-assigned", {
+        trigger: "ergon.work-assigned",
+        concurrencyKey: "",
+      }),
+    ).toBe("");
   });
 });

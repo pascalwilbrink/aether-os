@@ -53,6 +53,33 @@ export type AutomationFields = Record<string, string>;
 /** The fields the task of work assigned to an agent can use in its concurrency key. */
 export const WORK_FIELDS = ["workItem.id", "workItem.type", "agent.id"];
 
+/** A new GitHub issue automation's concurrency key, and a work one's. */
+const ISSUE_CONCURRENCY_KEY = "{{repository}}#{{issue.number}}";
+const WORK_CONCURRENCY_KEY = "{{workItem.id}}";
+
+/**
+ * The concurrency key the form shows for a trigger: what was entered for
+ * that trigger, else the trigger's default (each trigger has its own
+ * fields, so a key isn't carried from one to the other).
+ */
+export function concurrencyKeyFor(
+  trigger: FormTrigger,
+  fields: AutomationFields,
+): string {
+  const entered = fields.trigger ?? "github.issue";
+  if (entered === trigger) return fields.concurrencyKey ?? "";
+  return trigger === "ergon.work-assigned"
+    ? WORK_CONCURRENCY_KEY
+    : ISSUE_CONCURRENCY_KEY;
+}
+
+/** The `{{field}}`s a text uses that aren't among `allowed`. */
+function unknownFields(text: string, allowed: readonly string[]): string[] {
+  return [...text.matchAll(/\{\{\s*([^}]+?)\s*\}\}/g)]
+    .map((match) => match[1])
+    .filter((field) => !allowed.includes(field));
+}
+
 /** What the form can make fire an automation. */
 export type FormTrigger = "github.issue" | "ergon.work-assigned";
 
@@ -73,7 +100,7 @@ export function fieldsOf(automation?: Automation): AutomationFields {
       event: "github.issue.opened",
       minimumPermission: "write",
       workInRepository: "on",
-      concurrencyKey: "{{repository}}#{{issue.number}}",
+      concurrencyKey: ISSUE_CONCURRENCY_KEY,
       concurrencyPolicy: "queue",
       title: "Fix #{{issue.number}}: {{issue.title}}",
       instructions:
@@ -220,6 +247,12 @@ function concurrencyOf(
 function workRequestOf(
   value: (name: string) => string,
 ): { request: AutomationRequest } | { error: string } {
+  const unknown = unknownFields(value("concurrencyKey"), WORK_FIELDS);
+  if (unknown.length) {
+    return {
+      error: `The concurrency key can use ${WORK_FIELDS.map((field) => `{{${field}}}`).join(", ")}, not {{${unknown[0]}}}.`,
+    };
+  }
   const concurrency = concurrencyOf(value);
   if ("error" in concurrency) return concurrency;
   const context = taskContextOf(value("context").split(","));

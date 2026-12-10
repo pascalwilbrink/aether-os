@@ -95,11 +95,14 @@ async function AutomationDetails({ params }: Props) {
           </p>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Starts{" "}
-            {action.template
-              ? `a task from the template ${template ?? "(no longer available)"}`
-              : `a task for ${agent ?? "an agent no longer available"}`}
+            {automation.trigger.type === "ergon.work-assigned"
+              ? "the work item's task for the agent made responsible"
+              : action.template
+                ? `a task from the template ${template ?? "(no longer available)"}`
+                : `a task for ${agent ?? "an agent no longer available"}`}
             , running as {runsAs ?? "a service account without a role here"}
-            {action.workInRepository === false
+            {automation.trigger.type !== "github.issue" ||
+            action.workInRepository === false
               ? ""
               : ", in the issue's repository"}
             {(action.reviewArtifactKinds ?? []).length > 0

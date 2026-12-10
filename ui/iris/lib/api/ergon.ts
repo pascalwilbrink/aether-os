@@ -85,14 +85,14 @@ export const transitionWorkItem = (
     { method: "POST", body, headers: { "if-match": `"${version}"` } },
   );
 
-/** Its record, oldest first (the first 200). */
+/** Its record, oldest first (the first 100). */
 export const listWorkActivity = (
   token: string,
   organizationId: string,
   workItemId: string,
 ) =>
   ergon<Page<WorkActivity>>(
-    `${workItemOf(organizationId, workItemId)}/activity?limit=200`,
+    `${workItemOf(organizationId, workItemId)}/activity?limit=100`,
     token,
   );
 
