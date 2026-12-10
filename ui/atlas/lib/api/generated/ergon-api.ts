@@ -270,8 +270,9 @@ export interface components {
             instance: string;
             /**
              * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`,
-             *     `VERSION_MISMATCH`, `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
              *     a domain error code listed by the operation.
              */
             code: string;
@@ -639,7 +640,9 @@ export interface components {
         /**
          * @description `FORBIDDEN`: the token is valid but lacks the permission
          *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403.
+         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+         *     Polis revoked or changed its principal's access in the
+         *     organization; get a fresh token and try again.
          */
         Forbidden: {
             headers: {
@@ -666,10 +669,11 @@ export interface components {
         };
         /**
          * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry.
+         *     right now. Safe to retry, after `Retry-After`.
          */
         Unavailable: {
             headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -724,7 +728,24 @@ export interface components {
         Cursor: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+         *     on a change (`docs/api.md`, Optimistic concurrency).
+         */
+        ETag: string;
+        /**
+         * @description Where the created resource is (a path under `/v1`, e.g.
+         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+         *     every `201` that created a resource a client can read back.
+         */
+        Location: string;
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -786,6 +807,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -815,6 +838,7 @@ export interface operations {
             /** @description The work item */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -849,6 +873,7 @@ export interface operations {
             /** @description The changed work item */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -886,6 +911,7 @@ export interface operations {
             /** @description The work item in its new status */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  concurrencyKeyFor,
   fieldsOf,
   requestOf,
   isApiOnlyTrigger,
@@ -167,5 +168,85 @@ describe("automations", () => {
     expect(
       isApiOnlyTrigger({ type: "github.issue", event: "github.issue.opened" }),
     ).toBe(false);
+  });
+
+  it("builds and reads back an automation for work assigned to an agent", () => {
+    const result = requestOf(
+      fields({
+        trigger: "ergon.work-assigned",
+        workAgentId: "agent-2",
+        repositoryLinkId: "link-1",
+        concurrencyKey: "{{workItem.id}}",
+        review: "all",
+      }),
+    );
+    expect(result).toEqual({
+      request: {
+        name: "Fix bugs",
+        description: "",
+        trigger: {
+          type: "ergon.work-assigned",
+          agentId: "agent-2",
+          repositoryLinkId: "link-1",
+        },
+        action: {
+          serviceAccountId: "sa-1",
+          reviewArtifactKinds: ["*"],
+          concurrency: { key: "{{workItem.id}}", policy: "queue" },
+          context: [],
+        },
+      },
+    });
+    const automation = {
+      ...("request" in result ? result.request : {}),
+      id: "a-1",
+      status: "active",
+    } as unknown as Automation;
+    expect(fieldsOf(automation)).toMatchObject({
+      trigger: "ergon.work-assigned",
+      workAgentId: "agent-2",
+      repositoryLinkId: "link-1",
+      serviceAccountId: "sa-1",
+      concurrencyKey: "{{workItem.id}}",
+    });
+    expect(
+      requestOf(
+        fields({
+          trigger: "ergon.work-assigned",
+          workAgentId: "",
+          concurrencyKey: "",
+        }),
+      ),
+    ).toMatchObject({
+      request: { trigger: { agentId: null, repositoryLinkId: null } },
+    });
+    expect(isApiOnlyTrigger({ type: "ergon.work-assigned" })).toBe(false);
+    expect(
+      requestOf(
+        fields({
+          trigger: "ergon.work-assigned",
+          concurrencyKey: "{{repository}}#{{issue.number}}",
+        }),
+      ),
+    ).toEqual({
+      error:
+        "The concurrency key can use {{workItem.id}}, {{workItem.type}}, {{agent.id}}, not {{repository}}.",
+    });
+  });
+
+  it("gives each trigger its own concurrency key in the form", () => {
+    const issue = fieldsOf();
+    expect(concurrencyKeyFor("github.issue", issue)).toBe(
+      "{{repository}}#{{issue.number}}",
+    );
+    expect(concurrencyKeyFor("ergon.work-assigned", issue)).toBe(
+      "{{workItem.id}}",
+    );
+    expect(
+      concurrencyKeyFor("ergon.work-assigned", {
+        trigger: "ergon.work-assigned",
+        concurrencyKey: "",
+      }),
+    ).toBe("");
   });
 });

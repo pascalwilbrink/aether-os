@@ -128,15 +128,3 @@ export const archiveAgent = (token: string, organizationId: string, agentId: str
     token,
     { method: "POST" },
   );
-
-/** Changes an agent's name and description (`agent:write`; `AGENT_ARCHIVED` for an archived one). */
-export const updateAgent = (
-  token: string,
-  organizationId: string,
-  agentId: string,
-  body: components["schemas"]["UpdateAgentRequest"],
-) =>
-  call<Agent>(config.agoraUrl, `/v1/organizations/${organizationId}/agents/${agentId}`, token, {
-    method: "PUT",
-    body,
-  });
