@@ -230,6 +230,17 @@ export class AutomationsService {
       .getMany();
   }
 
+  /** An organization's active task outcome triggers' automations (`AutomationRunsService`). */
+  activeForTaskOutcomes(organizationId: string): Promise<AutomationEntity[]> {
+    return this.automations
+      .createQueryBuilder('automation')
+      .where('automation.organizationId = :organizationId', { organizationId })
+      .andWhere("automation.status = 'active'")
+      .andWhere("automation.trigger ->> 'type' = 'hephaestus.task'")
+      .orderBy('automation.createdAt', 'ASC')
+      .getMany();
+  }
+
   /** IDs of active schedules due at `now`, the longest due first (`ScheduleRunner`). */
   async dueSchedules(now: Date, limit: number): Promise<string[]> {
     const due = await this.automations.find({

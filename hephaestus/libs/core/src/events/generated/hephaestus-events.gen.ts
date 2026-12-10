@@ -232,6 +232,7 @@ export interface TaskCreated {
 export interface TaskFailed {
   taskId: string;
   topLevelTaskId: string;
+  agentId: string;
   requestedBy: string;
   failureReason:
     | 'agent_failed'
@@ -251,6 +252,7 @@ export interface TaskFailed {
 export interface TaskPaused {
   taskId: string;
   topLevelTaskId: string;
+  agentId: string;
   requestedBy: string;
   scope: 'organization' | 'project' | 'agent' | 'task_tree';
 }
@@ -306,6 +308,7 @@ export interface TaskStatusChanged {
 export interface TaskSucceeded {
   taskId: string;
   topLevelTaskId: string;
+  agentId: string;
   requestedBy: string;
   primaryArtifactId: string;
   /**

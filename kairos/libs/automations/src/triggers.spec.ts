@@ -1,16 +1,20 @@
 import type { ErgonEvents, ProxenosEvents } from '@kairos/core';
 
 import type { WorkItem } from './ergon-client.js';
+import type { TaskOutcomeEvent } from './triggers.js';
 
 import {
   actionProblems,
   concurrencyKey,
   fieldsOf,
   match,
+  matchesTaskOutcome,
   matchesWork,
   render,
   renderForTask,
   storedTrigger,
+  taskOutcomeFieldsOf,
+  triggerProblems,
   untrustedInputsOf,
   workSkipReason,
   workTaskOf,
@@ -355,5 +359,165 @@ describe('work triggers', () => {
         concurrency: { key: '{{issue.number}}', policy: 'queue' },
       }).map((problem) => problem.pointer),
     ).toEqual(['/action', '/action/concurrency/key']);
+  });
+});
+
+describe('task outcome triggers', () => {
+  const trigger = (
+    overrides: Record<string, unknown> = {},
+  ): ReturnType<typeof storedTrigger> =>
+    storedTrigger({
+      type: 'hephaestus.task',
+      outcomes: ['failed'],
+      ...overrides,
+    } as Parameters<typeof storedTrigger>[0]);
+  const outcome = (
+    overrides: Partial<TaskOutcomeEvent> = {},
+  ): TaskOutcomeEvent => ({
+    outcome: 'failed',
+    taskId: 'task-1',
+    topLevelTaskId: 'task-1',
+    agentId: 'agent-1',
+    requestedBy: 'user-1',
+    failureReason: 'verification_failed',
+    budgetScope: null,
+    primaryArtifactId: null,
+    ...overrides,
+  });
+
+  it('stores its defaults', () => {
+    expect(trigger()).toEqual({
+      type: 'hephaestus.task',
+      outcomes: ['failed'],
+      agentId: null,
+      failureReasons: null,
+      includeSubtasks: false,
+      includeAutomationTasks: false,
+      repositoryLinkId: null,
+    });
+  });
+
+  it("fires for the project's top-level tasks that ended its way", () => {
+    expect(matchesTaskOutcome(trigger(), outcome(), PROJECT, PROJECT)).toBe(
+      true,
+    );
+    // Another project, outcome or agent.
+    expect(matchesTaskOutcome(trigger(), outcome(), 'other', PROJECT)).toBe(
+      false,
+    );
+    expect(
+      matchesTaskOutcome(
+        trigger(),
+        outcome({ outcome: 'succeeded', failureReason: null }),
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(false);
+    expect(
+      matchesTaskOutcome(
+        trigger({ agentId: 'agent-2' }),
+        outcome(),
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(false);
+    // Its failure reasons only.
+    expect(
+      matchesTaskOutcome(
+        trigger({ failureReasons: ['timeout'] }),
+        outcome(),
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(false);
+    expect(
+      matchesTaskOutcome(
+        trigger({ failureReasons: ['timeout', 'verification_failed'] }),
+        outcome(),
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(true);
+    // They narrow failures, not the other outcomes.
+    expect(
+      matchesTaskOutcome(
+        trigger({
+          outcomes: ['failed', 'paused'],
+          failureReasons: ['timeout'],
+        }),
+        outcome({ outcome: 'paused', failureReason: null }),
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves out subtasks and automations' tasks unless asked", () => {
+    const subtask = outcome({ topLevelTaskId: 'task-0' });
+    expect(matchesTaskOutcome(trigger(), subtask, PROJECT, PROJECT)).toBe(
+      false,
+    );
+    expect(
+      matchesTaskOutcome(
+        trigger({ includeSubtasks: true }),
+        subtask,
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(true);
+    const automated = outcome({ requestedBy: 'kairos' });
+    expect(matchesTaskOutcome(trigger(), automated, PROJECT, PROJECT)).toBe(
+      false,
+    );
+    expect(
+      matchesTaskOutcome(
+        trigger({ includeAutomationTasks: true }),
+        automated,
+        PROJECT,
+        PROJECT,
+      ),
+    ).toBe(true);
+  });
+
+  it('gives its fields, and refuses failure reasons without failures', () => {
+    expect(
+      taskOutcomeFieldsOf(
+        outcome({
+          outcome: 'paused',
+          failureReason: null,
+          budgetScope: 'agent',
+        }),
+      ),
+    ).toEqual({
+      'task.id': 'task-1',
+      'task.topLevelId': 'task-1',
+      'task.outcome': 'paused',
+      'task.failureReason': '',
+      'task.budgetScope': 'agent',
+      'task.primaryArtifactId': '',
+      'agent.id': 'agent-1',
+    });
+    expect(
+      triggerProblems(
+        {
+          type: 'hephaestus.task',
+          outcomes: ['succeeded'],
+          failureReasons: ['timeout'],
+        },
+        new Date(),
+      ),
+    ).toMatchObject([{ pointer: '/trigger/failureReasons' }]);
+    expect(
+      actionProblems(
+        { type: 'hephaestus.task' },
+        {
+          task: {
+            agentId: 'agent-1',
+            title: 'Why did {{task.id}} fail? {{issue.title}}',
+            instructions: '{{task.failureReason}}',
+          },
+        },
+      ),
+    ).toMatchObject([{ pointer: '/action/task/title' }]);
   });
 });

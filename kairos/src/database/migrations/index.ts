@@ -4,6 +4,7 @@ import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { AutomationSchedules1797400000000 } from './1797400000000-AutomationSchedules.js';
 import { AutomationOwnServiceAccounts1797600000000 } from './1797600000000-AutomationOwnServiceAccounts.js';
+import { AutomationRunTaskIds1797800000000 } from './1797800000000-AutomationRunTaskIds.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -13,4 +14,5 @@ export const migrations = [
   RateLimitWindows1797000000000,
   AutomationSchedules1797400000000,
   AutomationOwnServiceAccounts1797600000000,
+  AutomationRunTaskIds1797800000000,
 ];

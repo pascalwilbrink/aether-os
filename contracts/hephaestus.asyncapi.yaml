@@ -484,10 +484,20 @@ components:
       type: object
       additionalProperties: false
       required:
-        [taskId, topLevelTaskId, requestedBy, primaryArtifactId, artifactIds]
+        [
+          taskId,
+          topLevelTaskId,
+          agentId,
+          requestedBy,
+          primaryArtifactId,
+          artifactIds,
+        ]
       properties:
         taskId: { $ref: "#/components/schemas/Uuid" }
         topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
+        agentId:
+          description: The agent that ran it (automations filter on it).
+          $ref: "#/components/schemas/Uuid"
         requestedBy: { type: string }
         primaryArtifactId: { $ref: "#/components/schemas/Uuid" }
         artifactIds:
@@ -564,10 +574,13 @@ components:
     TaskFailed:
       type: object
       additionalProperties: false
-      required: [taskId, topLevelTaskId, requestedBy, failureReason]
+      required: [taskId, topLevelTaskId, agentId, requestedBy, failureReason]
       properties:
         taskId: { $ref: "#/components/schemas/Uuid" }
         topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
+        agentId:
+          description: The agent that ran it (automations filter on it).
+          $ref: "#/components/schemas/Uuid"
         requestedBy: { type: string }
         failureReason: { $ref: "#/components/schemas/TaskFailureReason" }
     TaskCancelled:
@@ -585,10 +598,13 @@ components:
     TaskPaused:
       type: object
       additionalProperties: false
-      required: [taskId, topLevelTaskId, requestedBy, scope]
+      required: [taskId, topLevelTaskId, agentId, requestedBy, scope]
       properties:
         taskId: { $ref: "#/components/schemas/Uuid" }
         topLevelTaskId: { $ref: "#/components/schemas/Uuid" }
+        agentId:
+          description: The agent that ran it (automations filter on it).
+          $ref: "#/components/schemas/Uuid"
         requestedBy: { type: string }
         scope:
           description: The budget that ran out.

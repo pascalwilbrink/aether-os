@@ -130,7 +130,7 @@ Kairos sends `task.create` commands to Hephaestus when an automation fires (belo
 
 ### Hephaestus (`hephaestus.events`)
 
-Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with `taskTemplateId` and `taskTemplateVersion`), `task.status-changed`, `task.succeeded` (with `primaryArtifactId` and `artifactIds`), `task.failed`, `task.cancelled`, `task.awaiting-review`, `task.verified`, `artifact.created`, `artifact.status-changed`, `session.started`, `session.ended`, `deliberation-round.concluded` and `council-plan.proposed`, with the payloads in that spec (without costs, partial artifact IDs or automations, which don't exist yet). The rest come with the parts of the lifecycle that produce them. **Consumed by Kerykes** (`kerykes.hephaestus-events`): `task.awaiting-review`, `task.failed`, `task.succeeded`, `task.paused`, `council-plan.proposed` and `budget.threshold-reached`; and Polis's `membership.*` and `project-membership.*` (`kerykes.polis-events`).
+Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with `taskTemplateId` and `taskTemplateVersion`), `task.status-changed`, `task.succeeded` (with `primaryArtifactId` and `artifactIds`), `task.failed`, `task.cancelled`, `task.awaiting-review`, `task.verified`, `artifact.created`, `artifact.status-changed`, `session.started`, `session.ended`, `deliberation-round.concluded` and `council-plan.proposed`, with the payloads in that spec (without costs, partial artifact IDs or automations, which don't exist yet). The rest come with the parts of the lifecycle that produce them. **Consumed by Kerykes** (`kerykes.hephaestus-events`): `task.awaiting-review`, `task.failed`, `task.succeeded`, `task.paused`, `council-plan.proposed` and `budget.threshold-reached`; and Polis's `membership.*` and `project-membership.*` (`kerykes.polis-events`). **Consumed by Kairos** (`kairos.hephaestus-events`): `task.created`, `task.create-rejected`, and `task.failed`, `task.succeeded` and `task.paused` for task outcome triggers (`automations.md`, Task outcomes), which is why those three carry the task's `agentId`.
 
 | Event | Payload | Consumers |
 |---|---|---|
@@ -142,7 +142,7 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 | `task.succeeded` | `taskId`, `requestedBy`, `primaryArtifactId`, `artifactIds`, `costUsd` | Kriterion, Kairos, Iris, Kerykes, Ergon (its work item to `in_review`) |
 | `task.failed` | `taskId`, `topLevelTaskId`, `requestedBy`, `automationId`, `failureReason`, `partialArtifactIds` | Kriterion, Kairos, Iris, Kerykes, Ergon |
 | `task.cancelled` | `taskId`, `cancelledBy` | Kairos, Iris, Ergon, Kriterion |
-| `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Iris |
+| `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Kairos, Iris |
 | `artifact.created` | `artifactId`, `taskId`, `kind`, `status`, `primary` | Iris, Kriterion |
 | `artifact.status-changed` | `artifactId`, `from`, `to`, `revisionOf` | Iris, Kriterion |
 | `artifact.deleted` | `artifactId` | Iris, Kriterion |

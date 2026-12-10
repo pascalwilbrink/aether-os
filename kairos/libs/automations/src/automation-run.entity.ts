@@ -20,6 +20,10 @@ export type RunEvent = ApiTypes.AutomationRunResponse['event'];
   ['automationId', 'sourceEventId'],
   { unique: true },
 )
+// Which run started a task (task outcome triggers' loop rules).
+@Index('ix_automation_runs_task_id', ['taskId'], {
+  where: 'task_id IS NOT NULL',
+})
 // Keyset pagination: an automation's runs, newest first.
 @Index('ix_automation_runs_automation_id_created_at_id', [
   'automationId',

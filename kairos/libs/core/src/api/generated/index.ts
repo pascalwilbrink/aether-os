@@ -67,6 +67,7 @@ export type {
   ResumeAutomationResponse,
   ResumeAutomationResponses,
   ScheduleTrigger,
+  TaskOutcomeTrigger,
   UpdateAutomationData,
   UpdateAutomationError,
   UpdateAutomationErrors,
