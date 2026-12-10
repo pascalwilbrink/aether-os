@@ -170,11 +170,11 @@ export function actionProblems(
     ? WORK_FIELDS
     : trigger.type === 'event'
       ? eventFields(trigger.event)
-    : trigger.type === 'schedule'
-      ? SCHEDULE_FIELDS
-      : trigger.type === 'hephaestus.task'
-        ? TASK_FIELDS
-        : FIELDS;
+      : trigger.type === 'schedule'
+        ? SCHEDULE_FIELDS
+        : trigger.type === 'hephaestus.task'
+          ? TASK_FIELDS
+          : FIELDS;
   const texts: [string, string][] = [
     ...(action.task
       ? ([

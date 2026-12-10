@@ -15,10 +15,7 @@ import {
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
 } from '@kairos/core';
-import {
-  AutomationsModule,
-  catalogueSubscriptions,
-} from '@kairos/automations';
+import { AutomationsModule, catalogueSubscriptions } from '@kairos/automations';
 
 /** Proxenos's events automations fire on (docs/git.md, Webhooks). */
 export const PROXENOS_SUBSCRIPTIONS = [
