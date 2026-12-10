@@ -9,6 +9,7 @@ import {
   type ProjectRole,
 } from '@aether-os/krepis';
 import { configureKriterionApp } from '@kriterion/core';
+import { EvaluationUsage } from '@kriterion/evaluations';
 import { Judge } from '@kriterion/judgements';
 import { PolisClient } from '@kriterion/tenancy';
 
@@ -16,21 +17,24 @@ import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakeJudge } from './fake-judge.js';
 import { FakePolis } from './fake-polis.js';
+import { FakeUsage } from './fake-usage.js';
 import { tokens } from './tokens.js';
 
 /**
  * The whole Kriterion app, configured as in server.ts, on an empty database,
  * with `polis` (a `FakePolis`, everything active unless a test says
- * otherwise) in place of Polis, and `judge` (a `FakeJudge`) in place of
- * Pylon.
+ * otherwise) in place of Polis, and `judge` (a `FakeJudge`) and `usage`
+ * (a `FakeUsage`) in place of Pylon.
  */
 export async function createApp({
   polis = new FakePolis(),
   judge = new FakeJudge(),
-}: { polis?: FakePolis; judge?: FakeJudge } = {}): Promise<{
+  usage = new FakeUsage(),
+}: { polis?: FakePolis; judge?: FakeJudge; usage?: FakeUsage } = {}): Promise<{
   app: INestApplication<App>;
   polis: FakePolis;
   judge: FakeJudge;
+  usage: FakeUsage;
 }> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -39,6 +43,8 @@ export async function createApp({
     .useValue(polis)
     .overrideProvider(Judge)
     .useValue(judge)
+    .overrideProvider(EvaluationUsage)
+    .useValue(usage)
     .compile();
   const app = configureKriterionApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -47,7 +53,7 @@ export async function createApp({
   // The consumer's queues exist before a test publishes or closes the app.
   await app.get(EventConsumer).ready();
   await resetDatabase(app);
-  return { app: app as INestApplication<App>, polis, judge };
+  return { app: app as INestApplication<App>, polis, judge, usage };
 }
 
 export type Client = ReturnType<typeof request.agent>;

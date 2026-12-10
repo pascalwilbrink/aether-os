@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   HttpStatus,
   Param,
   Post,
@@ -26,16 +27,23 @@ import { EvaluationResultPage } from './dto/evaluation-result-page.response.js';
 import { EvaluationParams } from './dto/evaluation.params.js';
 import { EvaluationRequest } from './dto/evaluation.request.js';
 import { EvaluationResponse } from './dto/evaluation.response.js';
+import { EvaluationUsageResponse } from './dto/evaluation-usage.response.js';
 import { EvaluationsParams } from './dto/evaluations.params.js';
 import { ListEvaluationResultsQuery } from './dto/list-evaluation-results.query.js';
 import { ListEvaluationsQuery } from './dto/list-evaluations.query.js';
+import { EvaluationCancellations } from './evaluation-cancellations.js';
+import { EvaluationCosts } from './evaluation-costs.js';
 import { EvaluationsService } from './evaluations.service.js';
 
 const IN_PROJECT = { project: 'projectId' };
 
 @Controller('organizations/:organizationId/projects/:projectId/evaluations')
 export class EvaluationsController {
-  constructor(private readonly evaluations: EvaluationsService) {}
+  constructor(
+    private readonly evaluations: EvaluationsService,
+    private readonly cancellations: EvaluationCancellations,
+    private readonly costs: EvaluationCosts,
+  ) {}
 
   /** 201 for a new evaluation, 200 for the one this `Idempotency-Key` started. */
   @Post()
@@ -89,6 +97,25 @@ export class EvaluationsController {
     @Param() { organizationId, projectId, evaluationId }: EvaluationParams,
   ) {
     return this.evaluations.findById(organizationId, projectId, evaluationId);
+  }
+
+  @Post(':evaluationId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('task:cancel', IN_PROJECT)
+  @ZodSerializerDto(EvaluationResponse)
+  cancel(
+    @Param() { organizationId, projectId, evaluationId }: EvaluationParams,
+  ) {
+    return this.cancellations.cancel(organizationId, projectId, evaluationId);
+  }
+
+  @Get(':evaluationId/usage')
+  @RequirePermission('task:read', IN_PROJECT)
+  @ZodSerializerDto(EvaluationUsageResponse)
+  usage(
+    @Param() { organizationId, projectId, evaluationId }: EvaluationParams,
+  ) {
+    return this.costs.usageOf(organizationId, projectId, evaluationId);
   }
 
   @Get(':evaluationId/results')

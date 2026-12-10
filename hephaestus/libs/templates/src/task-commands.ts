@@ -15,11 +15,16 @@ import {
   type HephaestusEventTypes,
   type Principal,
 } from '@hephaestus/core';
-import { TaskBudgetsService, type TaskResponse } from '@hephaestus/tasks';
+import {
+  TaskBudgetsService,
+  TasksService,
+  type TaskResponse,
+} from '@hephaestus/tasks';
 
 import { TemplatedTasksService } from './templated-tasks.service.js';
 
 type TaskCreate = HephaestusEventTypes.TaskCreate;
+type TaskCancel = HephaestusEventTypes.TaskCancel;
 
 /** The command's payload, checked against the HTTP API's own schemas. */
 const zTaskCreate = z.union([
@@ -63,6 +68,7 @@ export class TaskCommands {
 
   constructor(
     private readonly tasks: TaskBudgetsService,
+    private readonly allTasks: TasksService,
     private readonly templated: TemplatedTasksService,
     private readonly events: HephaestusEvents,
   ) {}
@@ -109,6 +115,58 @@ export class TaskCommands {
   }
 
   /**
+   * The `task.cancel` command: a platform service cancels a task it created
+   * (its `requestedBy`), like `POST …/tasks/{taskId}/cancel`. No answer of
+   * its own: `task.cancelled` is published. A command that can't apply (not
+   * a service, an unknown task, another sender's, a finished one) is logged
+   * and dropped; other failures throw, so the message is retried.
+   */
+  @OnDomainEvent('commands.task.cancel')
+  @Transactional({ propagation: Propagation.NESTED })
+  async onCancel(command: DomainEvent<TaskCancel>): Promise<void> {
+    const { organizationId, projectId, actor } = command;
+    const taskId = command.payload?.taskId;
+    const drop = (why: string) =>
+      this.logger.warn(`task.cancel ${command.eventId} dropped: ${why}`);
+    if (!organizationId || !projectId || typeof taskId !== 'string') {
+      return drop('no organization, project or taskId');
+    }
+    if (actor?.sub_type !== 'service') {
+      return drop('only platform services send task.cancel commands');
+    }
+    await runAsPrincipal(
+      servicePrincipal(actor.sub, organizationId),
+      async () => {
+        let task: TaskResponse;
+        try {
+          task = await this.allTasks.findById(
+            organizationId,
+            projectId,
+            taskId,
+          );
+        } catch (error) {
+          if (rejectionOf(error)?.code === 'NOT_FOUND') {
+            return drop(`task ${taskId} not found`);
+          }
+          throw error;
+        }
+        if (task.requestedBy !== actor.sub) {
+          return drop(`task ${taskId} wasn't requested by ${actor.sub}`);
+        }
+        try {
+          await this.allTasks.cancel(organizationId, projectId, taskId);
+        } catch (error) {
+          const rejection = rejectionOf(error);
+          if (!rejection) {
+            throw error;
+          }
+          drop(`${rejection.code}: ${rejection.message}`);
+        }
+      },
+    );
+  }
+
+  /**
    * Creates the task as the sending service, in a savepoint: a command
    * rejected halfway leaves nothing behind, while the rejection is
    * recorded in the inbox's transaction.
@@ -144,23 +202,7 @@ export class TaskCommands {
           .join('; '),
       );
     }
-    const principal: Principal = {
-      sub: actor.sub,
-      subType: 'service',
-      organizationId,
-      organizationRoles: [],
-      projectRoles: {},
-      projectId: null,
-      taskId: null,
-      taskTreeId: null,
-      agentId: null,
-      agentVersionId: null,
-      sessionId: null,
-      actor: null,
-      // Reads what a task needs (its template, its project); creating it is
-      // the command itself.
-      scopes: ['platform:read'],
-    };
+    const principal = servicePrincipal(actor.sub, organizationId);
     const payload = parsed.data;
     return runAsPrincipal(principal, () => {
       if ('task' in payload) {
@@ -215,6 +257,29 @@ export class TaskCommands {
       },
     });
   }
+}
+
+/**
+ * The sending service as the principal of its command: it reads what a task
+ * needs (its template, its project); creating or cancelling the task is the
+ * command itself.
+ */
+function servicePrincipal(sub: string, organizationId: string): Principal {
+  return {
+    sub,
+    subType: 'service',
+    organizationId,
+    organizationRoles: [],
+    projectRoles: {},
+    projectId: null,
+    taskId: null,
+    taskTreeId: null,
+    agentId: null,
+    agentVersionId: null,
+    sessionId: null,
+    actor: null,
+    scopes: ['platform:read'],
+  };
 }
 
 /** A command that can never succeed, with the code the HTTP API would give; null to retry. */

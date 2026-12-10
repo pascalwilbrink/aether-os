@@ -88,7 +88,7 @@ Same layout as Seshat (`../seshat/CLAUDE.md`): `src/` is the app shell, and code
   - **Metering** (`ModelCallsService`, `model_calls`): one row per call.
     - Attribution: organization, project, task, task tree, agent, agent version, execution, `caller` (the token's `sub`), `purpose`.
     - What it used: `kind`, provider and model, `keySource`, tokens (input with cache reads and writes included), `costUsd` and `priceId`, `finishReason`.
-    - `spent` sums a budget's calls; `usage` serves `GET /v1/organizations/{id}/usage`, with filters and `groupBy`, for `org:read` or `platform:read`.
+    - `spent` sums a budget's calls; `usage` serves `GET /v1/organizations/{id}/usage`, with filters (`executionId` and `taskTreeId` repeated, up to 100: Hephaestus's executions, Kriterion's evaluations) and `groupBy`, for `org:read` or `platform:read`.
   - **Budgets** (`BudgetsService`, `budgets`): one row per scope (`organization`, `project`, `agent`, `task_tree`).
     - Spending is summed from `model_calls`: per month in UTC, or over a task tree's life.
     - `set` asks Polis first, and publishes `budget.changed` when the limit changes.

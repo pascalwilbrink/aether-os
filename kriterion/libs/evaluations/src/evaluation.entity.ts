@@ -9,7 +9,14 @@ import type { ApiTypes } from '@kriterion/core';
   'organizationId',
   'idempotencyKey',
 ])
-@Check('ck_evaluations_status', `status IN ('running', 'completed')`)
+@Check(
+  'ck_evaluations_status',
+  `status IN ('running', 'completed', 'cancelled')`,
+)
+@Check(
+  'ck_evaluations_cancel_reason',
+  `cancel_reason IS NULL OR cancel_reason IN ('requested', 'cost_limit')`,
+)
 @Check('ck_evaluations_repetitions', 'repetitions >= 1 AND repetitions <= 5')
 // Keyset pagination: a project's evaluations, newest first.
 @Index('ix_evaluations_project_id_created_at_id', [
@@ -66,4 +73,24 @@ export class EvaluationEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   completedAt: Date | null;
+
+  /** Cancels the evaluation once its cost reaches it (US dollars). */
+  @Column({ type: 'numeric', precision: 15, scale: 6, nullable: true })
+  maxCostUsd: string | null;
+
+  /** Its tasks' cost at `costCheckedAt`, from Pylon. */
+  @Column({ type: 'numeric', precision: 15, scale: 6, nullable: true })
+  costUsd: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  costCheckedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  cancelReason: ApiTypes.EvaluationCancellation['reason'] | null;
+
+  @Column({ type: 'text', nullable: true })
+  cancelledBy: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
 }

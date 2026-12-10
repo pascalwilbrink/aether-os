@@ -1283,7 +1283,10 @@ export type GetUsageData = {
   query?: {
     projectId?: string;
     agentId?: string;
-    taskTreeId?: string;
+    /**
+     * Up to 100, repeated (`?taskTreeId=…&taskTreeId=…`), e.g. an evaluation's tasks (Kriterion).
+     */
+    taskTreeId?: Array<string>;
     /**
      * A session's calls (Hephaestus's sessions, `../docs/interaction.md`).
      */

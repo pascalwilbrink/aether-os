@@ -253,6 +253,57 @@ describe('task.create commands (e2e)', () => {
     ]);
   });
 
+  it('cancels a task its sender created with task.cancel', async () => {
+    await deliver(command(task()));
+    await deliver(command(task({ title: 'Another' })));
+    const [second, first] = await tasks();
+    const cancel = (
+      taskId: string,
+      overrides: Partial<DomainEvent> = {},
+    ): DomainEvent =>
+      command(
+        {},
+        {
+          eventType: 'task.cancel',
+          payload: { taskId, reason: 'evaluation cancelled' },
+          ...overrides,
+        },
+      );
+
+    // Another service's, a user's, another project's or an unknown task:
+    // dropped.
+    await deliver(
+      cancel(first.id as string, {
+        actor: { sub: 'kriterion', sub_type: 'service' },
+      }),
+    );
+    await deliver(
+      cancel(first.id as string, {
+        actor: { sub: 'kairos', sub_type: 'user' },
+      }),
+    );
+    await deliver(
+      cancel(first.id as string, { projectId: polis.project(orgId) }),
+    );
+    await deliver(cancel(uuidv7()));
+    expect((await tasks()).map((each) => each.status)).toEqual([
+      'queued',
+      'queued',
+    ]);
+    expect(await published('task.cancelled')).toEqual([]);
+
+    // Its own: cancelled once, announced once.
+    await deliver(cancel(first.id as string));
+    await deliver(cancel(first.id as string));
+    expect((await tasks()).map((each) => [each.id, each.status])).toEqual([
+      [second.id, 'queued'],
+      [first.id, 'cancelled'],
+    ]);
+    expect(await published('task.cancelled')).toEqual([
+      expect.objectContaining({ taskId: first.id }),
+    ]);
+  });
+
   it('takes commands from RabbitMQ (hephaestus.commands)', async () => {
     const connection = await amqp.connect(inject('rabbitmqUrl'));
     try {

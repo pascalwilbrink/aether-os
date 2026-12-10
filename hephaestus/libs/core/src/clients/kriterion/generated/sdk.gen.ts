@@ -15,6 +15,9 @@ import type {
   ArchiveSuiteData,
   ArchiveSuiteErrors,
   ArchiveSuiteResponses,
+  CancelEvaluationData,
+  CancelEvaluationErrors,
+  CancelEvaluationResponses,
   CreateEvaluationData,
   CreateEvaluationErrors,
   CreateEvaluationResponses,
@@ -39,6 +42,9 @@ import type {
   GetEvaluationData,
   GetEvaluationErrors,
   GetEvaluationResponses,
+  GetEvaluationUsageData,
+  GetEvaluationUsageErrors,
+  GetEvaluationUsageResponses,
   GetEvaluatorData,
   GetEvaluatorErrors,
   GetEvaluatorResponses,
@@ -572,7 +578,11 @@ export const listEvaluations = <ThrowOnError extends boolean = false>(
  * the agent's, published or deprecated, and the result is
  * `rejected`). At most 100 tasks per evaluation
  * (`EVALUATION_TOO_LARGE`). The tasks count against the project's,
- * organization's and agent's budgets like any.
+ * organization's and agent's budgets like any; `maxCostUsd` caps the
+ * evaluation itself (checked about every minute: once its tasks'
+ * model calls cost that much, it's cancelled with reason
+ * `cost_limit`, so it can overshoot by what its running tasks spend
+ * until the next check).
  *
  * Idempotent per `Idempotency-Key`: a repeated key in the organization
  * returns the evaluation it started (`200`).
@@ -609,6 +619,58 @@ export const getEvaluation = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}',
+    ...options,
+  });
+
+/**
+ * Cancels a running evaluation: it becomes `cancelled` at once and
+ * Hephaestus is sent a `task.cancel` command for each of its tasks
+ * that hasn't finished (tasks created later are cancelled as they're
+ * announced). Results keep following their tasks, so the summary
+ * counts them as `cancelled` as Hephaestus confirms. Idempotent for a
+ * cancelled evaluation; a completed one can't be cancelled
+ * (`EVALUATION_COMPLETED`). Works in a suspended organization. No
+ * `If-Match`: the evaluation's status decides (`../docs/api.md`).
+ *
+ */
+export const cancelEvaluation = <ThrowOnError extends boolean = false>(
+  options: Options<CancelEvaluationData, ThrowOnError>,
+): RequestResult<
+  CancelEvaluationResponses,
+  CancelEvaluationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CancelEvaluationResponses,
+    CancelEvaluationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/cancel',
+    ...options,
+  });
+
+/**
+ * What the evaluation's tasks have cost so far, asked of Pylon now
+ * (its usage by task tree, with Kriterion's own token): the totals and
+ * each result's. A result without a task yet counts nothing. Pylon
+ * not answering is `503`.
+ *
+ */
+export const getEvaluationUsage = <ThrowOnError extends boolean = false>(
+  options: Options<GetEvaluationUsageData, ThrowOnError>,
+): RequestResult<
+  GetEvaluationUsageResponses,
+  GetEvaluationUsageErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetEvaluationUsageResponses,
+    GetEvaluationUsageErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/usage',
     ...options,
   });
 

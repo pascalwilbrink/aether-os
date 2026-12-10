@@ -38,6 +38,11 @@ export const zEnv = z.object({
   PYLON_URL: z.url({ protocol: /^https?$/ }),
   /** How long one judge's model call may take (Pylon retries inside it). */
   JUDGE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(120_000),
+  /**
+   * How often running evaluations' cost is asked of Pylon (their
+   * `costUsd`, and cancelling one at its `maxCostUsd`); 0: never (tests).
+   */
+  EVALUATION_COST_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
 });
 
 export type Env = z.infer<typeof zEnv>;

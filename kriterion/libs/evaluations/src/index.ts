@@ -5,3 +5,6 @@ export * from './evaluation.entity.js';
 export * from './evaluation-result.entity.js';
 export * from './evaluation.errors.js';
 export * from './summary.js';
+export * from './evaluation-usage.js';
+export * from './evaluation-cost-monitor.js';
+export * from './cost.js';

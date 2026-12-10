@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 import { DomainError } from '@kriterion/core';
 
 /** More tasks than one evaluation may create. */
@@ -6,6 +8,25 @@ export class EvaluationTooLargeError extends DomainError {
     super(
       `The evaluation would create ${tasks} tasks; at most ${max} (cases times repetitions).`,
       'EVALUATION_TOO_LARGE',
+    );
+  }
+}
+
+/** A completed evaluation can't be cancelled. */
+export class EvaluationCompletedError extends DomainError {
+  constructor(evaluationId: string) {
+    super(
+      `Evaluation ${evaluationId} has completed: there's nothing to cancel.`,
+      'EVALUATION_COMPLETED',
+    );
+  }
+}
+
+/** Pylon couldn't be asked what an evaluation cost (503). */
+export class UsageUnavailableError extends ServiceUnavailableException {
+  constructor(reason: string) {
+    super(
+      `Kriterion: Pylon can't be reached right now (${reason}). Try again.`,
     );
   }
 }

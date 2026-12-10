@@ -20,11 +20,12 @@ export class UsageController {
   @ZodSerializerDto(UsageResponse)
   get(
     @Param() { organizationId }: UsageParams,
-    @Query() { executionId, from, to, ...filters }: UsageQuery,
+    @Query() { executionId, taskTreeId, from, to, ...filters }: UsageQuery,
   ) {
     return this.calls.usage(organizationId, {
       ...filters,
       executionIds: executionId,
+      taskTreeIds: taskTreeId,
       from: from ? new Date(from) : undefined,
       to: to ? new Date(to) : undefined,
     });

@@ -97,6 +97,16 @@ describe('Model calls (e2e)', () => {
     expect(await usage('?groupBy=task_tree')).toMatchObject([
       { group: TREE_ID, modelCalls: 1 },
     ]);
+    // Several trees at once (an evaluation's tasks), and one without calls.
+    const other = '0193a1b2-c3d4-7e5f-8a9b-00000000ffff';
+    expect(
+      await usage(
+        `?taskTreeId=${TREE_ID}&taskTreeId=${other}&groupBy=task_tree`,
+      ),
+    ).toMatchObject([{ group: TREE_ID, modelCalls: 1 }]);
+    expect(await usage(`?taskTreeId=${other}`)).toMatchObject([
+      { modelCalls: 0 },
+    ]);
   });
 
   it('streams an answer back as it comes, and meters the stream', async () => {

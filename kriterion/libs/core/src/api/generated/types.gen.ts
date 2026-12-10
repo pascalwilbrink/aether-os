@@ -12,6 +12,7 @@ export type DomainErrorCode =
   | 'EVALUATOR_VERSION_INVALID_TRANSITION'
   | 'EVALUATOR_VERSION_NOT_DRAFT'
   | 'EVALUATOR_VERSION_NOT_USABLE'
+  | 'EVALUATION_COMPLETED'
   | 'EVALUATION_TOO_LARGE'
   | 'JUDGE_MODEL_REFUSED'
   | 'ORGANIZATION_SUSPENDED'
@@ -299,7 +300,24 @@ export type SuiteVersionPage = PageMeta & {
   items: Array<SuiteVersionResponse>;
 };
 
-export type EvaluationStatus = 'running' | 'completed';
+export type EvaluationStatus = 'running' | 'completed' | 'cancelled';
+
+/**
+ * US dollars as a decimal string, at most 6 decimals (`../docs/api.md`).
+ */
+export type Usd = string;
+
+export type EvaluationCancellation = {
+  /**
+   * `requested`: someone cancelled it; `cost_limit`: it reached `maxCostUsd`.
+   */
+  reason: 'requested' | 'cost_limit';
+  /**
+   * The caller's `sub`, or `kriterion` for the cost limit.
+   */
+  cancelledBy: string;
+  cancelledAt: Timestamp;
+};
 
 export type EvaluationRequest = {
   suiteId: string;
@@ -320,6 +338,14 @@ export type EvaluationRequest = {
    * How many tasks per case, for cases whose outcome varies.
    */
   repetitions?: number;
+  /**
+   * Cancels the evaluation once its tasks' model calls cost this
+   * much (`cancellation.reason: cost_limit`); checked about every
+   * minute, so it can overshoot by what its running tasks spend in
+   * between. None if left out.
+   *
+   */
+  maxCostUsd?: Usd;
 };
 
 /**
@@ -372,6 +398,46 @@ export type EvaluationResponse = {
   createdBy: string;
   createdAt: Timestamp;
   completedAt: Timestamp | null;
+  maxCostUsd: Usd | null;
+  /**
+   * What its tasks' model calls cost at `costCheckedAt` (Pylon's
+   * usage, checked about every minute while it runs and once after
+   * it ends); null before the first check or when a model has no
+   * price. `GET …/usage` asks Pylon now.
+   *
+   */
+  costUsd: Usd | null;
+  costCheckedAt: Timestamp | null;
+  /**
+   * Who cancelled it, why and when; null unless `cancelled`.
+   */
+  cancellation: EvaluationCancellation | null;
+};
+
+export type EvaluationUsage = {
+  modelCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  /**
+   * Null when a call's model has no price.
+   */
+  costUsd: Usd | null;
+};
+
+export type EvaluationResultUsage = EvaluationUsage & {
+  resultId: string;
+  caseKey: string;
+  repetition: number;
+  taskId: string | null;
+};
+
+export type EvaluationUsageResponse = EvaluationUsage & {
+  evaluationId: string;
+  checkedAt: Timestamp;
+  /**
+   * One per result, in the suite's order.
+   */
+  results: Array<EvaluationResultUsage>;
 };
 
 export type EvaluationPage = PageMeta & {
@@ -2102,6 +2168,120 @@ export type GetEvaluationResponses = {
 
 export type GetEvaluationResponse =
   GetEvaluationResponses[keyof GetEvaluationResponses];
+
+export type CancelEvaluationData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    evaluationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/cancel';
+};
+
+export type CancelEvaluationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type CancelEvaluationError =
+  CancelEvaluationErrors[keyof CancelEvaluationErrors];
+
+export type CancelEvaluationResponses = {
+  /**
+   * Cancelled
+   */
+  200: EvaluationResponse;
+};
+
+export type CancelEvaluationResponse =
+  CancelEvaluationResponses[keyof CancelEvaluationResponses];
+
+export type GetEvaluationUsageData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    evaluationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/usage';
+};
+
+export type GetEvaluationUsageErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type GetEvaluationUsageError =
+  GetEvaluationUsageErrors[keyof GetEvaluationUsageErrors];
+
+export type GetEvaluationUsageResponses = {
+  /**
+   * OK
+   */
+  200: EvaluationUsageResponse;
+};
+
+export type GetEvaluationUsageResponse =
+  GetEvaluationUsageResponses[keyof GetEvaluationUsageResponses];
 
 export type ListEvaluationResultsData = {
   body?: never;

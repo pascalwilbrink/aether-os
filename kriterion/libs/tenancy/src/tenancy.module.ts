@@ -39,6 +39,7 @@ import { TenancyService } from './tenancy.service.js';
     },
     { provide: PolisClient, useClass: HttpPolisClient },
   ],
-  exports: [TenancyService],
+  // ServiceTokens too: Kriterion's own token for Pylon's usage (libs/evaluations).
+  exports: [TenancyService, ServiceTokens],
 })
 export class TenancyModule {}
