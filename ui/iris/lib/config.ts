@@ -74,6 +74,10 @@ export const config = {
   get kairosUrl() {
     return value("KAIROS_URL", "http://localhost:3005");
   },
+  /** Work management: work items, who is assigned, their tasks and record. */
+  get ergonUrl() {
+    return value("ERGON_URL", "http://localhost:3013");
+  },
   /** Notifications: each user's inbox. */
   get kerykesUrl() {
     return value("KERYKES_URL", "http://localhost:3006");

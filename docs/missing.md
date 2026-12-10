@@ -17,7 +17,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Production sandboxes** for Hephaestus | `../CLAUDE.md` (step 6), `../faber/CLAUDE.md` | Only the Docker driver exists; no microVM provider (Docker's sandboxes, probably). |
 | **Backups and restore** of the Postgres databases and of Loculus's storage | not designed | CloudNativePG can do it; nothing says how often, where, or how a restore is tested. |
 | **A release process** | decided: none in the repository (`../faber/CLAUDE.md`) | Still needs to exist somewhere: image tags, migration order, rollbacks. |
-| **A test of the whole flow** | `../e2e/CLAUDE.md` | Built (2026-12-10): `@aether-os/e2e` signs in, creates an organization, a department, a person, a team, a project, an agent and a service account, and follows a task until the agent completes it, against a running Aether-os. Not yet: in CI (it needs the services running, e.g. the all-in-one image), Ergon's work items and Kairos's `ergon.work-assigned` automations, sandboxes and repositories. |
+| **A test of the whole flow** | `../e2e/CLAUDE.md` | Built (2026-12-10): `@aether-os/e2e` signs in, creates an organization, a department, a person, a team, a project, an agent and a service account, and follows a task until the agent completes it, against a running Aether-os. Not yet: in CI (it needs the services running, e.g. the all-in-one image), Ergon's work items and Kairos's `ergon.work-assigned` automations (Iris has their pages, the flow doesn't cover them), sandboxes and repositories. |
 
 ## 2. Security and identity
 
@@ -93,7 +93,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Missing | Notes |
 |---|---|
-| **Work (Ergon) in Iris** | No pages for work items, assignments or dependencies, though Kerykes already notifies people about them. |
+| **Work (Ergon) in Iris** | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Not yet: dependencies, child work, editing a work item, work outside a project. |
 | **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
 | **Onboarding (Initium) screens** | API only; a new person has no guided way in. |
 | **Invitations in Atlas** | Pending invitations, revoking, the organization's `requireVerifiedEmail` setting. |
@@ -115,5 +115,5 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
-4. Ergon's and Episteme's pages in Iris, Initium's screens: the services exist but nobody can use them.
+4. Episteme's pages in Iris, Initium's screens (Ergon's first pages are built): the services exist but nobody can use them.
 5. Themis's and Kriterion's pages in Iris (both services' first slices are built, and Kriterion's offline evaluations' backend).

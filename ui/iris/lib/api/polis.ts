@@ -193,3 +193,13 @@ export const deleteProjectMembership = (
       method: "DELETE",
     },
   );
+
+export type Person = PolisSchemas["PersonResponse"];
+
+/** The organization's persons (`member:read`): the first 100. */
+export const listPersons = (token: string, organizationId: string) =>
+  call<Page<Person>>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/persons?limit=100`,
+    token,
+  );
