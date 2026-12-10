@@ -13,13 +13,14 @@ import {
   type Page,
   type PageRequest,
 } from '@kairos/core';
-import { TenancyService } from '@kairos/tenancy';
+import { AutomationAccounts, TenancyService } from '@kairos/tenancy';
 
 import { definitionProblems, type WorkflowDefinition } from './definitions.js';
 import { WorkflowVersionEntity } from './workflow-version.entity.js';
 import { WorkflowEntity } from './workflow.entity.js';
 import {
   WorkflowArchivedError,
+  WorkflowNotPublishedError,
   WorkflowVersionNotDraftError,
 } from './workflow.errors.js';
 import { WorkflowMapper } from './workflow.mapper.js';
@@ -43,6 +44,7 @@ export class WorkflowsService {
     private readonly mapper: WorkflowMapper,
     private readonly tenancy: TenancyService,
     private readonly access: AccessControl,
+    private readonly accounts: AutomationAccounts,
   ) {}
 
   async list(
@@ -111,9 +113,102 @@ export class WorkflowsService {
     return this.mapper.toResponse(entity);
   }
 
-  /** For good; allowed in a suspended organization or archived project too. */
-  @Transactional()
+  /**
+   * Archives it, for good (allowed in a suspended organization or archived
+   * project too); its own service account, if it has one, is disabled first
+   * with the caller's token (outside a transaction, `If-Match` checked
+   * before), as an automation's is.
+   */
   async archive(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    callerToken: string,
+  ): Promise<Response> {
+    const found = await this.load(organizationId, projectId, workflowId);
+    if (found.serviceAccountId && found.status !== 'archived') {
+      assertIfMatch(found.version, `Workflow ${workflowId}`);
+      await this.accounts.disable(
+        callerToken,
+        organizationId,
+        found.serviceAccountId,
+      );
+    }
+    return this.markArchived(organizationId, projectId, workflowId);
+  }
+
+  /**
+   * Its own service account (docs/workflows.md, Starting by hand), made
+   * with the caller's token on the first start that needs one: in Pistis,
+   * organization `member` and project `editor` in Polis. Made outside a
+   * transaction; two starts racing keep the first, and the other's is
+   * disabled again.
+   */
+  async ownServiceAccount(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    callerToken: string,
+  ): Promise<string> {
+    const workflow = await this.load(organizationId, projectId, workflowId);
+    if (workflow.serviceAccountId) return workflow.serviceAccountId;
+    if (workflow.status === 'archived') {
+      throw new WorkflowArchivedError(workflowId);
+    }
+    const made = await this.accounts.create(callerToken, {
+      organizationId,
+      projectId,
+      owner: { kind: 'workflow', id: workflowId },
+      name: workflow.name,
+    });
+    try {
+      await this.workflows
+        .createQueryBuilder()
+        .update()
+        .set({
+          serviceAccountId: made,
+          version: () => 'version + 1',
+          updatedAt: new Date(),
+        })
+        .where('id = :workflowId AND service_account_id IS NULL', {
+          workflowId,
+        })
+        .execute();
+      const kept = (await this.workflows.findOneByOrFail({ id: workflowId }))
+        .serviceAccountId!;
+      if (kept !== made) {
+        await this.accounts.disable(callerToken, organizationId, made);
+      }
+      return kept;
+    } catch (error) {
+      await this.accounts
+        .disable(callerToken, organizationId, made)
+        .catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /**
+   * Throws unless the workflow can be started by hand now: the project
+   * accepts writes, it's not archived and has a published version (`409`).
+   */
+  async assertStartable(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+  ): Promise<void> {
+    await this.tenancy.assertProjectAcceptsWrites(organizationId, projectId);
+    const workflow = await this.load(organizationId, projectId, workflowId);
+    if (workflow.status === 'archived') {
+      throw new WorkflowArchivedError(workflowId);
+    }
+    if (!workflow.publishedVersionId) {
+      throw new WorkflowNotPublishedError(workflowId);
+    }
+  }
+
+  @Transactional()
+  private async markArchived(
     organizationId: string,
     projectId: string,
     workflowId: string,

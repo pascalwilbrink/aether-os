@@ -4,7 +4,10 @@ import { v7 as uuidv7 } from 'uuid';
 import type { ApiTypes } from '@kairos/core';
 
 import type { StepType, WorkflowDefinition } from './definitions.js';
-import { WorkflowRunEntity } from './workflow-run.entity.js';
+import {
+  WorkflowRunEntity,
+  type WorkflowRunWorkContext,
+} from './workflow-run.entity.js';
 import { WorkflowStepRunEntity } from './workflow-step-run.entity.js';
 import { WorkflowVersionEntity } from './workflow-version.entity.js';
 import { WorkflowEntity } from './workflow.entity.js';
@@ -13,8 +16,13 @@ import { WorkflowEntity } from './workflow.entity.js';
 export interface NewRun {
   organizationId: string;
   projectId: string;
-  automationId: string;
-  automationRunId: string;
+  /** The automation (and its run) that started it; null for a start by hand. */
+  automationId: string | null;
+  automationRunId: string | null;
+  /** Who started it by hand; null when an automation did. */
+  startedBy: string | null;
+  /** The work it's for, when Ergon's work started it. */
+  workContext: WorkflowRunWorkContext | null;
   serviceAccountId: string;
   repositoryLinkId: string | null;
   context: { kind: 'knowledge'; itemId: string }[];
@@ -39,6 +47,7 @@ export class WorkflowMapper {
       status: 'active',
       publishedVersionId: null,
       latestVersion: 0,
+      serviceAccountId: null,
       createdBy,
       createdAt: now,
       updatedAt: now,
@@ -56,6 +65,7 @@ export class WorkflowMapper {
       status: entity.status,
       publishedVersionId: entity.publishedVersionId,
       latestVersion: entity.latestVersion,
+      serviceAccountId: entity.serviceAccountId,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
@@ -111,6 +121,7 @@ export class WorkflowMapper {
     return Object.assign(new WorkflowRunEntity(), {
       id: uuidv7(),
       ...run,
+      workItemId: run.workContext?.workItemId ?? null,
       workflowId: version.workflowId,
       workflowVersionId: version.id,
       workflowVersionNumber: version.number,
@@ -158,6 +169,8 @@ export class WorkflowMapper {
       workflowVersionNumber: entity.workflowVersionNumber,
       automationId: entity.automationId,
       automationRunId: entity.automationRunId,
+      startedBy: entity.startedBy,
+      workItemId: entity.workItemId,
       status: entity.status,
       currentStep: entity.currentStep,
       serviceAccountId: entity.serviceAccountId,

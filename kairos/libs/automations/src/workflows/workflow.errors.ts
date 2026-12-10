@@ -32,3 +32,12 @@ export class WorkflowStepNotWaitingError extends DomainError {
     );
   }
 }
+
+export class WorkflowNotPublishedError extends DomainError {
+  constructor(workflowId: string) {
+    super(
+      `Workflow ${workflowId} has no published version to start.`,
+      'WORKFLOW_NOT_PUBLISHED',
+    );
+  }
+}

@@ -24,7 +24,10 @@ export interface AutomationTriggered {
 export interface WorkflowRunApprovalRequested {
   runId: string;
   workflowId: string;
-  automationId: string;
+  /**
+   * The automation that started the run (Kerykes links its page); null for a start by hand.
+   */
+  automationId: string | null;
   stepRunId: string;
   stepKey: string;
   title: string;
@@ -54,8 +57,19 @@ export interface WorkflowRunStarted {
   runId: string;
   workflowId: string;
   workflowVersionId: string;
-  automationId: string;
-  automationRunId: string;
+  /**
+   * The automation that started it; null for a start by hand.
+   */
+  automationId: string | null;
+  automationRunId: string | null;
+  /**
+   * Who started it by hand (their `sub`); null when an automation did.
+   */
+  startedBy: string | null;
+  /**
+   * The Ergon work item it's for, when Ergon's work started it.
+   */
+  workItemId: string | null;
 }
 
 /** Every Kairos event type, mapped to its payload. */

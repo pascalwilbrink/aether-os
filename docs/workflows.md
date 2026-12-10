@@ -2,7 +2,7 @@
 
 How Kairos runs work in steps: tasks one after another, waits, approvals by people, and branches that choose what comes next. Ergon (`../ergon/CLAUDE.md`) and Episteme (`../episteme/CLAUDE.md`) both leave configurable processes to Kairos.
 
-Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations, `task`, `wait`, `approval`, `branch` and `end` steps, cancelling a run. Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
+Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `approval`, `branch` and `end` steps, cancelling a run. Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
 
 ## Decisions
 
@@ -18,9 +18,9 @@ Status: **built in its first form** (Kairos, `../kairos`): definitions and their
 
 | Concept | What it is |
 |---|---|
-| Workflow | A named process in one project: `active` or `archived`; its published version (if any). Managed by project admins (`automation:manage`), read by members (`automation:read`). |
+| Workflow | A named process in one project: `active` or `archived`; its published version (if any); its own service account, once a start by hand needed one. Managed by project admins (`automation:manage`), read by members (`automation:read`). |
 | Version | A **definition** (the steps), numbered 1, 2, …: `draft` (replaced with `PUT`), `published` (one at a time) or `deprecated`. |
-| Run | One time a workflow ran: the version it pinned, the automation (and automation run) that started it, the trigger's fields, the service account its tasks run as, the repository link they work in, its current step, `running` → `succeeded`, `failed` or `cancelled`. |
+| Run | One time a workflow ran: the version it pinned, the automation (and automation run) that started it or the person who started it by hand, the work item it's for (Ergon's work started it), the trigger's fields, the service account its tasks run as, the repository link they work in, its current step, `running` → `succeeded`, `failed` or `cancelled`. |
 | Step run | One time a step ran (a step can run again in a loop): its key, type, status, result, and for a task step the task. |
 
 ## Definitions
@@ -43,7 +43,7 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 
 | Step | Does | Goes on to |
 |---|---|---|
-| `task` | Starts a task in Hephaestus: written here (`task`: agent, title, instructions) or from a template (`template`), with `reviewArtifactKinds` and `workInRepository` (default true: the repository link the automation's event gave). Runs as the starting automation's service account, with its pinned knowledge (`context`) and `maxActiveTasks`. | `next` when the task succeeds; `onFailure` when it fails, is cancelled or Hephaestus refuses it (none: the run fails, `STEP_FAILED`). A paused task (budget) is still running. |
+| `task` | Starts a task in Hephaestus: written here (`task`: agent, title, instructions; the agent left out is the one the work was assigned to, in a run Ergon's work started, else the step is refused, `AGENT_REQUIRED`) or from a template (`template`), with `reviewArtifactKinds` and `workInRepository` (default true: the repository link the automation's event, or the start by hand, gave). Runs as the run's service account, with the automation's pinned knowledge (`context`) and `maxActiveTasks`; in a run Ergon's work started, with the work's context (`workContext`, below). | `next` when the task succeeds; `onFailure` when it fails, is cancelled or Hephaestus refuses it (none: the run fails, `STEP_FAILED`). A paused task (budget) is still running. |
 | `wait` | Waits for a `duration` (ISO 8601: `P1D`, `PT2H30M`; 1 minute to 30 days). | `next` |
 | `approval` | Asks people with `task:approve` to approve or reject, with a `title` and `instructions`; with a `timeout` (up to 30 days), it stops waiting then. | `next` when approved; `onRejected` (none: the run fails, `APPROVAL_REJECTED`); `onTimeout` (none: the run fails, `APPROVAL_TIMED_OUT`) |
 | `branch` | Takes the first of its `cases` (1 to 20) whose `when` holds. | that case's `next`, else `otherwise` (none: the run ends, succeeded) |
@@ -51,9 +51,9 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 
 **Fields.** Texts (titles, instructions, template inputs) and conditions use the same names:
 
-- `trigger.*`: the fields of the automation's trigger, as in `automations.md` (`trigger.issue.number`, `trigger.schedule.date`, `trigger.task.id`, …). A workflow doesn't know which automations start it, so any trigger's fields are accepted when it's saved; one the trigger didn't have is empty in a text and missing in a condition. `trigger.issue.title` stays untrusted (`git.md`, Untrusted input): it's never pasted into a task's text but sent as an untrusted input, as automations do.
+- `trigger.*`: the fields of the automation's trigger, as in `automations.md` (`trigger.issue.number`, `trigger.schedule.date`, `trigger.task.id`, `trigger.workItem.id`, `trigger.workItem.title`, `trigger.agent.id`, …), or a start by hand's inputs (`trigger.input.<name>`). A workflow doesn't know which automations start it, so any trigger's fields are accepted when it's saved; one the trigger didn't have is empty in a text and missing in a condition. `trigger.issue.title` stays untrusted (`git.md`, Untrusted input): it's never pasted into a task's text but sent as an untrusted input, as automations do.
 - `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; branch: `matched`, `otherwise`); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`.
-- `run.id`, `workflow.id`, `automation.id`.
+- `run.id`, `workflow.id`, `automation.id` (missing in a run started by hand).
 
 **Conditions:** `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": {...} }`, `{ "field": "…", "equals": <string, number, boolean or null> }`, `{ "field": "…", "in": [...] }`, `{ "field": "…", "exists": true }`; at most 5 deep. A missing field equals nothing (not even `null`) and doesn't `exist`.
 
@@ -61,15 +61,23 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 
 ## Running
 
-1. An automation whose action is `workflow: { workflowId }` fires (any trigger but `ergon.work-assigned`, **Proposal**: later). Its run is `created` with the workflow run's ID (`workflowRunId`); a workflow with no published version, or archived, makes the automation run `rejected` (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED`). Saving the automation checks the workflow is in its project and not archived.
+1. An automation whose action is `workflow: { workflowId }` fires (any trigger), or a person starts a run by hand (below). The automation's run is `created` with the workflow run's ID (`workflowRunId`); a workflow with no published version, or archived, makes the automation run `rejected` (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED`). Saving the automation checks the workflow is in its project and not archived.
 2. The workflow run pins the published version, the trigger's fields, the service account and the repository link, publishes `workflow-run.started`, and runs steps from `start` in the same transaction until one has to wait: a task step's `task.create` (its idempotency key the step run's ID), a wait's or approval's `wake_at`. Branches and ends run at once.
-3. What a step waits for moves it on, each in a transaction with the run locked: Hephaestus's `task.created` (the step records the task), `task.create-rejected`, `task.succeeded`, `task.failed`, `task.cancelled`; the poller (`WORKFLOW_INTERVAL_MS`, 10 s) for waits and approval timeouts; people's approvals and rejections (`POST …/runs/{runId}/steps/{stepRunId}/approve` or `/reject`, with a comment).
+3. What a step waits for moves it on, each in a transaction with the run locked: Hephaestus's `task.created` (the step records the task), `task.create-rejected`, `task.succeeded`, `task.failed`, `task.cancelled` (one handled before its task's `task.created` is held, `workflow_task_cancellations`, and ends the step once the task is known; held ones are forgotten after a day, since every cancelled task Kairos doesn't know lands there); the poller (`WORKFLOW_INTERVAL_MS`, 10 s) for waits and approval timeouts; people's approvals and rejections (`POST …/runs/{runId}/steps/{stepRunId}/approve` or `/reject`, with a comment).
 4. A run ends `succeeded`, `failed` (with a code and message: `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`) or `cancelled` (`POST …/runs/{runId}/cancel`, `automation:manage`: a running task is cancelled with Hephaestus's `task.cancel`), and publishes `workflow-run.ended`.
 
 - **No endless runs:** at most **200 step runs** per run (**Proposal**); the next fails the run `STEP_LIMIT_REACHED`.
-- **No loops between automations:** a task a workflow started counts as its automation's (`automations.md`, Task outcomes): it never fires that automation, nor anything if that automation has a task outcome trigger.
+- **No loops between automations:** a task a workflow started counts as its automation's (`automations.md`, Task outcomes): it never fires that automation, nor anything if that automation has a task outcome trigger. A task of a run started by hand counts as no automation's: like any task Kairos requested, it fires only automations with `includeAutomationTasks`.
 - **Approvals** publish `workflow-run.approval-requested`, which Kerykes turns into a notification for the project's approvers (in-app and email, `notifications.md`), and are decided once: a second decision, or one on a step that isn't waiting, is a `409` (`WORKFLOW_STEP_NOT_WAITING`).
 - **Archiving** a workflow keeps its runs going; it can't be started again. **(Proposal)** cancel its runs too.
+
+### Started by Ergon's work
+
+An `ergon.work-assigned` automation (`automations.md`, Work assigned to agents) can start a workflow instead of the work item's task. Kairos reads the work item as the automation, as it does for a task (gone, closed or reassigned: the automation run is `skipped`), and the run keeps the work item (`workItemId`) and its context. Its fields are the work's (`trigger.workItem.id`, `.type`, `.title`, `trigger.agent.id`); a task step that names no agent runs the agent the work was assigned to, and every task step carries the **work context** `{ workItemId, organizationId, agentId (the step's agent), departmentId, teamId }`, so Ergon follows each of its tasks (a started task moves the work to `in_progress`, a succeeded one to `in_review`).
+
+### Starting by hand
+
+`POST …/workflows/{workflowId}/runs` (`automation:manage`) starts the published version with `inputs` (at most 20, `trigger.input.<name>`), an optional repository link of the project, and the service account its tasks run as: one named (it needs a role in the project), or **the workflow's own**. The first start that needs it makes it, as an automation's is made (`automations.md`, Its own service account): in Pistis, with organization `member` and project `editor` in Polis, all with the caller's token, outside a transaction (two starts racing keep the first). Archiving the workflow disables it. The run has no automation (`automationId` null), records who started it (`startedBy`), and answers with its detail once every step that didn't have to wait has run. `409` when nothing is published (`WORKFLOW_NOT_PUBLISHED`) or the workflow is archived (`WORKFLOW_ARCHIVED`), and when the project doesn't accept writes. Its approvals notify the project's approvers like any other, linking to the project until Iris has workflow pages.
 
 ## API
 
@@ -82,6 +90,7 @@ Under `/v1/organizations/{organizationId}/projects/{projectId}`:
 | `GET`, `POST /workflows/{workflowId}/versions` | list, create a draft (`definition`) | read, manage |
 | `GET`, `PUT …/versions/{versionId}`, `POST …/publish` | read, replace a draft, publish it | read, manage |
 | `GET /workflows/{workflowId}/runs`, `GET …/runs/{runId}` | runs (newest first), one run with its step runs | read |
+| `POST /workflows/{workflowId}/runs` | start a run by hand (`inputs`, `serviceAccountId`, `repositoryLinkId`) | manage |
 | `POST …/runs/{runId}/cancel` | cancel a running run | manage |
 | `POST …/runs/{runId}/steps/{stepRunId}/approve`, `/reject` | decide an approval (`comment`) | `task:approve` |
 
@@ -89,8 +98,6 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 
 ## Not yet
 
-- **Iris's pages** (workflows, their versions in an editor, runs and approvals). Until then, an approval's notification links to the automation that started the run.
-- Starting a run by hand or from Ergon's work (`ergon.work-assigned`), with the workflow's own service account.
-- Waiting for an event (a work item's status, a pull request merged), steps that act in Ergon (create or transition work), running steps in parallel.
+- **Iris's pages** (workflows, their versions in an editor, runs and approvals, starting a run). Until then, an approval's notification links to the automation that started the run (the project, for a run started by hand).
+- Waiting for an event (a work item's status, a pull request merged): **(Proposal)** with the platform's events as triggers (`automations.md`), a wait step that holds until a listed event matching a condition arrives. Steps that act in Ergon (create or transition work), running steps in parallel, a task step that takes the work item's own brief.
 - Events for the definitions (`workflow.*`), as Agora's.
-- **A cancellation that overtakes the task's creation:** if Kairos handles a task step's `task.cancelled` before its `task.created`, the step isn't known by its task yet and the cancellation is dropped, leaving the run waiting on a task that won't end (it can still be cancelled). Rare, since Hephaestus publishes them in order; to fix, keep the cancellation until `task.created` arrives.

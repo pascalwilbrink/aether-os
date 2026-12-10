@@ -287,7 +287,18 @@ export interface paths {
         };
         get: operations["listWorkflowRuns"];
         put?: never;
-        post?: never;
+        /**
+         * Start a run by hand
+         * @description Starts the workflow's published version by hand (`../docs/workflows.md`,
+         *     Starting by hand), with `inputs` as its `trigger.input.*` fields. Its
+         *     tasks run as `serviceAccountId`, or, left out, as **the workflow's own**
+         *     service account: made on the first start that needs it, in Pistis with
+         *     organization `member` and project `editor` in Polis, with the caller's
+         *     token, and disabled when the workflow is archived. `409` when no version
+         *     is published (`WORKFLOW_NOT_PUBLISHED`) or it's archived
+         *     (`WORKFLOW_ARCHIVED`).
+         */
+        post: operations["startWorkflowRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -426,7 +437,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "AUTOMATION_ARCHIVED" | "WORKFLOW_ARCHIVED" | "WORKFLOW_VERSION_NOT_DRAFT" | "WORKFLOW_RUN_ENDED" | "WORKFLOW_STEP_NOT_WAITING";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "AUTOMATION_ARCHIVED" | "WORKFLOW_ARCHIVED" | "WORKFLOW_NOT_PUBLISHED" | "WORKFLOW_VERSION_NOT_DRAFT" | "WORKFLOW_RUN_ENDED" | "WORKFLOW_STEP_NOT_WAITING";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -587,8 +598,9 @@ export interface components {
         };
         /**
          * @description What to start: exactly one of `task`, `template` and `workflow` for
-         *     a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
-         *     `ergon.work-assigned` (the task is the work item's). A `workflow`
+         *     a `github.issue`, `schedule` or `hephaestus.task` trigger; for
+         *     `ergon.work-assigned` none (the task is the work item's) or a
+         *     `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
          *     runs its published version's steps (`../docs/workflows.md`); its
          *     tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
          *     and set their own review kinds, so `reviewArtifactKinds` and
@@ -809,6 +821,13 @@ export interface components {
             publishedVersionId: string | null;
             /** @description The highest version number; 0 before the first. */
             latestVersion: number;
+            /**
+             * Format: uuid
+             * @description Its own service account, which runs started by hand without
+             *     naming one run as: made on the first such start, disabled when
+             *     the workflow is archived; null until then.
+             */
+            serviceAccountId: string | null;
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
@@ -875,13 +894,15 @@ export interface components {
         WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"];
         /**
          * @description Starts a task in Hephaestus: exactly one of `task` and `template`.
-         *     It runs as the starting automation's service account, with its
-         *     pinned knowledge and `maxActiveTasks`.
+         *     It runs as the run's service account (the starting automation's, or
+         *     the one a start by hand gave), with the automation's pinned
+         *     knowledge and `maxActiveTasks`. In a run Ergon's work started, it
+         *     carries the work's context (Ergon follows it).
          */
         TaskStep: {
             /** @constant */
             type: "task";
-            task?: components["schemas"]["AutomationTaskAction"];
+            task?: components["schemas"]["WorkflowTaskStepTask"];
             template?: components["schemas"]["AutomationTemplateAction"];
             /** @description The task works in the repository link the automation's event gave. Defaults to true. */
             workInRepository?: boolean;
@@ -891,6 +912,22 @@ export interface components {
             next?: null | components["schemas"]["StepKey"];
             /** @description After it failed, was cancelled or was refused; none fails the run (`STEP_FAILED`). */
             onFailure?: null | components["schemas"]["StepKey"];
+        };
+        /**
+         * @description A task written in the step; `title` and `instructions` use the
+         *     workflow's fields (`{{trigger.*}}`, `{{steps.<key>.<result>}}`, …).
+         */
+        WorkflowTaskStepTask: {
+            /**
+             * Format: uuid
+             * @description The agent that runs it. Left out: the agent the work was
+             *     assigned to (`trigger.agent.id`, in a run Ergon's work started);
+             *     in any other run the step is refused (`AGENT_REQUIRED`) and goes
+             *     to its `onFailure`.
+             */
+            agentId?: string;
+            title: string;
+            instructions: string;
         };
         WaitStep: {
             /** @constant */
@@ -966,10 +1003,20 @@ export interface components {
             /** Format: uuid */
             workflowVersionId: string;
             workflowVersionNumber: number;
+            /**
+             * Format: uuid
+             * @description The automation that started it; null for a start by hand.
+             */
+            automationId: string | null;
             /** Format: uuid */
-            automationId: string;
-            /** Format: uuid */
-            automationRunId: string;
+            automationRunId: string | null;
+            /** @description Who started it by hand (their `sub`); null when an automation did. */
+            startedBy: string | null;
+            /**
+             * Format: uuid
+             * @description The Ergon work item it's for, when an `ergon.work-assigned` automation started it.
+             */
+            workItemId: string | null;
             status: components["schemas"]["WorkflowRunStatus"];
             /** @description The step running or waiting; null once it ended. */
             currentStep: string | null;
@@ -1024,6 +1071,27 @@ export interface components {
         WorkflowRunDetail: components["schemas"]["WorkflowRunResponse"] & {
             /** @description Every step it ran, in order (at most 200). */
             steps: components["schemas"]["WorkflowStepRunResponse"][];
+        };
+        StartWorkflowRunRequest: {
+            /**
+             * @description The run's `trigger.input.<name>` fields (texts and conditions);
+             *     names start with a letter, then letters, digits and `_`.
+             */
+            inputs?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description The service account its tasks run as (it needs a role in the
+             *     project). Left out: the workflow's own (`serviceAccountId` on the
+             *     workflow), made on the first start that needs it.
+             */
+            serviceAccountId?: string;
+            /**
+             * Format: uuid
+             * @description A repository link of the project its task steps work in (unless a step says not to).
+             */
+            repositoryLinkId?: string;
         };
         ApprovalDecisionRequest: {
             comment?: string;
@@ -1886,6 +1954,40 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    startWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartWorkflowRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Started; it has run every step that didn't have to wait. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     getWorkflowRun: {

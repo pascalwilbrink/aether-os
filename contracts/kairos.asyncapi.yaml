@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kairos events
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Events Kairos publishes to the `kairos.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -68,7 +68,7 @@ components:
               payload: { $ref: "#/components/schemas/AutomationTriggered" }
     workflowRunStarted:
       name: workflow-run.started
-      summary: An automation started a workflow run.
+      summary: An automation, or a person by hand, started a workflow run.
       payload:
         allOf:
           - $ref: "#/components/schemas/Envelope"
@@ -167,13 +167,36 @@ components:
       type: object
       additionalProperties: false
       required:
-        [runId, workflowId, workflowVersionId, automationId, automationRunId]
+        [
+          runId,
+          workflowId,
+          workflowVersionId,
+          automationId,
+          automationRunId,
+          startedBy,
+          workItemId,
+        ]
       properties:
         runId: { $ref: "#/components/schemas/Uuid" }
         workflowId: { $ref: "#/components/schemas/Uuid" }
         workflowVersionId: { $ref: "#/components/schemas/Uuid" }
-        automationId: { $ref: "#/components/schemas/Uuid" }
-        automationRunId: { $ref: "#/components/schemas/Uuid" }
+        automationId:
+          description: The automation that started it; null for a start by hand.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        automationRunId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        startedBy:
+          description: Who started it by hand (their `sub`); null when an automation did.
+          type: [string, "null"]
+        workItemId:
+          description: The Ergon work item it's for, when Ergon's work started it.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
     WorkflowRunApprovalRequested:
       type: object
       additionalProperties: false
@@ -191,8 +214,10 @@ components:
         runId: { $ref: "#/components/schemas/Uuid" }
         workflowId: { $ref: "#/components/schemas/Uuid" }
         automationId:
-          description: The automation that started the run (Kerykes links its page).
-          $ref: "#/components/schemas/Uuid"
+          description: The automation that started the run (Kerykes links its page); null for a start by hand.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         stepRunId:
           description: What the decision is made on (`…/steps/{stepRunId}/approve`).
           $ref: "#/components/schemas/Uuid"

@@ -4,7 +4,6 @@ import { LessThanOrEqual, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
-  AccessControl,
   assertIfMatch,
   DomainEvents,
   findPage,
@@ -34,9 +33,13 @@ import {
 import {
   WorkflowRunEntity,
   type WorkflowRunFailure,
+  type WorkflowRunWorkContext,
 } from './workflow-run.entity.js';
 import { WorkflowStepRunEntity } from './workflow-step-run.entity.js';
+import { WorkflowTaskCancellations } from './workflow-task-cancellations.js';
 import {
+  WorkflowArchivedError,
+  WorkflowNotPublishedError,
   WorkflowRunEndedError,
   WorkflowStepNotWaitingError,
 } from './workflow.errors.js';
@@ -82,7 +85,7 @@ export class WorkflowRunsService {
     private readonly mapper: WorkflowMapper,
     private readonly domainEvents: DomainEvents,
     private readonly events: KairosEvents,
-    private readonly access: AccessControl,
+    private readonly cancellations: WorkflowTaskCancellations,
   ) {}
 
   async list(
@@ -117,9 +120,10 @@ export class WorkflowRunsService {
   }
 
   /**
-   * Starts the workflow's published version for an automation run, in its
-   * transaction: the run's ID, or why it can't start (none published,
-   * archived, gone), which the automation run records as `rejected`.
+   * Starts the workflow's published version, in the caller's transaction
+   * (an automation run's, or a start by hand): the run's ID, or why it
+   * can't start (none published, archived, gone), which an automation run
+   * records as `rejected`.
    */
   async start(
     workflowId: string,
@@ -148,14 +152,72 @@ export class WorkflowRunsService {
         workflowVersionId: entity.workflowVersionId,
         automationId: entity.automationId,
         automationRunId: entity.automationRunId,
+        startedBy: entity.startedBy,
+        workItemId: entity.workItemId,
       },
     });
     const { definition } = startable.version;
     await this.proceed(entity, definition, { step: definition.start }, now);
     this.logger.log(
-      `Workflow ${workflowId} v${entity.workflowVersionNumber} started (run ${entity.id}, automation run ${run.automationRunId})`,
+      `Workflow ${workflowId} v${entity.workflowVersionNumber} started (run ${entity.id}, ${run.automationRunId ? `automation run ${run.automationRunId}` : `by ${run.startedBy}`})`,
     );
     return { runId: entity.id };
+  }
+
+  /**
+   * Starts a run by hand (docs/workflows.md, Starting by hand): its
+   * `inputs` as `trigger.input.*`, its tasks as the service account named,
+   * or the workflow's own (made now if it has none, outside a transaction,
+   * with the caller's token).
+   */
+  async startByHand(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    request: ApiTypes.StartWorkflowRunRequest,
+    callerToken: string,
+    startedBy: string,
+  ): Promise<Detail> {
+    await this.workflows.assertStartable(organizationId, projectId, workflowId);
+    const serviceAccountId =
+      request.serviceAccountId ??
+      (await this.workflows.ownServiceAccount(
+        organizationId,
+        projectId,
+        workflowId,
+        callerToken,
+      ));
+    return this.startNow(workflowId, {
+      organizationId,
+      projectId,
+      automationId: null,
+      automationRunId: null,
+      startedBy,
+      workContext: null,
+      serviceAccountId,
+      repositoryLinkId: request.repositoryLinkId ?? null,
+      context: [],
+      maxActiveTasks: null,
+      fields: inputFieldsOf(request.inputs ?? {}),
+      fromIssue: false,
+    });
+  }
+
+  @Transactional()
+  private async startNow(workflowId: string, run: NewRun): Promise<Detail> {
+    const started = await this.start(workflowId, run);
+    if ('rejection' in started) {
+      // Archived or unpublished since `assertStartable`, or gone.
+      switch (started.rejection.code) {
+        case 'WORKFLOW_ARCHIVED':
+          throw new WorkflowArchivedError(workflowId);
+        case 'WORKFLOW_NOT_PUBLISHED':
+          throw new WorkflowNotPublishedError(workflowId);
+        default:
+          throw new NotFoundException(started.rejection.message);
+      }
+    }
+    return this.detail(await this.runs.findOneByOrFail({ id: started.runId }));
   }
 
   /** Cancels a running run: its task through `task.cancel`, its wait or approval stops. */
@@ -200,8 +262,11 @@ export class WorkflowRunsService {
     workflowId: string,
     runId: string,
     stepRunId: string,
-    decision: 'approved' | 'rejected',
-    comment: string | null,
+    decision: {
+      outcome: 'approved' | 'rejected';
+      decidedBy: string;
+      comment: string | null;
+    },
   ): Promise<Detail> {
     const run = await this.load(
       organizationId,
@@ -227,12 +292,8 @@ export class WorkflowRunsService {
       run,
       definition,
       step,
-      {
-        outcome: decision,
-        decidedBy: this.access.principal().sub,
-        comment,
-      },
-      decision === 'approved'
+      decision,
+      decision.outcome === 'approved'
         ? { step: approval.next ?? null }
         : approval.onRejected
           ? { step: approval.onRejected }
@@ -317,6 +378,16 @@ export class WorkflowRunsService {
     if (step.status === 'cancelled') {
       const run = await this.runs.findOneByOrFail({ id: step.runId });
       await this.cancelTask(run, step.taskId);
+      return;
+    }
+    // Its cancellation overtook this event: the step ends now.
+    if (await this.cancellations.take(step.organizationId, step.taskId)) {
+      await this.finishTask(step.id, {
+        outcome: 'cancelled',
+        taskId: step.taskId,
+        failureReason: null,
+        primaryArtifactId: null,
+      });
     }
   }
 
@@ -338,7 +409,11 @@ export class WorkflowRunsService {
     });
   }
 
-  /** A task step's task was cancelled (by a person, or with its tree). */
+  /**
+   * A task step's task was cancelled (by a person, or with its tree). A
+   * task Kairos doesn't know yet may be a step's whose `task.created`
+   * hasn't been handled: the cancellation is held for it.
+   */
   @OnDomainEvent('hephaestus.task.cancelled')
   async onTaskCancelled(
     event: DomainEvent<HephaestusEvents.TaskCancelled>,
@@ -348,7 +423,10 @@ export class WorkflowRunsService {
       organizationId: event.organizationId,
       taskId: event.payload.taskId,
     });
-    if (!step) return;
+    if (!step) {
+      await this.cancellations.hold(event.organizationId, event.payload.taskId);
+      return;
+    }
     await this.finishTask(step.id, {
       outcome: 'cancelled',
       taskId: step.taskId,
@@ -360,13 +438,14 @@ export class WorkflowRunsService {
   /**
    * A task Kairos requested ended (`AutomationRunsService`, in the event's
    * transaction): if a workflow step started it, the step goes on (a paused
-   * task is still running), and the ID of the automation run that started
-   * the workflow comes back for the loop rules; null when no step started it.
+   * task is still running), and the automation run that started the
+   * workflow comes back for the loop rules (null for a run started by
+   * hand); null when no step started it.
    */
   async onTaskOutcome(
     organizationId: string,
     outcome: WorkflowTaskOutcome,
-  ): Promise<string | null> {
+  ): Promise<{ automationRunId: string | null } | null> {
     const step = await this.stepRuns.findOneBy({
       organizationId,
       taskId: outcome.taskId,
@@ -381,7 +460,7 @@ export class WorkflowRunsService {
         primaryArtifactId: outcome.primaryArtifactId,
       });
     }
-    return run.automationRunId;
+    return { automationRunId: run.automationRunId };
   }
 
   /** The step run a command was for, by its idempotency key; null for other commands. */
@@ -483,6 +562,31 @@ export class WorkflowRunsService {
       const scope = scopeOf(run);
       switch (step.type) {
         case 'task': {
+          if (step.task && !(step.task.agentId ?? run.workContext?.agentId)) {
+            // No agent named, and no work assigned to one: refused at once.
+            const result: StepResult = {
+              outcome: 'rejected',
+              taskId: null,
+              failureReason: 'AGENT_REQUIRED',
+              primaryArtifactId: null,
+            };
+            await this.record(run, stepRun, result, now);
+            if (step.onFailure) {
+              key = step.onFailure;
+              continue;
+            }
+            await this.end(
+              run,
+              'failed',
+              {
+                code: 'STEP_FAILED',
+                message: `${key} names no agent, and no work was assigned to one.`,
+                stepKey: key,
+              },
+              now,
+            );
+            return;
+          }
           await this.stepRuns.insert(stepRun);
           await this.domainEvents.send<TaskCreate>('hephaestus', {
             eventId: stepRun.id,
@@ -665,7 +769,9 @@ export function taskCreate(
   step: TaskStep,
   scope: Scope,
 ): TaskCreate {
-  const limit = concurrencyLimit(run.automationId, run.maxActiveTasks);
+  const limit = run.automationId
+    ? concurrencyLimit(run.automationId, run.maxActiveTasks)
+    : null;
   const common = {
     serviceAccountId: run.serviceAccountId,
     ...(step.workInRepository !== false && run.repositoryLinkId
@@ -681,13 +787,17 @@ export function taskCreate(
     ...(run.context.length > 0 ? { context: run.context } : {}),
   };
   if (step.task) {
+    const agentId = (step.task.agentId ?? run.workContext?.agentId)!;
     return {
       automationId: run.automationId,
       task: {
-        agentId: step.task.agentId,
+        agentId,
         title: renderText(step.task.title, scope).slice(0, 200),
         description: renderText(step.task.instructions, scope),
         ...common,
+        ...(run.workContext
+          ? { workContext: workContextOf(run, run.workContext, agentId) }
+          : {}),
       },
     };
   }
@@ -697,6 +807,15 @@ export function taskCreate(
     template: {
       templateId: template.templateId,
       ...(template.version ? { version: template.version } : {}),
+      ...(run.workContext
+        ? {
+            workContext: workContextOf(
+              run,
+              run.workContext,
+              run.workContext.agentId,
+            ),
+          }
+        : {}),
       inputs: Object.fromEntries(
         Object.entries(template.inputs ?? {}).map(([name, value]) => [
           name,
@@ -705,5 +824,32 @@ export function taskCreate(
       ),
       ...common,
     },
+  };
+}
+
+/** A start by hand's inputs as the run's fields (`trigger.input.<name>`). */
+export function inputFieldsOf(
+  inputs: Record<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(inputs).map(([name, value]) => [`input.${name}`, value]),
+  );
+}
+
+/**
+ * Hephaestus's `workContext` for a task of a run Ergon's work started:
+ * the work item, and the agent the task runs (Ergon follows its tasks).
+ */
+function workContextOf(
+  run: WorkflowRunEntity,
+  work: WorkflowRunWorkContext,
+  agentId: string,
+) {
+  return {
+    workItemId: work.workItemId,
+    organizationId: run.organizationId,
+    agentId,
+    departmentId: work.departmentId,
+    teamId: work.teamId,
   };
 }

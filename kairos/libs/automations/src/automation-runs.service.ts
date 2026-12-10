@@ -26,6 +26,7 @@ import type {
 import { AutomationMapper } from './automation.mapper.js';
 import { AutomationsService } from './automations.service.js';
 import { WorkReader } from './work-reader.js';
+import type { WorkflowRunWorkContext } from './workflows/workflow-run.entity.js';
 import { WorkflowRunsService } from './workflows/workflow-runs.service.js';
 import {
   scheduleEventId,
@@ -158,6 +159,29 @@ export class AutomationRunsService {
       const trigger = automation.trigger as StoredWorkTrigger;
       const { action } = automation;
       const fields = workFieldsOf(workItem, assignee.id);
+      if (action.workflow) {
+        await this.dispatch(
+          automation,
+          run.id,
+          fields,
+          trigger.repositoryLinkId,
+          false,
+          {
+            workItemId,
+            agentId: assignee.id,
+            departmentId: workItem.departmentId,
+            teamId: workItem.teamId,
+          },
+        );
+        await this.announce(
+          automation,
+          run.id,
+          'ergon.work-assigned',
+          event.eventId,
+          null,
+        );
+        continue;
+      }
       await this.sendTaskCreate(automation, run.id, {
         automationId: automation.id,
         task: {
@@ -315,16 +339,15 @@ export class AutomationRunsService {
         taskId: outcome.taskId,
       });
       if (!origin) {
-        const automationRunId = await this.workflowRuns.onTaskOutcome(
+        const step = await this.workflowRuns.onTaskOutcome(
           organizationId,
           outcome,
         );
-        origin = automationRunId
-          ? await this.runs.findOneBy({ id: automationRunId })
+        if (!step) throw new TaskOriginUnknownError(outcome.taskId);
+        // A run started by hand has no automation run: like a person's task.
+        origin = step.automationRunId
+          ? await this.runs.findOneBy({ id: step.automationRunId })
           : null;
-      }
-      if (!origin) {
-        throw new TaskOriginUnknownError(outcome.taskId);
       }
     }
     const automations = (
@@ -467,6 +490,7 @@ export class AutomationRunsService {
     fields: Record<string, string>,
     linkId: string | null,
     fromIssue: boolean,
+    workContext: WorkflowRunWorkContext | null = null,
   ): Promise<void> {
     const { action } = automation;
     if (!action.workflow) {
@@ -482,6 +506,8 @@ export class AutomationRunsService {
       projectId: automation.projectId,
       automationId: automation.id,
       automationRunId: runId,
+      startedBy: null,
+      workContext,
       serviceAccountId: action.serviceAccountId,
       repositoryLinkId: linkId,
       context: action.context ?? [],

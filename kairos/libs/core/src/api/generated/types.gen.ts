@@ -11,6 +11,7 @@ export type DomainErrorCode =
   | 'PROJECT_ARCHIVED'
   | 'AUTOMATION_ARCHIVED'
   | 'WORKFLOW_ARCHIVED'
+  | 'WORKFLOW_NOT_PUBLISHED'
   | 'WORKFLOW_VERSION_NOT_DRAFT'
   | 'WORKFLOW_RUN_ENDED'
   | 'WORKFLOW_STEP_NOT_WAITING';
@@ -216,8 +217,9 @@ export type AutomationTemplateAction = {
 
 /**
  * What to start: exactly one of `task`, `template` and `workflow` for
- * a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
- * `ergon.work-assigned` (the task is the work item's). A `workflow`
+ * a `github.issue`, `schedule` or `hephaestus.task` trigger; for
+ * `ergon.work-assigned` none (the task is the work item's) or a
+ * `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
  * runs its published version's steps (`../docs/workflows.md`); its
  * tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
  * and set their own review kinds, so `reviewArtifactKinds` and
@@ -439,6 +441,13 @@ export type WorkflowResponse = {
    * The highest version number; 0 before the first.
    */
   latestVersion: number;
+  /**
+   * Its own service account, which runs started by hand without
+   * naming one run as: made on the first such start, disabled when
+   * the workflow is archived; null until then.
+   *
+   */
+  serviceAccountId: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -517,13 +526,15 @@ export type WorkflowStep =
 
 /**
  * Starts a task in Hephaestus: exactly one of `task` and `template`.
- * It runs as the starting automation's service account, with its
- * pinned knowledge and `maxActiveTasks`.
+ * It runs as the run's service account (the starting automation's, or
+ * the one a start by hand gave), with the automation's pinned
+ * knowledge and `maxActiveTasks`. In a run Ergon's work started, it
+ * carries the work's context (Ergon follows it).
  *
  */
 export type TaskStep = {
   type: 'task';
-  task?: AutomationTaskAction;
+  task?: WorkflowTaskStepTask;
   template?: AutomationTemplateAction;
   /**
    * The task works in the repository link the automation's event gave. Defaults to true.
@@ -541,6 +552,24 @@ export type TaskStep = {
    * After it failed, was cancelled or was refused; none fails the run (`STEP_FAILED`).
    */
   onFailure?: null | StepKey;
+};
+
+/**
+ * A task written in the step; `title` and `instructions` use the
+ * workflow's fields (`{{trigger.*}}`, `{{steps.<key>.<result>}}`, …).
+ *
+ */
+export type WorkflowTaskStepTask = {
+  /**
+   * The agent that runs it. Left out: the agent the work was
+   * assigned to (`trigger.agent.id`, in a run Ergon's work started);
+   * in any other run the step is refused (`AGENT_REQUIRED`) and goes
+   * to its `onFailure`.
+   *
+   */
+  agentId?: string;
+  title: string;
+  instructions: string;
 };
 
 export type WaitStep = {
@@ -643,8 +672,19 @@ export type WorkflowRunResponse = {
   workflowId: string;
   workflowVersionId: string;
   workflowVersionNumber: number;
-  automationId: string;
-  automationRunId: string;
+  /**
+   * The automation that started it; null for a start by hand.
+   */
+  automationId: string | null;
+  automationRunId: string | null;
+  /**
+   * Who started it by hand (their `sub`); null when an automation did.
+   */
+  startedBy: string | null;
+  /**
+   * The Ergon work item it's for, when an `ergon.work-assigned` automation started it.
+   */
+  workItemId: string | null;
   status: WorkflowRunStatus;
   /**
    * The step running or waiting; null once it ended.
@@ -698,6 +738,28 @@ export type WorkflowRunDetail = WorkflowRunResponse & {
    * Every step it ran, in order (at most 200).
    */
   steps: Array<WorkflowStepRunResponse>;
+};
+
+export type StartWorkflowRunRequest = {
+  /**
+   * The run's `trigger.input.<name>` fields (texts and conditions);
+   * names start with a letter, then letters, digits and `_`.
+   *
+   */
+  inputs?: {
+    [key: string]: string;
+  };
+  /**
+   * The service account its tasks run as (it needs a role in the
+   * project). Left out: the workflow's own (`serviceAccountId` on the
+   * workflow), made on the first start that needs it.
+   *
+   */
+  serviceAccountId?: string;
+  /**
+   * A repository link of the project its task steps work in (unless a step says not to).
+   */
+  repositoryLinkId?: string;
 };
 
 export type ApprovalDecisionRequest = {
@@ -2098,6 +2160,68 @@ export type ListWorkflowRunsResponses = {
 
 export type ListWorkflowRunsResponse =
   ListWorkflowRunsResponses[keyof ListWorkflowRunsResponses];
+
+export type StartWorkflowRunData = {
+  body: StartWorkflowRunRequest;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs';
+};
+
+export type StartWorkflowRunErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type StartWorkflowRunError =
+  StartWorkflowRunErrors[keyof StartWorkflowRunErrors];
+
+export type StartWorkflowRunResponses = {
+  /**
+   * Started; it has run every step that didn't have to wait.
+   */
+  201: WorkflowRunDetail;
+};
+
+export type StartWorkflowRunResponse =
+  StartWorkflowRunResponses[keyof StartWorkflowRunResponses];
 
 export type GetWorkflowRunData = {
   body?: never;

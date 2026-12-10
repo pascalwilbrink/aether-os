@@ -1,7 +1,12 @@
 import type { ApiTypes } from '@kairos/core';
 
 import { SCHEDULE_FIELDS } from '../schedules.js';
-import { FIELDS, TASK_FIELDS, UNTRUSTED_FIELDS } from '../triggers.js';
+import {
+  FIELDS,
+  TASK_FIELDS,
+  UNTRUSTED_FIELDS,
+  WORK_FIELDS,
+} from '../triggers.js';
 
 export type WorkflowStep = ApiTypes.WorkflowStep;
 /**
@@ -47,8 +52,17 @@ export const STEP_RESULTS: Record<StepType, readonly string[]> = {
  * that can start one, since a workflow doesn't know which automations do.
  */
 export const TRIGGER_FIELDS: readonly string[] = [
-  ...new Set<string>([...FIELDS, ...SCHEDULE_FIELDS, ...TASK_FIELDS]),
+  ...new Set<string>([
+    ...FIELDS,
+    ...SCHEDULE_FIELDS,
+    ...TASK_FIELDS,
+    ...WORK_FIELDS,
+    'workItem.title',
+  ]),
 ];
+
+/** A start by hand's inputs: `trigger.input.<name>`. */
+const INPUT_FIELD = /^input\.[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 const RUN_FIELDS = ['run.id', 'workflow.id', 'automation.id'] as const;
 
@@ -75,7 +89,8 @@ export function placeholdersIn(text: string): string[] {
 function knownField(name: string, steps: WorkflowDefinition['steps']): boolean {
   if ((RUN_FIELDS as readonly string[]).includes(name)) return true;
   if (name.startsWith('trigger.')) {
-    return TRIGGER_FIELDS.includes(name.slice('trigger.'.length));
+    const field = name.slice('trigger.'.length);
+    return TRIGGER_FIELDS.includes(field) || INPUT_FIELD.test(field);
   }
   const match = /^steps\.([^.]+)\.([^.]+)$/.exec(name);
   if (!match) return false;
@@ -84,7 +99,7 @@ function knownField(name: string, steps: WorkflowDefinition['steps']): boolean {
 }
 
 function fieldProblem(name: string): string {
-  return `Unknown field ${name}: use trigger.<field> (${TRIGGER_FIELDS.join(', ')}), steps.<key>.<result> of a step of this workflow, run.id, workflow.id or automation.id.`;
+  return `Unknown field ${name}: use trigger.<field> (${TRIGGER_FIELDS.join(', ')}, or input.<name> for a start by hand), steps.<key>.<result> of a step of this workflow, run.id, workflow.id or automation.id.`;
 }
 
 /** The steps a step can go on to, with where each is named. */
@@ -374,14 +389,14 @@ export function holds(condition: Condition, scope: Scope): boolean {
 export function scopeOf(run: {
   id: string;
   workflowId: string;
-  automationId: string;
+  automationId: string | null;
   fields: Record<string, string>;
   results: Record<string, StepResult>;
 }): Scope {
   const scope: Scope = {
     'run.id': run.id,
     'workflow.id': run.workflowId,
-    'automation.id': run.automationId,
+    ...(run.automationId ? { 'automation.id': run.automationId } : {}),
   };
   for (const [name, value] of Object.entries(run.fields)) {
     scope[`trigger.${name}`] = value;

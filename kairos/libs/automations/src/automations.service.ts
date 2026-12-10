@@ -99,7 +99,7 @@ export class AutomationsService {
       (await this.accounts.create(callerToken, {
         organizationId,
         projectId,
-        automationId: id,
+        owner: { kind: 'automation', id },
         name: request.name,
       }));
     const entity = this.mapper.toEntity(

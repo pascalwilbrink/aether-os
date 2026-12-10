@@ -194,7 +194,7 @@ describe('Automations (e2e)', () => {
       expect.objectContaining({
         organizationId: orgId,
         projectId,
-        automationId: created.id,
+        owner: { kind: 'automation', id: created.id },
         name: 'Fix labelled bugs',
       }),
     ]);

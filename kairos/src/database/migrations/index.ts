@@ -6,6 +6,7 @@ import { AutomationSchedules1797400000000 } from './1797400000000-AutomationSche
 import { AutomationOwnServiceAccounts1797600000000 } from './1797600000000-AutomationOwnServiceAccounts.js';
 import { AutomationRunTaskIds1797800000000 } from './1797800000000-AutomationRunTaskIds.js';
 import { Workflows1798000000000 } from './1798000000000-Workflows.js';
+import { WorkflowStarts1798200000000 } from './1798200000000-WorkflowStarts.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -17,4 +18,5 @@ export const migrations = [
   AutomationOwnServiceAccounts1797600000000,
   AutomationRunTaskIds1797800000000,
   Workflows1798000000000,
+  WorkflowStarts1798200000000,
 ];
