@@ -1,0 +1,309 @@
+import {
+  definitionProblems,
+  durationMs,
+  holds,
+  renderText,
+  scopeOf,
+  type WorkflowDefinition,
+} from './definitions.js';
+
+const AGENT = '0193a1b2-c3d4-7e5f-8a9b-0000000000a1';
+
+const task = (next?: string | null, onFailure?: string | null) => ({
+  type: 'task' as const,
+  task: { agentId: AGENT, title: 'Fix it', instructions: 'Do the work.' },
+  ...(next !== undefined ? { next } : {}),
+  ...(onFailure !== undefined ? { onFailure } : {}),
+});
+
+const pointers = (definition: WorkflowDefinition) =>
+  definitionProblems(definition).map((problem) => problem.pointer);
+
+describe('durationMs', () => {
+  it('reads days, hours, minutes and seconds', () => {
+    expect(durationMs('PT1H')).toBe(3_600_000);
+    expect(durationMs('P1DT2H30M')).toBe((26 * 60 + 30) * 60_000);
+    expect(durationMs('PT90S')).toBe(90_000);
+  });
+
+  it('refuses what isn’t one', () => {
+    for (const text of ['P', 'PT', '1H', 'P1W', 'PT1.5H', '']) {
+      expect(durationMs(text)).toBeNull();
+    }
+  });
+});
+
+describe('definitionProblems', () => {
+  it('accepts a workflow with every kind of step', () => {
+    expect(
+      definitionProblems({
+        start: 'triage',
+        steps: {
+          triage: {
+            ...task('decide', 'stop'),
+            task: {
+              agentId: AGENT,
+              title: 'Triage #{{trigger.issue.number}}',
+              instructions: 'Run {{run.id}}: {{trigger.issue.title}}',
+            },
+          },
+          decide: {
+            type: 'branch',
+            cases: [
+              {
+                when: {
+                  all: [
+                    { field: 'steps.triage.outcome', equals: 'succeeded' },
+                    {
+                      not: {
+                        field: 'steps.triage.failureReason',
+                        exists: true,
+                      },
+                    },
+                  ],
+                },
+                next: 'review',
+              },
+            ],
+            otherwise: 'stop',
+          },
+          review: {
+            type: 'approval',
+            title: 'Ship {{steps.triage.taskId}}?',
+            timeout: 'P2D',
+            next: 'pause',
+            onRejected: 'stop',
+            onTimeout: 'stop',
+          },
+          pause: { type: 'wait', duration: 'PT1H', next: 'triage' },
+          stop: { type: 'end', outcome: 'failed', message: 'No.' },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('points at steps that are named but missing', () => {
+    expect(
+      pointers({
+        start: 'nope',
+        steps: {
+          a: task('b', 'c'),
+          d: {
+            type: 'branch',
+            cases: [{ when: { field: 'run.id', exists: true }, next: 'e' }],
+          },
+        },
+      }),
+    ).toEqual([
+      '/definition/start',
+      '/definition/steps/a/next',
+      '/definition/steps/a/onFailure',
+      '/definition/steps/d/cases/0/next',
+    ]);
+  });
+
+  it('wants exactly one of task and template', () => {
+    expect(pointers({ start: 'a', steps: { a: { type: 'task' } } })).toEqual([
+      '/definition/steps/a',
+    ]);
+  });
+
+  it('refuses unknown fields in texts and conditions', () => {
+    const problems = definitionProblems({
+      start: 'a',
+      steps: {
+        a: {
+          ...task('b'),
+          task: {
+            agentId: AGENT,
+            title: '{{issue.number}}',
+            instructions: '{{steps.b.taskId}} {{steps.nope.outcome}}',
+          },
+        },
+        b: {
+          type: 'branch',
+          cases: [{ when: { field: 'trigger.nope', equals: 1 }, next: 'a' }],
+        },
+      },
+    });
+    expect(problems.map((problem) => problem.pointer)).toEqual([
+      '/definition/steps/a/task/title',
+      '/definition/steps/a/task/instructions',
+      '/definition/steps/b/cases/0/when/field',
+    ]);
+    expect(problems[0].detail).toContain('Unknown field issue.number');
+  });
+
+  it('checks the shape of conditions', () => {
+    expect(
+      pointers({
+        start: 'a',
+        steps: {
+          a: {
+            type: 'branch',
+            cases: [
+              { when: { field: 'run.id' }, next: 'b' },
+              {
+                when: { field: 'run.id', equals: 'x', exists: true },
+                next: 'b',
+              },
+              { when: { all: [], any: [] }, next: 'b' },
+              {
+                when: { not: { field: 'run.id', exists: true }, equals: 1 },
+                next: 'b',
+              },
+              {
+                when: {
+                  not: {
+                    not: {
+                      not: { not: { not: { field: 'run.id', exists: true } } },
+                    },
+                  },
+                },
+                next: 'b',
+              },
+            ],
+          },
+          b: { type: 'end', outcome: 'succeeded' },
+        },
+      }),
+    ).toEqual([
+      '/definition/steps/a/cases/0/when',
+      '/definition/steps/a/cases/1/when',
+      '/definition/steps/a/cases/2/when',
+      '/definition/steps/a/cases/3/when',
+      '/definition/steps/a/cases/4/when/not/not/not/not/not',
+    ]);
+  });
+
+  it('bounds waits and timeouts', () => {
+    expect(
+      pointers({
+        start: 'a',
+        steps: {
+          a: { type: 'wait', duration: 'PT30S', next: 'b' },
+          b: { type: 'wait', duration: 'P31D', next: 'c' },
+          c: { type: 'approval', title: 'OK?', timeout: 'PT1M' },
+        },
+      }),
+    ).toEqual(['/definition/steps/a/duration', '/definition/steps/b/duration']);
+  });
+
+  it('refuses steps never reached', () => {
+    expect(pointers({ start: 'a', steps: { a: task(), b: task() } })).toEqual([
+      '/definition/steps/b',
+    ]);
+  });
+
+  it('refuses loops through branches alone, not loops with a task', () => {
+    const problems = definitionProblems({
+      start: 'a',
+      steps: {
+        a: {
+          type: 'branch',
+          cases: [{ when: { field: 'run.id', exists: true }, next: 'b' }],
+        },
+        b: {
+          type: 'branch',
+          cases: [{ when: { field: 'run.id', exists: true }, next: 'a' }],
+        },
+      },
+    });
+    expect(problems).toEqual([
+      {
+        pointer: '/definition/steps/a',
+        detail: expect.stringContaining('a → b → a'),
+      },
+    ]);
+    expect(
+      definitionProblems({
+        start: 'a',
+        steps: {
+          a: task('b'),
+          b: {
+            type: 'branch',
+            cases: [
+              {
+                when: { field: 'steps.a.outcome', equals: 'failed' },
+                next: 'a',
+              },
+            ],
+          },
+        },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('conditions and texts', () => {
+  const scope = scopeOf({
+    id: 'run-1',
+    workflowId: 'wf-1',
+    automationId: 'auto-1',
+    fields: { 'issue.number': '42', 'issue.title': 'Broken', label: '' },
+    results: {
+      triage: {
+        outcome: 'failed',
+        taskId: 't-1',
+        failureReason: 'timeout',
+        primaryArtifactId: null,
+      },
+    },
+  });
+
+  it('compares fields as text, and knows what exists', () => {
+    expect(holds({ field: 'trigger.issue.number', equals: 42 }, scope)).toBe(
+      true,
+    );
+    expect(
+      holds({ field: 'trigger.issue.number', in: ['41', 42] }, scope),
+    ).toBe(true);
+    expect(
+      holds({ field: 'steps.triage.outcome', equals: 'succeeded' }, scope),
+    ).toBe(false);
+    expect(
+      holds({ field: 'steps.triage.primaryArtifactId', equals: null }, scope),
+    ).toBe(true);
+    expect(
+      holds({ field: 'steps.triage.primaryArtifactId', exists: false }, scope),
+    ).toBe(true);
+    // A step that hasn't run has no results: missing equals nothing, not even null.
+    expect(holds({ field: 'steps.review.outcome', equals: null }, scope)).toBe(
+      false,
+    );
+    expect(holds({ field: 'steps.review.outcome', exists: false }, scope)).toBe(
+      true,
+    );
+  });
+
+  it('combines conditions', () => {
+    expect(
+      holds(
+        {
+          any: [
+            { field: 'steps.triage.outcome', equals: 'succeeded' },
+            {
+              all: [
+                {
+                  field: 'steps.triage.failureReason',
+                  in: ['timeout', 'infrastructure'],
+                },
+                { not: { field: 'trigger.label', equals: 'skip' } },
+              ],
+            },
+          ],
+        },
+        scope,
+      ),
+    ).toBe(true);
+  });
+
+  it('fills in texts, leaving the issue title for Hephaestus', () => {
+    expect(
+      renderText(
+        '#{{trigger.issue.number}} {{trigger.issue.title}} after {{steps.triage.taskId}} ({{steps.review.comment}}) in {{run.id}}',
+        scope,
+      ),
+    ).toBe('#42 {{issue.title}} after t-1 () in run-1');
+  });
+});

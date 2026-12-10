@@ -6,6 +6,10 @@ export const zDomainErrorCode = z.enum([
   'ORGANIZATION_SUSPENDED',
   'PROJECT_ARCHIVED',
   'AUTOMATION_ARCHIVED',
+  'WORKFLOW_ARCHIVED',
+  'WORKFLOW_VERSION_NOT_DRAFT',
+  'WORKFLOW_RUN_ENDED',
+  'WORKFLOW_STEP_NOT_WAITING',
 ]);
 
 /**
@@ -155,9 +159,13 @@ export const zAutomationTemplateAction = z.object({
 });
 
 /**
- * The task to start: exactly one of `task` and `template` for a
- * `github.issue`, `schedule` or `hephaestus.task` trigger, neither for
- * `ergon.work-assigned` (the task is the work item's).
+ * What to start: exactly one of `task`, `template` and `workflow` for
+ * a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
+ * `ergon.work-assigned` (the task is the work item's). A `workflow`
+ * runs its published version's steps (`../docs/workflows.md`); its
+ * tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
+ * and set their own review kinds, so `reviewArtifactKinds` and
+ * `concurrency` are refused with it.
  * `workInRepository` is for `github.issue` only; the other triggers
  * name their repository link themselves.
  *
@@ -165,6 +173,11 @@ export const zAutomationTemplateAction = z.object({
 export const zAutomationAction = z.object({
   task: zAutomationTaskAction.optional(),
   template: zAutomationTemplateAction.optional(),
+  workflow: z
+    .object({
+      workflowId: z.uuid(),
+    })
+    .optional(),
   serviceAccountId: z.uuid().optional(),
   workInRepository: z.boolean().optional(),
   concurrency: z
@@ -211,7 +224,7 @@ export const zAutomationResponse = z.object({
 });
 
 /**
- * `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created; `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
+ * `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created (or a workflow run started: `workflowRunId`); `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
  */
 export const zAutomationRunStatus = z.enum([
   'requested',
@@ -258,6 +271,7 @@ export const zAutomationRunResponse = z.object({
     }),
   ]),
   taskId: z.uuid().nullable(),
+  workflowRunId: z.uuid().nullable(),
   rejection: z
     .object({
       code: z.string(),
@@ -266,6 +280,249 @@ export const zAutomationRunResponse = z.object({
     .nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+});
+
+/**
+ * `active` can be started; `archived` never again (its runs carry on).
+ */
+export const zWorkflowStatus = z.enum(['active', 'archived']);
+
+export const zWorkflowRequest = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000).optional(),
+});
+
+export const zWorkflowResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  name: z.string(),
+  description: z.string(),
+  status: zWorkflowStatus,
+  publishedVersionId: z.uuid().nullable(),
+  latestVersion: z.int().gte(0),
+  createdBy: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+/**
+ * `draft` can be replaced and published; `published` is what automations start (one at a time); `deprecated` was published before.
+ */
+export const zWorkflowVersionStatus = z.enum([
+  'draft',
+  'published',
+  'deprecated',
+]);
+
+/**
+ * A step's name in its definition, e.g. `triage`.
+ */
+export const zStepKey = z.string().regex(/^[a-z][a-zA-Z0-9_-]{0,63}$/);
+
+/**
+ * The step that comes next; null or left out ends the run (see each field).
+ */
+export const zNextStep = zStepKey.nullable();
+
+/**
+ * An ISO 8601 duration in days, hours, minutes and seconds, e.g. `P1D`, `PT2H30M`.
+ */
+export const zDuration = z
+  .string()
+  .max(30)
+  .regex(/^P(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$/);
+
+/**
+ * Starts a task in Hephaestus: exactly one of `task` and `template`.
+ * It runs as the starting automation's service account, with its
+ * pinned knowledge and `maxActiveTasks`.
+ *
+ */
+export const zTaskStep = z.object({
+  type: z.literal('task'),
+  task: zAutomationTaskAction.optional(),
+  template: zAutomationTemplateAction.optional(),
+  workInRepository: z.boolean().optional(),
+  reviewArtifactKinds: z.array(z.string().min(1).max(50)).max(20).optional(),
+  next: zStepKey.nullish(),
+  onFailure: zStepKey.nullish(),
+});
+
+export const zWaitStep = z.object({
+  type: z.literal('wait'),
+  duration: zDuration,
+  next: zStepKey.nullish(),
+});
+
+/**
+ * People with `task:approve` in the project approve or reject it.
+ */
+export const zApprovalStep = z.object({
+  type: z.literal('approval'),
+  title: z.string().min(1).max(200),
+  instructions: z.string().max(10000).optional(),
+  timeout: zDuration.nullish(),
+  next: zStepKey.nullish(),
+  onRejected: zStepKey.nullish(),
+  onTimeout: zStepKey.nullish(),
+});
+
+export const zEndStep = z.object({
+  type: z.literal('end'),
+  outcome: z.enum(['succeeded', 'failed']),
+  message: z.string().max(1000).optional(),
+});
+
+/**
+ * `all`, `any` or `not` of others, or a test of one `field`: `equals`
+ * a value, is `in` a list, or `exists`. A missing field equals nothing
+ * and doesn't exist. At most 5 deep.
+ *
+ */
+export const zCondition = z.object({
+  all: z
+    .array(z.lazy((): any => zCondition))
+    .min(1)
+    .max(20)
+    .optional(),
+  any: z
+    .array(z.lazy((): any => zCondition))
+    .min(1)
+    .max(20)
+    .optional(),
+  not: z.lazy((): any => zCondition).optional(),
+  field: z.string().min(1).max(200).optional(),
+  equals: z.union([z.string(), z.number(), z.boolean()]).nullish(),
+  in: z
+    .array(z.union([z.string(), z.number(), z.boolean()]))
+    .min(1)
+    .max(50)
+    .optional(),
+  exists: z.boolean().optional(),
+});
+
+/**
+ * Goes on to the first case whose `when` holds, else `otherwise`.
+ */
+export const zBranchStep = z.object({
+  type: z.literal('branch'),
+  cases: z
+    .array(
+      z.object({
+        when: zCondition,
+        next: zStepKey,
+      }),
+    )
+    .min(1)
+    .max(20),
+  otherwise: zStepKey.nullish(),
+});
+
+export const zWorkflowStep = z.union([
+  zTaskStep,
+  zWaitStep,
+  zApprovalStep,
+  zBranchStep,
+  zEndStep,
+]);
+
+/**
+ * The steps and where the run starts (`../docs/workflows.md`,
+ * Definitions). Texts and conditions use `trigger.*` (the starting
+ * automation's trigger's fields), `steps.<key>.<result>`, `run.id`,
+ * `workflow.id` and `automation.id`.
+ *
+ */
+export const zWorkflowDefinition = z.object({
+  start: zStepKey,
+  steps: z.record(z.string(), zWorkflowStep),
+});
+
+export const zWorkflowVersionRequest = z.object({
+  definition: zWorkflowDefinition,
+});
+
+export const zWorkflowVersionResponse = z.object({
+  id: z.uuid(),
+  workflowId: z.uuid(),
+  number: z.int().gte(1),
+  status: zWorkflowVersionStatus,
+  definition: zWorkflowDefinition,
+  createdBy: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullable(),
+  version: z.int().gte(1),
+});
+
+export const zWorkflowRunStatus = z.enum([
+  'running',
+  'succeeded',
+  'failed',
+  'cancelled',
+]);
+
+/**
+ * Why it failed; null unless `failed`.
+ */
+export const zWorkflowRunFailure = z
+  .object({
+    code: z.string(),
+    message: z.string(),
+    stepKey: z.string().nullable(),
+  })
+  .nullable();
+
+export const zWorkflowRunResponse = z.object({
+  id: z.uuid(),
+  workflowId: z.uuid(),
+  workflowVersionId: z.uuid(),
+  workflowVersionNumber: z.int().gte(1),
+  automationId: z.uuid(),
+  automationRunId: z.uuid(),
+  status: zWorkflowRunStatus,
+  currentStep: z.string().nullable(),
+  serviceAccountId: z.uuid(),
+  repositoryLinkId: z.uuid().nullable(),
+  failure: zWorkflowRunFailure,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+  version: z.int().gte(1),
+});
+
+/**
+ * `running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run.
+ */
+export const zWorkflowStepRunStatus = z.enum([
+  'running',
+  'waiting',
+  'completed',
+  'cancelled',
+]);
+
+export const zWorkflowStepRunResponse = z.object({
+  id: z.uuid(),
+  key: z.string(),
+  type: z.enum(['task', 'wait', 'approval', 'branch', 'end']),
+  status: zWorkflowStepRunStatus,
+  taskId: z.uuid().nullable(),
+  result: z.record(z.string(), z.string().nullable()).nullable(),
+  wakeAt: z.iso.datetime().nullable(),
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+});
+
+export const zWorkflowRunDetail = zWorkflowRunResponse.and(
+  z.object({
+    steps: z.array(zWorkflowStepRunResponse),
+  }),
+);
+
+export const zApprovalDecisionRequest = z.object({
+  comment: z.string().max(2000).optional(),
 });
 
 /**
@@ -282,6 +539,21 @@ export const zAutomationPage = z.object({
 
 export const zAutomationRunPage = z.object({
   items: z.array(zAutomationRunResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkflowPage = z.object({
+  items: z.array(zWorkflowResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkflowVersionPage = z.object({
+  items: z.array(zWorkflowVersionResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkflowRunPage = z.object({
+  items: z.array(zWorkflowRunResponse),
   nextCursor: zCommonOpenapiNextCursor,
 });
 
@@ -328,6 +600,14 @@ export const zOrganizationId = z.uuid();
 export const zProjectId = z.uuid();
 
 export const zAutomationId = z.uuid();
+
+export const zWorkflowId = z.uuid();
+
+export const zVersionId = z.uuid();
+
+export const zRunId = z.uuid();
+
+export const zStepRunId = z.uuid();
 
 /**
  * Page size.
@@ -480,3 +760,224 @@ export const zListAutomationRunsQuery = z.object({
  * Newest first
  */
 export const zListAutomationRunsResponse = zAutomationRunPage;
+
+export const zListWorkflowsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+export const zListWorkflowsQuery = z.object({
+  status: zWorkflowStatus.optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListWorkflowsResponse = zWorkflowPage;
+
+export const zCreateWorkflowBody = zWorkflowRequest;
+
+export const zCreateWorkflowPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateWorkflowResponse = zWorkflowResponse;
+
+export const zGetWorkflowPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetWorkflowResponse = zWorkflowResponse;
+
+export const zUpdateWorkflowBody = zWorkflowRequest;
+
+export const zUpdateWorkflowHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zUpdateWorkflowPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zUpdateWorkflowResponse = zWorkflowResponse;
+
+export const zArchiveWorkflowHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zArchiveWorkflowPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+/**
+ * Archived (or already archived)
+ */
+export const zArchiveWorkflowResponse = zWorkflowResponse;
+
+export const zListWorkflowVersionsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+export const zListWorkflowVersionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListWorkflowVersionsResponse = zWorkflowVersionPage;
+
+export const zCreateWorkflowVersionBody = zWorkflowVersionRequest;
+
+export const zCreateWorkflowVersionPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateWorkflowVersionResponse = zWorkflowVersionResponse;
+
+export const zGetWorkflowVersionPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetWorkflowVersionResponse = zWorkflowVersionResponse;
+
+export const zUpdateWorkflowVersionBody = zWorkflowVersionRequest;
+
+export const zUpdateWorkflowVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zUpdateWorkflowVersionPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zUpdateWorkflowVersionResponse = zWorkflowVersionResponse;
+
+export const zPublishWorkflowVersionHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zPublishWorkflowVersionPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Published
+ */
+export const zPublishWorkflowVersionResponse = zWorkflowVersionResponse;
+
+export const zListWorkflowRunsPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+});
+
+export const zListWorkflowRunsQuery = z.object({
+  status: zWorkflowRunStatus.optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListWorkflowRunsResponse = zWorkflowRunPage;
+
+export const zGetWorkflowRunPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  runId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetWorkflowRunResponse = zWorkflowRunDetail;
+
+export const zCancelWorkflowRunHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zCancelWorkflowRunPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  runId: z.uuid(),
+});
+
+/**
+ * Cancelled
+ */
+export const zCancelWorkflowRunResponse = zWorkflowRunDetail;
+
+export const zApproveWorkflowStepBody = zApprovalDecisionRequest;
+
+export const zApproveWorkflowStepPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  runId: z.uuid(),
+  stepRunId: z.uuid(),
+});
+
+/**
+ * Decided
+ */
+export const zApproveWorkflowStepResponse = zWorkflowRunDetail;
+
+export const zRejectWorkflowStepBody = zApprovalDecisionRequest;
+
+export const zRejectWorkflowStepPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  workflowId: z.uuid(),
+  runId: z.uuid(),
+  stepRunId: z.uuid(),
+});
+
+/**
+ * Decided
+ */
+export const zRejectWorkflowStepResponse = zWorkflowRunDetail;

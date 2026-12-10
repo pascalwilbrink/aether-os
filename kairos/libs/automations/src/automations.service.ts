@@ -19,6 +19,7 @@ import { AutomationEntity } from './automation.entity.js';
 import { AutomationArchivedError } from './automation.errors.js';
 import { AutomationMapper } from './automation.mapper.js';
 import { nextFireAt } from './schedules.js';
+import { WorkflowsService } from './workflows/workflows.service.js';
 import {
   actionProblems,
   storedAction,
@@ -50,6 +51,7 @@ export class AutomationsService {
     private readonly tenancy: TenancyService,
     private readonly access: AccessControl,
     private readonly accounts: AutomationAccounts,
+    private readonly workflows: WorkflowsService,
   ) {}
 
   async list(
@@ -88,6 +90,7 @@ export class AutomationsService {
   ): Promise<Response> {
     const now = new Date();
     assertValid(request, now);
+    await this.assertWorkflowStartable(organizationId, projectId, request);
     await this.tenancy.assertProjectAcceptsWrites(organizationId, projectId);
     const id = this.mapper.newId();
     const named = request.action.serviceAccountId;
@@ -133,6 +136,7 @@ export class AutomationsService {
     request: ApiTypes.AutomationRequest,
   ): Promise<Response> {
     assertValid(request, new Date());
+    await this.assertWorkflowStartable(organizationId, projectId, request);
     await this.tenancy.assertProjectAcceptsWrites(organizationId, projectId);
     return this.change(organizationId, projectId, automationId, (entity) => {
       if (entity.status === 'archived') {
@@ -203,6 +207,22 @@ export class AutomationsService {
       entity.status = 'archived';
       return true;
     });
+  }
+
+  /** An action's workflow is the project's and not archived, else `400`. */
+  private async assertWorkflowStartable(
+    organizationId: string,
+    projectId: string,
+    request: ApiTypes.AutomationRequest,
+  ): Promise<void> {
+    const workflow = request.action.workflow;
+    if (!workflow) return;
+    const problems = await this.workflows.startProblems(
+      organizationId,
+      projectId,
+      workflow.workflowId,
+    );
+    if (problems.length > 0) throw validationProblem(problems);
   }
 
   /** An organization's active automations for an event (`AutomationRunsService`). */
@@ -386,14 +406,18 @@ function assertValid(request: ApiTypes.AutomationRequest, now: Date): void {
     ...triggerProblems(request.trigger, now),
     ...actionProblems(request.trigger, request.action),
   ];
-  if (problems.length > 0) {
-    throw new ValidationProblemException(
-      problems.map(({ pointer, detail }) => ({
-        pointer,
-        parameter: null,
-        code: 'INVALID',
-        detail,
-      })),
-    );
-  }
+  if (problems.length > 0) throw validationProblem(problems);
+}
+
+function validationProblem(
+  problems: { pointer: string; detail: string }[],
+): ValidationProblemException {
+  return new ValidationProblemException(
+    problems.map(({ pointer, detail }) => ({
+      pointer,
+      parameter: null,
+      code: 'INVALID',
+      detail,
+    })),
+  );
 }

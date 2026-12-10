@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -9,6 +9,10 @@ info:
     arrives, or a schedule comes due, Kairos records a **run** and
     sends Hephaestus a `task.create` command; the run follows Hephaestus's
     answer (`task.created` or `task.create-rejected`).
+
+    **Workflows** (`../docs/workflows.md`): steps an automation can start
+    instead of one task: tasks, waits, approvals by people and branches,
+    in published versions; each start is a workflow run Kairos drives.
 
     Automations belong to a project. Reading them needs `automation:read` in
     the project, managing them `automation:manage` (project admins: the
@@ -23,6 +27,8 @@ security:
 tags:
   - name: automations
   - name: runs
+  - name: workflows
+  - name: workflow-runs
 
 paths:
   /v1/organizations/{organizationId}/projects/{projectId}/automations:
@@ -254,6 +260,426 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [workflows]
+      operationId: listWorkflows
+      x-permission: "`automation:read` in the project"
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/WorkflowStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [workflows]
+      operationId: createWorkflow
+      x-permission: "`automation:manage` in the project"
+      description: A workflow, `active`, without versions yet (`../docs/workflows.md`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      tags: [workflows]
+      operationId: getWorkflow
+      x-permission: "`automation:read` in the project"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [workflows]
+      operationId: updateWorkflow
+      x-permission: "`automation:manage` in the project"
+      description: Replaces its name and description (not an archived one's).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/archive:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      tags: [workflows]
+      operationId: archiveWorkflow
+      x-permission: "`automation:manage` in the project"
+      description: For good (idempotent); no automation starts it again. Its runs carry on.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Archived (or already archived)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      tags: [workflows]
+      operationId: listWorkflowVersions
+      x-permission: "`automation:read` in the project"
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [workflows]
+      operationId: createWorkflowVersion
+      x-permission: "`automation:manage` in the project"
+      description: |
+        A `draft` with the next number. Its definition is checked
+        (`../docs/workflows.md`, Definitions): `400` with a pointer per problem.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowVersionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/VersionId"
+    get:
+      tags: [workflows]
+      operationId: getWorkflowVersion
+      x-permission: "`automation:read` in the project"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [workflows]
+      operationId: updateWorkflowVersion
+      x-permission: "`automation:manage` in the project"
+      description: Replaces a draft's definition (`WORKFLOW_VERSION_NOT_DRAFT` for any other).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowVersionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}/publish:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/VersionId"
+    post:
+      tags: [workflows]
+      operationId: publishWorkflowVersion
+      x-permission: "`automation:manage` in the project"
+      description: |
+        Publishes a draft (idempotent for the published one); the version
+        published before is `deprecated`. Runs started afterwards pin it;
+        runs in flight keep theirs.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Published
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      tags: [workflow-runs]
+      operationId: listWorkflowRuns
+      x-permission: "`automation:read` in the project"
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/WorkflowRunStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowRunPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/RunId"
+    get:
+      tags: [workflow-runs]
+      operationId: getWorkflowRun
+      x-permission: "`automation:read` in the project"
+      description: The run with every step it ran, in order.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowRunDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/RunId"
+    post:
+      tags: [workflow-runs]
+      operationId: cancelWorkflowRun
+      x-permission: "`automation:manage` in the project"
+      description: |
+        Stops a running run (idempotent for a cancelled one;
+        `WORKFLOW_RUN_ENDED` for one that ended otherwise): its running task
+        is cancelled through Hephaestus's `task.cancel`, a wait or an
+        approval stops waiting.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Cancelled
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowRunDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/steps/{stepRunId}/approve:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/RunId"
+      - $ref: "#/components/parameters/StepRunId"
+    post:
+      tags: [workflow-runs]
+      operationId: approveWorkflowStep
+      x-permission: "`task:approve` in the project (people only)"
+      description: Approves a waiting `approval` step; the run goes on to its `next`. `WORKFLOW_STEP_NOT_WAITING` once it's decided, timed out or the run ended.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowRunDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/steps/{stepRunId}/reject:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/RunId"
+      - $ref: "#/components/parameters/StepRunId"
+    post:
+      tags: [workflow-runs]
+      operationId: rejectWorkflowStep
+      x-permission: "`task:approve` in the project (people only)"
+      description: Rejects a waiting `approval` step; the run goes on to its `onRejected`, or fails. `WORKFLOW_STEP_NOT_WAITING` once it's decided, timed out or the run ended.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Decided
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowRunDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
 components:
   parameters:
     OrganizationId:
@@ -268,6 +694,26 @@ components:
       schema: { type: string, format: uuid }
     AutomationId:
       name: automationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    WorkflowId:
+      name: workflowId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    StepRunId:
+      name: stepRunId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -304,6 +750,10 @@ components:
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
         - AUTOMATION_ARCHIVED
+        - WORKFLOW_ARCHIVED
+        - WORKFLOW_VERSION_NOT_DRAFT
+        - WORKFLOW_RUN_ENDED
+        - WORKFLOW_STEP_NOT_WAITING
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -518,14 +968,25 @@ components:
       type: object
       additionalProperties: false
       description: |
-        The task to start: exactly one of `task` and `template` for a
-        `github.issue`, `schedule` or `hephaestus.task` trigger, neither for
-        `ergon.work-assigned` (the task is the work item's).
+        What to start: exactly one of `task`, `template` and `workflow` for
+        a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
+        `ergon.work-assigned` (the task is the work item's). A `workflow`
+        runs its published version's steps (`../docs/workflows.md`); its
+        tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
+        and set their own review kinds, so `reviewArtifactKinds` and
+        `concurrency` are refused with it.
         `workInRepository` is for `github.issue` only; the other triggers
         name their repository link themselves.
       properties:
         task: { $ref: "#/components/schemas/AutomationTaskAction" }
         template: { $ref: "#/components/schemas/AutomationTemplateAction" }
+        workflow:
+          type: object
+          additionalProperties: false
+          required: [workflowId]
+          description: A workflow of the project, not archived (checked when saved).
+          properties:
+            workflowId: { type: string, format: uuid }
         serviceAccountId:
           type: string
           format: uuid
@@ -649,7 +1110,7 @@ components:
     # ---------- runs ----------
     AutomationRunStatus:
       type: string
-      description: "`requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created; `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it."
+      description: "`requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created (or a workflow run started: `workflowRunId`); `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it."
       enum: [requested, created, skipped, rejected]
     AutomationRunResponse:
       type: object
@@ -660,6 +1121,7 @@ components:
           status,
           event,
           taskId,
+          workflowRunId,
           rejection,
           createdAt,
           updatedAt,
@@ -740,8 +1202,12 @@ components:
         taskId:
           type: [string, "null"]
           format: uuid
+        workflowRunId:
+          description: The workflow run it started, for a `workflow` action.
+          type: [string, "null"]
+          format: uuid
         rejection:
-          description: Hephaestus's reason, for a `rejected` or `skipped` run.
+          description: Hephaestus's reason, for a `rejected` or `skipped` run (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED` for a workflow that can't start).
           oneOf:
             - type: "null"
             - type: object
@@ -759,3 +1225,405 @@ components:
           type: array
           items: { $ref: "#/components/schemas/AutomationRunResponse" }
         nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
+    # ---------- workflows ----------
+    WorkflowStatus:
+      type: string
+      description: "`active` can be started; `archived` never again (its runs carry on)."
+      enum: [active, archived]
+    WorkflowRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+    WorkflowResponse:
+      type: object
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          name,
+          description,
+          status,
+          publishedVersionId,
+          latestVersion,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/WorkflowStatus" }
+        publishedVersionId:
+          description: The version automations start; null until one is published.
+          type: [string, "null"]
+          format: uuid
+        latestVersion:
+          description: The highest version number; 0 before the first.
+          type: integer
+          minimum: 0
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version:
+          type: integer
+          minimum: 1
+          description: The workflow's own revision (its ETag), not a definition's number.
+    WorkflowPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkflowResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+    WorkflowVersionStatus:
+      type: string
+      description: "`draft` can be replaced and published; `published` is what automations start (one at a time); `deprecated` was published before."
+      enum: [draft, published, deprecated]
+    WorkflowVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [definition]
+      properties:
+        definition: { $ref: "#/components/schemas/WorkflowDefinition" }
+    WorkflowVersionResponse:
+      type: object
+      required:
+        [
+          id,
+          workflowId,
+          number,
+          status,
+          definition,
+          createdBy,
+          createdAt,
+          updatedAt,
+          publishedAt,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        number: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/WorkflowVersionStatus" }
+        definition: { $ref: "#/components/schemas/WorkflowDefinition" }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+          description: Its revision (ETag).
+    WorkflowVersionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkflowVersionResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+    StepKey:
+      type: string
+      pattern: "^[a-z][a-zA-Z0-9_-]{0,63}$"
+      description: A step's name in its definition, e.g. `triage`.
+    NextStep:
+      description: The step that comes next; null or left out ends the run (see each field).
+      oneOf:
+        - type: "null"
+        - $ref: "#/components/schemas/StepKey"
+    Duration:
+      type: string
+      pattern: "^P(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$"
+      maxLength: 30
+      description: An ISO 8601 duration in days, hours, minutes and seconds, e.g. `P1D`, `PT2H30M`.
+      examples: ["PT1H"]
+    WorkflowDefinition:
+      type: object
+      additionalProperties: false
+      required: [start, steps]
+      description: |
+        The steps and where the run starts (`../docs/workflows.md`,
+        Definitions). Texts and conditions use `trigger.*` (the starting
+        automation's trigger's fields), `steps.<key>.<result>`, `run.id`,
+        `workflow.id` and `automation.id`.
+      properties:
+        start: { $ref: "#/components/schemas/StepKey" }
+        steps:
+          type: object
+          minProperties: 1
+          maxProperties: 50
+          propertyNames: { $ref: "#/components/schemas/StepKey" }
+          additionalProperties: { $ref: "#/components/schemas/WorkflowStep" }
+    WorkflowStep:
+      oneOf:
+        - $ref: "#/components/schemas/TaskStep"
+        - $ref: "#/components/schemas/WaitStep"
+        - $ref: "#/components/schemas/ApprovalStep"
+        - $ref: "#/components/schemas/BranchStep"
+        - $ref: "#/components/schemas/EndStep"
+    TaskStep:
+      type: object
+      additionalProperties: false
+      required: [type]
+      description: |
+        Starts a task in Hephaestus: exactly one of `task` and `template`.
+        It runs as the starting automation's service account, with its
+        pinned knowledge and `maxActiveTasks`.
+      properties:
+        type: { type: string, const: task }
+        task: { $ref: "#/components/schemas/AutomationTaskAction" }
+        template: { $ref: "#/components/schemas/AutomationTemplateAction" }
+        workInRepository:
+          type: boolean
+          description: The task works in the repository link the automation's event gave. Defaults to true.
+        reviewArtifactKinds:
+          type: array
+          description: Artifact kinds that need approval before delivery (`*` for all).
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 50 }
+        next:
+          description: After the task succeeded; none ends the run, succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+        onFailure:
+          description: After it failed, was cancelled or was refused; none fails the run (`STEP_FAILED`).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+    WaitStep:
+      type: object
+      additionalProperties: false
+      required: [type, duration]
+      properties:
+        type: { type: string, const: wait }
+        duration:
+          description: 1 minute to 30 days.
+          $ref: "#/components/schemas/Duration"
+        next:
+          description: After the wait; none ends the run, succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+    ApprovalStep:
+      type: object
+      additionalProperties: false
+      required: [type, title]
+      description: People with `task:approve` in the project approve or reject it.
+      properties:
+        type: { type: string, const: approval }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        instructions: { type: string, maxLength: 10000 }
+        timeout:
+          description: How long it waits (up to 30 days); null or left out waits until decided or the run is cancelled.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Duration"
+        next:
+          description: When approved; none ends the run, succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+        onRejected:
+          description: When rejected; none fails the run (`APPROVAL_REJECTED`).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+        onTimeout:
+          description: When the timeout passed; none fails the run (`APPROVAL_TIMED_OUT`).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+    BranchStep:
+      type: object
+      additionalProperties: false
+      required: [type, cases]
+      description: Goes on to the first case whose `when` holds, else `otherwise`.
+      properties:
+        type: { type: string, const: branch }
+        cases:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [when, next]
+            properties:
+              when: { $ref: "#/components/schemas/Condition" }
+              next: { $ref: "#/components/schemas/StepKey" }
+        otherwise:
+          description: When no case holds; none ends the run, succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+    EndStep:
+      type: object
+      additionalProperties: false
+      required: [type, outcome]
+      properties:
+        type: { type: string, const: end }
+        outcome: { type: string, enum: [succeeded, failed] }
+        message: { type: string, maxLength: 1000 }
+    Condition:
+      description: |
+        `all`, `any` or `not` of others, or a test of one `field`: `equals`
+        a value, is `in` a list, or `exists`. A missing field equals nothing
+        and doesn't exist. At most 5 deep.
+      type: object
+      additionalProperties: false
+      properties:
+        all:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Condition" }
+        any:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Condition" }
+        not: { $ref: "#/components/schemas/Condition" }
+        field:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: e.g. `steps.triage.outcome`, `trigger.issue.number`.
+        equals:
+          description: A string, number, boolean or null.
+          type: [string, number, boolean, "null"]
+        in:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { type: [string, number, boolean] }
+        exists: { type: boolean }
+
+    # ---------- workflow runs ----------
+    WorkflowRunStatus:
+      type: string
+      enum: [running, succeeded, failed, cancelled]
+    WorkflowRunFailure:
+      description: Why it failed; null unless `failed`.
+      oneOf:
+        - type: "null"
+        - type: object
+          required: [code, message, stepKey]
+          properties:
+            code:
+              type: string
+              description: "`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`."
+            message: { type: string }
+            stepKey:
+              type: [string, "null"]
+    WorkflowRunResponse:
+      type: object
+      required:
+        [
+          id,
+          workflowId,
+          workflowVersionId,
+          workflowVersionNumber,
+          automationId,
+          automationRunId,
+          status,
+          currentStep,
+          serviceAccountId,
+          repositoryLinkId,
+          failure,
+          createdAt,
+          updatedAt,
+          endedAt,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowVersionId: { type: string, format: uuid }
+        workflowVersionNumber: { type: integer, minimum: 1 }
+        automationId: { type: string, format: uuid }
+        automationRunId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/WorkflowRunStatus" }
+        currentStep:
+          description: The step running or waiting; null once it ended.
+          type: [string, "null"]
+        serviceAccountId: { type: string, format: uuid }
+        repositoryLinkId:
+          type: [string, "null"]
+          format: uuid
+        failure: { $ref: "#/components/schemas/WorkflowRunFailure" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        endedAt:
+          type: [string, "null"]
+          format: date-time
+        version: { type: integer, minimum: 1 }
+    WorkflowRunPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkflowRunResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+    WorkflowStepRunStatus:
+      type: string
+      description: "`running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run."
+      enum: [running, waiting, completed, cancelled]
+    WorkflowStepRunResponse:
+      type: object
+      required:
+        [id, key, type, status, taskId, result, wakeAt, startedAt, endedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: A task step's `task.create` idempotency key; an approval's ID for deciding it.
+        key: { type: string }
+        type: { type: string, enum: [task, wait, approval, branch, end] }
+        status: { $ref: "#/components/schemas/WorkflowStepRunStatus" }
+        taskId:
+          type: [string, "null"]
+          format: uuid
+        result:
+          description: "What it came to (`outcome` and the type's fields, `../docs/workflows.md`); null until completed."
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties:
+                type: [string, "null"]
+        wakeAt:
+          description: When a wait ends, or an approval times out.
+          type: [string, "null"]
+          format: date-time
+        startedAt: { type: string, format: date-time }
+        endedAt:
+          type: [string, "null"]
+          format: date-time
+    WorkflowRunDetail:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowRunResponse"
+        - type: object
+          required: [steps]
+          properties:
+            steps:
+              type: array
+              description: Every step it ran, in order (at most 200).
+              items: { $ref: "#/components/schemas/WorkflowStepRunResponse" }
+    ApprovalDecisionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        comment: { type: string, maxLength: 2000 }

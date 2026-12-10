@@ -186,7 +186,10 @@ describe('triggers', () => {
 
   it('refuses an action with neither or both kinds, or unknown fields', () => {
     expect(actionProblems(issueTrigger, { serviceAccountId: 'sa' })).toEqual([
-      { pointer: '/action', detail: 'Give exactly one of task and template.' },
+      {
+        pointer: '/action',
+        detail: 'Give exactly one of task, template and workflow.',
+      },
     ]);
     expect(
       actionProblems(issueTrigger, {
@@ -203,6 +206,27 @@ describe('triggers', () => {
       '/action/task/instructions',
       '/action/template/inputs/issue',
     ]);
+  });
+
+  it('starts a workflow without review kinds or a concurrency key', () => {
+    const workflow = { workflowId: 'w' };
+    expect(
+      actionProblems(issueTrigger, { serviceAccountId: 'sa', workflow }),
+    ).toEqual([]);
+    expect(
+      actionProblems(issueTrigger, {
+        serviceAccountId: 'sa',
+        workflow,
+        reviewArtifactKinds: ['text'],
+        concurrency: { key: '{{issue.number}}', policy: 'queue' },
+      }).map((problem) => problem.pointer),
+    ).toEqual(['/action/reviewArtifactKinds', '/action/concurrency']);
+    expect(
+      actionProblems(
+        { type: 'ergon.work-assigned' },
+        { serviceAccountId: 'sa', workflow },
+      ).map((problem) => problem.pointer),
+    ).toEqual(['/action']);
   });
 });
 

@@ -140,6 +140,255 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkflows"];
+        put?: never;
+        /** @description A workflow, `active`, without versions yet (`../docs/workflows.md`). */
+        post: operations["createWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkflow"];
+        /** @description Replaces its name and description (not an archived one's). */
+        put: operations["updateWorkflow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For good (idempotent); no automation starts it again. Its runs carry on. */
+        post: operations["archiveWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkflowVersions"];
+        put?: never;
+        /**
+         * @description A `draft` with the next number. Its definition is checked
+         *     (`../docs/workflows.md`, Definitions): `400` with a pointer per problem.
+         */
+        post: operations["createWorkflowVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkflowVersion"];
+        /** @description Replaces a draft's definition (`WORKFLOW_VERSION_NOT_DRAFT` for any other). */
+        put: operations["updateWorkflowVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Publishes a draft (idempotent for the published one); the version
+         *     published before is `deprecated`. Runs started afterwards pin it;
+         *     runs in flight keep theirs.
+         */
+        post: operations["publishWorkflowVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkflowRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /** @description The run with every step it ran, in order. */
+        get: operations["getWorkflowRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Stops a running run (idempotent for a cancelled one;
+         *     `WORKFLOW_RUN_ENDED` for one that ended otherwise): its running task
+         *     is cancelled through Hephaestus's `task.cancel`, a wait or an
+         *     approval stops waiting.
+         */
+        post: operations["cancelWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/steps/{stepRunId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+                stepRunId: components["parameters"]["StepRunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approves a waiting `approval` step; the run goes on to its `next`. `WORKFLOW_STEP_NOT_WAITING` once it's decided, timed out or the run ended. */
+        post: operations["approveWorkflowStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/steps/{stepRunId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+                stepRunId: components["parameters"]["StepRunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Rejects a waiting `approval` step; the run goes on to its `onRejected`, or fails. `WORKFLOW_STEP_NOT_WAITING` once it's decided, timed out or the run ended. */
+        post: operations["rejectWorkflowStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -177,7 +426,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "AUTOMATION_ARCHIVED";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "AUTOMATION_ARCHIVED" | "WORKFLOW_ARCHIVED" | "WORKFLOW_VERSION_NOT_DRAFT" | "WORKFLOW_RUN_ENDED" | "WORKFLOW_STEP_NOT_WAITING";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -337,15 +586,24 @@ export interface components {
             };
         };
         /**
-         * @description The task to start: exactly one of `task` and `template` for a
-         *     `github.issue`, `schedule` or `hephaestus.task` trigger, neither for
-         *     `ergon.work-assigned` (the task is the work item's).
+         * @description What to start: exactly one of `task`, `template` and `workflow` for
+         *     a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
+         *     `ergon.work-assigned` (the task is the work item's). A `workflow`
+         *     runs its published version's steps (`../docs/workflows.md`); its
+         *     tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
+         *     and set their own review kinds, so `reviewArtifactKinds` and
+         *     `concurrency` are refused with it.
          *     `workInRepository` is for `github.issue` only; the other triggers
          *     name their repository link themselves.
          */
         AutomationAction: {
             task?: components["schemas"]["AutomationTaskAction"];
             template?: components["schemas"]["AutomationTemplateAction"];
+            /** @description A workflow of the project, not archived (checked when saved). */
+            workflow?: {
+                /** Format: uuid */
+                workflowId: string;
+            };
             /**
              * Format: uuid
              * @description The Pistis service account the tasks run as. Leave it out when
@@ -435,7 +693,7 @@ export interface components {
             nextCursor: components["schemas"]["NextCursor"];
         };
         /**
-         * @description `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created; `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
+         * @description `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created (or a workflow run started: `workflowRunId`); `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
          * @enum {string}
          */
         AutomationRunStatus: "requested" | "created" | "skipped" | "rejected";
@@ -506,7 +764,12 @@ export interface components {
             };
             /** Format: uuid */
             taskId: string | null;
-            /** @description Hephaestus's reason, for a `rejected` or `skipped` run. */
+            /**
+             * Format: uuid
+             * @description The workflow run it started, for a `workflow` action.
+             */
+            workflowRunId: string | null;
+            /** @description Hephaestus's reason, for a `rejected` or `skipped` run (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED` for a workflow that can't start). */
             rejection: null | {
                 code: string;
                 message: string;
@@ -519,6 +782,251 @@ export interface components {
         AutomationRunPage: {
             items: components["schemas"]["AutomationRunResponse"][];
             nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description `active` can be started; `archived` never again (its runs carry on).
+         * @enum {string}
+         */
+        WorkflowStatus: "active" | "archived";
+        WorkflowRequest: {
+            name: string;
+            description?: string;
+        };
+        WorkflowResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string;
+            name: string;
+            description: string;
+            status: components["schemas"]["WorkflowStatus"];
+            /**
+             * Format: uuid
+             * @description The version automations start; null until one is published.
+             */
+            publishedVersionId: string | null;
+            /** @description The highest version number; 0 before the first. */
+            latestVersion: number;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The workflow's own revision (its ETag), not a definition's number. */
+            version: number;
+        };
+        WorkflowPage: {
+            items: components["schemas"]["WorkflowResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description `draft` can be replaced and published; `published` is what automations start (one at a time); `deprecated` was published before.
+         * @enum {string}
+         */
+        WorkflowVersionStatus: "draft" | "published" | "deprecated";
+        WorkflowVersionRequest: {
+            definition: components["schemas"]["WorkflowDefinition"];
+        };
+        WorkflowVersionResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            number: number;
+            status: components["schemas"]["WorkflowVersionStatus"];
+            definition: components["schemas"]["WorkflowDefinition"];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** @description Its revision (ETag). */
+            version: number;
+        };
+        WorkflowVersionPage: {
+            items: components["schemas"]["WorkflowVersionResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description A step's name in its definition, e.g. `triage`. */
+        StepKey: string;
+        /** @description The step that comes next; null or left out ends the run (see each field). */
+        NextStep: null | components["schemas"]["StepKey"];
+        /**
+         * @description An ISO 8601 duration in days, hours, minutes and seconds, e.g. `P1D`, `PT2H30M`.
+         * @example PT1H
+         */
+        Duration: string;
+        /**
+         * @description The steps and where the run starts (`../docs/workflows.md`,
+         *     Definitions). Texts and conditions use `trigger.*` (the starting
+         *     automation's trigger's fields), `steps.<key>.<result>`, `run.id`,
+         *     `workflow.id` and `automation.id`.
+         */
+        WorkflowDefinition: {
+            start: components["schemas"]["StepKey"];
+            steps: {
+                [key: string]: components["schemas"]["WorkflowStep"];
+            };
+        };
+        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"];
+        /**
+         * @description Starts a task in Hephaestus: exactly one of `task` and `template`.
+         *     It runs as the starting automation's service account, with its
+         *     pinned knowledge and `maxActiveTasks`.
+         */
+        TaskStep: {
+            /** @constant */
+            type: "task";
+            task?: components["schemas"]["AutomationTaskAction"];
+            template?: components["schemas"]["AutomationTemplateAction"];
+            /** @description The task works in the repository link the automation's event gave. Defaults to true. */
+            workInRepository?: boolean;
+            /** @description Artifact kinds that need approval before delivery (`*` for all). */
+            reviewArtifactKinds?: string[];
+            /** @description After the task succeeded; none ends the run, succeeded. */
+            next?: null | components["schemas"]["StepKey"];
+            /** @description After it failed, was cancelled or was refused; none fails the run (`STEP_FAILED`). */
+            onFailure?: null | components["schemas"]["StepKey"];
+        };
+        WaitStep: {
+            /** @constant */
+            type: "wait";
+            /** @description 1 minute to 30 days. */
+            duration: components["schemas"]["Duration"];
+            /** @description After the wait; none ends the run, succeeded. */
+            next?: null | components["schemas"]["StepKey"];
+        };
+        /** @description People with `task:approve` in the project approve or reject it. */
+        ApprovalStep: {
+            /** @constant */
+            type: "approval";
+            title: string;
+            instructions?: string;
+            /** @description How long it waits (up to 30 days); null or left out waits until decided or the run is cancelled. */
+            timeout?: null | components["schemas"]["Duration"];
+            /** @description When approved; none ends the run, succeeded. */
+            next?: null | components["schemas"]["StepKey"];
+            /** @description When rejected; none fails the run (`APPROVAL_REJECTED`). */
+            onRejected?: null | components["schemas"]["StepKey"];
+            /** @description When the timeout passed; none fails the run (`APPROVAL_TIMED_OUT`). */
+            onTimeout?: null | components["schemas"]["StepKey"];
+        };
+        /** @description Goes on to the first case whose `when` holds, else `otherwise`. */
+        BranchStep: {
+            /** @constant */
+            type: "branch";
+            cases: {
+                when: components["schemas"]["Condition"];
+                next: components["schemas"]["StepKey"];
+            }[];
+            /** @description When no case holds; none ends the run, succeeded. */
+            otherwise?: null | components["schemas"]["StepKey"];
+        };
+        EndStep: {
+            /** @constant */
+            type: "end";
+            /** @enum {string} */
+            outcome: "succeeded" | "failed";
+            message?: string;
+        };
+        /**
+         * @description `all`, `any` or `not` of others, or a test of one `field`: `equals`
+         *     a value, is `in` a list, or `exists`. A missing field equals nothing
+         *     and doesn't exist. At most 5 deep.
+         */
+        Condition: {
+            all?: components["schemas"]["Condition"][];
+            any?: components["schemas"]["Condition"][];
+            not?: components["schemas"]["Condition"];
+            /** @description e.g. `steps.triage.outcome`, `trigger.issue.number`. */
+            field?: string;
+            /** @description A string, number, boolean or null. */
+            equals?: string | number | boolean | null;
+            in?: (string | number | boolean)[];
+            exists?: boolean;
+        };
+        /** @enum {string} */
+        WorkflowRunStatus: "running" | "succeeded" | "failed" | "cancelled";
+        /** @description Why it failed; null unless `failed`. */
+        WorkflowRunFailure: null | {
+            /** @description `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`. */
+            code: string;
+            message: string;
+            stepKey: string | null;
+        };
+        WorkflowRunResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** Format: uuid */
+            workflowVersionId: string;
+            workflowVersionNumber: number;
+            /** Format: uuid */
+            automationId: string;
+            /** Format: uuid */
+            automationRunId: string;
+            status: components["schemas"]["WorkflowRunStatus"];
+            /** @description The step running or waiting; null once it ended. */
+            currentStep: string | null;
+            /** Format: uuid */
+            serviceAccountId: string;
+            /** Format: uuid */
+            repositoryLinkId: string | null;
+            failure: components["schemas"]["WorkflowRunFailure"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            version: number;
+        };
+        WorkflowRunPage: {
+            items: components["schemas"]["WorkflowRunResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description `running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run.
+         * @enum {string}
+         */
+        WorkflowStepRunStatus: "running" | "waiting" | "completed" | "cancelled";
+        WorkflowStepRunResponse: {
+            /**
+             * Format: uuid
+             * @description A task step's `task.create` idempotency key; an approval's ID for deciding it.
+             */
+            id: string;
+            key: string;
+            /** @enum {string} */
+            type: "task" | "wait" | "approval" | "branch" | "end";
+            status: components["schemas"]["WorkflowStepRunStatus"];
+            /** Format: uuid */
+            taskId: string | null;
+            /** @description What it came to (`outcome` and the type's fields, `../docs/workflows.md`); null until completed. */
+            result: null | {
+                [key: string]: string | null;
+            };
+            /**
+             * Format: date-time
+             * @description When a wait ends, or an approval times out.
+             */
+            wakeAt: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+        };
+        WorkflowRunDetail: components["schemas"]["WorkflowRunResponse"] & {
+            /** @description Every step it ran, in order (at most 200). */
+            steps: components["schemas"]["WorkflowStepRunResponse"][];
+        };
+        ApprovalDecisionRequest: {
+            comment?: string;
         };
         /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
         ProblemFieldError: {
@@ -626,6 +1134,10 @@ export interface components {
         OrganizationId: string;
         ProjectId: string;
         AutomationId: string;
+        WorkflowId: string;
+        VersionId: string;
+        RunId: string;
+        StepRunId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -964,6 +1476,558 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkflows: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkflowStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    archiveWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived (or already archived) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listWorkflowVersions: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkflowVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkflowVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkflowVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    publishWorkflowVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkflowRuns: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkflowRunStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    approveWorkflowStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+                stepRunId: components["parameters"]["StepRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    rejectWorkflowStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                workflowId: components["parameters"]["WorkflowId"];
+                runId: components["parameters"]["RunId"];
+                stepRunId: components["parameters"]["StepRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
         };
     };
 }

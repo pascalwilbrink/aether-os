@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kairos events
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Events Kairos publishes to the `kairos.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -9,10 +9,13 @@ info:
     the event ID as AMQP `messageId` and the event type as `type`.
 
     Delivery is at least once (transactional outbox and relay): deduplicate
-    on `eventId`. `automation.triggered` has the run as its aggregate.
+    on `eventId`. `automation.triggered` has the run as its aggregate;
+    `workflow-run.*` the workflow run (`../docs/workflows.md`).
 
     Kairos also sends the `task.create` command to Hephaestus
-    (`hephaestus.asyncapi.yaml`); the run's ID is its idempotency key.
+    (`hephaestus.asyncapi.yaml`); the run's ID (a workflow's task step's
+    ID) is its idempotency key. A cancelled workflow run's task gets
+    `task.cancel`.
 
 defaultContentType: application/json
 
@@ -36,6 +39,10 @@ channels:
           autoDelete: false
     messages:
       automationTriggered: { $ref: "#/components/messages/automationTriggered" }
+      workflowRunStarted: { $ref: "#/components/messages/workflowRunStarted" }
+      workflowRunApprovalRequested:
+        { $ref: "#/components/messages/workflowRunApprovalRequested" }
+      workflowRunEnded: { $ref: "#/components/messages/workflowRunEnded" }
 
 operations:
   publishKairosEvents:
@@ -43,6 +50,9 @@ operations:
     channel: { $ref: "#/channels/kairosEvents" }
     messages:
       - $ref: "#/channels/kairosEvents/messages/automationTriggered"
+      - $ref: "#/channels/kairosEvents/messages/workflowRunStarted"
+      - $ref: "#/channels/kairosEvents/messages/workflowRunApprovalRequested"
+      - $ref: "#/channels/kairosEvents/messages/workflowRunEnded"
 
 components:
   messages:
@@ -56,6 +66,37 @@ components:
             properties:
               eventType: { const: automation.triggered }
               payload: { $ref: "#/components/schemas/AutomationTriggered" }
+    workflowRunStarted:
+      name: workflow-run.started
+      summary: An automation started a workflow run.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: workflow-run.started }
+              payload: { $ref: "#/components/schemas/WorkflowRunStarted" }
+    workflowRunApprovalRequested:
+      name: workflow-run.approval-requested
+      summary: A workflow run waits for people with `task:approve` in the project to approve or reject a step (Kerykes, Iris).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: workflow-run.approval-requested }
+              payload:
+                { $ref: "#/components/schemas/WorkflowRunApprovalRequested" }
+    workflowRunEnded:
+      name: workflow-run.ended
+      summary: A workflow run succeeded, failed or was cancelled.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: workflow-run.ended }
+              payload: { $ref: "#/components/schemas/WorkflowRunEnded" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -121,4 +162,45 @@ components:
           description: The GitHub webhook delivery; null for a work assignment or a schedule.
           oneOf:
             - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    WorkflowRunStarted:
+      type: object
+      additionalProperties: false
+      required:
+        [runId, workflowId, workflowVersionId, automationId, automationRunId]
+      properties:
+        runId: { $ref: "#/components/schemas/Uuid" }
+        workflowId: { $ref: "#/components/schemas/Uuid" }
+        workflowVersionId: { $ref: "#/components/schemas/Uuid" }
+        automationId: { $ref: "#/components/schemas/Uuid" }
+        automationRunId: { $ref: "#/components/schemas/Uuid" }
+    WorkflowRunApprovalRequested:
+      type: object
+      additionalProperties: false
+      required: [runId, workflowId, stepRunId, stepKey, title, timeoutAt]
+      properties:
+        runId: { $ref: "#/components/schemas/Uuid" }
+        workflowId: { $ref: "#/components/schemas/Uuid" }
+        stepRunId:
+          description: What the decision is made on (`…/steps/{stepRunId}/approve`).
+          $ref: "#/components/schemas/Uuid"
+        stepKey: { type: string }
+        title: { type: string }
+        timeoutAt:
+          description: When it stops waiting; null for no timeout.
+          oneOf:
+            - { type: string, format: date-time }
+            - type: "null"
+    WorkflowRunEnded:
+      type: object
+      additionalProperties: false
+      required: [runId, workflowId, status, failureCode]
+      properties:
+        runId: { $ref: "#/components/schemas/Uuid" }
+        workflowId: { $ref: "#/components/schemas/Uuid" }
+        status: { enum: [succeeded, failed, cancelled] }
+        failureCode:
+          description: Why it failed (`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`); null otherwise.
+          oneOf:
+            - type: string
             - type: "null"

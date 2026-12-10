@@ -125,17 +125,36 @@ export function actionProblems(
 ): { pointer: string; detail: string }[] {
   const problems: { pointer: string; detail: string }[] = [];
   const work = trigger.type === 'ergon.work-assigned';
-  if (work && (action.task || action.template)) {
+  const given = [action.task, action.template, action.workflow].filter(
+    (entry) => entry !== undefined,
+  ).length;
+  if (work && given > 0) {
     problems.push({
       pointer: '/action',
       detail:
-        "A work trigger's task is the work item's: give neither task nor template.",
+        "A work trigger's task is the work item's: give none of task, template and workflow.",
     });
-  } else if (!work && !action.task === !action.template) {
+  } else if (!work && given !== 1) {
     problems.push({
       pointer: '/action',
-      detail: 'Give exactly one of task and template.',
+      detail: 'Give exactly one of task, template and workflow.',
     });
+  }
+  if (action.workflow) {
+    // Its steps set their own review kinds; a run-wide key isn't built yet.
+    if (action.reviewArtifactKinds?.length) {
+      problems.push({
+        pointer: '/action/reviewArtifactKinds',
+        detail:
+          "A workflow's task steps say which artifacts need review: leave reviewArtifactKinds out.",
+      });
+    }
+    if (action.concurrency) {
+      problems.push({
+        pointer: '/action/concurrency',
+        detail: "A workflow's tasks take no concurrency key: leave it out.",
+      });
+    }
   }
   const fields: readonly string[] = work
     ? WORK_FIELDS

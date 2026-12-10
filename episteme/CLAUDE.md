@@ -84,7 +84,7 @@ The brief that started Episteme used some service names that differ from this re
 | Model calls and embeddings | **Pylon** (`../pylon`) | (not mentioned) |
 | Automations: event-driven triggers bound to agents | **Kairos** (`../kairos`) | Kairos (described as a general workflow orchestrator) |
 
-Kairos is narrower in this repository than in the brief: today it binds triggers (GitHub issue events) to agents and creates tasks in Hephaestus. Schedules, waits, branching and human approval steps are not built. Anything Episteme expects from "Kairos as a workflow engine" is a dependency to confirm, not something to rely on (Open questions, 7).
+Kairos is narrower in this repository than in the brief: today it binds triggers (GitHub issue events) to agents and creates tasks in Hephaestus. Schedules are now built, and so are workflows with waits, branches and human approval steps (`../docs/workflows.md`, 2026-12-10), started by automations. Anything Episteme expects from "Kairos as a workflow engine" is a dependency to confirm, not something to rely on (Open questions, 7).
 
 ## Where Episteme sits
 

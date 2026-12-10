@@ -11,6 +11,7 @@ process.env.RABBITMQ_URL = inject('rabbitmqUrl');
 process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
 // Tests fire schedules themselves (ScheduleRunner.tick).
 process.env.SCHEDULE_INTERVAL_MS = '0';
+process.env.WORKFLOW_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 // Test apps trust the run's test keys (test/tokens.ts) instead of Pistis.
 const { tokens } = await import('./tokens.js');

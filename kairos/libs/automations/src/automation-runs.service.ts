@@ -17,17 +17,16 @@ import {
   type ProxenosEvents,
 } from '@kairos/core';
 
-import { AutomationAccessDeniedError, AutomationTokens } from '@kairos/tenancy';
-
 import { AutomationRunEntity, type RunEvent } from './automation-run.entity.js';
 import type {
   AutomationEntity,
   StoredTaskTrigger,
   StoredWorkTrigger,
 } from './automation.entity.js';
-import { ErgonClient, type WorkItem } from './ergon-client.js';
 import { AutomationMapper } from './automation.mapper.js';
 import { AutomationsService } from './automations.service.js';
+import { WorkReader } from './work-reader.js';
+import { WorkflowRunsService } from './workflows/workflow-runs.service.js';
 import {
   scheduleEventId,
   scheduleFieldsOf,
@@ -72,8 +71,8 @@ export class AutomationRunsService {
     private readonly mapper: AutomationMapper,
     private readonly domainEvents: DomainEvents,
     private readonly events: KairosEvents,
-    private readonly ergon: ErgonClient,
-    private readonly tokens: AutomationTokens,
+    private readonly work: WorkReader,
+    private readonly workflowRuns: WorkflowRunsService,
   ) {}
 
   async list(
@@ -138,7 +137,7 @@ export class AutomationRunsService {
     if (automations.length === 0) return;
     const { workItemId, assignmentId, assignee, workItemTitle } = event.payload;
     for (const automation of automations) {
-      const { workItem, denied } = await this.readWork(automation, workItemId);
+      const { workItem, denied } = await this.work.read(automation, workItemId);
       const skip = denied ?? workSkipReason(workItem, assignee.id);
       const run = await this.insertRun(automation, event.eventId, {
         eventId: event.eventId,
@@ -200,44 +199,6 @@ export class AutomationRunsService {
   }
 
   /**
-   * The work item as the automation sees it: read with a token acting for
-   * it, or the reason its account may not.
-   */
-  private async readWork(
-    automation: AutomationEntity,
-    workItemId: string,
-  ): Promise<{
-    workItem: WorkItem | null;
-    denied: { code: string; message: string } | null;
-  }> {
-    const tokens = this.tokens.for({
-      organizationId: automation.organizationId,
-      projectId: automation.projectId,
-      automationId: automation.id,
-      serviceAccountId: automation.action.serviceAccountId,
-    });
-    try {
-      return {
-        workItem: await this.ergon.getWorkItem(
-          automation.organizationId,
-          workItemId,
-          tokens,
-        ),
-        denied: null,
-      };
-    } catch (error) {
-      if (!(error instanceof AutomationAccessDeniedError)) throw error;
-      this.logger.warn(
-        `Automation ${automation.id} may not read work item ${workItemId}: ${error.reason}`,
-      );
-      return {
-        workItem: null,
-        denied: { code: 'AUTOMATION_ACCESS_DENIED', message: error.reason },
-      };
-    }
-  }
-
-  /**
    * A schedule came due (`ScheduleRunner`, in its transaction, the
    * automation locked): a run for the time it fires for, unless that time
    * already fired, and its `task.create`, with `{{schedule.*}}` filled in.
@@ -256,15 +217,12 @@ export class AutomationRunsService {
       missed,
     });
     if (!run) return;
-    await this.sendTaskCreate(
+    await this.dispatch(
       automation,
       run.id,
-      taskCreate(
-        automation,
-        scheduleFieldsOf(trigger, scheduledFor),
-        trigger.repositoryLinkId,
-        false,
-      ),
+      scheduleFieldsOf(trigger, scheduledFor),
+      trigger.repositoryLinkId,
+      false,
     );
     await this.announce(automation, run.id, 'schedule', sourceEventId, null);
     this.logger.log(
@@ -336,8 +294,10 @@ export class AutomationRunsService {
    * (`requestedBy` Kairos) fires only automations with
    * `includeAutomationTasks`, never the automation that started it, and
    * never when that automation has a task outcome trigger itself. Which run
-   * started it is found by its `taskId`; while Hephaestus's `task.created`
-   * for it isn't in yet, the event throws and is retried.
+   * started it is found by its `taskId`, directly or through the workflow
+   * step that started it (`WorkflowRunsService.onTaskOutcome`, which moves
+   * that run on); while Hephaestus's `task.created` for it isn't in yet,
+   * the event throws and is retried.
    */
   private async onTaskOutcome(
     event: DomainEvent<unknown>,
@@ -345,6 +305,28 @@ export class AutomationRunsService {
   ): Promise<void> {
     const organizationId = event.organizationId;
     if (!organizationId || !event.projectId) return;
+    // A task Kairos requested: an automation run's, or a workflow step's
+    // (which goes on now), counted as the automation run that started the
+    // workflow. Neither known yet: Hephaestus's `task.created` isn't in.
+    let origin: AutomationRunEntity | null = null;
+    if (outcome.requestedBy === KAIROS_SERVICE) {
+      origin = await this.runs.findOneBy({
+        organizationId,
+        taskId: outcome.taskId,
+      });
+      if (!origin) {
+        const automationRunId = await this.workflowRuns.onTaskOutcome(
+          organizationId,
+          outcome,
+        );
+        origin = automationRunId
+          ? await this.runs.findOneBy({ id: automationRunId })
+          : null;
+      }
+      if (!origin) {
+        throw new TaskOriginUnknownError(outcome.taskId);
+      }
+    }
     const automations = (
       await this.automations.activeForTaskOutcomes(organizationId)
     ).filter((automation) =>
@@ -355,17 +337,6 @@ export class AutomationRunsService {
         automation.projectId,
       ),
     );
-    if (automations.length === 0) return;
-    let origin: AutomationRunEntity | null = null;
-    if (outcome.requestedBy === KAIROS_SERVICE) {
-      origin = await this.runs.findOneBy({
-        organizationId,
-        taskId: outcome.taskId,
-      });
-      if (!origin) {
-        throw new TaskOriginUnknownError(outcome.taskId);
-      }
-    }
     for (const automation of automations) {
       if (
         origin &&
@@ -384,15 +355,12 @@ export class AutomationRunsService {
         failureReason: outcome.failureReason,
       });
       if (!run) continue;
-      await this.sendTaskCreate(
+      await this.dispatch(
         automation,
         run.id,
-        taskCreate(
-          automation,
-          taskOutcomeFieldsOf(outcome),
-          trigger.repositoryLinkId,
-          false,
-        ),
+        taskOutcomeFieldsOf(outcome),
+        trigger.repositoryLinkId,
+        false,
       );
       await this.announce(
         automation,
@@ -446,15 +414,12 @@ export class AutomationRunsService {
       author: payload.author.login,
     });
     if (!run) return;
-    await this.sendTaskCreate(
+    await this.dispatch(
       automation,
       run.id,
-      taskCreate(
-        automation,
-        fieldsOf(payload),
-        automation.action.workInRepository ? linkId : null,
-        true,
-      ),
+      fieldsOf(payload),
+      automation.action.workInRepository ? linkId : null,
+      true,
     );
     await this.announce(
       automation,
@@ -490,6 +455,54 @@ export class AutomationRunsService {
         .execute()
     ).raw;
     return inserted.length > 0 ? run : null;
+  }
+
+  /**
+   * What a run starts: the action's workflow (the run is `created` with
+   * the workflow run, or `rejected` when it can't start), or its task.
+   */
+  private async dispatch(
+    automation: AutomationEntity,
+    runId: string,
+    fields: Record<string, string>,
+    linkId: string | null,
+    fromIssue: boolean,
+  ): Promise<void> {
+    const { action } = automation;
+    if (!action.workflow) {
+      await this.sendTaskCreate(
+        automation,
+        runId,
+        taskCreate(automation, fields, linkId, fromIssue),
+      );
+      return;
+    }
+    const started = await this.workflowRuns.start(action.workflow.workflowId, {
+      organizationId: automation.organizationId,
+      projectId: automation.projectId,
+      automationId: automation.id,
+      automationRunId: runId,
+      serviceAccountId: action.serviceAccountId,
+      repositoryLinkId: linkId,
+      context: action.context ?? [],
+      maxActiveTasks: action.maxActiveTasks,
+      fields,
+      fromIssue,
+    });
+    await this.runs.update(
+      { id: runId },
+      'runId' in started
+        ? {
+            status: 'created',
+            workflowRunId: started.runId,
+            updatedAt: new Date(),
+          }
+        : {
+            status: 'rejected',
+            rejection: started.rejection,
+            updatedAt: new Date(),
+          },
+    );
   }
 
   /** The command, its idempotency key the run's ID, through the outbox. */
