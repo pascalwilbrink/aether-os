@@ -18,7 +18,6 @@ import {
   getAgent,
   listAgentVersions,
   publishAgentVersion,
-  updateAgent,
 } from "@/lib/api/agora";
 import { messageOf } from "@/lib/api/messages";
 import { requireAdmin } from "@/lib/auth/current";
@@ -127,12 +126,12 @@ export async function saveAgentAction(
   }
   if (!plan) return { error: "Nothing changed." };
 
+  // Agora has no endpoint for changing an agent's name or description yet.
   if (plan.rename) {
-    try {
-      await updateAgent(token, organizationId, agentId, identity);
-    } catch (error) {
-      return { error: messageOf(error), step: "identity" };
-    }
+    return {
+      error: "An agent's name and description can't be changed yet: Agora has no way to do it.",
+      step: "identity",
+    };
   }
   if (plan.newVersion) {
     let created: { id: string; version: number };
@@ -141,7 +140,7 @@ export async function saveAgentAction(
     } catch (error) {
       revalidatePath(path);
       return {
-        error: `${plan.rename ? "The name was saved, but the" : "The"} new version was refused: ${messageOf(error)}`,
+        error: `The new version was refused: ${messageOf(error)}`,
         step: "configuration",
       };
     }

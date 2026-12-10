@@ -60,12 +60,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getAgent"];
-        /**
-         * @description Changes the agent's name and description (its configuration is its
-         *     versions'). An archived agent doesn't change (`AGENT_ARCHIVED`).
-         *     Publishes `agent.updated` when something changed.
-         */
-        put: operations["updateAgent"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -106,13 +101,21 @@ export interface paths {
         put?: never;
         /**
          * @description Creates a draft version; the version number is assigned by the
-         *     server. Its model must be an `active` model of Hephaestus's catalogue
-         *     (`MODEL_NOT_AVAILABLE` otherwise), and each enabled entry of `tools`
+         *     server. Its model must be an `active` model of Pylon's catalogue
+         *     (`MODEL_NOT_AVAILABLE` otherwise) that model policy allows, asked of
+         *     Pylon with the version's pin and no project (`MODEL_NOT_ALLOWED`
+         *     otherwise, naming the policy; a project's sets still apply to its
+         *     calls), and each enabled entry of `tools`
          *     must name one of the organization's tool servers, each at most once
          *     (`TOOL_SERVER_INVALID` otherwise); each enabled entry of `skills` a
          *     version of one of its active skills, each skill at most once
-         *     (`SKILL_INVALID`). Agora asks Hephaestus, which owns the catalogue,
-         *     tool servers and skills; if Hephaestus can't be reached, `503`.
+         *     (`SKILL_INVALID`). `policySetVersionId`, when given, pins a
+         *     `published` version of one of the organization's active `agent`
+         *     policy sets in Themis (`POLICY_SET_VERSION_NOT_PINNABLE` otherwise):
+         *     it applies to every run of this version, beside the organization's
+         *     and the project's sets (`../themis/CLAUDE.md`). Agora asks Pylon
+         *     (the catalogue), Hephaestus (tool servers) and Themis (the pin); if
+         *     one can't be reached, `503`.
          */
         post: operations["createAgentVersion"];
         delete?: never;
@@ -439,8 +442,9 @@ export interface components {
             instance: string;
             /**
              * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`,
-             *     `VERSION_MISMATCH`, `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
              *     a domain error code listed by the operation.
              */
             code: string;
@@ -450,7 +454,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_AVAILABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -469,11 +473,9 @@ export interface components {
             name: string;
             description: string;
         };
-        UpdateAgentRequest: {
-            name: string;
-            description: string;
-        };
         AgentResponse: {
+            /** @description Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
+            version: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -552,6 +554,11 @@ export interface components {
             tools: components["schemas"]["AgentToolConfiguration"][];
             skills: components["schemas"]["AgentSkillConfiguration"][];
             runtime: components["schemas"]["AgentRuntimeConfiguration"];
+            /**
+             * Format: uuid
+             * @description The agent-scoped policy set version (Themis) this version pins; null or left out for none.
+             */
+            policySetVersionId?: string | null;
         };
         AgentVersionResponse: {
             /** Format: uuid */
@@ -568,6 +575,11 @@ export interface components {
             tools: components["schemas"]["AgentToolConfiguration"][];
             skills: components["schemas"]["AgentSkillConfiguration"][];
             runtime: components["schemas"]["AgentRuntimeConfiguration"];
+            /**
+             * Format: uuid
+             * @description The agent-scoped policy set version (Themis) it pins; null for none.
+             */
+            policySetVersionId: string | null;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             /** Format: date-time */
@@ -596,6 +608,8 @@ export interface components {
             files: components["schemas"]["SkillFiles"];
         };
         SkillResponse: {
+            /** @description Grows with every change to the skill, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
+            revision: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -642,6 +656,8 @@ export interface components {
             description: string;
         };
         CouncilResponse: {
+            /** @description Grows with every change to the council, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
+            version: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -789,7 +805,9 @@ export interface components {
         /**
          * @description `FORBIDDEN`: the token is valid but lacks the permission
          *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403.
+         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+         *     Polis revoked or changed its principal's access in the
+         *     organization; get a fresh token and try again.
          */
         Forbidden: {
             headers: {
@@ -816,10 +834,11 @@ export interface components {
         };
         /**
          * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry.
+         *     right now. Safe to retry, after `Retry-After`.
          */
         Unavailable: {
             headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -847,6 +866,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+         *     `version`; someone changed it since it was read. Read it again and
+         *     retry.
+         */
+        VersionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         OrganizationId: string;
@@ -862,9 +894,33 @@ export interface components {
          *     (otherwise `400 INVALID_CURSOR`).
          */
         Cursor: string;
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        IfMatch: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
+        /**
+         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+         *     on a change (`docs/api.md`, Optimistic concurrency).
+         */
+        ETag: string;
+        /**
+         * @description Where the created resource is (a path under `/v1`, e.g.
+         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+         *     every `201` that created a resource a client can read back.
+         */
+        Location: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -945,6 +1001,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -974,6 +1032,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -984,46 +1043,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    updateAgent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAgentRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
             503: components["responses"]["Unavailable"];
         };
     };
     archiveAgent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 agentId: components["parameters"]["AgentId"];
@@ -1035,6 +1069,7 @@ export interface operations {
             /** @description Archived (or already archived) */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1046,6 +1081,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1089,7 +1125,15 @@ export interface operations {
     createAgentVersion: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 agentId: components["parameters"]["AgentId"];
@@ -1105,6 +1149,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1116,6 +1161,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1233,6 +1279,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1262,6 +1310,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1277,7 +1326,15 @@ export interface operations {
     archiveSkill: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 skillId: components["parameters"]["SkillId"];
@@ -1289,6 +1346,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1300,6 +1358,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1342,7 +1401,15 @@ export interface operations {
     createSkillVersion: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 skillId: components["parameters"]["SkillId"];
@@ -1358,6 +1425,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1369,6 +1437,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1453,6 +1522,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1482,6 +1553,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1497,7 +1569,15 @@ export interface operations {
     archiveCouncil: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 councilId: components["parameters"]["CouncilId"];
@@ -1509,6 +1589,7 @@ export interface operations {
             /** @description Archived (or already archived) */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1520,6 +1601,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1562,7 +1644,15 @@ export interface operations {
     createCouncilVersion: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 councilId: components["parameters"]["CouncilId"];
@@ -1578,6 +1668,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -1589,6 +1680,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };

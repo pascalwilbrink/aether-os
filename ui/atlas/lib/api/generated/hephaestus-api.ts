@@ -1029,8 +1029,9 @@ export interface components {
             instance: string;
             /**
              * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`,
-             *     `VERSION_MISMATCH`, `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
              *     a domain error code listed by the operation.
              */
             code: string;
@@ -1040,7 +1041,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1163,10 +1164,12 @@ export interface components {
         /**
          * @description Why a task failed. `access_denied`: Pistis refused a task token for
          *     its service account (no role in the project, disabled, or not a
-         *     member of the organization).
+         *     member of the organization). `policy_denied`: policy (the Agent
+         *     Policy Specification, docs/policies.md) denied a model call's input,
+         *     a tool call or an output.
          * @enum {string}
          */
-        TaskFailureReason: "agent_failed" | "verification_failed" | "rejected" | "timeout" | "budget_exceeded" | "infrastructure" | "subtask_failed" | "access_denied";
+        TaskFailureReason: "agent_failed" | "verification_failed" | "rejected" | "timeout" | "budget_exceeded" | "infrastructure" | "subtask_failed" | "access_denied" | "policy_denied";
         /**
          * @description A task's brief (docs/tasks.md, Task fields): what and why
          *     (`description`), what must be implemented (`requirements`), the end
@@ -1203,9 +1206,17 @@ export interface components {
             deliverables?: components["schemas"]["TaskDeliverable"][];
             /**
              * Format: uuid
-             * @description Its published version is pinned when the task is created.
+             * @description Its published version is pinned when the task is created, unless `agentVersionId` names one.
              */
             agentId: string;
+            /**
+             * Format: uuid
+             * @description A version of the agent to pin instead of its published one:
+             *     published or deprecated (Kriterion's evaluations run older
+             *     versions), else `AGENT_VERSION_INVALID`. The agent must still be
+             *     active.
+             */
+            agentVersionId?: string;
             /**
              * Format: uuid
              * @description The Pistis service account the task runs as.
@@ -1233,6 +1244,7 @@ export interface components {
              */
             budgetUsd?: components["schemas"]["Usd"] | null;
             concurrency?: components["schemas"]["TaskConcurrency"] | null;
+            concurrencyLimit?: components["schemas"]["TaskConcurrencyLimit"] | null;
             /**
              * @description Files the task starts from: files of its project in Loculus
              *     (docs/files.md), uploaded first. The agent finds them in its
@@ -1365,7 +1377,7 @@ export interface components {
             source: "template" | "task" | "deliverable";
         };
         /** @description How a criterion is checked; by Hephaestus, never by the agent's word. */
-        CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"];
+        CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"] | components["schemas"]["JudgeCheck"];
         /** @description Run in the task's sandbox (the agent version must need one); exit code 0 passes. */
         CommandCheck: {
             /**
@@ -1398,6 +1410,33 @@ export interface components {
              * @enum {string}
              */
             type: "manual";
+        };
+        /**
+         * @description A Kriterion evaluator (an LLM judge, `kriterion/CLAUDE.md`) scores
+         *     the run's artifacts against the criterion's description; it passes
+         *     at a score of at least the threshold. The judge's model call goes
+         *     through Pylon with the task's token, on the task's budget. Its
+         *     version is pinned when the task is created: the one given (it must
+         *     be published or deprecated) or the evaluator's published one
+         *     (`TASK_CRITERIA_INVALID` without one, or without Kriterion; `503`
+         *     when Kriterion doesn't answer). A template keeps the check as
+         *     written, and each task from it pins it.
+         */
+        JudgeCheck: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "judge";
+            /** Format: uuid */
+            evaluatorId: string;
+            /**
+             * Format: uuid
+             * @description The evaluator version that judges; on a task, always set (pinned).
+             */
+            evaluatorVersionId?: string;
+            /** @description The score needed to pass; the evaluator version's default if left out. */
+            threshold?: number;
         };
         TemplateInput: {
             /** @description Referred to as `{{name}}` in the title and the text fields (description, expected outcome, and the descriptions of requirements, constraints and deliverables). */
@@ -1458,6 +1497,10 @@ export interface components {
             description: string;
             /** @enum {string} */
             status: "active" | "archived";
+            /**
+             * @description Its newest version's number, counted up by every edit; its `ETag`,
+             *     for `If-Match` on a new version and on archiving.
+             */
             latestVersion: number;
             createdBy: string;
             /** Format: date-time */
@@ -1520,6 +1563,7 @@ export interface components {
             /** @description The repository the task works in, as for a task written by hand. */
             repository?: components["schemas"]["TaskRepository"];
             concurrency?: components["schemas"]["TaskConcurrency"] | null;
+            concurrencyLimit?: components["schemas"]["TaskConcurrencyLimit"] | null;
             /** @description Added to the template's. */
             requirements?: components["schemas"]["TaskItem"][];
             /** @description Added to the template's. */
@@ -1543,6 +1587,21 @@ export interface components {
             key: string;
             /** @enum {string} */
             policy: "queue" | "cancel-previous" | "skip";
+        };
+        /**
+         * @description A limit on how many task trees of a group run at once in the
+         *     project (docs/tasks.md, Concurrency; Kairos's per-automation limit,
+         *     group `automation:<automationId>`). A tree holds a slot while any of
+         *     its tasks is in a counting state (`provisioning`, `running`,
+         *     `verifying`, `delivering`): the runner doesn't start a queued
+         *     top-level task of the group while `maxActive` of its trees do;
+         *     their subtasks aren't held back. The limit of the task being
+         *     started is the one applied. Only on top-level tasks
+         *     (`TASK_CONCURRENCY_INVALID`).
+         */
+        TaskConcurrencyLimit: {
+            group: string;
+            maxActive: number;
         };
         /**
          * @description Which of the task's artifacts need approval before they're final
@@ -1609,6 +1668,7 @@ export interface components {
             /** @description The repository it works in (its own, or its parent's), if any. */
             repository: components["schemas"]["TaskRepository"] | null;
             concurrency: components["schemas"]["TaskConcurrency"] | null;
+            concurrencyLimit: components["schemas"]["TaskConcurrencyLimit"] | null;
             /** @description Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox. */
             inputFiles: components["schemas"]["TaskInputFile"][];
             /** @description The project knowledge pinned on it, at the versions it got. */
@@ -1669,6 +1729,8 @@ export interface components {
             metadata: {
                 [key: string]: string;
             };
+            /** @description Why the artifact needed approval (docs/tasks.md, What needs approval): the task's `review.artifactKinds`, policy (Themis, the `approval` point, docs/policies.md, Approvals), or both. Empty for an artifact that needed none, and for those completed before this was recorded. */
+            approvalRequiredBy: components["schemas"]["ArtifactApprovalRequirement"][];
             /** @description The decision on a draft; null until someone made one. */
             review: components["schemas"]["ArtifactReview"] | null;
             /** Format: date-time */
@@ -1772,11 +1834,21 @@ export interface components {
             key: string;
             /** @enum {string} */
             outcome: "passed" | "failed" | "manual";
-            /** @description What the check said: a command's output (its last 16 KiB), or why it failed. */
+            /** @description What the check said: a command's output (its last 16 KiB), a judge's score and reasoning, or why it failed. */
             output: string;
         };
         /** @description One artifact; `kind` says which (an open set). */
         ArtifactResponse: components["schemas"]["TextArtifact"] | components["schemas"]["JsonArtifact"] | components["schemas"]["VerificationArtifact"] | components["schemas"]["PullRequestArtifact"] | components["schemas"]["FileArtifact"];
+        ArtifactApprovalRequirement: {
+            /**
+             * @description `task`: its `review.artifactKinds` names the kind; `policy`: the organization's policies require it (or couldn't be evaluated: then it fails closed).
+             * @enum {string}
+             */
+            source: "task" | "policy";
+            /** @description The policy that required it (e.g. `themis:<set>/v<n>`); null for `task`. */
+            policyId: string | null;
+            reason: string | null;
+        };
         ArtifactReview: {
             /** @enum {string} */
             decision: "approved" | "rejected" | "changes_requested";
@@ -1842,12 +1914,14 @@ export interface components {
         ExecutionStatus: "provisioning" | "running" | "completed" | "failed" | "cancelled" | "paused";
         /**
          * @description `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
-         *     an unreachable dependency) is retried automatically, up to a limit;
-         *     `interrupted` (Hephaestus shut down) is retried without counting
-         *     against it. The others fail the task.
+         *     an unreachable dependency, a policy that couldn't be evaluated) is
+         *     retried automatically, up to a limit; `interrupted` (Hephaestus shut
+         *     down) is retried without counting against it. The others fail the
+         *     task. `policy_denied`: policy denied a model call's input, a tool call
+         *     or an output (docs/policies.md); the error says which and why.
          * @enum {string}
          */
-        ExecutionFailureReason: "agent_failed" | "timeout" | "infrastructure" | "access_denied" | "interrupted" | "verification_failed";
+        ExecutionFailureReason: "agent_failed" | "timeout" | "infrastructure" | "access_denied" | "interrupted" | "verification_failed" | "policy_denied";
         ExecutionResponse: {
             /** Format: uuid */
             id: string;
@@ -1976,6 +2050,11 @@ export interface components {
             /** @description At this share of the limit, `budget.threshold-reached` is published (once per window). */
             thresholdPercent: number;
             /**
+             * @description Pylon's count of changes to the limit (0 for a limit never set);
+             *     its `ETag`, for `If-Match` on `PUT`.
+             */
+            version: number;
+            /**
              * Format: date-time
              * @description When the limit was last set; null if it never was.
              */
@@ -2037,6 +2116,8 @@ export interface components {
             };
             /** @description That a `header` credential is set; null when none is. */
             credential: components["schemas"]["ToolServerCredential"] | null;
+            /** @description Counted up by every change; its `ETag`, for `If-Match`. */
+            version: number;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
@@ -2371,7 +2452,9 @@ export interface components {
         /**
          * @description `FORBIDDEN`: the token is valid but lacks the permission
          *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403.
+         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+         *     Polis revoked or changed its principal's access in the
+         *     organization; get a fresh token and try again.
          */
         Forbidden: {
             headers: {
@@ -2398,10 +2481,24 @@ export interface components {
         };
         /**
          * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry.
+         *     right now. Safe to retry, after `Retry-After`.
          */
         Unavailable: {
             headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `RATE_LIMITED`: past one of the operation's rate limits
+         *     (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+         */
+        TooManyRequests: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -2438,6 +2535,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+         *     `version`; someone changed it since it was read. Read it again and
+         *     retry.
+         */
+        VersionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         OrganizationId: string;
@@ -2459,9 +2569,33 @@ export interface components {
          *     (otherwise `400 INVALID_CURSOR`).
          */
         Cursor: string;
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        IfMatch: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
+        /**
+         * @description Where the created resource is (a path under `/v1`, e.g.
+         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+         *     every `201` that created a resource a client can read back.
+         */
+        Location: string;
+        /**
+         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+         *     on a change (`docs/api.md`, Optimistic concurrency).
+         */
+        ETag: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -2548,6 +2682,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2750,6 +2885,8 @@ export interface operations {
             /** @description Created, with version 1 */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2778,6 +2915,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2793,7 +2931,15 @@ export interface operations {
     archiveTaskTemplate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 templateId: components["parameters"]["TemplateId"];
@@ -2805,6 +2951,7 @@ export interface operations {
             /** @description Archived */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2815,6 +2962,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     listTaskTemplateVersions: {
@@ -2856,7 +3004,15 @@ export interface operations {
     createTaskTemplateVersion: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 templateId: components["parameters"]["TemplateId"];
@@ -2872,6 +3028,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2883,6 +3040,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     getTaskTemplateVersion: {
@@ -2944,6 +3102,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -2955,6 +3115,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3027,6 +3188,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3038,6 +3201,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3057,6 +3221,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3072,7 +3237,15 @@ export interface operations {
     cancelTask: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
@@ -3085,6 +3258,7 @@ export interface operations {
             /** @description Cancelled (or already cancelled) */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3096,12 +3270,21 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     retryTask: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
@@ -3114,6 +3297,7 @@ export interface operations {
             /** @description Queued again (or blocked on its dependencies) */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3125,6 +3309,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     listTaskArtifacts: {
@@ -3182,6 +3367,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3197,7 +3383,15 @@ export interface operations {
     approveArtifact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
@@ -3215,6 +3409,7 @@ export interface operations {
             /** @description The artifact, decided */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3226,12 +3421,21 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     rejectArtifact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
@@ -3249,6 +3453,7 @@ export interface operations {
             /** @description The artifact, decided */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3260,12 +3465,21 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     requestArtifactChanges: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
@@ -3283,6 +3497,7 @@ export interface operations {
             /** @description The artifact, decided */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3294,6 +3509,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     listTaskExecutions: {
@@ -3382,6 +3598,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3397,7 +3614,15 @@ export interface operations {
     setTaskTreeBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 projectId: components["parameters"]["ProjectId"];
@@ -3414,6 +3639,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3425,6 +3651,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3473,6 +3700,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3502,6 +3731,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3517,7 +3747,15 @@ export interface operations {
     updateToolServer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 toolServerId: components["parameters"]["ToolServerId"];
@@ -3533,6 +3771,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3544,13 +3783,22 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
     deleteToolServer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 toolServerId: components["parameters"]["ToolServerId"];
@@ -3571,13 +3819,22 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
     setToolServerCredential: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 toolServerId: components["parameters"]["ToolServerId"];
@@ -3593,6 +3850,7 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3604,13 +3862,22 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
     deleteToolServerCredential: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 organizationId: components["parameters"]["OrganizationId"];
                 toolServerId: components["parameters"]["ToolServerId"];
@@ -3631,6 +3898,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3663,6 +3931,7 @@ export interface operations {
             /** @description The tool server couldn't be reached or refused the request (`UNAVAILABLE`); `detail` says what it answered. */
             503: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3727,6 +3996,7 @@ export interface operations {
             /** @description Started */
             201: {
                 headers: {
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -3738,6 +4008,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getSession: {
@@ -4110,6 +4381,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+            429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Unavailable"];
         };
     };
