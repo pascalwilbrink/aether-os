@@ -50,5 +50,18 @@ process.env.PISTIS_CLIENTS = JSON.stringify([
     platform_permissions: ['platform:read'],
     token_exchange: ['task-token', 'session-token'],
   },
+  {
+    client_id: 'kairos',
+    client_secret: 'kairos-test-secret',
+    grant_types: [
+      'client_credentials',
+      'urn:ietf:params:oauth:grant-type:token-exchange',
+    ],
+    redirect_uris: [],
+    response_types: [],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['platform:read'],
+    token_exchange: ['automation-token'],
+  },
 ]);
 initializeTransactions();

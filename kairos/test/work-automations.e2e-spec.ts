@@ -7,6 +7,7 @@ import type { WorkItem } from '@kairos/automations';
 import { EventInbox, type DomainEvent } from '@kairos/core';
 
 import { asMember, createApp, type Client } from './app.js';
+import { FakeAutomationTokens } from './fake-automation-tokens.js';
 import type { FakeErgon } from './fake-ergon.js';
 import type { FakePolis } from './fake-polis.js';
 
@@ -20,12 +21,13 @@ describe('Work automations (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
   let ergon: FakeErgon;
+  let automationTokens: FakeAutomationTokens;
   let orgId: string;
   let projectId: string;
   let owner: Client;
 
   beforeEach(async () => {
-    ({ app, polis, ergon } = await createApp());
+    ({ app, polis, ergon, automationTokens } = await createApp());
     orgId = polis.organization();
     projectId = polis.project(orgId);
     owner = await asMember(app, orgId, ['owner']);
@@ -153,6 +155,11 @@ describe('Work automations (e2e)', () => {
 
     const [run] = await runs(automation.id);
     expect(await runs(automation.id)).toHaveLength(1);
+    // Read as the automation (sub: its service account, act: Kairos).
+    expect(ergon.reads[0]).toEqual({
+      workItemId: item.id,
+      token: FakeAutomationTokens.tokenOf(automation.id, SERVICE_ACCOUNT),
+    });
     expect(run).toMatchObject({
       status: 'requested',
       event: {
@@ -252,6 +259,46 @@ describe('Work automations (e2e)', () => {
       ['skipped', 'WORK_ITEM_CLOSED'],
     ]);
     expect(await outbox('hephaestus.commands')).toEqual([]);
+  });
+
+  it('skips the work for an automation whose account may not read it', async () => {
+    const refused = await create();
+    const forbidden = await create();
+    const allowed = await create();
+    ergon.forbidden.add(
+      FakeAutomationTokens.tokenOf(forbidden.id, SERVICE_ACCOUNT),
+    );
+    // Pistis refusing the account, for this automation's other account.
+    await owner
+      .put(`${automations()}/${refused.id}`)
+      .send({
+        name: 'Agents do their work',
+        trigger: { type: 'ergon.work-assigned' },
+        action: { serviceAccountId: OTHER_AGENT },
+      })
+      .expect(200);
+    automationTokens.refused.add(OTHER_AGENT);
+
+    await deliver(assigned(workItem()));
+
+    for (const automation of [refused, forbidden]) {
+      expect(await runs(automation.id)).toMatchObject([
+        { status: 'skipped', rejection: { code: 'AUTOMATION_ACCESS_DENIED' } },
+      ]);
+    }
+    expect(await runs(allowed.id)).toMatchObject([{ status: 'requested' }]);
+    expect(await outbox('hephaestus.commands')).toHaveLength(1);
+  });
+
+  it('leaves the event for a retry while Pistis is down', async () => {
+    const automation = await create();
+    const event = assigned(workItem());
+    automationTokens.down = true;
+    await expect(deliver(event)).rejects.toThrow();
+    expect(await runs(automation.id)).toEqual([]);
+    automationTokens.down = false;
+    await deliver(event);
+    expect(await runs(automation.id)).toHaveLength(1);
   });
 
   it('leaves the event for a retry while Ergon is down', async () => {

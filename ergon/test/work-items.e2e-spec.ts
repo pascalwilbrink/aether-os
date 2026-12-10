@@ -379,18 +379,17 @@ describe('Work items (e2e)', () => {
       expect(cleared.body).toMatchObject({ departmentId: null, teamId: null });
     });
 
-    it('lets platform services read work in a project (Kairos)', async () => {
+    it("lets platform services read a work item's assignments in a project (Kerykes), not the work", async () => {
       const item = await create();
-      const kairos = request
+      const kerykes = request
         .agent(app.getHttpServer())
-        .set('authorization', `Bearer ${await tokens.service('kairos')}`);
-      await kairos.get(`${items()}/${item.id}`).expect(200);
-      // Kerykes reads who reviews it.
-      await kairos.get(`${items()}/${item.id}/assignments`).expect(200);
-      await kairos.get(items()).query({ projectId }).expect(403);
+        .set('authorization', `Bearer ${await tokens.service('kerykes')}`);
+      await kerykes.get(`${items()}/${item.id}/assignments`).expect(200);
+      // Kairos reads work as an automation, never with its own token.
+      await kerykes.get(`${items()}/${item.id}`).expect(403);
+      await kerykes.get(items()).query({ projectId }).expect(403);
       const outside = await create({ projectId: null });
-      await kairos.get(`${items()}/${outside.id}`).expect(403);
-      await kairos.get(`${items()}/${outside.id}/assignments`).expect(403);
+      await kerykes.get(`${items()}/${outside.id}/assignments`).expect(403);
     });
   });
 

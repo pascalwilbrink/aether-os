@@ -17,12 +17,14 @@ import {
   type ProxenosEvents,
 } from '@kairos/core';
 
+import { AutomationAccessDeniedError, AutomationTokens } from '@kairos/tenancy';
+
 import { AutomationRunEntity, type RunEvent } from './automation-run.entity.js';
 import type {
   AutomationEntity,
   StoredWorkTrigger,
 } from './automation.entity.js';
-import { ErgonClient } from './ergon-client.js';
+import { ErgonClient, type WorkItem } from './ergon-client.js';
 import { AutomationMapper } from './automation.mapper.js';
 import { AutomationsService } from './automations.service.js';
 import {
@@ -65,6 +67,7 @@ export class AutomationRunsService {
     private readonly domainEvents: DomainEvents,
     private readonly events: KairosEvents,
     private readonly ergon: ErgonClient,
+    private readonly tokens: AutomationTokens,
   ) {}
 
   async list(
@@ -105,9 +108,10 @@ export class AutomationRunsService {
    * An agent became responsible for work in Ergon: each active work
    * automation of the work's project (for that agent, or any) gets a run
    * and sends a `task.create` for the work item as Ergon has it now, read
-   * with Kairos's own token; work that's gone, finished or reassigned
-   * meanwhile makes the run `skipped`. Ergon not answering throws, so the
-   * event is retried.
+   * as the automation (its token from `AutomationTokens`, docs/identity.md,
+   * Delegation); work that's gone, finished or reassigned meanwhile, or that
+   * the automation's account may not read, makes the run `skipped`. Ergon or
+   * Pistis not answering throws, so the event is retried.
    */
   @OnDomainEvent('ergon.work-assignment.changed')
   async onWorkAssignmentChanged(
@@ -127,9 +131,9 @@ export class AutomationRunsService {
     );
     if (automations.length === 0) return;
     const { workItemId, assignmentId, assignee, workItemTitle } = event.payload;
-    const workItem = await this.ergon.getWorkItem(organizationId, workItemId);
-    const skip = workSkipReason(workItem, assignee.id);
     for (const automation of automations) {
+      const { workItem, denied } = await this.readWork(automation, workItemId);
+      const skip = denied ?? workSkipReason(workItem, assignee.id);
       const run = await this.insertRun(automation, event.eventId, {
         eventId: event.eventId,
         type: 'ergon.work-assigned',
@@ -185,6 +189,44 @@ export class AutomationRunsService {
       this.logger.log(
         `Automation ${automation.id} started agent ${assignee.id} on work item ${workItemId} (run ${run.id})`,
       );
+    }
+  }
+
+  /**
+   * The work item as the automation sees it: read with a token acting for
+   * it, or the reason its account may not.
+   */
+  private async readWork(
+    automation: AutomationEntity,
+    workItemId: string,
+  ): Promise<{
+    workItem: WorkItem | null;
+    denied: { code: string; message: string } | null;
+  }> {
+    const tokens = this.tokens.for({
+      organizationId: automation.organizationId,
+      projectId: automation.projectId,
+      automationId: automation.id,
+      serviceAccountId: automation.action.serviceAccountId,
+    });
+    try {
+      return {
+        workItem: await this.ergon.getWorkItem(
+          automation.organizationId,
+          workItemId,
+          tokens,
+        ),
+        denied: null,
+      };
+    } catch (error) {
+      if (!(error instanceof AutomationAccessDeniedError)) throw error;
+      this.logger.warn(
+        `Automation ${automation.id} may not read work item ${workItemId}: ${error.reason}`,
+      );
+      return {
+        workItem: null,
+        denied: { code: 'AUTOMATION_ACCESS_DENIED', message: error.reason },
+      };
     }
   }
 

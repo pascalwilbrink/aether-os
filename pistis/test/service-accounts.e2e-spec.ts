@@ -12,6 +12,7 @@ const ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const OTHER_ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e';
 const PROJECT = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 const TASK = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d';
+const AUTOMATION = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60';
 const EXCHANGE = 'urn:ietf:params:oauth:grant-type:token-exchange';
 
 describe('Service accounts and token exchange (e2e)', () => {
@@ -241,6 +242,98 @@ describe('Service accounts and token exchange (e2e)', () => {
       400,
     );
     expect(invalid.body.error).toBe('invalid_request');
+  });
+
+  const automationToken = (
+    subject: string,
+    extra: Record<string, string> = {},
+    client: [string, string] = ['kairos', 'kairos-test-secret'],
+  ) =>
+    request(app.getHttpServer())
+      .post('/oidc/token')
+      .auth(...client)
+      .type('form')
+      .send({
+        grant_type: EXCHANGE,
+        subject_token: subject,
+        subject_token_type: 'urn:aether-os:token-type:service-account',
+        project_id: PROJECT,
+        automation_id: AUTOMATION,
+        ...extra,
+      });
+
+  it('issues Kairos automation tokens, acting for the automation in its project', async () => {
+    const account = await createAccount('Automation: Triage');
+    polis
+      .addMember(account.id, ORG, ['member'])
+      .grantProject(account.id, ORG, PROJECT, 'editor');
+
+    const res = await automationToken(account.id, {
+      expires_in: '3600',
+    }).expect(200);
+    // Five minutes at most: Kairos asks for one each time it acts.
+    expect(res.body.expires_in).toBe(300);
+    const claims = decodeJwt(res.body.access_token);
+    expect(claims).toMatchObject({
+      sub: account.id,
+      sub_type: 'service_account',
+      org_id: ORG,
+      org_roles: ['member'],
+      project_id: PROJECT,
+      automation_id: AUTOMATION,
+      act: { sub: 'kairos', sub_type: 'service' },
+    });
+    expect(claims).not.toHaveProperty('task_id');
+    await expect(
+      app.get(TokenVerifier).verify(res.body.access_token),
+    ).resolves.toMatchObject({
+      sub: account.id,
+      projectId: PROJECT,
+      taskId: null,
+      actor: { sub: 'kairos' },
+    });
+
+    // Only Kairos: Hephaestus's task-token client gets none.
+    const hephaestus = await automationToken(account.id, {}, [
+      'hephaestus',
+      'hephaestus-test-secret',
+    ]).expect(400);
+    expect(hephaestus.body.error).toBe('unauthorized_client');
+    // Kairos gets no task tokens either.
+    const task = await request(app.getHttpServer())
+      .post('/oidc/token')
+      .auth('kairos', 'kairos-test-secret')
+      .type('form')
+      .send({
+        grant_type: EXCHANGE,
+        subject_token: account.id,
+        subject_token_type: 'urn:aether-os:token-type:service-account',
+        project_id: PROJECT,
+        task_id: TASK,
+      })
+      .expect(400);
+    expect(task.body.error).toBe('unauthorized_client');
+
+    // Its project and automation, and nothing of a task's.
+    for (const extra of [
+      { automation_id: 'nope' },
+      { project_id: '' },
+      { task_id: TASK },
+    ]) {
+      expect(
+        (await automationToken(account.id, extra).expect(400)).body.error,
+      ).toBe('invalid_request');
+    }
+
+    // A role in the project, an enabled account.
+    const elsewhere = await automationToken(account.id, {
+      project_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61',
+    }).expect(400);
+    expect(elsewhere.body.error).toBe('invalid_target');
+    await admin.post(`${base}/${account.id}/disable`).expect(200);
+    expect((await automationToken(account.id).expect(400)).body.error).toBe(
+      'invalid_grant',
+    );
   });
 
   it('refuses task tokens to other clients, and for projects without a role', async () => {

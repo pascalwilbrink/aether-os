@@ -13,7 +13,12 @@ resources:
   memory: 512Mi
 database: kairos
 bus: true
-pistisClient: kairos
+pistisClient:
+  id: kairos
+  permissions:
+    - platform:read
+  tokenExchange:
+    - automation-token
 calls:
   - ergon
   - pistis

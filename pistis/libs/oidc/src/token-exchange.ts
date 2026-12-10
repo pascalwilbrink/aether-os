@@ -48,6 +48,12 @@ const TASK_TOKEN_MAX_TTL = 3600;
 /** A person's session with an agent (docs/interaction.md): `session-token` clients only (Hephaestus). */
 export const SESSION_TOKEN = 'session-token';
 const SESSION_TOKEN_MAX_TTL = 900;
+/**
+ * An automation's own service account, acting for it (docs/identity.md,
+ * Delegation): `automation-token` clients only (Kairos).
+ */
+export const AUTOMATION_TOKEN = 'automation-token';
+const AUTOMATION_TOKEN_MAX_TTL = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
@@ -74,6 +80,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  *   (docs/interaction.md, Session tokens). The person must still be active,
  *   a member of the active organization, and have `session:use` in the
  *   project.
+ *
+ * - **Automation token** (delegation): a platform service whose client may
+ *   (`token_exchange: ['automation-token']`, Kairos) exchanges for a token
+ *   of the service account an automation runs as, `subject_token` = its ID
+ *   (as for a task token), with `automation_id` and `project_id` instead of
+ *   a task: limited to the project, carrying `automation_id` and `act` (the
+ *   service), for at most 5 minutes. Kairos reads what an automation fires
+ *   on (Ergon's work items) as the automation, never with its own token.
  *
  * All ask Polis, like every token: the service account must be a member
  * of an active organization, and its roles go in the token. A task token
@@ -116,6 +130,7 @@ export class TokenExchange {
         'agent_id',
         'agent_version_id',
         'session_id',
+        'automation_id',
         'expires_in',
       ],
     );
@@ -161,6 +176,13 @@ export class TokenExchange {
       }
       const ttl = this.config.get('ACCESS_TOKEN_TTL_SECONDS', { infer: true });
       return this.issue(identity, ttl, {});
+    }
+
+    if (
+      subjectTokenType === SERVICE_ACCOUNT_TOKEN_TYPE &&
+      params.automation_id !== undefined
+    ) {
+      return this.automationToken(client, subjectToken, params);
     }
 
     if (subjectTokenType === SERVICE_ACCOUNT_TOKEN_TYPE) {
@@ -223,6 +245,56 @@ export class TokenExchange {
     throw new errors.InvalidRequest(
       `unsupported subject_token_type ${subjectTokenType}`,
     );
+  }
+
+  /**
+   * An automation's service account → a token acting for the automation
+   * (Kairos), limited to its project.
+   */
+  private async automationToken(
+    client: { clientId: string; metadata: Record<string, unknown> },
+    subjectToken: string,
+    params: Record<string, string | undefined>,
+  ) {
+    const allowed = client.metadata['token_exchange'];
+    if (!Array.isArray(allowed) || !allowed.includes(AUTOMATION_TOKEN)) {
+      throw new errors.UnauthorizedClient(
+        'this client may not obtain automation tokens',
+      );
+    }
+    const { project_id: projectId, automation_id: automationId } = params;
+    if (
+      !projectId ||
+      !UUID.test(projectId) ||
+      !automationId ||
+      !UUID.test(automationId)
+    ) {
+      throw new errors.InvalidRequest(
+        'project_id and automation_id (UUIDs) are required',
+      );
+    }
+    if (params.task_id !== undefined || params.session_id !== undefined) {
+      throw new errors.InvalidRequest(
+        'an automation token carries no task or session',
+      );
+    }
+    const requested = params.expires_in
+      ? Number(params.expires_in)
+      : AUTOMATION_TOKEN_MAX_TTL;
+    if (!Number.isInteger(requested) || requested < 60) {
+      throw new errors.InvalidRequest('expires_in must be at least 60 seconds');
+    }
+    const identity = UUID.test(subjectToken)
+      ? await this.accounts.findActive(subjectToken)
+      : null;
+    if (!identity) {
+      throw new errors.InvalidGrant('unknown or disabled service account');
+    }
+    return this.issue(identity, Math.min(requested, AUTOMATION_TOKEN_MAX_TTL), {
+      projectId,
+      actor: client.clientId,
+      claims: { automation_id: automationId },
+    });
   }
 
   /** A person's access token → their session token (Hephaestus's sessions). */
@@ -365,7 +437,10 @@ export class TokenExchange {
       projectId?: string;
       taskId?: string;
       actor?: string;
-      /** Task tokens' optional claims (`task_tree_id`, `agent_id`, `agent_version_id`). */
+      /**
+       * Task tokens' optional claims (`task_tree_id`, `agent_id`,
+       * `agent_version_id`), an automation token's `automation_id`.
+       */
       claims?: Record<string, string | undefined>;
     },
   ) {
@@ -409,7 +484,11 @@ export class TokenExchange {
         project_roles: projectRoles,
         scope: API_SCOPE,
         ...(task.projectId
-          ? { project_id: task.projectId, task_id: task.taskId, ...task.claims }
+          ? {
+              project_id: task.projectId,
+              ...(task.taskId ? { task_id: task.taskId } : {}),
+              ...task.claims,
+            }
           : {}),
         ...(task.actor
           ? { act: { sub: task.actor, sub_type: 'service' } }

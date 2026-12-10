@@ -35,7 +35,11 @@ export const PLATFORM_PERMISSIONS = [
 ] as const;
 
 /** What a platform service's client may exchange tokens for (Pistis). */
-export const TOKEN_EXCHANGES = ['task-token', 'session-token'] as const;
+export const TOKEN_EXCHANGES = [
+  'task-token',
+  'session-token',
+  'automation-token',
+] as const;
 
 /**
  * A Pistis client: its id alone (a service's: `platform:read`; an app's: a

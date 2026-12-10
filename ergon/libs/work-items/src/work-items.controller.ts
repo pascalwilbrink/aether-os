@@ -12,7 +12,6 @@ import {
 } from '@nestjs/common';
 
 import {
-  PlatformAccess,
   RequirePermission,
   Created,
   ZodSerializerDto,
@@ -71,9 +70,9 @@ export class WorkItemsController {
   }
 
   @Get(':workItemId')
+  // Kairos reads the work it starts an agent on as the automation
+  // (docs/identity.md, Delegation), with `work:read` in the project.
   @RequirePermission('org:read')
-  // Kairos reads the work it starts an agent on (work in a project only).
-  @PlatformAccess('platform:read')
   @ZodSerializerDto(WorkItemResponse)
   @ETag()
   get(@Param() { organizationId, workItemId }: WorkItemParams) {
