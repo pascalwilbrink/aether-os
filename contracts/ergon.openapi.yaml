@@ -110,7 +110,7 @@ paths:
     get:
       tags: [work-items]
       operationId: getWorkItem
-      x-permission: "`work:read` (`org:work:read` outside a project), or `platform:read` for work in a project (Kairos)"
+      x-permission: "`work:read` (`org:work:read` outside a project); Kairos reads it as the automation (an automation token, `docs/identity.md` Delegation)"
       responses:
         "200":
           description: The work item

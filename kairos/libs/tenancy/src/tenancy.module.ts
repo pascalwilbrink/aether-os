@@ -18,12 +18,19 @@ import {
   HttpAutomationAccounts,
   type AutomationAccountsOptions,
 } from './http-automation-accounts.js';
+import { AutomationTokens } from './automation-tokens.js';
+import {
+  AUTOMATION_TOKENS_OPTIONS,
+  PistisAutomationTokens,
+  type AutomationTokensOptions,
+} from './pistis-automation-tokens.js';
 import { PolisClient } from './polis-client.js';
 import { TenancyService } from './tenancy.service.js';
 
 /**
  * Organizations and projects, from Polis with Kairos's own token; and
- * automations' own service accounts, with the caller's (Pistis, Polis).
+ * automations' own service accounts, with the caller's (Pistis, Polis);
+ * and tokens that act for an automation (Pistis's token exchange).
  */
 @Module({
   providers: [
@@ -58,8 +65,25 @@ import { TenancyService } from './tenancy.service.js';
       }),
     },
     { provide: AutomationAccounts, useClass: HttpAutomationAccounts },
+    {
+      provide: AUTOMATION_TOKENS_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<Env, true>,
+      ): AutomationTokensOptions => ({
+        issuer: config.get('PISTIS_ISSUER', { infer: true }),
+        clientId: config.get('PISTIS_CLIENT_ID', { infer: true }),
+        clientSecret: config.get('PISTIS_CLIENT_SECRET', { infer: true }),
+      }),
+    },
+    { provide: AutomationTokens, useClass: PistisAutomationTokens },
   ],
   // ServiceTokens too: Kairos's own token, for its other calls (Ergon).
-  exports: [TenancyService, ServiceTokens, AutomationAccounts],
+  exports: [
+    TenancyService,
+    ServiceTokens,
+    AutomationAccounts,
+    AutomationTokens,
+  ],
 })
 export class TenancyModule {}

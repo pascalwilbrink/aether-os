@@ -6,11 +6,16 @@ import type { App } from 'supertest/types.js';
 import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
 import { configureHttpApp, EventConsumer } from '@kairos/core';
 import { ErgonClient } from '@kairos/automations';
-import { AutomationAccounts, PolisClient } from '@kairos/tenancy';
+import {
+  AutomationAccounts,
+  AutomationTokens,
+  PolisClient,
+} from '@kairos/tenancy';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakeAutomationAccounts } from './fake-automation-accounts.js';
+import { FakeAutomationTokens } from './fake-automation-tokens.js';
 import { FakeErgon } from './fake-ergon.js';
 import { FakePolis } from './fake-polis.js';
 import { tokens } from './tokens.js';
@@ -21,10 +26,12 @@ export async function createApp(): Promise<{
   polis: FakePolis;
   ergon: FakeErgon;
   accounts: FakeAutomationAccounts;
+  automationTokens: FakeAutomationTokens;
 }> {
   const polis = new FakePolis();
   const ergon = new FakeErgon();
   const accounts = new FakeAutomationAccounts();
+  const automationTokens = new FakeAutomationTokens();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PolisClient)
     .useValue(polis)
@@ -32,6 +39,8 @@ export async function createApp(): Promise<{
     .useValue(ergon)
     .overrideProvider(AutomationAccounts)
     .useValue(accounts)
+    .overrideProvider(AutomationTokens)
+    .useValue(automationTokens)
     .compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -41,7 +50,13 @@ export async function createApp(): Promise<{
   // channel that is still being set up (an unhandled rejection).
   await app.get(EventConsumer).ready();
   await resetDatabase(app);
-  return { app: app as INestApplication<App>, polis, ergon, accounts };
+  return {
+    app: app as INestApplication<App>,
+    polis,
+    ergon,
+    accounts,
+    automationTokens,
+  };
 }
 
 export type Client = ReturnType<typeof request.agent>;

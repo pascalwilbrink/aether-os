@@ -53,6 +53,7 @@ export const { url } = await deployService({
       id: 'kairos',
       kind: 'service',
       permissions: ['platform:read'],
+      tokenExchange: ['automation-token'],
       secretPath: 'platform/pistis-clients/kairos',
     },
     {

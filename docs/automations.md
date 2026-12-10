@@ -53,11 +53,11 @@ Every automation runs its tasks as a service account (`identity.md`: tasks never
 - **Nothing half made:** the calls are made before the automation is stored, outside any transaction. A membership refused disables the account again; storing it failing disables it too. Pistis's and Polis's refusals come back with their status and code (`upstream` naming who refused), and not answering is a `503`; nothing is stored then.
 - **Kept on a change:** a `PUT` without `serviceAccountId` keeps the current account; one naming another is refused for an automation with its own (`400` at `/action/serviceAccountId`).
 - **Disabled when archived:** archiving disables its own account in Pistis first, with the caller's token (Pistis not answering is a `503`, and the automation stays as it was). Its memberships stay: a disabled account gets no token. (Proposal) Remove them too.
+- **Acting as it** (`identity.md`, Delegation): what Kairos reads for an automation it reads with an **automation token** from Pistis (`sub` = the account, `act` = Kairos, its project and `automation_id`, 5 minutes, cached until its last minute), never with its own: Ergon's work item for a work trigger. Pistis refusing the account (disabled, no role in the project) or Ergon refusing it makes the run `skipped` with `AUTOMATION_ACCESS_DENIED`; Pistis not answering leaves the event for a retry. The tasks themselves run on Hephaestus's task tokens for the same account.
 - **Naming an existing one** is still allowed (`ownServiceAccount: false`): Kairos never changes or disables it, and it needs a role in the project.
 
 ## Not yet
 
-- **Delegation tokens when firing** (`identity.md`, Delegation): not needed yet. Kairos sends `task.create` commands, and Hephaestus exchanges for the task token of the automation's service account when the task runs. (Proposal) Kairos exchanges for a token of its own (`sub` = the automation's account, `act` = Kairos) only once it calls something as the automation itself.
 - **Only its own service account** (Proposal): drop naming an existing one, after moving existing automations onto their own.
 - **Comment filters:** Proxenos's events don't carry the comment's body (it's in the stored delivery), so a comment trigger can't yet require e.g. `/aether` at its start.
 - **Automation templates** (`tasks.md`): predefined `task_plan`s materialized when the trigger fires.

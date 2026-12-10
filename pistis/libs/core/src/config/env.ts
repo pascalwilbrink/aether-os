@@ -29,7 +29,9 @@ const zClient = z
       ]),
     ),
     /** Platform services only: what they may exchange for (`task-token`: Hephaestus). */
-    token_exchange: z.array(z.enum(['task-token', 'session-token'])).optional(),
+    token_exchange: z
+      .array(z.enum(['task-token', 'session-token', 'automation-token']))
+      .optional(),
     /**
      * Platform services only: the platform permissions they may ask for,
      * Krepis's `PLATFORM_PERMISSIONS` (kept here so this module stays plain
@@ -120,15 +122,20 @@ const DEV_CLIENTS = [
     token_endpoint_auth_method: 'client_secret_basic',
     platform_permissions: ['platform:read'],
   },
-  // Kairos's own token (client credentials), to read from Polis.
+  // Kairos's own token (client credentials), to read from Polis; and
+  // automation tokens (delegation), to read Ergon's work as an automation.
   {
     client_id: 'kairos',
     client_secret: 'kairos-dev-secret',
     redirect_uris: [],
     response_types: [],
-    grant_types: ['client_credentials'],
+    grant_types: [
+      'client_credentials',
+      'urn:ietf:params:oauth:grant-type:token-exchange',
+    ],
     token_endpoint_auth_method: 'client_secret_basic',
     platform_permissions: ['platform:read'],
+    token_exchange: ['automation-token'],
   },
   // Kerykes's own token (client credentials): memberships from Polis,
   // recipients' email addresses from Pistis.
