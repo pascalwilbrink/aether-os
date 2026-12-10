@@ -45,6 +45,7 @@ What the first form decided where this document left room:
 | `membership.granted` | You were added to an organization or project | That user | In-app, email |
 | `council-plan.proposed` | A council's plan waiting for review (`councils.md`), linking to the session, without the plan's title (the facilitator wrote it) | The person who started the session, the only one who can decide on it | In-app, email |
 | `work-assignment.changed` (started, a person) | Work assigned to you, by role (responsible, reviewer, contributor, observer), without the work's title or the reason | The person's user (Polis's person, once they've signed up), not when they assigned themselves; `work:read` in the project, `org:work:read` for work outside any | In-app; email when responsible or reviewer |
+| `workflow-run.approval-requested` (Kairos, `workflows.md`) | A workflow waiting at an approval step, once per step run, with the step's key and its timeout but never its title (filled in from the trigger), linking to the automation that started the run (Iris has no workflow pages yet) | The project's approvers (holding `task:approve`) | In-app, email |
 | `work-item.status-changed` (to `in_review`, work in a project) | Work waiting for review, once per submission | The work's reviewers (persons with the `reviewer` role), else the person responsible for it, else the project's approvers: the first with a user other than whoever submitted it, holding `work:write` | In-app, email |
 
 Further types are added by adding a row: an event, a rule for recipients, default channels.

@@ -146,11 +146,14 @@ export interface components {
          *     `plan_review_requested` (a council's plan waiting for the person who
          *     started the session, `council-plan.proposed`), `work_assigned` (a
          *     person given a role on a work item in Ergon,
-         *     `work-assignment.changed`) and `work_review_requested` (a work item
-         *     moved to `in_review`, for its reviewers, `work-item.status-changed`).
+         *     `work-assignment.changed`), `work_review_requested` (a work item
+         *     moved to `in_review`, for its reviewers, `work-item.status-changed`)
+         *     and `workflow_approval_requested` (a Kairos workflow waiting at an
+         *     approval step, for the project's approvers,
+         *     `workflow-run.approval-requested`).
          * @enum {string}
          */
-        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested";
+        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested";
         NotificationResponse: {
             /** Format: uuid */
             id: string;

@@ -24,6 +24,7 @@ export interface AutomationTriggered {
 export interface WorkflowRunApprovalRequested {
   runId: string;
   workflowId: string;
+  automationId: string;
   stepRunId: string;
   stepKey: string;
   title: string;

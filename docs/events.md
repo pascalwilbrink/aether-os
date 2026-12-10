@@ -126,7 +126,7 @@ Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with th
 |---|---|---|
 | `automation.triggered` | `automationId`, `runId` (the command's idempotency key), `triggerType`, `sourceEventId`, `webhookDeliveryId` | Iris (activity), Kriterion |
 | `workflow-run.started` | `runId`, `workflowId`, `workflowVersionId`, `automationId`, `automationRunId` | Iris (activity) |
-| `workflow-run.approval-requested` | `runId`, `workflowId`, `stepRunId` (decided at `…/steps/{stepRunId}/approve` or `/reject`), `stepKey`, `title`, `timeoutAt` | Kerykes (**Proposal**: notify the project's approvers) |
+| `workflow-run.approval-requested` | `runId`, `workflowId`, `automationId`, `stepRunId` (decided at `…/steps/{stepRunId}/approve` or `/reject`), `stepKey`, `title`, `timeoutAt` | Kerykes (`kerykes.kairos-events`: the project's approvers, `notifications.md`) |
 | `workflow-run.ended` | `runId`, `workflowId`, `status` (`succeeded`, `failed`, `cancelled`), `failureCode` | Iris (activity) |
 
 Kairos sends `task.create` commands to Hephaestus when an automation fires or a workflow reaches a task step, and `task.cancel` when a workflow run is cancelled (below).

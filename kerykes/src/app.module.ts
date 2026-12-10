@@ -44,6 +44,11 @@ export const ERGON_SUBSCRIPTIONS = [
   'work-item.status-changed',
 ] as const;
 
+/** Kairos's events that need people: a workflow waiting for an approval (docs/workflows.md). */
+export const KAIROS_SUBSCRIPTIONS = [
+  'workflow-run.approval-requested',
+] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -59,9 +64,10 @@ export const ERGON_SUBSCRIPTIONS = [
         serviceCheck('ergon', config.get('ERGON_URL', { infer: true })),
       ],
     }),
-    // Consumes Polis's, Hephaestus's, Pylon's and Ergon's events
+    // Consumes Polis's, Hephaestus's, Pylon's, Ergon's and Kairos's events
     // (kerykes.polis-events, kerykes.hephaestus-events, kerykes.pylon-events,
-    // kerykes.ergon-events: inbox, retries, dead-lettering). Kerykes
+    // kerykes.ergon-events, kerykes.kairos-events: inbox, retries,
+    // dead-lettering). Kerykes
     // publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
@@ -71,6 +77,7 @@ export const ERGON_SUBSCRIPTIONS = [
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
         pylon: PYLON_SUBSCRIPTIONS,
         ergon: ERGON_SUBSCRIPTIONS,
+        kairos: KAIROS_SUBSCRIPTIONS,
       },
       rabbitmq: {
         inject: [ConfigService],

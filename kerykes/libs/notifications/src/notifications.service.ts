@@ -30,6 +30,7 @@ const PROJECT_PERMISSIONS: Partial<
   plan_review_requested: 'session:use',
   work_assigned: 'work:read',
   work_review_requested: 'work:write',
+  workflow_approval_requested: 'task:approve',
 };
 
 /**

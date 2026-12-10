@@ -68,7 +68,7 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 
 - **No endless runs:** at most **200 step runs** per run (**Proposal**); the next fails the run `STEP_LIMIT_REACHED`.
 - **No loops between automations:** a task a workflow started counts as its automation's (`automations.md`, Task outcomes): it never fires that automation, nor anything if that automation has a task outcome trigger.
-- **Approvals** publish `workflow-run.approval-requested` (for Kerykes, **Proposal**: its notification) and are decided once: a second decision, or one on a step that isn't waiting, is a `409` (`WORKFLOW_STEP_NOT_WAITING`).
+- **Approvals** publish `workflow-run.approval-requested`, which Kerykes turns into a notification for the project's approvers (in-app and email, `notifications.md`), and are decided once: a second decision, or one on a step that isn't waiting, is a `409` (`WORKFLOW_STEP_NOT_WAITING`).
 - **Archiving** a workflow keeps its runs going; it can't be started again. **(Proposal)** cancel its runs too.
 
 ## API
@@ -89,7 +89,7 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 
 ## Not yet
 
-- **Iris's pages** (workflows, their versions in an editor, runs and approvals), and approvals in people's inbox (Kerykes).
+- **Iris's pages** (workflows, their versions in an editor, runs and approvals). Until then, an approval's notification links to the automation that started the run.
 - Starting a run by hand or from Ergon's work (`ergon.work-assigned`), with the workflow's own service account.
 - Waiting for an event (a work item's status, a pull request merged), steps that act in Ergon (create or transition work), running steps in parallel.
 - Events for the definitions (`workflow.*`), as Agora's.

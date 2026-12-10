@@ -33,6 +33,11 @@ export class EventsListener {
     await this.notifications.notify('ergon', event);
   }
 
+  @OnDomainEvent('kairos.workflow-run.approval-requested')
+  async onKairosEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('kairos', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   async onPolisEvent(event: DomainEvent<unknown>): Promise<void> {
