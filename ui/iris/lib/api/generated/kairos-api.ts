@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/v1/automation-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The events automations can fire on
+         * @description Kairos's catalogue (docs/automations.md, The platform's events): each
+         *     event an `event` trigger may name, what it means, and the fields
+         *     its condition and texts can use.
+         */
+        get: operations["listAutomationEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/automations": {
         parameters: {
             query?: never;
@@ -462,7 +484,7 @@ export interface components {
          */
         RepositoryPermission: "admin" | "maintain" | "write" | "triage" | "read" | "any";
         /** @description What fires it; `type` says which kind. */
-        AutomationTrigger: components["schemas"]["GitHubIssueTrigger"] | components["schemas"]["WorkAssignedTrigger"] | components["schemas"]["ScheduleTrigger"] | components["schemas"]["TaskOutcomeTrigger"];
+        AutomationTrigger: components["schemas"]["GitHubIssueTrigger"] | components["schemas"]["WorkAssignedTrigger"] | components["schemas"]["ScheduleTrigger"] | components["schemas"]["TaskOutcomeTrigger"] | components["schemas"]["EventTrigger"];
         /**
          * @description A schedule (`../docs/automations.md`, Schedules): fires at each time
          *     `cron` names in `timezone`. Times missed while the automation was
@@ -486,6 +508,37 @@ export interface components {
             /**
              * Format: uuid
              * @description One of the project's repository links (Proxenos) the task works in; null or left out for none.
+             */
+            repositoryLinkId?: string | null;
+        };
+        /**
+         * @description An event another service published (docs/automations.md, The
+         *     platform's events): one of the catalogue's (`GET
+         *     /v1/automation-events`), in the automation's project. The action's
+         *     texts, inputs and concurrency key use the event's fields
+         *     (`{{workItem.title}}`, `{{to}}`), a workflow it starts sees them as
+         *     `trigger.<name>`. Events Kairos caused never fire it; events a
+         *     service account caused only with `includeServiceAccounts`, and never
+         *     the automation whose own account caused them.
+         */
+        EventTrigger: {
+            /** @constant */
+            type: "event";
+            /**
+             * @description The catalogue's name, `<service>.<event type>`, e.g. `ergon.work-item.status-changed`.
+             * @example ergon.work-item.status-changed
+             */
+            event: string;
+            /** @description Fires only when it holds, over the event's fields (compared as text); null or left out fires on every such event. */
+            when?: null | components["schemas"]["Condition"];
+            /** @description Events a service account caused (an agent's task, another automation, an API key) fire it too. Defaults to false. */
+            includeServiceAccounts?: boolean;
+            /**
+             * Format: uuid
+             * @description One of the project's repository links the task works in; null or
+             *     left out for none. For `proxenos.git.pushed`, the pushed
+             *     repository's link in the project is used instead (unless
+             *     `workInRepository` is off).
              */
             repositoryLinkId?: string | null;
         };
@@ -773,6 +826,20 @@ export interface components {
                 agentId: string;
                 /** @description Why it failed; null unless `outcome` is `failed`. */
                 failureReason: string | null;
+            } | {
+                /**
+                 * Format: uuid
+                 * @description The platform event's own ID.
+                 */
+                eventId: string;
+                /** @constant */
+                type: "event";
+                /** @description The catalogue's name, e.g. `ergon.work-item.status-changed`. */
+                event: string;
+                /** @description The event's fields when it fired. */
+                fields: {
+                    [key: string]: string;
+                };
             };
             /** Format: uuid */
             taskId: string | null;
@@ -985,6 +1052,21 @@ export interface components {
             equals?: string | number | boolean | null;
             in?: (string | number | boolean)[];
             exists?: boolean;
+        };
+        AutomationEventList: {
+            items: components["schemas"]["AutomationEvent"][];
+        };
+        AutomationEvent: {
+            /** @description Its name in a trigger, `<service>.<event type>`. */
+            event: string;
+            /** @description Who publishes it. */
+            service: string;
+            summary: string;
+            fields: {
+                /** @description e.g. `workItem.status`. */
+                name: string;
+                description: string;
+            }[];
         };
         /** @enum {string} */
         WorkflowRunStatus: "running" | "succeeded" | "failed" | "cancelled";
@@ -1245,6 +1327,27 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listAutomationEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every event, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationEventList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     listAutomations: {
         parameters: {
             query?: {

@@ -13,6 +13,8 @@ import { AutomationRunsService } from './automation-runs.service.js';
 import { AutomationsController } from './automations.controller.js';
 import { AutomationsService } from './automations.service.js';
 import { ErgonClient } from './ergon-client.js';
+import { AutomationEventsController } from './events/automation-events.controller.js';
+import { EventTriggersListener } from './events/event-triggers.listener.js';
 import { WorkReader } from './work-reader.js';
 import { WorkflowRunEntity } from './workflows/workflow-run.entity.js';
 import {
@@ -53,11 +55,16 @@ import {
     ]),
     TenancyModule,
   ],
-  controllers: [AutomationsController, WorkflowsController],
+  controllers: [
+    AutomationsController,
+    AutomationEventsController,
+    WorkflowsController,
+  ],
   providers: [
     AutomationsService,
     AutomationRunsService,
     AutomationMapper,
+    EventTriggersListener,
     WorkReader,
     WorkflowsService,
     WorkflowRunsService,

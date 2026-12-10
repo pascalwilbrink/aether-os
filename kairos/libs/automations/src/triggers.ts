@@ -10,6 +10,7 @@ import type {
   StoredWorkTrigger,
 } from './automation.entity.js';
 import type { WorkItem } from './ergon-client.js';
+import { catalogueEntry, fieldNamesOf } from './events/catalogue.js';
 import { SCHEDULE_FIELDS, scheduleProblems } from './schedules.js';
 
 type IssueEvent = ProxenosEvents.GithubIssueOpened;
@@ -81,6 +82,15 @@ export function storedTrigger(
       repositoryLinkId: trigger.repositoryLinkId ?? null,
     };
   }
+  if (trigger.type === 'event') {
+    return {
+      type: trigger.type,
+      event: trigger.event,
+      when: trigger.when ?? null,
+      includeServiceAccounts: trigger.includeServiceAccounts ?? false,
+      repositoryLinkId: trigger.repositoryLinkId ?? null,
+    };
+  }
   if (trigger.type === 'hephaestus.task') {
     return {
       type: trigger.type,
@@ -120,7 +130,7 @@ export function storedAction(
 
 /** Problems with an action for its trigger, as JSON Pointers under `/action`. */
 export function actionProblems(
-  trigger: Pick<ApiTypes.AutomationTrigger, 'type'>,
+  trigger: Pick<ApiTypes.AutomationTrigger, 'type'> & { event?: string },
   action: ApiTypes.AutomationAction,
 ): { pointer: string; detail: string }[] {
   const problems: { pointer: string; detail: string }[] = [];
@@ -158,6 +168,8 @@ export function actionProblems(
   }
   const fields: readonly string[] = work
     ? WORK_FIELDS
+    : trigger.type === 'event'
+      ? eventFields(trigger.event)
     : trigger.type === 'schedule'
       ? SCHEDULE_FIELDS
       : trigger.type === 'hephaestus.task'
@@ -193,6 +205,12 @@ export function actionProblems(
     }
   }
   return problems;
+}
+
+/** An event trigger's fields; none for an event the catalogue doesn't list. */
+function eventFields(event: string | undefined): string[] {
+  const entry = event === undefined ? undefined : catalogueEntry(event);
+  return entry ? fieldNamesOf(entry) : [];
 }
 
 /**

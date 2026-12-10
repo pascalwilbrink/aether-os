@@ -120,7 +120,7 @@ Proxenos, the integrations service (see `git.md`), turns verified provider webho
 
 | Event | Payload | Consumers |
 |---|---|---|
-Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate, and a workflow run's `workflow-run.started`, `.approval-requested` and `.ended` (`workflows.md`), with the workflow run as theirs. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and Hephaestus's `task.created` / `task.create-rejected` / `task.cancelled` (`automations.md`, `workflows.md`).
+Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate, and a workflow run's `workflow-run.started`, `.approval-requested` and `.ended` (`workflows.md`), with the workflow run as theirs. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and Hephaestus's `task.created` / `task.create-rejected` / `task.cancelled` (`automations.md`, `workflows.md`), and the events of its catalogue for event triggers (`automations.md`, The platform's events): Ergon's `work-item.created`, `work-item.status-changed` and `work-execution.completed`, Proxenos's `git.pushed`, Seshat's `knowledge-item.proposed` and `.accepted`, Hephaestus's `task.awaiting-review` and `artifact.status-changed`, and Kriterion's `evaluation.completed`.
 
 | Event | Payload | Consumers |
 |---|---|---|

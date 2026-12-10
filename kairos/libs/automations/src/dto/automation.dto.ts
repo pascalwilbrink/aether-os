@@ -1,5 +1,6 @@
 import {
   createZodDto,
+  zAutomationEventList,
   zAutomationPage,
   zAutomationRequest,
   zAutomationResponse,
@@ -14,6 +15,7 @@ export class AutomationRequest extends createZodDto(zAutomationRequest) {}
 export class AutomationResponse extends createZodDto(zAutomationResponse) {}
 export class AutomationPage extends createZodDto(zAutomationPage) {}
 export class AutomationRunPage extends createZodDto(zAutomationRunPage) {}
+export class AutomationEventList extends createZodDto(zAutomationEventList) {}
 
 /** `:organizationId` and `:projectId`. */
 export class AutomationsParams extends createZodDto(zListAutomationsPath) {}

@@ -279,8 +279,8 @@ function workRequestOf(
 /**
  * Whether an automation's trigger is one the form doesn't write (it writes
  * GitHub issue triggers and work assigned in Ergon, `ergon.work-assigned`):
- * schedules and task outcomes in Hephaestus (`hephaestus.task`), made
- * through Kairos's API for now.
+ * schedules, task outcomes in Hephaestus (`hephaestus.task`) and the
+ * platform's events (`event`), made through Kairos's API for now.
  */
 export function isApiOnlyTrigger(trigger: Automation["trigger"]): boolean {
   return (
@@ -312,6 +312,10 @@ export function triggerSummary(
     const outcomes = trigger.outcomes.join(" or ");
     const repository = repositoryName ? `, working in ${repositoryName}` : "";
     return `When a task of ${who} in this project has ${outcomes}, it starts a task${repository}.`;
+  }
+  if (trigger.type === "event") {
+    const condition = trigger.when ? ", when its condition holds" : "";
+    return `On ${trigger.event} in this project${condition}.`;
   }
   const where = repositoryName ?? "any linked repository";
   const what =

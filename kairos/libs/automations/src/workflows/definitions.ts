@@ -1,5 +1,6 @@
 import type { ApiTypes } from '@kairos/core';
 
+import { CATALOGUE_FIELDS } from '../events/catalogue.js';
 import { SCHEDULE_FIELDS } from '../schedules.js';
 import {
   FIELDS,
@@ -58,6 +59,7 @@ export const TRIGGER_FIELDS: readonly string[] = [
     ...TASK_FIELDS,
     ...WORK_FIELDS,
     'workItem.title',
+    ...CATALOGUE_FIELDS,
   ]),
 ];
 
@@ -160,11 +162,16 @@ function textsOf(step: WorkflowStep): { pointer: string; text: string }[] {
   return [];
 }
 
-function conditionProblems(
+/**
+ * Problems with a condition, as JSON Pointers under `pointer`: its shape,
+ * its depth, and fields `fieldIssue` doesn't know (it returns the problem's
+ * detail, or null for a known field). Also checks event triggers' `when`.
+ */
+export function conditionProblems(
   condition: Condition,
   pointer: string,
-  steps: WorkflowDefinition['steps'],
-  depth: number,
+  fieldIssue: (name: string) => string | null,
+  depth = 1,
 ): Problem[] {
   if (depth > MAX_CONDITION_DEPTH) {
     return [
@@ -197,12 +204,8 @@ function conditionProblems(
         detail: 'A field takes exactly one of equals, in and exists.',
       });
     }
-    if (!knownField(condition.field!, steps)) {
-      problems.push({
-        pointer: `${pointer}/field`,
-        detail: fieldProblem(condition.field!),
-      });
-    }
+    const issue = fieldIssue(condition.field!);
+    if (issue) problems.push({ pointer: `${pointer}/field`, detail: issue });
     return problems;
   }
   if (tests.length > 0) {
@@ -214,11 +217,21 @@ function conditionProblems(
     ];
   }
   if (condition.not) {
-    return conditionProblems(condition.not, `${pointer}/not`, steps, depth + 1);
+    return conditionProblems(
+      condition.not,
+      `${pointer}/not`,
+      fieldIssue,
+      depth + 1,
+    );
   }
   const name = combinators[0] as 'all' | 'any';
   return (condition[name] ?? []).flatMap((inner, index) =>
-    conditionProblems(inner, `${pointer}/${name}/${index}`, steps, depth + 1),
+    conditionProblems(
+      inner,
+      `${pointer}/${name}/${index}`,
+      fieldIssue,
+      depth + 1,
+    ),
   );
 }
 
@@ -270,8 +283,7 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
           ...conditionProblems(
             entry.when,
             `${at}/cases/${index}/when`,
-            steps,
-            1,
+            (name) => (knownField(name, steps) ? null : fieldProblem(name)),
           ),
         ),
       );

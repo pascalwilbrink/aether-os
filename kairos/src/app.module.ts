@@ -15,7 +15,10 @@ import {
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
 } from '@kairos/core';
-import { AutomationsModule } from '@kairos/automations';
+import {
+  AutomationsModule,
+  catalogueSubscriptions,
+} from '@kairos/automations';
 
 /** Proxenos's events automations fire on (docs/git.md, Webhooks). */
 export const PROXENOS_SUBSCRIPTIONS = [
@@ -41,6 +44,17 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
   'task.cancelled',
 ] as const;
 
+/**
+ * The catalogue's events, which event triggers fire on (docs/automations.md,
+ * The platform's events), per service.
+ */
+const CATALOGUE_SUBSCRIPTIONS = catalogueSubscriptions();
+
+/** A service's own subscriptions and the catalogue's, once each. */
+function withCatalogue(service: string, own: readonly string[]): string[] {
+  return [...new Set([...own, ...(CATALOGUE_SUBSCRIPTIONS[service] ?? [])])];
+}
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -56,9 +70,9 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
         serviceCheck('ergon', config.get('ERGON_URL', { infer: true })),
       ],
     }),
-    // Consumes Proxenos's, Ergon's and Hephaestus's events
-    // (kairos.proxenos-events, kairos.ergon-events, kairos.hephaestus-events:
-    // inbox, retries, dead-lettering); publishes
+    // Consumes Proxenos's, Ergon's, Hephaestus's, Seshat's and Kriterion's
+    // events (kairos.<service>-events: inbox, retries, dead-lettering), the
+    // catalogue's among them; publishes
     // its own to kairos.events and sends task.create to hephaestus.commands,
     // both through the outbox.
     EventsModule.forRoot({
@@ -66,9 +80,11 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
       publish: KAIROS_PUBLISHED_EVENTS,
       subscribe: {
         polis: ACCESS_CHANGE_EVENTS,
-        proxenos: PROXENOS_SUBSCRIPTIONS,
-        ergon: ERGON_SUBSCRIPTIONS,
-        hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
+        proxenos: withCatalogue('proxenos', PROXENOS_SUBSCRIPTIONS),
+        ergon: withCatalogue('ergon', ERGON_SUBSCRIPTIONS),
+        hephaestus: withCatalogue('hephaestus', HEPHAESTUS_SUBSCRIPTIONS),
+        seshat: withCatalogue('seshat', []),
+        kriterion: withCatalogue('kriterion', []),
       },
       send: { hephaestus: ['task.create', 'task.cancel'] },
       rabbitmq: {

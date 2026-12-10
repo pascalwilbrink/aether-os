@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -31,6 +31,24 @@ tags:
   - name: workflow-runs
 
 paths:
+  /v1/automation-events:
+    get:
+      tags: [automations]
+      operationId: listAutomationEvents
+      x-permission: "Any signed-in caller"
+      summary: The events automations can fire on
+      description: |
+        Kairos's catalogue (docs/automations.md, The platform's events): each
+        event an `event` trigger may name, what it means, and the fields
+        its condition and texts can use.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: Every event, by name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomationEventList" }
+
   /v1/organizations/{organizationId}/projects/{projectId}/automations:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -824,6 +842,7 @@ components:
         - $ref: "#/components/schemas/WorkAssignedTrigger"
         - $ref: "#/components/schemas/ScheduleTrigger"
         - $ref: "#/components/schemas/TaskOutcomeTrigger"
+        - $ref: "#/components/schemas/EventTrigger"
     ScheduleTrigger:
       type: object
       additionalProperties: false
@@ -853,6 +872,42 @@ components:
           description: The IANA time zone `cron` is read in, e.g. `Europe/Amsterdam`. Defaults to `UTC`.
         repositoryLinkId:
           description: One of the project's repository links (Proxenos) the task works in; null or left out for none.
+          type: [string, "null"]
+          format: uuid
+    EventTrigger:
+      type: object
+      additionalProperties: false
+      required: [type, event]
+      description: |
+        An event another service published (docs/automations.md, The
+        platform's events): one of the catalogue's (`GET
+        /v1/automation-events`), in the automation's project. The action's
+        texts, inputs and concurrency key use the event's fields
+        (`{{workItem.title}}`, `{{to}}`), a workflow it starts sees them as
+        `trigger.<name>`. Events Kairos caused never fire it; events a
+        service account caused only with `includeServiceAccounts`, and never
+        the automation whose own account caused them.
+      properties:
+        type: { type: string, const: event }
+        event:
+          type: string
+          maxLength: 100
+          description: The catalogue's name, `<service>.<event type>`, e.g. `ergon.work-item.status-changed`.
+          examples: [ergon.work-item.status-changed]
+        when:
+          description: Fires only when it holds, over the event's fields (compared as text); null or left out fires on every such event.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Condition"
+        includeServiceAccounts:
+          type: boolean
+          description: Events a service account caused (an agent's task, another automation, an API key) fire it too. Defaults to false.
+        repositoryLinkId:
+          description: |
+            One of the project's repository links the task works in; null or
+            left out for none. For `proxenos.git.pushed`, the pushed
+            repository's link in the project is used instead (unless
+            `workInRepository` is off).
           type: [string, "null"]
           format: uuid
     TaskOutcomeTrigger:
@@ -1232,6 +1287,21 @@ components:
                 failureReason:
                   type: [string, "null"]
                   description: Why it failed; null unless `outcome` is `failed`.
+            - type: object
+              required: [eventId, type, event, fields]
+              properties:
+                eventId:
+                  type: string
+                  format: uuid
+                  description: The platform event's own ID.
+                type: { type: string, const: event }
+                event:
+                  type: string
+                  description: The catalogue's name, e.g. `ergon.work-item.status-changed`.
+                fields:
+                  type: object
+                  description: The event's fields when it fired.
+                  additionalProperties: { type: string }
         taskId:
           type: [string, "null"]
           format: uuid
@@ -1571,6 +1641,31 @@ components:
           maxItems: 50
           items: { type: [string, number, boolean] }
         exists: { type: boolean }
+
+    AutomationEventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AutomationEvent" }
+    AutomationEvent:
+      type: object
+      required: [event, service, summary, fields]
+      properties:
+        event:
+          type: string
+          description: Its name in a trigger, `<service>.<event type>`.
+        service: { type: string, description: Who publishes it. }
+        summary: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [name, description]
+            properties:
+              name: { type: string, description: e.g. `workItem.status`. }
+              description: { type: string }
 
     # ---------- workflow runs ----------
     WorkflowRunStatus:

@@ -99,5 +99,5 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 ## Not yet
 
 - **Iris's pages** (workflows, their versions in an editor, runs and approvals, starting a run). Until then, an approval's notification links to the automation that started the run (the project, for a run started by hand).
-- Waiting for an event (a work item's status, a pull request merged): **(Proposal)** with the platform's events as triggers (`automations.md`), a wait step that holds until a listed event matching a condition arrives. Steps that act in Ergon (create or transition work), running steps in parallel, a task step that takes the work item's own brief.
+- Waiting for an event (a work item's status, a pull request merged): **(Proposal)** on the catalogue of event triggers (`automations.md`, The platform's events, built), a wait step that holds until a listed event matching a condition arrives. Steps that act in Ergon (create or transition work), running steps in parallel, a task step that takes the work item's own brief.
 - Events for the definitions (`workflow.*`), as Agora's.
