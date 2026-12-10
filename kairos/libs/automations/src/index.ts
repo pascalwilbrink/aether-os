@@ -5,3 +5,8 @@ export * from './automation.errors.js';
 export * from './ergon-client.js';
 export * from './schedule-runner.js';
 export * from './schedules.js';
+export * from './workflows/definitions.js';
+export * from './workflows/workflow.errors.js';
+export * from './workflows/workflow-runner.js';
+export * from './workflows/workflow-runs.service.js';
+export * from './workflows/workflows.service.js';

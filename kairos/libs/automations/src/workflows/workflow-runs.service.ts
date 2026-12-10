@@ -1,0 +1,708 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { LessThanOrEqual, type Repository } from 'typeorm';
+import { v7 as uuidv7 } from 'uuid';
+
+import {
+  AccessControl,
+  assertIfMatch,
+  DomainEvents,
+  findPage,
+  KairosEvents,
+  mapPage,
+  OnDomainEvent,
+  Transactional,
+  type ApiTypes,
+  type DomainEvent,
+  type HephaestusEvents,
+  type Page,
+  type PageRequest,
+} from '@kairos/core';
+
+import { concurrencyLimit, untrustedInputsOf } from '../triggers.js';
+import {
+  durationMs,
+  holds,
+  MAX_STEP_RUNS,
+  renderText,
+  scopeOf,
+  type Scope,
+  type StepResult,
+  type WorkflowDefinition,
+  type WorkflowStep,
+} from './definitions.js';
+import {
+  WorkflowRunEntity,
+  type WorkflowRunFailure,
+} from './workflow-run.entity.js';
+import { WorkflowStepRunEntity } from './workflow-step-run.entity.js';
+import {
+  WorkflowRunEndedError,
+  WorkflowStepNotWaitingError,
+} from './workflow.errors.js';
+import { WorkflowMapper, type NewRun } from './workflow.mapper.js';
+import { WorkflowsService } from './workflows.service.js';
+
+type TaskCreate = HephaestusEvents.TaskCreate;
+type Detail = ApiTypes.WorkflowRunDetail;
+type TaskStep = Extract<WorkflowStep, { type: 'task' }>;
+type ApprovalStep = Extract<WorkflowStep, { type: 'approval' }>;
+
+/** Where a step goes next: another step (or none: the run succeeds), or the run fails. */
+type Next = { step: string | null } | { failure: WorkflowRunFailure };
+
+/** A task's outcome, as `AutomationRunsService` hears it from Hephaestus. */
+export interface WorkflowTaskOutcome {
+  taskId: string;
+  outcome: 'succeeded' | 'failed' | 'paused';
+  failureReason: string | null;
+  primaryArtifactId: string | null;
+}
+
+/**
+ * Running workflows (docs/workflows.md, Running): Kairos's own engine, on
+ * its database. A run is started by an automation (`start`, in the
+ * automation run's transaction) and runs steps until one has to wait: a
+ * task step's `task.create` (its idempotency key the step run's ID), a
+ * wait's or an approval's `wakeAt`. Branches and ends run at once. What a
+ * step waits for moves it on, each in a transaction with the run locked:
+ * Hephaestus's answers and outcomes, `WorkflowRunner` for the time, and
+ * people deciding approvals.
+ */
+@Injectable()
+export class WorkflowRunsService {
+  private readonly logger = new Logger(WorkflowRunsService.name);
+
+  constructor(
+    @InjectRepository(WorkflowRunEntity)
+    private readonly runs: Repository<WorkflowRunEntity>,
+    @InjectRepository(WorkflowStepRunEntity)
+    private readonly stepRuns: Repository<WorkflowStepRunEntity>,
+    private readonly workflows: WorkflowsService,
+    private readonly mapper: WorkflowMapper,
+    private readonly domainEvents: DomainEvents,
+    private readonly events: KairosEvents,
+    private readonly access: AccessControl,
+  ) {}
+
+  async list(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    query: PageRequest & { status?: ApiTypes.WorkflowRunStatus },
+  ): Promise<Page<ApiTypes.WorkflowRunResponse>> {
+    await this.workflows.assertExists(organizationId, projectId, workflowId);
+    const { status, ...page } = query;
+    const entities = await findPage(
+      this.runs,
+      {
+        where: { workflowId, ...(status ? { status } : {}) },
+        sortBy: 'createdAt',
+        direction: 'DESC',
+      },
+      page,
+    );
+    return mapPage(entities, (entity) => this.mapper.toRunResponse(entity));
+  }
+
+  async get(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    runId: string,
+  ): Promise<Detail> {
+    return this.detail(
+      await this.load(organizationId, projectId, workflowId, runId),
+    );
+  }
+
+  /**
+   * Starts the workflow's published version for an automation run, in its
+   * transaction: the run's ID, or why it can't start (none published,
+   * archived, gone), which the automation run records as `rejected`.
+   */
+  async start(
+    workflowId: string,
+    run: NewRun,
+  ): Promise<
+    { runId: string } | { rejection: { code: string; message: string } }
+  > {
+    const startable = await this.workflows.startable(
+      run.organizationId,
+      run.projectId,
+      workflowId,
+    );
+    if ('rejection' in startable) return startable;
+    const now = new Date();
+    const entity = this.mapper.toRunEntity(startable.version, run, now);
+    await this.runs.insert(entity);
+    await this.events.emit({
+      eventType: 'workflow-run.started',
+      aggregateId: entity.id,
+      aggregateVersion: entity.version,
+      organizationId: entity.organizationId,
+      projectId: entity.projectId,
+      payload: {
+        runId: entity.id,
+        workflowId: entity.workflowId,
+        workflowVersionId: entity.workflowVersionId,
+        automationId: entity.automationId,
+        automationRunId: entity.automationRunId,
+      },
+    });
+    const { definition } = startable.version;
+    await this.proceed(entity, definition, { step: definition.start }, now);
+    this.logger.log(
+      `Workflow ${workflowId} v${entity.workflowVersionNumber} started (run ${entity.id}, automation run ${run.automationRunId})`,
+    );
+    return { runId: entity.id };
+  }
+
+  /** Cancels a running run: its task through `task.cancel`, its wait or approval stops. */
+  @Transactional()
+  async cancel(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    runId: string,
+  ): Promise<Detail> {
+    const run = await this.load(
+      organizationId,
+      projectId,
+      workflowId,
+      runId,
+      true,
+    );
+    assertIfMatch(run.version, `Workflow run ${runId}`);
+    if (run.status === 'cancelled') return this.detail(run);
+    if (run.status !== 'running') {
+      throw new WorkflowRunEndedError(runId, run.status);
+    }
+    const now = new Date();
+    const step = run.currentStepRunId
+      ? await this.stepRuns.findOneBy({ id: run.currentStepRunId })
+      : null;
+    if (step && (step.status === 'running' || step.status === 'waiting')) {
+      step.status = 'cancelled';
+      step.endedAt = now;
+      await this.stepRuns.save(step);
+      if (step.taskId) await this.cancelTask(run, step.taskId);
+    }
+    await this.end(run, 'cancelled', null, now);
+    return this.detail(run);
+  }
+
+  /** Approves or rejects a waiting approval (`task:approve`, people only). */
+  @Transactional()
+  async decide(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    runId: string,
+    stepRunId: string,
+    decision: 'approved' | 'rejected',
+    comment: string | null,
+  ): Promise<Detail> {
+    const run = await this.load(
+      organizationId,
+      projectId,
+      workflowId,
+      runId,
+      true,
+    );
+    const step = await this.stepRuns.findOneBy({ id: stepRunId, runId });
+    if (!step || step.type !== 'approval') {
+      throw new NotFoundException(`Approval ${stepRunId} not found`);
+    }
+    if (
+      run.status !== 'running' ||
+      step.status !== 'waiting' ||
+      run.currentStepRunId !== step.id
+    ) {
+      throw new WorkflowStepNotWaitingError(stepRunId);
+    }
+    const definition = await this.workflows.definitionOf(run.workflowVersionId);
+    const approval = definition.steps[step.key] as ApprovalStep;
+    await this.complete(
+      run,
+      definition,
+      step,
+      {
+        outcome: decision,
+        decidedBy: this.access.principal().sub,
+        comment,
+      },
+      decision === 'approved'
+        ? { step: approval.next ?? null }
+        : approval.onRejected
+          ? { step: approval.onRejected }
+          : failure('APPROVAL_REJECTED', `${step.key} was rejected.`, step.key),
+    );
+    return this.detail(run);
+  }
+
+  /** IDs of running runs whose wait or approval is due at `now` (`WorkflowRunner`). */
+  async due(now: Date, limit: number): Promise<string[]> {
+    const due = await this.runs.find({
+      select: { id: true },
+      where: { status: 'running', wakeAt: LessThanOrEqual(now) },
+      order: { wakeAt: 'ASC', id: 'ASC' },
+      take: limit,
+    });
+    return due.map((run) => run.id);
+  }
+
+  /**
+   * A due run's wait ends, or its approval times out (`WorkflowRunner`, in
+   * its transaction): locked `SKIP LOCKED`, so instances share the work.
+   * Whether it was still due.
+   */
+  async wake(runId: string, now: Date): Promise<boolean> {
+    const run = await this.runs
+      .createQueryBuilder('run')
+      .setLock('pessimistic_write')
+      .setOnLocked('skip_locked')
+      .where('run.id = :runId', { runId })
+      .andWhere("run.status = 'running'")
+      .andWhere('run.wakeAt <= :now', { now })
+      .getOne();
+    if (!run?.currentStepRunId) return false;
+    const step = await this.stepRuns.findOneBy({ id: run.currentStepRunId });
+    if (step?.status !== 'waiting') return false;
+    const definition = await this.workflows.definitionOf(run.workflowVersionId);
+    const defined = definition.steps[step.key];
+    if (defined.type === 'wait') {
+      await this.complete(
+        run,
+        definition,
+        step,
+        { outcome: 'elapsed' },
+        {
+          step: defined.next ?? null,
+        },
+        now,
+      );
+    } else if (defined.type === 'approval') {
+      await this.complete(
+        run,
+        definition,
+        step,
+        { outcome: 'timed_out', decidedBy: null, comment: null },
+        defined.onTimeout
+          ? { step: defined.onTimeout }
+          : failure(
+              'APPROVAL_TIMED_OUT',
+              `Nobody decided ${step.key} in time.`,
+              step.key,
+            ),
+        now,
+      );
+    }
+    return true;
+  }
+
+  /** Hephaestus created a task step's task: the step records it. */
+  @OnDomainEvent('hephaestus.task.created')
+  async onTaskCreated(
+    event: DomainEvent<HephaestusEvents.TaskCreated>,
+  ): Promise<void> {
+    const step = await this.stepOfCommand(
+      event.organizationId,
+      event.payload.idempotencyKey,
+    );
+    if (!step || step.taskId) return;
+    step.taskId = event.payload.taskId;
+    await this.stepRuns.save(step);
+    // The run was cancelled before the task was known: cancel it now.
+    if (step.status === 'cancelled') {
+      const run = await this.runs.findOneByOrFail({ id: step.runId });
+      await this.cancelTask(run, step.taskId);
+    }
+  }
+
+  /** Hephaestus refused a task step's command: the step failed. */
+  @OnDomainEvent('hephaestus.task.create-rejected')
+  async onTaskCreateRejected(
+    event: DomainEvent<HephaestusEvents.TaskCreateRejected>,
+  ): Promise<void> {
+    const found = await this.stepOfCommand(
+      event.organizationId,
+      event.payload.idempotencyKey,
+    );
+    if (!found) return;
+    await this.finishTask(found.id, {
+      outcome: 'rejected',
+      taskId: null,
+      failureReason: event.payload.code,
+      primaryArtifactId: null,
+    });
+  }
+
+  /** A task step's task was cancelled (by a person, or with its tree). */
+  @OnDomainEvent('hephaestus.task.cancelled')
+  async onTaskCancelled(
+    event: DomainEvent<HephaestusEvents.TaskCancelled>,
+  ): Promise<void> {
+    if (!event.organizationId) return;
+    const step = await this.stepRuns.findOneBy({
+      organizationId: event.organizationId,
+      taskId: event.payload.taskId,
+    });
+    if (!step) return;
+    await this.finishTask(step.id, {
+      outcome: 'cancelled',
+      taskId: step.taskId,
+      failureReason: null,
+      primaryArtifactId: null,
+    });
+  }
+
+  /**
+   * A task Kairos requested ended (`AutomationRunsService`, in the event's
+   * transaction): if a workflow step started it, the step goes on (a paused
+   * task is still running), and the ID of the automation run that started
+   * the workflow comes back for the loop rules; null when no step started it.
+   */
+  async onTaskOutcome(
+    organizationId: string,
+    outcome: WorkflowTaskOutcome,
+  ): Promise<string | null> {
+    const step = await this.stepRuns.findOneBy({
+      organizationId,
+      taskId: outcome.taskId,
+    });
+    if (!step) return null;
+    const run = await this.runs.findOneByOrFail({ id: step.runId });
+    if (outcome.outcome !== 'paused') {
+      await this.finishTask(step.id, {
+        outcome: outcome.outcome,
+        taskId: outcome.taskId,
+        failureReason: outcome.failureReason,
+        primaryArtifactId: outcome.primaryArtifactId,
+      });
+    }
+    return run.automationRunId;
+  }
+
+  /** The step run a command was for, by its idempotency key; null for other commands. */
+  private async stepOfCommand(
+    organizationId: string | null,
+    key: string,
+  ): Promise<WorkflowStepRunEntity | null> {
+    if (!organizationId || !/^[0-9a-f-]{36}$/i.test(key)) return null;
+    return this.stepRuns.findOneBy({ id: key, organizationId, type: 'task' });
+  }
+
+  /** A task step's task ended: with the run locked, it goes on to `next` or `onFailure`. */
+  private async finishTask(
+    stepRunId: string,
+    result: StepResult,
+  ): Promise<void> {
+    const unlocked = await this.stepRuns.findOneByOrFail({ id: stepRunId });
+    const run = await this.runs.findOne({
+      where: { id: unlocked.runId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const step = await this.stepRuns.findOneByOrFail({ id: stepRunId });
+    if (!run || run.status !== 'running' || step.status !== 'running') return;
+    const definition = await this.workflows.definitionOf(run.workflowVersionId);
+    const task = definition.steps[step.key] as TaskStep;
+    await this.complete(
+      run,
+      definition,
+      step,
+      result,
+      result.outcome === 'succeeded'
+        ? { step: task.next ?? null }
+        : task.onFailure
+          ? { step: task.onFailure }
+          : failure(
+              'STEP_FAILED',
+              `${step.key}'s task ${result.outcome}${result.failureReason ? ` (${result.failureReason})` : ''}.`,
+              step.key,
+            ),
+    );
+  }
+
+  /** A step's result recorded, then on to what's next (the run locked). */
+  private async complete(
+    run: WorkflowRunEntity,
+    definition: WorkflowDefinition,
+    step: WorkflowStepRunEntity,
+    result: StepResult,
+    next: Next,
+    now = new Date(),
+  ): Promise<void> {
+    step.status = 'completed';
+    step.result = result;
+    step.endedAt = now;
+    await this.stepRuns.save(step);
+    run.results = { ...run.results, [step.key]: result };
+    run.wakeAt = null;
+    if ('failure' in next) {
+      await this.end(run, 'failed', next.failure, now);
+      return;
+    }
+    await this.proceed(run, definition, next, now);
+  }
+
+  /**
+   * Runs steps from `next` until one waits or the run ends, then saves the
+   * run (its revision moved on).
+   */
+  private async proceed(
+    run: WorkflowRunEntity,
+    definition: WorkflowDefinition,
+    next: { step: string | null },
+    now: Date,
+  ): Promise<void> {
+    let key = next.step;
+    for (;;) {
+      if (key === null) {
+        await this.end(run, 'succeeded', null, now);
+        return;
+      }
+      if (run.stepCount >= MAX_STEP_RUNS) {
+        await this.end(
+          run,
+          'failed',
+          {
+            code: 'STEP_LIMIT_REACHED',
+            message: `The run reached ${MAX_STEP_RUNS} steps.`,
+            stepKey: key,
+          },
+          now,
+        );
+        return;
+      }
+      const step = definition.steps[key];
+      run.stepCount += 1;
+      const stepRun = this.mapper.toStepRunEntity(run, key, step.type, now);
+      run.currentStep = key;
+      run.currentStepRunId = stepRun.id;
+      const scope = scopeOf(run);
+      switch (step.type) {
+        case 'task': {
+          await this.stepRuns.insert(stepRun);
+          await this.domainEvents.send<TaskCreate>('hephaestus', {
+            eventId: stepRun.id,
+            eventType: 'task.create',
+            aggregateId: stepRun.id,
+            aggregateVersion: 1,
+            organizationId: run.organizationId,
+            projectId: run.projectId,
+            payload: taskCreate(run, step, scope),
+          });
+          await this.save(run, now);
+          return;
+        }
+        case 'wait':
+        case 'approval': {
+          const wait =
+            step.type === 'wait' ? step.duration : (step.timeout ?? null);
+          stepRun.status = 'waiting';
+          stepRun.wakeAt = wait
+            ? new Date(now.getTime() + durationMs(wait)!)
+            : null;
+          run.wakeAt = stepRun.wakeAt;
+          await this.stepRuns.insert(stepRun);
+          await this.save(run, now);
+          if (step.type === 'approval') {
+            await this.events.emit({
+              eventType: 'workflow-run.approval-requested',
+              aggregateId: run.id,
+              aggregateVersion: run.version,
+              organizationId: run.organizationId,
+              projectId: run.projectId,
+              payload: {
+                runId: run.id,
+                workflowId: run.workflowId,
+                stepRunId: stepRun.id,
+                stepKey: key,
+                title: renderText(step.title, scope),
+                timeoutAt: stepRun.wakeAt?.toISOString() ?? null,
+              },
+            });
+          }
+          return;
+        }
+        case 'branch': {
+          const chosen = step.cases.find((entry) => holds(entry.when, scope));
+          await this.record(
+            run,
+            stepRun,
+            {
+              outcome: chosen ? 'matched' : 'otherwise',
+            },
+            now,
+          );
+          key = chosen ? chosen.next : (step.otherwise ?? null);
+          continue;
+        }
+        case 'end': {
+          await this.record(run, stepRun, { outcome: step.outcome }, now);
+          await this.end(
+            run,
+            step.outcome,
+            step.outcome === 'failed'
+              ? {
+                  code: 'END',
+                  message: step.message || `Ended at ${key}.`,
+                  stepKey: key,
+                }
+              : null,
+            now,
+          );
+          return;
+        }
+      }
+    }
+  }
+
+  /** A step that's done at once (branch, end). */
+  private async record(
+    run: WorkflowRunEntity,
+    stepRun: WorkflowStepRunEntity,
+    result: StepResult,
+    now: Date,
+  ): Promise<void> {
+    stepRun.status = 'completed';
+    stepRun.result = result;
+    stepRun.endedAt = now;
+    await this.stepRuns.insert(stepRun);
+    run.results = { ...run.results, [stepRun.key]: result };
+  }
+
+  private async end(
+    run: WorkflowRunEntity,
+    status: 'succeeded' | 'failed' | 'cancelled',
+    failed: WorkflowRunFailure | null,
+    now: Date,
+  ): Promise<void> {
+    run.status = status;
+    run.failure = failed;
+    run.currentStep = null;
+    run.currentStepRunId = null;
+    run.wakeAt = null;
+    run.endedAt = now;
+    await this.save(run, now);
+    await this.events.emit({
+      eventType: 'workflow-run.ended',
+      aggregateId: run.id,
+      aggregateVersion: run.version,
+      organizationId: run.organizationId,
+      projectId: run.projectId,
+      payload: {
+        runId: run.id,
+        workflowId: run.workflowId,
+        status,
+        failureCode: failed?.code ?? null,
+      },
+    });
+    this.logger.log(
+      `Workflow run ${run.id} ${status}${failed ? ` (${failed.code}: ${failed.message})` : ''}`,
+    );
+  }
+
+  private async save(run: WorkflowRunEntity, now: Date): Promise<void> {
+    run.version += 1;
+    run.updatedAt = now;
+    await this.runs.save(run);
+  }
+
+  private async cancelTask(
+    run: WorkflowRunEntity,
+    taskId: string,
+  ): Promise<void> {
+    await this.domainEvents.send<HephaestusEvents.TaskCancel>('hephaestus', {
+      eventId: uuidv7(),
+      eventType: 'task.cancel',
+      aggregateId: taskId,
+      aggregateVersion: 1,
+      organizationId: run.organizationId,
+      projectId: run.projectId,
+      payload: { taskId, reason: `workflow run ${run.id} cancelled` },
+    });
+  }
+
+  private async detail(run: WorkflowRunEntity): Promise<Detail> {
+    const steps = await this.stepRuns.find({
+      where: { runId: run.id },
+      order: { sequence: 'ASC' },
+    });
+    return this.mapper.toRunDetail(run, steps);
+  }
+
+  private async load(
+    organizationId: string,
+    projectId: string,
+    workflowId: string,
+    runId: string,
+    lock = false,
+  ): Promise<WorkflowRunEntity> {
+    const run = await this.runs.findOne({
+      where: { id: runId, workflowId, organizationId, projectId },
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+    if (!run) throw new NotFoundException(`Workflow run ${runId} not found`);
+    return run;
+  }
+}
+
+function failure(code: string, message: string, stepKey: string): Next {
+  return { failure: { code, message, stepKey } };
+}
+
+/**
+ * A task step's `task.create`: its texts filled in from the run's scope (the
+ * issue's title left for Hephaestus's untrusted inputs), run as the run's
+ * service account, in its repository link unless the step says not to, with
+ * the automation's pinned knowledge and limit.
+ */
+export function taskCreate(
+  run: WorkflowRunEntity,
+  step: TaskStep,
+  scope: Scope,
+): TaskCreate {
+  const limit = concurrencyLimit(run.automationId, run.maxActiveTasks);
+  const common = {
+    serviceAccountId: run.serviceAccountId,
+    ...(step.workInRepository !== false && run.repositoryLinkId
+      ? { repository: { linkId: run.repositoryLinkId } }
+      : {}),
+    ...(step.reviewArtifactKinds?.length
+      ? { review: { artifactKinds: step.reviewArtifactKinds } }
+      : {}),
+    ...(limit ? { concurrencyLimit: limit } : {}),
+    ...(run.fromIssue
+      ? { untrustedInputs: untrustedInputsOf(run.fields) }
+      : {}),
+    ...(run.context.length > 0 ? { context: run.context } : {}),
+  };
+  if (step.task) {
+    return {
+      automationId: run.automationId,
+      task: {
+        agentId: step.task.agentId,
+        title: renderText(step.task.title, scope).slice(0, 200),
+        description: renderText(step.task.instructions, scope),
+        ...common,
+      },
+    };
+  }
+  const template = step.template!;
+  return {
+    automationId: run.automationId,
+    template: {
+      templateId: template.templateId,
+      ...(template.version ? { version: template.version } : {}),
+      inputs: Object.fromEntries(
+        Object.entries(template.inputs ?? {}).map(([name, value]) => [
+          name,
+          renderText(value, scope),
+        ]),
+      ),
+      ...common,
+    },
+  };
+}

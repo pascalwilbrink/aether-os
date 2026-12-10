@@ -37,6 +37,8 @@ export const zEnv = z.object({
   ERGON_URL: z.url({ protocol: /^https?$/ }),
   /** How often due schedules are looked for (and fired); 0: never (tests fire them). */
   SCHEDULE_INTERVAL_MS: z.coerce.number().int().min(0).default(30_000),
+  /** How often workflow runs' due waits and approval timeouts are looked for; 0: never (tests wake them). */
+  WORKFLOW_INTERVAL_MS: z.coerce.number().int().min(0).default(10_000),
   /** Kairos's own client at Pistis (client credentials, `platform:read`). */
   PISTIS_CLIENT_ID: z.string().min(1).default('kairos'),
   PISTIS_CLIENT_SECRET: z.string().min(16),

@@ -28,8 +28,9 @@ export const PROXENOS_SUBSCRIPTIONS = [
 export const ERGON_SUBSCRIPTIONS = ['work-assignment.changed'] as const;
 
 /**
- * Hephaestus's answers to Kairos's `task.create` commands, and the task
- * outcomes `hephaestus.task` automations fire on.
+ * Hephaestus's answers to Kairos's `task.create` commands, the task
+ * outcomes `hephaestus.task` automations fire on, and those workflow task
+ * steps wait for (docs/workflows.md).
  */
 export const HEPHAESTUS_SUBSCRIPTIONS = [
   'task.created',
@@ -37,6 +38,7 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
   'task.failed',
   'task.succeeded',
   'task.paused',
+  'task.cancelled',
 ] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
@@ -68,7 +70,7 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
         ergon: ERGON_SUBSCRIPTIONS,
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
-      send: { hephaestus: ['task.create'] },
+      send: { hephaestus: ['task.create', 'task.cancel'] },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({

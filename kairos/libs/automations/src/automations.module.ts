@@ -13,6 +13,20 @@ import { AutomationRunsService } from './automation-runs.service.js';
 import { AutomationsController } from './automations.controller.js';
 import { AutomationsService } from './automations.service.js';
 import { ErgonClient } from './ergon-client.js';
+import { WorkReader } from './work-reader.js';
+import { WorkflowRunEntity } from './workflows/workflow-run.entity.js';
+import {
+  WORKFLOW_RUNNER_OPTIONS,
+  WorkflowRunner,
+  type WorkflowRunnerOptions,
+} from './workflows/workflow-runner.js';
+import { WorkflowRunsService } from './workflows/workflow-runs.service.js';
+import { WorkflowStepRunEntity } from './workflows/workflow-step-run.entity.js';
+import { WorkflowVersionEntity } from './workflows/workflow-version.entity.js';
+import { WorkflowEntity } from './workflows/workflow.entity.js';
+import { WorkflowMapper } from './workflows/workflow.mapper.js';
+import { WorkflowsController } from './workflows/workflows.controller.js';
+import { WorkflowsService } from './workflows/workflows.service.js';
 import {
   SCHEDULE_RUNNER_OPTIONS,
   ScheduleRunner,
@@ -26,14 +40,35 @@ import {
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AutomationEntity, AutomationRunEntity]),
+    TypeOrmModule.forFeature([
+      AutomationEntity,
+      AutomationRunEntity,
+      WorkflowEntity,
+      WorkflowVersionEntity,
+      WorkflowRunEntity,
+      WorkflowStepRunEntity,
+    ]),
     TenancyModule,
   ],
-  controllers: [AutomationsController],
+  controllers: [AutomationsController, WorkflowsController],
   providers: [
     AutomationsService,
     AutomationRunsService,
     AutomationMapper,
+    WorkReader,
+    WorkflowsService,
+    WorkflowRunsService,
+    WorkflowMapper,
+    WorkflowRunner,
+    {
+      provide: WORKFLOW_RUNNER_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<Env, true>,
+      ): WorkflowRunnerOptions => ({
+        intervalMs: config.get('WORKFLOW_INTERVAL_MS', { infer: true }),
+      }),
+    },
     {
       provide: ERGON_CLIENT_OPTIONS,
       inject: [ConfigService],
@@ -53,6 +88,13 @@ import {
       }),
     },
   ],
-  exports: [AutomationsService, AutomationRunsService, ScheduleRunner],
+  exports: [
+    AutomationsService,
+    AutomationRunsService,
+    ScheduleRunner,
+    WorkflowsService,
+    WorkflowRunsService,
+    WorkflowRunner,
+  ],
 })
 export class AutomationsModule {}

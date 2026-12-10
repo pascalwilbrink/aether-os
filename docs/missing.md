@@ -65,7 +65,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Kairos**
 - Other triggers: Slack, Jira (schedules done 2026-12-09, task outcomes in Hephaestus done 2026-12-10: `automations.md`, Schedules and Task outcomes; their forms in Iris still to come); comment filters; automation templates (the per-automation concurrency limit done 2026-12-10: `maxActiveTasks`, `automations.md`; its field in Iris's form still to come).
-- Workflows (branching, waits, approvals), which Ergon and Episteme both expect (`../ergon/CLAUDE.md`).
+- Workflows built 2026-12-10 (`workflows.md`: versions, task, wait, approval, branch and end steps, started by automations). Not yet: Iris's pages, starting one by hand or from Ergon, waiting for an event, Ergon steps, parallel steps, Kerykes's notification for `workflow-run.approval-requested`.
 
 **Kerykes**
 - Preferences, digests, rate limits, watchers, Slack and Teams, bounce handling, inbox retention (`notifications.md`).

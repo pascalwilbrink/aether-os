@@ -7,7 +7,13 @@ export type ClientOptions = {
 export type Problem = CommonOpenapiProblem;
 
 export type DomainErrorCode =
-  'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'AUTOMATION_ARCHIVED';
+  | 'ORGANIZATION_SUSPENDED'
+  | 'PROJECT_ARCHIVED'
+  | 'AUTOMATION_ARCHIVED'
+  | 'WORKFLOW_ARCHIVED'
+  | 'WORKFLOW_VERSION_NOT_DRAFT'
+  | 'WORKFLOW_RUN_ENDED'
+  | 'WORKFLOW_STEP_NOT_WAITING';
 
 /**
  * Problem details for a business-rule violation.
@@ -209,9 +215,13 @@ export type AutomationTemplateAction = {
 };
 
 /**
- * The task to start: exactly one of `task` and `template` for a
- * `github.issue`, `schedule` or `hephaestus.task` trigger, neither for
- * `ergon.work-assigned` (the task is the work item's).
+ * What to start: exactly one of `task`, `template` and `workflow` for
+ * a `github.issue`, `schedule` or `hephaestus.task` trigger, none for
+ * `ergon.work-assigned` (the task is the work item's). A `workflow`
+ * runs its published version's steps (`../docs/workflows.md`); its
+ * tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
+ * and set their own review kinds, so `reviewArtifactKinds` and
+ * `concurrency` are refused with it.
  * `workInRepository` is for `github.issue` only; the other triggers
  * name their repository link themselves.
  *
@@ -219,6 +229,12 @@ export type AutomationTemplateAction = {
 export type AutomationAction = {
   task?: AutomationTaskAction;
   template?: AutomationTemplateAction;
+  /**
+   * A workflow of the project, not archived (checked when saved).
+   */
+  workflow?: {
+    workflowId: string;
+  };
   /**
    * The Pistis service account the tasks run as. Leave it out when
    * creating an automation to give it **its own** (docs/identity.md):
@@ -312,7 +328,7 @@ export type AutomationPage = {
 };
 
 /**
- * `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created; `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
+ * `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created (or a workflow run started: `workflowRunId`); `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
  */
 export type AutomationRunStatus =
   'requested' | 'created' | 'skipped' | 'rejected';
@@ -379,7 +395,11 @@ export type AutomationRunResponse = {
       };
   taskId: string | null;
   /**
-   * Hephaestus's reason, for a `rejected` or `skipped` run.
+   * The workflow run it started, for a `workflow` action.
+   */
+  workflowRunId: string | null;
+  /**
+   * Hephaestus's reason, for a `rejected` or `skipped` run (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED` for a workflow that can't start).
    */
   rejection: null | {
     code: string;
@@ -392,6 +412,296 @@ export type AutomationRunResponse = {
 export type AutomationRunPage = {
   items: Array<AutomationRunResponse>;
   nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * `active` can be started; `archived` never again (its runs carry on).
+ */
+export type WorkflowStatus = 'active' | 'archived';
+
+export type WorkflowRequest = {
+  name: string;
+  description?: string;
+};
+
+export type WorkflowResponse = {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  name: string;
+  description: string;
+  status: WorkflowStatus;
+  /**
+   * The version automations start; null until one is published.
+   */
+  publishedVersionId: string | null;
+  /**
+   * The highest version number; 0 before the first.
+   */
+  latestVersion: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  /**
+   * The workflow's own revision (its ETag), not a definition's number.
+   */
+  version: number;
+};
+
+export type WorkflowPage = {
+  items: Array<WorkflowResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * `draft` can be replaced and published; `published` is what automations start (one at a time); `deprecated` was published before.
+ */
+export type WorkflowVersionStatus = 'draft' | 'published' | 'deprecated';
+
+export type WorkflowVersionRequest = {
+  definition: WorkflowDefinition;
+};
+
+export type WorkflowVersionResponse = {
+  id: string;
+  workflowId: string;
+  number: number;
+  status: WorkflowVersionStatus;
+  definition: WorkflowDefinition;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  /**
+   * Its revision (ETag).
+   */
+  version: number;
+};
+
+export type WorkflowVersionPage = {
+  items: Array<WorkflowVersionResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * A step's name in its definition, e.g. `triage`.
+ */
+export type StepKey = string;
+
+/**
+ * The step that comes next; null or left out ends the run (see each field).
+ */
+export type NextStep = null | StepKey;
+
+/**
+ * An ISO 8601 duration in days, hours, minutes and seconds, e.g. `P1D`, `PT2H30M`.
+ */
+export type Duration = string;
+
+/**
+ * The steps and where the run starts (`../docs/workflows.md`,
+ * Definitions). Texts and conditions use `trigger.*` (the starting
+ * automation's trigger's fields), `steps.<key>.<result>`, `run.id`,
+ * `workflow.id` and `automation.id`.
+ *
+ */
+export type WorkflowDefinition = {
+  start: StepKey;
+  steps: {
+    [key in StepKey]?: WorkflowStep;
+  };
+};
+
+export type WorkflowStep =
+  TaskStep | WaitStep | ApprovalStep | BranchStep | EndStep;
+
+/**
+ * Starts a task in Hephaestus: exactly one of `task` and `template`.
+ * It runs as the starting automation's service account, with its
+ * pinned knowledge and `maxActiveTasks`.
+ *
+ */
+export type TaskStep = {
+  type: 'task';
+  task?: AutomationTaskAction;
+  template?: AutomationTemplateAction;
+  /**
+   * The task works in the repository link the automation's event gave. Defaults to true.
+   */
+  workInRepository?: boolean;
+  /**
+   * Artifact kinds that need approval before delivery (`*` for all).
+   */
+  reviewArtifactKinds?: Array<string>;
+  /**
+   * After the task succeeded; none ends the run, succeeded.
+   */
+  next?: null | StepKey;
+  /**
+   * After it failed, was cancelled or was refused; none fails the run (`STEP_FAILED`).
+   */
+  onFailure?: null | StepKey;
+};
+
+export type WaitStep = {
+  type: 'wait';
+  /**
+   * 1 minute to 30 days.
+   */
+  duration: Duration;
+  /**
+   * After the wait; none ends the run, succeeded.
+   */
+  next?: null | StepKey;
+};
+
+/**
+ * People with `task:approve` in the project approve or reject it.
+ */
+export type ApprovalStep = {
+  type: 'approval';
+  title: string;
+  instructions?: string;
+  /**
+   * How long it waits (up to 30 days); null or left out waits until decided or the run is cancelled.
+   */
+  timeout?: null | Duration;
+  /**
+   * When approved; none ends the run, succeeded.
+   */
+  next?: null | StepKey;
+  /**
+   * When rejected; none fails the run (`APPROVAL_REJECTED`).
+   */
+  onRejected?: null | StepKey;
+  /**
+   * When the timeout passed; none fails the run (`APPROVAL_TIMED_OUT`).
+   */
+  onTimeout?: null | StepKey;
+};
+
+/**
+ * Goes on to the first case whose `when` holds, else `otherwise`.
+ */
+export type BranchStep = {
+  type: 'branch';
+  cases: Array<{
+    when: Condition;
+    next: StepKey;
+  }>;
+  /**
+   * When no case holds; none ends the run, succeeded.
+   */
+  otherwise?: null | StepKey;
+};
+
+export type EndStep = {
+  type: 'end';
+  outcome: 'succeeded' | 'failed';
+  message?: string;
+};
+
+/**
+ * `all`, `any` or `not` of others, or a test of one `field`: `equals`
+ * a value, is `in` a list, or `exists`. A missing field equals nothing
+ * and doesn't exist. At most 5 deep.
+ *
+ */
+export type Condition = {
+  all?: Array<Condition>;
+  any?: Array<Condition>;
+  not?: Condition;
+  /**
+   * e.g. `steps.triage.outcome`, `trigger.issue.number`.
+   */
+  field?: string;
+  /**
+   * A string, number, boolean or null.
+   */
+  equals?: string | number | boolean | null;
+  in?: Array<string | number | boolean>;
+  exists?: boolean;
+};
+
+export type WorkflowRunStatus =
+  'running' | 'succeeded' | 'failed' | 'cancelled';
+
+/**
+ * Why it failed; null unless `failed`.
+ */
+export type WorkflowRunFailure = null | {
+  /**
+   * `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`.
+   */
+  code: string;
+  message: string;
+  stepKey: string | null;
+};
+
+export type WorkflowRunResponse = {
+  id: string;
+  workflowId: string;
+  workflowVersionId: string;
+  workflowVersionNumber: number;
+  automationId: string;
+  automationRunId: string;
+  status: WorkflowRunStatus;
+  /**
+   * The step running or waiting; null once it ended.
+   */
+  currentStep: string | null;
+  serviceAccountId: string;
+  repositoryLinkId: string | null;
+  failure: WorkflowRunFailure;
+  createdAt: string;
+  updatedAt: string;
+  endedAt: string | null;
+  version: number;
+};
+
+export type WorkflowRunPage = {
+  items: Array<WorkflowRunResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * `running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run.
+ */
+export type WorkflowStepRunStatus =
+  'running' | 'waiting' | 'completed' | 'cancelled';
+
+export type WorkflowStepRunResponse = {
+  /**
+   * A task step's `task.create` idempotency key; an approval's ID for deciding it.
+   */
+  id: string;
+  key: string;
+  type: 'task' | 'wait' | 'approval' | 'branch' | 'end';
+  status: WorkflowStepRunStatus;
+  taskId: string | null;
+  /**
+   * What it came to (`outcome` and the type's fields, `../docs/workflows.md`); null until completed.
+   */
+  result: null | {
+    [key: string]: string | null;
+  };
+  /**
+   * When a wait ends, or an approval times out.
+   */
+  wakeAt: string | null;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type WorkflowRunDetail = WorkflowRunResponse & {
+  /**
+   * Every step it ran, in order (at most 200).
+   */
+  steps: Array<WorkflowStepRunResponse>;
+};
+
+export type ApprovalDecisionRequest = {
+  comment?: string;
 };
 
 /**
@@ -466,6 +776,14 @@ export type OrganizationId = string;
 export type ProjectId = string;
 
 export type AutomationId = string;
+
+export type WorkflowId = string;
+
+export type VersionId = string;
+
+export type RunId = string;
+
+export type StepRunId = string;
 
 /**
  * Page size.
@@ -1053,3 +1371,973 @@ export type ListAutomationRunsResponses = {
 
 export type ListAutomationRunsResponse =
   ListAutomationRunsResponses[keyof ListAutomationRunsResponses];
+
+export type ListWorkflowsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: {
+    status?: WorkflowStatus;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows';
+};
+
+export type ListWorkflowsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkflowsError = ListWorkflowsErrors[keyof ListWorkflowsErrors];
+
+export type ListWorkflowsResponses = {
+  /**
+   * Newest first
+   */
+  200: WorkflowPage;
+};
+
+export type ListWorkflowsResponse =
+  ListWorkflowsResponses[keyof ListWorkflowsResponses];
+
+export type CreateWorkflowData = {
+  body: WorkflowRequest;
+  path: {
+    organizationId: string;
+    projectId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows';
+};
+
+export type CreateWorkflowErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateWorkflowError =
+  CreateWorkflowErrors[keyof CreateWorkflowErrors];
+
+export type CreateWorkflowResponses = {
+  /**
+   * Created
+   */
+  201: WorkflowResponse;
+};
+
+export type CreateWorkflowResponse =
+  CreateWorkflowResponses[keyof CreateWorkflowResponses];
+
+export type GetWorkflowData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}';
+};
+
+export type GetWorkflowErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkflowError = GetWorkflowErrors[keyof GetWorkflowErrors];
+
+export type GetWorkflowResponses = {
+  /**
+   * OK
+   */
+  200: WorkflowResponse;
+};
+
+export type GetWorkflowResponse =
+  GetWorkflowResponses[keyof GetWorkflowResponses];
+
+export type UpdateWorkflowData = {
+  body: WorkflowRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}';
+};
+
+export type UpdateWorkflowErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UpdateWorkflowError =
+  UpdateWorkflowErrors[keyof UpdateWorkflowErrors];
+
+export type UpdateWorkflowResponses = {
+  /**
+   * OK
+   */
+  200: WorkflowResponse;
+};
+
+export type UpdateWorkflowResponse =
+  UpdateWorkflowResponses[keyof UpdateWorkflowResponses];
+
+export type ArchiveWorkflowData = {
+  body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/archive';
+};
+
+export type ArchiveWorkflowErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type ArchiveWorkflowError =
+  ArchiveWorkflowErrors[keyof ArchiveWorkflowErrors];
+
+export type ArchiveWorkflowResponses = {
+  /**
+   * Archived (or already archived)
+   */
+  200: WorkflowResponse;
+};
+
+export type ArchiveWorkflowResponse =
+  ArchiveWorkflowResponses[keyof ArchiveWorkflowResponses];
+
+export type ListWorkflowVersionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions';
+};
+
+export type ListWorkflowVersionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkflowVersionsError =
+  ListWorkflowVersionsErrors[keyof ListWorkflowVersionsErrors];
+
+export type ListWorkflowVersionsResponses = {
+  /**
+   * Newest first
+   */
+  200: WorkflowVersionPage;
+};
+
+export type ListWorkflowVersionsResponse =
+  ListWorkflowVersionsResponses[keyof ListWorkflowVersionsResponses];
+
+export type CreateWorkflowVersionData = {
+  body: WorkflowVersionRequest;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions';
+};
+
+export type CreateWorkflowVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateWorkflowVersionError =
+  CreateWorkflowVersionErrors[keyof CreateWorkflowVersionErrors];
+
+export type CreateWorkflowVersionResponses = {
+  /**
+   * Created
+   */
+  201: WorkflowVersionResponse;
+};
+
+export type CreateWorkflowVersionResponse =
+  CreateWorkflowVersionResponses[keyof CreateWorkflowVersionResponses];
+
+export type GetWorkflowVersionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}';
+};
+
+export type GetWorkflowVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkflowVersionError =
+  GetWorkflowVersionErrors[keyof GetWorkflowVersionErrors];
+
+export type GetWorkflowVersionResponses = {
+  /**
+   * OK
+   */
+  200: WorkflowVersionResponse;
+};
+
+export type GetWorkflowVersionResponse =
+  GetWorkflowVersionResponses[keyof GetWorkflowVersionResponses];
+
+export type UpdateWorkflowVersionData = {
+  body: WorkflowVersionRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}';
+};
+
+export type UpdateWorkflowVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UpdateWorkflowVersionError =
+  UpdateWorkflowVersionErrors[keyof UpdateWorkflowVersionErrors];
+
+export type UpdateWorkflowVersionResponses = {
+  /**
+   * OK
+   */
+  200: WorkflowVersionResponse;
+};
+
+export type UpdateWorkflowVersionResponse =
+  UpdateWorkflowVersionResponses[keyof UpdateWorkflowVersionResponses];
+
+export type PublishWorkflowVersionData = {
+  body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/versions/{versionId}/publish';
+};
+
+export type PublishWorkflowVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type PublishWorkflowVersionError =
+  PublishWorkflowVersionErrors[keyof PublishWorkflowVersionErrors];
+
+export type PublishWorkflowVersionResponses = {
+  /**
+   * Published
+   */
+  200: WorkflowVersionResponse;
+};
+
+export type PublishWorkflowVersionResponse =
+  PublishWorkflowVersionResponses[keyof PublishWorkflowVersionResponses];
+
+export type ListWorkflowRunsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+  };
+  query?: {
+    status?: WorkflowRunStatus;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs';
+};
+
+export type ListWorkflowRunsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkflowRunsError =
+  ListWorkflowRunsErrors[keyof ListWorkflowRunsErrors];
+
+export type ListWorkflowRunsResponses = {
+  /**
+   * Newest first
+   */
+  200: WorkflowRunPage;
+};
+
+export type ListWorkflowRunsResponse =
+  ListWorkflowRunsResponses[keyof ListWorkflowRunsResponses];
+
+export type GetWorkflowRunData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    runId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}';
+};
+
+export type GetWorkflowRunErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkflowRunError =
+  GetWorkflowRunErrors[keyof GetWorkflowRunErrors];
+
+export type GetWorkflowRunResponses = {
+  /**
+   * OK
+   */
+  200: WorkflowRunDetail;
+};
+
+export type GetWorkflowRunResponse =
+  GetWorkflowRunResponses[keyof GetWorkflowRunResponses];
+
+export type CancelWorkflowRunData = {
+  body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    runId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/cancel';
+};
+
+export type CancelWorkflowRunErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type CancelWorkflowRunError =
+  CancelWorkflowRunErrors[keyof CancelWorkflowRunErrors];
+
+export type CancelWorkflowRunResponses = {
+  /**
+   * Cancelled
+   */
+  200: WorkflowRunDetail;
+};
+
+export type CancelWorkflowRunResponse =
+  CancelWorkflowRunResponses[keyof CancelWorkflowRunResponses];
+
+export type ApproveWorkflowStepData = {
+  body?: ApprovalDecisionRequest;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    runId: string;
+    stepRunId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/steps/{stepRunId}/approve';
+};
+
+export type ApproveWorkflowStepErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type ApproveWorkflowStepError =
+  ApproveWorkflowStepErrors[keyof ApproveWorkflowStepErrors];
+
+export type ApproveWorkflowStepResponses = {
+  /**
+   * Decided
+   */
+  200: WorkflowRunDetail;
+};
+
+export type ApproveWorkflowStepResponse =
+  ApproveWorkflowStepResponses[keyof ApproveWorkflowStepResponses];
+
+export type RejectWorkflowStepData = {
+  body?: ApprovalDecisionRequest;
+  path: {
+    organizationId: string;
+    projectId: string;
+    workflowId: string;
+    runId: string;
+    stepRunId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/workflows/{workflowId}/runs/{runId}/steps/{stepRunId}/reject';
+};
+
+export type RejectWorkflowStepErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type RejectWorkflowStepError =
+  RejectWorkflowStepErrors[keyof RejectWorkflowStepErrors];
+
+export type RejectWorkflowStepResponses = {
+  /**
+   * Decided
+   */
+  200: WorkflowRunDetail;
+};
+
+export type RejectWorkflowStepResponse =
+  RejectWorkflowStepResponses[keyof RejectWorkflowStepResponses];

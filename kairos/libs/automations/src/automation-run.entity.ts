@@ -56,6 +56,10 @@ export class AutomationRunEntity {
   @Column({ type: 'uuid', nullable: true })
   taskId: string | null;
 
+  /** The workflow run it started, for a `workflow` action (docs/workflows.md). */
+  @Column({ type: 'uuid', nullable: true })
+  workflowRunId: string | null;
+
   @Column({ type: 'jsonb', nullable: true })
   rejection: { code: string; message: string } | null;
 

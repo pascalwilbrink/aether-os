@@ -120,17 +120,20 @@ Proxenos, the integrations service (see `git.md`), turns verified provider webho
 
 | Event | Payload | Consumers |
 |---|---|---|
-Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and Hephaestus's `task.created` / `task.create-rejected` (`automations.md`).
+Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate, and a workflow run's `workflow-run.started`, `.approval-requested` and `.ended` (`workflows.md`), with the workflow run as theirs. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and Hephaestus's `task.created` / `task.create-rejected` / `task.cancelled` (`automations.md`, `workflows.md`).
 
 | Event | Payload | Consumers |
 |---|---|---|
 | `automation.triggered` | `automationId`, `runId` (the command's idempotency key), `triggerType`, `sourceEventId`, `webhookDeliveryId` | Iris (activity), Kriterion |
+| `workflow-run.started` | `runId`, `workflowId`, `workflowVersionId`, `automationId`, `automationRunId` | Iris (activity) |
+| `workflow-run.approval-requested` | `runId`, `workflowId`, `stepRunId` (decided at `…/steps/{stepRunId}/approve` or `/reject`), `stepKey`, `title`, `timeoutAt` | Kerykes (**Proposal**: notify the project's approvers) |
+| `workflow-run.ended` | `runId`, `workflowId`, `status` (`succeeded`, `failed`, `cancelled`), `failureCode` | Iris (activity) |
 
-Kairos sends `task.create` commands to Hephaestus when an automation fires (below).
+Kairos sends `task.create` commands to Hephaestus when an automation fires or a workflow reaches a task step, and `task.cancel` when a workflow run is cancelled (below).
 
 ### Hephaestus (`hephaestus.events`)
 
-Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with `taskTemplateId` and `taskTemplateVersion`), `task.status-changed`, `task.succeeded` (with `primaryArtifactId` and `artifactIds`), `task.failed`, `task.cancelled`, `task.awaiting-review`, `task.verified`, `artifact.created`, `artifact.status-changed`, `session.started`, `session.ended`, `deliberation-round.concluded` and `council-plan.proposed`, with the payloads in that spec (without costs, partial artifact IDs or automations, which don't exist yet). The rest come with the parts of the lifecycle that produce them. **Consumed by Kerykes** (`kerykes.hephaestus-events`): `task.awaiting-review`, `task.failed`, `task.succeeded`, `task.paused`, `council-plan.proposed` and `budget.threshold-reached`; and Polis's `membership.*` and `project-membership.*` (`kerykes.polis-events`). **Consumed by Kairos** (`kairos.hephaestus-events`): `task.created`, `task.create-rejected`, and `task.failed`, `task.succeeded` and `task.paused` for task outcome triggers (`automations.md`, Task outcomes), which is why those three carry the task's `agentId`.
+Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with `taskTemplateId` and `taskTemplateVersion`), `task.status-changed`, `task.succeeded` (with `primaryArtifactId` and `artifactIds`), `task.failed`, `task.cancelled`, `task.awaiting-review`, `task.verified`, `artifact.created`, `artifact.status-changed`, `session.started`, `session.ended`, `deliberation-round.concluded` and `council-plan.proposed`, with the payloads in that spec (without costs, partial artifact IDs or automations, which don't exist yet). The rest come with the parts of the lifecycle that produce them. **Consumed by Kerykes** (`kerykes.hephaestus-events`): `task.awaiting-review`, `task.failed`, `task.succeeded`, `task.paused`, `council-plan.proposed` and `budget.threshold-reached`; and Polis's `membership.*` and `project-membership.*` (`kerykes.polis-events`). **Consumed by Kairos** (`kairos.hephaestus-events`): `task.created`, `task.create-rejected`, `task.cancelled` (a workflow's task step), and `task.failed`, `task.succeeded` and `task.paused` for task outcome triggers (`automations.md`, Task outcomes), which is why those three carry the task's `agentId`.
 
 | Event | Payload | Consumers |
 |---|---|---|

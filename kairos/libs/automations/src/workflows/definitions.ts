@@ -1,0 +1,413 @@
+import type { ApiTypes } from '@kairos/core';
+
+import { SCHEDULE_FIELDS } from '../schedules.js';
+import { FIELDS, TASK_FIELDS, UNTRUSTED_FIELDS } from '../triggers.js';
+
+export type WorkflowStep = ApiTypes.WorkflowStep;
+/**
+ * A definition as Kairos keeps it: the API's, with every named step there
+ * (the generated type has them optional, as any map's values).
+ */
+export interface WorkflowDefinition {
+  start: string;
+  steps: Record<string, WorkflowStep>;
+}
+export type Condition = ApiTypes.Condition;
+export type StepType = WorkflowStep['type'];
+
+/** What a step came to: its `outcome` and its type's fields (docs/workflows.md). */
+export type StepResult = { outcome: string } & Record<string, string | null>;
+
+/** The values texts and conditions read: `trigger.*`, `steps.*.*`, `run.id`, … */
+export type Scope = Record<string, string | null>;
+
+type Problem = { pointer: string; detail: string };
+
+/** At most this many step runs in one run (docs/workflows.md, Proposal). */
+export const MAX_STEP_RUNS = 200;
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** A wait's and an approval's timeout's bounds. */
+const MIN_DURATION = MINUTE;
+const MAX_DURATION = 30 * DAY;
+const MAX_CONDITION_DEPTH = 5;
+
+/** The results each type of step has, for `steps.<key>.<result>`. */
+export const STEP_RESULTS: Record<StepType, readonly string[]> = {
+  task: ['outcome', 'taskId', 'failureReason', 'primaryArtifactId'],
+  approval: ['outcome', 'decidedBy', 'comment'],
+  wait: ['outcome'],
+  branch: ['outcome'],
+  end: ['outcome'],
+};
+
+/**
+ * The trigger fields a workflow can name (`trigger.<field>`): any trigger's
+ * that can start one, since a workflow doesn't know which automations do.
+ */
+export const TRIGGER_FIELDS: readonly string[] = [
+  ...new Set<string>([...FIELDS, ...SCHEDULE_FIELDS, ...TASK_FIELDS]),
+];
+
+const RUN_FIELDS = ['run.id', 'workflow.id', 'automation.id'] as const;
+
+/** `{{name}}` in a workflow's texts; step keys can have digits, `_` and `-`. */
+const PLACEHOLDER = /{{\s*([A-Za-z0-9_.-]+)\s*}}/g;
+
+/** ISO 8601 in days, hours, minutes and seconds, in milliseconds; null if not one. */
+export function durationMs(text: string): number | null {
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
+    text,
+  );
+  if (!match || text === 'P' || text.endsWith('T')) return null;
+  const [, days, hours, minutes, seconds] = match.map((part) =>
+    part === undefined ? 0 : Number(part),
+  );
+  return (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000;
+}
+
+export function placeholdersIn(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER)].map((match) => match[1]);
+}
+
+/** Whether `name` is a field a definition's texts and conditions may use. */
+function knownField(name: string, steps: WorkflowDefinition['steps']): boolean {
+  if ((RUN_FIELDS as readonly string[]).includes(name)) return true;
+  if (name.startsWith('trigger.')) {
+    return TRIGGER_FIELDS.includes(name.slice('trigger.'.length));
+  }
+  const match = /^steps\.([^.]+)\.([^.]+)$/.exec(name);
+  if (!match) return false;
+  const step = steps[match[1]];
+  return step !== undefined && STEP_RESULTS[step.type].includes(match[2]);
+}
+
+function fieldProblem(name: string): string {
+  return `Unknown field ${name}: use trigger.<field> (${TRIGGER_FIELDS.join(', ')}), steps.<key>.<result> of a step of this workflow, run.id, workflow.id or automation.id.`;
+}
+
+/** The steps a step can go on to, with where each is named. */
+function targetsOf(step: WorkflowStep): { pointer: string; key: string }[] {
+  const named: [string, string | null | undefined][] = [];
+  switch (step.type) {
+    case 'task':
+      named.push(['next', step.next], ['onFailure', step.onFailure]);
+      break;
+    case 'wait':
+      named.push(['next', step.next]);
+      break;
+    case 'approval':
+      named.push(
+        ['next', step.next],
+        ['onRejected', step.onRejected],
+        ['onTimeout', step.onTimeout],
+      );
+      break;
+    case 'branch':
+      step.cases.forEach((entry, index) =>
+        named.push([`cases/${index}/next`, entry.next]),
+      );
+      named.push(['otherwise', step.otherwise]);
+      break;
+    case 'end':
+      break;
+  }
+  return named
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    .map(([pointer, key]) => ({ pointer, key }));
+}
+
+/** A step's texts that may hold `{{…}}`, with where each is. */
+function textsOf(step: WorkflowStep): { pointer: string; text: string }[] {
+  if (step.type === 'task') {
+    return [
+      ...(step.task
+        ? [
+            { pointer: 'task/title', text: step.task.title },
+            { pointer: 'task/instructions', text: step.task.instructions },
+          ]
+        : []),
+      ...Object.entries(step.template?.inputs ?? {}).map(([name, text]) => ({
+        pointer: `template/inputs/${name}`,
+        text,
+      })),
+    ];
+  }
+  if (step.type === 'approval') {
+    return [
+      { pointer: 'title', text: step.title },
+      ...(step.instructions
+        ? [{ pointer: 'instructions', text: step.instructions }]
+        : []),
+    ];
+  }
+  return [];
+}
+
+function conditionProblems(
+  condition: Condition,
+  pointer: string,
+  steps: WorkflowDefinition['steps'],
+  depth: number,
+): Problem[] {
+  if (depth > MAX_CONDITION_DEPTH) {
+    return [
+      {
+        pointer,
+        detail: `Conditions are at most ${MAX_CONDITION_DEPTH} deep.`,
+      },
+    ];
+  }
+  const combinators = (['all', 'any', 'not'] as const).filter(
+    (name) => condition[name] !== undefined,
+  );
+  const tests = (['equals', 'in', 'exists'] as const).filter(
+    (name) => condition[name] !== undefined,
+  );
+  const hasField = condition.field !== undefined;
+  if (combinators.length + (hasField ? 1 : 0) !== 1) {
+    return [
+      {
+        pointer,
+        detail: 'Give exactly one of all, any, not and field.',
+      },
+    ];
+  }
+  if (hasField) {
+    const problems: Problem[] = [];
+    if (tests.length !== 1) {
+      problems.push({
+        pointer,
+        detail: 'A field takes exactly one of equals, in and exists.',
+      });
+    }
+    if (!knownField(condition.field!, steps)) {
+      problems.push({
+        pointer: `${pointer}/field`,
+        detail: fieldProblem(condition.field!),
+      });
+    }
+    return problems;
+  }
+  if (tests.length > 0) {
+    return [
+      {
+        pointer,
+        detail: `${tests.join(', ')} go with a field, not with ${combinators[0]}.`,
+      },
+    ];
+  }
+  if (condition.not) {
+    return conditionProblems(condition.not, `${pointer}/not`, steps, depth + 1);
+  }
+  const name = combinators[0] as 'all' | 'any';
+  return (condition[name] ?? []).flatMap((inner, index) =>
+    conditionProblems(inner, `${pointer}/${name}/${index}`, steps, depth + 1),
+  );
+}
+
+/**
+ * Problems with a definition, as JSON Pointers under `/definition`
+ * (docs/workflows.md, Checked when a version is saved): steps that are
+ * named but missing or never reached, unknown fields, a task step without
+ * exactly one of `task` and `template`, durations out of bounds, malformed
+ * conditions, and loops through branches alone.
+ */
+export function definitionProblems(definition: WorkflowDefinition): Problem[] {
+  const { steps } = definition;
+  const problems: Problem[] = [];
+  if (!(definition.start in steps)) {
+    problems.push({
+      pointer: '/definition/start',
+      detail: `There's no step ${definition.start}.`,
+    });
+  }
+  for (const [key, step] of Object.entries(steps)) {
+    const at = `/definition/steps/${key}`;
+    if (step.type === 'task' && !step.task === !step.template) {
+      problems.push({
+        pointer: at,
+        detail: 'Give exactly one of task and template.',
+      });
+    }
+    if (step.type === 'wait') {
+      const ms = durationMs(step.duration);
+      if (ms === null || ms < MIN_DURATION || ms > MAX_DURATION) {
+        problems.push({
+          pointer: `${at}/duration`,
+          detail: 'Wait between 1 minute and 30 days, e.g. PT1H or P2D.',
+        });
+      }
+    }
+    if (step.type === 'approval' && step.timeout) {
+      const ms = durationMs(step.timeout);
+      if (ms === null || ms < MIN_DURATION || ms > MAX_DURATION) {
+        problems.push({
+          pointer: `${at}/timeout`,
+          detail: 'A timeout is between 1 minute and 30 days, e.g. P2D.',
+        });
+      }
+    }
+    if (step.type === 'branch') {
+      step.cases.forEach((entry, index) =>
+        problems.push(
+          ...conditionProblems(
+            entry.when,
+            `${at}/cases/${index}/when`,
+            steps,
+            1,
+          ),
+        ),
+      );
+    }
+    for (const { pointer, text } of textsOf(step)) {
+      const unknown = placeholdersIn(text).filter(
+        (name) => !knownField(name, steps),
+      );
+      if (unknown.length > 0) {
+        problems.push({
+          pointer: `${at}/${pointer}`,
+          detail: unknown.map(fieldProblem).join(' '),
+        });
+      }
+    }
+    for (const target of targetsOf(step)) {
+      if (!(target.key in steps)) {
+        problems.push({
+          pointer: `${at}/${target.pointer}`,
+          detail: `There's no step ${target.key}.`,
+        });
+      }
+    }
+  }
+  if (problems.length > 0) return problems;
+
+  const reached = new Set<string>();
+  const queue = [definition.start];
+  while (queue.length > 0) {
+    const key = queue.pop()!;
+    if (reached.has(key)) continue;
+    reached.add(key);
+    queue.push(...targetsOf(steps[key]).map((target) => target.key));
+  }
+  for (const key of Object.keys(steps)) {
+    if (!reached.has(key)) {
+      problems.push({
+        pointer: `/definition/steps/${key}`,
+        detail: `No step leads to ${key} from ${definition.start}.`,
+      });
+    }
+  }
+  const loop = branchLoop(steps);
+  if (loop) {
+    problems.push({
+      pointer: `/definition/steps/${loop[0]}`,
+      detail: `${loop.join(' → ')} loops through branches alone: put a task, wait or approval step in the loop.`,
+    });
+  }
+  return problems;
+}
+
+/** A loop of branch steps only (it would spin at once), or null. */
+function branchLoop(steps: WorkflowDefinition['steps']): string[] | null {
+  const state = new Map<string, 'visiting' | 'done'>();
+  const path: string[] = [];
+  const visit = (key: string): string[] | null => {
+    if (state.get(key) === 'done') return null;
+    if (state.get(key) === 'visiting') {
+      return [...path.slice(path.indexOf(key)), key];
+    }
+    state.set(key, 'visiting');
+    path.push(key);
+    for (const { key: next } of targetsOf(steps[key])) {
+      if (steps[next]?.type !== 'branch') continue;
+      const loop = visit(next);
+      if (loop) return loop;
+    }
+    path.pop();
+    state.set(key, 'done');
+    return null;
+  };
+  for (const [key, step] of Object.entries(steps)) {
+    if (step.type !== 'branch') continue;
+    const loop = visit(key);
+    if (loop) return loop;
+  }
+  return null;
+}
+
+/**
+ * Whether a condition holds in a scope. A field the scope doesn't have (or
+ * holds as null) doesn't `exist`; `equals: null` holds only for a field
+ * that is there and null; other values compare as text, so `5` equals `"5"`.
+ */
+export function holds(condition: Condition, scope: Scope): boolean {
+  if (condition.all) return condition.all.every((inner) => holds(inner, scope));
+  if (condition.any) return condition.any.some((inner) => holds(inner, scope));
+  if (condition.not) return !holds(condition.not, scope);
+  const name = condition.field ?? '';
+  const present = Object.prototype.hasOwnProperty.call(scope, name);
+  const actual = present ? scope[name] : undefined;
+  if (condition.exists !== undefined) {
+    return condition.exists === (actual !== undefined && actual !== null);
+  }
+  if (condition.in !== undefined) {
+    return (
+      actual !== undefined &&
+      actual !== null &&
+      condition.in.some((value) => String(value) === actual)
+    );
+  }
+  if (condition.equals === null) return present && actual === null;
+  return (
+    actual !== undefined &&
+    actual !== null &&
+    String(condition.equals) === actual
+  );
+}
+
+/**
+ * A run's scope: the trigger's fields as `trigger.*`, the latest result of
+ * each step as `steps.<key>.<result>`, and the run's own IDs.
+ */
+export function scopeOf(run: {
+  id: string;
+  workflowId: string;
+  automationId: string;
+  fields: Record<string, string>;
+  results: Record<string, StepResult>;
+}): Scope {
+  const scope: Scope = {
+    'run.id': run.id,
+    'workflow.id': run.workflowId,
+    'automation.id': run.automationId,
+  };
+  for (const [name, value] of Object.entries(run.fields)) {
+    scope[`trigger.${name}`] = value;
+  }
+  for (const [key, result] of Object.entries(run.results)) {
+    for (const [name, value] of Object.entries(result)) {
+      scope[`steps.${key}.${name}`] = value;
+    }
+  }
+  return scope;
+}
+
+/**
+ * A text with the scope filled in: a field the scope doesn't have is
+ * empty, and an untrusted trigger field (the issue's title, docs/git.md
+ * Untrusted input) is left as Hephaestus's own placeholder (`{{issue.title}}`),
+ * filled in from the task's untrusted inputs.
+ */
+export function renderText(text: string, scope: Scope): string {
+  return text.replace(PLACEHOLDER, (_whole, name: string) => {
+    if (
+      name.startsWith('trigger.') &&
+      UNTRUSTED_FIELDS.has(name.slice('trigger.'.length))
+    ) {
+      return `{{${name.slice('trigger.'.length)}}}`;
+    }
+    return scope[name] ?? '';
+  });
+}

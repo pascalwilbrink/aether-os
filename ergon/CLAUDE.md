@@ -96,7 +96,7 @@ What Ergon's design relies on that isn't built yet. **Don't build these inside E
 | Capability | Owner | Today |
 |---|---|---|
 | Departments and teams | Polis | Polis has departments, persons and teams. Ergon can't assign work to a team yet: that waits for Ergon to know Polis's teams (from its events). |
-| Workflow orchestration | Kairos | Kairos runs **automations**: a trigger (a GitHub issue event, with filters) fires a `task.create` command at Hephaestus and follows its run (`../docs/automations.md`). Workflows with branching, waits, schedules and approval steps are still to come there. |
+| Workflow orchestration | Kairos | Kairos runs **automations**: a trigger (a GitHub issue event, with filters) fires a `task.create` command at Hephaestus and follows its run (`../docs/automations.md`). Schedules are built, and workflows with task, wait, approval and branch steps (`../docs/workflows.md`), started by automations; steps that change Ergon's work items are still to come. |
 | Policy enforcement | Themis | **Planned, not built.** APS enforcement is to live in Hephaestus, with OPA pulling Themis's bundles. |
 | Other providers (GitLab, Slack, Jira, …) | Proxenos | Only the GitHub App so far. |
 | **Work units for agents** | Ergon's work items, with Hephaestus as runtime only | **Hephaestus owns tasks** (`../docs/tasks.md`): tasks and subtasks, `dependsOn`, the task lifecycle, artifacts (including `pull_request`), reviews, task templates, acceptance criteria and verification, executions. How the two relate is decided, below. |
@@ -260,7 +260,7 @@ stateDiagram-v2
 - **Explicit transitions:** the allowed (status, action) pairs are a pure table in the domain, tested exhaustively. Anything else is refused with a domain error, as Hephaestus does with `task-transitions.ts`. Every transition writes WorkActivity and publishes its event.
 - **Review before done:** whether a work item needs review before `done` is a property of the item (set from its type, its template or the person creating it). A work item that needs review can only reach `done` through `in_review`.
 - **Children:** a child is in its parent's project, and a parent can't reach `done` while a child is neither `done` nor `cancelled` (`CHILDREN_OPEN`); this isn't derived automatically. No children under closed work.
-- **No workflow engine in Ergon.** The lifecycle is fixed and small. Configurable processes (approval chains, branching, waits, schedules) are Kairos's (its workflows, still to come), which drive Ergon's transitions through its API.
+- **No workflow engine in Ergon.** The lifecycle is fixed and small. Configurable processes (approval chains, branching, waits, schedules) are Kairos's (its workflows, `../docs/workflows.md`; steps that drive Ergon's transitions through its API still to come).
 
 ## Humans and agents working together
 

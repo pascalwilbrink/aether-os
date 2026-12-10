@@ -1,0 +1,192 @@
+import { Injectable } from '@nestjs/common';
+import { v7 as uuidv7 } from 'uuid';
+
+import type { ApiTypes } from '@kairos/core';
+
+import type { StepType, WorkflowDefinition } from './definitions.js';
+import { WorkflowRunEntity } from './workflow-run.entity.js';
+import { WorkflowStepRunEntity } from './workflow-step-run.entity.js';
+import { WorkflowVersionEntity } from './workflow-version.entity.js';
+import { WorkflowEntity } from './workflow.entity.js';
+
+/** What a run starts with (`WorkflowRunsService.start`). */
+export interface NewRun {
+  organizationId: string;
+  projectId: string;
+  automationId: string;
+  automationRunId: string;
+  serviceAccountId: string;
+  repositoryLinkId: string | null;
+  context: { kind: 'knowledge'; itemId: string }[];
+  maxActiveTasks: number | null;
+  fields: Record<string, string>;
+  fromIssue: boolean;
+}
+
+@Injectable()
+export class WorkflowMapper {
+  toEntity(
+    owner: { organizationId: string; projectId: string },
+    request: ApiTypes.WorkflowRequest,
+    createdBy: string,
+    now: Date,
+  ): WorkflowEntity {
+    return Object.assign(new WorkflowEntity(), {
+      id: uuidv7(),
+      ...owner,
+      name: request.name,
+      description: request.description ?? '',
+      status: 'active',
+      publishedVersionId: null,
+      latestVersion: 0,
+      createdBy,
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+    } satisfies WorkflowEntity);
+  }
+
+  toResponse(entity: WorkflowEntity): ApiTypes.WorkflowResponse {
+    return {
+      id: entity.id,
+      organizationId: entity.organizationId,
+      projectId: entity.projectId,
+      name: entity.name,
+      description: entity.description,
+      status: entity.status,
+      publishedVersionId: entity.publishedVersionId,
+      latestVersion: entity.latestVersion,
+      createdBy: entity.createdBy,
+      createdAt: entity.createdAt.toISOString(),
+      updatedAt: entity.updatedAt.toISOString(),
+      version: entity.version,
+    };
+  }
+
+  toVersionEntity(
+    workflow: WorkflowEntity,
+    number: number,
+    definition: WorkflowDefinition,
+    createdBy: string,
+    now: Date,
+  ): WorkflowVersionEntity {
+    return Object.assign(new WorkflowVersionEntity(), {
+      id: uuidv7(),
+      workflowId: workflow.id,
+      organizationId: workflow.organizationId,
+      projectId: workflow.projectId,
+      number,
+      status: 'draft',
+      definition,
+      createdBy,
+      createdAt: now,
+      updatedAt: now,
+      publishedAt: null,
+      version: 1,
+    } satisfies WorkflowVersionEntity);
+  }
+
+  toVersionResponse(
+    entity: WorkflowVersionEntity,
+  ): ApiTypes.WorkflowVersionResponse {
+    return {
+      id: entity.id,
+      workflowId: entity.workflowId,
+      number: entity.number,
+      status: entity.status,
+      definition: entity.definition,
+      createdBy: entity.createdBy,
+      createdAt: entity.createdAt.toISOString(),
+      updatedAt: entity.updatedAt.toISOString(),
+      publishedAt: entity.publishedAt?.toISOString() ?? null,
+      version: entity.version,
+    };
+  }
+
+  toRunEntity(
+    version: WorkflowVersionEntity,
+    run: NewRun,
+    now: Date,
+  ): WorkflowRunEntity {
+    return Object.assign(new WorkflowRunEntity(), {
+      id: uuidv7(),
+      ...run,
+      workflowId: version.workflowId,
+      workflowVersionId: version.id,
+      workflowVersionNumber: version.number,
+      status: 'running',
+      currentStep: null,
+      currentStepRunId: null,
+      results: {},
+      stepCount: 0,
+      wakeAt: null,
+      failure: null,
+      createdAt: now,
+      updatedAt: now,
+      endedAt: null,
+      version: 1,
+    } satisfies WorkflowRunEntity);
+  }
+
+  toStepRunEntity(
+    run: WorkflowRunEntity,
+    key: string,
+    type: StepType,
+    now: Date,
+  ): WorkflowStepRunEntity {
+    return Object.assign(new WorkflowStepRunEntity(), {
+      id: uuidv7(),
+      runId: run.id,
+      organizationId: run.organizationId,
+      sequence: run.stepCount,
+      key,
+      type,
+      status: 'running',
+      taskId: null,
+      result: null,
+      wakeAt: null,
+      startedAt: now,
+      endedAt: null,
+    } satisfies WorkflowStepRunEntity);
+  }
+
+  toRunResponse(entity: WorkflowRunEntity): ApiTypes.WorkflowRunResponse {
+    return {
+      id: entity.id,
+      workflowId: entity.workflowId,
+      workflowVersionId: entity.workflowVersionId,
+      workflowVersionNumber: entity.workflowVersionNumber,
+      automationId: entity.automationId,
+      automationRunId: entity.automationRunId,
+      status: entity.status,
+      currentStep: entity.currentStep,
+      serviceAccountId: entity.serviceAccountId,
+      repositoryLinkId: entity.repositoryLinkId,
+      failure: entity.failure,
+      createdAt: entity.createdAt.toISOString(),
+      updatedAt: entity.updatedAt.toISOString(),
+      endedAt: entity.endedAt?.toISOString() ?? null,
+      version: entity.version,
+    };
+  }
+
+  toRunDetail(
+    entity: WorkflowRunEntity,
+    steps: WorkflowStepRunEntity[],
+  ): ApiTypes.WorkflowRunDetail {
+    return {
+      ...this.toRunResponse(entity),
+      steps: steps.map((step) => ({
+        id: step.id,
+        key: step.key,
+        type: step.type,
+        status: step.status,
+        taskId: step.taskId,
+        result: step.result,
+        wakeAt: step.wakeAt?.toISOString() ?? null,
+        startedAt: step.startedAt.toISOString(),
+        endedAt: step.endedAt?.toISOString() ?? null,
+      })),
+    };
+  }
+}
