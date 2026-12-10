@@ -6,6 +6,7 @@ import type { ApiTypes } from '@kriterion/core';
 import type { EvaluationRequest } from './dto/evaluation.request.js';
 import { EvaluationResultEntity } from './evaluation-result.entity.js';
 import { EvaluationEntity } from './evaluation.entity.js';
+import { usdOrNull } from './cost.js';
 import { summarize } from './summary.js';
 
 @Injectable()
@@ -48,6 +49,12 @@ export class EvaluationMapper {
       createdBy,
       createdAt: now,
       completedAt: null,
+      maxCostUsd: dto.maxCostUsd ?? null,
+      costUsd: null,
+      costCheckedAt: null,
+      cancelReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
     } satisfies EvaluationEntity);
   }
 
@@ -93,6 +100,17 @@ export class EvaluationMapper {
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       completedAt: entity.completedAt?.toISOString() ?? null,
+      maxCostUsd: usdOrNull(entity.maxCostUsd),
+      costUsd: usdOrNull(entity.costUsd),
+      costCheckedAt: entity.costCheckedAt?.toISOString() ?? null,
+      cancellation:
+        entity.cancelReason && entity.cancelledBy && entity.cancelledAt
+          ? {
+              reason: entity.cancelReason,
+              cancelledBy: entity.cancelledBy,
+              cancelledAt: entity.cancelledAt.toISOString(),
+            }
+          : null,
     };
   }
 

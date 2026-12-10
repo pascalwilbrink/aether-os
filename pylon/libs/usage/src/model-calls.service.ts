@@ -32,7 +32,7 @@ export type SpendScope =
 export interface UsageFilters {
   projectId?: string;
   agentId?: string;
-  taskTreeId?: string;
+  taskTreeIds?: string[];
   executionIds?: string[];
   sessionId?: string;
   from?: Date;
@@ -136,9 +136,9 @@ export class ModelCallsService {
     if (filters.agentId) {
       query.andWhere('call.agentId = :agentId', { agentId: filters.agentId });
     }
-    if (filters.taskTreeId) {
-      query.andWhere('call.taskTreeId = :taskTreeId', {
-        taskTreeId: filters.taskTreeId,
+    if (filters.taskTreeIds?.length) {
+      query.andWhere('call.taskTreeId IN (:...taskTreeIds)', {
+        taskTreeIds: filters.taskTreeIds,
       });
     }
     if (filters.sessionId) {

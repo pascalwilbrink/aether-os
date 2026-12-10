@@ -8,6 +8,7 @@ export const zDomainErrorCode = z.enum([
   'EVALUATOR_VERSION_INVALID_TRANSITION',
   'EVALUATOR_VERSION_NOT_DRAFT',
   'EVALUATOR_VERSION_NOT_USABLE',
+  'EVALUATION_COMPLETED',
   'EVALUATION_TOO_LARGE',
   'JUDGE_MODEL_REFUSED',
   'ORGANIZATION_SUSPENDED',
@@ -205,7 +206,18 @@ export const zSuiteVersionResponse = z.object({
   createdAt: zTimestamp,
 });
 
-export const zEvaluationStatus = z.enum(['running', 'completed']);
+export const zEvaluationStatus = z.enum(['running', 'completed', 'cancelled']);
+
+/**
+ * US dollars as a decimal string, at most 6 decimals (`../docs/api.md`).
+ */
+export const zUsd = z.string().regex(/^\d{1,9}(\.\d{1,6})?$/);
+
+export const zEvaluationCancellation = z.object({
+  reason: z.enum(['requested', 'cost_limit']),
+  cancelledBy: z.string(),
+  cancelledAt: zTimestamp,
+});
 
 export const zEvaluationRequest = z.object({
   suiteId: z.uuid(),
@@ -214,6 +226,7 @@ export const zEvaluationRequest = z.object({
   agentVersionId: z.uuid(),
   serviceAccountId: z.uuid(),
   repetitions: z.int().gte(1).lte(5).optional().default(1),
+  maxCostUsd: zUsd.optional(),
 });
 
 /**
@@ -248,7 +261,35 @@ export const zEvaluationResponse = z.object({
   createdBy: z.string(),
   createdAt: zTimestamp,
   completedAt: zTimestamp.nullable(),
+  maxCostUsd: zUsd.nullable(),
+  costUsd: zUsd.nullable(),
+  costCheckedAt: zTimestamp.nullable(),
+  cancellation: zEvaluationCancellation.nullable(),
 });
+
+export const zEvaluationUsage = z.object({
+  modelCalls: z.int().gte(0),
+  inputTokens: z.int().gte(0),
+  outputTokens: z.int().gte(0),
+  costUsd: zUsd.nullable(),
+});
+
+export const zEvaluationResultUsage = zEvaluationUsage.and(
+  z.object({
+    resultId: z.uuid(),
+    caseKey: z.string(),
+    repetition: z.int().gte(1),
+    taskId: z.uuid().nullable(),
+  }),
+);
+
+export const zEvaluationUsageResponse = zEvaluationUsage.and(
+  z.object({
+    evaluationId: z.uuid(),
+    checkedAt: zTimestamp,
+    results: z.array(zEvaluationResultUsage),
+  }),
+);
 
 /**
  * `pending`: the command is sent; `running`: Hephaestus created the task; the rest are final.
@@ -750,6 +791,28 @@ export const zGetEvaluationPath = z.object({
  * OK
  */
 export const zGetEvaluationResponse = zEvaluationResponse;
+
+export const zCancelEvaluationPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  evaluationId: z.uuid(),
+});
+
+/**
+ * Cancelled
+ */
+export const zCancelEvaluationResponse = zEvaluationResponse;
+
+export const zGetEvaluationUsagePath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  evaluationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetEvaluationUsageResponse = zEvaluationUsageResponse;
 
 export const zListEvaluationResultsPath = z.object({
   organizationId: z.uuid(),

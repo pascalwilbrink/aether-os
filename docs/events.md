@@ -9,7 +9,7 @@ Status: agreed conventions and envelope, documentation only. Sections marked **P
 | | Convention |
 |---|---|
 | Events | Facts that happened, in the past tense or as a state: `task.succeeded`, `membership.revoked`. Published to the producer's topic exchange `<service>.events`; the routing key is the event type. |
-| Commands | Requests to a specific service: `task.create`. Sent to `<service>.commands`, a direct exchange owned by the receiver; routing key is the command name. The outcome comes back as events, never as a reply. |
+| Commands | Requests to a specific service: `task.create`, `task.cancel`. Sent to `<service>.commands`, a direct exchange owned by the receiver; routing key is the command name. The outcome comes back as events, never as a reply. |
 | Queues | Each consumer owns a durable queue per purpose (`<consumer>.<producer>-events`, e.g. `hephaestus.polis-events`), bound to the routing keys it needs. |
 | Delivery | At least once. Producers use the transactional outbox; consumers deduplicate on `eventId`. |
 | In code | Services only emit and handle **local events**; Krepis's messaging module bridges them to and from RabbitMQ (see `engineering.md`, Events in code). |
@@ -243,17 +243,18 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 | `suite-version.created` | `suiteId`, `suiteVersionId`, `version`, `cases` (how many) | none yet |
 | `evaluation.started` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `repetitions`, `tasks` (the envelope's `projectId` the evaluation's) | none yet |
 | `evaluation.completed` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `summary` (counts and rates, `../kriterion/CLAUDE.md`) | none yet (**Proposal**: Agora to show quality per version, Iris) |
+| `evaluation.cancelled` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `reason` (`requested` or `cost_limit`), `cancelledBy`, `costUsd` (at the last check), `maxCostUsd` | none yet |
 
-Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`).
+Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`), and `task.cancel` for an evaluation's unfinished tasks when it's cancelled.
 
 ## Commands
 
-**Built:** Hephaestus accepts `task.create` on `hephaestus.commands` (`../contracts/hephaestus.asyncapi.yaml`, the `receive` operation; Krepis's `EventsModule` `commands` option), with `task` (a `CreateTaskRequest`) or `template` (`templateId` plus a `CreateTaskFromTemplateRequest`) and `automationId`. Only platform services (`actor.sub_type: service`) may send it. Differences from the table below: `concurrencyKey` is `concurrency: { key, policy }` inside `task` or `template` (`tasks.md`, Concurrency; a skip is `task.create-rejected` with `TASK_CONCURRENCY_SKIPPED`), no `automationId` on the task itself, and `task.cancel` isn't built. Kairos and Kriterion (an evaluation's tasks, `../kriterion/CLAUDE.md`) send it (`DomainEvents.send` in Krepis: an outbox row for `hephaestus.commands`, with the sending service as `actor`; `EventsModule`'s `send` option declares the receiver's exchange) with a run's ID as its `eventId`.
+**Built:** Hephaestus accepts `task.create` on `hephaestus.commands` (`../contracts/hephaestus.asyncapi.yaml`, the `receive` operation; Krepis's `EventsModule` `commands` option), with `task` (a `CreateTaskRequest`) or `template` (`templateId` plus a `CreateTaskFromTemplateRequest`) and `automationId`. Only platform services (`actor.sub_type: service`) may send it. Differences from the table below: `concurrencyKey` is `concurrency: { key, policy }` inside `task` or `template` (`tasks.md`, Concurrency; a skip is `task.create-rejected` with `TASK_CONCURRENCY_SKIPPED`), and no `automationId` on the task itself. `task.cancel` is built too: Hephaestus cancels the task (and its unfinished subtasks, as `POST …/cancel`) only for the service that requested it (`requestedBy` = `actor.sub`), in the envelope's organization and project, and logs and drops any other (an unknown task, another sender's, one that finished); Kriterion sends it for a cancelled evaluation's tasks. Kairos and Kriterion (an evaluation's tasks, `../kriterion/CLAUDE.md`) send it (`DomainEvents.send` in Krepis: an outbox row for `hephaestus.commands`, with the sending service as `actor`; `EventsModule`'s `send` option declares the receiver's exchange) with a run's ID as its `eventId`.
 
 | Command | Receiver | Payload | Outcome events |
 |---|---|---|---|
 | `task.create` | Hephaestus (`hephaestus.commands`) | `projectId`, `agentId` or `templateId` + version, `inputs`, `automationId`, `concurrencyKey`; `eventId` is the idempotency key | `task.created` or `task.create-rejected` |
-| `task.cancel` | Hephaestus | `taskId`, `reason` | `task.cancelled` |
+| `task.cancel` | Hephaestus (`hephaestus.commands`) | `taskId`, `reason` (for the logs); idempotent | `task.cancelled` (none for a command dropped) |
 
 - The same application service handles a command and the matching HTTP endpoint, so both paths validate the same way (see `../CLAUDE.md`).
 - A redelivered `task.create` with an `eventId` Hephaestus has seen returns the same outcome again (re-publishes `task.created` for the existing task) instead of creating a second task. Krepis's inbox hands commands to their handler every time for this (events it skips).

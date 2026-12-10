@@ -56,6 +56,7 @@ channels:
       suiteVersionCreated: { $ref: "#/components/messages/suiteVersionCreated" }
       evaluationStarted: { $ref: "#/components/messages/evaluationStarted" }
       evaluationCompleted: { $ref: "#/components/messages/evaluationCompleted" }
+      evaluationCancelled: { $ref: "#/components/messages/evaluationCancelled" }
 
 operations:
   publishKriterionEvents:
@@ -75,6 +76,7 @@ operations:
       - $ref: "#/channels/kriterionEvents/messages/suiteVersionCreated"
       - $ref: "#/channels/kriterionEvents/messages/evaluationStarted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationCompleted"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationCancelled"
 
 components:
   messages:
@@ -211,6 +213,16 @@ components:
             properties:
               eventType: { const: evaluation.completed }
               payload: { $ref: "#/components/schemas/EvaluationCompleted" }
+    evaluationCancelled:
+      name: evaluation.cancelled
+      summary: "An evaluation was cancelled (someone asked, or it reached its cost limit); `task.cancel` was sent for its unfinished tasks."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: evaluation.cancelled }
+              payload: { $ref: "#/components/schemas/EvaluationCancelled" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -383,6 +395,34 @@ components:
         agentVersionId: { $ref: "#/components/schemas/Uuid" }
         tasks:
           { type: integer, minimum: 1, description: Cases times repetitions. }
+    EvaluationCancelled:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          evaluationId,
+          suiteId,
+          suiteVersionId,
+          agentId,
+          agentVersionId,
+          reason,
+          cancelledBy,
+          costUsd,
+          maxCostUsd,
+        ]
+      properties:
+        evaluationId: { $ref: "#/components/schemas/Uuid" }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        reason: { type: string, enum: [requested, cost_limit] }
+        cancelledBy: { type: string }
+        costUsd:
+          type: [string, "null"]
+          description: Its cost at the last check (US dollars, a decimal string).
+        maxCostUsd:
+          type: [string, "null"]
     EvaluationCompleted:
       type: object
       additionalProperties: false

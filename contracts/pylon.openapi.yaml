@@ -364,7 +364,11 @@ paths:
         - name: taskTreeId
           in: query
           required: false
-          schema: { type: string, format: uuid }
+          description: Up to 100, repeated (`?taskTreeId=…&taskTreeId=…`), e.g. an evaluation's tasks (Kriterion).
+          schema:
+            type: array
+            maxItems: 100
+            items: { type: string, format: uuid }
         - name: sessionId
           in: query
           required: false

@@ -76,6 +76,7 @@ channels:
           autoDelete: false
     messages:
       taskCreate: { $ref: "#/components/messages/taskCreate" }
+      taskCancel: { $ref: "#/components/messages/taskCancel" }
 
 operations:
   receiveHephaestusCommands:
@@ -83,6 +84,7 @@ operations:
     channel: { $ref: "#/channels/hephaestusCommands" }
     messages:
       - $ref: "#/channels/hephaestusCommands/messages/taskCreate"
+      - $ref: "#/channels/hephaestusCommands/messages/taskCancel"
   publishHephaestusEvents:
     action: send
     channel: { $ref: "#/channels/hephaestusEvents" }
@@ -127,6 +129,26 @@ components:
               eventType: { const: task.create }
               projectId: { $ref: "#/components/schemas/Uuid" }
               payload: { $ref: "#/components/schemas/TaskCreate" }
+    taskCancel:
+      name: task.cancel
+      summary: A command to cancel a task the sending service created (docs/events.md, Commands), e.g. Kriterion cancelling an evaluation's tasks.
+      description: |
+        Handled like `POST …/tasks/{taskId}/cancel`, as the sending service:
+        the task and its unfinished subtasks are cancelled and `task.cancelled`
+        is published, so there's no answer of its own. Idempotent: a cancelled
+        task stays cancelled. Only a task in the envelope's organization and
+        project whose `requestedBy` is the envelope's `actor.sub` is
+        cancelled; any other command (an unknown task, another sender's, one
+        that already finished) is logged and dropped.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [projectId, actor]
+            properties:
+              eventType: { const: task.cancel }
+              projectId: { $ref: "#/components/schemas/Uuid" }
+              payload: { $ref: "#/components/schemas/TaskCancel" }
     taskCreateRejected:
       name: task.create-rejected
       summary: A `task.create` command couldn't become a task; its aggregate is the command (`aggregateId` = its `eventId`).
@@ -315,6 +337,16 @@ components:
             `CreateTaskFromTemplateRequest` of `hephaestus.openapi.yaml`
             (serviceAccountId, version, inputs, and the optional fields),
             validated against that schema.
+    TaskCancel:
+      type: object
+      additionalProperties: false
+      required: [taskId]
+      properties:
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        reason:
+          type: string
+          maxLength: 200
+          description: Why, for the logs (e.g. `evaluation cancelled`).
     TaskCreateRejected:
       type: object
       additionalProperties: false

@@ -2,6 +2,24 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `evaluation.cancelled`.
+ */
+export interface EvaluationCancelled {
+  evaluationId: string;
+  suiteId: string;
+  suiteVersionId: string;
+  agentId: string;
+  agentVersionId: string;
+  reason: 'requested' | 'cost_limit';
+  cancelledBy: string;
+  /**
+   * Its cost at the last check (US dollars, a decimal string).
+   */
+  costUsd: string | null;
+  maxCostUsd: string | null;
+}
+
+/**
  * Payload of `evaluation.completed`.
  */
 export interface EvaluationCompleted {
@@ -153,6 +171,7 @@ export interface SuiteUpdated {
 
 /** Every Kriterion event type, mapped to its payload. */
 export interface KriterionEventPayloads {
+  'evaluation.cancelled': EvaluationCancelled;
   'evaluation.completed': EvaluationCompleted;
   'evaluation.started': EvaluationStarted;
   'evaluator-version.created': EvaluatorVersionCreated;
@@ -172,6 +191,7 @@ export type KriterionEventType = keyof KriterionEventPayloads;
 
 /** Every Kriterion event type in the spec. */
 export const KRITERION_EVENT_TYPES = [
+  'evaluation.cancelled',
   'evaluation.completed',
   'evaluation.started',
   'evaluator-version.created',

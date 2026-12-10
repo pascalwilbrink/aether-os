@@ -11,6 +11,7 @@ import {
 } from '@kriterion/core';
 import { JudgementsService } from '@kriterion/judgements';
 
+import { EvaluationCancellations } from './evaluation-cancellations.js';
 import { EvaluationResultEntity } from './evaluation-result.entity.js';
 import { EvaluationEntity } from './evaluation.entity.js';
 import { TaskNotSeenYetError } from './evaluation.errors.js';
@@ -52,6 +53,7 @@ export class EvaluationProgress {
     private readonly results: Repository<EvaluationResultEntity>,
     private readonly judgements: JudgementsService,
     private readonly events: KriterionEvents,
+    private readonly cancellations: EvaluationCancellations,
   ) {}
 
   @OnDomainEvent('hephaestus.task.created')
@@ -66,7 +68,11 @@ export class EvaluationProgress {
     if (!result || result.status !== 'pending') return;
     result.status = 'running';
     result.taskId = event.payload.taskId;
-    await this.save(result);
+    const evaluation = await this.save(result);
+    // Created after its evaluation was cancelled: cancel it too.
+    if (evaluation?.status === 'cancelled') {
+      await this.cancellations.cancelTask(evaluation, event.payload.taskId);
+    }
   }
 
   @OnDomainEvent('hephaestus.task.create-rejected')
@@ -171,15 +177,20 @@ export class EvaluationProgress {
     await this.save(result);
   }
 
-  /** Saves the result and refreshes its evaluation, completing it when it's the last. */
-  private async save(result: EvaluationResultEntity): Promise<void> {
+  /**
+   * Saves the result and refreshes its evaluation, completing a running
+   * one when it's the last (a cancelled one stays cancelled).
+   */
+  private async save(
+    result: EvaluationResultEntity,
+  ): Promise<EvaluationEntity | null> {
     await this.results.save(result);
     // Locked, so results finishing at once take turns and one completes it.
     const evaluation = await this.evaluations.findOne({
       where: { id: result.evaluationId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!evaluation) return;
+    if (!evaluation) return null;
     const results = await this.results.find({
       where: { evaluationId: evaluation.id },
       select: {
@@ -215,6 +226,7 @@ export class EvaluationProgress {
         },
       });
     }
+    return evaluation;
   }
 
   /** The result a command was for (its ID is the command's `eventId`). */

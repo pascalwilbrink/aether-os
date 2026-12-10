@@ -55,7 +55,7 @@ import { SuitesModule } from '@kriterion/suites';
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
       // Evaluations create their tasks with `task.create` commands.
-      send: { hephaestus: ['task.create'] },
+      send: { hephaestus: ['task.create', 'task.cancel'] },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({

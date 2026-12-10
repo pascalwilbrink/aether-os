@@ -7,7 +7,10 @@ import { inject } from 'vitest';
 
 import { EventInbox, OutboxRelay, type DomainEvent } from '@aether-os/krepis';
 
+import { EvaluationCostMonitor } from '@kriterion/evaluations';
+
 import { asMember, asTask, createApp, type Client } from './app.js';
+import type { FakeUsage } from './fake-usage.js';
 import { outboxEvents } from './outbox.js';
 import { publishedEvaluator, suiteCase } from './suites.js';
 
@@ -15,6 +18,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('Evaluations (e2e)', () => {
   let app: INestApplication<App>;
+  let usage: FakeUsage;
   let admin: Client;
   const organizationId = uuidv7();
   const projectId = uuidv7();
@@ -25,7 +29,7 @@ describe('Evaluations (e2e)', () => {
   let key = 0;
 
   beforeEach(async () => {
-    ({ app } = await createApp());
+    ({ app, usage } = await createApp());
     admin = await asMember(app, organizationId, ['admin']);
   });
 
@@ -345,6 +349,222 @@ describe('Evaluations (e2e)', () => {
         `/v1/organizations/${organizationId}/projects/${uuidv7()}/evaluations/${evaluationId}`,
       )
       .expect(404);
+  });
+
+  /** Hephaestus creates the task of each command sent so far; their IDs. */
+  async function createTasks(): Promise<string[]> {
+    const taskIds: string[] = [];
+    for (const sent of await commands()) {
+      const taskId = uuidv7();
+      taskIds.push(taskId);
+      await fromHephaestus('task.created', {
+        taskId,
+        idempotencyKey: sent.eventId,
+        requestedBy: 'kriterion',
+      });
+    }
+    return taskIds;
+  }
+
+  const cancels = async () =>
+    (await outboxEvents(app)).filter(
+      (event) => event.eventType === 'task.cancel',
+    );
+
+  it('cancels an evaluation and its unfinished tasks, including those created later', async () => {
+    const { suiteId } = await suite(['a', 'b', 'c']);
+    const evaluationId = (await start(admin, { suiteId }).expect(201)).body
+      .id as string;
+    const sent = await commands();
+    // a's task is created and finishes, b's is created, c's not yet.
+    const [taskA, taskB] = [uuidv7(), uuidv7()];
+    for (const [index, taskId] of [taskA, taskB].entries()) {
+      await fromHephaestus('task.created', {
+        taskId,
+        idempotencyKey: sent[index].eventId,
+        requestedBy: 'kriterion',
+      });
+    }
+    await fromHephaestus('task.succeeded', {
+      taskId: taskA,
+      requestedBy: 'kriterion',
+    });
+
+    const viewer = await asMember(app, organizationId, ['member'], {
+      [projectId]: 'viewer',
+    });
+    await viewer.post(`${evaluations}/${evaluationId}/cancel`).expect(403);
+    await admin.post(`${evaluations}/${uuidv7()}/cancel`).expect(404);
+
+    const cancelled = await admin
+      .post(`${evaluations}/${evaluationId}/cancel`)
+      .expect(200);
+    expect(cancelled.body).toMatchObject({
+      status: 'cancelled',
+      completedAt: null,
+      cancellation: { reason: 'requested', cancelledBy: 'user-1' },
+    });
+    // Only b's task: a's finished and c's doesn't exist yet.
+    expect(await cancels()).toEqual([
+      expect.objectContaining({
+        organizationId,
+        projectId,
+        actor: { sub: 'kriterion', sub_type: 'service' },
+        payload: { taskId: taskB, reason: 'evaluation cancelled' },
+      }),
+    ]);
+    const events = (await outboxEvents(app)).filter(
+      (event) => event.eventType === 'evaluation.cancelled',
+    );
+    expect(events).toEqual([
+      expect.objectContaining({
+        aggregateId: evaluationId,
+        payload: expect.objectContaining({
+          evaluationId,
+          reason: 'requested',
+          cancelledBy: 'user-1',
+          costUsd: null,
+        }),
+      }),
+    ]);
+
+    // Again: nothing more.
+    await admin.post(`${evaluations}/${evaluationId}/cancel`).expect(200);
+    expect(await cancels()).toHaveLength(1);
+
+    // c's task is announced after: cancelled too.
+    const taskC = uuidv7();
+    await fromHephaestus('task.created', {
+      taskId: taskC,
+      idempotencyKey: sent[2].eventId,
+      requestedBy: 'kriterion',
+    });
+    expect((await cancels()).map((event) => event.payload)).toEqual([
+      { taskId: taskB, reason: 'evaluation cancelled' },
+      { taskId: taskC, reason: 'evaluation cancelled' },
+    ]);
+
+    // Their results follow Hephaestus; the evaluation stays cancelled.
+    for (const taskId of [taskB, taskC]) {
+      await fromHephaestus('task.cancelled', { taskId });
+    }
+    const after = await admin.get(`${evaluations}/${evaluationId}`).expect(200);
+    expect(after.body).toMatchObject({
+      status: 'cancelled',
+      completedAt: null,
+      summary: { results: 3, succeeded: 1, cancelled: 2 },
+    });
+    expect(
+      (await outboxEvents(app)).filter(
+        (event) => event.eventType === 'evaluation.completed',
+      ),
+    ).toEqual([]);
+  });
+
+  it("can't cancel a completed evaluation", async () => {
+    const { suiteId } = await suite(['a']);
+    const evaluationId = (await start(admin, { suiteId }).expect(201)).body
+      .id as string;
+    const [taskId] = await createTasks();
+    await fromHephaestus('task.failed', {
+      taskId,
+      requestedBy: 'kriterion',
+      failureReason: 'agent_failed',
+    });
+    const refused = await admin
+      .post(`${evaluations}/${evaluationId}/cancel`)
+      .expect(409);
+    expect(refused.body.code).toBe('EVALUATION_COMPLETED');
+  });
+
+  it('shows what its tasks cost, and cancels it at its limit', async () => {
+    const { suiteId } = await suite(['a', 'b']);
+    await start(admin, { suiteId, maxCostUsd: 'x' }).expect(400);
+    const started = await start(admin, { suiteId, maxCostUsd: '1.5' }).expect(
+      201,
+    );
+    expect(started.body).toMatchObject({
+      maxCostUsd: '1.5',
+      costUsd: null,
+      costCheckedAt: null,
+      cancellation: null,
+    });
+    const evaluationId = started.body.id as string;
+    const monitor = app.get(EvaluationCostMonitor);
+    const read = async () =>
+      (await admin.get(`${evaluations}/${evaluationId}`).expect(200)).body;
+
+    // No task yet: nothing spent, and Pylon isn't asked.
+    expect(await monitor.tick()).toBe(1);
+    expect(usage.calls).toEqual([]);
+    expect(await read()).toMatchObject({ costUsd: '0', status: 'running' });
+
+    const [taskA, taskB] = await createTasks();
+    usage.spend(taskA, '0.75', 3);
+    const usageNow = await admin
+      .get(`${evaluations}/${evaluationId}/usage`)
+      .expect(200);
+    expect(usageNow.body).toMatchObject({
+      evaluationId,
+      modelCalls: 3,
+      inputTokens: 300,
+      outputTokens: 30,
+      costUsd: '0.75',
+      results: [
+        { caseKey: 'a', repetition: 1, taskId: taskA, costUsd: '0.75' },
+        {
+          caseKey: 'b',
+          repetition: 1,
+          taskId: taskB,
+          costUsd: '0',
+          modelCalls: 0,
+        },
+      ],
+    });
+    expect(usage.calls.at(-1)).toEqual([taskA, taskB]);
+    const viewer = await asMember(app, organizationId, ['member'], {
+      [projectId]: 'viewer',
+    });
+    await viewer.get(`${evaluations}/${evaluationId}/usage`).expect(200);
+
+    // Below the limit: recorded.
+    await monitor.tick();
+    expect(await read()).toMatchObject({ costUsd: '0.75', status: 'running' });
+
+    // Pylon down: the cost stays as it was, the usage route is a 503.
+    usage.unavailable = true;
+    usage.spend(taskB, '0.75');
+    expect(await monitor.tick()).toBe(0);
+    expect(await read()).toMatchObject({ costUsd: '0.75', status: 'running' });
+    await admin.get(`${evaluations}/${evaluationId}/usage`).expect(503);
+
+    // Back, at the limit: cancelled, its tasks too.
+    usage.unavailable = false;
+    await monitor.tick();
+    expect(await read()).toMatchObject({
+      costUsd: '1.5',
+      status: 'cancelled',
+      cancellation: { reason: 'cost_limit', cancelledBy: 'kriterion' },
+    });
+    expect((await cancels()).map((event) => event.payload.taskId)).toEqual([
+      taskA,
+      taskB,
+    ]);
+    expect(
+      (await outboxEvents(app)).find(
+        (event) => event.eventType === 'evaluation.cancelled',
+      )?.payload,
+    ).toMatchObject({
+      reason: 'cost_limit',
+      costUsd: '1.5',
+      maxCostUsd: '1.5',
+    });
+
+    // Checked once more after it ended, then left alone.
+    usage.spend(taskA, '0.8', 4);
+    expect(await monitor.tick()).toBe(1);
+    expect(await read()).toMatchObject({ costUsd: '1.55' });
+    expect(await monitor.tick()).toBe(0);
   });
 
   it("waits for a task it asked for, and ignores tasks it didn't", async () => {

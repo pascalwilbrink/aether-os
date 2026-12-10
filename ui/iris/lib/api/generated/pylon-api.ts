@@ -1379,7 +1379,8 @@ export interface operations {
             query?: {
                 projectId?: string;
                 agentId?: string;
-                taskTreeId?: string;
+                /** @description Up to 100, repeated (`?taskTreeId=…&taskTreeId=…`), e.g. an evaluation's tasks (Kriterion). */
+                taskTreeId?: string[];
                 /** @description A session's calls (Hephaestus's sessions, `../docs/interaction.md`). */
                 sessionId?: string;
                 /** @description Up to 100, repeated (`?executionId=…&executionId=…`). */

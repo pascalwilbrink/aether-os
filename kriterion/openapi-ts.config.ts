@@ -25,4 +25,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Pylon's API: a typed HTTP client for usage (libs/evaluations: what an
+  // evaluation's tasks cost).
+  {
+    input: 'node_modules/@aether-os/contracts/pylon.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/pylon/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

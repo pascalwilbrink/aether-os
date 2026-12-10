@@ -665,7 +665,11 @@ paths:
         the agent's, published or deprecated, and the result is
         `rejected`). At most 100 tasks per evaluation
         (`EVALUATION_TOO_LARGE`). The tasks count against the project's,
-        organization's and agent's budgets like any.
+        organization's and agent's budgets like any; `maxCostUsd` caps the
+        evaluation itself (checked about every minute: once its tasks'
+        model calls cost that much, it's cancelled with reason
+        `cost_limit`, so it can overshoot by what its running tasks spend
+        until the next check).
 
         Idempotent per `Idempotency-Key`: a repeated key in the organization
         returns the evaluation it started (`200`).
@@ -743,6 +747,62 @@ paths:
               schema: { $ref: "#/components/schemas/EvaluationResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/EvaluationId"
+    post:
+      tags: [evaluations]
+      operationId: cancelEvaluation
+      x-permission: "`task:cancel` in the project"
+      description: |
+        Cancels a running evaluation: it becomes `cancelled` at once and
+        Hephaestus is sent a `task.cancel` command for each of its tasks
+        that hasn't finished (tasks created later are cancelled as they're
+        announced). Results keep following their tasks, so the summary
+        counts them as `cancelled` as Hephaestus confirms. Idempotent for a
+        cancelled evaluation; a completed one can't be cancelled
+        (`EVALUATION_COMPLETED`). Works in a suspended organization. No
+        `If-Match`: the evaluation's status decides (`../docs/api.md`).
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvaluationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/usage:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/EvaluationId"
+    get:
+      tags: [evaluations]
+      operationId: getEvaluationUsage
+      x-permission: "`task:read` in the project"
+      description: |
+        What the evaluation's tasks have cost so far, asked of Pylon now
+        (its usage by task tree, with Kriterion's own token): the totals and
+        each result's. A result without a task yet counts nothing. Pylon
+        not answering is `503`.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvaluationUsageResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/organizations/{organizationId}/projects/{projectId}/evaluations/{evaluationId}/results:
     parameters:
@@ -854,6 +914,7 @@ components:
         - EVALUATOR_VERSION_INVALID_TRANSITION
         - EVALUATOR_VERSION_NOT_DRAFT
         - EVALUATOR_VERSION_NOT_USABLE
+        - EVALUATION_COMPLETED
         - EVALUATION_TOO_LARGE
         - JUDGE_MODEL_REFUSED
         - ORGANIZATION_SUSPENDED
@@ -1291,7 +1352,23 @@ components:
     # ---------- evaluations ----------
     EvaluationStatus:
       type: string
-      enum: [running, completed]
+      enum: [running, completed, cancelled]
+    Usd:
+      type: string
+      description: US dollars as a decimal string, at most 6 decimals (`../docs/api.md`).
+      pattern: '^\d{1,9}(\.\d{1,6})?$'
+    EvaluationCancellation:
+      type: object
+      required: [reason, cancelledBy, cancelledAt]
+      properties:
+        reason:
+          type: string
+          enum: [requested, cost_limit]
+          description: "`requested`: someone cancelled it; `cost_limit`: it reached `maxCostUsd`."
+        cancelledBy:
+          type: string
+          description: The caller's `sub`, or `kriterion` for the cost limit.
+        cancelledAt: { $ref: "#/components/schemas/Timestamp" }
     EvaluationRequest:
       type: object
       additionalProperties: false
@@ -1317,6 +1394,14 @@ components:
           maximum: 5
           default: 1
           description: How many tasks per case, for cases whose outcome varies.
+        maxCostUsd:
+          description: |
+            Cancels the evaluation once its tasks' model calls cost this
+            much (`cancellation.reason: cost_limit`); checked about every
+            minute, so it can overshoot by what its running tasks spend in
+            between. None if left out.
+          allOf:
+            - $ref: "#/components/schemas/Usd"
     EvaluationSummary:
       type: object
       required:
@@ -1387,6 +1472,10 @@ components:
           createdBy,
           createdAt,
           completedAt,
+          maxCostUsd,
+          costUsd,
+          costCheckedAt,
+          cancellation,
         ]
       properties:
         id: { type: string, format: uuid }
@@ -1407,6 +1496,64 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
+        maxCostUsd:
+          oneOf:
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
+        costUsd:
+          description: |
+            What its tasks' model calls cost at `costCheckedAt` (Pylon's
+            usage, checked about every minute while it runs and once after
+            it ends); null before the first check or when a model has no
+            price. `GET …/usage` asks Pylon now.
+          oneOf:
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
+        costCheckedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        cancellation:
+          description: Who cancelled it, why and when; null unless `cancelled`.
+          oneOf:
+            - $ref: "#/components/schemas/EvaluationCancellation"
+            - type: "null"
+    EvaluationUsage:
+      type: object
+      required: [modelCalls, inputTokens, outputTokens, costUsd]
+      properties:
+        modelCalls: { type: integer, minimum: 0 }
+        inputTokens: { type: integer, minimum: 0 }
+        outputTokens: { type: integer, minimum: 0 }
+        costUsd:
+          description: Null when a call's model has no price.
+          oneOf:
+            - $ref: "#/components/schemas/Usd"
+            - type: "null"
+    EvaluationResultUsage:
+      allOf:
+        - $ref: "#/components/schemas/EvaluationUsage"
+        - type: object
+          required: [resultId, caseKey, repetition, taskId]
+          properties:
+            resultId: { type: string, format: uuid }
+            caseKey: { type: string }
+            repetition: { type: integer, minimum: 1 }
+            taskId:
+              type: [string, "null"]
+              format: uuid
+    EvaluationUsageResponse:
+      allOf:
+        - $ref: "#/components/schemas/EvaluationUsage"
+        - type: object
+          required: [evaluationId, checkedAt, results]
+          properties:
+            evaluationId: { type: string, format: uuid }
+            checkedAt: { $ref: "#/components/schemas/Timestamp" }
+            results:
+              type: array
+              description: One per result, in the suite's order.
+              items: { $ref: "#/components/schemas/EvaluationResultUsage" }
     EvaluationPage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"

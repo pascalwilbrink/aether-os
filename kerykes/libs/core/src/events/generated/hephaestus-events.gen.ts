@@ -123,6 +123,17 @@ export interface TaskAwaitingReview {
 }
 
 /**
+ * Payload of `task.cancel`.
+ */
+export interface TaskCancel {
+  taskId: string;
+  /**
+   * Why, for the logs (e.g. `evaluation cancelled`).
+   */
+  reason?: string;
+}
+
+/**
  * Payload of `task.cancelled`.
  */
 export interface TaskCancelled {
@@ -365,6 +376,7 @@ export const HEPHAESTUS_EVENT_TYPES = [
 
 /** Every command Hephaestus accepts, mapped to its payload. */
 export interface HephaestusCommandPayloads {
+  'task.cancel': TaskCancel;
   'task.create': TaskCreate;
 }
 
@@ -372,5 +384,6 @@ export type HephaestusCommandType = keyof HephaestusCommandPayloads;
 
 /** Every command Hephaestus accepts (on `hephaestus.commands`). */
 export const HEPHAESTUS_COMMAND_TYPES = [
+  'task.cancel',
   'task.create',
 ] as const satisfies readonly HephaestusCommandType[];

@@ -623,7 +623,7 @@ export const zGetUsagePath = z.object({
 export const zGetUsageQuery = z.object({
   projectId: z.uuid().optional(),
   agentId: z.uuid().optional(),
-  taskTreeId: z.uuid().optional(),
+  taskTreeId: z.array(z.uuid()).max(100).optional(),
   sessionId: z.uuid().optional(),
   executionId: z.array(z.uuid()).max(100).optional(),
   from: z.iso.datetime().optional(),
