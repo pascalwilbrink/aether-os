@@ -213,6 +213,9 @@ export class TasksService {
         `The judge check of ${unpinned.key} names no evaluator version`,
       );
     }
+    if (dto.concurrencyLimit && dto.parentTaskId) {
+      throw new TaskConcurrencyInvalidError();
+    }
     if (dto.concurrency) {
       if (dto.parentTaskId) {
         throw new TaskConcurrencyInvalidError();

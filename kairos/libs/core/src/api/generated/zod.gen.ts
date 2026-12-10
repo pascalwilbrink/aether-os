@@ -131,6 +131,7 @@ export const zAutomationAction = z.object({
       policy: z.enum(['queue', 'cancel-previous', 'skip']),
     })
     .nullish(),
+  maxActiveTasks: z.int().gte(1).lte(100).nullish(),
   reviewArtifactKinds: z.array(z.string().min(1).max(50)).max(20).optional(),
   context: z
     .array(

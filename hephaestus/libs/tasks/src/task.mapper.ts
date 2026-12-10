@@ -82,6 +82,8 @@ export class TaskMapper {
       repositoryLinkId: task.repositoryLinkId,
       concurrencyKey: task.dto.concurrency?.key ?? null,
       concurrencyPolicy: task.dto.concurrency?.policy ?? null,
+      concurrencyGroup: task.dto.concurrencyLimit?.group ?? null,
+      concurrencyMaxActive: task.dto.concurrencyLimit?.maxActive ?? null,
       inputFileIds: [
         ...new Set((task.dto.inputFiles ?? []).map((file) => file.fileId)),
       ],
@@ -154,6 +156,13 @@ export class TaskMapper {
       concurrency:
         entity.concurrencyKey && entity.concurrencyPolicy
           ? { key: entity.concurrencyKey, policy: entity.concurrencyPolicy }
+          : null,
+      concurrencyLimit:
+        entity.concurrencyGroup && entity.concurrencyMaxActive
+          ? {
+              group: entity.concurrencyGroup,
+              maxActive: entity.concurrencyMaxActive,
+            }
           : null,
       inputFiles: entity.inputFileIds.map((fileId) => ({ fileId })),
       context: entity.context,

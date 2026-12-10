@@ -23,6 +23,7 @@ export type StoredAction = ApiTypes.AutomationAction &
       | 'workInRepository'
       | 'reviewArtifactKinds'
       | 'concurrency'
+      | 'maxActiveTasks'
     >
   >;
 

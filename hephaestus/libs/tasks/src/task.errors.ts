@@ -41,11 +41,11 @@ export class TaskBudgetInvalidError extends DomainError {
   }
 }
 
-/** A concurrency key is set on a top-level task (docs/tasks.md, Concurrency). */
+/** A concurrency key or limit is set on a top-level task (docs/tasks.md, Concurrency). */
 export class TaskConcurrencyInvalidError extends DomainError {
   constructor() {
     super(
-      'A concurrency key is set on a top-level task, not on a subtask.',
+      'A concurrency key or limit is set on a top-level task, not on a subtask.',
       'TASK_CONCURRENCY_INVALID',
     );
   }

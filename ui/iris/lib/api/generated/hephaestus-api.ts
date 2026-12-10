@@ -1244,6 +1244,7 @@ export interface components {
              */
             budgetUsd?: components["schemas"]["Usd"] | null;
             concurrency?: components["schemas"]["TaskConcurrency"] | null;
+            concurrencyLimit?: components["schemas"]["TaskConcurrencyLimit"] | null;
             /**
              * @description Files the task starts from: files of its project in Loculus
              *     (docs/files.md), uploaded first. The agent finds them in its
@@ -1562,6 +1563,7 @@ export interface components {
             /** @description The repository the task works in, as for a task written by hand. */
             repository?: components["schemas"]["TaskRepository"];
             concurrency?: components["schemas"]["TaskConcurrency"] | null;
+            concurrencyLimit?: components["schemas"]["TaskConcurrencyLimit"] | null;
             /** @description Added to the template's. */
             requirements?: components["schemas"]["TaskItem"][];
             /** @description Added to the template's. */
@@ -1585,6 +1587,21 @@ export interface components {
             key: string;
             /** @enum {string} */
             policy: "queue" | "cancel-previous" | "skip";
+        };
+        /**
+         * @description A limit on how many task trees of a group run at once in the
+         *     project (docs/tasks.md, Concurrency; Kairos's per-automation limit,
+         *     group `automation:<automationId>`). A tree holds a slot while any of
+         *     its tasks is in a counting state (`provisioning`, `running`,
+         *     `verifying`, `delivering`): the runner doesn't start a queued
+         *     top-level task of the group while `maxActive` of its trees do;
+         *     their subtasks aren't held back. The limit of the task being
+         *     started is the one applied. Only on top-level tasks
+         *     (`TASK_CONCURRENCY_INVALID`).
+         */
+        TaskConcurrencyLimit: {
+            group: string;
+            maxActive: number;
         };
         /**
          * @description Which of the task's artifacts need approval before they're final
@@ -1651,6 +1668,7 @@ export interface components {
             /** @description The repository it works in (its own, or its parent's), if any. */
             repository: components["schemas"]["TaskRepository"] | null;
             concurrency: components["schemas"]["TaskConcurrency"] | null;
+            concurrencyLimit: components["schemas"]["TaskConcurrencyLimit"] | null;
             /** @description Files the task starts from (Loculus), in `/workspace/inputs` of its sandbox. */
             inputFiles: components["schemas"]["TaskInputFile"][];
             /** @description The project knowledge pinned on it, at the versions it got. */

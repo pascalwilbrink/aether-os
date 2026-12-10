@@ -453,6 +453,32 @@ describe('Automations (e2e)', () => {
     ]);
   });
 
+  it('limits how many of its tasks run at once', async () => {
+    const limited = await create({
+      action: { ...body().action, maxActiveTasks: 2 },
+    });
+    expect(limited.action.maxActiveTasks).toBe(2);
+    await deliver('proxenos', issueEvent('github.issue.opened'));
+
+    const [command] = await outbox('hephaestus.commands');
+    expect(command.payload).toMatchObject({
+      task: {
+        // The automation's own group: two automations never share one.
+        concurrencyLimit: { group: `automation:${limited.id}`, maxActive: 2 },
+      },
+    });
+
+    // None by default; out of range refused.
+    const unlimited = await create({ name: 'Unlimited' });
+    expect(unlimited.action.maxActiveTasks).toBeNull();
+    for (const maxActiveTasks of [0, 101, 1.5]) {
+      await owner
+        .post(automations())
+        .send(body({ action: { ...body().action, maxActiveTasks } }))
+        .expect(400);
+    }
+  });
+
   it("fills in a template with the event, and follows Hephaestus's answers", async () => {
     const fromTemplate = await create({
       name: 'From a template',

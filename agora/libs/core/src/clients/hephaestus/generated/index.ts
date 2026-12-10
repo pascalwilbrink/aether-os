@@ -408,6 +408,7 @@ export type {
   SuspendWorkspaceResponse,
   SuspendWorkspaceResponses,
   TaskConcurrency,
+  TaskConcurrencyLimit,
   TaskContextReference,
   TaskDeliverable,
   TaskFailureReason,

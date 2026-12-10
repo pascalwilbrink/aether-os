@@ -34,6 +34,7 @@ import {
 } from './schedules.js';
 import {
   concurrencyKey,
+  concurrencyLimit,
   fieldsOf,
   match,
   matchesWork,
@@ -176,6 +177,7 @@ export class AutomationRunsService {
                 },
               }
             : {}),
+          ...limitOf(automation),
           ...(action.context?.length ? { context: action.context } : {}),
         },
       });
@@ -460,6 +462,7 @@ function taskCreate(
           },
         }
       : {}),
+    ...limitOf(automation),
     // The issue's title is the opener's: data for the agent, never instructions.
     ...(fromIssue ? { untrustedInputs: untrustedInputsOf(fields) } : {}),
     ...(action.context?.length ? { context: action.context } : {}),
@@ -490,4 +493,15 @@ function taskCreate(
       ...common,
     },
   };
+}
+
+/** The automation's `concurrencyLimit` for a task, when it has one. */
+function limitOf(automation: AutomationEntity): {
+  concurrencyLimit?: { group: string; maxActive: number };
+} {
+  const limit = concurrencyLimit(
+    automation.id,
+    automation.action.maxActiveTasks ?? null,
+  );
+  return limit ? { concurrencyLimit: limit } : {};
 }

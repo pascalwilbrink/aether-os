@@ -45,7 +45,8 @@ export class TaskQueue {
    * - Fair: the organization with the fewest running tasks first (round-robin
    *   across tenants), then subtasks before top-level tasks (started trees
    *   finish first), then oldest first.
-   * - Within the limits, and only in an active organization and project; a
+   * - Within the limits (the organization's, the project's, and its
+   *   concurrency group's: `concurrencyLimit`), and only in an active organization and project; a
    *   task that can't start now stays queued and the next candidate is tried.
    *
    * Part of the caller's transaction, so the claim and what the caller
@@ -55,15 +56,21 @@ export class TaskQueue {
   async claimNext(limits: ConcurrencyLimits): Promise<TaskResponse | null> {
     const skippedOrganizations: string[] = [];
     const skippedProjects: string[] = [];
+    // `<project>:<group>` of concurrency groups at their limit.
+    const skippedGroups: string[] = [];
 
     for (let i = 0; i < MAX_CANDIDATES; i++) {
       const [candidate] = (await this.tasks.query(
-        `SELECT t.id, t.organization_id, t.project_id
+        `SELECT t.id, t.organization_id, t.project_id,
+                t.concurrency_group, t.concurrency_max_active
            FROM tasks t
           WHERE t.status = 'queued'
             AND (t.next_attempt_at IS NULL OR t.next_attempt_at <= now())
             AND NOT (t.organization_id = ANY($1::uuid[]))
             AND NOT (t.project_id = ANY($2::uuid[]))
+            AND (t.concurrency_group IS NULL
+                 OR NOT (t.project_id::text || ':' || t.concurrency_group
+                         = ANY($4::text[])))
             -- A concurrency key (docs/tasks.md): older unfinished tasks
             -- with it go first.
             AND (t.concurrency_key IS NULL OR NOT EXISTS (
@@ -80,8 +87,14 @@ export class TaskQueue {
                    t.id
           LIMIT 1
           FOR UPDATE OF t SKIP LOCKED`,
-        [skippedOrganizations, skippedProjects, COUNTING],
-      )) as { id: string; organization_id: string; project_id: string }[];
+        [skippedOrganizations, skippedProjects, COUNTING, skippedGroups],
+      )) as {
+        id: string;
+        organization_id: string;
+        project_id: string;
+        concurrency_group: string | null;
+        concurrency_max_active: number | null;
+      }[];
       if (!candidate) {
         return null;
       }
@@ -107,6 +120,18 @@ export class TaskQueue {
         skippedProjects.push(projectId);
         continue;
       }
+      if (
+        candidate.concurrency_group !== null &&
+        candidate.concurrency_max_active !== null &&
+        (await this.activeTrees(
+          projectId,
+          candidate.concurrency_group,
+          candidate.id,
+        )) >= candidate.concurrency_max_active
+      ) {
+        skippedGroups.push(`${projectId}:${candidate.concurrency_group}`);
+        continue;
+      }
 
       try {
         await this.projects.assertAcceptsWrites(organizationId, projectId);
@@ -126,6 +151,30 @@ export class TaskQueue {
       );
     }
     return null;
+  }
+
+  /**
+   * How many task trees of a concurrency group hold a slot in the project:
+   * those with a task in a counting state (a tree's top-level task carries
+   * the group), but the candidate's own (its subtasks may have started
+   * first). Counted under the organization's advisory lock.
+   */
+  private async activeTrees(
+    projectId: string,
+    group: string,
+    candidateId: string,
+  ): Promise<number> {
+    const [{ count }] = (await this.tasks.query(
+      `SELECT count(DISTINCT c.top_level_task_id)::int AS count
+         FROM tasks g
+         JOIN tasks c ON c.top_level_task_id = g.id
+        WHERE g.project_id = $1
+          AND g.concurrency_group = $2
+          AND g.id <> $4
+          AND c.status = ANY($3::text[])`,
+      [projectId, group, COUNTING, candidateId],
+    )) as { count: number }[];
+    return count;
   }
 
   /**

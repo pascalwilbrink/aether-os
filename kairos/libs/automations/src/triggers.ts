@@ -85,6 +85,7 @@ export function storedAction(
     workInRepository: action.workInRepository ?? true,
     reviewArtifactKinds: action.reviewArtifactKinds ?? [],
     concurrency: action.concurrency ?? null,
+    maxActiveTasks: action.maxActiveTasks ?? null,
   };
 }
 
@@ -381,4 +382,18 @@ export function concurrencyKey(
       ? rendered
       : createHash('sha256').update(rendered).digest('hex')
   }`;
+}
+
+/**
+ * The automation's limit on its running tasks (`maxActiveTasks`, docs/tasks.md
+ * Concurrency: per automation), as a task's `concurrencyLimit`: its own
+ * group, so two automations never share one. Null for none.
+ */
+export function concurrencyLimit(
+  automationId: string,
+  maxActiveTasks: number | null,
+): { group: string; maxActive: number } | null {
+  return maxActiveTasks === null
+    ? null
+    : { group: `automation:${automationId}`, maxActive: maxActiveTasks };
 }

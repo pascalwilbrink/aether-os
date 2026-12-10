@@ -48,6 +48,16 @@ export type StoredWorkContext = Required<ApiTypes.TaskWorkContext>;
 @Index('ix_tasks_project_id_concurrency_key', ['projectId', 'concurrencyKey'], {
   where: 'concurrency_key IS NOT NULL',
 })
+// A project's tasks in a concurrency group (docs/tasks.md, Concurrency).
+@Index(
+  'ix_tasks_project_id_concurrency_group',
+  ['projectId', 'concurrencyGroup'],
+  { where: 'concurrency_group IS NOT NULL' },
+)
+@Check(
+  'ck_tasks_concurrency_limit',
+  `(concurrency_group IS NULL) = (concurrency_max_active IS NULL) AND (concurrency_max_active IS NULL OR concurrency_max_active BETWEEN 1 AND 100)`,
+)
 export class TaskEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -162,6 +172,17 @@ export class TaskEntity {
 
   @Column({ type: 'text', nullable: true })
   concurrencyPolicy: ConcurrencyPolicy | null;
+
+  /**
+   * Its concurrency group and limit (docs/tasks.md, Concurrency), on a
+   * top-level task: it isn't started while `concurrencyMaxActive` of its
+   * group's trees in the project hold a slot (Kairos: one per automation).
+   */
+  @Column({ type: 'text', nullable: true })
+  concurrencyGroup: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  concurrencyMaxActive: number | null;
 
   /**
    * Files it starts from (Loculus, docs/files.md), copied into its sandbox's

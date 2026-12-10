@@ -336,6 +336,15 @@ export interface components {
                 /** @enum {string} */
                 policy: "queue" | "cancel-previous" | "skip";
             };
+            /**
+             * @description At most this many of its tasks run at once (docs/tasks.md,
+             *     Concurrency: per automation): a task fired beyond it waits,
+             *     `queued` in Hephaestus, until one of the automation's running
+             *     tasks (with its subtasks) stops holding a slot. Sent as the
+             *     task's `concurrencyLimit` (group `automation:<id>`). Null or left
+             *     out for no limit beyond the project's.
+             */
+            maxActiveTasks?: null | number;
             /** @description Artifact kinds that need approval before delivery (`*` for all), as a task's `review.artifactKinds`. */
             reviewArtifactKinds?: string[];
             /**

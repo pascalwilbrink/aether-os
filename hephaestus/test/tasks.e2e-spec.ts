@@ -155,6 +155,7 @@ describe('Tasks (e2e)', () => {
       taskTemplateVersion: null,
       repository: null,
       concurrency: null,
+      concurrencyLimit: null,
       inputFiles: [],
       context: [],
       untrustedInputs: [],

@@ -51,6 +51,7 @@ describe('Work automations (e2e)', () => {
             serviceAccountId: SERVICE_ACCOUNT,
             reviewArtifactKinds: ['text'],
             concurrency: { key: '{{workItem.id}}', policy: 'queue' },
+            maxActiveTasks: 3,
           },
         })
         .expect(201)
@@ -198,6 +199,10 @@ describe('Work automations (e2e)', () => {
           concurrency: {
             key: `${automation.id}:${item.id}`,
             policy: 'queue',
+          },
+          concurrencyLimit: {
+            group: `automation:${automation.id}`,
+            maxActive: 3,
           },
           workContext: {
             workItemId: item.id,
