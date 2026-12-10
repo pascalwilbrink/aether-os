@@ -86,6 +86,11 @@ export async function call<T>(
 function serviceName(base: string): string {
   if (base === config.polisUrl) return "Polis";
   if (base === config.pistisUrl) return "Pistis";
+  if (base === config.agoraUrl) return "Agora";
+  if (base === config.ergonUrl) return "Ergon";
+  if (base === config.seshatUrl) return "Seshat";
+  if (base === config.pylonUrl) return "Pylon";
+  if (base === config.hephaestusUrl) return "Hephaestus";
   return "A service";
 }
 

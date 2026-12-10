@@ -1,0 +1,128 @@
+/**
+ * The sidebar's sections and what's current. An item without a `path` isn't
+ * built yet: the sidebar shows it, marked "Soon", without a link.
+ */
+export type SidebarIconName =
+  | "dashboard"
+  | "building"
+  | "hierarchy"
+  | "users"
+  | "id-badge"
+  | "key"
+  | "briefcase"
+  | "window"
+  | "agent"
+  | "council"
+  | "puzzle"
+  | "flask"
+  | "rocket"
+  | "book"
+  | "tag"
+  | "clipboard-check"
+  | "zap"
+  | "workflow"
+  | "pulse"
+  | "plug"
+  | "chip"
+  | "shield"
+  | "filter"
+  | "user-cog"
+  | "sliders";
+
+export interface SidebarItem {
+  label: string;
+  icon: SidebarIconName;
+  /** Under `/orgs/<id>`; "" is the dashboard. None: not built yet. */
+  path?: string;
+}
+
+export interface SidebarGroup {
+  title: string;
+  items: SidebarItem[];
+}
+
+export const SIDEBAR: SidebarGroup[] = [
+  {
+    title: "Overview",
+    items: [{ label: "Dashboard", icon: "dashboard", path: "" }],
+  },
+  {
+    title: "Organization",
+    items: [
+      { label: "Organization profile", icon: "building" },
+      { label: "Departments", icon: "hierarchy", path: "/departments" },
+      { label: "Teams", icon: "users", path: "/teams" },
+      { label: "People", icon: "id-badge", path: "/people" },
+      { label: "Projects", icon: "briefcase", path: "/projects" },
+      { label: "Applications", icon: "window" },
+    ],
+  },
+  {
+    title: "AI workforce",
+    items: [
+      { label: "Agents", icon: "agent", path: "/agents" },
+      { label: "Councils", icon: "council", path: "/councils" },
+      { label: "Capabilities", icon: "puzzle" },
+      { label: "Evaluations", icon: "flask" },
+      { label: "Deployments", icon: "rocket" },
+    ],
+  },
+  {
+    title: "Knowledge",
+    items: [
+      { label: "Knowledge resources", icon: "book" },
+      { label: "Taxonomy", icon: "tag" },
+      { label: "Reviews & approvals", icon: "clipboard-check" },
+    ],
+  },
+  {
+    title: "Automation",
+    items: [
+      { label: "Workflows", icon: "workflow" },
+      { label: "Triggers", icon: "zap" },
+      { label: "Executions", icon: "pulse" },
+    ],
+  },
+  {
+    title: "Platform",
+    items: [
+      { label: "Integrations", icon: "plug" },
+      { label: "Models & providers", icon: "chip", path: "/models" },
+      { label: "Policies", icon: "shield" },
+      { label: "Audit log", icon: "filter" },
+    ],
+  },
+  {
+    title: "Administration",
+    items: [
+      // Who has access, with which organization role (the Members page).
+      { label: "Users & accounts", icon: "user-cog", path: "/members" },
+      { label: "Roles & permissions", icon: "key" },
+      { label: "Settings", icon: "sliders" },
+    ],
+  },
+];
+
+/**
+ * Whether an item's page is the one shown (or one under it): the dashboard
+ * only on its own path, a section on its path and the pages below it.
+ */
+export function isCurrent(
+  pathname: string,
+  organizationId: string,
+  path: string,
+): boolean {
+  const base = `/orgs/${organizationId}`;
+  const href = base + path;
+  if (path === "") return pathname === base || pathname === `${base}/`;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Up to two initials: "Aether Systems" → "AS", "ada" → "A". */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  const letters =
+    words.length === 1 ? words[0][0] : words[0][0] + words[words.length - 1][0];
+  return letters.toUpperCase();
+}
