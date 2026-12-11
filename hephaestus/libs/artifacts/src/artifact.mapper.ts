@@ -7,6 +7,7 @@ import {
   type FileContent,
   type JsonContent,
   type PullRequestContent,
+  type TaskPlanContent,
   type TextContent,
   type VerificationContent,
 } from './artifact.entity.js';
@@ -101,6 +102,16 @@ export class ArtifactMapper {
         sha256: body.sha256,
       };
     }
+    if (entity.kind === 'task_plan') {
+      const body = entity.body as TaskPlanContent;
+      return {
+        ...base,
+        kind: 'task_plan',
+        summary: body.summary,
+        entries: body.entries,
+        outcomeEntryKey: body.outcomeEntryKey,
+      };
+    }
     if (entity.kind === 'verification') {
       const body = entity.body as VerificationContent;
       return {
@@ -127,7 +138,8 @@ function bodyOf(
   | JsonContent
   | VerificationContent
   | PullRequestContent
-  | FileContent {
+  | FileContent
+  | TaskPlanContent {
   switch (input.kind) {
     case 'file':
       return {
@@ -151,6 +163,12 @@ function bodyOf(
       return { format: input.format, content: input.content };
     case 'json':
       return { schema: input.schema ?? null, content: input.content };
+    case 'task_plan':
+      return {
+        summary: input.summary,
+        entries: input.entries,
+        outcomeEntryKey: input.outcomeEntryKey ?? null,
+      };
     default:
       return { round: input.round, results: input.results };
   }

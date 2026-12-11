@@ -2,9 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThan, type Repository } from 'typeorm';
 
-import { Transactional, type ApiTypes } from '@hephaestus/core';
+import { DomainError, Transactional, type ApiTypes } from '@hephaestus/core';
 import type { BudgetScope } from '@hephaestus/models';
 import {
+  TaskPlanUnusableError,
   ArtifactRejectedError,
   ArtifactsService,
   type ArtifactSource,
@@ -196,6 +197,10 @@ export class ExecutionsService {
       await this.moveTask(execution, [['await-review', 'drafts']], {
         draftArtifactIds: outcome.draftArtifactIds,
       });
+      return;
+    }
+    if (await this.plannedSubtasks(execution)) {
+      // A plan: its subtasks do the work, and the task waits for them.
       return;
     }
     if (
@@ -481,6 +486,34 @@ export class ExecutionsService {
    * Moves the task on; false if it can't (it was cancelled meanwhile): the
    * execution stands as it is and so does the task.
    */
+  /**
+   * Makes the execution's plan, if its outcome is one, into subtasks (the
+   * task then `waiting`). A plan that can't be made any more (its agent
+   * archived since it was checked) fails the task `agent_failed`.
+   */
+  private async plannedSubtasks(execution: ExecutionEntity): Promise<boolean> {
+    try {
+      return await this.artifacts.materializePlan(
+        execution.organizationId,
+        execution.taskId,
+        execution.id,
+      );
+    } catch (error) {
+      if (!(
+        error instanceof DomainError || error instanceof TaskPlanUnusableError
+      )) {
+        throw error;
+      }
+      this.logger.log(
+        `Task ${execution.taskId}'s plan couldn't become subtasks: ${error.message}`,
+      );
+      await this.moveTask(execution, [['fail', 'plan-invalid']], {
+        failureReason: 'agent_failed',
+      });
+      return true;
+    }
+  }
+
   private async moveTask(
     execution: ExecutionEntity,
     steps: [Parameters<TasksService['transition']>[2], string][],

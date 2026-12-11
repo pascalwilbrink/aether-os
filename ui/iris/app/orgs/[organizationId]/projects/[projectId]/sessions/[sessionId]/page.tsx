@@ -35,7 +35,8 @@ import { endSessionAction, setSessionModeAction } from "../actions";
 import { PlanCard } from "./plan-card";
 import { SessionChat } from "./session-chat";
 
-type Props = PageProps<"/orgs/[organizationId]/projects/[projectId]/sessions/[sessionId]">;
+type Props =
+  PageProps<"/orgs/[organizationId]/projects/[projectId]/sessions/[sessionId]">;
 
 /** One session: the conversation, live; a council's members; ending it. */
 export default function SessionPage(props: Props) {
@@ -49,36 +50,42 @@ export default function SessionPage(props: Props) {
 async function Session({ params }: Props) {
   const { organizationId, projectId, sessionId } = await params;
   const sessionsPath = `/orgs/${organizationId}/projects/${projectId}/sessions`;
-  const auth = await requireOrganization(organizationId, `${sessionsPath}/${sessionId}`);
+  const auth = await requireOrganization(
+    organizationId,
+    `${sessionsPath}/${sessionId}`,
+  );
   const token = auth.accessToken;
   const [session, messages] = await Promise.all([
     getSession(token, organizationId, projectId, sessionId),
     listSessionMessages(token, organizationId, projectId, sessionId),
   ]);
-  const [agent, council, rounds, councilVersions, plans, syntheses, decisions] = await Promise.all([
-    getAgent(token, organizationId, session.agentId).catch(() => null),
-    session.councilId
-      ? getCouncil(token, organizationId, session.councilId).catch(() => null)
-      : Promise.resolve(null),
-    session.councilId
-      ? listDeliberationRounds(token, organizationId, projectId, sessionId)
-      : Promise.resolve([]),
-    session.councilId
-      ? listCouncilVersions(token, organizationId, session.councilId).catch(() => null)
-      : Promise.resolve(null),
-    session.councilId
-      ? listCouncilPlans(token, organizationId, projectId, sessionId)
-      : Promise.resolve([]),
-    session.councilId
-      ? listSessionSyntheses(token, organizationId, projectId, sessionId)
-      : Promise.resolve([]),
-    // The council's decisions are Seshat's items; the page works without it.
-    session.councilId
-      ? orUnavailable(
-          listKnowledgeItems(token, organizationId, projectId, { sessionId }),
-        )
-      : Promise.resolve({ items: [], unavailable: false }),
-  ]);
+  const [agent, council, rounds, councilVersions, plans, syntheses, decisions] =
+    await Promise.all([
+      getAgent(token, organizationId, session.agentId).catch(() => null),
+      session.councilId
+        ? getCouncil(token, organizationId, session.councilId).catch(() => null)
+        : Promise.resolve(null),
+      session.councilId
+        ? listDeliberationRounds(token, organizationId, projectId, sessionId)
+        : Promise.resolve([]),
+      session.councilId
+        ? listCouncilVersions(token, organizationId, session.councilId).catch(
+            () => null,
+          )
+        : Promise.resolve(null),
+      session.councilId
+        ? listCouncilPlans(token, organizationId, projectId, sessionId)
+        : Promise.resolve([]),
+      session.councilId
+        ? listSessionSyntheses(token, organizationId, projectId, sessionId)
+        : Promise.resolve([]),
+      // The council's decisions are Seshat's items; the page works without it.
+      session.councilId
+        ? orUnavailable(
+            listKnowledgeItems(token, organizationId, projectId, { sessionId }),
+          )
+        : Promise.resolve({ items: [], unavailable: false }),
+    ]);
   const roundNumber = (roundId: string) =>
     rounds.find((round) => round.id === roundId)?.number;
   const [planWork, serviceAccounts] = await Promise.all([
@@ -92,9 +99,12 @@ async function Session({ params }: Props) {
   const councilVersion = councilVersions?.items.find(
     (version) => version.id === session.councilVersionId,
   );
-  const modes = councilVersion ? sessionModeChoices(councilVersion.settings) : [];
+  const modes = councilVersion
+    ? sessionModeChoices(councilVersion.settings)
+    : [];
   const memberName = (agentId: string) =>
-    session.members.find((member) => member.agentId === agentId)?.name ?? "A member";
+    session.members.find((member) => member.agentId === agentId)?.name ??
+    "A member";
   const agentName = agent?.name ?? "The agent";
   const status = sessionStatus(session);
   const ended = session.status === "ended";
@@ -110,7 +120,9 @@ async function Session({ params }: Props) {
           </p>
           <h1 className="text-2xl font-semibold">
             {session.title ?? `With ${council?.name ?? agentName}`}
-            <span className={`ml-3 align-middle rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}>
+            <span
+              className={`ml-3 align-middle rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}
+            >
               {status.label}
             </span>
           </h1>
@@ -124,7 +136,11 @@ async function Session({ params }: Props) {
         </div>
         {!ended && (
           <ActionButton
-            action={endSessionAction.bind(null, { organizationId, projectId, sessionId })}
+            action={endSessionAction.bind(null, {
+              organizationId,
+              projectId,
+              sessionId,
+            })}
             label="End session"
             pendingLabel="Ending…"
             confirmText="End this session? Its conversation stays, but it can't carry on."
@@ -135,11 +151,16 @@ async function Session({ params }: Props) {
       {session.mode && (
         <section className="flex flex-wrap items-center gap-3 text-sm">
           <span>
-            <span className="font-medium">Working:</span> {sessionModeLabel(session.mode)}
+            <span className="font-medium">Working:</span>{" "}
+            {sessionModeLabel(session.mode)}
           </span>
           {!ended && modes.length > 1 && (
             <RoleForm
-              action={setSessionModeAction.bind(null, { organizationId, projectId, sessionId })}
+              action={setSessionModeAction.bind(null, {
+                organizationId,
+                projectId,
+                sessionId,
+              })}
               roles={modes}
               current={session.mode}
               label="Switch"
@@ -160,9 +181,14 @@ async function Session({ params }: Props) {
               >
                 <span className="font-medium">{member.name}</span>
                 {member.role ? (
-                  <span className="text-zinc-600 dark:text-zinc-400"> · {member.role}</span>
+                  <span className="text-zinc-600 dark:text-zinc-400">
+                    {" "}
+                    · {member.role}
+                  </span>
                 ) : null}
-                <p className="text-zinc-600 dark:text-zinc-400">{participationLabel(member)}</p>
+                <p className="text-zinc-600 dark:text-zinc-400">
+                  {participationLabel(member)}
+                </p>
               </li>
             ))}
           </ul>
@@ -182,7 +208,8 @@ async function Session({ params }: Props) {
                   <span className="font-medium">Round {round.number}</span>
                   <span className="text-zinc-600 dark:text-zinc-400">
                     {" "}
-                    · {roundStatus(round)} · {round.participants.map(memberName).join(", ")}
+                    · {roundStatus(round)} ·{" "}
+                    {round.participants.map(memberName).join(", ")}
                   </span>
                 </p>
                 <p className="mt-1">{round.question}</p>
@@ -202,7 +229,8 @@ async function Session({ params }: Props) {
           <h2 className="font-medium">Decisions</h2>
           {decisions.unavailable ? (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              The project&apos;s knowledge is unavailable, so its decisions can&apos;t be shown.
+              The project&apos;s knowledge is unavailable, so its decisions
+              can&apos;t be shown.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -219,7 +247,9 @@ async function Session({ params }: Props) {
                     >
                       {item.title}
                     </Link>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}
+                    >
                       {status.label}
                     </span>
                     {item.status === "proposed" && (
@@ -316,7 +346,9 @@ async function planTasks(
   try {
     const [planTask, subtasks] = await Promise.all([
       getTask(token, organizationId, projectId, plan.taskId),
-      listTasks(token, organizationId, projectId, { parentTaskId: plan.taskId }),
+      listTasks(token, organizationId, projectId, {
+        parentTaskId: plan.taskId,
+      }),
     ]);
     return {
       planTask: { id: planTask.id, status: planTask.status },
@@ -327,7 +359,9 @@ async function planTasks(
             id: task.id,
             status: task.status,
             reassigned: Boolean(
-              task.origin?.assignedBy && task.origin.assignedBy !== "facilitator",
+              task.origin?.kind === "council-plan" &&
+              task.origin.assignedBy &&
+              task.origin.assignedBy !== "facilitator",
             ),
           },
         ]),
@@ -350,10 +384,12 @@ async function reviewerAccounts(
       listServiceAccounts(token, organizationId),
       listProjectMemberships(token, organizationId, projectId),
     ]);
-    return runnableServiceAccounts(accounts.items, grants.items).map(({ id, name }) => ({
-      id,
-      name,
-    }));
+    return runnableServiceAccounts(accounts.items, grants.items).map(
+      ({ id, name }) => ({
+        id,
+        name,
+      }),
+    );
   } catch (error) {
     unstable_rethrow(error);
     return [];

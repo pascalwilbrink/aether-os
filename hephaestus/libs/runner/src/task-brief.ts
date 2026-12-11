@@ -100,7 +100,7 @@ export function briefOf(given: Brief): string {
       [
         '## Deliverables',
         '',
-        'Hand over each of these. Submit it with submit_artifact (text or JSON) or submit_file (a file), setting `deliverable` to its key; a pull request is made from your commits in the repository.',
+        'Hand over each of these. Submit it with submit_artifact (text or JSON) or submit_file (a file), setting `deliverable` to its key; a task plan with submit_plan; a pull request is made from your commits in the repository.',
         ...task.deliverables.map((deliverable) => {
           const details = [
             deliverable.kind.replace('_', ' '),

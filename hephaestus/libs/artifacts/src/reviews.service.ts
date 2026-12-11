@@ -5,6 +5,7 @@ import type { Repository } from 'typeorm';
 
 import {
   AccessControl,
+  DomainError,
   Transactional,
   type ApiTypes,
   type Env,
@@ -16,9 +17,11 @@ import { ProjectsService } from '@hephaestus/tenancy';
 import { ArtifactEntity } from './artifact.entity.js';
 import {
   ArtifactNotDraftError,
+  TaskPlanUnusableError,
   TaskReviewRoundsExhaustedError,
 } from './artifact.errors.js';
 import { ArtifactsService } from './artifacts.service.js';
+import { TaskPlansService } from './task-plans.service.js';
 import type { ArtifactResponse } from './dto/artifact.response.js';
 
 type Decision = ApiTypes.ArtifactReview['decision'];
@@ -53,6 +56,7 @@ export class ReviewsService {
     private readonly projects: ProjectsService,
     private readonly access: AccessControl,
     private readonly config: ConfigService<Env, true>,
+    private readonly plans: TaskPlansService,
   ) {}
 
   @Transactional()
@@ -130,6 +134,10 @@ export class ReviewsService {
     const primary = round.find(
       (artifact) => artifact.primary && artifact.status === 'final',
     )!;
+    if (await this.materializedPlan(organizationId, taskId, executionId)) {
+      // An approved plan: its subtasks do the work, the task waits.
+      return;
+    }
     await this.tasks.transition(organizationId, taskId, 'deliver', null, {
       reason: 'approved',
     });
@@ -146,5 +154,33 @@ export class ReviewsService {
         artifactIds: await this.artifactsService.finalIds(taskId),
       },
     });
+  }
+
+  /**
+   * An approved plan becomes subtasks (`TaskPlansService.materialize`); one
+   * that can't any more (an agent archived since) fails the task.
+   */
+  private async materializedPlan(
+    organizationId: string,
+    taskId: string,
+    executionId: string,
+  ): Promise<boolean> {
+    try {
+      return await this.plans.materialize(organizationId, taskId, executionId);
+    } catch (error) {
+      if (!(
+        error instanceof DomainError || error instanceof TaskPlanUnusableError
+      )) {
+        throw error;
+      }
+      await this.tasks.transition(
+        organizationId,
+        taskId,
+        'fail',
+        'agent_failed',
+        { reason: 'plan-invalid' },
+      );
+      return true;
+    }
   }
 }

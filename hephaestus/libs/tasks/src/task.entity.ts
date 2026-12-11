@@ -209,9 +209,16 @@ export class TaskEntity {
   @Column({ type: 'integer', nullable: true })
   taskTemplateVersion: number | null;
 
-  /** Where it came from, when not from a request: a council's plan. */
+  /** Where it came from, when not from a request: a council's or a task's plan. */
   @Column({ type: 'jsonb', nullable: true })
   origin: ApiTypes.TaskOrigin | null;
+
+  /**
+   * The `task_plan` artifact that became its subtasks, which it waits on
+   * (docs/tasks.md, Task plans); null without one.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  plan: ApiTypes.TaskPlanReference | null;
 
   /**
    * The Ergon work item it's done for (Kairos's `ergon.work-assigned`), with

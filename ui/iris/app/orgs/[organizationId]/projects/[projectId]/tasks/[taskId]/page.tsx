@@ -108,12 +108,14 @@ async function TaskView({
         {task.origin ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {originLabel(task.origin, who)}{" "}
-            <Link
-              href={`${projectPath}/sessions/${task.origin.sessionId}`}
-              className="underline"
-            >
-              Open the session
-            </Link>
+            {task.origin.kind === "council-plan" ? (
+              <Link
+                href={`${projectPath}/sessions/${task.origin.sessionId}`}
+                className="underline"
+              >
+                Open the session
+              </Link>
+            ) : null}
           </p>
         ) : null}
         {task.failureReason ? (

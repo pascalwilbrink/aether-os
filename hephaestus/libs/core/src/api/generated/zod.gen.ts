@@ -205,7 +205,8 @@ export const zTaskDeliverable = z.object({
         'text',
         'json',
         'file',
-        'pull_request'
+        'pull_request',
+        'task_plan'
     ]),
     description: z.string().min(1).max(4000),
     primary: z.boolean().optional(),
@@ -453,6 +454,22 @@ export const zArtifactStatus = z.enum([
     'partial'
 ]);
 
+/**
+ * One subtask to create, with the same brief as a task (docs/tasks.md, Task fields).
+ */
+export const zTaskPlanEntry = z.object({
+    key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+    title: z.string().min(1).max(200),
+    description: z.string().min(1).max(20000),
+    expectedOutcome: z.string().max(5000).optional(),
+    requirements: z.array(zTaskItem).max(50).optional(),
+    constraints: z.array(zTaskItem).max(50).optional(),
+    deliverables: z.array(zTaskDeliverable).max(20).optional(),
+    acceptanceCriteria: z.array(zAcceptanceCriterionRequest).max(50).optional(),
+    agentId: z.uuid().nullish(),
+    dependsOn: z.array(z.string()).max(20).optional()
+});
+
 export const zCriterionResult = z.object({
     key: z.string(),
     outcome: z.enum([
@@ -552,6 +569,13 @@ export const zFileArtifact = zArtifactBase.and(z.object({
     sha256: z.string().regex(/^[0-9a-f]{64}$/)
 }));
 
+export const zTaskPlanArtifact = zArtifactBase.and(z.object({
+    kind: z.literal('task_plan'),
+    summary: z.string(),
+    entries: z.array(zTaskPlanEntry).min(1).max(20),
+    outcomeEntryKey: z.string().nullable()
+}));
+
 /**
  * One artifact; `kind` says which (an open set).
  */
@@ -570,7 +594,10 @@ export const zArtifactResponse = z.union([
     }).and(zPullRequestArtifact),
     z.object({
         kind: z.literal('file')
-    }).and(zFileArtifact)
+    }).and(zFileArtifact),
+    z.object({
+        kind: z.literal('task_plan')
+    }).and(zTaskPlanArtifact)
 ]);
 
 export const zReviewDecisionRequest = z.object({
@@ -974,9 +1001,23 @@ export const zSessionMessage = z.object({
 });
 
 /**
+ * A subtask made from an entry of its parent's `task_plan` artifact (docs/tasks.md, Task plans).
+ */
+export const zTaskPlanTaskOrigin = z.object({
+    kind: z.enum(['task-plan']),
+    planArtifactId: z.uuid(),
+    entryKey: z.string()
+});
+
+export const zTaskPlanReference = z.object({
+    artifactId: z.uuid(),
+    outcomeEntryKey: z.string().nullable()
+});
+
+/**
  * A task made from a council's plan (docs/councils.md, Planning and delegation).
  */
-export const zTaskOrigin = z.object({
+export const zCouncilPlanTaskOrigin = z.object({
     kind: z.enum(['council-plan']),
     sessionId: z.uuid(),
     planId: z.uuid(),
@@ -985,6 +1026,14 @@ export const zTaskOrigin = z.object({
     assignedBy: z.string().nullable(),
     reason: z.string().nullable()
 });
+
+/**
+ * Where a task came from when not from a request; `kind` says which.
+ */
+export const zTaskOrigin = z.discriminatedUnion('kind', [
+    zCouncilPlanTaskOrigin.extend({ kind: z.literal('council-plan') }),
+    zTaskPlanTaskOrigin.extend({ kind: z.literal('task-plan') })
+]);
 
 export const zTaskResponse = z.object({
     id: z.uuid(),
@@ -1021,6 +1070,7 @@ export const zTaskResponse = z.object({
     taskTemplateId: z.uuid().nullable(),
     taskTemplateVersion: z.int().gte(1).nullable(),
     origin: zTaskOrigin.nullable(),
+    plan: zTaskPlanReference.nullable(),
     workContext: zTaskWorkContext.nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

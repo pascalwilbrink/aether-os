@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Hephaestus events and commands
-  version: 0.13.0
+  version: 0.13.1
   description: |
     Events Hephaestus publishes to the `hephaestus.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -555,7 +555,7 @@ components:
         kind:
           {
             type: string,
-            description: "An open set: `text`, `json`, `verification`, `pull_request` so far.",
+            description: "An open set: `text`, `json`, `verification`, `pull_request`, `file`, `task_plan` so far.",
           }
         status: { $ref: "#/components/schemas/ArtifactStatus" }
         primary: { type: boolean }

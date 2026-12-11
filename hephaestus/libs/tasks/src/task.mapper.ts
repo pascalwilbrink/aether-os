@@ -92,6 +92,7 @@ export class TaskMapper {
       taskTemplateId: task.template?.templateId ?? null,
       taskTemplateVersion: task.template?.version ?? null,
       origin: task.origin ?? null,
+      plan: null,
       workContext: task.dto.workContext
         ? {
             workItemId: task.dto.workContext.workItemId,
@@ -169,6 +170,7 @@ export class TaskMapper {
       taskTemplateId: entity.taskTemplateId,
       taskTemplateVersion: entity.taskTemplateVersion,
       origin: entity.origin,
+      plan: entity.plan,
       workContext: entity.workContext,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

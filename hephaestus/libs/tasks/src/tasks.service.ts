@@ -4,6 +4,7 @@ import { ArrayContains, In, Not, type Repository } from 'typeorm';
 
 import {
   AccessControl,
+  DomainError,
   findPage,
   HephaestusEvents,
   type HephaestusEventTypes,
@@ -424,6 +425,8 @@ export class TasksService {
       task.dependsOn,
     );
     task.attempt += 1;
+    // A new attempt plans afresh: the last plan's subtasks are its past.
+    task.plan = null;
     task.finishedAt = null;
     task.nextAttemptAt = null;
     await this.apply(task, ready ? 'queued' : 'blocked', 'retry', null, null);
@@ -451,6 +454,8 @@ export class TasksService {
       draftArtifactIds?: string[];
       /** Required to `pause`: the budget that ran out. */
       pausedFor?: BudgetScope;
+      /** Required to `wait-for-subtasks`: the plan that made them. */
+      plan?: ApiTypes.TaskPlanReference;
     } = {},
   ): Promise<TaskResponse> {
     const task = await this.tasks.findOne({
@@ -485,6 +490,12 @@ export class TasksService {
       }
       task.pausedFor = options.pausedFor;
     }
+    if (action === 'wait-for-subtasks') {
+      if (!options.plan) {
+        throw new Error('A task waiting for subtasks needs its plan');
+      }
+      task.plan = options.plan;
+    }
     // Only a requeued task waits (backoff); anything else starts afresh.
     task.nextAttemptAt =
       action === 'requeue' ? (options.notBefore ?? null) : null;
@@ -494,7 +505,9 @@ export class TasksService {
       options.reason ?? failureReason ?? action,
       next === 'failed' ? failureReason : null,
       null,
-      options.outcome?.artifactIds ?? options.draftArtifactIds ?? [],
+      options.outcome?.artifactIds ??
+        options.draftArtifactIds ??
+        (options.plan ? [options.plan.artifactId] : []),
     );
     if (next === 'succeeded') {
       await this.unblockDependents(task);
@@ -506,7 +519,8 @@ export class TasksService {
   }
 
   /**
-   * A waiting parent (a council plan's task, docs/councils.md) finishes
+   * A waiting parent (a council plan's task, docs/councils.md, or a task
+   * whose `task_plan` became its subtasks, docs/tasks.md) finishes
    * with its subtasks: when they've all succeeded it succeeds, its primary
    * artifact the outcome entry's; when one fails or is cancelled (other
    * than with it), it fails (`subtask_failed`) and its unfinished subtasks
@@ -521,6 +535,15 @@ export class TasksService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!parent || parent.status !== 'waiting') {
+      return;
+    }
+    if (
+      parent.plan &&
+      !(
+        child.origin?.kind === 'task-plan' &&
+        child.origin.planArtifactId === parent.plan.artifactId
+      )
+    ) {
       return;
     }
     if (child.status !== 'succeeded') {
@@ -543,28 +566,41 @@ export class TasksService {
       await this.settleParent(parent);
       return;
     }
-    const children = await this.tasks.find({
-      where: { organizationId: parent.organizationId, parentTaskId: parent.id },
-      order: { createdAt: 'ASC', id: 'ASC' },
-    });
+    const children = (
+      await this.tasks.find({
+        where: {
+          organizationId: parent.organizationId,
+          parentTaskId: parent.id,
+        },
+        order: { createdAt: 'ASC', id: 'ASC' },
+      })
+    ).filter(
+      // A retried task's earlier plans' subtasks aren't waited for.
+      (sibling) =>
+        !parent.plan ||
+        (sibling.origin?.kind === 'task-plan' &&
+          sibling.origin.planArtifactId === parent.plan.artifactId),
+    );
     if (children.some((sibling) => sibling.status !== 'succeeded')) {
       return;
     }
-    const outcomeKey = parent.origin?.outcomeEntryKey ?? null;
-    const outcome =
-      children.find((sibling) => sibling.origin?.entryKey === outcomeKey) ??
-      children.at(-1);
+    const outcome = outcomeOf(parent, children);
     await this.apply(parent, 'delivering', 'subtasks-succeeded', null, null);
-    parent.primaryArtifactId = outcome?.primaryArtifactId ?? null;
+    parent.primaryArtifactId =
+      outcome?.primaryArtifactId ?? parent.plan?.artifactId ?? null;
+    const artifactIds = children.flatMap((sibling) =>
+      sibling.primaryArtifactId ? [sibling.primaryArtifactId] : [],
+    );
+    if (parent.plan) {
+      artifactIds.unshift(parent.plan.artifactId);
+    }
     await this.apply(
       parent,
       'succeeded',
       'subtasks-succeeded',
       null,
       null,
-      children.flatMap((sibling) =>
-        sibling.primaryArtifactId ? [sibling.primaryArtifactId] : [],
-      ),
+      artifactIds,
     );
     await this.unblockDependents(parent);
     await this.settleParent(parent);
@@ -643,6 +679,70 @@ export class TasksService {
     retryAt: Date | null = null,
   ): Promise<void> {
     await this.tasks.update({ id: taskId }, { branchCleanupAt: retryAt });
+  }
+
+  /**
+   * Where a task stands in its tree, for checking a plan it submits: how
+   * deep it is (a top-level task is 0), how many tasks the tree has, its
+   * agent, service account, repository and review settings.
+   */
+  async planningContext(
+    organizationId: string,
+    taskId: string,
+  ): Promise<{
+    projectId: string;
+    agentId: string;
+    serviceAccountId: string;
+    hasRepository: boolean;
+    reviewArtifactKinds: string[];
+    depth: number;
+    treeSize: number;
+  }> {
+    const task = await this.tasks.findOneByOrFail({
+      organizationId,
+      id: taskId,
+    });
+    const tree = await this.tasks.find({
+      where: { organizationId, topLevelTaskId: task.topLevelTaskId },
+      select: { id: true, parentTaskId: true },
+    });
+    const parents = new Map(tree.map((node) => [node.id, node.parentTaskId]));
+    let depth = 0;
+    for (
+      let parent = task.parentTaskId;
+      parent && depth <= tree.length;
+      parent = parents.get(parent) ?? null
+    ) {
+      depth += 1;
+    }
+    return {
+      projectId: task.projectId,
+      agentId: task.agentId,
+      serviceAccountId: task.serviceAccountId,
+      hasRepository: task.repositoryLinkId !== null,
+      reviewArtifactKinds: task.reviewArtifactKinds,
+      depth,
+      treeSize: tree.length,
+    };
+  }
+
+  /**
+   * Why an agent can't run a task in the organization (archived, nothing
+   * published), or null when it can.
+   */
+  async agentProblem(
+    organizationId: string,
+    agentId: string,
+  ): Promise<string | null> {
+    try {
+      await this.agents.versionToPin(organizationId, agentId);
+      return null;
+    } catch (error) {
+      if (error instanceof DomainError) return error.message;
+      if (error instanceof NotFoundException)
+        return `Agent ${agentId} not found`;
+      throw error;
+    }
   }
 
   async statusOf(
@@ -861,4 +961,38 @@ export class TasksService {
     }
     return entity;
   }
+}
+
+/**
+ * The subtask whose outcome is a waiting parent's: a task plan's outcome
+ * entry (none named: the plan itself, so null), a council plan's outcome
+ * entry, else the last subtask.
+ */
+function outcomeOf(
+  parent: TaskEntity,
+  children: TaskEntity[],
+): TaskEntity | null {
+  if (parent.plan) {
+    const { artifactId, outcomeEntryKey } = parent.plan;
+    if (!outcomeEntryKey) return null;
+    return (
+      children.find(
+        (child) =>
+          child.origin?.kind === 'task-plan' &&
+          child.origin.planArtifactId === artifactId &&
+          child.origin.entryKey === outcomeEntryKey,
+      ) ?? null
+    );
+  }
+  const origin = parent.origin?.kind === 'council-plan' ? parent.origin : null;
+  const outcomeKey = origin?.outcomeEntryKey ?? null;
+  return (
+    children.find(
+      (child) =>
+        child.origin?.kind === 'council-plan' &&
+        child.origin.entryKey === outcomeKey,
+    ) ??
+    children.at(-1) ??
+    null
+  );
 }

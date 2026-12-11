@@ -4,7 +4,7 @@ import type { ApiTypes } from '@hephaestus/core';
 
 export type ArtifactStatus = ApiTypes.ArtifactStatus;
 export type ArtifactKind =
-  'text' | 'json' | 'verification' | 'pull_request' | 'file';
+  'text' | 'json' | 'verification' | 'pull_request' | 'file' | 'task_plan';
 
 /** A `text` artifact's content. */
 export interface TextContent {
@@ -55,6 +55,14 @@ export interface FileContent {
   sha256: string;
 }
 
+/** A `task_plan` artifact's content (docs/tasks.md, Task plans). */
+export interface TaskPlanContent {
+  summary: string;
+  entries: ApiTypes.TaskPlanEntry[];
+  /** The entry whose outcome is the task's; null: the plan itself. */
+  outcomeEntryKey: string | null;
+}
+
 /** A `json` artifact's content. */
 export interface JsonContent {
   schema: string | null;
@@ -72,7 +80,7 @@ export interface JsonContent {
 )
 @Check(
   'ck_artifacts_kind',
-  `kind IN ('text', 'json', 'verification', 'pull_request', 'file')`,
+  `kind IN ('text', 'json', 'verification', 'pull_request', 'file', 'task_plan')`,
 )
 // A task's artifacts in order (keyset pagination).
 @Index('ix_artifacts_task_id_created_at_id', ['taskId', 'createdAt', 'id'])
@@ -134,7 +142,8 @@ export class ArtifactEntity {
     | JsonContent
     | VerificationContent
     | PullRequestContent
-    | FileContent;
+    | FileContent
+    | TaskPlanContent;
 
   /**
    * Why it needed approval, set when its execution completed: the task's

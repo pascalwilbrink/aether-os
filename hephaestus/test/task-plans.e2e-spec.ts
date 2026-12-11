@@ -1,0 +1,397 @@
+import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+
+import type { NewArtifact } from '@hephaestus/artifacts';
+import type { ApiTypes } from '@hephaestus/core';
+import { ApprovalPolicies } from '@hephaestus/policies';
+import {
+  AgentRuntime,
+  RUNNER_OPTIONS,
+  SandboxProvisioner,
+  TaskRunner,
+  TaskTokens,
+  type AgentRunInput,
+} from '@hephaestus/runner';
+
+import { publishedAgent, archiveAgent } from './agora.js';
+import { createApp } from './app.js';
+import { asMember, type Client } from './auth.js';
+import type { FakePolis } from './fake-polis.js';
+import { FakeApprovalPolicies } from './fake-policies.js';
+import {
+  FakeAgentRuntime,
+  FakeSandboxProvisioner,
+  FakeTaskTokens,
+  testRunnerOptions,
+} from './fake-runner.js';
+
+const SERVICE_ACCOUNT = '0193a1b2-c3d4-7e5f-8a9b-0000000000aa';
+const versionBody = {
+  instructions: 'Plan and do.',
+  model: { provider: 'anthropic', model: 'claude' },
+  capabilities: ['chat'],
+  tools: [],
+  skills: [],
+  runtime: {
+    provider: 'local',
+    executionMode: 'standard' as const,
+    sandboxRequired: false,
+  },
+};
+
+type PlanArtifact = Extract<NewArtifact, { kind: 'task_plan' }>;
+
+function plan(
+  entries: ApiTypes.TaskPlanEntry[],
+  outcomeEntryKey: string | null = null,
+): PlanArtifact {
+  return {
+    kind: 'task_plan',
+    title: 'Plan',
+    summary: 'Model first, then the API on it.',
+    entries,
+    outcomeEntryKey,
+  };
+}
+
+const twoSteps = plan(
+  [
+    {
+      key: 'model',
+      title: 'Add the model',
+      description: 'Add the invoice entity and its migration.',
+    },
+    {
+      key: 'api',
+      title: 'Add the API',
+      description: 'Add the invoices API on the model.',
+      dependsOn: ['model'],
+    },
+  ],
+  'api',
+);
+
+describe('Task plans (e2e)', () => {
+  let app: INestApplication<App>;
+  let polis: FakePolis;
+  let runtime: FakeAgentRuntime;
+  let orgId: string;
+  let projectId: string;
+  let owner: Client;
+  let base: string;
+  let agentId: string;
+  /** What the top-level task's run submits; subtasks just finish. */
+  let submitted: PlanArtifact | null;
+  let rejections: string[];
+  let failSubtask: string | null;
+
+  beforeEach(async () => {
+    runtime = new FakeAgentRuntime();
+    ({ app, polis } = await createApp((builder) =>
+      builder
+        .overrideProvider(ApprovalPolicies)
+        .useValue(new FakeApprovalPolicies())
+        .overrideProvider(RUNNER_OPTIONS)
+        .useValue(testRunnerOptions())
+        .overrideProvider(AgentRuntime)
+        .useValue(runtime)
+        .overrideProvider(TaskTokens)
+        .useValue(new FakeTaskTokens())
+        .overrideProvider(SandboxProvisioner)
+        .useValue(new FakeSandboxProvisioner()),
+    ));
+    orgId = polis.organization();
+    projectId = polis.project(orgId);
+    owner = await asMember(app, orgId, ['owner']);
+    base = `/v1/organizations/${orgId}/projects/${projectId}/tasks`;
+    agentId = (await publishedAgent(app, orgId, versionBody)).agentId;
+    submitted = twoSteps;
+    rejections = [];
+    failSubtask = null;
+    runtime.behaviour = async (input: AgentRunInput) => {
+      if (input.task.parentTaskId === null && submitted) {
+        try {
+          await input.artifacts.submit(submitted);
+        } catch (error) {
+          rejections.push((error as Error).message);
+        }
+        return { outcome: 'completed', summary: 'Planned.' };
+      }
+      if (input.task.title === failSubtask) {
+        return { outcome: 'failed', error: 'Could not do it.' };
+      }
+      await input.artifacts.submit({
+        kind: 'text',
+        format: 'markdown',
+        title: `${input.task.title}: done`,
+        content: 'Done.',
+        primary: true,
+      });
+      return { outcome: 'completed', summary: 'Done.' };
+    };
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  async function planningTask(
+    extra: Record<string, unknown> = {},
+  ): Promise<string> {
+    return (
+      await owner
+        .post(base)
+        .set('idempotency-key', `plan-${Math.random()}`)
+        .send({
+          title: 'Add invoices',
+          description: 'Customers need invoices.',
+          agentId,
+          serviceAccountId: SERVICE_ACCOUNT,
+          ...extra,
+        })
+        .expect(201)
+    ).body.id;
+  }
+
+  /** Runs rounds until nothing is left to claim. */
+  async function runAll(): Promise<void> {
+    const runner = app.get(TaskRunner);
+    for (let round = 0; round < 6; round += 1) {
+      await runner.tick();
+      await runner.drain();
+    }
+  }
+
+  async function task(id: string): Promise<ApiTypes.TaskResponse> {
+    return (await owner.get(`${base}/${id}`).expect(200)).body;
+  }
+
+  async function subtasks(id: string): Promise<ApiTypes.TaskResponse[]> {
+    return (await owner.get(`${base}?parentTaskId=${id}`).expect(200)).body
+      .items;
+  }
+
+  it('makes a plan into subtasks, waits for them and succeeds with the outcome entry', async () => {
+    const taskId = await planningTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+
+    const waiting = await task(taskId);
+    expect(waiting.status).toBe('waiting');
+    expect(waiting.plan).toEqual({
+      artifactId: expect.any(String),
+      outcomeEntryKey: 'api',
+    });
+    const children = await subtasks(taskId);
+    expect(children).toHaveLength(2);
+    const model = children.find((child) => child.title === 'Add the model')!;
+    const api = children.find((child) => child.title === 'Add the API')!;
+    expect(model).toMatchObject({
+      status: 'queued',
+      agentId,
+      serviceAccountId: SERVICE_ACCOUNT,
+      requestedBy: 'hephaestus',
+      topLevelTaskId: taskId,
+      origin: {
+        kind: 'task-plan',
+        planArtifactId: waiting.plan!.artifactId,
+        entryKey: 'model',
+      },
+    });
+    expect(api).toMatchObject({ status: 'blocked', dependsOn: [model.id] });
+
+    const [artifact] = (
+      await owner.get(`${base}/${taskId}/artifacts`).expect(200)
+    ).body.items;
+    expect(artifact).toMatchObject({
+      id: waiting.plan!.artifactId,
+      kind: 'task_plan',
+      status: 'final',
+      primary: true,
+      outcomeEntryKey: 'api',
+      entries: [{ key: 'model' }, { key: 'api', dependsOn: ['model'] }],
+    });
+
+    await runAll();
+    const done = await task(taskId);
+    const finishedApi = await task(api.id);
+    expect(finishedApi.status).toBe('succeeded');
+    expect(done).toMatchObject({
+      status: 'succeeded',
+      primaryArtifactId: finishedApi.primaryArtifactId,
+    });
+  });
+
+  it('keeps the plan as the outcome when it names no entry, and fails with a subtask', async () => {
+    submitted = plan(twoSteps.entries);
+    const taskId = await planningTask();
+    await runAll();
+    const done = await task(taskId);
+    expect(done).toMatchObject({
+      status: 'succeeded',
+      primaryArtifactId: done.plan!.artifactId,
+    });
+
+    failSubtask = 'Add the model';
+    const failing = await planningTask();
+    await runAll();
+    expect(await task(failing)).toMatchObject({
+      status: 'failed',
+      failureReason: 'subtask_failed',
+    });
+    const children = await subtasks(failing);
+    expect(children.map((child) => child.status).sort()).toEqual([
+      'cancelled',
+      'failed',
+    ]);
+  });
+
+  it('plans afresh on a retry, waiting only for the new subtasks', async () => {
+    failSubtask = 'Add the model';
+    const taskId = await planningTask();
+    await runAll();
+    expect((await task(taskId)).status).toBe('failed');
+
+    failSubtask = null;
+    await owner.post(`${base}/${taskId}/retry`).send({}).expect(200);
+    await runAll();
+    const done = await task(taskId);
+    expect(done.status).toBe('succeeded');
+    expect(await subtasks(taskId)).toHaveLength(4);
+  });
+
+  it('makes an approved plan into subtasks only once it is approved', async () => {
+    const taskId = await planningTask({
+      review: { artifactKinds: ['task_plan'] },
+    });
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    expect((await task(taskId)).status).toBe('awaiting_review');
+    expect(await subtasks(taskId)).toHaveLength(0);
+
+    const [draft] = (await owner.get(`${base}/${taskId}/artifacts`).expect(200))
+      .body.items;
+    await owner
+      .post(`${base}/${taskId}/artifacts/${draft.id}/approve`)
+      .send({})
+      .expect(200);
+    expect((await task(taskId)).status).toBe('waiting');
+    const children = await subtasks(taskId);
+    expect(children).toHaveLength(2);
+    // Subtasks keep the planning task's review settings.
+    expect(children[0].review).toEqual({ artifactKinds: ['task_plan'] });
+
+    await runAll();
+    expect((await task(taskId)).status).toBe('succeeded');
+  });
+
+  it('refuses a plan with problems, telling the agent each one', async () => {
+    submitted = plan(
+      [
+        { key: 'a', title: 'A', description: 'A.', dependsOn: ['b'] },
+        { key: 'a', title: 'A again', description: 'A.', dependsOn: ['zz'] },
+        {
+          key: 'pr',
+          title: 'PR',
+          description: 'Open it.',
+          deliverables: [
+            { key: 'pr', kind: 'pull_request', description: 'The change.' },
+          ],
+        },
+      ],
+      'nope',
+    );
+    const taskId = await planningTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+
+    expect(rejections).toHaveLength(1);
+    const [message] = rejections;
+    expect(message).toContain('The key a is used twice.');
+    expect(message).toContain("a depends on zz, which isn't an entry");
+    expect(message).toContain("The outcome entry nope isn't an entry");
+    expect(message).toContain('pr:');
+    // The run's answer is its outcome instead; nothing was planned.
+    expect((await task(taskId)).status).toBe('succeeded');
+    expect(await subtasks(taskId)).toHaveLength(0);
+  });
+
+  it('refuses another agent that cannot run, and a dependency cycle', async () => {
+    const other = (await publishedAgent(app, orgId, versionBody)).agentId;
+    await archiveAgent(app, orgId, other, 3);
+    submitted = plan([
+      { key: 'a', title: 'A', description: 'A.', dependsOn: ['b'] },
+      {
+        key: 'b',
+        title: 'B',
+        description: 'B.',
+        dependsOn: ['a'],
+        agentId: other,
+      },
+    ]);
+    await planningTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    expect(rejections[0]).toContain(`The agent ${other} can't run tasks`);
+    expect(rejections[0]).toContain('in a cycle: a → b → a');
+  });
+
+  it("fails the task when a plan's agent was archived before it became subtasks", async () => {
+    const other = (await publishedAgent(app, orgId, versionBody)).agentId;
+    submitted = plan([
+      { key: 'a', title: 'A', description: 'A.', agentId: other },
+    ]);
+    const taskId = await planningTask({
+      review: { artifactKinds: ['task_plan'] },
+    });
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    await archiveAgent(app, orgId, other, 3);
+    const [draft] = (await owner.get(`${base}/${taskId}/artifacts`).expect(200))
+      .body.items;
+    await owner
+      .post(`${base}/${taskId}/artifacts/${draft.id}/approve`)
+      .send({})
+      .expect(200);
+    expect(await task(taskId)).toMatchObject({
+      status: 'failed',
+      failureReason: 'agent_failed',
+    });
+    expect(await subtasks(taskId)).toHaveLength(0);
+  });
+
+  it('refuses a plan in a tree too deep', async () => {
+    // Every task plans; the third level can't.
+    submitted = plan([{ key: 'next', title: 'Next', description: 'Go on.' }]);
+    runtime.behaviour = async (input) => {
+      try {
+        await input.artifacts.submit(submitted!);
+      } catch (error) {
+        rejections.push((error as Error).message);
+      }
+      return { outcome: 'completed', summary: 'Done.' };
+    };
+    const taskId = await planningTask();
+    await runAll();
+    expect(rejections).toHaveLength(1);
+    expect(rejections[0]).toContain('3 levels below its top-level task');
+    expect((await task(taskId)).status).toBe('succeeded');
+  });
+
+  it('lets a project member see the plan on the task', async () => {
+    const taskId = await planningTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    const viewer = await asMember(app, orgId, ['member'], {
+      [projectId]: 'viewer',
+    });
+    const seen = (await viewer.get(`${base}/${taskId}`).expect(200)).body;
+    expect(seen.plan).not.toBeNull();
+  });
+});

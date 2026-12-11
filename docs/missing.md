@@ -54,6 +54,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Hephaestus**
 - Policy checks: changing a task's output, adding messages to the input (`policies.md`, Next steps 2). `redact` and `transform` on the input and tool calls, denied tool calls returned to the agent, and decisions on the run's trace in Jaeger and Langfuse are built (2026-12-05).
+- Task plans' nesting (`parentKey`), inputs, templates and milestones on entries; a failed subtask going back to the planning agent instead of failing it (`tasks.md`, Task plans and Subtask failure). Agents submitting a `task_plan` that becomes subtasks is built (2026-12-11).
 - Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).
 - A tool call's start in the activity log, streaming instead of polling, retention (`tasks.md`).
 - ~~A migration dropping the model tables Pylon took over~~: done (2026-12-04, `DropModelTables`).
