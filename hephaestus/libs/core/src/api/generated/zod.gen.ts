@@ -24,6 +24,7 @@ export const zDomainErrorCode = z.enum([
     'TASK_TEMPLATE_INVALID',
     'TOOL_SERVER_ALREADY_EXISTS',
     'TOOL_SERVER_INVALID',
+    'AGENT_RUNTIME_INVALID',
     'SESSION_BUSY',
     'SESSION_ENDED',
     'SESSION_MEMBER_INVALID',
@@ -53,7 +54,11 @@ export const zAgentRuntimeConfiguration = z.object({
     executionMode: zAgentExecutionMode,
     sandboxRequired: z.boolean(),
     networkAccess: z.enum(['none', 'restricted']).optional(),
-    allowedHosts: z.array(zHostPattern).max(50).optional()
+    allowedHosts: z.array(zHostPattern).max(50).optional(),
+    maxSteps: z.int().gte(1).lte(200).optional(),
+    sandboxImage: z.string().min(1).max(255).optional(),
+    sandboxMemoryMb: z.int().gte(64).optional(),
+    sandboxWorkspaceMb: z.int().gte(16).optional()
 });
 
 export const zWorkspaceStatus = z.enum([
@@ -828,7 +833,8 @@ export const zAgentToolConfiguration = z.object({
 });
 
 export const zAgentVersionCheckRequest = z.object({
-    tools: z.array(zAgentToolConfiguration)
+    tools: z.array(zAgentToolConfiguration),
+    runtime: zAgentRuntimeConfiguration.optional()
 });
 
 /**

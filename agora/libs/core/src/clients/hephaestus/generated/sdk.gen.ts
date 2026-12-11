@@ -192,7 +192,9 @@ export type Options<
  * for Agora to check before it creates the version (its model Agora
  * checks with Pylon's catalogue, its skills itself): each enabled entry
  * of `tools` names one of the organization's tool servers, each at
- * most once (`TOOL_SERVER_INVALID`). Changes nothing.
+ * most once (`TOOL_SERVER_INVALID`), and `runtime`'s sandbox image is
+ * one Hephaestus allows and its sizes within its maxima
+ * (`AGENT_RUNTIME_INVALID`). Changes nothing.
  *
  */
 export const checkAgentVersion = <ThrowOnError extends boolean = false>(

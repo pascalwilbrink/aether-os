@@ -107,7 +107,9 @@ export interface paths {
          *     otherwise, naming the policy; a project's sets still apply to its
          *     calls), and each enabled entry of `tools`
          *     must name one of the organization's tool servers, each at most once
-         *     (`TOOL_SERVER_INVALID` otherwise); each enabled entry of `skills` a
+         *     (`TOOL_SERVER_INVALID` otherwise), and `runtime`'s sandbox image one
+         *     Hephaestus allows and its sandbox sizes within Hephaestus's maxima
+         *     (`AGENT_RUNTIME_INVALID` otherwise); each enabled entry of `skills` a
          *     version of one of its active skills, each skill at most once
          *     (`SKILL_INVALID`). `policySetVersionId`, when given, pins a
          *     `published` version of one of the organization's active `agent`
@@ -454,7 +456,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -545,6 +547,32 @@ export interface components {
             networkAccess?: "none" | "restricted";
             /** @description Hosts a `restricted` sandbox may reach on ports 80 and 443, besides the platform's; `*.example.com` for its subdomains. */
             allowedHosts?: components["schemas"]["HostPattern"][];
+            /**
+             * @description How many steps (model calls, each with the tool calls it makes) a
+             *     run of a task may take before it stops; 20 when left out.
+             *     Sessions' turns keep 20.
+             */
+            maxSteps?: number;
+            /**
+             * @description The image its sandbox runs instead of Hephaestus's default
+             *     (`SANDBOX_IMAGE`): one of the images Hephaestus allows
+             *     (`SANDBOX_IMAGES`; `AGENT_RUNTIME_INVALID` otherwise). It needs
+             *     `sh`, and `git` for tasks that work in a repository.
+             */
+            sandboxImage?: string;
+            /**
+             * @description Its sandbox's memory in MiB instead of Hephaestus's default
+             *     (`SANDBOX_MEMORY_MB`), up to `SANDBOX_MAX_MEMORY_MB`
+             *     (`AGENT_RUNTIME_INVALID` otherwise). Files in `/workspace` count
+             *     against it.
+             */
+            sandboxMemoryMb?: number;
+            /**
+             * @description The size of its sandbox's `/workspace` in MiB instead of
+             *     Hephaestus's default (`SANDBOX_WORKSPACE_MB`), up to
+             *     `SANDBOX_MAX_WORKSPACE_MB` (`AGENT_RUNTIME_INVALID` otherwise).
+             */
+            sandboxWorkspaceMb?: number;
         };
         HostPattern: string;
         CreateAgentVersionRequest: {

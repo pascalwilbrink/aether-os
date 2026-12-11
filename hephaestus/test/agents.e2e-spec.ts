@@ -153,6 +153,45 @@ describe('Agents (e2e)', () => {
       .send({ ...choices, tools: [{ name: 'search', enabled: true }] })
       .expect(409);
     expect(tools.body.code).toBe('TOOL_SERVER_INVALID');
+    // The runtime's sandbox: an image Hephaestus allows, sizes within its maxima.
+    const runtime = {
+      provider: 'mastra',
+      executionMode: 'coding',
+      sandboxRequired: true,
+      maxSteps: 120,
+    };
+    await agora
+      .post(checks)
+      .send({
+        ...choices,
+        runtime: {
+          ...runtime,
+          sandboxImage: 'ghcr.io/example/dev-sandbox:1',
+          sandboxMemoryMb: 8192,
+          sandboxWorkspaceMb: 4096,
+        },
+      })
+      .expect(204);
+    const image = await agora
+      .post(checks)
+      .send({
+        ...choices,
+        runtime: { ...runtime, sandboxImage: 'ghcr.io/example/other:1' },
+      })
+      .expect(409);
+    expect(image.body).toMatchObject({
+      code: 'AGENT_RUNTIME_INVALID',
+      detail: expect.stringContaining('ghcr.io/example/other:1'),
+    });
+    const sizes = await agora
+      .post(checks)
+      .send({ ...choices, runtime: { ...runtime, sandboxWorkspaceMb: 4097 } })
+      .expect(409);
+    expect(sizes.body.code).toBe('AGENT_RUNTIME_INVALID');
+    await agora
+      .post(checks)
+      .send({ ...choices, runtime: { ...runtime, maxSteps: 201 } })
+      .expect(400);
     // Skills are Agora's to check, and the model Pylon's: neither is taken.
     await agora
       .post(checks)

@@ -19,6 +19,10 @@ process.env.NODE_ENV = 'test';
 // Test tool servers (test/fake-tool-server.ts) listen on 127.0.0.1.
 process.env.TOOL_SERVER_ALLOW_PRIVATE = 'true';
 process.env.SANDBOX_PROXY_IMAGE = 'mirror.gcr.io/library/node:22-alpine';
+// Images and sizes agent versions may choose (agent-version-checks).
+process.env.SANDBOX_IMAGES = 'ghcr.io/example/dev-sandbox:1';
+process.env.SANDBOX_MAX_MEMORY_MB = '8192';
+process.env.SANDBOX_MAX_WORKSPACE_MB = '4096';
 // Test apps trust the run's test keys (test/tokens.ts) instead of Pistis.
 const { tokens } = await import('./tokens.js');
 process.env.PISTIS_ISSUER = tokens.issuer;

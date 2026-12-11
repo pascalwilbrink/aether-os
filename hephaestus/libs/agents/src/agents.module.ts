@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { SANDBOX_LIMITS, sandboxLimitsOf, type Env } from '@hephaestus/core';
 import { TenancyModule } from '@hephaestus/tenancy';
 import { ToolsModule } from '@hephaestus/tools';
 
@@ -30,6 +32,12 @@ import { AgentsService } from './agents.service.js';
     AgentVersionsService,
     AgentVersionMapper,
     AgentVersionChecks,
+    {
+      provide: SANDBOX_LIMITS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        sandboxLimitsOf((key) => config.get(key, { infer: true })),
+    },
   ],
   exports: [AgentsService, AgentVersionsService],
 })

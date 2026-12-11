@@ -31,3 +31,10 @@ export class AgentNotCopiedYetError extends Error {
     super(`Agent ${agentId} isn't in Hephaestus's copy yet`);
   }
 }
+
+/** A version's sandbox image or sizes aren't ones Hephaestus allows. */
+export class AgentRuntimeInvalidError extends DomainError {
+  constructor(problems: string[]) {
+    super(problems.join(' '), 'AGENT_RUNTIME_INVALID');
+  }
+}

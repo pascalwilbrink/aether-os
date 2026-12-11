@@ -13,6 +13,8 @@ export class FakeHephaestus extends AgentVersionChecker {
   /** Models Pylon's model policy denies (`MODEL_NOT_ALLOWED`). */
   readonly deniedModels = new Set<string>();
   readonly toolServers = new Set<string>();
+  /** Sandbox images Hephaestus allows besides its default. */
+  readonly sandboxImages = new Set<string>(['node:22-slim']);
   /** Policy set versions Themis would let a version pin. */
   readonly pinnable = new Set<string>();
   down = false;
@@ -52,6 +54,15 @@ export class FakeHephaestus extends AgentVersionChecker {
         new AgentVersionChoiceError(
           `Policy doesn't allow model ${provider}/${model}.`,
           'MODEL_NOT_ALLOWED',
+        ),
+      );
+    }
+    const image = choices.runtime?.sandboxImage;
+    if (image && !this.sandboxImages.has(image)) {
+      return Promise.reject(
+        new AgentVersionChoiceError(
+          `Sandbox image ${image} isn't one Hephaestus allows.`,
+          'AGENT_RUNTIME_INVALID',
         ),
       );
     }

@@ -27,7 +27,7 @@ export interface HephaestusClientOptions {
 }
 
 /** The codes Hephaestus refuses a version's choices with. */
-const CHOICE_CODES = new Set(['TOOL_SERVER_INVALID']);
+const CHOICE_CODES = new Set(['TOOL_SERVER_INVALID', 'AGENT_RUNTIME_INVALID']);
 
 /** Checks a version's model: Pylon's catalogue and model policy (`HttpModelChecker`). */
 export interface ModelChecker {
@@ -53,7 +53,8 @@ export interface PolicyPinChecker {
 /**
  * `AgentVersionChecker`: the model against Pylon's catalogue (`ModelChecker`)
  * first, the policy pin with Themis (`PolicyPinChecker`) when there is one,
- * the model against model policy (Pylon, with the pin), then the tools with Hephaestus's `checkAgentVersion`,
+ * the model against model policy (Pylon, with the pin), then the tools and
+ * the runtime's sandbox with Hephaestus's `checkAgentVersion`,
  * with the client generated from its spec and Agora's own token
  * (`platform:read`).
  * A 409 becomes the same error here; anything else Hephaestus answers, or
@@ -102,7 +103,10 @@ export class HttpAgentVersionChecker extends AgentVersionChecker {
         ({ response, error } = await HephaestusApi.checkAgentVersion({
           client: this.client,
           path: { organizationId },
-          body: { tools: choices.tools },
+          body: {
+            tools: choices.tools,
+            ...(choices.runtime ? { runtime: choices.runtime } : {}),
+          },
         }));
       } catch (cause) {
         if (attempt < 2) {
@@ -145,7 +149,7 @@ export class HttpAgentVersionChecker extends AgentVersionChecker {
   private unavailable(reason: string): ServiceUnavailableException {
     this.logger.warn(`Hephaestus couldn't check a version: ${reason}`);
     return new ServiceUnavailableException(
-      'Hephaestus, which checks a version’s tools, is unavailable',
+      'Hephaestus, which checks a version’s tools and sandbox, is unavailable',
     );
   }
 }

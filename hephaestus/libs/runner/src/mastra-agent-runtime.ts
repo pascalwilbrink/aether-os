@@ -63,8 +63,11 @@ import {
   SKILLS_ROOT,
 } from './skill-files-source.js';
 
-/** Model calls (agent loop steps) one execution may make. */
-const MAX_STEPS = 20;
+/**
+ * Model calls (agent loop steps) one run may make, unless its agent version
+ * sets `runtime.maxSteps`.
+ */
+const DEFAULT_MAX_STEPS = 20;
 /**
  * Runs an agent version with Mastra (../../CLAUDE.md): the version's
  * instructions and model become a Mastra `Agent`, the model resolved by the
@@ -302,7 +305,7 @@ export class MastraAgentRuntime extends AgentRuntime {
         ),
         {
           abortSignal: signal,
-          maxSteps: MAX_STEPS,
+          maxSteps: agentVersion.runtime.maxSteps ?? DEFAULT_MAX_STEPS,
           ...(policy
             ? { inputProcessors: [policy], outputProcessors: [policy] }
             : {}),

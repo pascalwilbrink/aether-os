@@ -1,26 +1,43 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
-import type { ApiTypes } from '@hephaestus/core';
+import {
+  SANDBOX_LIMITS,
+  sandboxRuntimeProblems,
+  type ApiTypes,
+  type SandboxLimits,
+} from '@hephaestus/core';
 import { ToolServerInvalidError, ToolServersService } from '@hephaestus/tools';
 
-/** What an agent version chooses from Hephaestus: its tools. */
+import { AgentRuntimeInvalidError } from './agent.errors.js';
+
+/** What an agent version chooses from Hephaestus: its tools and sandbox. */
 export type AgentVersionChoices = ApiTypes.AgentVersionCheckRequest;
 
 /**
- * Whether an agent version's tools can be chosen in an organization:
- * Hephaestus owns the tool servers, so Agora asks here
+ * Whether an agent version's tools and sandbox settings can be chosen in an
+ * organization: Hephaestus owns the tool servers and the sandboxes, so Agora
+ * asks here
  * (`POST …/agent-version-checks`) before it creates a version (its model it
  * checks with Pylon's catalogue, its skills itself). Throws the same 409s
  * as creating one.
  */
 @Injectable()
 export class AgentVersionChecks {
-  constructor(private readonly toolServers: ToolServersService) {}
+  constructor(
+    private readonly toolServers: ToolServersService,
+    @Inject(SANDBOX_LIMITS) private readonly limits: SandboxLimits,
+  ) {}
 
   async assertChoosable(
     organizationId: string,
     choices: AgentVersionChoices,
   ): Promise<void> {
+    if (choices.runtime) {
+      const problems = sandboxRuntimeProblems(choices.runtime, this.limits);
+      if (problems.length > 0) {
+        throw new AgentRuntimeInvalidError(problems);
+      }
+    }
     await this.assertTools(organizationId, choices.tools);
   }
 

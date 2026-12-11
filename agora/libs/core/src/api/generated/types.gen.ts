@@ -22,7 +22,8 @@ export type DomainErrorCode =
   | 'SKILL_ALREADY_EXISTS'
   | 'SKILL_ARCHIVED'
   | 'SKILL_INVALID'
-  | 'TOOL_SERVER_INVALID';
+  | 'TOOL_SERVER_INVALID'
+  | 'AGENT_RUNTIME_INVALID';
 
 /**
  * Problem details for a business-rule violation.
@@ -136,6 +137,36 @@ export type AgentRuntimeConfiguration = {
    * Hosts a `restricted` sandbox may reach on ports 80 and 443, besides the platform's; `*.example.com` for its subdomains.
    */
   allowedHosts?: Array<HostPattern>;
+  /**
+   * How many steps (model calls, each with the tool calls it makes) a
+   * run of a task may take before it stops; 20 when left out.
+   * Sessions' turns keep 20.
+   *
+   */
+  maxSteps?: number;
+  /**
+   * The image its sandbox runs instead of Hephaestus's default
+   * (`SANDBOX_IMAGE`): one of the images Hephaestus allows
+   * (`SANDBOX_IMAGES`; `AGENT_RUNTIME_INVALID` otherwise). It needs
+   * `sh`, and `git` for tasks that work in a repository.
+   *
+   */
+  sandboxImage?: string;
+  /**
+   * Its sandbox's memory in MiB instead of Hephaestus's default
+   * (`SANDBOX_MEMORY_MB`), up to `SANDBOX_MAX_MEMORY_MB`
+   * (`AGENT_RUNTIME_INVALID` otherwise). Files in `/workspace` count
+   * against it.
+   *
+   */
+  sandboxMemoryMb?: number;
+  /**
+   * The size of its sandbox's `/workspace` in MiB instead of
+   * Hephaestus's default (`SANDBOX_WORKSPACE_MB`), up to
+   * `SANDBOX_MAX_WORKSPACE_MB` (`AGENT_RUNTIME_INVALID` otherwise).
+   *
+   */
+  sandboxWorkspaceMb?: number;
 };
 
 export type HostPattern = string;
