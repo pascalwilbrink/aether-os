@@ -64,6 +64,7 @@ export type {
   DomainProblem,
   Duration,
   EndStep,
+  EventStep,
   EventTrigger,
   GetAutomationData,
   GetAutomationError,

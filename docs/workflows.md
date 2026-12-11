@@ -45,6 +45,7 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 |---|---|---|
 | `task` | Starts a task in Hephaestus: written here (`task`: agent, title, instructions; the agent left out is the one the work was assigned to, in a run Ergon's work started, else the step is refused, `AGENT_REQUIRED`) or from a template (`template`), with `reviewArtifactKinds` and `workInRepository` (default true: the repository link the automation's event, or the start by hand, gave). Runs as the run's service account, with the automation's pinned knowledge (`context`) and `maxActiveTasks`; in a run Ergon's work started, with the work's context (`workContext`, below). | `next` when the task succeeds; `onFailure` when it fails, is cancelled or Hephaestus refuses it (none: the run fails, `STEP_FAILED`). A paused task (budget) is still running. |
 | `wait` | Waits for a `duration` (ISO 8601: `P1D`, `PT2H30M`; 1 minute to 30 days). | `next` |
+| `event` | Waits for one of the catalogue's events (`event`, `automations.md`, The platform's events) in the run's project whose fields match `when` (below); with a `timeout` (up to 30 days), it stops waiting then. | `next` when the event comes; `onTimeout` (none: the run fails, `EVENT_TIMED_OUT`) |
 | `approval` | Asks people with `task:approve` to approve or reject, with a `title` and `instructions`; with a `timeout` (up to 30 days), it stops waiting then. | `next` when approved; `onRejected` (none: the run fails, `APPROVAL_REJECTED`); `onTimeout` (none: the run fails, `APPROVAL_TIMED_OUT`) |
 | `branch` | Takes the first of its `cases` (1 to 20) whose `when` holds. | that case's `next`, else `otherwise` (none: the run ends, succeeded) |
 | `end` | Ends the run `succeeded` or `failed`, with a `message`. | – |
@@ -52,24 +53,45 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 **Fields.** Texts (titles, instructions, template inputs) and conditions use the same names:
 
 - `trigger.*`: the fields of the automation's trigger, as in `automations.md` (`trigger.issue.number`, `trigger.schedule.date`, `trigger.task.id`, `trigger.workItem.id`, `trigger.workItem.title`, `trigger.agent.id`, …), or a start by hand's inputs (`trigger.input.<name>`). A workflow doesn't know which automations start it, so any trigger's fields are accepted when it's saved; one the trigger didn't have is empty in a text and missing in a condition. `trigger.issue.title` stays untrusted (`git.md`, Untrusted input): it's never pasted into a task's text but sent as an untrusted input, as automations do.
-- `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; branch: `matched`, `otherwise`); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`.
+- `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; event: `received`, `timed_out`; branch: `matched`, `otherwise`); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`; an event step `eventId` and the event's own fields (`steps.merged.pullRequest.url`), missing when it timed out.
 - `run.id`, `workflow.id`, `automation.id` (missing in a run started by hand).
 
 **Conditions:** `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": {...} }`, `{ "field": "…", "equals": <string, number, boolean or null> }`, `{ "field": "…", "in": [...] }`, `{ "field": "…", "exists": true }`; at most 5 deep. A missing field equals nothing (not even `null`) and doesn't `exist`.
 
-**Checked when a version is saved** (`400` with a JSON Pointer per problem): `start` and every step a step names exist; every step is reachable from `start`; fields name known trigger fields, or a step that exists and a result its type has; a loop must pass through a `task`, `wait` or `approval` step (a loop of branches alone would spin); at most 50 steps. Agents, templates and repository links aren't checked: Hephaestus checks them when a step asks, and a refusal fails the step (its `onFailure`).
+**Checked when a version is saved** (`400` with a JSON Pointer per problem): `start` and every step a step names exist; every step is reachable from `start`; fields name known trigger fields, or a step that exists and a result its type has; an event step's `event` is in the catalogue, its `when` names that event's fields, and the `{{…}}` in its values name known fields; a loop must pass through a `task`, `wait`, `event` or `approval` step (a loop of branches alone would spin); at most 50 steps. Agents, templates and repository links aren't checked: Hephaestus checks them when a step asks, and a refusal fails the step (its `onFailure`).
 
 ## Running
 
 1. An automation whose action is `workflow: { workflowId }` fires (any trigger), or a person starts a run by hand (below). The automation's run is `created` with the workflow run's ID (`workflowRunId`); a workflow with no published version, or archived, makes the automation run `rejected` (`WORKFLOW_NOT_PUBLISHED`, `WORKFLOW_ARCHIVED`). Saving the automation checks the workflow is in its project and not archived.
-2. The workflow run pins the published version, the trigger's fields, the service account and the repository link, publishes `workflow-run.started`, and runs steps from `start` in the same transaction until one has to wait: a task step's `task.create` (its idempotency key the step run's ID), a wait's or approval's `wake_at`. Branches and ends run at once.
-3. What a step waits for moves it on, each in a transaction with the run locked: Hephaestus's `task.created` (the step records the task), `task.create-rejected`, `task.succeeded`, `task.failed`, `task.cancelled` (one handled before its task's `task.created` is held, `workflow_task_cancellations`, and ends the step once the task is known; held ones are forgotten after a day, since every cancelled task Kairos doesn't know lands there); the poller (`WORKFLOW_INTERVAL_MS`, 10 s) for waits and approval timeouts; people's approvals and rejections (`POST …/runs/{runId}/steps/{stepRunId}/approve` or `/reject`, with a comment).
-4. A run ends `succeeded`, `failed` (with a code and message: `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`) or `cancelled` (`POST …/runs/{runId}/cancel`, `automation:manage`: a running task is cancelled with Hephaestus's `task.cancel`), and publishes `workflow-run.ended`.
+2. The workflow run pins the published version, the trigger's fields, the service account and the repository link, publishes `workflow-run.started`, and runs steps from `start` in the same transaction until one has to wait: a task step's `task.create` (its idempotency key the step run's ID), a wait's or approval's `wake_at`, an event step's event. Branches and ends run at once.
+3. What a step waits for moves it on, each in a transaction with the run locked: Hephaestus's `task.created` (the step records the task), `task.create-rejected`, `task.succeeded`, `task.failed`, `task.cancelled` (one handled before its task's `task.created` is held, `workflow_task_cancellations`, and ends the step once the task is known; held ones are forgotten after a day, since every cancelled task Kairos doesn't know lands there); the catalogue's events for event steps (below); the poller (`WORKFLOW_INTERVAL_MS`, 10 s) for waits and approval and event timeouts; people's approvals and rejections (`POST …/runs/{runId}/steps/{stepRunId}/approve` or `/reject`, with a comment).
+4. A run ends `succeeded`, `failed` (with a code and message: `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`) or `cancelled` (`POST …/runs/{runId}/cancel`, `automation:manage`: a running task is cancelled with Hephaestus's `task.cancel`), and publishes `workflow-run.ended`.
 
 - **No endless runs:** at most **200 step runs** per run (**Proposal**); the next fails the run `STEP_LIMIT_REACHED`.
 - **No loops between automations:** a task a workflow started counts as its automation's (`automations.md`, Task outcomes): it never fires that automation, nor anything if that automation has a task outcome trigger. A task of a run started by hand counts as no automation's: like any task Kairos requested, it fires only automations with `includeAutomationTasks`.
 - **Approvals** publish `workflow-run.approval-requested`, which Kerykes turns into a notification for the project's approvers (in-app and email, `notifications.md`), and are decided once: a second decision, or one on a step that isn't waiting, is a `409` (`WORKFLOW_STEP_NOT_WAITING`).
 - **Archiving** a workflow keeps its runs going; it can't be started again. **(Proposal)** cancel its runs too.
+
+### Waiting for an event
+
+```json
+"merged": {
+  "type": "event",
+  "event": "proxenos.git.pull-request.updated",
+  "when": { "all": [
+    { "field": "pullRequest.number", "equals": "{{steps.fix.prNumber}}" },
+    { "field": "pullRequest.state", "equals": "merged" }
+  ] },
+  "timeout": "P7D", "next": "announce", "onTimeout": "remind"
+}
+```
+
+An event step waits for one of the event triggers' catalogue (`GET /v1/automation-events`): a work item's status (`ergon.work-item.status-changed`), a pull request opened, merged or closed (`proxenos.git.pull-request.updated`), knowledge accepted, an artifact approved, …
+
+- **`when`** is a condition over **the event's own fields**, unprefixed (`to`, `workItem.id`, `pullRequest.state`), as an event trigger's. Its string values may name the run's fields (`{{trigger.workItem.id}}`, `{{steps.<key>.<result>}}`), filled in **when the step starts** and kept on the step run (`event.when` in its detail), so a later change to the run doesn't move what it waits for. Left out, the first such event in the project ends the wait.
+- **Which events:** those of the run's project (for a push or a pull request, any project the repository is linked to), from any actor, Aether-os's own too: a step waits for one event and then goes on, so it can't loop the way an automation could. Events from before the step started don't count, nor events once it timed out or the run was cancelled. Each event moves every run waiting for it whose condition holds (the inbox's transaction, each run locked; a redelivered event finds nothing waiting).
+- **Before automations:** when one event both ends waits and fires automations, the waits go first, so a run the event starts never takes that same event for one of its own steps.
+- **Result:** `outcome` `received`, `eventId`, and the event's fields (`steps.merged.pullRequest.url`); on a timeout `outcome` `timed_out` and `eventId` null.
 
 ### Started by Ergon's work
 
@@ -99,5 +121,5 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 ## Not yet
 
 - **Iris's pages** (workflows, their versions in an editor, runs and approvals, starting a run). Until then, an approval's notification links to the automation that started the run (the project, for a run started by hand).
-- Waiting for an event (a work item's status, a pull request merged): **(Proposal)** on the catalogue of event triggers (`automations.md`, The platform's events, built), a wait step that holds until a listed event matching a condition arrives. Steps that act in Ergon (create or transition work), running steps in parallel, a task step that takes the work item's own brief.
+- Waiting for any of several events in one step, and for events outside the catalogue. Steps that act in Ergon (create or transition work), running steps in parallel, a task step that takes the work item's own brief.
 - Events for the definitions (`workflow.*`), as Agora's.

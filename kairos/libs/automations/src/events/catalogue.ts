@@ -208,6 +208,55 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
         linkId,
       })),
   }),
+  entry<ProxenosEvents.GitPullRequestUpdated>({
+    event: 'proxenos.git.pull-request.updated',
+    service: 'proxenos',
+    eventType: 'git.pull-request.updated',
+    summary:
+      'A pull request in a linked repository was opened, updated, merged or closed.',
+    fields: {
+      repository: {
+        description: 'The repository, `owner/name`.',
+        read: (p) => p.repository,
+      },
+      'pullRequest.number': {
+        description: 'Its number.',
+        read: (p) => p.number,
+      },
+      'pullRequest.url': { description: 'Its page.', read: (p) => p.url },
+      'pullRequest.state': {
+        description: '`open`, `closed` or `merged`.',
+        read: (p) => p.state,
+      },
+      'pullRequest.branch': {
+        description:
+          "Its head branch (`aether/<top-level task ID>` for Aether-os's).",
+        read: (p) => p.branch,
+      },
+      'pullRequest.baseBranch': {
+        description: 'The branch it merges into.',
+        read: (p) => p.baseBranch,
+      },
+      'pullRequest.headSha': {
+        description: 'Its head commit.',
+        read: (p) => p.headSha,
+      },
+      'pullRequest.mergedAt': {
+        description: 'When it was merged; missing unless it was.',
+        read: (p) => p.mergedAt,
+      },
+      fromAetherOs: {
+        description: "`true` when Aether-os's own bot made the change.",
+        read: (p) => p.fromAetherOs,
+      },
+    },
+    byAetherOs: (p) => p.fromAetherOs,
+    projects: (event) =>
+      event.payload.links.map(({ projectId, linkId }) => ({
+        projectId,
+        linkId,
+      })),
+  }),
   entry<SeshatEvents.KnowledgeItemProposed>({
     event: 'seshat.knowledge-item.proposed',
     service: 'seshat',

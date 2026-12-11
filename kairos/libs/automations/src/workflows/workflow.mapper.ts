@@ -156,6 +156,8 @@ export class WorkflowMapper {
       taskId: null,
       result: null,
       wakeAt: null,
+      event: null,
+      eventCondition: null,
       startedAt: now,
       endedAt: null,
     } satisfies WorkflowStepRunEntity);
@@ -196,6 +198,9 @@ export class WorkflowMapper {
         status: step.status,
         taskId: step.taskId,
         result: step.result,
+        event: step.event
+          ? { name: step.event, when: step.eventCondition }
+          : null,
         wakeAt: step.wakeAt?.toISOString() ?? null,
         startedAt: step.startedAt.toISOString(),
         endedAt: step.endedAt?.toISOString() ?? null,

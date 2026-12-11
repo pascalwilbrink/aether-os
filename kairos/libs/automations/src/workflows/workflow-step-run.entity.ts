@@ -2,7 +2,7 @@ import { Check, Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 import type { ApiTypes } from '@kairos/core';
 
-import type { StepResult, StepType } from './definitions.js';
+import type { Condition, StepResult, StepType } from './definitions.js';
 
 export type StepRunStatus = ApiTypes.WorkflowStepRunStatus;
 
@@ -21,6 +21,10 @@ export type StepRunStatus = ApiTypes.WorkflowStepRunStatus;
 // The step that started a task (Hephaestus's outcomes).
 @Index('ix_workflow_step_runs_task_id', ['taskId'], {
   where: 'task_id IS NOT NULL',
+})
+// Event steps waiting for their event (docs/workflows.md, Waiting for an event).
+@Index('ix_workflow_step_runs_waiting_event', ['organizationId', 'event'], {
+  where: `status = 'waiting' AND event IS NOT NULL`,
 })
 export class WorkflowStepRunEntity {
   @PrimaryColumn({ type: 'uuid' })
@@ -53,6 +57,17 @@ export class WorkflowStepRunEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   wakeAt: Date | null;
+
+  /** An event step's event (the catalogue's name); null for other steps. */
+  @Column({ type: 'text', nullable: true })
+  event: string | null;
+
+  /**
+   * An event step's condition with the run's fields filled in when it
+   * started; null takes the first such event.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  eventCondition: Condition | null;
 
   @Column({ type: 'timestamptz' })
   startedAt: Date;

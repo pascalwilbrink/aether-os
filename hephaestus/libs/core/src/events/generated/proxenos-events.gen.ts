@@ -32,6 +32,17 @@ export interface GitPullRequestUpdated {
    * `owner/name`.
    */
   repository: string;
+  /**
+   * The projects the repository is linked to (none when it isn't linked).
+   */
+  projectIds: string[];
+  /**
+   * The same projects with their repository link.
+   */
+  links: {
+    projectId: string;
+    linkId: string;
+  }[];
   number: number;
   url: string;
   state: 'open' | 'closed' | 'merged';

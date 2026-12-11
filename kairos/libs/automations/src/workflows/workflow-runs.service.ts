@@ -18,9 +18,11 @@ import {
   type PageRequest,
 } from '@kairos/core';
 
+import type { CatalogueEntry } from '../events/catalogue.js';
 import { concurrencyLimit, untrustedInputsOf } from '../triggers.js';
 import {
   durationMs,
+  fillCondition,
   holds,
   MAX_STEP_RUNS,
   renderText,
@@ -50,6 +52,7 @@ type TaskCreate = HephaestusEvents.TaskCreate;
 type Detail = ApiTypes.WorkflowRunDetail;
 type TaskStep = Extract<WorkflowStep, { type: 'task' }>;
 type ApprovalStep = Extract<WorkflowStep, { type: 'approval' }>;
+type EventStep = Extract<WorkflowStep, { type: 'event' }>;
 
 /** Where a step goes next: another step (or none: the run succeeds), or the run fails. */
 type Next = { step: string | null } | { failure: WorkflowRunFailure };
@@ -67,7 +70,7 @@ export interface WorkflowTaskOutcome {
  * its database. A run is started by an automation (`start`, in the
  * automation run's transaction) and runs steps until one has to wait: a
  * task step's `task.create` (its idempotency key the step run's ID), a
- * wait's or an approval's `wakeAt`. Branches and ends run at once. What a
+ * wait's or an approval's `wakeAt`, an event step's event. Branches and ends run at once. What a
  * step waits for moves it on, each in a transaction with the run locked:
  * Hephaestus's answers and outcomes, `WorkflowRunner` for the time, and
  * people deciding approvals.
@@ -358,8 +361,80 @@ export class WorkflowRunsService {
             ),
         now,
       );
+    } else if (defined.type === 'event') {
+      await this.complete(
+        run,
+        definition,
+        step,
+        { outcome: 'timed_out', eventId: null },
+        defined.onTimeout
+          ? { step: defined.onTimeout }
+          : failure(
+              'EVENT_TIMED_OUT',
+              `No ${defined.event} came for ${step.key} in time.`,
+              step.key,
+            ),
+        now,
+      );
     }
     return true;
+  }
+
+  /**
+   * One of the catalogue's events came (`EventTriggersListener`, in the
+   * inbox's transaction): every running run of its organization, in one of
+   * its projects, whose current step waits for that event and whose
+   * condition holds over its fields goes on to `next`. Any actor's event,
+   * Kairos's own too: a run waits for one event, so it can't loop.
+   */
+  async onEvent(
+    entry: CatalogueEntry,
+    event: DomainEvent<unknown>,
+    fields: Record<string, string>,
+  ): Promise<void> {
+    const projectIds = [
+      ...new Set(entry.projects(event).map((project) => project.projectId)),
+    ];
+    if (!event.organizationId || projectIds.length === 0) return;
+    const waiting = await this.stepRuns
+      .createQueryBuilder('step')
+      .innerJoin(WorkflowRunEntity, 'run', 'run.id = step.runId')
+      .where('step.organizationId = :organizationId', {
+        organizationId: event.organizationId,
+      })
+      .andWhere("step.status = 'waiting'")
+      .andWhere('step.event = :name', { name: entry.event })
+      .andWhere("run.status = 'running'")
+      .andWhere('run.projectId IN (:...projectIds)', { projectIds })
+      .andWhere('run.currentStepRunId = step.id')
+      .orderBy('step.startedAt', 'ASC')
+      .getMany();
+    for (const candidate of waiting) {
+      if (!holds(candidate.eventCondition ?? { all: [] }, fields)) continue;
+      const run = await this.runs.findOne({
+        where: { id: candidate.runId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const step = await this.stepRuns.findOneByOrFail({ id: candidate.id });
+      if (
+        run?.status !== 'running' ||
+        run.currentStepRunId !== step.id ||
+        step.status !== 'waiting'
+      ) {
+        continue;
+      }
+      const definition = await this.workflows.definitionOf(
+        run.workflowVersionId,
+      );
+      const defined = definition.steps[step.key] as EventStep;
+      await this.complete(
+        run,
+        definition,
+        step,
+        { ...fields, outcome: 'received', eventId: event.eventId },
+        { step: defined.next ?? null },
+      );
+    }
   }
 
   /** Hephaestus created a task step's task: the step records it. */
@@ -629,6 +704,20 @@ export class WorkflowRunsService {
               },
             });
           }
+          return;
+        }
+        case 'event': {
+          stepRun.status = 'waiting';
+          stepRun.event = step.event;
+          stepRun.eventCondition = step.when
+            ? fillCondition(step.when, scope)
+            : null;
+          stepRun.wakeAt = step.timeout
+            ? new Date(now.getTime() + durationMs(step.timeout)!)
+            : null;
+          run.wakeAt = stepRun.wakeAt;
+          await this.stepRuns.insert(stepRun);
+          await this.save(run, now);
           return;
         }
         case 'branch': {

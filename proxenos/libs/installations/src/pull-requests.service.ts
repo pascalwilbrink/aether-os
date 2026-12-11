@@ -30,7 +30,8 @@ export interface GitHubPullRequestPayload {
  * Pull requests on connected repositories (docs/git.md: "PR state follows
  * GitHub"): every `pull_request` webhook updates Proxenos's record and
  * publishes `git.pull-request.updated`, for Hephaestus (the artifact's
- * state, branch cleanup) and later Kairos.
+ * state, branch cleanup) and Kairos (event triggers and workflows' waits),
+ * with the projects the repository is linked to.
  */
 @Injectable()
 export class PullRequestsService {
@@ -43,9 +44,18 @@ export class PullRequestsService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** False when the repository isn't one a connected installation covers. */
+  /**
+   * False when the repository isn't one a connected installation covers.
+   * `projectLinks` names the projects the repository is linked to, with
+   * their links (`repositories`, which this library can't depend on).
+   */
   @Transactional()
-  async received(payload: GitHubPullRequestPayload): Promise<boolean> {
+  async received(
+    payload: GitHubPullRequestPayload,
+    projectLinks: (
+      repositoryId: string,
+    ) => Promise<{ projectId: string; linkId: string }[]>,
+  ): Promise<boolean> {
     const pr = payload.pull_request;
     if (
       !pr ||
@@ -98,6 +108,7 @@ export class PullRequestsService {
       await this.pullRequests.insert(entity);
     }
 
+    const links = await projectLinks(repository.id);
     const bot = `${this.config.get('GITHUB_APP_SLUG', { infer: true }) ?? ''}[bot]`;
     await this.events.emit({
       eventType: 'git.pull-request.updated',
@@ -107,6 +118,8 @@ export class PullRequestsService {
       payload: {
         repositoryId: repository.id,
         repository: repository.fullName,
+        projectIds: links.map((link) => link.projectId),
+        links,
         number: entity.number,
         url: entity.url,
         state: entity.state,

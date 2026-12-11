@@ -446,6 +446,23 @@ export const zAutomationResponse = z.object({
 });
 
 /**
+ * Waits for one of the catalogue's events (`GET /v1/automation-events`)
+ * in the run's project whose fields `when` holds for
+ * (`../docs/workflows.md`, Waiting for an event). Its result has
+ * `outcome` (`received` or `timed_out`), `eventId` and the event's
+ * fields (`steps.<key>.<field>`).
+ *
+ */
+export const zEventStep = z.object({
+  type: z.literal('event'),
+  event: z.string().max(100),
+  when: zCondition.nullish(),
+  timeout: zDuration.nullish(),
+  next: zStepKey.nullish(),
+  onTimeout: zStepKey.nullish(),
+});
+
+/**
  * Goes on to the first case whose `when` holds, else `otherwise`.
  */
 export const zBranchStep = z.object({
@@ -466,6 +483,7 @@ export const zWorkflowStep = z.union([
   zTaskStep,
   zWaitStep,
   zApprovalStep,
+  zEventStep,
   zBranchStep,
   zEndStep,
 ]);
@@ -554,7 +572,7 @@ export const zWorkflowRunResponse = z.object({
 });
 
 /**
- * `running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run.
+ * `running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run.
  */
 export const zWorkflowStepRunStatus = z.enum([
   'running',
@@ -566,9 +584,15 @@ export const zWorkflowStepRunStatus = z.enum([
 export const zWorkflowStepRunResponse = z.object({
   id: z.uuid(),
   key: z.string(),
-  type: z.enum(['task', 'wait', 'approval', 'branch', 'end']),
+  type: z.enum(['task', 'wait', 'approval', 'event', 'branch', 'end']),
   status: zWorkflowStepRunStatus,
   taskId: z.uuid().nullable(),
+  event: z
+    .object({
+      name: z.string(),
+      when: zCondition.nullable(),
+    })
+    .nullable(),
   result: z.record(z.string(), z.string().nullable()).nullable(),
   wakeAt: z.iso.datetime().nullable(),
   startedAt: z.iso.datetime(),

@@ -485,6 +485,7 @@ describe('GitHub: connecting, links, tokens, webhooks (e2e)', () => {
 
   it('follows pull requests on connected repositories', async () => {
     const { api } = await connected();
+    const linked = await link(api.id);
     const pr = (overrides: object = {}) => ({
       action: 'opened',
       installation: { id: 77 },
@@ -529,6 +530,8 @@ describe('GitHub: connecting, links, tokens, webhooks (e2e)', () => {
         {
           repositoryId: api.id,
           repository: 'acme/api',
+          projectIds: [projectId],
+          links: [{ projectId, linkId: linked.id }],
           number: 12,
           url: 'https://github.com/acme/api/pull/12',
           state: 'open',

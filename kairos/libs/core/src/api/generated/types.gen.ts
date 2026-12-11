@@ -575,7 +575,7 @@ export type WorkflowDefinition = {
 };
 
 export type WorkflowStep =
-  TaskStep | WaitStep | ApprovalStep | BranchStep | EndStep;
+  TaskStep | WaitStep | ApprovalStep | EventStep | BranchStep | EndStep;
 
 /**
  * Starts a task in Hephaestus: exactly one of `task` and `template`.
@@ -663,6 +663,43 @@ export type ApprovalStep = {
 };
 
 /**
+ * Waits for one of the catalogue's events (`GET /v1/automation-events`)
+ * in the run's project whose fields `when` holds for
+ * (`../docs/workflows.md`, Waiting for an event). Its result has
+ * `outcome` (`received` or `timed_out`), `eventId` and the event's
+ * fields (`steps.<key>.<field>`).
+ *
+ */
+export type EventStep = {
+  type: 'event';
+  /**
+   * The catalogue's name, e.g. `proxenos.git.pull-request.updated`.
+   */
+  event: string;
+  /**
+   * Over the event's fields (`to`, `workItem.id`, …), compared as
+   * text. A string value may use the run's fields
+   * (`{{trigger.workItem.id}}`, `{{steps.<key>.<result>}}`), filled
+   * in when the step starts. Null or left out takes the first such
+   * event.
+   *
+   */
+  when?: null | Condition;
+  /**
+   * How long it waits (up to 30 days); null or left out waits until the event comes or the run is cancelled.
+   */
+  timeout?: null | Duration;
+  /**
+   * When the event came; none ends the run, succeeded.
+   */
+  next?: null | StepKey;
+  /**
+   * When the timeout passed; none fails the run (`EVENT_TIMED_OUT`).
+   */
+  onTimeout?: null | StepKey;
+};
+
+/**
  * Goes on to the first case whose `when` holds, else `otherwise`.
  */
 export type BranchStep = {
@@ -736,7 +773,7 @@ export type WorkflowRunStatus =
  */
 export type WorkflowRunFailure = null | {
   /**
-   * `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`.
+   * `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`.
    */
   code: string;
   message: string;
@@ -781,7 +818,7 @@ export type WorkflowRunPage = {
 };
 
 /**
- * `running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run.
+ * `running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run.
  */
 export type WorkflowStepRunStatus =
   'running' | 'waiting' | 'completed' | 'cancelled';
@@ -792,9 +829,16 @@ export type WorkflowStepRunResponse = {
    */
   id: string;
   key: string;
-  type: 'task' | 'wait' | 'approval' | 'branch' | 'end';
+  type: 'task' | 'wait' | 'approval' | 'event' | 'branch' | 'end';
   status: WorkflowStepRunStatus;
   taskId: string | null;
+  /**
+   * An event step's event, and the condition it waits for with the run's fields filled in; null for other steps.
+   */
+  event: null | {
+    name: string;
+    when: null | Condition;
+  };
   /**
    * What it came to (`outcome` and the type's fields, `../docs/workflows.md`); null until completed.
    */
@@ -802,7 +846,7 @@ export type WorkflowStepRunResponse = {
     [key: string]: string | null;
   };
   /**
-   * When a wait ends, or an approval times out.
+   * When a wait ends, or an approval or event step times out.
    */
   wakeAt: string | null;
   startedAt: string;
