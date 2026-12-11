@@ -168,6 +168,15 @@ describe("automations", () => {
     expect(
       isApiOnlyTrigger({ type: "github.issue", event: "github.issue.opened" }),
     ).toBe(false);
+    const onEvent = {
+      type: "event" as const,
+      event: "ergon.work-item.status-changed",
+      when: { field: "to", equals: "in_review" },
+    };
+    expect(isApiOnlyTrigger(onEvent)).toBe(true);
+    expect(triggerSummary(onEvent, null)).toBe(
+      "On ergon.work-item.status-changed in this project, when its condition holds.",
+    );
   });
 
   it("builds and reads back an automation for work assigned to an agent", () => {

@@ -126,16 +126,6 @@ export const zGitHubIssueTrigger = z.object({
 });
 
 /**
- * What fires it; `type` says which kind.
- */
-export const zAutomationTrigger = z.union([
-  zGitHubIssueTrigger,
-  zWorkAssignedTrigger,
-  zScheduleTrigger,
-  zTaskOutcomeTrigger,
-]);
-
-/**
  * A task written here. `title` and `instructions` can use the event's
  * fields: `{{issue.number}}`, `{{issue.title}}`, `{{issue.url}}`,
  * `{{repository}}`, `{{author}}` and `{{label}}`. The issue's title is
@@ -201,30 +191,6 @@ export const zAutomationAction = z.object({
     .optional(),
 });
 
-export const zAutomationRequest = z.object({
-  name: z.string().min(1).max(200),
-  description: z.string().max(2000).optional(),
-  trigger: zAutomationTrigger,
-  action: zAutomationAction,
-});
-
-export const zAutomationResponse = z.object({
-  id: z.uuid(),
-  organizationId: z.uuid(),
-  projectId: z.uuid(),
-  name: z.string(),
-  description: z.string(),
-  status: zAutomationStatus,
-  trigger: zAutomationTrigger,
-  action: zAutomationAction,
-  createdBy: z.string(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-  version: z.int().gte(1),
-  nextFireAt: z.iso.datetime().nullable(),
-  ownServiceAccount: z.boolean(),
-});
-
 /**
  * `requested`: the command is sent, Hephaestus hasn't answered; `created`: a task was created (or a workflow run started: `workflowRunId`); `skipped`: its concurrency key's task was still unfinished (policy `skip`); `rejected`: Hephaestus refused it.
  */
@@ -270,6 +236,12 @@ export const zAutomationRunResponse = z.object({
       outcome: z.enum(['failed', 'succeeded', 'paused']),
       agentId: z.uuid(),
       failureReason: z.string().nullable(),
+    }),
+    z.object({
+      eventId: z.uuid(),
+      type: z.literal('event'),
+      event: z.string(),
+      fields: z.record(z.string(), z.string()),
     }),
   ]),
   taskId: z.uuid().nullable(),
@@ -420,6 +392,60 @@ export const zCondition = z.object({
 });
 
 /**
+ * An event another service published (docs/automations.md, The
+ * platform's events): one of the catalogue's (`GET
+ * /v1/automation-events`), in the automation's project. The action's
+ * texts, inputs and concurrency key use the event's fields
+ * (`{{workItem.title}}`, `{{to}}`), a workflow it starts sees them as
+ * `trigger.<name>`. Events Kairos caused never fire it; events a
+ * service account caused only with `includeServiceAccounts`, and never
+ * the automation whose own account caused them.
+ *
+ */
+export const zEventTrigger = z.object({
+  type: z.literal('event'),
+  event: z.string().max(100),
+  when: zCondition.nullish(),
+  includeServiceAccounts: z.boolean().optional(),
+  repositoryLinkId: z.uuid().nullish(),
+});
+
+/**
+ * What fires it; `type` says which kind.
+ */
+export const zAutomationTrigger = z.union([
+  zGitHubIssueTrigger,
+  zWorkAssignedTrigger,
+  zScheduleTrigger,
+  zTaskOutcomeTrigger,
+  zEventTrigger,
+]);
+
+export const zAutomationRequest = z.object({
+  name: z.string().min(1).max(200),
+  description: z.string().max(2000).optional(),
+  trigger: zAutomationTrigger,
+  action: zAutomationAction,
+});
+
+export const zAutomationResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+  name: z.string(),
+  description: z.string(),
+  status: zAutomationStatus,
+  trigger: zAutomationTrigger,
+  action: zAutomationAction,
+  createdBy: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+  nextFireAt: z.iso.datetime().nullable(),
+  ownServiceAccount: z.boolean(),
+});
+
+/**
  * Goes on to the first case whose `when` holds, else `otherwise`.
  */
 export const zBranchStep = z.object({
@@ -471,6 +497,22 @@ export const zWorkflowVersionResponse = z.object({
   updatedAt: z.iso.datetime(),
   publishedAt: z.iso.datetime().nullable(),
   version: z.int().gte(1),
+});
+
+export const zAutomationEvent = z.object({
+  event: z.string(),
+  service: z.string(),
+  summary: z.string(),
+  fields: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string(),
+    }),
+  ),
+});
+
+export const zAutomationEventList = z.object({
+  items: z.array(zAutomationEvent),
 });
 
 export const zWorkflowRunStatus = z.enum([
@@ -667,6 +709,11 @@ export const zIfMatch = z.string().max(256);
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
+
+/**
+ * Every event, by name.
+ */
+export const zListAutomationEventsResponse = zAutomationEventList;
 
 export const zListAutomationsPath = z.object({
   organizationId: z.uuid(),

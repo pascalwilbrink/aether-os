@@ -18,6 +18,7 @@ import { AutomationAccounts, TenancyService } from '@kairos/tenancy';
 import { AutomationEntity } from './automation.entity.js';
 import { AutomationArchivedError } from './automation.errors.js';
 import { AutomationMapper } from './automation.mapper.js';
+import { eventTriggerProblems } from './events/event-triggers.js';
 import { nextFireAt } from './schedules.js';
 import { WorkflowsService } from './workflows/workflows.service.js';
 import {
@@ -250,6 +251,21 @@ export class AutomationsService {
       .getMany();
   }
 
+  /** An organization's active automations on one of the catalogue's events (`EventTriggersListener`). */
+  activeForEvent(
+    organizationId: string,
+    event: string,
+  ): Promise<AutomationEntity[]> {
+    return this.automations
+      .createQueryBuilder('automation')
+      .where('automation.organizationId = :organizationId', { organizationId })
+      .andWhere("automation.status = 'active'")
+      .andWhere("automation.trigger ->> 'type' = 'event'")
+      .andWhere("automation.trigger ->> 'event' = :event", { event })
+      .orderBy('automation.createdAt', 'ASC')
+      .getMany();
+  }
+
   /** An organization's active task outcome triggers' automations (`AutomationRunsService`). */
   activeForTaskOutcomes(organizationId: string): Promise<AutomationEntity[]> {
     return this.automations
@@ -404,6 +420,9 @@ function serviceAccountFor(
 function assertValid(request: ApiTypes.AutomationRequest, now: Date): void {
   const problems = [
     ...triggerProblems(request.trigger, now),
+    ...(request.trigger.type === 'event'
+      ? eventTriggerProblems(request.trigger)
+      : []),
     ...actionProblems(request.trigger, request.action),
   ];
   if (problems.length > 0) throw validationProblem(problems);

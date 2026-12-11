@@ -13,3 +13,9 @@ export type * as HephaestusEvents from './generated/hephaestus-events.gen.js';
 
 /** Ergon's events, as Kairos consumes them (../contracts/ergon.asyncapi.yaml). */
 export type * as ErgonEvents from './generated/ergon-events.gen.js';
+
+/** Seshat's events, as Kairos consumes them (../contracts/seshat.asyncapi.yaml). */
+export type * as SeshatEvents from './generated/seshat-events.gen.js';
+
+/** Kriterion's events, as Kairos consumes them (../contracts/kriterion.asyncapi.yaml). */
+export type * as KriterionEvents from './generated/kriterion-events.gen.js';

@@ -54,7 +54,8 @@ export type AutomationTrigger =
   | GitHubIssueTrigger
   | WorkAssignedTrigger
   | ScheduleTrigger
-  | TaskOutcomeTrigger;
+  | TaskOutcomeTrigger
+  | EventTrigger;
 
 /**
  * A schedule (`../docs/automations.md`, Schedules): fires at each time
@@ -80,6 +81,41 @@ export type ScheduleTrigger = {
   timezone?: string;
   /**
    * One of the project's repository links (Proxenos) the task works in; null or left out for none.
+   */
+  repositoryLinkId?: string | null;
+};
+
+/**
+ * An event another service published (docs/automations.md, The
+ * platform's events): one of the catalogue's (`GET
+ * /v1/automation-events`), in the automation's project. The action's
+ * texts, inputs and concurrency key use the event's fields
+ * (`{{workItem.title}}`, `{{to}}`), a workflow it starts sees them as
+ * `trigger.<name>`. Events Kairos caused never fire it; events a
+ * service account caused only with `includeServiceAccounts`, and never
+ * the automation whose own account caused them.
+ *
+ */
+export type EventTrigger = {
+  type: 'event';
+  /**
+   * The catalogue's name, `<service>.<event type>`, e.g. `ergon.work-item.status-changed`.
+   */
+  event: string;
+  /**
+   * Fires only when it holds, over the event's fields (compared as text); null or left out fires on every such event.
+   */
+  when?: null | Condition;
+  /**
+   * Events a service account caused (an agent's task, another automation, an API key) fire it too. Defaults to false.
+   */
+  includeServiceAccounts?: boolean;
+  /**
+   * One of the project's repository links the task works in; null or
+   * left out for none. For `proxenos.git.pushed`, the pushed
+   * repository's link in the project is used instead (unless
+   * `workInRepository` is off).
+   *
    */
   repositoryLinkId?: string | null;
 };
@@ -394,6 +430,23 @@ export type AutomationRunResponse = {
          * Why it failed; null unless `outcome` is `failed`.
          */
         failureReason: string | null;
+      }
+    | {
+        /**
+         * The platform event's own ID.
+         */
+        eventId: string;
+        type: 'event';
+        /**
+         * The catalogue's name, e.g. `ergon.work-item.status-changed`.
+         */
+        event: string;
+        /**
+         * The event's fields when it fired.
+         */
+        fields: {
+          [key: string]: string;
+        };
       };
   taskId: string | null;
   /**
@@ -652,6 +705,29 @@ export type Condition = {
   exists?: boolean;
 };
 
+export type AutomationEventList = {
+  items: Array<AutomationEvent>;
+};
+
+export type AutomationEvent = {
+  /**
+   * Its name in a trigger, `<service>.<event type>`.
+   */
+  event: string;
+  /**
+   * Who publishes it.
+   */
+  service: string;
+  summary: string;
+  fields: Array<{
+    /**
+     * e.g. `workItem.status`.
+     */
+    name: string;
+    description: string;
+  }>;
+};
+
 export type WorkflowRunStatus =
   'running' | 'succeeded' | 'failed' | 'cancelled';
 
@@ -881,6 +957,35 @@ export type IfMatch = string;
  * Page size.
  */
 export type CommonOpenapiLimit = number;
+
+export type ListAutomationEventsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/v1/automation-events';
+};
+
+export type ListAutomationEventsErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+};
+
+export type ListAutomationEventsError =
+  ListAutomationEventsErrors[keyof ListAutomationEventsErrors];
+
+export type ListAutomationEventsResponses = {
+  /**
+   * Every event, by name.
+   */
+  200: AutomationEventList;
+};
+
+export type ListAutomationEventsResponse =
+  ListAutomationEventsResponses[keyof ListAutomationEventsResponses];
 
 export type ListAutomationsData = {
   body?: never;

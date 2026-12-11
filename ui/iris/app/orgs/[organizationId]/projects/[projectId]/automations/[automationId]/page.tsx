@@ -212,6 +212,11 @@ async function AutomationDetails({ params }: Props) {
                       </td>
                       <td className="py-2 pr-2">The task&apos;s outcome</td>
                     </>
+                  ) : run.event.type === "event" ? (
+                    <>
+                      <td className="py-2 pr-2">{run.event.event}</td>
+                      <td className="py-2 pr-2">The event</td>
+                    </>
                   ) : (
                     <>
                       <td className="py-2 pr-2">

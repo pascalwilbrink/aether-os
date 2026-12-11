@@ -254,6 +254,32 @@ export class AutomationRunsService {
     );
   }
 
+  /**
+   * One of the catalogue's events fired an automation
+   * (`EventTriggersListener`, which matched it): a run, unique per
+   * automation and event, its task or workflow with the event's fields and
+   * no untrusted inputs, and `automation.triggered` with the event's name.
+   */
+  async fireEvent(
+    automation: AutomationEntity,
+    event: { eventId: string; name: string },
+    fields: Record<string, string>,
+    linkId: string | null,
+  ): Promise<void> {
+    const run = await this.insertRun(automation, event.eventId, {
+      eventId: event.eventId,
+      type: 'event',
+      event: event.name,
+      fields,
+    });
+    if (!run) return;
+    await this.dispatch(automation, run.id, fields, linkId, false);
+    await this.announce(automation, run.id, event.name, event.eventId, null);
+    this.logger.log(
+      `Automation ${automation.id} fired on ${event.name} ${event.eventId} (run ${run.id})`,
+    );
+  }
+
   /** Hephaestus created the task a run asked for (or had already). */
   @OnDomainEvent('hephaestus.task.created')
   async onTaskCreated(
