@@ -23,11 +23,13 @@ import {
   type ArtifactStatus,
   type FileContent,
   type PullRequestContent,
+  type TaskPlanContent,
 } from './artifact.entity.js';
 import { ArtifactRejectedError } from './artifact.errors.js';
 import { ArtifactMapper } from './artifact.mapper.js';
 import type { ArtifactResponse } from './dto/artifact.response.js';
 import type { ListArtifactsQuery } from './dto/list-artifacts.query.js';
+import { TaskPlansService } from './task-plans.service.js';
 
 /**
  * What decides which of a completed execution's artifacts need approval: the
@@ -71,6 +73,8 @@ export type NewArtifact = NewArtifactBase &
     | { kind: 'json'; schema?: string | null; content: unknown }
     // Uploaded to Loculus by Hephaestus from the agent's sandbox first.
     | ({ kind: 'file' } & FileContent)
+    // Checked first (`TaskPlans.check`): becomes subtasks once final.
+    | ({ kind: 'task_plan' } & TaskPlanContent)
   );
 
 /** A round of checks, recorded by Hephaestus (never by the agent). */
@@ -132,6 +136,7 @@ export class ArtifactsService {
     private readonly tasks: TasksService,
     private readonly events: HephaestusEvents,
     private readonly approvals: ApprovalPolicies,
+    private readonly plans: TaskPlansService,
   ) {}
 
   /**
@@ -151,11 +156,27 @@ export class ArtifactsService {
           ? Buffer.byteLength(input.description)
           : input.kind === 'file'
             ? 0
-            : Buffer.byteLength(JSON.stringify(input.content ?? null));
+            : input.kind === 'task_plan'
+              ? Buffer.byteLength(JSON.stringify(input))
+              : Buffer.byteLength(JSON.stringify(input.content ?? null));
     if (size > MAX_CONTENT_BYTES) {
       throw new ArtifactRejectedError(
         `The content is ${size} bytes; at most ${MAX_CONTENT_BYTES} are allowed`,
       );
+    }
+    if (input.kind === 'task_plan') {
+      const problems = await this.plans.check(
+        source.organizationId,
+        source.taskId,
+        input,
+      );
+      if (problems.length > 0) {
+        throw new ArtifactRejectedError(
+          `The plan can't become subtasks:\n${problems.map((problem) => `- ${problem}`).join('\n')}`,
+        );
+      }
+      // A plan is the task's outcome: its subtasks do the work.
+      input = { ...input, primary: true };
     }
     if (input.revisionOf) {
       const revised = await this.artifacts.findOneBy({
@@ -238,6 +259,18 @@ export class ArtifactsService {
       },
     });
     return this.mapper.toResponse(entity);
+  }
+
+  /**
+   * When the execution's final outcome is a `task_plan`: makes its entries
+   * subtasks and the task `waiting` (`TaskPlansService.materialize`), true.
+   */
+  materializePlan(
+    organizationId: string,
+    taskId: string,
+    executionId: string,
+  ): Promise<boolean> {
+    return this.plans.materialize(organizationId, taskId, executionId);
   }
 
   /**

@@ -1338,10 +1338,10 @@ export interface components {
         TaskDeliverable: {
             key: string;
             /**
-             * @description The artifact kind it is (task plans and documents later).
+             * @description The artifact kind it is (documents later). A `task_plan` deliverable is the plan the agent submits with `submit_plan`.
              * @enum {string}
              */
-            kind: "text" | "json" | "file" | "pull_request";
+            kind: "text" | "json" | "file" | "pull_request" | "task_plan";
             description: string;
             /** @description The task's main outcome; the artifact submitted for it becomes the primary one. */
             primary?: boolean;
@@ -1682,8 +1682,14 @@ export interface components {
             taskTemplateId: string | null;
             /** @description Pinned when it was created, like the agent version. */
             taskTemplateVersion: number | null;
-            /** @description Where it came from, when not from a request (a council's plan). */
+            /** @description Where it came from, when not from a request (a council's plan, or a task's plan). */
             origin: components["schemas"]["TaskOrigin"] | null;
+            /**
+             * @description The task plan it waits on (docs/tasks.md, Task plans): its
+             *     `task_plan` artifact became its subtasks, and it settles with
+             *     them. Null for a task without one.
+             */
+            plan: components["schemas"]["TaskPlanReference"] | null;
             /** @description The Ergon work item it's done for; null for other tasks. */
             workContext: components["schemas"]["TaskWorkContext"] | null;
             /** Format: date-time */
@@ -1830,6 +1836,40 @@ export interface components {
              */
             kind: "file";
         };
+        TaskPlanArtifact: components["schemas"]["ArtifactBase"] & {
+            /** @constant */
+            kind: "task_plan";
+            /** @description The approach */
+            summary: string;
+            entries: components["schemas"]["TaskPlanEntry"][];
+            /** @description The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact. */
+            outcomeEntryKey: string | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "task_plan";
+        };
+        /** @description One subtask to create, with the same brief as a task (docs/tasks.md, Task fields). */
+        TaskPlanEntry: {
+            key: string;
+            title: string;
+            description: string;
+            expectedOutcome?: string;
+            requirements?: components["schemas"]["TaskItem"][];
+            constraints?: components["schemas"]["TaskItem"][];
+            deliverables?: components["schemas"]["TaskDeliverable"][];
+            /** @description Its definition of done; `judge` checks aren't allowed in a plan yet. */
+            acceptanceCriteria?: components["schemas"]["AcceptanceCriterionRequest"][];
+            /**
+             * Format: uuid
+             * @description The agent to do it (its published version is pinned when the subtask is created); null or left out is the planning task's agent.
+             */
+            agentId?: string | null;
+            /** @description Keys of entries that must succeed first. */
+            dependsOn?: string[];
+        };
         CriterionResult: {
             key: string;
             /** @enum {string} */
@@ -1838,7 +1878,7 @@ export interface components {
             output: string;
         };
         /** @description One artifact; `kind` says which (an open set). */
-        ArtifactResponse: components["schemas"]["TextArtifact"] | components["schemas"]["JsonArtifact"] | components["schemas"]["VerificationArtifact"] | components["schemas"]["PullRequestArtifact"] | components["schemas"]["FileArtifact"];
+        ArtifactResponse: components["schemas"]["TextArtifact"] | components["schemas"]["JsonArtifact"] | components["schemas"]["VerificationArtifact"] | components["schemas"]["PullRequestArtifact"] | components["schemas"]["FileArtifact"] | components["schemas"]["TaskPlanArtifact"];
         ArtifactApprovalRequirement: {
             /**
              * @description `task`: its `review.artifactKinds` names the kind; `policy`: the organization's policies require it (or couldn't be evaluated: then it fails closed).
@@ -2248,9 +2288,34 @@ export interface components {
             roundId: string | null;
             createdAt: components["schemas"]["Timestamp"];
         };
+        /** @description Where a task came from when not from a request; `kind` says which. */
+        TaskOrigin: components["schemas"]["CouncilPlanTaskOrigin"] | components["schemas"]["TaskPlanTaskOrigin"];
+        /** @description A subtask made from an entry of its parent's `task_plan` artifact (docs/tasks.md, Task plans). */
+        TaskPlanTaskOrigin: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "task-plan";
+            /** Format: uuid */
+            planArtifactId: string;
+            entryKey: string;
+        };
+        TaskPlanReference: {
+            /**
+             * Format: uuid
+             * @description The `task_plan` artifact.
+             */
+            artifactId: string;
+            /** @description The entry whose primary artifact becomes the task's once all succeed; null keeps the plan as its primary artifact. */
+            outcomeEntryKey: string | null;
+        };
         /** @description A task made from a council's plan (docs/councils.md, Planning and delegation). */
-        TaskOrigin: {
-            /** @enum {string} */
+        CouncilPlanTaskOrigin: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             kind: "council-plan";
             /** Format: uuid */
             sessionId: string;

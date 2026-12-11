@@ -228,6 +228,16 @@ function contentOf(artifact: ApiTypes.ArtifactResponse): string | null {
       return `Pull request from ${artifact.branch} into ${artifact.baseBranch} of ${artifact.repository}.\n\n${artifact.description}`;
     case 'file':
       return `A file: ${artifact.fileName} (${artifact.contentType}, ${artifact.sizeBytes} bytes). Its content isn't shown.`;
+    case 'task_plan':
+      return JSON.stringify(
+        {
+          summary: artifact.summary,
+          entries: artifact.entries,
+          outcomeEntryKey: artifact.outcomeEntryKey,
+        },
+        null,
+        2,
+      );
     default:
       return null;
   }

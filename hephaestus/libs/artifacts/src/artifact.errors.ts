@@ -11,6 +11,17 @@ export class ArtifactRejectedError extends Error {
   }
 }
 
+/**
+ * A final plan that can't become subtasks any more (an agent archived since
+ * it was checked): the planning task fails.
+ */
+export class TaskPlanUnusableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TaskPlanUnusableError';
+  }
+}
+
 /** Only drafts are reviewed. */
 export class ArtifactNotDraftError extends DomainError {
   constructor(artifactId: string, status: string) {

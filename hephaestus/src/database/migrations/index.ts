@@ -48,6 +48,7 @@ import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { ArtifactApprovalRequirements1796700000000 } from './1796700000000-ArtifactApprovalRequirements.js';
 import { RateLimitWindows1796800000000 } from './1796800000000-RateLimitWindows.js';
 import { TaskConcurrencyLimits1797700000000 } from './1797700000000-TaskConcurrencyLimits.js';
+import { TaskPlans1798500000000 } from './1798500000000-TaskPlans.js';
 import { ToolServerVersions1797300000000 } from './1797300000000-ToolServerVersions.js';
 
 /**
@@ -108,4 +109,5 @@ export const migrations = [
   RateLimitWindows1796800000000,
   ToolServerVersions1797300000000,
   TaskConcurrencyLimits1797700000000,
+  TaskPlans1798500000000,
 ];

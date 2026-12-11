@@ -348,9 +348,9 @@ export type TaskItem = {
 export type TaskDeliverable = {
     key: string;
     /**
-     * The artifact kind it is (task plans and documents later).
+     * The artifact kind it is (documents later). A `task_plan` deliverable is the plan the agent submits with `submit_plan`.
      */
-    kind: 'text' | 'json' | 'file' | 'pull_request';
+    kind: 'text' | 'json' | 'file' | 'pull_request' | 'task_plan';
     description: string;
     /**
      * The task's main outcome; the artifact submitted for it becomes the primary one.
@@ -763,9 +763,16 @@ export type TaskResponse = {
      */
     taskTemplateVersion: number | null;
     /**
-     * Where it came from, when not from a request (a council's plan).
+     * Where it came from, when not from a request (a council's plan, or a task's plan).
      */
     origin: TaskOrigin | null;
+    /**
+     * The task plan it waits on (docs/tasks.md, Task plans): its
+     * `task_plan` artifact became its subtasks, and it settles with
+     * them. Null for a task without one.
+     *
+     */
+    plan: TaskPlanReference | null;
     /**
      * The Ergon work item it's done for; null for other tasks.
      */
@@ -895,6 +902,44 @@ export type FileArtifact = ArtifactBase & {
     sha256: string;
 };
 
+export type TaskPlanArtifact = ArtifactBase & {
+    kind: 'task_plan';
+    /**
+     * The approach
+     */
+    summary: string;
+    entries: Array<TaskPlanEntry>;
+    /**
+     * The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact.
+     */
+    outcomeEntryKey: string | null;
+};
+
+/**
+ * One subtask to create, with the same brief as a task (docs/tasks.md, Task fields).
+ */
+export type TaskPlanEntry = {
+    key: string;
+    title: string;
+    description: string;
+    expectedOutcome?: string;
+    requirements?: Array<TaskItem>;
+    constraints?: Array<TaskItem>;
+    deliverables?: Array<TaskDeliverable>;
+    /**
+     * Its definition of done; `judge` checks aren't allowed in a plan yet.
+     */
+    acceptanceCriteria?: Array<AcceptanceCriterionRequest>;
+    /**
+     * The agent to do it (its published version is pinned when the subtask is created); null or left out is the planning task's agent.
+     */
+    agentId?: string | null;
+    /**
+     * Keys of entries that must succeed first.
+     */
+    dependsOn?: Array<string>;
+};
+
 export type CriterionResult = {
     key: string;
     outcome: 'passed' | 'failed' | 'manual';
@@ -917,7 +962,9 @@ export type ArtifactResponse = ({
     kind: 'pull_request';
 } & PullRequestArtifact) | ({
     kind: 'file';
-} & FileArtifact);
+} & FileArtifact) | ({
+    kind: 'task_plan';
+} & TaskPlanArtifact);
 
 export type ArtifactApprovalRequirement = {
     /**
@@ -1425,9 +1472,38 @@ export type SessionMessage = {
 };
 
 /**
+ * Where a task came from when not from a request; `kind` says which.
+ */
+export type TaskOrigin = ({
+    kind: 'council-plan';
+} & CouncilPlanTaskOrigin) | ({
+    kind: 'task-plan';
+} & TaskPlanTaskOrigin);
+
+/**
+ * A subtask made from an entry of its parent's `task_plan` artifact (docs/tasks.md, Task plans).
+ */
+export type TaskPlanTaskOrigin = {
+    kind: 'task-plan';
+    planArtifactId: string;
+    entryKey: string;
+};
+
+export type TaskPlanReference = {
+    /**
+     * The `task_plan` artifact.
+     */
+    artifactId: string;
+    /**
+     * The entry whose primary artifact becomes the task's once all succeed; null keeps the plan as its primary artifact.
+     */
+    outcomeEntryKey: string | null;
+};
+
+/**
  * A task made from a council's plan (docs/councils.md, Planning and delegation).
  */
-export type TaskOrigin = {
+export type CouncilPlanTaskOrigin = {
     kind: 'council-plan';
     sessionId: string;
     planId: string;

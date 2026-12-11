@@ -108,6 +108,31 @@ export function ArtifactContent({ artifact }: { artifact: Artifact }) {
           ) : null}
         </div>
       );
+    case "task_plan":
+      return (
+        <div className="space-y-2 text-sm">
+          <p>{artifact.summary}</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            {artifact.entries.map((entry) => (
+              <li key={entry.key}>
+                <span className="font-medium">{entry.title}</span>{" "}
+                <span className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                  {entry.key}
+                  {entry.dependsOn?.length
+                    ? ` · after ${entry.dependsOn.join(", ")}`
+                    : ""}
+                  {entry.key === artifact.outcomeEntryKey
+                    ? " · the outcome"
+                    : ""}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-zinc-600 dark:text-zinc-400">
+            Each entry becomes a subtask once the plan is final.
+          </p>
+        </div>
+      );
     default:
       return null;
   }

@@ -5,6 +5,8 @@ import { createTool } from '@mastra/core/tools';
 import { Workspace } from '@mastra/core/workspace';
 import { z } from 'zod';
 
+import type { ApiTypes } from '@hephaestus/core';
+
 import {
   BudgetExceededError,
   ModelGateway,
@@ -13,7 +15,12 @@ import {
   type ResolvedModel,
 } from '@hephaestus/models';
 
-import type { NewArtifact } from '@hephaestus/artifacts';
+import {
+  MAX_PLAN_DEPTH,
+  MAX_PLAN_ENTRIES,
+  MAX_TREE_TASKS,
+  type NewArtifact,
+} from '@hephaestus/artifacts';
 import {
   NoPolicyChecks,
   PolicyChecks,
@@ -224,6 +231,7 @@ export class MastraAgentRuntime extends AgentRuntime {
       tools: {
         ...connected.tools,
         submit_artifact: submitArtifactTool(artifacts),
+        submit_plan: submitPlanTool(artifacts),
         // The project's knowledge, with the task's own token.
         ...(this.knowledge.available
           ? knowledgeTools(this.knowledge, {
@@ -263,32 +271,34 @@ export class MastraAgentRuntime extends AgentRuntime {
 
     try {
       const result = await agent.generate(
-        withKeeping(
-          withKnowledge(
-            withSkills(
-              withTools(
-                withPinnedContext(
-                  withInputs(
-                    promptFor(
-                      task,
-                      revisions,
-                      failedChecks,
-                      repository,
-                      conflict,
+        withPlanning(
+          withKeeping(
+            withKnowledge(
+              withSkills(
+                withTools(
+                  withPinnedContext(
+                    withInputs(
+                      promptFor(
+                        task,
+                        revisions,
+                        failedChecks,
+                        repository,
+                        conflict,
+                      ),
+                      inputFiles ?? [],
                     ),
-                    inputFiles ?? [],
+                    pinned ?? [],
+                    this.knowledge.available,
                   ),
-                  pinned ?? [],
-                  this.knowledge.available,
+                  Object.keys(connected.tools),
                 ),
-                Object.keys(connected.tools),
+                skills,
+                Boolean(sandbox?.exec),
               ),
-              skills,
-              Boolean(sandbox?.exec),
+              this.knowledge.available,
             ),
-            this.knowledge.available,
+            { sandbox: Boolean(sandbox), files: Boolean(files), repository },
           ),
-          { sandbox: Boolean(sandbox), files: Boolean(files), repository },
         ),
         {
           abortSignal: signal,
@@ -736,6 +746,178 @@ function submitArtifactTool(artifacts: ArtifactSink) {
       return artifacts.submit(artifact);
     },
   });
+}
+
+/**
+ * When the work is too big for one run (docs/tasks.md, Task plans): the
+ * agent may split it into subtasks with submit_plan.
+ */
+export function withPlanning(prompt: string): string {
+  return [
+    prompt,
+    '',
+    '## Splitting the work',
+    '',
+    `When this task is too big to do well in one run, split it with submit_plan instead of doing it: up to ${MAX_PLAN_ENTRIES} entries, each a task one run can finish, with its own brief and acceptance criteria, and \`dependsOn\` for the order. ` +
+      "Each entry becomes a subtask, run by this task's agent unless the entry names another, in the same repository (sharing this task's branch); this task then waits for them, and succeeds when they all have. " +
+      'A plan is your outcome: submit it last, and only when the subtasks will do all the work. ' +
+      `Plans nest at most ${MAX_PLAN_DEPTH} levels deep, with at most ${MAX_TREE_TASKS} tasks in the tree.`,
+  ].join('\n');
+}
+
+const planCriterion = z.object({
+  key: z.string().min(1).max(64),
+  description: z.string().min(1).max(2000),
+  requirementKey: z
+    .string()
+    .optional()
+    .describe('The requirement or constraint it checks'),
+  type: z
+    .enum(['command', 'artifact', 'manual'])
+    .describe(
+      'command: a shell command that must exit 0 in the sandbox; artifact: a deliverable was submitted; manual: left to a reviewer',
+    ),
+  command: z.string().max(4000).optional().describe('For type command'),
+  timeoutSeconds: z.number().int().min(1).max(3600).optional(),
+  deliverable: z
+    .string()
+    .optional()
+    .describe("For type artifact: the deliverable's key"),
+});
+
+const planItem = z.object({
+  key: z.string().min(1).max(64),
+  description: z.string().min(1).max(2000),
+});
+
+/**
+ * The tool an agent splits its task into subtasks with (docs/tasks.md,
+ * Task plans): a `task_plan` artifact, checked when it's submitted (every
+ * problem is a tool error the agent sees), made into subtasks once the run
+ * completes (or a reviewer approves it).
+ */
+function submitPlanTool(artifacts: ArtifactSink) {
+  return createTool({
+    id: 'submit_plan',
+    description:
+      'Split this task into subtasks instead of doing it all in this run. Each entry becomes a subtask with its own brief and checks; ' +
+      'this task waits for them and succeeds when they all have. The plan is your outcome: submit it last. ' +
+      'Every problem with the plan comes back as an error, so you can fix it and submit it again.',
+    inputSchema: z.object({
+      summary: z
+        .string()
+        .min(1)
+        .max(4000)
+        .describe('The approach, in a few sentences'),
+      entries: z
+        .array(
+          z.object({
+            key: z
+              .string()
+              .regex(/^[a-z0-9][a-z0-9-]{0,62}$/)
+              .describe('Lowercase letters, digits and dashes; unique'),
+            title: z.string().min(1).max(200),
+            description: z
+              .string()
+              .min(1)
+              .max(20000)
+              .describe(
+                'What to do and why, for an agent that knows nothing else',
+              ),
+            expectedOutcome: z.string().max(4000).optional(),
+            requirements: z.array(planItem).max(50).optional(),
+            constraints: z.array(planItem).max(50).optional(),
+            deliverables: z
+              .array(
+                z.object({
+                  key: z.string().min(1).max(64),
+                  kind: z.enum(['text', 'json', 'file', 'pull_request']),
+                  description: z.string().min(1).max(2000),
+                  primary: z.boolean().optional(),
+                  path: z.string().max(255).optional(),
+                }),
+              )
+              .max(20)
+              .optional(),
+            acceptanceCriteria: z.array(planCriterion).max(50).optional(),
+            agentId: z
+              .string()
+              .uuid()
+              .optional()
+              .describe(
+                "Another agent to run it; this task's agent if left out",
+              ),
+            dependsOn: z
+              .array(z.string())
+              .max(20)
+              .optional()
+              .describe('Keys of entries that must succeed first'),
+          }),
+        )
+        .min(1)
+        .max(MAX_PLAN_ENTRIES),
+      outcomeEntry: z
+        .string()
+        .optional()
+        .describe(
+          "The key of the entry whose outcome becomes this task's (e.g. the one that finishes the pull request); the plan itself if left out",
+        ),
+      deliverable: z
+        .string()
+        .min(1)
+        .max(64)
+        .optional()
+        .describe(
+          "The key of the task's deliverable this plan is, when it's one of them",
+        ),
+    }),
+    execute: async (input) =>
+      artifacts.submit({
+        kind: 'task_plan',
+        title: 'Plan',
+        summary: input.summary,
+        outcomeEntryKey: input.outcomeEntry ?? null,
+        entries: input.entries.map(({ acceptanceCriteria, ...entry }) => ({
+          ...entry,
+          ...(acceptanceCriteria
+            ? { acceptanceCriteria: acceptanceCriteria.map(criterionOf) }
+            : {}),
+        })),
+        deliverableKey: input.deliverable,
+        primary: true,
+      }),
+  });
+}
+
+/** A flat criterion as the agent gives it, as a task's. */
+function criterionOf(
+  criterion: z.infer<typeof planCriterion>,
+): ApiTypes.AcceptanceCriterionRequest {
+  const check: ApiTypes.CriterionCheck =
+    criterion.type === 'command'
+      ? {
+          type: 'command',
+          command: criterion.command ?? '',
+          ...(criterion.timeoutSeconds
+            ? { timeoutSeconds: criterion.timeoutSeconds }
+            : {}),
+        }
+      : criterion.type === 'artifact'
+        ? {
+            type: 'artifact',
+            ...(criterion.deliverable
+              ? { deliverable: criterion.deliverable }
+              : {}),
+          }
+        : { type: 'manual' };
+  return {
+    key: criterion.key,
+    description: criterion.description,
+    ...(criterion.requirementKey
+      ? { requirementKey: criterion.requirementKey }
+      : {}),
+    check,
+  };
 }
 
 /**

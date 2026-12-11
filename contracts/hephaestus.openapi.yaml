@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.36.0
+  version: 0.37.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -2136,8 +2136,8 @@ components:
         key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
         kind:
           type: string
-          enum: [text, json, file, pull_request]
-          description: The artifact kind it is (task plans and documents later).
+          enum: [text, json, file, pull_request, task_plan]
+          description: The artifact kind it is (documents later). A `task_plan` deliverable is the plan the agent submits with `submit_plan`.
         description: { type: string, minLength: 1, maxLength: 4000 }
         primary:
           type: boolean
@@ -2606,6 +2606,7 @@ components:
           taskTemplateId,
           taskTemplateVersion,
           origin,
+          plan,
           workContext,
           createdAt,
           updatedAt,
@@ -2713,7 +2714,15 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaskOrigin"
             - type: "null"
-          description: Where it came from, when not from a request (a council's plan).
+          description: Where it came from, when not from a request (a council's plan, or a task's plan).
+        plan:
+          description: |
+            The task plan it waits on (docs/tasks.md, Task plans): its
+            `task_plan` artifact became its subtasks, and it settles with
+            them. Null for a task without one.
+          oneOf:
+            - $ref: "#/components/schemas/TaskPlanReference"
+            - type: "null"
         workContext:
           description: The Ergon work item it's done for; null for other tasks.
           oneOf:
@@ -2911,6 +2920,67 @@ components:
             contentType: { type: string }
             sizeBytes: { type: integer, minimum: 0 }
             sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    TaskPlanArtifact:
+      allOf:
+        - $ref: "#/components/schemas/ArtifactBase"
+        - type: object
+          required: [kind, summary, entries, outcomeEntryKey]
+          description: |
+            Work broken into subtasks (docs/tasks.md, Task plans), submitted
+            by the agent with `submit_plan`. Once final (approved, when it
+            needed approval), each entry becomes a subtask of the task, in
+            its repository, as its service account, and the task waits for
+            them (`waiting`): it succeeds when they all have, its primary
+            artifact the deliverable entry's (or the plan's), and fails
+            (`subtask_failed`) when one fails or is cancelled.
+          properties:
+            kind: { type: string, const: task_plan }
+            summary:
+              { type: string, description: The approach, in a few sentences. }
+            entries:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items: { $ref: "#/components/schemas/TaskPlanEntry" }
+            outcomeEntryKey:
+              type: [string, "null"]
+              description: The entry whose primary artifact is the plan's real outcome (e.g. the one that opens the pull request); null keeps the plan as the task's primary artifact.
+    TaskPlanEntry:
+      type: object
+      additionalProperties: false
+      required: [key, title, description]
+      description: One subtask to create, with the same brief as a task (docs/tasks.md, Task fields).
+      properties:
+        key: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 20000 }
+        expectedOutcome: { type: string, maxLength: 5000 }
+        requirements:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/TaskItem" }
+        constraints:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/TaskItem" }
+        deliverables:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/TaskDeliverable" }
+        acceptanceCriteria:
+          type: array
+          maxItems: 50
+          description: Its definition of done; `judge` checks aren't allowed in a plan yet.
+          items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
+        agentId:
+          type: [string, "null"]
+          format: uuid
+          description: The agent to do it (its published version is pinned when the subtask is created); null or left out is the planning task's agent.
+        dependsOn:
+          type: array
+          maxItems: 20
+          description: Keys of entries that must succeed first.
+          items: { type: string }
     CriterionResult:
       type: object
       additionalProperties: false
@@ -2931,9 +3001,11 @@ components:
         - $ref: "#/components/schemas/VerificationArtifact"
         - $ref: "#/components/schemas/PullRequestArtifact"
         - $ref: "#/components/schemas/FileArtifact"
+        - $ref: "#/components/schemas/TaskPlanArtifact"
       discriminator:
         propertyName: kind
         mapping:
+          task_plan: "#/components/schemas/TaskPlanArtifact"
           text: "#/components/schemas/TextArtifact"
           json: "#/components/schemas/JsonArtifact"
           verification: "#/components/schemas/VerificationArtifact"
@@ -3621,6 +3693,35 @@ components:
           description: The deliberation round a member's answer belongs to.
         createdAt: { $ref: "#/components/schemas/Timestamp" }
     TaskOrigin:
+      description: Where a task came from when not from a request; `kind` says which.
+      oneOf:
+        - $ref: "#/components/schemas/CouncilPlanTaskOrigin"
+        - $ref: "#/components/schemas/TaskPlanTaskOrigin"
+      discriminator:
+        propertyName: kind
+        mapping:
+          council-plan: "#/components/schemas/CouncilPlanTaskOrigin"
+          task-plan: "#/components/schemas/TaskPlanTaskOrigin"
+    TaskPlanTaskOrigin:
+      type: object
+      additionalProperties: false
+      description: A subtask made from an entry of its parent's `task_plan` artifact (docs/tasks.md, Task plans).
+      required: [kind, planArtifactId, entryKey]
+      properties:
+        kind: { type: string, enum: [task-plan] }
+        planArtifactId: { type: string, format: uuid }
+        entryKey: { type: string }
+    TaskPlanReference:
+      type: object
+      additionalProperties: false
+      required: [artifactId, outcomeEntryKey]
+      properties:
+        artifactId:
+          { type: string, format: uuid, description: The `task_plan` artifact. }
+        outcomeEntryKey:
+          type: [string, "null"]
+          description: The entry whose primary artifact becomes the task's once all succeed; null keeps the plan as its primary artifact.
+    CouncilPlanTaskOrigin:
       type: object
       description: A task made from a council's plan (docs/councils.md, Planning and delegation).
       required:

@@ -10,6 +10,7 @@ import { ArtifactMapper } from './artifact.mapper.js';
 import { ArtifactsController } from './artifacts.controller.js';
 import { ArtifactsService } from './artifacts.service.js';
 import { ReviewsService } from './reviews.service.js';
+import { TaskPlansService } from './task-plans.service.js';
 
 @Module({
   imports: [
@@ -19,7 +20,12 @@ import { ReviewsService } from './reviews.service.js';
     TenancyModule,
   ],
   controllers: [ArtifactsController],
-  providers: [ArtifactsService, ReviewsService, ArtifactMapper],
-  exports: [ArtifactsService],
+  providers: [
+    ArtifactsService,
+    ReviewsService,
+    TaskPlansService,
+    ArtifactMapper,
+  ],
+  exports: [ArtifactsService, TaskPlansService],
 })
 export class ArtifactsModule {}
