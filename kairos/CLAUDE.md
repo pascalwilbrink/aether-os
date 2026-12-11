@@ -12,7 +12,7 @@ It follows `../docs/engineering.md` like Proxenos: NestJS 12 (ESM, TypeScript 6)
 
 ```bash
 pnpm install                   # from the workspace root (../)
-cp .env.example .env           # once; then `docker compose up -d` in ../ for Postgres and RabbitMQ
+pnpm env:sync                  # at the root (../), once `cp .env.example .env` there; then `docker compose up -d` in ../ for Postgres and RabbitMQ
 pnpm start:dev                 # build, run migrations, then watch mode on $PORT (default 3005)
 pnpm build
 pnpm lint

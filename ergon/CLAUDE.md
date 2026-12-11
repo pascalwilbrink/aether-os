@@ -396,7 +396,7 @@ The first slice, on port `3013` with its own database `ergon`:
 - **Events** through the outbox to `ergon.events`; consumed: Polis's `person.*`, Agora's `agent.created` / `.archived` and Hephaestus's `task.*` (queues `ergon.polis-events`, `ergon.agora-events`, `ergon.hephaestus-events`).
 
 ```bash
-cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3013)
+pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3013)
 pnpm test                                # unit tests (the lifecycle, the dependency graph)
 pnpm test:e2e                            # the API against Postgres and RabbitMQ (Testcontainers)
 pnpm generate:api                        # types and Zod from ../contracts/ergon.*.yaml

@@ -61,7 +61,7 @@ The same as every service (`../docs/engineering.md`), on Themis's template:
 Configuration (`.env.example`): `DATABASE_URL`, `RABBITMQ_URL`, `PISTIS_ISSUER`, `POLIS_URL`, `PISTIS_CLIENT_ID` (`kriterion`) and `PISTIS_CLIENT_SECRET` (`kriterion-dev-secret` locally), `PYLON_URL`, `JUDGE_TIMEOUT_MS` (120 s per model call), `EVALUATION_COST_INTERVAL_MS` (60 s: how often running evaluations' cost is checked; 0 never, as in tests).
 
 ```bash
-cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3018)
+pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3018)
 pnpm generate:api                        # types and Zod from ../contracts/kriterion.openapi.yaml, events, Polis's client
 pnpm build | lint | test
 pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)

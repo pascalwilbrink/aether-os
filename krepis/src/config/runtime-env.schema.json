@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Variables every NestJS service reads through Krepis outside its zEnv: telemetry (otel/start-telemetry.ts), logging (logging/logger.ts) and its own secrets from OpenBao (startup/load-own-secrets.ts). scripts/env/schemas.mjs merges them into each service's env.schema.json.",
+  "type": "object",
+  "properties": {
+    "OTEL_EXPORTER_OTLP_ENDPOINT": {
+      "type": "string",
+      "format": "uri",
+      "description": "The OpenTelemetry Collector; without it (or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) no telemetry starts."
+    },
+    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": {
+      "type": "string",
+      "format": "uri",
+      "description": "Where traces go, when not OTEL_EXPORTER_OTLP_ENDPOINT."
+    },
+    "OTEL_SDK_DISABLED": {
+      "type": "string",
+      "enum": ["true", "false"],
+      "description": "true starts no telemetry."
+    },
+    "OTEL_LOGS_EXPORTER": {
+      "type": "string",
+      "description": "none keeps logs on stdout only."
+    },
+    "OTEL_METRICS_EXPORTER": {
+      "type": "string",
+      "default": "none"
+    },
+    "LOG_LEVEL": {
+      "type": "string",
+      "enum": ["error", "warn", "info", "debug", "verbose"],
+      "default": "info"
+    },
+    "LOG_FORMAT": {
+      "type": "string",
+      "enum": ["json", "pretty"],
+      "default": "json"
+    },
+    "OPENBAO_ADDR": {
+      "type": "string",
+      "format": "uri",
+      "description": "OpenBao, for the service's own secrets (OPENBAO_SECRETS) and tenants' secrets."
+    },
+    "OPENBAO_TOKEN": {
+      "type": "string",
+      "description": "Signs in to OpenBao; or Kubernetes auth with OPENBAO_ROLE."
+    },
+    "OPENBAO_ROLE": {
+      "type": "string",
+      "description": "Kubernetes auth role, with the pod's service account token."
+    },
+    "OPENBAO_AUTH_MOUNT": {
+      "type": "string",
+      "default": "kubernetes"
+    },
+    "OPENBAO_SECRETS": {
+      "type": "string",
+      "description": "The service's own secrets to load when it starts: NAME=path,NAME=path."
+    },
+    "OPENBAO_TEMPLATES": {
+      "type": "string",
+      "description": "Variables whose {NAME} placeholders are filled from loaded secrets."
+    }
+  }
+}

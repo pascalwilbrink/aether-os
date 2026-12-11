@@ -8,7 +8,7 @@ Echo is Aether-os's **voice** service: a [Pipecat](https://pipecat.ai) server in
 
 Port **`3017`**. Python (`pyproject.toml`, managed with `uv`). A small `package.json` puts it in the pnpm workspace so the root scripts reach it: `pnpm start:dev`, `pnpm lint`, `pnpm format:check` and `pnpm test` run `uv` through `scripts/uv.sh`, which skips Echo with a note where `uv` isn't installed (and fails in CI, which installs it). It has no `build`.
 
-Status: **scaffold.** A FastAPI app with `/health/live` and `/health`, its settings (`src/echo/config.py`) and tests. No WebRTC endpoint, no Pipecat pipeline, no token checks yet, and `pipecat-ai` isn't a dependency yet.
+Status: **scaffold.** A FastAPI app with `/health/live` and `/health`, its settings (`src/echo/config.py`, read from the process's environment only: `pnpm env:sync` writes `echo/.env` from the root `.env`, with `config/env.schema.json`, but nothing loads it yet) and tests. No WebRTC endpoint, no Pipecat pipeline, no token checks yet, and `pipecat-ai` isn't a dependency yet.
 
 Read the root `../CLAUDE.md` first, then `../docs/interaction.md` (Voice): the design is there.
 
