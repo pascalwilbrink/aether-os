@@ -3,7 +3,7 @@ import { Module, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { HealthRegistry, type Env } from '@hephaestus/core';
+import { HealthRegistry, sandboxLimitsOf, type Env } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { ArtifactsModule } from '@hephaestus/artifacts';
 import { ModelGateway, ModelsModule } from '@hephaestus/models';
@@ -139,6 +139,7 @@ import {
         memoryMb: config.get('SANDBOX_MEMORY_MB', { infer: true }),
         pidsLimit: config.get('SANDBOX_PIDS_LIMIT', { infer: true }),
         workspaceMb: config.get('SANDBOX_WORKSPACE_MB', { infer: true }),
+        limits: sandboxLimitsOf((key) => config.get(key, { infer: true })),
         allowedHosts: config.get('SANDBOX_ALLOWED_HOSTS', { infer: true }),
         lifetimeMs:
           config.get('RUNNER_PROVISIONING_TIMEOUT_MS', { infer: true }) +

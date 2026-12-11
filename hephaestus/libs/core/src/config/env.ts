@@ -122,6 +122,24 @@ export const zEnv = z.object({
   SANDBOX_DRIVER: z.enum(['none', 'docker']).default('none'),
   /** The image sandboxes run; it needs a shell (`sh`). */
   SANDBOX_IMAGE: z.string().min(1).default('node:22-slim'),
+  /**
+   * Images agent versions may choose for their sandboxes
+   * (`runtime.sandboxImage`), besides `SANDBOX_IMAGE` (comma-separated,
+   * exact references).
+   */
+  SANDBOX_IMAGES: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((image) => image.trim())
+        .filter(Boolean),
+    ),
+  /** The most memory an agent version may give its sandbox (MiB). */
+  SANDBOX_MAX_MEMORY_MB: z.coerce.number().int().min(64).default(8192),
+  /** The largest /workspace an agent version may give its sandbox (MiB). */
+  SANDBOX_MAX_WORKSPACE_MB: z.coerce.number().int().min(16).default(8192),
   /** `uid[:gid]` sandboxes run as: never root. */
   SANDBOX_USER: z
     .string()

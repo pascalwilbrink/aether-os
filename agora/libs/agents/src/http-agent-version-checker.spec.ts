@@ -122,6 +122,29 @@ describe('HttpAgentVersionChecker', () => {
     expect(requests.at(-1)?.body).toEqual({ tools: [] });
   });
 
+  it("asks Hephaestus about the runtime's sandbox, and passes on its refusal", async () => {
+    const runtime = {
+      provider: 'mastra',
+      executionMode: 'coding' as const,
+      sandboxRequired: true,
+      sandboxImage: 'ghcr.io/example/other:1',
+    };
+    answers.push({
+      status: 409,
+      body: { code: 'AGENT_RUNTIME_INVALID', detail: 'Not an allowed image.' },
+    });
+
+    const error = await checker()
+      .assertChoosable(orgId, { ...choices, runtime })
+      .catch((e: unknown) => e);
+    expect(requests.at(-1)?.body).toEqual({ tools: [], runtime });
+    expect(error).toBeInstanceOf(AgentVersionChoiceError);
+    expect(error).toMatchObject({
+      code: 'AGENT_RUNTIME_INVALID',
+      message: 'Not an allowed image.',
+    });
+  });
+
   it("passes on Hephaestus's refusal with its code", async () => {
     answers.push({
       status: 409,

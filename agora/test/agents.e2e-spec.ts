@@ -260,6 +260,38 @@ describe('Agents (e2e)', () => {
     });
   });
 
+  it("keeps the runtime's step limit and sandbox, which Hephaestus checks", async () => {
+    const id = await createAgent();
+    const runtime = {
+      provider: 'mastra',
+      executionMode: 'coding',
+      sandboxRequired: true,
+      maxSteps: 120,
+      sandboxImage: 'node:22-slim',
+      sandboxMemoryMb: 6144,
+      sandboxWorkspaceMb: 4096,
+    };
+    const created = await http()
+      .post(`${base}/${id}/versions`)
+      .send({ ...versionBody, runtime })
+      .expect(201);
+    expect(created.body.runtime).toEqual(runtime);
+    expect(hephaestus.checked.at(-1)).toMatchObject({ choices: { runtime } });
+
+    const refused = await http()
+      .post(`${base}/${id}/versions`)
+      .send({
+        ...versionBody,
+        runtime: { ...runtime, sandboxImage: 'ghcr.io/example/other:1' },
+      })
+      .expect(409);
+    expect(refused.body.code).toBe('AGENT_RUNTIME_INVALID');
+    await http()
+      .post(`${base}/${id}/versions`)
+      .send({ ...versionBody, runtime: { ...runtime, maxSteps: 0 } })
+      .expect(400);
+  });
+
   it('pins a policy set version Themis allows, and publishes the pin', async () => {
     const id = await createAgent();
     const versions = `${base}/${id}/versions`;

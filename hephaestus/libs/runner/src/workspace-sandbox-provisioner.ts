@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import { sandboxRuntimeProblems, type SandboxLimits } from '@hephaestus/core';
 import { WorkspacesService } from '@hephaestus/workspaces';
 
 import { RunnerFailure } from './runner.errors.js';
@@ -13,7 +14,11 @@ import {
 
 export const SANDBOX_OPTIONS = Symbol('SANDBOX_OPTIONS');
 
-/** The platform's sandbox settings (`SANDBOX_*`). */
+/**
+ * The platform's sandbox settings (`SANDBOX_*`): `image`, `memoryMb` and
+ * `workspaceMb` are the defaults an agent version's runtime may change
+ * within `limits`.
+ */
 export interface SandboxOptions {
   image: string;
   user: string;
@@ -21,6 +26,7 @@ export interface SandboxOptions {
   memoryMb: number;
   pidsLimit: number;
   workspaceMb: number;
+  limits: SandboxLimits;
   /** Hosts every `restricted` sandbox may reach (`SANDBOX_ALLOWED_HOSTS`). */
   allowedHosts: string[];
   /** How long a sandbox may live: provisioning plus run timeouts. */
@@ -59,13 +65,22 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
     if (!agentVersion.runtime.sandboxRequired) {
       return null;
     }
+    const { runtime } = agentVersion;
+    // Checked when Agora created the version; the limits may have changed.
+    const problems = sandboxRuntimeProblems(runtime, this.options.limits);
+    if (problems.length > 0) {
+      throw new RunnerFailure(problems.join(' '), 'infrastructure', false);
+    }
+    const image = runtime.sandboxImage ?? this.options.image;
+    const memoryMb = runtime.sandboxMemoryMb ?? this.options.memoryMb;
+    const workspaceMb = runtime.sandboxWorkspaceMb ?? this.options.workspaceMb;
     const { organizationId } = task;
-    const restricted = agentVersion.runtime.networkAccess === 'restricted';
+    const restricted = runtime.networkAccess === 'restricted';
     const allowedHosts = restricted
       ? [
           ...new Set([
             ...this.options.allowedHosts,
-            ...(agentVersion.runtime.allowedHosts ?? []),
+            ...(runtime.allowedHosts ?? []),
           ]),
         ]
       : [];
@@ -74,9 +89,9 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
       executionId,
       sandbox: {
         provider: this.driver.provider,
-        image: this.options.image,
+        image,
         cpuLimit: this.options.cpus,
-        memoryLimitMb: this.options.memoryMb,
+        memoryLimitMb: memoryMb,
         networkAccess: restricted ? 'restricted' : 'none',
         ...(restricted ? { allowedHosts } : {}),
       },
@@ -89,12 +104,12 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
       const created = await this.driver.create(
         {
           sandboxId: executionId,
-          image: this.options.image,
+          image,
           user: this.options.user,
           cpus: this.options.cpus,
-          memoryMb: this.options.memoryMb,
+          memoryMb,
           pidsLimit: this.options.pidsLimit,
-          workspaceMb: this.options.workspaceMb,
+          workspaceMb,
           workingDirectory: WORKING_DIRECTORY,
           labels: {
             'aether-os.organization-id': organizationId,

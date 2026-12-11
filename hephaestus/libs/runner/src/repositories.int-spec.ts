@@ -60,6 +60,12 @@ const sandboxOptions: SandboxOptions = {
   workspaceMb: 64,
   allowedHosts: [],
   lifetimeMs: 600_000,
+  limits: {
+    defaultImage: 'alpine/git:v2.47.2',
+    images: [],
+    maxMemoryMb: 1024,
+    maxWorkspaceMb: 256,
+  },
 };
 
 /** Proxenos, for a repository on this disk: no token needed for `file://`. */

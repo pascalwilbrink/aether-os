@@ -49,6 +49,12 @@ const sandboxOptions: SandboxOptions = {
   workspaceMb: 64,
   allowedHosts: [],
   lifetimeMs: 600_000,
+  limits: {
+    defaultImage: 'alpine:3.20',
+    images: [],
+    maxMemoryMb: 1024,
+    maxWorkspaceMb: 256,
+  },
 };
 
 const noNetwork = { access: 'none' as const };

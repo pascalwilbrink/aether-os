@@ -139,6 +139,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
       tools?: { name: string; enabled: boolean; tools?: string[] }[];
       model?: { provider: string; model: string };
       skills?: { name: string; version: string; enabled: boolean }[];
+      maxSteps?: number;
     } = {},
     work?: { workItemId: string; departmentId?: string | null },
   ) {
@@ -159,6 +160,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
         provider: 'mastra',
         executionMode: 'standard',
         sandboxRequired: false,
+        ...(version.maxSteps ? { maxSteps: version.maxSteps } : {}),
       },
     });
     const agentId = published.agentId;
@@ -248,6 +250,25 @@ describe('MastraAgentRuntime (Postgres)', () => {
         topLevelTaskId: created.id,
       },
     ]);
+  });
+
+  it("stops the agent after its version's maxSteps", async () => {
+    const note = (title: string) => ({
+      toolCall: {
+        tool: 'submit_artifact',
+        input: { kind: 'text', title, content: title, primary: true },
+      },
+    });
+    models.replies = [note('One'), note('Two'), note('Three'), note('Four')];
+    const { task: created } = await taskFor({ maxSteps: 2 });
+
+    await runOnce();
+
+    // Two model calls, not four (the default would allow 20).
+    expect(models.calls).toHaveLength(2);
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'succeeded',
+    });
   });
 
   it('tells the agent which work item the task is for', async () => {

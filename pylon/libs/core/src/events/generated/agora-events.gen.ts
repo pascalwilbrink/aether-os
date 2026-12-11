@@ -56,6 +56,10 @@ export interface AgentVersionPublished {
       sandboxRequired: boolean;
       networkAccess?: 'none' | 'restricted';
       allowedHosts?: string[];
+      maxSteps?: number;
+      sandboxImage?: string;
+      sandboxMemoryMb?: number;
+      sandboxWorkspaceMb?: number;
     };
     /**
      * The agent-scoped policy set version (Themis) it pins; null for none. Left out by versions published before pins existed.

@@ -20,7 +20,9 @@ export interface paths {
          *     for Agora to check before it creates the version (its model Agora
          *     checks with Pylon's catalogue, its skills itself): each enabled entry
          *     of `tools` names one of the organization's tool servers, each at
-         *     most once (`TOOL_SERVER_INVALID`). Changes nothing.
+         *     most once (`TOOL_SERVER_INVALID`), and `runtime`'s sandbox image is
+         *     one Hephaestus allows and its sizes within its maxima
+         *     (`AGENT_RUNTIME_INVALID`). Changes nothing.
          */
         post: operations["checkAgentVersion"];
         delete?: never;
@@ -1041,7 +1043,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1081,10 +1083,38 @@ export interface components {
             networkAccess?: "none" | "restricted";
             /** @description Hosts a `restricted` sandbox may reach on ports 80 and 443, besides the platform's; `*.example.com` for its subdomains. */
             allowedHosts?: components["schemas"]["HostPattern"][];
+            /**
+             * @description How many steps (model calls, each with the tool calls it makes) a
+             *     run of a task may take before it stops; 20 when left out.
+             *     Sessions' turns keep 20.
+             */
+            maxSteps?: number;
+            /**
+             * @description The image its sandbox runs instead of Hephaestus's default
+             *     (`SANDBOX_IMAGE`): one of the images Hephaestus allows
+             *     (`SANDBOX_IMAGES`; `AGENT_RUNTIME_INVALID` otherwise). It needs
+             *     `sh`, and `git` for tasks that work in a repository.
+             */
+            sandboxImage?: string;
+            /**
+             * @description Its sandbox's memory in MiB instead of Hephaestus's default
+             *     (`SANDBOX_MEMORY_MB`), up to `SANDBOX_MAX_MEMORY_MB`
+             *     (`AGENT_RUNTIME_INVALID` otherwise). Files in `/workspace` count
+             *     against it.
+             */
+            sandboxMemoryMb?: number;
+            /**
+             * @description The size of its sandbox's `/workspace` in MiB instead of
+             *     Hephaestus's default (`SANDBOX_WORKSPACE_MB`), up to
+             *     `SANDBOX_MAX_WORKSPACE_MB` (`AGENT_RUNTIME_INVALID` otherwise).
+             */
+            sandboxWorkspaceMb?: number;
         };
         HostPattern: string;
         AgentVersionCheckRequest: {
             tools: components["schemas"]["AgentToolConfiguration"][];
+            /** @description The version's runtime; its sandbox settings are checked when given. */
+            runtime?: components["schemas"]["AgentRuntimeConfiguration"];
         };
         /** @enum {string} */
         WorkspaceStatus: "requested" | "provisioning" | "ready" | "in_use" | "suspended" | "stopping" | "destroyed" | "failed" | "expired";

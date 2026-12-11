@@ -19,6 +19,7 @@ export const zDomainErrorCode = z.enum([
   'SKILL_ARCHIVED',
   'SKILL_INVALID',
   'TOOL_SERVER_INVALID',
+  'AGENT_RUNTIME_INVALID',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -107,6 +108,10 @@ export const zAgentRuntimeConfiguration = z.object({
   sandboxRequired: z.boolean(),
   networkAccess: z.enum(['none', 'restricted']).optional(),
   allowedHosts: z.array(zHostPattern).max(50).optional(),
+  maxSteps: z.int().gte(1).lte(200).optional(),
+  sandboxImage: z.string().min(1).max(255).optional(),
+  sandboxMemoryMb: z.int().gte(64).optional(),
+  sandboxWorkspaceMb: z.int().gte(16).optional(),
 });
 
 export const zCreateAgentVersionRequest = z.object({
