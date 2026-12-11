@@ -166,7 +166,10 @@ export class WebhooksService {
       await this.installations.syncByExternalId(externalId);
     }
     if (event === 'pull_request') {
-      await this.pullRequests.received(payload as GitHubPullRequestPayload);
+      await this.pullRequests.received(
+        payload as GitHubPullRequestPayload,
+        (repositoryId) => this.pushEvents.linksOf(repositoryId),
+      );
     }
     if (event === 'push') {
       await this.pushEvents.received(delivery, payload as GitHubPushPayload);

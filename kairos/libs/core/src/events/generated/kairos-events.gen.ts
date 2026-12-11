@@ -45,7 +45,7 @@ export interface WorkflowRunEnded {
   workflowId: string;
   status: 'succeeded' | 'failed' | 'cancelled';
   /**
-   * Why it failed (`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`); null otherwise.
+   * Why it failed (`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`); null otherwise.
    */
   failureCode: string | null;
 }

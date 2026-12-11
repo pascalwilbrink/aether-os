@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -1482,6 +1482,7 @@ components:
         - $ref: "#/components/schemas/TaskStep"
         - $ref: "#/components/schemas/WaitStep"
         - $ref: "#/components/schemas/ApprovalStep"
+        - $ref: "#/components/schemas/EventStep"
         - $ref: "#/components/schemas/BranchStep"
         - $ref: "#/components/schemas/EndStep"
     TaskStep:
@@ -1574,6 +1575,47 @@ components:
             - $ref: "#/components/schemas/StepKey"
         onTimeout:
           description: When the timeout passed; none fails the run (`APPROVAL_TIMED_OUT`).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+    EventStep:
+      type: object
+      additionalProperties: false
+      required: [type, event]
+      description: |
+        Waits for one of the catalogue's events (`GET /v1/automation-events`)
+        in the run's project whose fields `when` holds for
+        (`../docs/workflows.md`, Waiting for an event). Its result has
+        `outcome` (`received` or `timed_out`), `eventId` and the event's
+        fields (`steps.<key>.<field>`).
+      properties:
+        type: { type: string, const: event }
+        event:
+          type: string
+          maxLength: 100
+          description: The catalogue's name, e.g. `proxenos.git.pull-request.updated`.
+        when:
+          description: |
+            Over the event's fields (`to`, `workItem.id`, …), compared as
+            text. A string value may use the run's fields
+            (`{{trigger.workItem.id}}`, `{{steps.<key>.<result>}}`), filled
+            in when the step starts. Null or left out takes the first such
+            event.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Condition"
+        timeout:
+          description: How long it waits (up to 30 days); null or left out waits until the event comes or the run is cancelled.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Duration"
+        next:
+          description: When the event came; none ends the run, succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+        onTimeout:
+          description: When the timeout passed; none fails the run (`EVENT_TIMED_OUT`).
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/StepKey"
@@ -1680,7 +1722,7 @@ components:
           properties:
             code:
               type: string
-              description: "`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`."
+              description: "`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`."
             message: { type: string }
             stepKey:
               type: [string, "null"]
@@ -1750,23 +1792,47 @@ components:
         nextCursor: { $ref: "#/components/schemas/NextCursor" }
     WorkflowStepRunStatus:
       type: string
-      description: "`running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run."
+      description: "`running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run."
       enum: [running, waiting, completed, cancelled]
     WorkflowStepRunResponse:
       type: object
       required:
-        [id, key, type, status, taskId, result, wakeAt, startedAt, endedAt]
+        [
+          id,
+          key,
+          type,
+          status,
+          taskId,
+          event,
+          result,
+          wakeAt,
+          startedAt,
+          endedAt,
+        ]
       properties:
         id:
           type: string
           format: uuid
           description: A task step's `task.create` idempotency key; an approval's ID for deciding it.
         key: { type: string }
-        type: { type: string, enum: [task, wait, approval, branch, end] }
+        type:
+          { type: string, enum: [task, wait, approval, event, branch, end] }
         status: { $ref: "#/components/schemas/WorkflowStepRunStatus" }
         taskId:
           type: [string, "null"]
           format: uuid
+        event:
+          description: An event step's event, and the condition it waits for with the run's fields filled in; null for other steps.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [name, when]
+              properties:
+                name: { type: string }
+                when:
+                  oneOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/Condition"
         result:
           description: "What it came to (`outcome` and the type's fields, `../docs/workflows.md`); null until completed."
           oneOf:
@@ -1775,7 +1841,7 @@ components:
               additionalProperties:
                 type: [string, "null"]
         wakeAt:
-          description: When a wait ends, or an approval times out.
+          description: When a wait ends, or an approval or event step times out.
           type: [string, "null"]
           format: date-time
         startedAt: { type: string, format: date-time }

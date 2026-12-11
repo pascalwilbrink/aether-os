@@ -1,6 +1,7 @@
 import {
   definitionProblems,
   durationMs,
+  fillCondition,
   holds,
   renderText,
   scopeOf,
@@ -340,5 +341,72 @@ describe('conditions and texts', () => {
         scope,
       ),
     ).toBe('#42 {{issue.title}} after t-1 () in run-1');
+  });
+});
+
+describe('event steps', () => {
+  const waitFor = (step: object): WorkflowDefinition => ({
+    start: 'wait',
+    steps: {
+      wait: {
+        type: 'event',
+        event: 'ergon.work-item.status-changed',
+        next: 'done',
+        ...step,
+      } as WorkflowDefinition['steps'][string],
+      done: { type: 'end', outcome: 'succeeded' },
+    },
+  });
+
+  it("checks the event, its fields and the run's fields in values", () => {
+    expect(
+      pointers(
+        waitFor({
+          when: {
+            all: [
+              { field: 'workItem.id', equals: '{{trigger.workItem.id}}' },
+              { field: 'to', in: ['done', '{{steps.wait.to}}'] },
+            ],
+          },
+          timeout: 'P2D',
+        }),
+      ),
+    ).toEqual([]);
+    expect(pointers(waitFor({ event: 'nope.event' }))).toEqual([
+      '/definition/steps/wait/event',
+    ]);
+    expect(
+      pointers(
+        waitFor({
+          when: { field: 'trigger.workItem.id', equals: '{{run.nope}}' },
+          timeout: 'P31D',
+        }),
+      ),
+    ).toEqual([
+      '/definition/steps/wait/timeout',
+      '/definition/steps/wait/when/field',
+      '/definition/steps/wait/when/equals',
+    ]);
+  });
+
+  it("fills in the run's fields, leaving the rest as they are", () => {
+    expect(
+      fillCondition(
+        {
+          all: [
+            { field: 'workItem.id', equals: '{{trigger.workItem.id}}' },
+            { not: { field: 'to', in: ['{{steps.a.to}}', 3] } },
+            { field: 'from', exists: true },
+          ],
+        },
+        { 'trigger.workItem.id': 'w-1' },
+      ),
+    ).toEqual({
+      all: [
+        { field: 'workItem.id', equals: 'w-1' },
+        { not: { field: 'to', in: ['', 3] } },
+        { field: 'from', exists: true },
+      ],
+    });
   });
 });

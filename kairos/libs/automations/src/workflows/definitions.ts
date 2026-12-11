@@ -1,6 +1,10 @@
 import type { ApiTypes } from '@kairos/core';
 
-import { CATALOGUE_FIELDS } from '../events/catalogue.js';
+import {
+  CATALOGUE_FIELDS,
+  catalogueEntry,
+  fieldNamesOf,
+} from '../events/catalogue.js';
 import { SCHEDULE_FIELDS } from '../schedules.js';
 import {
   FIELDS,
@@ -34,7 +38,7 @@ export const MAX_STEP_RUNS = 200;
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-/** A wait's and an approval's timeout's bounds. */
+/** A wait's, an approval's and an event step's timeout's bounds. */
 const MIN_DURATION = MINUTE;
 const MAX_DURATION = 30 * DAY;
 const MAX_CONDITION_DEPTH = 5;
@@ -44,6 +48,7 @@ export const STEP_RESULTS: Record<StepType, readonly string[]> = {
   task: ['outcome', 'taskId', 'failureReason', 'primaryArtifactId'],
   approval: ['outcome', 'decidedBy', 'comment'],
   wait: ['outcome'],
+  event: ['outcome', 'eventId'],
   branch: ['outcome'],
   end: ['outcome'],
 };
@@ -87,6 +92,18 @@ export function placeholdersIn(text: string): string[] {
   return [...text.matchAll(PLACEHOLDER)].map((match) => match[1]);
 }
 
+/**
+ * The results a step has: its type's, and for an event step the event's
+ * fields too (`steps.<key>.workItem.id`).
+ */
+export function resultsOf(step: WorkflowStep): readonly string[] {
+  if (step.type !== 'event') return STEP_RESULTS[step.type];
+  const entry = catalogueEntry(step.event);
+  return entry
+    ? [...STEP_RESULTS.event, ...fieldNamesOf(entry)]
+    : STEP_RESULTS.event;
+}
+
 /** Whether `name` is a field a definition's texts and conditions may use. */
 function knownField(name: string, steps: WorkflowDefinition['steps']): boolean {
   if ((RUN_FIELDS as readonly string[]).includes(name)) return true;
@@ -94,10 +111,10 @@ function knownField(name: string, steps: WorkflowDefinition['steps']): boolean {
     const field = name.slice('trigger.'.length);
     return TRIGGER_FIELDS.includes(field) || INPUT_FIELD.test(field);
   }
-  const match = /^steps\.([^.]+)\.([^.]+)$/.exec(name);
+  const match = /^steps\.([^.]+)\.(.+)$/.exec(name);
   if (!match) return false;
   const step = steps[match[1]];
-  return step !== undefined && STEP_RESULTS[step.type].includes(match[2]);
+  return step !== undefined && resultsOf(step).includes(match[2]);
 }
 
 function fieldProblem(name: string): string {
@@ -113,6 +130,9 @@ function targetsOf(step: WorkflowStep): { pointer: string; key: string }[] {
       break;
     case 'wait':
       named.push(['next', step.next]);
+      break;
+    case 'event':
+      named.push(['next', step.next], ['onTimeout', step.onTimeout]);
       break;
     case 'approval':
       named.push(
@@ -277,6 +297,9 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
         });
       }
     }
+    if (step.type === 'event') {
+      problems.push(...eventStepProblems(step, at, steps));
+    }
     if (step.type === 'branch') {
       step.cases.forEach((entry, index) =>
         problems.push(
@@ -334,6 +357,109 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
     });
   }
   return problems;
+}
+
+/**
+ * An event step's problems: an event the catalogue doesn't list, a timeout
+ * out of bounds, a condition over fields the event doesn't have, and
+ * placeholders in its values that aren't the run's fields.
+ */
+function eventStepProblems(
+  step: Extract<WorkflowStep, { type: 'event' }>,
+  at: string,
+  steps: WorkflowDefinition['steps'],
+): Problem[] {
+  const problems: Problem[] = [];
+  if (step.timeout) {
+    const ms = durationMs(step.timeout);
+    if (ms === null || ms < MIN_DURATION || ms > MAX_DURATION) {
+      problems.push({
+        pointer: `${at}/timeout`,
+        detail: 'A timeout is between 1 minute and 30 days, e.g. P2D.',
+      });
+    }
+  }
+  const entry = catalogueEntry(step.event);
+  if (!entry) {
+    problems.push({
+      pointer: `${at}/event`,
+      detail: `${step.event} isn't in the catalogue (GET /v1/automation-events).`,
+    });
+    return problems;
+  }
+  if (!step.when) return problems;
+  const fields = fieldNamesOf(entry);
+  problems.push(
+    ...conditionProblems(step.when, `${at}/when`, (name) =>
+      fields.includes(name)
+        ? null
+        : `${step.event} has no field ${name}: use ${fields.join(', ')}.`,
+    ),
+  );
+  for (const { pointer, value } of conditionValues(step.when, `${at}/when`)) {
+    const unknown = placeholdersIn(value).filter(
+      (name) => !knownField(name, steps),
+    );
+    if (unknown.length > 0) {
+      problems.push({ pointer, detail: unknown.map(fieldProblem).join(' ') });
+    }
+  }
+  return problems;
+}
+
+/** A condition's string values (`equals`, `in`), with where each is. */
+function conditionValues(
+  condition: Condition,
+  pointer: string,
+): { pointer: string; value: string }[] {
+  if (condition.not) return conditionValues(condition.not, `${pointer}/not`);
+  for (const name of ['all', 'any'] as const) {
+    const inner = condition[name];
+    if (inner) {
+      return inner.flatMap((entry, index) =>
+        conditionValues(entry, `${pointer}/${name}/${index}`),
+      );
+    }
+  }
+  const values: { pointer: string; value: string }[] = [];
+  if (typeof condition.equals === 'string') {
+    values.push({ pointer: `${pointer}/equals`, value: condition.equals });
+  }
+  (condition.in ?? []).forEach((value, index) => {
+    if (typeof value === 'string') {
+      values.push({ pointer: `${pointer}/in/${index}`, value });
+    }
+  });
+  return values;
+}
+
+/**
+ * An event step's condition with the run's fields filled in: each
+ * `{{name}}` in a string value becomes the scope's value (empty when it
+ * has none). Untrusted fields too: the condition compares them, nothing
+ * reads them as instructions.
+ */
+export function fillCondition(condition: Condition, scope: Scope): Condition {
+  const fill = (value: unknown): unknown =>
+    typeof value === 'string'
+      ? value.replace(PLACEHOLDER, (_whole, name: string) => scope[name] ?? '')
+      : value;
+  if (condition.not) return { not: fillCondition(condition.not, scope) };
+  if (condition.all) {
+    return { all: condition.all.map((inner) => fillCondition(inner, scope)) };
+  }
+  if (condition.any) {
+    return { any: condition.any.map((inner) => fillCondition(inner, scope)) };
+  }
+  return {
+    ...condition,
+    ...(condition.equals !== undefined
+      ? { equals: fill(condition.equals) as Condition['equals'] }
+      : {}),
+    ...(condition.in !== undefined
+      ? { in: condition.in.map(fill) as Condition['in'] }
+      : {}),
+  };
 }
 
 /** A loop of branch steps only (it would spin at once), or null. */

@@ -958,7 +958,7 @@ export interface components {
                 [key: string]: components["schemas"]["WorkflowStep"];
             };
         };
-        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"];
+        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["EventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"];
         /**
          * @description Starts a task in Hephaestus: exactly one of `task` and `template`.
          *     It runs as the run's service account (the starting automation's, or
@@ -1019,6 +1019,33 @@ export interface components {
             /** @description When the timeout passed; none fails the run (`APPROVAL_TIMED_OUT`). */
             onTimeout?: null | components["schemas"]["StepKey"];
         };
+        /**
+         * @description Waits for one of the catalogue's events (`GET /v1/automation-events`)
+         *     in the run's project whose fields `when` holds for
+         *     (`../docs/workflows.md`, Waiting for an event). Its result has
+         *     `outcome` (`received` or `timed_out`), `eventId` and the event's
+         *     fields (`steps.<key>.<field>`).
+         */
+        EventStep: {
+            /** @constant */
+            type: "event";
+            /** @description The catalogue's name, e.g. `proxenos.git.pull-request.updated`. */
+            event: string;
+            /**
+             * @description Over the event's fields (`to`, `workItem.id`, …), compared as
+             *     text. A string value may use the run's fields
+             *     (`{{trigger.workItem.id}}`, `{{steps.<key>.<result>}}`), filled
+             *     in when the step starts. Null or left out takes the first such
+             *     event.
+             */
+            when?: null | components["schemas"]["Condition"];
+            /** @description How long it waits (up to 30 days); null or left out waits until the event comes or the run is cancelled. */
+            timeout?: null | components["schemas"]["Duration"];
+            /** @description When the event came; none ends the run, succeeded. */
+            next?: null | components["schemas"]["StepKey"];
+            /** @description When the timeout passed; none fails the run (`EVENT_TIMED_OUT`). */
+            onTimeout?: null | components["schemas"]["StepKey"];
+        };
         /** @description Goes on to the first case whose `when` holds, else `otherwise`. */
         BranchStep: {
             /** @constant */
@@ -1072,7 +1099,7 @@ export interface components {
         WorkflowRunStatus: "running" | "succeeded" | "failed" | "cancelled";
         /** @description Why it failed; null unless `failed`. */
         WorkflowRunFailure: null | {
-            /** @description `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`. */
+            /** @description `STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END` (an `end` step), `STEP_LIMIT_REACHED`. */
             code: string;
             message: string;
             stepKey: string | null;
@@ -1120,7 +1147,7 @@ export interface components {
             nextCursor: components["schemas"]["NextCursor"];
         };
         /**
-         * @description `running`: its task is; `waiting`: a wait or an approval; `completed`; `cancelled` with the run.
+         * @description `running`: its task is; `waiting`: a wait, an approval or an event step; `completed`; `cancelled` with the run.
          * @enum {string}
          */
         WorkflowStepRunStatus: "running" | "waiting" | "completed" | "cancelled";
@@ -1132,17 +1159,22 @@ export interface components {
             id: string;
             key: string;
             /** @enum {string} */
-            type: "task" | "wait" | "approval" | "branch" | "end";
+            type: "task" | "wait" | "approval" | "event" | "branch" | "end";
             status: components["schemas"]["WorkflowStepRunStatus"];
             /** Format: uuid */
             taskId: string | null;
+            /** @description An event step's event, and the condition it waits for with the run's fields filled in; null for other steps. */
+            event: null | {
+                name: string;
+                when: null | components["schemas"]["Condition"];
+            };
             /** @description What it came to (`outcome` and the type's fields, `../docs/workflows.md`); null until completed. */
             result: null | {
                 [key: string]: string | null;
             };
             /**
              * Format: date-time
-             * @description When a wait ends, or an approval times out.
+             * @description When a wait ends, or an approval or event step times out.
              */
             wakeAt: string | null;
             /** Format: date-time */

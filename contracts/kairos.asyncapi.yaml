@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kairos events
-  version: 0.5.0
+  version: 0.5.1
   description: |
     Events Kairos publishes to the `kairos.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -237,7 +237,7 @@ components:
         workflowId: { $ref: "#/components/schemas/Uuid" }
         status: { enum: [succeeded, failed, cancelled] }
         failureCode:
-          description: Why it failed (`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`); null otherwise.
+          description: Why it failed (`STEP_FAILED`, `APPROVAL_REJECTED`, `APPROVAL_TIMED_OUT`, `EVENT_TIMED_OUT`, `END`, `STEP_LIMIT_REACHED`); null otherwise.
           oneOf:
             - type: string
             - type: "null"

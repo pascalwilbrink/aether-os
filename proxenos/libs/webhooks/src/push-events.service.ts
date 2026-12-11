@@ -66,7 +66,7 @@ export class PushEventsService {
     if (repository?.status !== 'available') {
       return false;
     }
-    const links = await this.links.linksOf(repository.id);
+    const links = await this.linksOf(repository.id);
     const bot = `${this.config.get('GITHUB_APP_SLUG', { infer: true }) ?? ''}[bot]`;
     await this.events.emit({
       eventType: 'git.pushed',
@@ -89,5 +89,15 @@ export class PushEventsService {
       },
     });
     return true;
+  }
+
+  /**
+   * The projects a repository is linked to, with their links: what pushes
+   * and pull requests (`PullRequestsService`, through `WebhooksService`) name.
+   */
+  linksOf(
+    repositoryId: string,
+  ): Promise<{ projectId: string; linkId: string }[]> {
+    return this.links.linksOf(repositoryId);
   }
 }
