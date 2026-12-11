@@ -90,6 +90,11 @@ jobs:
       - name: Deployment descriptors
         run: .github/scripts/faber-check.sh ${{ steps.affected.outputs.filter }}
 
+      # The root .env.example fills every package's .env, and the built
+      # services' env schemas are current (scripts/env/README.md).
+      - name: Environment files
+        run: pnpm env:check
+
       - name: Unit tests
         run: pnpm -r ${{ steps.affected.outputs.filter }} --if-present test
 

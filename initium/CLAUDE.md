@@ -46,7 +46,7 @@ Read the root `../CLAUDE.md` first, and `../polis/CLAUDE.md` before changing any
 - **Not yet:** screens (Iris), emails (Kerykes), invitations applied on sign-up (Polis, `../docs/invitations.md`).
 
 ```bash
-cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3015)
+pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3015)
 pnpm generate:api                        # types and Zod from ../contracts/initium.*.yaml; Polis's and Pylon's clients
 pnpm build | lint | test
 pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)

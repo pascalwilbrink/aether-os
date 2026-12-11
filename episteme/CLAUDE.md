@@ -613,7 +613,7 @@ Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contra
 - **Not yet:** attachments (Loculus), re-indexing on request, review schedules and expiry, relationships, taxonomy beyond the fixed types, restrictions, and Iris and Atlas pages.
 
 ```bash
-cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3014)
+pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3014)
 pnpm generate:api                        # types and Zod from ../contracts/episteme.*.yaml
 pnpm build | lint | test                 # test: unit tests (the configuration, later the domain)
 pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker)

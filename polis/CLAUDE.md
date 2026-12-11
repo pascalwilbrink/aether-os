@@ -12,7 +12,7 @@ Polis is the reference implementation of `../docs/engineering.md`: NestJS 12 (ES
 
 ```bash
 pnpm install                   # from the workspace root (../)
-cp .env.example .env           # once; then `docker compose up -d` in ../ for Postgres
+pnpm env:sync                  # at the root (../), once `cp .env.example .env` there; then `docker compose up -d` in ../ for Postgres
 pnpm start:dev                 # build, run migrations, then watch mode on $PORT (default 3001)
 pnpm build
 pnpm lint                      # oxlint --type-aware; no-floating-promises is an error

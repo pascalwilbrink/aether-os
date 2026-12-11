@@ -11,6 +11,9 @@
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "infra:reindex": "sh infra/postgres/reindex.sh",
+    "env:sync": "node scripts/env/sync.mjs",
+    "env:schemas": "node scripts/env/schemas.mjs",
+    "env:check": "node --test scripts/env/*.test.mjs && node scripts/env/schemas.mjs --check && node scripts/env/sync.mjs --check",
     "start:dev": "pnpm infra:up && pnpm --filter @aether-os/krepis build && pnpm -r --parallel --no-bail --if-present start:dev"
   },
   "packageManager": "pnpm@10.34.9"

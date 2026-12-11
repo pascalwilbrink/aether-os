@@ -14,7 +14,7 @@ It follows `../docs/engineering.md` like Polis: NestJS 12 (ESM, TypeScript 6), c
 
 ```bash
 pnpm install                   # from the workspace root (../)
-cp .env.example .env           # once; then `docker compose up -d` in ../ for Postgres
+pnpm env:sync                  # at the root (../), once `cp .env.example .env` there; then `docker compose up -d` in ../ for Postgres
 pnpm start:dev                 # build, run migrations, then watch mode on $PORT (default 3003)
 pnpm build
 pnpm lint

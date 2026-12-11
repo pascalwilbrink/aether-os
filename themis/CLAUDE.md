@@ -53,7 +53,7 @@ The same as every service (`../docs/engineering.md`):
 Configuration (`.env.example`): `DATABASE_URL`, `RABBITMQ_URL`, `PISTIS_ISSUER`, `POLIS_URL`, `PISTIS_CLIENT_ID` (`themis`) and `PISTIS_CLIENT_SECRET` (`themis-dev-secret` locally), `OPA_PATH` (`opa`: the binary, the version docker compose's OPA runs, 1.4.2), `OPA_TIMEOUT_MS` (30 s per `opa` command).
 
 ```bash
-cp .env.example .env && pnpm start:dev   # build, migrate, watch (port 3016)
+pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3016)
 pnpm generate:api                        # types and Zod from ../contracts/themis.openapi.yaml, events, Polis's client
 pnpm build | lint | test                 # unit tests run opa (OPA_PATH or PATH): the base policies' tests, checks, a bundle
 pnpm test:e2e                            # against Postgres and RabbitMQ (Testcontainers; needs Docker and opa)
