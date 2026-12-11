@@ -129,6 +129,7 @@ describe('Tasks (e2e)', () => {
       projectId,
       parentTaskId: null,
       origin: null,
+      plan: null,
       workContext: null,
       topLevelTaskId: first.body.id,
       title: 'Fix the login bug',
@@ -329,7 +330,7 @@ describe('Tasks (e2e)', () => {
       expect(res.body.code).toBe(code);
     }
     await create(owner, {
-      deliverables: [{ key: 'a', kind: 'task_plan', description: 'Later' }],
+      deliverables: [{ key: 'a', kind: 'image', description: 'Later' }],
     }).expect(400);
   });
 

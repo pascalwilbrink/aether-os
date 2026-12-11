@@ -768,9 +768,10 @@ describe('Sandboxes for executions (Docker, Postgres)', () => {
     await expect(
       tasks.findById(organizationId, projectId, task.id),
     ).resolves.toMatchObject({ status: 'succeeded' });
-    // Only its own tool for recording artifacts.
+    // Only its own tools for recording artifacts and plans.
     expect((models.calls[0].tools ?? []).map((tool) => tool.name)).toEqual([
       'submit_artifact',
+      'submit_plan',
     ]);
     expect(await workspaces()).toEqual([]);
   });
