@@ -8,7 +8,7 @@ Ergon is the Aether OS service for **work management and coordination**: one mod
 
 Package: **`@aether-os/ergon`**.
 
-Status: **first slice built** (roadmap steps 1 to 3): work items with their lifecycle and activity, assignments (to persons, teams, agents and councils), and dependencies with cycle detection and derived Blocked, on port `3013` (What's built, below). This file is the agreed design for the rest. It says what Ergon owns, how it fits with the other services, and which rules its code must follow. Sections and lines marked **(Proposal)** are suggestions still to be decided. Everything else is a decision; change it on purpose, in this file, not by drifting in code.
+Status: **built through roadmap step 4**: work items with their lifecycle and activity, assignments (to persons, teams, agents and councils), dependencies with cycle detection and derived Blocked, and comments, on port `3013` (What's built, below). This file is the agreed design for the rest. It says what Ergon owns, how it fits with the other services, and which rules its code must follow. Sections and lines marked **(Proposal)** are suggestions still to be decided. Everything else is a decision; change it on purpose, in this file, not by drifting in code.
 
 Read the root `../CLAUDE.md` first. It describes the platform, the shared conventions (Krepis, contracts, events, identity) and how the workspace is built. This file adds only what is particular to Ergon.
 
@@ -196,7 +196,10 @@ Each entry has the actor (a person, an agent or a service) and the time, and is 
 
 ### WorkComment
 
-Discussion on a work item, by people and agents alike. The author is a principal reference, with an agent's version when an agent wrote it. Edits keep the earlier text in the activity.
+Discussion on a work item, by people and agents alike (built). The author is a principal reference, with an agent's version when an agent wrote it.
+
+- **Who (decided):** anyone with the work item's write permission comments, on work of any status. Only the author edits a comment; the author, or the organization's owners and admins (`org:manage`), delete one.
+- **Earlier text (decided):** an edit keeps the text it replaces as a revision of the comment (`GET …/comments/{id}/revisions`), not in the activity: the activity records that a comment was added, edited or deleted (`commentId`), never its text, and neither do the events. Deleting a comment erases its text and its revisions and leaves a tombstone (who deleted it, when), so the discussion's order still makes sense and nothing written stays behind.
 
 ### WorkExecution
 
@@ -310,7 +313,8 @@ Ergon follows the platform's messaging conventions (`../docs/events.md`), throug
 
 - `work-item.created`, `.updated`, `.status-changed` (done and cancelled are status changes, not events of their own);
 - `work-assignment.changed` (started or ended; a reassignment is one of each);
-- `work-dependency.created`, `.removed`.
+- `work-dependency.created`, `.removed`;
+- `work-comment.created`, `.updated`, `.deleted` (never the text).
 
 Later steps add `work-handoff.requested`, `.resolved`, `work-artifact.linked`, `work-execution.started`, `.completed`. Blocked is derived and has no event.
 
@@ -371,7 +375,7 @@ The first implementation lays the foundation of work management, in this order:
 1. **WorkItem and its lifecycle:** the entity, types, the transition table, the API, WorkActivity for transitions. Decide on derived Blocked first.
 2. **WorkAssignment:** persons and agents first, then teams (asked of Polis) and councils (copied from Agora's events).
 3. **WorkDependency:** `blocks` and `relates_to`, cycle detection.
-4. **WorkComment and WorkActivity.**
+4. **WorkComment and WorkActivity** (built).
 5. **WorkArtifact and links:** Loculus files and external resources first.
 6. **WorkExecution references:** Hephaestus and Kairos projections from their events (Hephaestus's built).
 7. **WorkHandoff:** after the Ergon ↔ Hephaestus decision on reviews.
@@ -381,7 +385,7 @@ The first implementation lays the foundation of work management, in this order:
 
 Later: queues, templates, scheduling and planning (estimates, cycles, roadmaps).
 
-Steps 1 to 3 are built (What's built, below), with the AsyncAPI spec's first events (step 9), and step 6 for Hephaestus's tasks. Step 4's comments come next.
+Steps 1 to 4 are built (What's built, below), with the AsyncAPI spec's events (step 9), and step 6 for Hephaestus's tasks.
 
 ## What's built
 
@@ -391,6 +395,7 @@ The first slice, on port `3013` with its own database `ergon`:
 - **Owners:** optional `departmentId` and `teamId` on a work item (the department and team that own the work, set by the UI, e.g. the project's department), checked against Polis when given or changed (an active one of the organization, else `400`; one archived since may stay), in its events' snapshot, and passed by Kairos into the task's work context. `GET …/work-items/{id}/assignments` also takes platform services' tokens (`platform:read`, work in a project only): Kerykes reads who reviews it. Kairos reads the work it starts an agent on as the automation (an automation token from Pistis: its service account with `act` Kairos, `../docs/identity.md` Delegation), so `GET …/work-items/{id}` takes no platform token.
 - **Activity:** `GET …/work-items/{id}/activity`, oldest first: created, updated (the changed fields), status changed (from, to, action, reason), assignment started and ended, dependency added and removed, each with its actor, written in the transaction of the change.
 - **Assignments:** `POST`/`GET …/work-items/{id}/assignments` and `POST …/{assignmentId}/end`: persons and teams (Polis's IDs), agents (Agora's IDs, optionally a version; a version on any other kind is `400`) and councils (Agora's IDs), only ones the organization has (`libs/assignees`: persons, agents and councils copied from `polis.events` and `agora.events`, version-guarded upserts, the `councils` table from migration `TeamAndCouncilAssignees`; teams asked of Polis, `TenancyService.team`), roles `responsible` (at most one active; a new one ends the old, "Reassigned"), `contributor`, `reviewer`, `observer`. Not on done or cancelled work. A deleted person's, or an archived team's, agent's or council's, assignments end (`Person deleted`, `Team archived`, `Agent archived`, `Council archived`). Persons, agents and councils created before Ergon subscribed are unknown until an operator runs Polis's `POST /v1/persons/announce` and Agora's `POST /v1/agents/announce` and `POST /v1/councils/announce` (once per environment; repeating them is harmless). Teams need no backfill.
+- **Comments:** `GET`/`POST …/work-items/{id}/comments`, `GET`/`PUT`/`DELETE …/comments/{commentId}` (`If-Match` with the comment's `version`), `GET …/comments/{commentId}/revisions` (WorkComment, above; `work_comments` and `work_comment_revisions`, migration `WorkComments`). Activity `comment_added`, `comment_edited`, `comment_deleted`; events `work-comment.*`.
 - **Dependencies:** `POST …/work-dependencies` (`blocks` or `relates_to`, across the organization's projects, `work:write` on both sides), `DELETE …/work-dependencies/{id}`, `GET …/work-items/{id}/dependencies` (at most 200 per work item). A `blocks` edge that would close a cycle is refused (`domain/dependency-graph.ts`, with a recursive query for what the blocked item leads to, under a per-organization advisory lock); `relates_to` is stored once, smaller ID first.
 - **Permissions** (Krepis): `work:read` / `work:write` in a project, `org:work:read` / `org:work:write` for work outside any project (never with a token limited to one project); session tokens read only. Routes check the organization (`org:read`); `WorkAccess` checks the work item's scope. Writes ask Polis whether the organization and project accept them (`libs/tenancy`, Ergon's own Pistis client `ergon`).
 - **Executions** (`WorkExecutionsService`, `work_executions`, migration `WorkExecutions`): Hephaestus's `task.created` with a `workContext` naming a work item of the organization makes an execution (the task, agent, agent version; one per task), and `task.status-changed`, `.succeeded`, `.failed` and `.cancelled` keep its status, failure reason, primary artifact and end in step, in the task's event order (`taskVersion`; a retried task runs, and ends, again). `GET …/work-items/{id}/executions` (newest first, the work item's read permission). Activity `execution_started` / `execution_finished` and events `work-execution.started` / `.completed`. **Ergon's own transitions** (decided; no actor, `WorkItemsService.advance`, each only where the lifecycle allows it): a task created moves its work item from `backlog` or `todo` to `in_progress`; a task succeeded moves it from `in_progress` to `in_review`, for a person to decide (never to `done` by itself); a failed or cancelled task changes only its record, and the agent stays responsible. Hephaestus stays the source of truth; reviews of its drafts stay there.

@@ -13,6 +13,8 @@ import {
 import {
   WorkActivityEntity,
   WorkAssignmentEntity,
+  WorkCommentEntity,
+  WorkCommentRevisionEntity,
   WorkDependencyEntity,
   WorkExecutionEntity,
   WorkItemEntity,
@@ -25,6 +27,8 @@ export const entities = [
   WorkDependencyEntity,
   WorkActivityEntity,
   WorkExecutionEntity,
+  WorkCommentEntity,
+  WorkCommentRevisionEntity,
   PersonEntity,
   AgentEntity,
   CouncilEntity,

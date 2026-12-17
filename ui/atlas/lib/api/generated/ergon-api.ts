@@ -101,6 +101,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        /** The discussion on a work item, oldest first (deleted ones as tombstones). */
+        get: operations["listWorkComments"];
+        put?: never;
+        /** Comment on a work item, as a person or an agent (on work of any status). */
+        post: operations["createWorkComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkComment"];
+        /** Edit a comment; only its author can. The earlier text is kept as a revision. */
+        put: operations["updateWorkComment"];
+        post?: never;
+        /**
+         * Delete a comment: its text and earlier revisions are erased, a
+         *     tombstone stays in the discussion. Its author can, and so can the
+         *     organization's owners and admins (`org:manage`).
+         */
+        delete: operations["deleteWorkComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        /** A comment's earlier texts, oldest first (none once it's deleted). */
+        get: operations["listWorkCommentRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/work-items/{workItemId}/executions": {
         parameters: {
             query?: never;
@@ -286,7 +354,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -550,7 +618,7 @@ export interface components {
             items: components["schemas"]["WorkDependencyResponse"][];
         };
         /** @enum {string} */
-        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished";
+        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished" | "comment_added" | "comment_edited" | "comment_deleted";
         /**
          * @description One entry of the work item's record, append-only. `details` depends
          *     on `kind`: `updated` lists the changed `fields`; `status_changed` has
@@ -558,7 +626,8 @@ export interface components {
          *     `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
          *     `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
          *     `execution_*` the `executionId`, `taskId`, `agentId` and, when
-         *     finished, `status` and `failureReason`.
+         *     finished, `status` and `failureReason`; `comment_*` the
+         *     `commentId` (never the text, which stays with the comment).
          */
         WorkActivityResponse: {
             /** Format: uuid */
@@ -577,6 +646,50 @@ export interface components {
         WorkActivityPage: {
             items: components["schemas"]["WorkActivityResponse"][];
             nextCursor: components["schemas"]["NextCursor"];
+        };
+        WorkCommentRequest: {
+            /** @description Markdown. */
+            body: string;
+        };
+        /**
+         * @description A comment by a person or an agent (`author`, with the agent's version
+         *     when an agent wrote it). A deleted comment stays as a tombstone:
+         *     `body` null, `deletedAt` and `deletedBy` set.
+         */
+        WorkCommentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            body: string | null;
+            author: components["schemas"]["Actor"];
+            /** @description 1 when written, one more for each edit and the deletion. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** Format: date-time */
+            deletedAt: string | null;
+            deletedBy: null | components["schemas"]["Actor"];
+        };
+        WorkCommentPage: {
+            items: components["schemas"]["WorkCommentResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description A comment's text before an edit. */
+        WorkCommentRevisionResponse: {
+            /** @description The comment's version this text was. */
+            version: number;
+            body: string;
+            /**
+             * Format: date-time
+             * @description When this text was written (the comment, or the edit before).
+             */
+            createdAt: string;
+        };
+        WorkCommentRevisionList: {
+            items: components["schemas"]["WorkCommentRevisionResponse"][];
         };
         /**
          * @description One attempt at the work: a Hephaestus task, as Hephaestus last
@@ -721,6 +834,9 @@ export interface components {
         WorkItemId: string;
         AssignmentId: string;
         DependencyId: string;
+        CommentId: string;
+        /** @description The comment's `version` as read; leave it out to skip the check. */
+        CommentIfMatch: string;
         /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
         IfMatch: string;
         /** @description Page size. */
@@ -963,6 +1079,203 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkComments: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Commented */
+            201: {
+                headers: {
+                    /** @description The comment's version. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comment */
+            200: {
+                headers: {
+                    /** @description The comment's version. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The comment's `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["CommentIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Edited */
+            200: {
+                headers: {
+                    /** @description The comment's version. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteWorkComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The comment's `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["CommentIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkCommentRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Earlier texts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentRevisionList"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

@@ -22,6 +22,45 @@ export interface WorkAssignmentChanged {
 }
 
 /**
+ * Payload of `work-comment.created`.
+ */
+export interface WorkCommentCreated {
+  commentId: string;
+  workItemId: string;
+  workItemTitle: string;
+  /**
+   * The author's Pistis `sub` (the envelope's `actor` is who made the change).
+   */
+  authorSub: string;
+}
+
+/**
+ * Payload of `work-comment.deleted`.
+ */
+export interface WorkCommentDeleted {
+  commentId: string;
+  workItemId: string;
+  workItemTitle: string;
+  /**
+   * The author's Pistis `sub` (the envelope's `actor` is who made the change).
+   */
+  authorSub: string;
+}
+
+/**
+ * Payload of `work-comment.updated`.
+ */
+export interface WorkCommentUpdated {
+  commentId: string;
+  workItemId: string;
+  workItemTitle: string;
+  /**
+   * The author's Pistis `sub` (the envelope's `actor` is who made the change).
+   */
+  authorSub: string;
+}
+
+/**
  * Payload of `work-dependency.created`.
  */
 export interface WorkDependencyCreated {
@@ -171,6 +210,9 @@ export interface WorkItemUpdated {
 /** Every Ergon event type, mapped to its payload. */
 export interface ErgonEventPayloads {
   'work-assignment.changed': WorkAssignmentChanged;
+  'work-comment.created': WorkCommentCreated;
+  'work-comment.deleted': WorkCommentDeleted;
+  'work-comment.updated': WorkCommentUpdated;
   'work-dependency.created': WorkDependencyCreated;
   'work-dependency.removed': WorkDependencyRemoved;
   'work-execution.completed': WorkExecutionCompleted;
@@ -185,6 +227,9 @@ export type ErgonEventType = keyof ErgonEventPayloads;
 /** Every Ergon event type in the spec. */
 export const ERGON_EVENT_TYPES = [
   'work-assignment.changed',
+  'work-comment.created',
+  'work-comment.deleted',
+  'work-comment.updated',
   'work-dependency.created',
   'work-dependency.removed',
   'work-execution.completed',

@@ -38,6 +38,11 @@ export class WorkAccess {
     };
   }
 
+  /** The organization's owners and admins (`org:manage`), who may delete others' comments. */
+  canModerate(): boolean {
+    return this.access.hasOrganizationPermission('org:manage');
+  }
+
   /** How the caller came to create work, when the request doesn't say. */
   defaultSource(): ApiTypes.WorkItemSourceKind {
     const principal = this.access.principal();

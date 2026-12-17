@@ -21,7 +21,8 @@ export type DomainErrorCode =
   | 'SELF_DEPENDENCY'
   | 'DEPENDENCY_EXISTS'
   | 'DEPENDENCY_CYCLE'
-  | 'DEPENDENCY_LIMIT';
+  | 'DEPENDENCY_LIMIT'
+  | 'COMMENT_DELETED';
 
 /**
  * Problem details for a business-rule violation.
@@ -311,7 +312,10 @@ export type WorkActivityKind =
   | 'dependency_added'
   | 'dependency_removed'
   | 'execution_started'
-  | 'execution_finished';
+  | 'execution_finished'
+  | 'comment_added'
+  | 'comment_edited'
+  | 'comment_deleted';
 
 /**
  * One entry of the work item's record, append-only. `details` depends
@@ -320,7 +324,8 @@ export type WorkActivityKind =
  * `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
  * `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
  * `execution_*` the `executionId`, `taskId`, `agentId` and, when
- * finished, `status` and `failureReason`.
+ * finished, `status` and `failureReason`; `comment_*` the
+ * `commentId` (never the text, which stays with the comment).
  *
  */
 export type WorkActivityResponse = {
@@ -340,6 +345,58 @@ export type WorkActivityResponse = {
 export type WorkActivityPage = {
   items: Array<WorkActivityResponse>;
   nextCursor: CommonOpenapiNextCursor;
+};
+
+export type WorkCommentRequest = {
+  /**
+   * Markdown.
+   */
+  body: string;
+};
+
+/**
+ * A comment by a person or an agent (`author`, with the agent's version
+ * when an agent wrote it). A deleted comment stays as a tombstone:
+ * `body` null, `deletedAt` and `deletedBy` set.
+ *
+ */
+export type WorkCommentResponse = {
+  id: string;
+  workItemId: string;
+  body: string | null;
+  author: Actor;
+  /**
+   * 1 when written, one more for each edit and the deletion.
+   */
+  version: number;
+  createdAt: string;
+  editedAt: string | null;
+  deletedAt: string | null;
+  deletedBy: null | Actor;
+};
+
+export type WorkCommentPage = {
+  items: Array<WorkCommentResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * A comment's text before an edit.
+ */
+export type WorkCommentRevisionResponse = {
+  /**
+   * The comment's version this text was.
+   */
+  version: number;
+  body: string;
+  /**
+   * When this text was written (the comment, or the edit before).
+   */
+  createdAt: string;
+};
+
+export type WorkCommentRevisionList = {
+  items: Array<WorkCommentRevisionResponse>;
 };
 
 /**
@@ -452,6 +509,13 @@ export type WorkItemId = string;
 export type AssignmentId = string;
 
 export type DependencyId = string;
+
+export type CommentId = string;
+
+/**
+ * The comment's `version` as read; leave it out to skip the check.
+ */
+export type CommentIfMatch = string;
 
 /**
  * The work item's `version` as read (`"3"` or `3`); leave it out to skip the check.
@@ -865,6 +929,354 @@ export type ListWorkActivityResponses = {
 
 export type ListWorkActivityResponse =
   ListWorkActivityResponses[keyof ListWorkActivityResponses];
+
+export type ListWorkCommentsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments';
+};
+
+export type ListWorkCommentsErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkCommentsError =
+  ListWorkCommentsErrors[keyof ListWorkCommentsErrors];
+
+export type ListWorkCommentsResponses = {
+  /**
+   * Comments
+   */
+  200: WorkCommentPage;
+};
+
+export type ListWorkCommentsResponse =
+  ListWorkCommentsResponses[keyof ListWorkCommentsResponses];
+
+export type CreateWorkCommentData = {
+  body: WorkCommentRequest;
+  path: {
+    organizationId: string;
+    workItemId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments';
+};
+
+export type CreateWorkCommentErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateWorkCommentError =
+  CreateWorkCommentErrors[keyof CreateWorkCommentErrors];
+
+export type CreateWorkCommentResponses = {
+  /**
+   * Commented
+   */
+  201: WorkCommentResponse;
+};
+
+export type CreateWorkCommentResponse =
+  CreateWorkCommentResponses[keyof CreateWorkCommentResponses];
+
+export type DeleteWorkCommentData = {
+  body?: never;
+  headers?: {
+    /**
+     * The comment's `version` as read; leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    workItemId: string;
+    commentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}';
+};
+
+export type DeleteWorkCommentErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the work item's current version.
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeleteWorkCommentError =
+  DeleteWorkCommentErrors[keyof DeleteWorkCommentErrors];
+
+export type DeleteWorkCommentResponses = {
+  /**
+   * Deleted
+   */
+  204: void;
+};
+
+export type DeleteWorkCommentResponse =
+  DeleteWorkCommentResponses[keyof DeleteWorkCommentResponses];
+
+export type GetWorkCommentData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    commentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}';
+};
+
+export type GetWorkCommentErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkCommentError =
+  GetWorkCommentErrors[keyof GetWorkCommentErrors];
+
+export type GetWorkCommentResponses = {
+  /**
+   * The comment
+   */
+  200: WorkCommentResponse;
+};
+
+export type GetWorkCommentResponse =
+  GetWorkCommentResponses[keyof GetWorkCommentResponses];
+
+export type UpdateWorkCommentData = {
+  body: WorkCommentRequest;
+  headers?: {
+    /**
+     * The comment's `version` as read; leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    workItemId: string;
+    commentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}';
+};
+
+export type UpdateWorkCommentErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the work item's current version.
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UpdateWorkCommentError =
+  UpdateWorkCommentErrors[keyof UpdateWorkCommentErrors];
+
+export type UpdateWorkCommentResponses = {
+  /**
+   * Edited
+   */
+  200: WorkCommentResponse;
+};
+
+export type UpdateWorkCommentResponse =
+  UpdateWorkCommentResponses[keyof UpdateWorkCommentResponses];
+
+export type ListWorkCommentRevisionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    commentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions';
+};
+
+export type ListWorkCommentRevisionsErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkCommentRevisionsError =
+  ListWorkCommentRevisionsErrors[keyof ListWorkCommentRevisionsErrors];
+
+export type ListWorkCommentRevisionsResponses = {
+  /**
+   * Earlier texts
+   */
+  200: WorkCommentRevisionList;
+};
+
+export type ListWorkCommentRevisionsResponse =
+  ListWorkCommentRevisionsResponses[keyof ListWorkCommentRevisionsResponses];
 
 export type ListWorkExecutionsData = {
   body?: never;

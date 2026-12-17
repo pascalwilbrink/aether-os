@@ -362,5 +362,8 @@ describe("activitySentence", () => {
         names,
       ),
     ).toBe("An agent's task finished: failed (timeout).");
+    expect(
+      activitySentence({ kind: "comment_edited", details: {} }, names),
+    ).toBe("Edited a comment.");
   });
 });

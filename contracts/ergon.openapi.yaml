@@ -32,6 +32,7 @@ tags:
   - name: work-items
   - name: assignments
   - name: dependencies
+  - name: comments
   - name: activity
   - name: executions
 
@@ -213,6 +214,135 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/work-items/{workItemId}/comments:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+    get:
+      tags: [comments]
+      operationId: listWorkComments
+      summary: The discussion on a work item, oldest first (deleted ones as tombstones).
+      x-permission: "`work:read` in its project (`org:work:read` outside one)"
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Comments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkCommentPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [comments]
+      operationId: createWorkComment
+      summary: Comment on a work item, as a person or an agent (on work of any status).
+      x-permission: "`work:write` in its project (`org:work:write` outside one)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkCommentRequest" }
+      responses:
+        "201":
+          description: Commented
+          headers:
+            ETag: { schema: { type: string }, description: The comment's version. }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkCommentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/CommentId"
+    get:
+      tags: [comments]
+      operationId: getWorkComment
+      x-permission: "`work:read` in its project (`org:work:read` outside one)"
+      responses:
+        "200":
+          description: The comment
+          headers:
+            ETag: { schema: { type: string }, description: The comment's version. }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkCommentResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [comments]
+      operationId: updateWorkComment
+      summary: Edit a comment; only its author can. The earlier text is kept as a revision.
+      x-permission: "`work:write` in its project (`org:work:write` outside one), and being the author"
+      parameters:
+        - $ref: "#/components/parameters/CommentIfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkCommentRequest" }
+      responses:
+        "200":
+          description: Edited
+          headers:
+            ETag: { schema: { type: string }, description: The comment's version. }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkCommentResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [comments]
+      operationId: deleteWorkComment
+      summary: |
+        Delete a comment: its text and earlier revisions are erased, a
+        tombstone stays in the discussion. Its author can, and so can the
+        organization's owners and admins (`org:manage`).
+      x-permission: "`work:write` in its project (`org:work:write` outside one), and being the author or having `org:manage`"
+      parameters:
+        - $ref: "#/components/parameters/CommentIfMatch"
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/CommentId"
+    get:
+      tags: [comments]
+      operationId: listWorkCommentRevisions
+      summary: A comment's earlier texts, oldest first (none once it's deleted).
+      x-permission: "`work:read` in its project (`org:work:read` outside one)"
+      responses:
+        "200":
+          description: Earlier texts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkCommentRevisionList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/organizations/{organizationId}/work-items/{workItemId}/executions:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -421,6 +551,17 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CommentIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: The comment's `version` as read; leave it out to skip the check.
+      schema: { type: string, maxLength: 32 }
     IfMatch:
       name: If-Match
       in: header
@@ -478,6 +619,7 @@ components:
         - DEPENDENCY_EXISTS
         - DEPENDENCY_CYCLE
         - DEPENDENCY_LIMIT
+        - COMMENT_DELETED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -875,6 +1017,9 @@ components:
         - dependency_removed
         - execution_started
         - execution_finished
+        - comment_added
+        - comment_edited
+        - comment_deleted
     WorkActivityResponse:
       type: object
       description: |
@@ -884,7 +1029,8 @@ components:
         `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
         `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
         `execution_*` the `executionId`, `taskId`, `agentId` and, when
-        finished, `status` and `failureReason`.
+        finished, `status` and `failureReason`; `comment_*` the
+        `commentId` (never the text, which stays with the comment).
       required: [id, workItemId, kind, actor, details, createdAt]
       properties:
         id: { type: string, format: uuid }
@@ -907,6 +1053,81 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WorkActivityResponse" }
         nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
+    # ---------- comments ----------
+    WorkCommentRequest:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: Markdown.
+    WorkCommentResponse:
+      type: object
+      description: |
+        A comment by a person or an agent (`author`, with the agent's version
+        when an agent wrote it). A deleted comment stays as a tombstone:
+        `body` null, `deletedAt` and `deletedBy` set.
+      required:
+        [
+          id,
+          workItemId,
+          body,
+          author,
+          version,
+          createdAt,
+          editedAt,
+          deletedAt,
+          deletedBy,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        body: { type: [string, "null"] }
+        author: { $ref: "#/components/schemas/Actor" }
+        version:
+          type: integer
+          minimum: 1
+          description: 1 when written, one more for each edit and the deletion.
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: [string, "null"], format: date-time }
+        deletedAt: { type: [string, "null"], format: date-time }
+        deletedBy:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Actor"
+    WorkCommentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkCommentResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+    WorkCommentRevisionResponse:
+      type: object
+      description: A comment's text before an edit.
+      required: [version, body, createdAt]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The comment's version this text was.
+        body: { type: string }
+        createdAt:
+          type: string
+          format: date-time
+          description: When this text was written (the comment, or the edit before).
+    WorkCommentRevisionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkCommentRevisionResponse" }
 
     # ---------- executions ----------
     WorkExecutionResponse:

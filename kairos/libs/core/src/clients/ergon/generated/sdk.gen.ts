@@ -12,18 +12,27 @@ import type {
   CreateWorkAssignmentData,
   CreateWorkAssignmentErrors,
   CreateWorkAssignmentResponses,
+  CreateWorkCommentData,
+  CreateWorkCommentErrors,
+  CreateWorkCommentResponses,
   CreateWorkDependencyData,
   CreateWorkDependencyErrors,
   CreateWorkDependencyResponses,
   CreateWorkItemData,
   CreateWorkItemErrors,
   CreateWorkItemResponses,
+  DeleteWorkCommentData,
+  DeleteWorkCommentErrors,
+  DeleteWorkCommentResponses,
   DeleteWorkDependencyData,
   DeleteWorkDependencyErrors,
   DeleteWorkDependencyResponses,
   EndWorkAssignmentData,
   EndWorkAssignmentErrors,
   EndWorkAssignmentResponses,
+  GetWorkCommentData,
+  GetWorkCommentErrors,
+  GetWorkCommentResponses,
   GetWorkItemData,
   GetWorkItemErrors,
   GetWorkItemResponses,
@@ -33,6 +42,12 @@ import type {
   ListWorkAssignmentsData,
   ListWorkAssignmentsErrors,
   ListWorkAssignmentsResponses,
+  ListWorkCommentRevisionsData,
+  ListWorkCommentRevisionsErrors,
+  ListWorkCommentRevisionsResponses,
+  ListWorkCommentsData,
+  ListWorkCommentsErrors,
+  ListWorkCommentsResponses,
   ListWorkExecutionsData,
   ListWorkExecutionsErrors,
   ListWorkExecutionsResponses,
@@ -45,6 +60,9 @@ import type {
   TransitionWorkItemData,
   TransitionWorkItemErrors,
   TransitionWorkItemResponses,
+  UpdateWorkCommentData,
+  UpdateWorkCommentErrors,
+  UpdateWorkCommentResponses,
   UpdateWorkItemData,
   UpdateWorkItemErrors,
   UpdateWorkItemResponses,
@@ -189,6 +207,130 @@ export const listWorkActivity = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/work-items/{workItemId}/activity',
+    ...options,
+  });
+
+/**
+ * The discussion on a work item, oldest first (deleted ones as tombstones).
+ */
+export const listWorkComments = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkCommentsData, ThrowOnError>,
+): RequestResult<
+  ListWorkCommentsResponses,
+  ListWorkCommentsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkCommentsResponses,
+    ListWorkCommentsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments',
+    ...options,
+  });
+
+/**
+ * Comment on a work item, as a person or an agent (on work of any status).
+ */
+export const createWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkCommentData, ThrowOnError>,
+): RequestResult<
+  CreateWorkCommentResponses,
+  CreateWorkCommentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkCommentResponses,
+    CreateWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete a comment: its text and earlier revisions are erased, a
+ * tombstone stays in the discussion. Its author can, and so can the
+ * organization's owners and admins (`org:manage`).
+ *
+ */
+export const deleteWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteWorkCommentData, ThrowOnError>,
+): RequestResult<
+  DeleteWorkCommentResponses,
+  DeleteWorkCommentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteWorkCommentResponses,
+    DeleteWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}',
+    ...options,
+  });
+
+export const getWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkCommentData, ThrowOnError>,
+): RequestResult<GetWorkCommentResponses, GetWorkCommentErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetWorkCommentResponses,
+    GetWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}',
+    ...options,
+  });
+
+/**
+ * Edit a comment; only its author can. The earlier text is kept as a revision.
+ */
+export const updateWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkCommentData, ThrowOnError>,
+): RequestResult<
+  UpdateWorkCommentResponses,
+  UpdateWorkCommentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkCommentResponses,
+    UpdateWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A comment's earlier texts, oldest first (none once it's deleted).
+ */
+export const listWorkCommentRevisions = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkCommentRevisionsData, ThrowOnError>,
+): RequestResult<
+  ListWorkCommentRevisionsResponses,
+  ListWorkCommentRevisionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkCommentRevisionsResponses,
+    ListWorkCommentRevisionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions',
     ...options,
   });
 

@@ -18,6 +18,7 @@ export const zDomainErrorCode = z.enum([
   'DEPENDENCY_EXISTS',
   'DEPENDENCY_CYCLE',
   'DEPENDENCY_LIMIT',
+  'COMMENT_DELETED',
 ]);
 
 /**
@@ -262,6 +263,9 @@ export const zWorkActivityKind = z.enum([
   'dependency_removed',
   'execution_started',
   'execution_finished',
+  'comment_added',
+  'comment_edited',
+  'comment_deleted',
 ]);
 
 /**
@@ -271,7 +275,8 @@ export const zWorkActivityKind = z.enum([
  * `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
  * `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
  * `execution_*` the `executionId`, `taskId`, `agentId` and, when
- * finished, `status` and `failureReason`.
+ * finished, `status` and `failureReason`; `comment_*` the
+ * `commentId` (never the text, which stays with the comment).
  *
  */
 export const zWorkActivityResponse = z.object({
@@ -281,6 +286,41 @@ export const zWorkActivityResponse = z.object({
   actor: zActor.nullable(),
   details: z.record(z.string(), z.unknown()),
   createdAt: z.iso.datetime(),
+});
+
+export const zWorkCommentRequest = z.object({
+  body: z.string().min(1).max(20000),
+});
+
+/**
+ * A comment by a person or an agent (`author`, with the agent's version
+ * when an agent wrote it). A deleted comment stays as a tombstone:
+ * `body` null, `deletedAt` and `deletedBy` set.
+ *
+ */
+export const zWorkCommentResponse = z.object({
+  id: z.uuid(),
+  workItemId: z.uuid(),
+  body: z.string().nullable(),
+  author: zActor,
+  version: z.int().gte(1),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+  deletedAt: z.iso.datetime().nullable(),
+  deletedBy: zActor.nullable(),
+});
+
+/**
+ * A comment's text before an edit.
+ */
+export const zWorkCommentRevisionResponse = z.object({
+  version: z.int().gte(1),
+  body: z.string(),
+  createdAt: z.iso.datetime(),
+});
+
+export const zWorkCommentRevisionList = z.object({
+  items: z.array(zWorkCommentRevisionResponse),
 });
 
 /**
@@ -324,6 +364,11 @@ export const zWorkAssignmentPage = z.object({
 
 export const zWorkActivityPage = z.object({
   items: z.array(zWorkActivityResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkCommentPage = z.object({
+  items: z.array(zWorkCommentResponse),
   nextCursor: zCommonOpenapiNextCursor,
 });
 
@@ -377,6 +422,13 @@ export const zWorkItemId = z.uuid();
 export const zAssignmentId = z.uuid();
 
 export const zDependencyId = z.uuid();
+
+export const zCommentId = z.uuid();
+
+/**
+ * The comment's `version` as read; leave it out to skip the check.
+ */
+export const zCommentIfMatch = z.string().max(32);
 
 /**
  * The work item's `version` as read (`"3"` or `3`); leave it out to skip the check.
@@ -493,6 +545,87 @@ export const zListWorkActivityQuery = z.object({
  * Oldest first
  */
 export const zListWorkActivityResponse = zWorkActivityPage;
+
+export const zListWorkCommentsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+export const zListWorkCommentsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Comments
+ */
+export const zListWorkCommentsResponse = zWorkCommentPage;
+
+export const zCreateWorkCommentBody = zWorkCommentRequest;
+
+export const zCreateWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * Commented
+ */
+export const zCreateWorkCommentResponse = zWorkCommentResponse;
+
+export const zDeleteWorkCommentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zDeleteWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteWorkCommentResponse = z.void();
+
+export const zGetWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * The comment
+ */
+export const zGetWorkCommentResponse = zWorkCommentResponse;
+
+export const zUpdateWorkCommentBody = zWorkCommentRequest;
+
+export const zUpdateWorkCommentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * Edited
+ */
+export const zUpdateWorkCommentResponse = zWorkCommentResponse;
+
+export const zListWorkCommentRevisionsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * Earlier texts
+ */
+export const zListWorkCommentRevisionsResponse = zWorkCommentRevisionList;
 
 export const zListWorkExecutionsPath = z.object({
   organizationId: z.uuid(),

@@ -74,3 +74,9 @@ export class DependencyLimitError extends DomainError {
     );
   }
 }
+
+export class CommentDeletedError extends DomainError {
+  constructor(commentId: string) {
+    super(`Comment ${commentId} was deleted.`, 'COMMENT_DELETED');
+  }
+}

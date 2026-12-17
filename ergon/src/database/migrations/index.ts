@@ -4,6 +4,7 @@ import { WorkExecutions1795697760877 } from './1795697760877-WorkExecutions.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { TeamAndCouncilAssignees1799100000000 } from './1799100000000-TeamAndCouncilAssignees.js';
+import { WorkComments1799200000000 } from './1799200000000-WorkComments.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -13,4 +14,5 @@ export const migrations = [
   AccessChanges1796500000000,
   RateLimitWindows1797000000000,
   TeamAndCouncilAssignees1799100000000,
+  WorkComments1799200000000,
 ];

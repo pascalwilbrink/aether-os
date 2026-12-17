@@ -434,5 +434,11 @@ export function activitySentence(
       return "An agent's task started.";
     case "execution_finished":
       return `An agent's task finished: ${text("status") ?? "?"}${text("failureReason") ? ` (${text("failureReason")})` : ""}.`;
+    case "comment_added":
+      return "Commented.";
+    case "comment_edited":
+      return "Edited a comment.";
+    case "comment_deleted":
+      return "Deleted a comment.";
   }
 }
