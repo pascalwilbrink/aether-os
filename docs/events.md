@@ -125,9 +125,9 @@ Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with th
 | Event | Payload | Consumers |
 |---|---|---|
 | `automation.triggered` | `automationId`, `runId` (the command's idempotency key), `triggerType`, `sourceEventId`, `webhookDeliveryId` | Iris (activity), Kriterion |
-| `workflow-run.started` | `runId`, `workflowId`, `workflowVersionId`, `automationId` and `automationRunId` (null for a start by hand), `startedBy` (who started it by hand), `workItemId` (Ergon's work that started it) | Iris (activity) |
+| `workflow-run.started` | `runId`, `workflowId`, `workflowVersionId`, `automationId` and `automationRunId` (null for a start by hand), `startedBy` (who started it by hand), `workItemId` (Ergon's work that started it) | Iris (activity), Ergon (an execution of the work item it names) |
 | `workflow-run.approval-requested` | `runId`, `workflowId`, `automationId` (null for a start by hand), `stepRunId` (decided at `…/steps/{stepRunId}/approve` or `/reject`), `stepKey`, `title`, `timeoutAt` | Kerykes (`kerykes.kairos-events`: the project's approvers, `notifications.md`) |
-| `workflow-run.ended` | `runId`, `workflowId`, `status` (`succeeded`, `failed`, `cancelled`), `failureCode` | Iris (activity) |
+| `workflow-run.ended` | `runId`, `workflowId`, `status` (`succeeded`, `failed`, `cancelled`), `failureCode` | Iris (activity), Ergon (how its execution ended) |
 
 Kairos sends `task.create` commands to Hephaestus when an automation fires or a workflow reaches a task step, and `task.cancel` when a workflow run is cancelled (below).
 
@@ -189,7 +189,7 @@ Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `wor
 | `work-dependency.created` / `.removed` | `dependencyId`, `kind`, `fromWorkItemId`, `toWorkItemId` | later Iris |
 | `work-comment.created` / `.updated` / `.deleted` | `commentId`, `workItemId`, `workItemTitle`, `authorSub` (never the text) | later Kerykes (who follows the work) |
 | `work-artifact.linked` / `.unlinked` | `linkId`, `workItemId`, `role` (`input`, `output`, `reference`, `evidence`, `deliverable`), `artifactId`, `kind` (`file`, `pull_request`, `knowledge_item`, `task_artifact`, `link`), `title` | later Kerykes, Iris |
-| `work-execution.started` / `.completed` | `executionId`, `workItemId`, `taskId`, `agentId`, `status`, `failureReason`, `primaryArtifactId`; the execution as aggregate (1 started, one more per ending) | later Kerykes, Iris |
+| `work-execution.started` / `.completed` | `executionId`, `workItemId`, `executor` (`agent`: a Hephaestus task; `workflow`: a Kairos workflow run), `taskId` and `agentId` (a task's), `workflowRunId` and `workflowId` (a workflow run's), `status`, `failureReason`, `primaryArtifactId`; the execution as aggregate (1 started, one more per ending) | later Kerykes, Iris |
 
 ### Episteme (`episteme.events`)
 

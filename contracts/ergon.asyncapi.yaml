@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -203,7 +203,7 @@ components:
 
     workExecutionStarted:
       name: work-execution.started
-      summary: A Hephaestus task was started for a work item.
+      summary: A Hephaestus task, or a Kairos workflow run, was started for a work item.
       payload:
         allOf:
           - $ref: "#/components/schemas/Envelope"
@@ -213,7 +213,7 @@ components:
               payload: { $ref: "#/components/schemas/WorkExecution" }
     workExecutionCompleted:
       name: work-execution.completed
-      summary: A work item's task succeeded, failed or was cancelled.
+      summary: A work item's task or workflow run succeeded, failed or was cancelled.
       payload:
         allOf:
           - $ref: "#/components/schemas/Envelope"
@@ -415,8 +415,11 @@ components:
         [
           executionId,
           workItemId,
+          executor,
           taskId,
           agentId,
+          workflowRunId,
+          workflowId,
           status,
           failureReason,
           primaryArtifactId,
@@ -424,9 +427,30 @@ components:
       properties:
         executionId: { $ref: "#/components/schemas/Uuid" }
         workItemId: { $ref: "#/components/schemas/Uuid" }
-        taskId: { $ref: "#/components/schemas/Uuid" }
-        agentId: { $ref: "#/components/schemas/Uuid" }
-        status: { type: string, description: The task's status in Hephaestus. }
+        executor:
+          enum: [agent, workflow]
+          description: A Hephaestus task (`agent`) or a Kairos workflow run (`workflow`).
+        taskId:
+          description: Hephaestus's task; null for a workflow run.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        agentId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workflowRunId:
+          description: Kairos's workflow run; null for a task.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workflowId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        status:
+          type: string
+          description: The task's status in Hephaestus, or the workflow run's in Kairos.
         failureReason: { type: [string, "null"] }
         primaryArtifactId:
           oneOf:

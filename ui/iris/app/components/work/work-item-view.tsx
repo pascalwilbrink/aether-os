@@ -19,6 +19,7 @@ import {
   activitySentence,
   assigneeKindLabel,
   assigneeName,
+  executionSummary,
   dependencySides,
   isOpen,
   priorityLabel,
@@ -455,7 +456,8 @@ export async function WorkItemView({
       <section id="tasks" className="space-y-3">
         <h2 className="font-medium">Tasks</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          The tasks agents ran for this work (Hephaestus), newest first.
+          The tasks agents ran for this work (Hephaestus) and the workflow runs
+          started for it (Kairos), newest first.
         </p>
         {executions.unavailable ? (
           <p className="text-sm text-amber-700 dark:text-amber-300">
@@ -475,26 +477,20 @@ export async function WorkItemView({
                 ) : (
                   <span className="text-xs">{execution.status}</span>
                 )}
-                {projectPath ? (
-                  <Link
-                    href={`${projectPath}/tasks/${execution.taskId}`}
-                    className="underline"
-                  >
-                    Task by{" "}
-                    {assigneeName(
-                      { kind: "agent", id: execution.agentId },
-                      assignees.names,
-                    )}
-                  </Link>
-                ) : (
-                  <span>
-                    Task by{" "}
-                    {assigneeName(
-                      { kind: "agent", id: execution.agentId },
-                      assignees.names,
-                    )}
-                  </span>
-                )}
+                {(() => {
+                  const summary = executionSummary(
+                    execution,
+                    assignees.names,
+                    projectPath,
+                  );
+                  return summary.href ? (
+                    <Link href={summary.href} className="underline">
+                      {summary.label}
+                    </Link>
+                  ) : (
+                    <span>{summary.label}</span>
+                  );
+                })()}
                 <span className="text-xs text-zinc-500">
                   started {formatTime(execution.startedAt)}
                   {execution.finishedAt

@@ -11,6 +11,7 @@ import {
   type ApiTypes,
   type DomainEvent,
   type HephaestusEvents,
+  type KairosEvents,
   type Page,
   type PageRequest,
 } from '@ergon/core';
@@ -27,13 +28,15 @@ type Finished = (typeof FINISHED)[number];
 
 /**
  * The attempts at work (ergon/CLAUDE.md, WorkExecution): Hephaestus's tasks
- * whose `workContext` names a work item, followed from its events
- * (`hephaestus.events`) in their order. Hephaestus stays the source of
- * truth; Ergon never drives a task. When a task starts, its work item moves
- * to `in_progress` (from `backlog` or `todo`); when it succeeds, to
- * `in_review` (from `in_progress`), for a person to decide; a failed or
- * cancelled task changes only its record. Those moves are Ergon's own (no
- * actor).
+ * whose `workContext` names a work item, and Kairos's workflow runs started
+ * for one, followed from their owners' events (`hephaestus.events`,
+ * `kairos.events`) in their order. The owners stay the source of truth;
+ * Ergon never drives a task or a run. When either starts, its work item
+ * moves to `in_progress` (from `backlog` or `todo`); when a task succeeds,
+ * to `in_review` (from `in_progress`), for a person to decide; a failed or
+ * cancelled task, and a workflow run's end, change only the record (a
+ * workflow's task steps are tasks of their own, which move the work as any
+ * task does). Those moves are Ergon's own (no actor).
  */
 @Injectable()
 export class WorkExecutionsService {
@@ -80,28 +83,102 @@ export class WorkExecutionsService {
   ): Promise<void> {
     const work = event.payload.workContext;
     if (!work || work.organizationId !== event.organizationId) return;
-    let item;
-    try {
-      item = await this.items.get(work.organizationId, work.workItemId);
-    } catch (error) {
-      if (!(error instanceof NotFoundException)) throw error;
-      this.logger.warn(
-        `Task ${event.payload.taskId} names work item ${work.workItemId}, which Ergon doesn't have`,
-      );
-      return;
-    }
-    const now = new Date();
+    const item = await this.findItem(work.organizationId, work.workItemId, {
+      what: `Task ${event.payload.taskId}`,
+    });
+    if (!item) return;
     const entity = this.mapper.toExecutionEntity(
       item,
       {
+        executor: 'agent',
         taskId: event.payload.taskId,
         agentId: work.agentId,
         agentVersionId: event.payload.agentVersionId,
         status: event.payload.status,
-        taskVersion: event.aggregateVersion,
+        sourceVersion: event.aggregateVersion,
       },
-      now,
+      new Date(),
     );
+    await this.start(
+      item,
+      entity,
+      `Its agent started on it (task ${event.payload.taskId})`,
+    );
+  }
+
+  /** A workflow run Ergon's work started: its execution starts. */
+  @OnDomainEvent('kairos.workflow-run.started')
+  @Transactional()
+  async onWorkflowRunStarted(
+    event: DomainEvent<KairosEvents.WorkflowRunStarted>,
+  ): Promise<void> {
+    const workItemId = event.payload.workItemId;
+    if (!workItemId || !event.organizationId) return;
+    const item = await this.findItem(event.organizationId, workItemId, {
+      what: `Workflow run ${event.payload.runId}`,
+    });
+    if (!item) return;
+    const entity = this.mapper.toExecutionEntity(
+      item,
+      {
+        executor: 'workflow',
+        workflowRunId: event.payload.runId,
+        workflowId: event.payload.workflowId,
+        workflowVersionId: event.payload.workflowVersionId,
+        status: 'running',
+        sourceVersion: event.aggregateVersion,
+      },
+      new Date(),
+    );
+    await this.start(
+      item,
+      entity,
+      `A workflow started on it (run ${event.payload.runId})`,
+    );
+  }
+
+  /** How a workflow run ended; its work item keeps its status. */
+  @OnDomainEvent('kairos.workflow-run.ended')
+  @Transactional()
+  async onWorkflowRunEnded(
+    event: DomainEvent<KairosEvents.WorkflowRunEnded>,
+  ): Promise<void> {
+    if (!event.organizationId) return;
+    const entity = await this.executions.findOne({
+      where: {
+        workflowRunId: event.payload.runId,
+        organizationId: event.organizationId,
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+    await this.finish(entity, event.aggregateVersion, event.payload.status, {
+      failureReason: event.payload.failureCode,
+    });
+  }
+
+  private async findItem(
+    organizationId: string,
+    workItemId: string,
+    source: { what: string },
+  ): Promise<WorkItemEntity | null> {
+    try {
+      return await this.items.get(organizationId, workItemId);
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) throw error;
+      this.logger.warn(
+        `${source.what} names work item ${workItemId}, which Ergon doesn't have`,
+      );
+      return null;
+    }
+  }
+
+  /** Records a new execution once, and moves its work to `in_progress`. */
+  private async start(
+    item: WorkItemEntity,
+    entity: WorkExecutionEntity,
+    reason: string,
+  ): Promise<void> {
+    const now = entity.createdAt;
     const inserted: unknown[] = (
       await this.executions
         .createQueryBuilder()
@@ -116,11 +193,7 @@ export class WorkExecutionsService {
       item,
       'execution_started',
       null,
-      {
-        executionId: entity.id,
-        taskId: entity.taskId,
-        agentId: entity.agentId,
-      },
+      this.activityDetails(entity),
       now,
     );
     await this.events.emit({
@@ -135,8 +208,27 @@ export class WorkExecutionsService {
       item.organizationId,
       item.id,
       ['plan', 'start'],
-      `Its agent started on it (task ${entity.taskId})`,
+      reason,
     );
+  }
+
+  /** What the activity says about an execution. */
+  private activityDetails(
+    entity: WorkExecutionEntity,
+  ): Record<string, string | null> {
+    return entity.executor === 'agent'
+      ? {
+          executionId: entity.id,
+          executor: entity.executor,
+          taskId: entity.taskId,
+          agentId: entity.agentId,
+        }
+      : {
+          executionId: entity.id,
+          executor: entity.executor,
+          workflowRunId: entity.workflowRunId,
+          workflowId: entity.workflowId,
+        };
   }
 
   /** The task's status, newer than what the execution has; a retry reopens it. */
@@ -146,9 +238,9 @@ export class WorkExecutionsService {
     event: DomainEvent<HephaestusEvents.TaskStatusChanged>,
   ): Promise<void> {
     const entity = await this.lockFor(event);
-    if (!entity || event.aggregateVersion <= entity.taskVersion) return;
+    if (!entity || event.aggregateVersion <= entity.sourceVersion) return;
     entity.status = event.payload.to;
-    entity.taskVersion = event.aggregateVersion;
+    entity.sourceVersion = event.aggregateVersion;
     if (!(FINISHED as readonly string[]).includes(event.payload.to)) {
       // Retried: running again.
       entity.finishedAt = null;
@@ -164,9 +256,14 @@ export class WorkExecutionsService {
   async onTaskSucceeded(
     event: DomainEvent<HephaestusEvents.TaskSucceeded>,
   ): Promise<void> {
-    await this.finish(event, 'succeeded', {
-      primaryArtifactId: event.payload.primaryArtifactId,
-    });
+    await this.finish(
+      await this.lockFor(event),
+      event.aggregateVersion,
+      'succeeded',
+      {
+        primaryArtifactId: event.payload.primaryArtifactId,
+      },
+    );
   }
 
   @OnDomainEvent('hephaestus.task.failed')
@@ -174,9 +271,14 @@ export class WorkExecutionsService {
   async onTaskFailed(
     event: DomainEvent<HephaestusEvents.TaskFailed>,
   ): Promise<void> {
-    await this.finish(event, 'failed', {
-      failureReason: event.payload.failureReason,
-    });
+    await this.finish(
+      await this.lockFor(event),
+      event.aggregateVersion,
+      'failed',
+      {
+        failureReason: event.payload.failureReason,
+      },
+    );
   }
 
   @OnDomainEvent('hephaestus.task.cancelled')
@@ -184,29 +286,35 @@ export class WorkExecutionsService {
   async onTaskCancelled(
     event: DomainEvent<HephaestusEvents.TaskCancelled>,
   ): Promise<void> {
-    await this.finish(event, 'cancelled', {});
+    await this.finish(
+      await this.lockFor(event),
+      event.aggregateVersion,
+      'cancelled',
+      {},
+    );
   }
 
   /**
-   * Records how the task ended, once per ending (a retried task can end
-   * again), and for a success moves the work to `in_review`.
+   * Records how the task or workflow run ended, once per ending (a retried
+   * task can end again), and for a task's success moves the work to
+   * `in_review`.
    */
   private async finish(
-    event: DomainEvent<{ taskId: string }>,
+    entity: WorkExecutionEntity | null,
+    sourceVersion: number,
     status: Finished,
     outcome: Partial<
       Pick<WorkExecutionEntity, 'failureReason' | 'primaryArtifactId'>
     >,
   ): Promise<void> {
-    const entity = await this.lockFor(event);
-    if (!entity || event.aggregateVersion < entity.taskVersion) return;
+    if (!entity || sourceVersion < entity.sourceVersion) return;
     if (entity.finishedAt && entity.status === status) return;
     const now = new Date();
     Object.assign(entity, {
       status,
       failureReason: outcome.failureReason ?? null,
       primaryArtifactId: outcome.primaryArtifactId ?? null,
-      taskVersion: event.aggregateVersion,
+      sourceVersion,
       version: entity.version + 1,
       updatedAt: now,
       finishedAt: now,
@@ -218,9 +326,7 @@ export class WorkExecutionsService {
       'execution_finished',
       null,
       {
-        executionId: entity.id,
-        taskId: entity.taskId,
-        agentId: entity.agentId,
+        ...this.activityDetails(entity),
         status,
         failureReason: entity.failureReason,
       },
@@ -234,7 +340,7 @@ export class WorkExecutionsService {
       projectId: item.projectId,
       payload: this.mapper.toExecutionPayload(entity),
     });
-    if (status === 'succeeded') {
+    if (status === 'succeeded' && entity.executor === 'agent') {
       await this.workItems.advance(
         item.organizationId,
         item.id,

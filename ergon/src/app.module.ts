@@ -50,6 +50,12 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
 /** Pull requests on connected repositories, whose state Ergon keeps on linked artifacts. */
 export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
 
+/** Kairos's workflow runs started for work items: executions of that work. */
+export const KAIROS_SUBSCRIPTIONS = [
+  'workflow-run.started',
+  'workflow-run.ended',
+] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -76,6 +82,7 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
         agora: AGORA_SUBSCRIPTIONS,
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
         proxenos: PROXENOS_SUBSCRIPTIONS,
+        kairos: KAIROS_SUBSCRIPTIONS,
       },
       rabbitmq: {
         inject: [ConfigService],

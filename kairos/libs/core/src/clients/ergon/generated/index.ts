@@ -185,6 +185,7 @@ export type {
   WorkDependencyResponse,
   WorkExecutionPage,
   WorkExecutionResponse,
+  WorkExecutor,
   WorkItemAction,
   WorkItemId,
   WorkItemPage,

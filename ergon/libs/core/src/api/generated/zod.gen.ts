@@ -417,19 +417,30 @@ export const zWorkArtifactLinkList = z.object({
 });
 
 /**
- * One attempt at the work: a Hephaestus task, as Hephaestus last
- * announced it. When it starts, a `backlog` or `todo` work item moves
- * to `in_progress`; when it succeeds, an `in_progress` one moves to
+ * What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
+ */
+export const zWorkExecutor = z.enum(['agent', 'workflow']);
+
+/**
+ * One attempt at the work, as its owner last announced it: a Hephaestus
+ * task (`executor` `agent`) or a Kairos workflow run (`workflow`). When
+ * either starts, a `backlog` or `todo` work item moves to
+ * `in_progress`; when a task succeeds, an `in_progress` one moves to
  * `in_review` for a person to decide (never to `done` by itself); a
- * failed or cancelled one changes nothing but its record.
+ * workflow run's end, or a failed or cancelled task, changes nothing
+ * but its record (a workflow's task steps are tasks of their own).
  *
  */
 export const zWorkExecutionResponse = z.object({
   id: z.uuid(),
   workItemId: z.uuid(),
-  taskId: z.uuid(),
-  agentId: z.uuid(),
-  agentVersionId: z.uuid(),
+  executor: zWorkExecutor,
+  taskId: z.uuid().nullable(),
+  agentId: z.uuid().nullable(),
+  agentVersionId: z.uuid().nullable(),
+  workflowRunId: z.uuid().nullable(),
+  workflowId: z.uuid().nullable(),
+  workflowVersionId: z.uuid().nullable(),
   status: z.string(),
   failureReason: z.string().nullable(),
   primaryArtifactId: z.uuid().nullable(),

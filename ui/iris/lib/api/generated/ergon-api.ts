@@ -823,25 +823,45 @@ export interface components {
             items: components["schemas"]["WorkArtifactLinkResponse"][];
         };
         /**
-         * @description One attempt at the work: a Hephaestus task, as Hephaestus last
-         *     announced it. When it starts, a `backlog` or `todo` work item moves
-         *     to `in_progress`; when it succeeds, an `in_progress` one moves to
+         * @description One attempt at the work, as its owner last announced it: a Hephaestus
+         *     task (`executor` `agent`) or a Kairos workflow run (`workflow`). When
+         *     either starts, a `backlog` or `todo` work item moves to
+         *     `in_progress`; when a task succeeds, an `in_progress` one moves to
          *     `in_review` for a person to decide (never to `done` by itself); a
-         *     failed or cancelled one changes nothing but its record.
+         *     workflow run's end, or a failed or cancelled task, changes nothing
+         *     but its record (a workflow's task steps are tasks of their own).
          */
         WorkExecutionResponse: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             workItemId: string;
+            executor: components["schemas"]["WorkExecutor"];
+            /**
+             * Format: uuid
+             * @description Hephaestus's task (`agent`); null for a workflow run.
+             */
+            taskId: string | null;
             /** Format: uuid */
-            taskId: string;
+            agentId: string | null;
             /** Format: uuid */
-            agentId: string;
+            agentVersionId: string | null;
+            /**
+             * Format: uuid
+             * @description Kairos's workflow run (`workflow`); null for a task.
+             */
+            workflowRunId: string | null;
             /** Format: uuid */
-            agentVersionId: string;
-            /** @description The task's status in Hephaestus (`queued`, `running`, `succeeded`, `failed`, …). */
+            workflowId: string | null;
+            /** Format: uuid */
+            workflowVersionId: string | null;
+            /**
+             * @description The task's status in Hephaestus (`queued`, `running`,
+             *     `succeeded`, `failed`, …), or the workflow run's (`running`,
+             *     `succeeded`, `failed`, `cancelled`).
+             */
             status: string;
+            /** @description A task's failure reason, or a workflow run's failure code. */
             failureReason: string | null;
             /**
              * Format: uuid
@@ -850,7 +870,7 @@ export interface components {
             primaryArtifactId: string | null;
             /**
              * Format: date-time
-             * @description When the task was created.
+             * @description When the task was created or the workflow run started.
              */
             startedAt: string;
             /** Format: date-time */
@@ -858,6 +878,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /**
+         * @description What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
+         * @enum {string}
+         */
+        WorkExecutor: "agent" | "workflow";
         WorkExecutionPage: {
             items: components["schemas"]["WorkExecutionResponse"][];
             nextCursor: components["schemas"]["NextCursor"];

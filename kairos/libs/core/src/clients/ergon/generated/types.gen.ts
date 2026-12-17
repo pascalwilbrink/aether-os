@@ -487,35 +487,58 @@ export type WorkArtifactLinkList = {
 };
 
 /**
- * One attempt at the work: a Hephaestus task, as Hephaestus last
- * announced it. When it starts, a `backlog` or `todo` work item moves
- * to `in_progress`; when it succeeds, an `in_progress` one moves to
+ * One attempt at the work, as its owner last announced it: a Hephaestus
+ * task (`executor` `agent`) or a Kairos workflow run (`workflow`). When
+ * either starts, a `backlog` or `todo` work item moves to
+ * `in_progress`; when a task succeeds, an `in_progress` one moves to
  * `in_review` for a person to decide (never to `done` by itself); a
- * failed or cancelled one changes nothing but its record.
+ * workflow run's end, or a failed or cancelled task, changes nothing
+ * but its record (a workflow's task steps are tasks of their own).
  *
  */
 export type WorkExecutionResponse = {
   id: string;
   workItemId: string;
-  taskId: string;
-  agentId: string;
-  agentVersionId: string;
+  executor: WorkExecutor;
   /**
-   * The task's status in Hephaestus (`queued`, `running`, `succeeded`, `failed`, …).
+   * Hephaestus's task (`agent`); null for a workflow run.
+   */
+  taskId: string | null;
+  agentId: string | null;
+  agentVersionId: string | null;
+  /**
+   * Kairos's workflow run (`workflow`); null for a task.
+   */
+  workflowRunId: string | null;
+  workflowId: string | null;
+  workflowVersionId: string | null;
+  /**
+   * The task's status in Hephaestus (`queued`, `running`,
+   * `succeeded`, `failed`, …), or the workflow run's (`running`,
+   * `succeeded`, `failed`, `cancelled`).
+   *
    */
   status: string;
+  /**
+   * A task's failure reason, or a workflow run's failure code.
+   */
   failureReason: string | null;
   /**
    * A succeeded task's outcome (Hephaestus's artifact).
    */
   primaryArtifactId: string | null;
   /**
-   * When the task was created.
+   * When the task was created or the workflow run started.
    */
   startedAt: string;
   finishedAt: string | null;
   updatedAt: string;
 };
+
+/**
+ * What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
+ */
+export type WorkExecutor = 'agent' | 'workflow';
 
 export type WorkExecutionPage = {
   items: Array<WorkExecutionResponse>;

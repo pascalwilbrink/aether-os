@@ -67,7 +67,7 @@ A trigger `{ type: 'event', event, when?, includeServiceAccounts?, repositoryLin
   |---|---|---|
   | `ergon.work-item.created` | `workItem.id`, `.type`, `.title`, `.status`, `.priority`, `.parentId`, `.departmentId`, `.teamId`, `.sourceKind` | the event's |
   | `ergon.work-item.status-changed` | the same, `from`, `to`, `action` | the event's |
-  | `ergon.work-execution.completed` | `workItem.id`, `task.id`, `agent.id`, `execution.status`, `execution.failureReason`, `execution.primaryArtifactId` | the event's |
+  | `ergon.work-execution.completed` | `workItem.id`, `execution.executor` (`agent` or `workflow`), `task.id` and `agent.id` (a task's), `workflowRun.id` (a workflow run's), `execution.status`, `execution.failureReason`, `execution.primaryArtifactId` | the event's |
   | `proxenos.git.pushed` | `repository`, `branch`, `before`, `after`, `fromAetherOs` | each project the repository is linked to (`links`), whose link the task works in |
   | `proxenos.git.pull-request.updated` | `repository`, `pullRequest.number`, `.url`, `.state` (`open`, `closed`, `merged`), `.branch`, `.baseBranch`, `.headSha`, `.mergedAt`, `fromAetherOs` | each project the repository is linked to (`links`), whose link the task works in |
   | `seshat.knowledge-item.proposed`, `.accepted` | `item.id`, `item.type`, `item.status`, `item.version`, `item.sourceKind` | the item's (`projectId`; a department's or the organization's item fires nothing) |

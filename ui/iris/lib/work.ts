@@ -15,6 +15,7 @@ export type WorkActivity = Schemas["WorkActivityResponse"];
 export type WorkItemUpdate = Schemas["WorkItemUpdate"];
 export type WorkDependency = Schemas["WorkDependencyResponse"];
 export type WorkDependencyRequest = Schemas["WorkDependencyRequest"];
+export type WorkExecution = Schemas["WorkExecutionResponse"];
 
 /** Where work lives: a project's, or the organization's outside any project. */
 export interface WorkScope {
@@ -431,9 +432,11 @@ export function activitySentence(
     case "dependency_removed":
       return `A dependency (${text("kind") ?? "?"}) removed.`;
     case "execution_started":
-      return "An agent's task started.";
+      return text("executor") === "workflow"
+        ? "A workflow run started."
+        : "An agent's task started.";
     case "execution_finished":
-      return `An agent's task finished: ${text("status") ?? "?"}${text("failureReason") ? ` (${text("failureReason")})` : ""}.`;
+      return `${text("executor") === "workflow" ? "A workflow run" : "An agent's task"} finished: ${text("status") ?? "?"}${text("failureReason") ? ` (${text("failureReason")})` : ""}.`;
     case "comment_added":
       return "Commented.";
     case "comment_edited":
@@ -445,4 +448,24 @@ export function activitySentence(
     case "artifact_unlinked":
       return `Unlinked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
   }
+}
+
+/**
+ * An execution in a few words, and the task page it links to (a project's
+ * task only): a task an agent ran, or a workflow run in Kairos.
+ */
+export function executionSummary(
+  execution: Pick<WorkExecution, "executor" | "taskId" | "agentId">,
+  names: ReadonlyMap<string, string>,
+  projectPath: string | null,
+): { label: string; href: string | null } {
+  if (execution.executor === "workflow" || !execution.taskId)
+    return { label: "Workflow run", href: null };
+  const agent = execution.agentId
+    ? assigneeName({ kind: "agent", id: execution.agentId }, names)
+    : "an agent";
+  return {
+    label: `Task by ${agent}`,
+    href: projectPath ? `${projectPath}/tasks/${execution.taskId}` : null,
+  };
 }

@@ -260,4 +260,105 @@ describe('Work executions (e2e)', () => {
     expect(await executions(other.id)).toEqual([]);
     expect((await get(other.id)).status).toBe('backlog');
   });
+
+  /** One of Kairos's workflow run events, through Ergon's inbox. */
+  const runEvent = (
+    eventType: string,
+    runId: string,
+    version: number,
+    payload: Record<string, unknown>,
+  ) =>
+    app.get(EventInbox).receive('kairos', {
+      eventId: uuidv7(),
+      eventType,
+      schemaVersion: 1,
+      aggregateId: runId,
+      aggregateVersion: version,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId,
+      actor: null,
+      payload: { runId, ...payload },
+    } as DomainEvent);
+
+  it('records a workflow run started for the work, and how it ended', async () => {
+    const work = await create({ status: 'todo' });
+    const runId = uuidv7();
+    const workflowId = uuidv7();
+    const workflowVersionId = uuidv7();
+    const started = {
+      workflowId,
+      workflowVersionId,
+      automationId: uuidv7(),
+      automationRunId: uuidv7(),
+      startedBy: null,
+      workItemId: work.id,
+    };
+    await runEvent('workflow-run.started', runId, 1, started);
+    await runEvent('workflow-run.started', runId, 1, started);
+    // A run for no work, or for work Ergon doesn't have, is no execution.
+    await runEvent('workflow-run.started', uuidv7(), 1, {
+      ...started,
+      workItemId: null,
+    });
+    await runEvent('workflow-run.started', uuidv7(), 1, {
+      ...started,
+      workItemId: uuidv7(),
+    });
+
+    expect((await get(work.id)).status).toBe('in_progress');
+    expect(await executions(work.id)).toMatchObject([
+      {
+        executor: 'workflow',
+        taskId: null,
+        agentId: null,
+        agentVersionId: null,
+        workflowRunId: runId,
+        workflowId,
+        workflowVersionId,
+        status: 'running',
+        finishedAt: null,
+      },
+    ]);
+
+    await runEvent('workflow-run.ended', runId, 3, {
+      workflowId,
+      status: 'failed',
+      failureCode: 'APPROVAL_REJECTED',
+    });
+    await runEvent('workflow-run.ended', runId, 3, {
+      workflowId,
+      status: 'failed',
+      failureCode: 'APPROVAL_REJECTED',
+    });
+    const [execution] = await executions(work.id);
+    expect(execution).toMatchObject({
+      status: 'failed',
+      failureReason: 'APPROVAL_REJECTED',
+    });
+    expect(execution.finishedAt).not.toBeNull();
+    // A workflow's end leaves the work where it is.
+    expect((await get(work.id)).status).toBe('in_progress');
+    expect(await activityKinds(work.id)).toEqual([
+      'created',
+      'execution_started',
+      'status_changed:in_progress',
+      'execution_finished',
+    ]);
+
+    const events = (await outboxEvents(app)).filter((event) =>
+      event.eventType.startsWith('work-execution.'),
+    );
+    expect(
+      events.map((event) => [
+        event.eventType,
+        event.aggregateVersion,
+        (event.payload as { executor: string }).executor,
+        (event.payload as { status: string }).status,
+      ]),
+    ).toEqual([
+      ['work-execution.started', 1, 'workflow', 'running'],
+      ['work-execution.completed', 2, 'workflow', 'failed'],
+    ]);
+  });
 });

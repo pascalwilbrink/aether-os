@@ -159,16 +159,31 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     event: 'ergon.work-execution.completed',
     service: 'ergon',
     eventType: 'work-execution.completed',
-    summary: 'A task an agent ran for a work item ended.',
+    summary:
+      'A task an agent ran, or a workflow run started, for a work item ended.',
     fields: {
       'workItem.id': {
         description: 'The work item.',
         read: (p) => p.workItemId,
       },
-      'task.id': { description: "Hephaestus's task.", read: (p) => p.taskId },
-      'agent.id': { description: 'The agent.', read: (p) => p.agentId },
+      'execution.executor': {
+        description: '`agent` (a task) or `workflow` (a workflow run).',
+        read: (p) => p.executor,
+      },
+      'task.id': {
+        description: "Hephaestus's task; null for a workflow run.",
+        read: (p) => p.taskId,
+      },
+      'agent.id': {
+        description: 'The agent; null for a workflow run.',
+        read: (p) => p.agentId,
+      },
+      'workflowRun.id': {
+        description: 'The workflow run; null for a task.',
+        read: (p) => p.workflowRunId,
+      },
       'execution.status': {
-        description: "The task's status in Hephaestus.",
+        description: "The task's status in Hephaestus, or the workflow run's.",
         read: (p) => p.status,
       },
       'execution.failureReason': {

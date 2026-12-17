@@ -110,10 +110,22 @@ export interface WorkDependencyRemoved {
 export interface WorkExecutionCompleted {
   executionId: string;
   workItemId: string;
-  taskId: string;
-  agentId: string;
   /**
-   * The task's status in Hephaestus.
+   * A Hephaestus task (`agent`) or a Kairos workflow run (`workflow`).
+   */
+  executor: 'agent' | 'workflow';
+  /**
+   * Hephaestus's task; null for a workflow run.
+   */
+  taskId: string | null;
+  agentId: string | null;
+  /**
+   * Kairos's workflow run; null for a task.
+   */
+  workflowRunId: string | null;
+  workflowId: string | null;
+  /**
+   * The task's status in Hephaestus, or the workflow run's in Kairos.
    */
   status: string;
   failureReason: string | null;
@@ -126,10 +138,22 @@ export interface WorkExecutionCompleted {
 export interface WorkExecutionStarted {
   executionId: string;
   workItemId: string;
-  taskId: string;
-  agentId: string;
   /**
-   * The task's status in Hephaestus.
+   * A Hephaestus task (`agent`) or a Kairos workflow run (`workflow`).
+   */
+  executor: 'agent' | 'workflow';
+  /**
+   * Hephaestus's task; null for a workflow run.
+   */
+  taskId: string | null;
+  agentId: string | null;
+  /**
+   * Kairos's workflow run; null for a task.
+   */
+  workflowRunId: string | null;
+  workflowId: string | null;
+  /**
+   * The task's status in Hephaestus, or the workflow run's in Kairos.
    */
   status: string;
   failureReason: string | null;
