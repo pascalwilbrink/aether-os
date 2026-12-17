@@ -9,6 +9,40 @@ Agents do real work as **tasks**: a brief, acceptance criteria that are checked 
 
 Aether OS is a set of independently deployable services, each owning its own domain and database. They talk through HTTP APIs and RabbitMQ events, never through each other's databases. This repository is a single pnpm workspace with every service, the shared library and the API contracts.
 
+<p align="center">
+  <a href="pistis/README.md"><img src="pistis/assets/logo.webp" width="96" alt="Pistis" title="Pistis" /></a>
+  <a href="polis/README.md"><img src="polis/assets/logo.webp" width="96" alt="Polis" title="Polis" /></a>
+  <a href="ui/atlas/README.md"><img src="ui/atlas/assets/logo.webp" width="96" alt="Atlas" title="Atlas" /></a>
+  <a href="initium/README.md"><img src="initium/assets/logo.webp" width="96" alt="Initium" title="Initium" /></a>
+</p>
+<p align="center">
+  <a href="agora/README.md"><img src="agora/assets/logo.webp" width="96" alt="Agora" title="Agora" /></a>
+  <a href="themis/README.md"><img src="themis/assets/logo.webp" width="96" alt="Themis" title="Themis" /></a>
+  <a href="hephaestus/README.md"><img src="hephaestus/assets/logo.webp" width="96" alt="Hephaestus" title="Hephaestus" /></a>
+  <a href="pylon/README.md"><img src="pylon/assets/logo.webp" width="96" alt="Pylon" title="Pylon" /></a>
+  <a href="kriterion/README.md"><img src="kriterion/assets/logo.webp" width="96" alt="Kriterion" title="Kriterion" /></a>
+</p>
+<p align="center">
+  <a href="kairos/README.md"><img src="kairos/assets/logo.webp" width="96" alt="Kairos" title="Kairos" /></a>
+  <a href="ergon/README.md"><img src="ergon/assets/logo.webp" width="96" alt="Ergon" title="Ergon" /></a>
+  <a href="seshat/README.md"><img src="seshat/assets/logo.webp" width="96" alt="Seshat" title="Seshat" /></a>
+  <a href="episteme/README.md"><img src="episteme/assets/logo.webp" width="96" alt="Episteme" title="Episteme" /></a>
+</p>
+<p align="center">
+  <a href="proxenos/README.md"><img src="proxenos/assets/logo.webp" width="96" alt="Proxenos" title="Proxenos" /></a>
+  <a href="kerykes/README.md"><img src="kerykes/assets/logo.webp" width="96" alt="Kerykes" title="Kerykes" /></a>
+  <a href="loculus/README.md"><img src="loculus/assets/logo.webp" width="96" alt="Loculus" title="Loculus" /></a>
+  <a href="ui/iris/README.md"><img src="ui/iris/assets/logo.webp" width="96" alt="Iris" title="Iris" /></a>
+  <a href="echo/README.md"><img src="echo/assets/logo.webp" width="96" alt="Echo" title="Echo" /></a>
+</p>
+<p align="center">
+  <a href="krepis/README.md"><img src="krepis/assets/logo.webp" width="96" alt="Krepis" title="Krepis" /></a>
+  <a href="faber/README.md"><img src="faber/assets/logo.webp" width="96" alt="Faber" title="Faber" /></a>
+  <a href="keramos/README.md"><img src="keramos/assets/logo.webp" width="96" alt="Keramos" title="Keramos" /></a>
+</p>
+
+<p align="center"><sub>Each tile links to that service's README. From the top: identity and tenancy, agents and their runs, work and knowledge, connections and the people's side, and the foundation and tools underneath.</sub></p>
+
 ## Services
 
 |  | Service | Port | Responsibility | Status |
