@@ -2646,6 +2646,7 @@ components:
           taskTemplateVersion,
           origin,
           plan,
+          planFailure,
           workContext,
           createdAt,
           updatedAt,
@@ -2761,6 +2762,14 @@ components:
             them. Null for a task without one.
           oneOf:
             - $ref: "#/components/schemas/TaskPlanReference"
+            - type: "null"
+        planFailure:
+          description: |
+            While the task's agent revises its plan after a subtask failed
+            (docs/tasks.md, Subtask failure): which one, and why. Cleared
+            when a revised plan becomes subtasks; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/TaskPlanFailure"
             - type: "null"
         workContext:
           description: The Ergon work item it's done for; null for other tasks.
@@ -3753,13 +3762,37 @@ components:
     TaskPlanReference:
       type: object
       additionalProperties: false
-      required: [artifactId, outcomeEntryKey]
+      required: [artifactId, outcomeEntryKey, revision]
       properties:
         artifactId:
           { type: string, format: uuid, description: The `task_plan` artifact. }
         outcomeEntryKey:
           type: [string, "null"]
           description: The entry whose primary artifact becomes the task's once all succeed; null keeps the plan as its primary artifact.
+        revision:
+          type: integer
+          minimum: 0
+          description: |
+            0 for the task's first plan in this attempt; each revised plan,
+            made after a subtask failed (docs/tasks.md, Subtask failure),
+            counts one more.
+    TaskPlanFailure:
+      type: object
+      additionalProperties: false
+      required: [failedTaskId, failureReason, planArtifactId, revision]
+      description: |
+        A subtask of the task's plan failed and the planning task's agent
+        runs again to revise the plan or give up (docs/tasks.md, Subtask
+        failure).
+      properties:
+        failedTaskId: { type: string, format: uuid }
+        failureReason: { $ref: "#/components/schemas/TaskFailureReason" }
+        planArtifactId:
+          { type: string, format: uuid, description: The plan the failed subtask came from. }
+        revision:
+          type: integer
+          minimum: 1
+          description: The revision the agent is asked for (the failed plan's `revision` + 1).
     CouncilPlanTaskOrigin:
       type: object
       description: A task made from a council's plan (docs/councils.md, Planning and delegation).

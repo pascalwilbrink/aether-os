@@ -334,6 +334,7 @@ export class TaskRunner
         token,
         revisions: await this.executions.revisionRequests(task.id),
         failedChecks: [],
+        planFailure: await this.executions.planFailureFor(task),
         repository: checkout && {
           fullName: checkout.fullName,
           path: checkout.path,

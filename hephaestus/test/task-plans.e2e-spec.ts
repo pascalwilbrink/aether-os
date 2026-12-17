@@ -156,7 +156,7 @@ describe('Task plans (e2e)', () => {
   /** Runs rounds until nothing is left to claim. */
   async function runAll(): Promise<void> {
     const runner = app.get(TaskRunner);
-    for (let round = 0; round < 6; round += 1) {
+    for (let round = 0; round < 12; round += 1) {
       await runner.tick();
       await runner.drain();
     }
@@ -182,7 +182,9 @@ describe('Task plans (e2e)', () => {
     expect(waiting.plan).toEqual({
       artifactId: expect.any(String),
       outcomeEntryKey: 'api',
+      revision: 0,
     });
+    expect(waiting.planFailure).toBeNull();
     const children = await subtasks(taskId);
     expect(children).toHaveLength(2);
     const model = children.find((child) => child.title === 'Add the model')!;
@@ -223,7 +225,7 @@ describe('Task plans (e2e)', () => {
     });
   });
 
-  it('keeps the plan as the outcome when it names no entry, and fails with a subtask', async () => {
+  it('keeps the plan as the outcome when it names no entry', async () => {
     submitted = plan(twoSteps.entries);
     const taskId = await planningTask();
     await runAll();
@@ -232,19 +234,128 @@ describe('Task plans (e2e)', () => {
       status: 'succeeded',
       primaryArtifactId: done.plan!.artifactId,
     });
+  });
 
+  it('sends a failed subtask back to the planning agent, which revises the plan', async () => {
     failSubtask = 'Add the model';
-    const failing = await planningTask();
+    const told: NonNullable<AgentRunInput['planFailure']>[] = [];
+    const onTask: ApiTypes.TaskResponse['planFailure'][] = [];
+    const behaviour = runtime.behaviour;
+    runtime.behaviour = async (input) => {
+      if (input.task.parentTaskId === null && input.planFailure) {
+        told.push(input.planFailure);
+        onTask.push(input.task.planFailure);
+        submitted = plan([
+          {
+            key: 'model-small',
+            title: 'Add the model, smaller',
+            description: 'Only the entity, no migration yet.',
+          },
+        ]);
+      }
+      return behaviour(input);
+    };
+    const taskId = await planningTask();
+    // Plans; the model fails and the API is cancelled; the plan is revised.
     await runAll();
-    expect(await task(failing)).toMatchObject({
+
+    expect(told).toHaveLength(1);
+    const [failure] = told;
+    const children = await subtasks(taskId);
+    expect(onTask).toEqual([
+      {
+        failedTaskId: children.find((child) => child.title === 'Add the model')!
+          .id,
+        failureReason: 'agent_failed',
+        planArtifactId: expect.any(String),
+        revision: 1,
+      },
+    ]);
+    expect(failure).toMatchObject({
+      revision: 1,
+      maxRevisions: 2,
+      failed: {
+        entryKey: 'model',
+        title: 'Add the model',
+        status: 'failed',
+        failureReason: 'agent_failed',
+        error: 'Could not do it.',
+      },
+    });
+    expect(
+      failure.subtasks.map((subtask) => [subtask.entryKey, subtask.status]),
+    ).toEqual([
+      ['model', 'failed'],
+      ['api', 'cancelled'],
+    ]);
+
+    const done = await task(taskId);
+    expect(done).toMatchObject({
+      status: 'succeeded',
+      plan: { revision: 1 },
+      planFailure: null,
+    });
+    const statuses = children.map((child) => [child.title, child.status]);
+    expect(statuses).toHaveLength(3);
+    expect(statuses).toEqual(
+      expect.arrayContaining([
+        ['Add the API', 'cancelled'],
+        ['Add the model', 'failed'],
+        ['Add the model, smaller', 'succeeded'],
+      ]),
+    );
+  });
+
+  it('fails the task when the agent gives up instead of revising', async () => {
+    failSubtask = 'Add the model';
+    const behaviour = runtime.behaviour;
+    runtime.behaviour = async (input) => {
+      if (input.task.parentTaskId === null && input.planFailure) {
+        return { outcome: 'completed', summary: 'This cannot be done.' };
+      }
+      return behaviour(input);
+    };
+    const taskId = await planningTask();
+    await runAll();
+    expect(await task(taskId)).toMatchObject({
       status: 'failed',
       failureReason: 'subtask_failed',
     });
-    const children = await subtasks(failing);
-    expect(children.map((child) => child.status).sort()).toEqual([
-      'cancelled',
-      'failed',
-    ]);
+    expect(
+      (await subtasks(taskId)).map((child) => child.status).sort(),
+    ).toEqual(['cancelled', 'failed']);
+  });
+
+  it('fails the task once the plan has been revised as often as allowed', async () => {
+    failSubtask = 'Add the model';
+    const taskId = await planningTask();
+    await runAll();
+    expect(await task(taskId)).toMatchObject({
+      status: 'failed',
+      failureReason: 'subtask_failed',
+      plan: { revision: 2 },
+    });
+    const children = await subtasks(taskId);
+    expect(children).toHaveLength(6);
+    expect(children.filter((child) => child.status === 'failed')).toHaveLength(
+      3,
+    );
+  });
+
+  it('fails the task when someone cancels one of its subtasks', async () => {
+    const taskId = await planningTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    const api = (await subtasks(taskId)).find(
+      (child) => child.title === 'Add the API',
+    )!;
+    await owner.post(`${base}/${api.id}/cancel`).send({}).expect(200);
+    expect(await task(taskId)).toMatchObject({
+      status: 'failed',
+      failureReason: 'subtask_failed',
+      planFailure: null,
+    });
   });
 
   it('plans afresh on a retry, waiting only for the new subtasks', async () => {
@@ -257,8 +368,8 @@ describe('Task plans (e2e)', () => {
     await owner.post(`${base}/${taskId}/retry`).send({}).expect(200);
     await runAll();
     const done = await task(taskId);
-    expect(done.status).toBe('succeeded');
-    expect(await subtasks(taskId)).toHaveLength(4);
+    expect(done).toMatchObject({ status: 'succeeded', plan: { revision: 0 } });
+    expect(await subtasks(taskId)).toHaveLength(8);
   });
 
   it('makes an approved plan into subtasks only once it is approved', async () => {

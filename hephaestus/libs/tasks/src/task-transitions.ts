@@ -76,8 +76,9 @@ const TRANSITIONS: Record<
   },
   pause: { provisioning: 'paused', running: 'paused', verifying: 'paused' },
   resume: { paused: 'queued' },
-  // A reviewer requested changes: the agent runs again (a new execution).
-  revise: { awaiting_review: 'queued' },
+  // A reviewer requested changes, or a subtask of its plan failed
+  // (docs/tasks.md, Subtask failure): the agent runs again (a new execution).
+  revise: { awaiting_review: 'queued', waiting: 'queued' },
   // An infrastructure failure retried automatically: a new execution later.
   requeue: {
     provisioning: 'queued',

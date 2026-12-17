@@ -221,6 +221,13 @@ export class TaskEntity {
   plan: ApiTypes.TaskPlanReference | null;
 
   /**
+   * While its agent revises the plan after a subtask failed (docs/tasks.md,
+   * Subtask failure); cleared when a revised plan becomes subtasks.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  planFailure: ApiTypes.TaskPlanFailure | null;
+
+  /**
    * The Ergon work item it's done for (Kairos's `ergon.work-assigned`), with
    * every field set; fixed at creation.
    */

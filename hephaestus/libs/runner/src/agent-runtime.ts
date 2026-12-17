@@ -62,6 +62,12 @@ export interface AgentRunInput {
    */
   conflict?: BranchConflict | null;
   /**
+   * A subtask of the task's plan failed (docs/tasks.md, Subtask failure):
+   * the agent revises the plan (a new `submit_plan`) or gives up (answers
+   * without one, which fails the task). Absent or null otherwise.
+   */
+  planFailure?: PlanFailure | null;
+  /**
    * Aborted when the execution must stop (cancelled, timed out, lost, or
    * Hephaestus shutting down): save what's needed and return quickly.
    */
@@ -92,6 +98,25 @@ export interface BranchConflict {
   branch: string;
   /** Files with conflicts; empty when the rebase applied cleanly. */
   files: string[];
+}
+
+export interface PlanFailure {
+  /** The revision asked for (1 for the first), and how many are allowed. */
+  revision: number;
+  maxRevisions: number;
+  /** The subtask that failed, with its last execution's error and answer. */
+  failed: PlanSubtask & { error: string | null; summary: string | null };
+  /** Every subtask of the failed plan, as it ended (in creation order). */
+  subtasks: PlanSubtask[];
+}
+
+export interface PlanSubtask {
+  taskId: string;
+  /** The plan entry it was made from. */
+  entryKey: string;
+  title: string;
+  status: ApiTypes.TaskStatus;
+  failureReason: ApiTypes.TaskFailureReason | null;
 }
 
 export interface FailedCheck {

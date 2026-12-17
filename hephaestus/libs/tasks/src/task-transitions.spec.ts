@@ -40,6 +40,7 @@ const ALLOWED: [TaskStatus, TaskAction, TaskStatus][] = [
   ['verifying', 'pause', 'paused'],
   ['paused', 'resume', 'queued'],
   ['awaiting_review', 'revise', 'queued'],
+  ['waiting', 'revise', 'queued'],
   ['provisioning', 'requeue', 'queued'],
   ['running', 'requeue', 'queued'],
   ['verifying', 'requeue', 'queued'],

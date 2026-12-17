@@ -15,6 +15,7 @@ import {
 } from '@hephaestus/artifacts';
 import {
   InvalidTaskTransitionError,
+  MAX_PLAN_REVISIONS,
   TaskQueue,
   TasksService,
   type TaskFailureReason,
@@ -28,6 +29,7 @@ import {
   type ExecutionStatus,
 } from './execution.entity.js';
 import { ExecutionMapper } from './execution.mapper.js';
+import type { PlanFailure, PlanSubtask } from './agent-runtime.js';
 import type { ExecutionFailureReason } from './runner.errors.js';
 import type { ExecutionActivity } from './execution-activity.js';
 import { ExecutionEventsService } from './execution-events.service.js';
@@ -192,6 +194,17 @@ export class ExecutionsService {
     }
     await this.end(execution, 'completed', { summary });
     // The task is `verifying`: its checks passed (`startVerifying`).
+    if (
+      (await this.tasks.get(source.taskId)).planFailure &&
+      !(await this.artifacts.isPlan(outcome.primaryArtifactId))
+    ) {
+      // Asked to revise its plan after a subtask failed, the agent gave up
+      // (docs/tasks.md, Subtask failure).
+      await this.moveTask(execution, [['fail', 'plan-abandoned']], {
+        failureReason: 'subtask_failed',
+      });
+      return;
+    }
     if (outcome.draftArtifactIds.length > 0) {
       // Drafts wait for people; the sandbox goes (docs/tasks.md).
       await this.moveTask(execution, [['await-review', 'drafts']], {
@@ -299,6 +312,52 @@ export class ExecutionsService {
   /** What reviewers sent back for the task's next run (a revision). */
   revisionRequests(taskId: string) {
     return this.artifacts.revisionRequests(taskId);
+  }
+
+  /**
+   * For a planning task whose subtask failed (docs/tasks.md, Subtask
+   * failure): what its agent is told before it revises the plan. Null for
+   * any other run.
+   */
+  async planFailureFor(task: TaskResponse): Promise<PlanFailure | null> {
+    const failure = task.planFailure;
+    if (!failure) {
+      return null;
+    }
+    const subtasks = (
+      await this.tasks.planSubtasks(
+        task.organizationId,
+        task.id,
+        failure.planArtifactId,
+      )
+    ).map((subtask): PlanSubtask => ({
+      taskId: subtask.id,
+      entryKey:
+        subtask.origin?.kind === 'task-plan' ? subtask.origin.entryKey : '',
+      title: subtask.title,
+      status: subtask.status,
+      failureReason: subtask.failureReason,
+    }));
+    const failed = subtasks.find(
+      (subtask) => subtask.taskId === failure.failedTaskId,
+    );
+    if (!failed) {
+      return null;
+    }
+    const last = await this.executions.findOne({
+      where: { taskId: failed.taskId },
+      order: { number: 'DESC' },
+    });
+    return {
+      revision: failure.revision,
+      maxRevisions: MAX_PLAN_REVISIONS,
+      failed: {
+        ...failed,
+        error: last?.error ?? null,
+        summary: last?.summary ?? null,
+      },
+      subtasks,
+    };
   }
 
   /**

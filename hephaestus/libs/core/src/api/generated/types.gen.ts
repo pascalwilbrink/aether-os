@@ -808,6 +808,13 @@ export type TaskResponse = {
      */
     plan: TaskPlanReference | null;
     /**
+     * While the task's agent revises its plan after a subtask failed
+     * (docs/tasks.md, Subtask failure): which one, and why. Cleared
+     * when a revised plan becomes subtasks; null otherwise.
+     *
+     */
+    planFailure: TaskPlanFailure | null;
+    /**
      * The Ergon work item it's done for; null for other tasks.
      */
     workContext: TaskWorkContext | null;
@@ -1532,6 +1539,32 @@ export type TaskPlanReference = {
      * The entry whose primary artifact becomes the task's once all succeed; null keeps the plan as its primary artifact.
      */
     outcomeEntryKey: string | null;
+    /**
+     * 0 for the task's first plan in this attempt; each revised plan,
+     * made after a subtask failed (docs/tasks.md, Subtask failure),
+     * counts one more.
+     *
+     */
+    revision: number;
+};
+
+/**
+ * A subtask of the task's plan failed and the planning task's agent
+ * runs again to revise the plan or give up (docs/tasks.md, Subtask
+ * failure).
+ *
+ */
+export type TaskPlanFailure = {
+    failedTaskId: string;
+    failureReason: TaskFailureReason;
+    /**
+     * The plan the failed subtask came from.
+     */
+    planArtifactId: string;
+    /**
+     * The revision the agent is asked for (the failed plan's `revision` + 1).
+     */
+    revision: number;
 };
 
 /**

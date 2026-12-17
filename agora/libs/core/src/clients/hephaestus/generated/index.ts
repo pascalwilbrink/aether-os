@@ -420,6 +420,7 @@ export type {
   TaskPage,
   TaskPlanArtifact,
   TaskPlanEntry,
+  TaskPlanFailure,
   TaskPlanReference,
   TaskPlanTaskOrigin,
   TaskRepository,

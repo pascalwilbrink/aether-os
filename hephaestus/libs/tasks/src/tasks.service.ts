@@ -57,6 +57,12 @@ import {
 } from './task-transitions.js';
 
 /**
+ * How often a planning task's agent may revise its plan after a subtask
+ * failed (docs/tasks.md, Subtask failure) before the task fails.
+ */
+export const MAX_PLAN_REVISIONS = 2;
+
+/**
  * Tasks and subtasks (docs/tasks.md): created with an idempotency key, the
  * agent version pinned, `dependsOn` within one tree; their lifecycle is
  * `task-transitions.ts`. Every change emits its events in the same
@@ -427,6 +433,7 @@ export class TasksService {
     task.attempt += 1;
     // A new attempt plans afresh: the last plan's subtasks are its past.
     task.plan = null;
+    task.planFailure = null;
     task.finishedAt = null;
     task.nextAttemptAt = null;
     await this.apply(task, ready ? 'queued' : 'blocked', 'retry', null, null);
@@ -455,7 +462,7 @@ export class TasksService {
       /** Required to `pause`: the budget that ran out. */
       pausedFor?: BudgetScope;
       /** Required to `wait-for-subtasks`: the plan that made them. */
-      plan?: ApiTypes.TaskPlanReference;
+      plan?: Omit<ApiTypes.TaskPlanReference, 'revision'>;
     } = {},
   ): Promise<TaskResponse> {
     const task = await this.tasks.findOne({
@@ -494,7 +501,12 @@ export class TasksService {
       if (!options.plan) {
         throw new Error('A task waiting for subtasks needs its plan');
       }
-      task.plan = options.plan;
+      // A revised plan counts on from the one whose subtask failed.
+      task.plan = {
+        ...options.plan,
+        revision: task.planFailure?.revision ?? 0,
+      };
+      task.planFailure = null;
     }
     // Only a requeued task waits (backoff); anything else starts afresh.
     task.nextAttemptAt =
@@ -547,6 +559,9 @@ export class TasksService {
       return;
     }
     if (child.status !== 'succeeded') {
+      if (await this.returnToPlanner(parent, child)) {
+        return;
+      }
       await this.apply(
         parent,
         'failed',
@@ -604,6 +619,43 @@ export class TasksService {
     );
     await this.unblockDependents(parent);
     await this.settleParent(parent);
+  }
+
+  /**
+   * A subtask of the parent's own plan failed (docs/tasks.md, Subtask
+   * failure): the parent's agent runs again to revise the plan or give up,
+   * its plan's unfinished subtasks cancelled first. Not for a council's
+   * plan, a cancelled subtask (someone meant it), refused access (a revised
+   * plan runs as the same account), or once the plan has been revised
+   * `MAX_PLAN_REVISIONS` times: then the parent fails as before.
+   */
+  private async returnToPlanner(
+    parent: TaskEntity,
+    child: TaskEntity,
+  ): Promise<boolean> {
+    if (
+      !parent.plan ||
+      child.status !== 'failed' ||
+      !child.failureReason ||
+      child.failureReason === 'access_denied'
+    ) {
+      return false;
+    }
+    const revision = (parent.plan.revision ?? 0) + 1;
+    if (revision > MAX_PLAN_REVISIONS) {
+      return false;
+    }
+    for (const descendant of await this.unfinishedDescendants(parent)) {
+      await this.apply(descendant, 'cancelled', 'plan-revising', null, null);
+    }
+    parent.planFailure = {
+      failedTaskId: child.id,
+      failureReason: child.failureReason,
+      planArtifactId: parent.plan.artifactId,
+      revision,
+    };
+    await this.apply(parent, 'queued', 'subtask-failed', null, null);
+    return true;
   }
 
   /**
@@ -679,6 +731,28 @@ export class TasksService {
     retryAt: Date | null = null,
   ): Promise<void> {
     await this.tasks.update({ id: taskId }, { branchCleanupAt: retryAt });
+  }
+
+  /**
+   * The subtasks one of a task's plans made (oldest first), for its agent
+   * revising the plan (docs/tasks.md, Subtask failure); no access check.
+   */
+  async planSubtasks(
+    organizationId: string,
+    taskId: string,
+    planArtifactId: string,
+  ): Promise<TaskResponse[]> {
+    const children = await this.tasks.find({
+      where: { organizationId, parentTaskId: taskId },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    return children
+      .filter(
+        (child) =>
+          child.origin?.kind === 'task-plan' &&
+          child.origin.planArtifactId === planArtifactId,
+      )
+      .map((child) => this.mapper.toResponse(child));
   }
 
   /**
