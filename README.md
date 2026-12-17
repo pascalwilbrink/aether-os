@@ -71,6 +71,82 @@ Aether OS is a set of independently deployable services, each owning its own dom
 
 The API of each service is specified in [`contracts/`](contracts/) (OpenAPI and AsyncAPI). Every service serves `/health/live` and `/health`.
 
+## How it fits together
+
+```mermaid
+flowchart TB
+    people(["People"])
+    ext(["GitHub, model providers, email"])
+
+    subgraph apps["Interfaces"]
+        Iris["Iris<br/>web app"]
+        Atlas["Atlas<br/>management"]
+        Echo["Echo<br/>voice"]
+    end
+
+    subgraph identity["Identity and tenancy"]
+        Pistis["Pistis<br/>sign-in, tokens"]
+        Polis["Polis<br/>organizations, projects, people"]
+        Initium["Initium<br/>onboarding"]
+    end
+
+    subgraph agents["Agents and their runs"]
+        Agora["Agora<br/>agents, skills, councils"]
+        Themis["Themis<br/>policies"]
+        Hephaestus["Hephaestus<br/>tasks, sessions, sandboxes"]
+        Pylon["Pylon<br/>model gateway, budgets"]
+        Kriterion["Kriterion<br/>evaluation"]
+    end
+
+    subgraph work["Work and knowledge"]
+        Ergon["Ergon<br/>work items"]
+        Kairos["Kairos<br/>automations, workflows"]
+        Seshat["Seshat<br/>project knowledge"]
+        Episteme["Episteme<br/>governed knowledge"]
+    end
+
+    subgraph edges["Connections"]
+        Proxenos["Proxenos<br/>GitHub, webhooks"]
+        Kerykes["Kerykes<br/>notifications"]
+        Loculus["Loculus<br/>files"]
+    end
+
+    subgraph infra["Shared infrastructure"]
+        Bus[("RabbitMQ<br/>events and commands")]
+        Bao[("OpenBao<br/>secrets")]
+        OPA[("OPA<br/>policy decisions")]
+    end
+
+    people --> apps
+    apps -->|"HTTP, with the person's token"| identity
+    apps --> agents
+    apps --> work
+    Initium --> Polis
+    Pistis <-->|memberships as claims| Polis
+    Agora -->|published versions| Hephaestus
+    Kairos -->|task.create| Hephaestus
+    Ergon -.->|work assigned| Kairos
+    Hephaestus -->|every model call| Pylon
+    Hephaestus -->|judge criteria| Kriterion
+    Hephaestus -->|knowledge tools| Seshat
+    Hephaestus -->|repository tokens| Proxenos
+    Hephaestus -->|files| Loculus
+    Hephaestus -->|input, tool calls, output| OPA
+    Pylon -->|which models| OPA
+    Themis -->|bundle| OPA
+    Episteme -->|published versions| Seshat
+    Pylon --> Bao
+    Proxenos <--> ext
+    Pylon --> ext
+    Kerykes --> ext
+    agents & work & identity & edges <-.->|events| Bus
+    Bus -.-> Kerykes
+```
+
+Every interface calls the services with the signed-in person's token, and Pistis is the only issuer of tokens. Polis says who belongs to which organization and project, and every service checks that against the token. Agents are defined in Agora and run by Hephaestus, as tasks (with a sandbox, verification and reviews) or in sessions (a conversation). Every model call goes through Pylon, which picks the key, checks the budget and asks OPA whether the model is allowed. OPA decides with Themis's policies, and Hephaestus asks it about every model input, tool call and output. Work items live in Ergon, and Kairos turns triggers (a GitHub issue, a schedule, work assigned to an agent, an event) into tasks. Services announce what changed over RabbitMQ, through an outbox, and Kerykes turns the events that need people into notifications. Secrets stay in OpenBao and files in Loculus. The dotted lines are events; the solid ones are calls.
+
+What people do with it, step by step and service by service, is in [`docs/journeys.md`](docs/journeys.md).
+
 ## Infrastructure
 
 `docker compose up -d` starts the shared infrastructure for local development. All credentials are fixed, local-only values.
@@ -107,4 +183,5 @@ pnpm --filter polis test               # one package
 ## Learn more
 
 - [`CLAUDE.md`](CLAUDE.md): how the pieces fit, the conventions every service follows, and local development in detail. Each service has a `README.md` (linked from the table above) and a `CLAUDE.md` of its own.
+- [`docs/journeys.md`](docs/journeys.md): user journeys, from starting an organization to an agent's pull request, as diagrams.
 - [`docs/`](docs/): the design documents: identity, tasks, events, Git, models, knowledge, skills, councils, interaction, notifications, files, the API and engineering conventions.
