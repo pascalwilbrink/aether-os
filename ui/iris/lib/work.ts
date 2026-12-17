@@ -1,5 +1,5 @@
 import type { components } from "./api/generated/ergon-api";
-import { BRIEF_LIMITS, itemsFromText } from "./task-brief";
+import { BRIEF_LIMITS, itemsFromText, textFromItems } from "./task-brief";
 
 type Schemas = components["schemas"];
 export type WorkItem = Schemas["WorkItemResponse"];
@@ -12,6 +12,26 @@ export type WorkAssignment = Schemas["WorkAssignmentResponse"];
 export type WorkAssignmentRole = Schemas["WorkAssignmentRole"];
 export type Assignee = Schemas["Assignee"];
 export type WorkActivity = Schemas["WorkActivityResponse"];
+export type WorkItemUpdate = Schemas["WorkItemUpdate"];
+export type WorkDependency = Schemas["WorkDependencyResponse"];
+export type WorkDependencyRequest = Schemas["WorkDependencyRequest"];
+
+/** Where work lives: a project's, or the organization's outside any project. */
+export interface WorkScope {
+  organizationId: string;
+  projectId: string | null;
+}
+
+/** The Work page of a scope. */
+export const workPath = ({ organizationId, projectId }: WorkScope) =>
+  projectId
+    ? `/orgs/${organizationId}/projects/${projectId}/work`
+    : `/orgs/${organizationId}/work`;
+
+/** A work item's page, in its own scope. */
+export const workItemPath = (
+  item: Pick<WorkItem, "organizationId" | "projectId" | "id">,
+) => `${workPath(item)}/${item.id}`;
 
 export const WORK_TYPES: { value: WorkItemType; label: string }[] = [
   { value: "task", label: "Task" },
@@ -159,12 +179,12 @@ export function assignmentOf(
   };
 }
 
-/** The request for a new work item of the project, from its form, or what's wrong. */
-export function newWorkItemOf(
+/** The content of a work item (what an update replaces), from its form, or what's wrong. */
+function contentOf(
   fields: Record<string, string | undefined>,
-  projectId: string,
-  departmentId: string | null,
-): { request: WorkItemRequest } | { error: string } {
+):
+  | { content: Omit<WorkItemUpdate, "departmentId" | "teamId"> }
+  | { error: string } {
   const value = (name: string) => (fields[name] ?? "").trim();
   const title = value("title");
   if (!title) return { error: "Give the work a title." };
@@ -176,7 +196,6 @@ export function newWorkItemOf(
   const priority = (value("priority") || "medium") as WorkItemPriority;
   if (!PRIORITIES.some((entry) => entry.value === priority))
     return { error: "Choose a priority." };
-  const status = value("status") === "todo" ? "todo" : "backlog";
   const lists = {
     requirements: itemsFromText(value("requirements"), "REQ"),
     constraints: itemsFromText(value("constraints"), "CON"),
@@ -194,11 +213,7 @@ export function newWorkItemOf(
     return { error: "The due date isn't a date." };
   const expectedOutcome = value("expectedOutcome");
   return {
-    request: {
-      projectId,
-      departmentId,
-      status,
-      source: { kind: "person" },
+    content: {
       type,
       title,
       description: value("description"),
@@ -211,6 +226,155 @@ export function newWorkItemOf(
       dueAt: dueAt ? new Date(dueAt).toISOString() : null,
     },
   };
+}
+
+/**
+ * The request for new work, from its form, or what's wrong: in a project
+ * (its department as the work's) or the organization's outside any, and a
+ * child of `parentId` when given (in its parent's project).
+ */
+export function newWorkItemOf(
+  fields: Record<string, string | undefined>,
+  where: {
+    projectId: string | null;
+    departmentId: string | null;
+    parentId?: string | null;
+  },
+): { request: WorkItemRequest } | { error: string } {
+  const parsed = contentOf(fields);
+  if ("error" in parsed) return parsed;
+  const status = (fields.status ?? "").trim() === "todo" ? "todo" : "backlog";
+  return {
+    request: {
+      projectId: where.projectId,
+      ...(where.parentId ? { parentId: where.parentId } : {}),
+      departmentId: where.departmentId,
+      status,
+      source: { kind: "person" },
+      ...parsed.content,
+    },
+  };
+}
+
+/** The edit form's fields from a work item (what `workItemUpdateOf` reads back). */
+export function workFieldsOf(item: WorkItem): Record<string, string> {
+  return {
+    title: item.title,
+    type: item.type,
+    priority: item.priority,
+    dueAt: item.dueAt ? item.dueAt.slice(0, 10) : "",
+    description: item.description,
+    expectedOutcome: item.expectedOutcome ?? "",
+    requirements: textFromItems(item.requirements),
+    constraints: textFromItems(item.constraints),
+    acceptanceCriteria: textFromItems(item.acceptanceCriteria),
+    needsReview: item.needsReview ? "on" : "",
+  };
+}
+
+/**
+ * The update replacing a work item's content, from the edit form, or what's
+ * wrong. Its department and team stay as they are; a due date left on the
+ * same day keeps its time.
+ */
+export function workItemUpdateOf(
+  fields: Record<string, string | undefined>,
+  item: Pick<WorkItem, "departmentId" | "teamId" | "dueAt">,
+): { request: WorkItemUpdate } | { error: string } {
+  const parsed = contentOf(fields);
+  if ("error" in parsed) return parsed;
+  const sameDay =
+    item.dueAt && (fields.dueAt ?? "").trim() === item.dueAt.slice(0, 10);
+  return {
+    request: {
+      ...parsed.content,
+      dueAt: sameDay ? item.dueAt : parsed.content.dueAt,
+      departmentId: item.departmentId,
+      teamId: item.teamId,
+    },
+  };
+}
+
+/** How the work item on the page relates to another, as the dependency form offers it. */
+export const DEPENDENCY_CHOICES = [
+  { value: "blocks", label: "Blocks" },
+  { value: "blocked_by", label: "Is blocked by" },
+  { value: "relates_to", label: "Relates to" },
+] as const;
+export type DependencyChoice = (typeof DEPENDENCY_CHOICES)[number]["value"];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The dependency to add between the work item on the page and another, from its form, or what's wrong. */
+export function dependencyOf(
+  fields: Record<string, string | undefined>,
+  workItemId: string,
+): { request: WorkDependencyRequest } | { error: string } {
+  const other = (fields.other ?? "").trim();
+  if (!UUID.test(other)) return { error: "Choose a work item." };
+  if (other === workItemId) return { error: "Work can't depend on itself." };
+  switch (fields.relation) {
+    case "blocks":
+      return {
+        request: {
+          kind: "blocks",
+          fromWorkItemId: workItemId,
+          toWorkItemId: other,
+        },
+      };
+    case "blocked_by":
+      return {
+        request: {
+          kind: "blocks",
+          fromWorkItemId: other,
+          toWorkItemId: workItemId,
+        },
+      };
+    case "relates_to":
+      return {
+        request: {
+          kind: "relates_to",
+          fromWorkItemId: workItemId,
+          toWorkItemId: other,
+        },
+      };
+    default:
+      return { error: "Choose how they're related." };
+  }
+}
+
+/** A dependency seen from one of its work items: the other one and how they relate. */
+export interface DependencySide {
+  dependency: WorkDependency;
+  otherId: string;
+}
+
+/**
+ * A work item's dependencies from its side: what it blocks, what blocks it,
+ * and what it relates to.
+ */
+export function dependencySides(
+  dependencies: readonly WorkDependency[],
+  workItemId: string,
+): {
+  blocks: DependencySide[];
+  blockedBy: DependencySide[];
+  relatesTo: DependencySide[];
+} {
+  const sides = {
+    blocks: [] as DependencySide[],
+    blockedBy: [] as DependencySide[],
+    relatesTo: [] as DependencySide[],
+  };
+  for (const dependency of dependencies) {
+    const from = dependency.fromWorkItemId === workItemId;
+    const otherId = from ? dependency.toWorkItemId : dependency.fromWorkItemId;
+    if (dependency.kind === "relates_to")
+      sides.relatesTo.push({ dependency, otherId });
+    else if (from) sides.blocks.push({ dependency, otherId });
+    else sides.blockedBy.push({ dependency, otherId });
+  }
+  return sides;
 }
 
 /** One entry of a work item's activity, in a sentence. */

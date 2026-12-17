@@ -14,6 +14,7 @@ import {
 import {
   AgentIcon,
   ArrowUpRightIcon,
+  BriefcaseIcon,
   ChevronDownIcon,
   FolderIcon,
   HomeIcon,
@@ -201,6 +202,7 @@ function Panel({
       Icon: InboxIcon,
       badge,
     },
+    { key: "work", label: "Work", href: `${base}/work`, Icon: BriefcaseIcon },
   ];
   const rest: {
     key: SidebarSection;

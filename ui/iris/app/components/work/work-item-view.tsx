@@ -1,0 +1,531 @@
+import Link from "next/link";
+import { redirect, unstable_rethrow } from "next/navigation";
+
+import { ActionButton } from "@/app/components/action-forms";
+import { StatusBadge } from "@/app/components/status-badge";
+import {
+  getWorkItem,
+  listWorkActivity,
+  listWorkAssignments,
+  listWorkExecutions,
+  listWorkItemDependencies,
+  listWorkItems,
+} from "@/lib/api/ergon";
+import { orUnavailable } from "@/lib/api/http";
+import { listAutomations } from "@/lib/api/kairos";
+import { formatTime, isTaskStatus } from "@/lib/tasks";
+import {
+  actionLabel,
+  activitySentence,
+  assigneeName,
+  dependencySides,
+  isOpen,
+  priorityLabel,
+  roleLabel,
+  workActions,
+  workItemPath,
+  workPath,
+  workTypeLabel,
+  type DependencySide,
+  type WorkItem,
+  type WorkScope,
+} from "@/lib/work";
+
+import {
+  endWorkAssignmentAction,
+  removeWorkDependencyAction,
+  transitionWorkItemAction,
+} from "./actions";
+import { loadAssignees } from "./assignees";
+import { WorkStatusChip } from "./status-chip";
+import { AssignForm, DependencyForm, NewWorkItemForm } from "./work-forms";
+
+function BriefList({
+  title,
+  items,
+}: {
+  title: string;
+  items: WorkItem["requirements"];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-sm font-medium">{title}</h3>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+        {items.map((item) => (
+          <li key={item.key}>
+            <span className="font-mono text-xs text-zinc-500">{item.key}</span>{" "}
+            {item.description}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A work item read from another one's page, or null when it can't be read (another project, gone). */
+async function readOther(
+  token: string,
+  organizationId: string,
+  workItemId: string,
+): Promise<WorkItem | null> {
+  try {
+    return await getWorkItem(token, organizationId, workItemId);
+  } catch (error) {
+    unstable_rethrow(error);
+    return null;
+  }
+}
+
+/** A link to another work item, with its status, in its own scope. */
+function WorkLink({ item }: { item: WorkItem | null }) {
+  if (!item)
+    return <span className="text-zinc-500">Work you can&apos;t see</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <WorkStatusChip status={item.status} />
+      <Link href={workItemPath(item)} className="underline">
+        {item.title}
+      </Link>
+    </span>
+  );
+}
+
+/**
+ * A work item: its brief, status and transitions, who is assigned, its
+ * parent and children, its dependencies, its tasks and its record. A work
+ * item of another scope is opened in its own.
+ */
+export async function WorkItemView({
+  token,
+  scope,
+  workItemId,
+  crumbs,
+}: {
+  token: string;
+  scope: WorkScope;
+  workItemId: string;
+  /** What leads to the Work page, e.g. the project. */
+  crumbs: { href: string; label: string }[];
+}) {
+  const { organizationId } = scope;
+  const item = await getWorkItem(token, organizationId, workItemId);
+  if (item.projectId !== scope.projectId) redirect(workItemPath(item));
+  const listPath = workPath(scope);
+  const path = `${listPath}/${workItemId}`;
+  const projectPath = scope.projectId
+    ? `/orgs/${organizationId}/projects/${scope.projectId}`
+    : null;
+  const [
+    assignments,
+    executions,
+    activity,
+    automations,
+    assignees,
+    children,
+    dependencies,
+    nearby,
+    parent,
+  ] = await Promise.all([
+    orUnavailable(listWorkAssignments(token, organizationId, workItemId)),
+    orUnavailable(listWorkExecutions(token, organizationId, workItemId)),
+    orUnavailable(listWorkActivity(token, organizationId, workItemId)),
+    scope.projectId
+      ? orUnavailable(listAutomations(token, organizationId, scope.projectId))
+      : Promise.resolve({ items: [], unavailable: false }),
+    loadAssignees(token, organizationId),
+    orUnavailable(
+      listWorkItems(token, organizationId, scope.projectId, {
+        parentId: workItemId,
+      }),
+    ),
+    orUnavailable(
+      listWorkItemDependencies(token, organizationId, workItemId).then(
+        (list) => ({ items: list.items, nextCursor: null }),
+      ),
+    ),
+    orUnavailable(listWorkItems(token, organizationId, scope.projectId)),
+    item.parentId
+      ? readOther(token, organizationId, item.parentId)
+      : Promise.resolve(null),
+  ]);
+  const ref = { ...scope, workItemId };
+  const sides = dependencySides(dependencies.items, workItemId);
+  const known = new Map(nearby.items.map((entry) => [entry.id, entry]));
+  const missing = [
+    ...new Set(
+      dependencies.items
+        .flatMap((entry) => [entry.fromWorkItemId, entry.toWorkItemId])
+        .filter((id) => id !== workItemId && !known.has(id)),
+    ),
+  ];
+  const others = new Map<string, WorkItem | null>(known);
+  for (const [id, other] of await Promise.all(
+    missing.map(
+      async (id) => [id, await readOther(token, organizationId, id)] as const,
+    ),
+  )) {
+    others.set(id, other);
+  }
+  const related = new Set(
+    dependencies.items.flatMap((entry) => [
+      entry.fromWorkItemId,
+      entry.toWorkItemId,
+    ]),
+  );
+  const candidates = nearby.items
+    .filter((entry) => entry.id !== workItemId && !related.has(entry.id))
+    .map((entry) => ({ value: entry.id, label: entry.title }));
+  const active = assignments.items.filter((entry) => entry.status === "active");
+  const ended = assignments.items.filter((entry) => entry.status === "ended");
+  const startsAgents = automations.items.some(
+    (automation) =>
+      automation.status === "active" &&
+      automation.trigger.type === "ergon.work-assigned" &&
+      (!automation.trigger.agentId ||
+        (item.responsible?.kind === "agent" &&
+          automation.trigger.agentId === item.responsible.id)),
+  );
+  const dependencyGroup = (title: string, entries: DependencySide[]) =>
+    entries.length ? (
+      <div>
+        <h3 className="text-sm font-medium">{title}</h3>
+        <ul className="mt-1 space-y-1 text-sm">
+          {entries.map(({ dependency, otherId }) => (
+            <li
+              key={dependency.id}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <WorkLink item={others.get(otherId) ?? null} />
+              <ActionButton
+                action={removeWorkDependencyAction.bind(null, {
+                  ...ref,
+                  dependencyId: dependency.id,
+                })}
+                label="Remove"
+                pendingLabel="Removing…"
+                confirmText="Remove this dependency?"
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+
+  return (
+    <div className="space-y-10">
+      <div className="space-y-2">
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          {crumbs.map((crumb) => (
+            <span key={crumb.href}>
+              <Link href={crumb.href} className="underline">
+                {crumb.label}
+              </Link>{" "}
+              /{" "}
+            </span>
+          ))}
+          <Link href={listPath} className="underline">
+            Work
+          </Link>
+          {parent ? (
+            <>
+              {" "}
+              /{" "}
+              <Link href={workItemPath(parent)} className="underline">
+                {parent.title}
+              </Link>
+            </>
+          ) : null}
+        </p>
+        <h1 className="text-2xl font-semibold">{item.title}</h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <WorkStatusChip status={item.status} />
+          {item.blocked ? (
+            <span className="text-xs text-red-700 dark:text-red-400">
+              Blocked by unfinished work
+            </span>
+          ) : null}
+          <span className="text-xs text-zinc-500">
+            {workTypeLabel(item.type)} · {priorityLabel(item.priority)} ·
+            {item.needsReview ? " needs a review ·" : ""} created{" "}
+            {formatTime(item.createdAt)}
+            {item.dueAt ? ` · due ${formatTime(item.dueAt)}` : ""}
+          </span>
+        </div>
+        <p className="text-sm">
+          Responsible:{" "}
+          <strong>
+            {item.responsible
+              ? assigneeName(item.responsible, assignees.names)
+              : "no one"}
+          </strong>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {workActions(item).map((action) => (
+            <ActionButton
+              key={action}
+              action={transitionWorkItemAction.bind(null, {
+                ...ref,
+                version: item.version,
+                action,
+              })}
+              label={actionLabel(action)}
+              pendingLabel="Saving…"
+              confirmText={
+                action === "cancel" ? "Cancel this work?" : undefined
+              }
+              primary={
+                action !== "cancel" && action !== "defer" && action !== "stop"
+              }
+            />
+          ))}
+          {item.status !== "cancelled" ? (
+            <Link
+              href={`${path}/edit`}
+              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+            >
+              Edit
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      <section className="space-y-3">
+        <h2 className="font-medium">Brief</h2>
+        {item.description ? (
+          <p className="whitespace-pre-wrap text-sm">{item.description}</p>
+        ) : (
+          <p className="text-sm text-zinc-500">No description.</p>
+        )}
+        {item.expectedOutcome ? (
+          <div>
+            <h3 className="text-sm font-medium">Expected outcome</h3>
+            <p className="whitespace-pre-wrap text-sm">
+              {item.expectedOutcome}
+            </p>
+          </div>
+        ) : null}
+        <BriefList title="Requirements" items={item.requirements} />
+        <BriefList title="Constraints" items={item.constraints} />
+        <BriefList
+          title="Acceptance criteria"
+          items={item.acceptanceCriteria}
+        />
+      </section>
+
+      <section id="assignments" className="space-y-3">
+        <h2 className="font-medium">Assigned</h2>
+        {assignments.unavailable ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Assignments can&apos;t be shown right now.
+          </p>
+        ) : active.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            No one yet.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {active.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-2 text-sm"
+              >
+                <strong>{assigneeName(entry.assignee, assignees.names)}</strong>
+                <span className="text-xs text-zinc-500">
+                  {entry.assignee.kind === "agent" ? "agent" : "person"} ·{" "}
+                  {roleLabel(entry.role)} since {formatTime(entry.startedAt)}
+                  {entry.reason ? ` · ${entry.reason}` : ""}
+                </span>
+                <ActionButton
+                  action={endWorkAssignmentAction.bind(null, {
+                    ...ref,
+                    assignmentId: entry.id,
+                  })}
+                  label="End"
+                  pendingLabel="Ending…"
+                  confirmText="End this assignment?"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {isOpen(item) ? (
+          <AssignForm
+            workItem={ref}
+            persons={assignees.persons}
+            agents={assignees.agents}
+          />
+        ) : null}
+        {projectPath &&
+        item.responsible?.kind === "agent" &&
+        !startsAgents &&
+        isOpen(item) ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            No active automation starts this agent on assigned work in this
+            project:{" "}
+            <Link href={`${projectPath}/automations/new`} className="underline">
+              add one
+            </Link>{" "}
+            (“An agent is made responsible for work”).
+          </p>
+        ) : null}
+        {!projectPath && item.responsible?.kind === "agent" && isOpen(item) ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            An agent responsible for work outside a project isn&apos;t started:
+            an agent&apos;s task belongs to a project.
+          </p>
+        ) : null}
+        {ended.length ? (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">
+              Earlier assignments ({ended.length})
+            </summary>
+            <ul className="mt-2 space-y-1">
+              {ended.map((entry) => (
+                <li key={entry.id}>
+                  {assigneeName(entry.assignee, assignees.names)} ·{" "}
+                  {roleLabel(entry.role)}, {formatTime(entry.startedAt)} –{" "}
+                  {formatTime(entry.endedAt)}
+                  {entry.endReason ? ` (${entry.endReason})` : ""}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </section>
+
+      <section id="children" className="space-y-3">
+        <h2 className="font-medium">Parts</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Child work items: this work can&apos;t be done while one is open.
+        </p>
+        {children.unavailable ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Its parts can&apos;t be shown right now.
+          </p>
+        ) : children.items.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">None.</p>
+        ) : (
+          <ul className="space-y-1 text-sm">
+            {children.items.map((child) => (
+              <li key={child.id} className="flex flex-wrap items-center gap-2">
+                <WorkLink item={child} />
+                <span className="text-xs text-zinc-500">
+                  {child.responsible
+                    ? assigneeName(child.responsible, assignees.names)
+                    : "No one responsible"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {isOpen(item) ? (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">
+              Add a part
+            </summary>
+            <div className="mt-3">
+              <NewWorkItemForm scope={scope} parentId={workItemId} />
+            </div>
+          </details>
+        ) : null}
+      </section>
+
+      <section id="dependencies" className="space-y-3">
+        <h2 className="font-medium">Dependencies</h2>
+        {dependencies.unavailable ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Dependencies can&apos;t be shown right now.
+          </p>
+        ) : dependencies.items.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">None.</p>
+        ) : (
+          <div className="space-y-3">
+            {dependencyGroup("Waits for", sides.blockedBy)}
+            {dependencyGroup("Blocks", sides.blocks)}
+            {dependencyGroup("Related", sides.relatesTo)}
+          </div>
+        )}
+        <DependencyForm workItem={ref} candidates={candidates} />
+      </section>
+
+      <section id="tasks" className="space-y-3">
+        <h2 className="font-medium">Tasks</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          The tasks agents ran for this work (Hephaestus), newest first.
+        </p>
+        {executions.unavailable ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Tasks can&apos;t be shown right now.
+          </p>
+        ) : executions.items.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">None yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {executions.items.map((execution) => (
+              <li
+                key={execution.id}
+                className="flex flex-wrap items-center gap-2 text-sm"
+              >
+                {isTaskStatus(execution.status) ? (
+                  <StatusBadge status={execution.status} />
+                ) : (
+                  <span className="text-xs">{execution.status}</span>
+                )}
+                {projectPath ? (
+                  <Link
+                    href={`${projectPath}/tasks/${execution.taskId}`}
+                    className="underline"
+                  >
+                    Task by{" "}
+                    {assigneeName(
+                      { kind: "agent", id: execution.agentId },
+                      assignees.names,
+                    )}
+                  </Link>
+                ) : (
+                  <span>
+                    Task by{" "}
+                    {assigneeName(
+                      { kind: "agent", id: execution.agentId },
+                      assignees.names,
+                    )}
+                  </span>
+                )}
+                <span className="text-xs text-zinc-500">
+                  started {formatTime(execution.startedAt)}
+                  {execution.finishedAt
+                    ? `, finished ${formatTime(execution.finishedAt)}`
+                    : ""}
+                  {execution.failureReason
+                    ? ` · ${execution.failureReason}`
+                    : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section id="activity" className="space-y-3">
+        <h2 className="font-medium">Activity</h2>
+        {activity.unavailable ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            The record can&apos;t be shown right now.
+          </p>
+        ) : (
+          <ol className="space-y-1 text-sm">
+            {activity.items.map((entry) => (
+              <li key={entry.id} className="flex gap-3">
+                <span className="w-40 shrink-0 text-xs text-zinc-500">
+                  {formatTime(entry.createdAt)}
+                </span>
+                <span>{activitySentence(entry, assignees.names)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}

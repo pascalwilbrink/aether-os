@@ -14,6 +14,9 @@ export type WorkAssignment = ErgonSchemas["WorkAssignmentResponse"];
 export type WorkAssignmentRequest = ErgonSchemas["WorkAssignmentRequest"];
 export type WorkExecution = ErgonSchemas["WorkExecutionResponse"];
 export type WorkActivity = ErgonSchemas["WorkActivityResponse"];
+export type WorkItemUpdate = ErgonSchemas["WorkItemUpdate"];
+export type WorkDependency = ErgonSchemas["WorkDependencyResponse"];
+export type WorkDependencyRequest = ErgonSchemas["WorkDependencyRequest"];
 
 const ergon = <T>(
   path: string,
@@ -26,34 +29,28 @@ const workItemsOf = (organizationId: string) =>
 const workItemOf = (organizationId: string, workItemId: string) =>
   `${workItemsOf(organizationId)}/${workItemId}`;
 
-// --- A project's work items (`work:read`, `work:write`) ---
+// --- Work items (`work:read`, `work:write` in a project; `org:work:*` outside any) ---
 
-/** The project's work items, newest first (the first 100), optionally of one status. */
+/**
+ * A project's work items, or the organization's outside any project when
+ * `projectId` is null; newest first (the first 100), optionally of one
+ * status or the children of one work item.
+ */
 export const listWorkItems = (
   token: string,
   organizationId: string,
-  projectId: string,
-  status?: WorkItemStatus,
+  projectId: string | null,
+  filter: { status?: WorkItemStatus; parentId?: string } = {},
 ) => {
-  const query = new URLSearchParams({ projectId, limit: "100" });
-  if (status) query.set("status", status);
+  const query = new URLSearchParams({ limit: "100" });
+  if (projectId) query.set("projectId", projectId);
+  if (filter.status) query.set("status", filter.status);
+  if (filter.parentId) query.set("parentId", filter.parentId);
   return ergon<Page<WorkItem>>(
     `${workItemsOf(organizationId)}?${query}`,
     token,
   );
 };
-
-/** A work item's children (the first 100). */
-export const listChildWorkItems = (
-  token: string,
-  organizationId: string,
-  projectId: string,
-  parentId: string,
-) =>
-  ergon<Page<WorkItem>>(
-    `${workItemsOf(organizationId)}?${new URLSearchParams({ projectId, parentId, limit: "100" })}`,
-    token,
-  );
 
 export const getWorkItem = (
   token: string,
@@ -69,6 +66,20 @@ export const createWorkItem = (
   ergon<WorkItem>(workItemsOf(organizationId), token, {
     method: "POST",
     body,
+  });
+
+/** Replaces the work item's content, if it's still at `version`. */
+export const updateWorkItem = (
+  token: string,
+  organizationId: string,
+  workItemId: string,
+  version: number,
+  body: WorkItemUpdate,
+) =>
+  ergon<WorkItem>(workItemOf(organizationId, workItemId), token, {
+    method: "PUT",
+    body,
+    headers: { "if-match": `"${version}"` },
   });
 
 /** Moves the work item through its lifecycle, if it's still at `version`. */
@@ -141,4 +152,39 @@ export const endWorkAssignment = (
     `${workItemOf(organizationId, workItemId)}/assignments/${assignmentId}/end`,
     token,
     { method: "POST", body: {} },
+  );
+
+// --- Dependencies (`work:write` on both work items) ---
+
+/** Every dependency the work item is on either side of (at most 200), oldest first. */
+export const listWorkItemDependencies = (
+  token: string,
+  organizationId: string,
+  workItemId: string,
+) =>
+  ergon<{ items: WorkDependency[] }>(
+    `${workItemOf(organizationId, workItemId)}/dependencies`,
+    token,
+  );
+
+export const createWorkDependency = (
+  token: string,
+  organizationId: string,
+  body: WorkDependencyRequest,
+) =>
+  ergon<WorkDependency>(
+    `/v1/organizations/${organizationId}/work-dependencies`,
+    token,
+    { method: "POST", body },
+  );
+
+export const deleteWorkDependency = (
+  token: string,
+  organizationId: string,
+  dependencyId: string,
+) =>
+  ergon<void>(
+    `/v1/organizations/${organizationId}/work-dependencies/${dependencyId}`,
+    token,
+    { method: "DELETE" },
   );

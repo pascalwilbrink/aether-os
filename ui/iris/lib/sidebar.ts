@@ -49,6 +49,7 @@ export function roleLabel(roles: readonly string[]): string | null {
 export type SidebarSection =
   | "home"
   | "inbox"
+  | "work"
   | "projects"
   | "agents"
   | "templates"
@@ -68,6 +69,8 @@ export function sectionOf(
       return "home";
     case "notifications":
       return "inbox";
+    case "work":
+      return "work";
     case "projects":
       return rest.includes("/templates/") ? "templates" : "projects";
     case "agents":
@@ -114,4 +117,3 @@ export function statusLine(down: readonly string[]): {
         : `${down.length} services unreachable`,
   };
 }
-

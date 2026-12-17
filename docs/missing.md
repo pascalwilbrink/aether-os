@@ -95,7 +95,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Missing | Notes |
 |---|---|
-| **Work (Ergon) in Iris** | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Not yet: dependencies, child work, editing a work item, work outside a project. |
+| ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Not yet: what Ergon itself lacks (assignments to teams and councils, handoffs; section 4). |
 | **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
 | **Onboarding (Initium) screens** | API only; a new person has no guided way in. |
 | **Invitations in Atlas** | Pending invitations, revoking, the organization's `requireVerifiedEmail` setting. |
@@ -117,5 +117,5 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
-4. Episteme's pages in Iris, Initium's screens (Ergon's first pages are built): the services exist but nobody can use them.
+4. Episteme's pages in Iris, Initium's screens (Ergon's pages are built): the services exist but nobody can use them.
 5. Themis's and Kriterion's pages in Iris (both services' first slices are built, and Kriterion's offline evaluations' backend).

@@ -6,8 +6,16 @@ import {
   assigneeOf,
   assignmentOf,
   isOpen,
+  dependencyOf,
+  dependencySides,
   newWorkItemOf,
   workActions,
+  workFieldsOf,
+  workItemPath,
+  workItemUpdateOf,
+  workPath,
+  type WorkDependency,
+  type WorkItem,
 } from "./work";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
@@ -90,8 +98,7 @@ describe("newWorkItemOf", () => {
         needsReview: "on",
         dueAt: "2026-12-24",
       },
-      PROJECT,
-      null,
+      { projectId: PROJECT, departmentId: null },
     );
     expect(result).toMatchObject({
       request: {
@@ -118,21 +125,196 @@ describe("newWorkItemOf", () => {
   });
 
   it("starts in the backlog with defaults", () => {
-    expect(newWorkItemOf({ title: "X" }, PROJECT, null)).toMatchObject({
+    expect(
+      newWorkItemOf({ title: "X" }, { projectId: PROJECT, departmentId: null }),
+    ).toMatchObject({
       request: { status: "backlog", type: "task", priority: "medium" },
     });
   });
 
   it("says what's wrong", () => {
-    expect(newWorkItemOf({ title: "" }, PROJECT, null)).toEqual({
+    expect(
+      newWorkItemOf({ title: "" }, { projectId: PROJECT, departmentId: null }),
+    ).toEqual({
       error: "Give the work a title.",
     });
-    expect(newWorkItemOf({ title: "X", type: "epic" }, PROJECT, null)).toEqual({
+    expect(
+      newWorkItemOf(
+        { title: "X", type: "epic" },
+        { projectId: PROJECT, departmentId: null },
+      ),
+    ).toEqual({
       error: "Choose what kind of work it is.",
     });
     expect(
-      newWorkItemOf({ title: "X", requirements: "A: x\nA: y" }, PROJECT, null),
+      newWorkItemOf(
+        { title: "X", requirements: "A: x\nA: y" },
+        { projectId: PROJECT, departmentId: null },
+      ),
     ).toEqual({ error: "The key A is used twice." });
+  });
+});
+
+describe("newWorkItemOf, outside a project and as a child", () => {
+  it("names no project, or the parent", () => {
+    expect(
+      newWorkItemOf({ title: "X" }, { projectId: null, departmentId: null }),
+    ).toMatchObject({ request: { projectId: null } });
+    const child = newWorkItemOf(
+      { title: "X" },
+      { projectId: PROJECT, departmentId: null, parentId: PERSON },
+    );
+    expect(child).toMatchObject({ request: { parentId: PERSON } });
+    expect(
+      "request" in
+        newWorkItemOf(
+          { title: "X" },
+          { projectId: null, departmentId: null },
+        ) &&
+        "parentId" in
+          (
+            newWorkItemOf(
+              { title: "X" },
+              { projectId: null, departmentId: null },
+            ) as {
+              request: object;
+            }
+          ).request,
+    ).toBe(false);
+  });
+});
+
+describe("paths", () => {
+  it("follows the scope", () => {
+    expect(workPath({ organizationId: "o", projectId: "p" })).toBe(
+      "/orgs/o/projects/p/work",
+    );
+    expect(workPath({ organizationId: "o", projectId: null })).toBe(
+      "/orgs/o/work",
+    );
+    expect(
+      workItemPath({ organizationId: "o", projectId: null, id: "w" }),
+    ).toBe("/orgs/o/work/w");
+  });
+});
+
+const ITEM = {
+  id: AGENT,
+  title: "Fix login",
+  type: "bug",
+  priority: "high",
+  dueAt: "2026-12-24T15:30:00.000Z",
+  description: "It fails.",
+  expectedOutcome: null,
+  requirements: [{ key: "AUTH", description: "use Pistis" }],
+  constraints: [],
+  acceptanceCriteria: [{ key: "AC-1", description: "Signing in works" }],
+  needsReview: true,
+  departmentId: PERSON,
+  teamId: null,
+} as unknown as WorkItem;
+
+describe("workFieldsOf and workItemUpdateOf", () => {
+  it("round-trips a work item's content, keeping its department and due time", () => {
+    const fields = workFieldsOf(ITEM);
+    expect(fields).toMatchObject({
+      dueAt: "2026-12-24",
+      requirements: "AUTH: use Pistis",
+      needsReview: "on",
+      expectedOutcome: "",
+    });
+    expect(workItemUpdateOf(fields, ITEM)).toEqual({
+      request: {
+        type: "bug",
+        title: "Fix login",
+        description: "It fails.",
+        priority: "high",
+        needsReview: true,
+        requirements: ITEM.requirements,
+        constraints: [],
+        acceptanceCriteria: ITEM.acceptanceCriteria,
+        expectedOutcome: null,
+        dueAt: "2026-12-24T15:30:00.000Z",
+        departmentId: PERSON,
+        teamId: null,
+      },
+    });
+  });
+
+  it("changes the due date and clears it", () => {
+    const fields = workFieldsOf(ITEM);
+    const moved = workItemUpdateOf({ ...fields, dueAt: "2026-12-31" }, ITEM);
+    expect(
+      "request" in moved && moved.request.dueAt?.startsWith("2026-12-31"),
+    ).toBe(true);
+    expect(workItemUpdateOf({ ...fields, dueAt: "" }, ITEM)).toMatchObject({
+      request: { dueAt: null },
+    });
+    expect(workItemUpdateOf({ ...fields, title: " " }, ITEM)).toEqual({
+      error: "Give the work a title.",
+    });
+  });
+});
+
+describe("dependencyOf", () => {
+  const SELF = PROJECT;
+  it("turns the relation into an edge", () => {
+    expect(dependencyOf({ relation: "blocks", other: AGENT }, SELF)).toEqual({
+      request: { kind: "blocks", fromWorkItemId: SELF, toWorkItemId: AGENT },
+    });
+    expect(
+      dependencyOf({ relation: "blocked_by", other: AGENT }, SELF),
+    ).toEqual({
+      request: { kind: "blocks", fromWorkItemId: AGENT, toWorkItemId: SELF },
+    });
+    expect(
+      dependencyOf({ relation: "relates_to", other: AGENT }, SELF),
+    ).toEqual({
+      request: {
+        kind: "relates_to",
+        fromWorkItemId: SELF,
+        toWorkItemId: AGENT,
+      },
+    });
+  });
+
+  it("says what's wrong", () => {
+    expect(dependencyOf({ relation: "blocks", other: "" }, SELF)).toEqual({
+      error: "Choose a work item.",
+    });
+    expect(dependencyOf({ relation: "blocks", other: SELF }, SELF)).toEqual({
+      error: "Work can't depend on itself.",
+    });
+    expect(dependencyOf({ relation: "parent", other: AGENT }, SELF)).toEqual({
+      error: "Choose how they're related.",
+    });
+  });
+});
+
+describe("dependencySides", () => {
+  it("sorts the edges from the work item's side", () => {
+    const edge = (
+      kind: WorkDependency["kind"],
+      from: string,
+      to: string,
+    ): WorkDependency =>
+      ({
+        id: `${from}-${to}`,
+        kind,
+        fromWorkItemId: from,
+        toWorkItemId: to,
+      }) as WorkDependency;
+    const sides = dependencySides(
+      [
+        edge("blocks", PROJECT, AGENT),
+        edge("blocks", PERSON, PROJECT),
+        edge("relates_to", PERSON, PROJECT),
+      ],
+      PROJECT,
+    );
+    expect(sides.blocks.map((side) => side.otherId)).toEqual([AGENT]);
+    expect(sides.blockedBy.map((side) => side.otherId)).toEqual([PERSON]);
+    expect(sides.relatesTo.map((side) => side.otherId)).toEqual([PERSON]);
   });
 });
 
