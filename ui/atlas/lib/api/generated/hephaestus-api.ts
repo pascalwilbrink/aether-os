@@ -1720,6 +1720,12 @@ export interface components {
              *     them. Null for a task without one.
              */
             plan: components["schemas"]["TaskPlanReference"] | null;
+            /**
+             * @description While the task's agent revises its plan after a subtask failed
+             *     (docs/tasks.md, Subtask failure): which one, and why. Cleared
+             *     when a revised plan becomes subtasks; null otherwise.
+             */
+            planFailure: components["schemas"]["TaskPlanFailure"] | null;
             /** @description The Ergon work item it's done for; null for other tasks. */
             workContext: components["schemas"]["TaskWorkContext"] | null;
             /** Format: date-time */
@@ -2339,6 +2345,29 @@ export interface components {
             artifactId: string;
             /** @description The entry whose primary artifact becomes the task's once all succeed; null keeps the plan as its primary artifact. */
             outcomeEntryKey: string | null;
+            /**
+             * @description 0 for the task's first plan in this attempt; each revised plan,
+             *     made after a subtask failed (docs/tasks.md, Subtask failure),
+             *     counts one more.
+             */
+            revision: number;
+        };
+        /**
+         * @description A subtask of the task's plan failed and the planning task's agent
+         *     runs again to revise the plan or give up (docs/tasks.md, Subtask
+         *     failure).
+         */
+        TaskPlanFailure: {
+            /** Format: uuid */
+            failedTaskId: string;
+            failureReason: components["schemas"]["TaskFailureReason"];
+            /**
+             * Format: uuid
+             * @description The plan the failed subtask came from.
+             */
+            planArtifactId: string;
+            /** @description The revision the agent is asked for (the failed plan's `revision` + 1). */
+            revision: number;
         };
         /** @description A task made from a council's plan (docs/councils.md, Planning and delegation). */
         CouncilPlanTaskOrigin: {
