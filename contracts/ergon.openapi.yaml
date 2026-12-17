@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ergon API
-  version: 0.4.1
+  version: 0.5.0
   description: |
     Work management (`../ergon/CLAUDE.md`): **work items** that people and
     agents do together, who is **assigned** to them, the **dependencies**
@@ -31,6 +31,7 @@ security:
 tags:
   - name: work-items
   - name: assignments
+  - name: handoffs
   - name: dependencies
   - name: comments
   - name: artifacts
@@ -520,6 +521,180 @@ paths:
         "409": { $ref: "#/components/responses/DomainError" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/organizations/{organizationId}/work-items/{workItemId}/handoffs:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+    get:
+      tags: [handoffs]
+      operationId: listWorkHandoffs
+      x-permission: "`work:read` (`org:work:read` outside a project)"
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/WorkHandoffStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkHandoffPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [handoffs]
+      operationId: requestWorkHandoff
+      x-permission: "`work:write` (`org:work:write` outside a project)"
+      description: |
+        Asks someone to take over responsibility (`delegation`, `takeover`),
+        review the work (`review`) or help with it (`assistance`). Accepting
+        it assigns them: `responsible` for a delegation or a takeover (the
+        current responsible one's assignment ends), `reviewer` for a review,
+        `contributor` for assistance. A handoff moves no status: the work's
+        transitions stay explicit. One handoff waits at a time per work item
+        (`HANDOFF_PENDING`). Not for a `done` or `cancelled` work item
+        (`WORK_ITEM_CLOSED`), or someone the organization doesn't have or
+        archived (as for assignments). A person who takes over work
+        themselves (`takeover` to the caller's own person) is assigned at
+        once: the handoff is `accepted` when it's made.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkHandoffRequest" }
+      responses:
+        "201":
+          description: The handoff, `requested` (or `accepted` for a takeover by the caller)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkHandoffResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/HandoffId"
+    get:
+      tags: [handoffs]
+      operationId: getWorkHandoff
+      x-permission: "`work:read` (`org:work:read` outside a project)"
+      responses:
+        "200":
+          description: The handoff
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkHandoffResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/HandoffId"
+    post:
+      tags: [handoffs]
+      operationId: acceptWorkHandoff
+      x-permission: "`work:write` (`org:work:write` outside a project)"
+      description: |
+        Assigns the one it's addressed to: `responsible` for a delegation or
+        a takeover (the current responsible one's assignment ends),
+        `reviewer` for a review, `contributor` for assistance; one who
+        already holds that role keeps it. Anyone who may change the work
+        decides, and is recorded as having decided. Only a `requested`
+        handoff (`HANDOFF_RESOLVED`), not on closed work
+        (`WORK_ITEM_CLOSED`), and not for someone archived since.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkHandoffResolution" }
+      responses:
+        "200":
+          description: The decided handoff
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkHandoffResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/HandoffId"
+    post:
+      tags: [handoffs]
+      operationId: declineWorkHandoff
+      x-permission: "`work:write` (`org:work:write` outside a project)"
+      description: |
+        Leaves everything as it was. Anyone who may change the work decides,
+        and is recorded as having decided. Only a `requested` handoff
+        (`HANDOFF_RESOLVED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkHandoffResolution" }
+      responses:
+        "200":
+          description: The decided handoff
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkHandoffResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/WorkItemId"
+      - $ref: "#/components/parameters/HandoffId"
+    post:
+      tags: [handoffs]
+      operationId: cancelWorkHandoff
+      x-permission: "`work:write` (`org:work:write` outside a project)"
+      description: |
+        Withdraws it. Anyone who may change the work, and is recorded as
+        having done so. Only a `requested` handoff (`HANDOFF_RESOLVED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkHandoffResolution" }
+      responses:
+        "200":
+          description: The decided handoff
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkHandoffResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/organizations/{organizationId}/work-items/{workItemId}/dependencies:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -618,6 +793,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    HandoffId:
+      name: handoffId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     LinkId:
       name: linkId
       in: path
@@ -689,6 +869,8 @@ components:
         - COMMENT_DELETED
         - ARTIFACT_ALREADY_LINKED
         - ARTIFACT_LIMIT
+        - HANDOFF_PENDING
+        - HANDOFF_RESOLVED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1037,6 +1219,94 @@ components:
           items: { $ref: "#/components/schemas/WorkAssignmentResponse" }
         nextCursor: { $ref: "#/components/schemas/NextCursor" }
 
+    # ---------- handoffs ----------
+    WorkHandoffKind:
+      type: string
+      description: |
+        What's asked: `delegation` and `takeover` (to become responsible;
+        a takeover is taking work from whoever holds it, such as an agent
+        that failed), `review` (to review it), `assistance` (to help).
+      enum: [review, delegation, assistance, takeover]
+    WorkHandoffStatus:
+      type: string
+      enum: [requested, accepted, declined, cancelled]
+    WorkHandoffRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, to, reason]
+      properties:
+        kind: { $ref: "#/components/schemas/WorkHandoffKind" }
+        to: { $ref: "#/components/schemas/Assignee" }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    WorkHandoffResolution:
+      type: object
+      additionalProperties: false
+      properties:
+        comment: { type: string, maxLength: 2000 }
+    WorkHandoffResponse:
+      type: object
+      required:
+        [
+          id,
+          workItemId,
+          kind,
+          from,
+          to,
+          reason,
+          status,
+          requestedBy,
+          requestedAt,
+          resolvedBy,
+          resolvedAt,
+          comment,
+          assignmentId,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/WorkHandoffKind" }
+        from:
+          description: Who was responsible when it was asked; null when nobody was.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/AssigneeRef"
+        to: { $ref: "#/components/schemas/AssigneeRef" }
+        reason: { type: string }
+        status: { $ref: "#/components/schemas/WorkHandoffStatus" }
+        requestedBy: { $ref: "#/components/schemas/Actor" }
+        requestedAt: { type: string, format: date-time }
+        resolvedBy:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Actor"
+        resolvedAt: { type: [string, "null"], format: date-time }
+        comment:
+          type: [string, "null"]
+          description: What whoever decided it said.
+        assignmentId:
+          type: [string, "null"]
+          format: uuid
+          description: The assignment accepting it made (or the one the addressee already held).
+        version:
+          type: integer
+          description: 1 requested, 2 decided.
+    AssigneeRef:
+      type: object
+      required: [kind, id, versionId]
+      properties:
+        kind: { $ref: "#/components/schemas/AssigneeKind" }
+        id: { type: string, format: uuid }
+        versionId: { type: [string, "null"], format: uuid }
+    WorkHandoffPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkHandoffResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
     # ---------- dependencies ----------
     WorkDependencyKind:
       type: string
@@ -1091,6 +1361,8 @@ components:
         - comment_deleted
         - artifact_linked
         - artifact_unlinked
+        - handoff_requested
+        - handoff_resolved
     WorkActivityResponse:
       type: object
       description: |

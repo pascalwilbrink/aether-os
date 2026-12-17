@@ -390,6 +390,20 @@ export function dependencySides(
   return sides;
 }
 
+/** What a handoff of each kind asks, after "to". */
+const HANDOFF_ASKS: Record<string, string> = {
+  review: "review it",
+  delegation: "take it on",
+  assistance: "help with it",
+  takeover: "take it over",
+};
+
+const HANDOFF_DECISIONS: Record<string, string> = {
+  accepted: "Accepted",
+  declined: "Declined",
+  cancelled: "Withdrew",
+};
+
 /** One entry of a work item's activity, in a sentence. */
 export function activitySentence(
   entry: Pick<WorkActivity, "kind" | "details">,
@@ -445,6 +459,16 @@ export function activitySentence(
       return "Deleted a comment.";
     case "artifact_linked":
       return `Linked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
+    case "handoff_requested":
+    case "handoff_resolved": {
+      const to = details.to as Assignee | undefined;
+      const whom = to?.kind && to.id ? assigneeName(to, names) : "someone";
+      const ask = HANDOFF_ASKS[text("kind") ?? ""] ?? "take it on";
+      const why = text("reason") ? `: ${text("reason")}` : ".";
+      return entry.kind === "handoff_requested"
+        ? `Asked ${whom} to ${ask}${why}`
+        : `${HANDOFF_DECISIONS[text("status") ?? ""] ?? "Answered"} the request for ${whom} to ${ask}${why}`;
+    }
     case "artifact_unlinked":
       return `Unlinked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
   }

@@ -296,6 +296,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkHandoffs"];
+        put?: never;
+        /**
+         * @description Asks someone to take over responsibility (`delegation`, `takeover`),
+         *     review the work (`review`) or help with it (`assistance`). Accepting
+         *     it assigns them: `responsible` for a delegation or a takeover (the
+         *     current responsible one's assignment ends), `reviewer` for a review,
+         *     `contributor` for assistance. A handoff moves no status: the work's
+         *     transitions stay explicit. One handoff waits at a time per work item
+         *     (`HANDOFF_PENDING`). Not for a `done` or `cancelled` work item
+         *     (`WORK_ITEM_CLOSED`), or someone the organization doesn't have or
+         *     archived (as for assignments). A person who takes over work
+         *     themselves (`takeover` to the caller's own person) is assigned at
+         *     once: the handoff is `accepted` when it's made.
+         */
+        post: operations["requestWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkHandoff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Assigns the one it's addressed to: `responsible` for a delegation or
+         *     a takeover (the current responsible one's assignment ends),
+         *     `reviewer` for a review, `contributor` for assistance; one who
+         *     already holds that role keeps it. Anyone who may change the work
+         *     decides, and is recorded as having decided. Only a `requested`
+         *     handoff (`HANDOFF_RESOLVED`), not on closed work
+         *     (`WORK_ITEM_CLOSED`), and not for someone archived since.
+         */
+        post: operations["acceptWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Leaves everything as it was. Anyone who may change the work decides,
+         *     and is recorded as having decided. Only a `requested` handoff
+         *     (`HANDOFF_RESOLVED`).
+         */
+        post: operations["declineWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Withdraws it. Anyone who may change the work, and is recorded as
+         *     having done so. Only a `requested` handoff (`HANDOFF_RESOLVED`).
+         */
+        post: operations["cancelWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/work-items/{workItemId}/dependencies": {
         parameters: {
             query?: never;
@@ -402,7 +532,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED" | "ARTIFACT_ALREADY_LINKED" | "ARTIFACT_LIMIT";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED" | "ARTIFACT_ALREADY_LINKED" | "ARTIFACT_LIMIT" | "HANDOFF_PENDING" | "HANDOFF_RESOLVED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -635,6 +765,61 @@ export interface components {
             items: components["schemas"]["WorkAssignmentResponse"][];
             nextCursor: components["schemas"]["NextCursor"];
         };
+        /**
+         * @description What's asked: `delegation` and `takeover` (to become responsible;
+         *     a takeover is taking work from whoever holds it, such as an agent
+         *     that failed), `review` (to review it), `assistance` (to help).
+         * @enum {string}
+         */
+        WorkHandoffKind: "review" | "delegation" | "assistance" | "takeover";
+        /** @enum {string} */
+        WorkHandoffStatus: "requested" | "accepted" | "declined" | "cancelled";
+        WorkHandoffRequest: {
+            kind: components["schemas"]["WorkHandoffKind"];
+            to: components["schemas"]["Assignee"];
+            reason: string;
+        };
+        WorkHandoffResolution: {
+            comment?: string;
+        };
+        WorkHandoffResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            kind: components["schemas"]["WorkHandoffKind"];
+            /** @description Who was responsible when it was asked; null when nobody was. */
+            from: null | components["schemas"]["AssigneeRef"];
+            to: components["schemas"]["AssigneeRef"];
+            reason: string;
+            status: components["schemas"]["WorkHandoffStatus"];
+            requestedBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            requestedAt: string;
+            resolvedBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** @description What whoever decided it said. */
+            comment: string | null;
+            /**
+             * Format: uuid
+             * @description The assignment accepting it made (or the one the addressee already held).
+             */
+            assignmentId: string | null;
+            /** @description 1 requested, 2 decided. */
+            version: number;
+        };
+        AssigneeRef: {
+            kind: components["schemas"]["AssigneeKind"];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            versionId: string | null;
+        };
+        WorkHandoffPage: {
+            items: components["schemas"]["WorkHandoffResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
         /** @enum {string} */
         WorkDependencyKind: "blocks" | "relates_to";
         WorkDependencyRequest: {
@@ -666,7 +851,7 @@ export interface components {
             items: components["schemas"]["WorkDependencyResponse"][];
         };
         /** @enum {string} */
-        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished" | "comment_added" | "comment_edited" | "comment_deleted" | "artifact_linked" | "artifact_unlinked";
+        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished" | "comment_added" | "comment_edited" | "comment_deleted" | "artifact_linked" | "artifact_unlinked" | "handoff_requested" | "handoff_resolved";
         /**
          * @description One entry of the work item's record, append-only. `details` depends
          *     on `kind`: `updated` lists the changed `fields`; `status_changed` has
@@ -991,6 +1176,7 @@ export interface components {
         AssignmentId: string;
         DependencyId: string;
         CommentId: string;
+        HandoffId: string;
         LinkId: string;
         /** @description The comment's `version` as read; leave it out to skip the check. */
         CommentIfMatch: string;
@@ -1653,6 +1839,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkAssignmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkHandoffs: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkHandoffStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffRequest"];
+            };
+        };
+        responses: {
+            /** @description The handoff, `requested` (or `accepted` for a takeover by the caller) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description The decided handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    declineWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description The decided handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    cancelWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description The decided handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

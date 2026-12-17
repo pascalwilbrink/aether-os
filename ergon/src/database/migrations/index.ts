@@ -7,6 +7,7 @@ import { TeamAndCouncilAssignees1799100000000 } from './1799100000000-TeamAndCou
 import { WorkComments1799200000000 } from './1799200000000-WorkComments.js';
 import { WorkArtifacts1799300000000 } from './1799300000000-WorkArtifacts.js';
 import { WorkflowExecutions1799400000000 } from './1799400000000-WorkflowExecutions.js';
+import { WorkHandoffs1799500000000 } from './1799500000000-WorkHandoffs.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -19,4 +20,5 @@ export const migrations = [
   WorkComments1799200000000,
   WorkArtifacts1799300000000,
   WorkflowExecutions1799400000000,
+  WorkHandoffs1799500000000,
 ];

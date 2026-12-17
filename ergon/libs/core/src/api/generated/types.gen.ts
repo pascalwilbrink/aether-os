@@ -24,7 +24,9 @@ export type DomainErrorCode =
   | 'DEPENDENCY_LIMIT'
   | 'COMMENT_DELETED'
   | 'ARTIFACT_ALREADY_LINKED'
-  | 'ARTIFACT_LIMIT';
+  | 'ARTIFACT_LIMIT'
+  | 'HANDOFF_PENDING'
+  | 'HANDOFF_RESOLVED';
 
 /**
  * Problem details for a business-rule violation.
@@ -278,6 +280,68 @@ export type WorkAssignmentPage = {
   nextCursor: CommonOpenapiNextCursor;
 };
 
+/**
+ * What's asked: `delegation` and `takeover` (to become responsible;
+ * a takeover is taking work from whoever holds it, such as an agent
+ * that failed), `review` (to review it), `assistance` (to help).
+ *
+ */
+export type WorkHandoffKind =
+  'review' | 'delegation' | 'assistance' | 'takeover';
+
+export type WorkHandoffStatus =
+  'requested' | 'accepted' | 'declined' | 'cancelled';
+
+export type WorkHandoffRequest = {
+  kind: WorkHandoffKind;
+  to: Assignee;
+  reason: string;
+};
+
+export type WorkHandoffResolution = {
+  comment?: string;
+};
+
+export type WorkHandoffResponse = {
+  id: string;
+  workItemId: string;
+  kind: WorkHandoffKind;
+  /**
+   * Who was responsible when it was asked; null when nobody was.
+   */
+  from: null | AssigneeRef;
+  to: AssigneeRef;
+  reason: string;
+  status: WorkHandoffStatus;
+  requestedBy: Actor;
+  requestedAt: string;
+  resolvedBy: null | Actor;
+  resolvedAt: string | null;
+  /**
+   * What whoever decided it said.
+   */
+  comment: string | null;
+  /**
+   * The assignment accepting it made (or the one the addressee already held).
+   */
+  assignmentId: string | null;
+  /**
+   * 1 requested, 2 decided.
+   */
+  version: number;
+};
+
+export type AssigneeRef = {
+  kind: AssigneeKind;
+  id: string;
+  versionId: string | null;
+};
+
+export type WorkHandoffPage = {
+  items: Array<WorkHandoffResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
 export type WorkDependencyKind = 'blocks' | 'relates_to';
 
 export type WorkDependencyRequest = {
@@ -319,7 +383,9 @@ export type WorkActivityKind =
   | 'comment_edited'
   | 'comment_deleted'
   | 'artifact_linked'
-  | 'artifact_unlinked';
+  | 'artifact_unlinked'
+  | 'handoff_requested'
+  | 'handoff_resolved';
 
 /**
  * One entry of the work item's record, append-only. `details` depends
@@ -621,6 +687,8 @@ export type AssignmentId = string;
 export type DependencyId = string;
 
 export type CommentId = string;
+
+export type HandoffId = string;
 
 export type LinkId = string;
 
@@ -1797,6 +1865,363 @@ export type EndWorkAssignmentResponses = {
 
 export type EndWorkAssignmentResponse =
   EndWorkAssignmentResponses[keyof EndWorkAssignmentResponses];
+
+export type ListWorkHandoffsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+  };
+  query?: {
+    status?: WorkHandoffStatus;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs';
+};
+
+export type ListWorkHandoffsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkHandoffsError =
+  ListWorkHandoffsErrors[keyof ListWorkHandoffsErrors];
+
+export type ListWorkHandoffsResponses = {
+  /**
+   * Newest first
+   */
+  200: WorkHandoffPage;
+};
+
+export type ListWorkHandoffsResponse =
+  ListWorkHandoffsResponses[keyof ListWorkHandoffsResponses];
+
+export type RequestWorkHandoffData = {
+  body: WorkHandoffRequest;
+  path: {
+    organizationId: string;
+    workItemId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs';
+};
+
+export type RequestWorkHandoffErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RequestWorkHandoffError =
+  RequestWorkHandoffErrors[keyof RequestWorkHandoffErrors];
+
+export type RequestWorkHandoffResponses = {
+  /**
+   * The handoff, `requested` (or `accepted` for a takeover by the caller)
+   */
+  201: WorkHandoffResponse;
+};
+
+export type RequestWorkHandoffResponse =
+  RequestWorkHandoffResponses[keyof RequestWorkHandoffResponses];
+
+export type GetWorkHandoffData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    handoffId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}';
+};
+
+export type GetWorkHandoffErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkHandoffError =
+  GetWorkHandoffErrors[keyof GetWorkHandoffErrors];
+
+export type GetWorkHandoffResponses = {
+  /**
+   * The handoff
+   */
+  200: WorkHandoffResponse;
+};
+
+export type GetWorkHandoffResponse =
+  GetWorkHandoffResponses[keyof GetWorkHandoffResponses];
+
+export type AcceptWorkHandoffData = {
+  body: WorkHandoffResolution;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    handoffId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept';
+};
+
+export type AcceptWorkHandoffErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type AcceptWorkHandoffError =
+  AcceptWorkHandoffErrors[keyof AcceptWorkHandoffErrors];
+
+export type AcceptWorkHandoffResponses = {
+  /**
+   * The decided handoff
+   */
+  200: WorkHandoffResponse;
+};
+
+export type AcceptWorkHandoffResponse =
+  AcceptWorkHandoffResponses[keyof AcceptWorkHandoffResponses];
+
+export type DeclineWorkHandoffData = {
+  body: WorkHandoffResolution;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    handoffId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline';
+};
+
+export type DeclineWorkHandoffErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeclineWorkHandoffError =
+  DeclineWorkHandoffErrors[keyof DeclineWorkHandoffErrors];
+
+export type DeclineWorkHandoffResponses = {
+  /**
+   * The decided handoff
+   */
+  200: WorkHandoffResponse;
+};
+
+export type DeclineWorkHandoffResponse =
+  DeclineWorkHandoffResponses[keyof DeclineWorkHandoffResponses];
+
+export type CancelWorkHandoffData = {
+  body: WorkHandoffResolution;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    handoffId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel';
+};
+
+export type CancelWorkHandoffErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CancelWorkHandoffError =
+  CancelWorkHandoffErrors[keyof CancelWorkHandoffErrors];
+
+export type CancelWorkHandoffResponses = {
+  /**
+   * The decided handoff
+   */
+  200: WorkHandoffResponse;
+};
+
+export type CancelWorkHandoffResponse =
+  CancelWorkHandoffResponses[keyof CancelWorkHandoffResponses];
 
 export type ListWorkItemDependenciesData = {
   body?: never;

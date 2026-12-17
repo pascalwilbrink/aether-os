@@ -161,6 +161,64 @@ export interface WorkExecutionStarted {
 }
 
 /**
+ * Payload of `work-handoff.requested`.
+ */
+export interface WorkHandoffRequested {
+  handoffId: string;
+  workItemId: string;
+  workItemTitle: string;
+  kind: 'review' | 'delegation' | 'assistance' | 'takeover';
+  /**
+   * Who was responsible when it was asked.
+   */
+  from: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+    versionId: string | null;
+  } | null;
+  to: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+    versionId: string | null;
+  };
+  reason: string;
+  status: 'requested' | 'accepted' | 'declined' | 'cancelled';
+  /**
+   * The assignment accepting it made or kept; null otherwise.
+   */
+  assignmentId: string | null;
+}
+
+/**
+ * Payload of `work-handoff.resolved`.
+ */
+export interface WorkHandoffResolved {
+  handoffId: string;
+  workItemId: string;
+  workItemTitle: string;
+  kind: 'review' | 'delegation' | 'assistance' | 'takeover';
+  /**
+   * Who was responsible when it was asked.
+   */
+  from: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+    versionId: string | null;
+  } | null;
+  to: {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+    versionId: string | null;
+  };
+  reason: string;
+  status: 'requested' | 'accepted' | 'declined' | 'cancelled';
+  /**
+   * The assignment accepting it made or kept; null otherwise.
+   */
+  assignmentId: string | null;
+}
+
+/**
  * Payload of `work-item.created`.
  */
 export interface WorkItemCreated {
@@ -267,6 +325,8 @@ export interface ErgonEventPayloads {
   'work-dependency.removed': WorkDependencyRemoved;
   'work-execution.completed': WorkExecutionCompleted;
   'work-execution.started': WorkExecutionStarted;
+  'work-handoff.requested': WorkHandoffRequested;
+  'work-handoff.resolved': WorkHandoffResolved;
   'work-item.created': WorkItemCreated;
   'work-item.status-changed': WorkItemStatusChanged;
   'work-item.updated': WorkItemUpdated;
@@ -286,6 +346,8 @@ export const ERGON_EVENT_TYPES = [
   'work-dependency.removed',
   'work-execution.completed',
   'work-execution.started',
+  'work-handoff.requested',
+  'work-handoff.resolved',
   'work-item.created',
   'work-item.status-changed',
   'work-item.updated',

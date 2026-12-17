@@ -98,3 +98,18 @@ export class ArtifactLimitError extends DomainError {
     );
   }
 }
+
+export class HandoffPendingError extends DomainError {
+  constructor(handoffId: string) {
+    super(
+      `Handoff ${handoffId} is still waiting for a decision.`,
+      'HANDOFF_PENDING',
+    );
+  }
+}
+
+export class HandoffResolvedError extends DomainError {
+  constructor(handoffId: string, status: string) {
+    super(`Handoff ${handoffId} was already ${status}.`, 'HANDOFF_RESOLVED');
+  }
+}

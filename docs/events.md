@@ -179,7 +179,7 @@ Every event has the knowledge item as its aggregate; the item's `revision` grows
 
 ### Ergon (`ergon.events`)
 
-Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `work-item.*` have the work item as aggregate (its `version`), `work-assignment.changed` the assignment (1 started, 2 ended), `work-dependency.*` the dependency (1 created, 2 removed), `work-comment.*` the comment (its version: 1 written, one more per edit and the deletion), `work-artifact.*` the link (1 linked, 2 unlinked). `projectId` is null for work outside any project. Blocked is derived and has no event.
+Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `work-item.*` have the work item as aggregate (its `version`), `work-assignment.changed` the assignment (1 started, 2 ended), `work-dependency.*` the dependency (1 created, 2 removed), `work-comment.*` the comment (its version: 1 written, one more per edit and the deletion), `work-artifact.*` the link (1 linked, 2 unlinked), `work-handoff.*` the handoff (1 requested, 2 decided). `projectId` is null for work outside any project. Blocked is derived and has no event.
 
 | Event | Payload | Consumers |
 |---|---|---|
@@ -189,6 +189,7 @@ Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `wor
 | `work-dependency.created` / `.removed` | `dependencyId`, `kind`, `fromWorkItemId`, `toWorkItemId` | later Iris |
 | `work-comment.created` / `.updated` / `.deleted` | `commentId`, `workItemId`, `workItemTitle`, `authorSub` (never the text) | later Kerykes (who follows the work) |
 | `work-artifact.linked` / `.unlinked` | `linkId`, `workItemId`, `role` (`input`, `output`, `reference`, `evidence`, `deliverable`), `artifactId`, `kind` (`file`, `pull_request`, `knowledge_item`, `task_artifact`, `link`), `title` | later Kerykes, Iris |
+| `work-handoff.requested` / `.resolved` | `handoffId`, `workItemId`, `workItemTitle`, `kind` (`review`, `delegation`, `assistance`, `takeover`), `from` (who was responsible, or null), `to` (`kind`, `id`, `versionId`), `reason`, `status` (`requested`, `accepted`, `declined`, `cancelled`), `assignmentId` (the assignment accepting it made or kept) | later Kerykes (the person asked), Kairos (a takeover cancels the agent's task) |
 | `work-execution.started` / `.completed` | `executionId`, `workItemId`, `executor` (`agent`: a Hephaestus task; `workflow`: a Kairos workflow run), `taskId` and `agentId` (a task's), `workflowRunId` and `workflowId` (a workflow run's), `status`, `failureReason`, `primaryArtifactId`; the execution as aggregate (1 started, one more per ending) | later Kerykes, Iris |
 
 ### Episteme (`episteme.events`)

@@ -9,6 +9,12 @@ import type {
   TDataShape,
 } from './client/index.js';
 import type {
+  AcceptWorkHandoffData,
+  AcceptWorkHandoffErrors,
+  AcceptWorkHandoffResponses,
+  CancelWorkHandoffData,
+  CancelWorkHandoffErrors,
+  CancelWorkHandoffResponses,
   CreateWorkAssignmentData,
   CreateWorkAssignmentErrors,
   CreateWorkAssignmentResponses,
@@ -21,6 +27,9 @@ import type {
   CreateWorkItemData,
   CreateWorkItemErrors,
   CreateWorkItemResponses,
+  DeclineWorkHandoffData,
+  DeclineWorkHandoffErrors,
+  DeclineWorkHandoffResponses,
   DeleteWorkCommentData,
   DeleteWorkCommentErrors,
   DeleteWorkCommentResponses,
@@ -33,6 +42,9 @@ import type {
   GetWorkCommentData,
   GetWorkCommentErrors,
   GetWorkCommentResponses,
+  GetWorkHandoffData,
+  GetWorkHandoffErrors,
+  GetWorkHandoffResponses,
   GetWorkItemData,
   GetWorkItemErrors,
   GetWorkItemResponses,
@@ -57,12 +69,18 @@ import type {
   ListWorkExecutionsData,
   ListWorkExecutionsErrors,
   ListWorkExecutionsResponses,
+  ListWorkHandoffsData,
+  ListWorkHandoffsErrors,
+  ListWorkHandoffsResponses,
   ListWorkItemDependenciesData,
   ListWorkItemDependenciesErrors,
   ListWorkItemDependenciesResponses,
   ListWorkItemsData,
   ListWorkItemsErrors,
   ListWorkItemsResponses,
+  RequestWorkHandoffData,
+  RequestWorkHandoffErrors,
+  RequestWorkHandoffResponses,
   TransitionWorkItemData,
   TransitionWorkItemErrors,
   TransitionWorkItemResponses,
@@ -506,6 +524,155 @@ export const endWorkAssignment = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/work-items/{workItemId}/assignments/{assignmentId}/end',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const listWorkHandoffs = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkHandoffsData, ThrowOnError>,
+): RequestResult<
+  ListWorkHandoffsResponses,
+  ListWorkHandoffsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkHandoffsResponses,
+    ListWorkHandoffsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs',
+    ...options,
+  });
+
+/**
+ * Asks someone to take over responsibility (`delegation`, `takeover`),
+ * review the work (`review`) or help with it (`assistance`). Accepting
+ * it assigns them: `responsible` for a delegation or a takeover (the
+ * current responsible one's assignment ends), `reviewer` for a review,
+ * `contributor` for assistance. A handoff moves no status: the work's
+ * transitions stay explicit. One handoff waits at a time per work item
+ * (`HANDOFF_PENDING`). Not for a `done` or `cancelled` work item
+ * (`WORK_ITEM_CLOSED`), or someone the organization doesn't have or
+ * archived (as for assignments). A person who takes over work
+ * themselves (`takeover` to the caller's own person) is assigned at
+ * once: the handoff is `accepted` when it's made.
+ *
+ */
+export const requestWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<RequestWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  RequestWorkHandoffResponses,
+  RequestWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RequestWorkHandoffResponses,
+    RequestWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkHandoffData, ThrowOnError>,
+): RequestResult<GetWorkHandoffResponses, GetWorkHandoffErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetWorkHandoffResponses,
+    GetWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}',
+    ...options,
+  });
+
+/**
+ * Assigns the one it's addressed to: `responsible` for a delegation or
+ * a takeover (the current responsible one's assignment ends),
+ * `reviewer` for a review, `contributor` for assistance; one who
+ * already holds that role keeps it. Anyone who may change the work
+ * decides, and is recorded as having decided. Only a `requested`
+ * handoff (`HANDOFF_RESOLVED`), not on closed work
+ * (`WORK_ITEM_CLOSED`), and not for someone archived since.
+ *
+ */
+export const acceptWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<AcceptWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  AcceptWorkHandoffResponses,
+  AcceptWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AcceptWorkHandoffResponses,
+    AcceptWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Leaves everything as it was. Anyone who may change the work decides,
+ * and is recorded as having decided. Only a `requested` handoff
+ * (`HANDOFF_RESOLVED`).
+ *
+ */
+export const declineWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<DeclineWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  DeclineWorkHandoffResponses,
+  DeclineWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DeclineWorkHandoffResponses,
+    DeclineWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Withdraws it. Anyone who may change the work, and is recorded as
+ * having done so. Only a `requested` handoff (`HANDOFF_RESOLVED`).
+ *
+ */
+export const cancelWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<CancelWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  CancelWorkHandoffResponses,
+  CancelWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CancelWorkHandoffResponses,
+    CancelWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel',
     ...options,
     headers: {
       'Content-Type': 'application/json',

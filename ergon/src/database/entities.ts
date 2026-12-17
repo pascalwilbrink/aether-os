@@ -19,6 +19,7 @@ import {
   WorkCommentRevisionEntity,
   WorkDependencyEntity,
   WorkExecutionEntity,
+  WorkHandoffEntity,
   WorkItemEntity,
 } from '../../libs/work-items/src/entities/index.js';
 
@@ -33,6 +34,7 @@ export const entities = [
   WorkCommentRevisionEntity,
   WorkArtifactEntity,
   WorkArtifactLinkEntity,
+  WorkHandoffEntity,
   PersonEntity,
   AgentEntity,
   CouncilEntity,

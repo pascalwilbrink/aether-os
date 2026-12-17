@@ -21,6 +21,8 @@ export const zDomainErrorCode = z.enum([
   'COMMENT_DELETED',
   'ARTIFACT_ALREADY_LINKED',
   'ARTIFACT_LIMIT',
+  'HANDOFF_PENDING',
+  'HANDOFF_RESOLVED',
 ]);
 
 /**
@@ -234,6 +236,59 @@ export const zWorkAssignmentResponse = z.object({
   endReason: z.string().nullable(),
 });
 
+/**
+ * What's asked: `delegation` and `takeover` (to become responsible;
+ * a takeover is taking work from whoever holds it, such as an agent
+ * that failed), `review` (to review it), `assistance` (to help).
+ *
+ */
+export const zWorkHandoffKind = z.enum([
+  'review',
+  'delegation',
+  'assistance',
+  'takeover',
+]);
+
+export const zWorkHandoffStatus = z.enum([
+  'requested',
+  'accepted',
+  'declined',
+  'cancelled',
+]);
+
+export const zWorkHandoffRequest = z.object({
+  kind: zWorkHandoffKind,
+  to: zAssignee,
+  reason: z.string().min(1).max(2000),
+});
+
+export const zWorkHandoffResolution = z.object({
+  comment: z.string().max(2000).optional(),
+});
+
+export const zAssigneeRef = z.object({
+  kind: zAssigneeKind,
+  id: z.uuid(),
+  versionId: z.uuid().nullable(),
+});
+
+export const zWorkHandoffResponse = z.object({
+  id: z.uuid(),
+  workItemId: z.uuid(),
+  kind: zWorkHandoffKind,
+  from: zAssigneeRef.nullable(),
+  to: zAssigneeRef,
+  reason: z.string(),
+  status: zWorkHandoffStatus,
+  requestedBy: zActor,
+  requestedAt: z.iso.datetime(),
+  resolvedBy: zActor.nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  comment: z.string().nullable(),
+  assignmentId: z.uuid().nullable(),
+  version: z.int(),
+});
+
 export const zWorkDependencyKind = z.enum(['blocks', 'relates_to']);
 
 export const zWorkDependencyRequest = z.object({
@@ -270,6 +325,8 @@ export const zWorkActivityKind = z.enum([
   'comment_deleted',
   'artifact_linked',
   'artifact_unlinked',
+  'handoff_requested',
+  'handoff_resolved',
 ]);
 
 /**
@@ -466,6 +523,11 @@ export const zWorkAssignmentPage = z.object({
   nextCursor: zCommonOpenapiNextCursor,
 });
 
+export const zWorkHandoffPage = z.object({
+  items: z.array(zWorkHandoffResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
 export const zWorkActivityPage = z.object({
   items: z.array(zWorkActivityResponse),
   nextCursor: zCommonOpenapiNextCursor,
@@ -528,6 +590,8 @@ export const zAssignmentId = z.uuid();
 export const zDependencyId = z.uuid();
 
 export const zCommentId = z.uuid();
+
+export const zHandoffId = z.uuid();
 
 export const zLinkId = z.uuid();
 
@@ -821,6 +885,84 @@ export const zEndWorkAssignmentPath = z.object({
  * The ended assignment
  */
 export const zEndWorkAssignmentResponse = zWorkAssignmentResponse;
+
+export const zListWorkHandoffsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+export const zListWorkHandoffsQuery = z.object({
+  status: zWorkHandoffStatus.optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListWorkHandoffsResponse = zWorkHandoffPage;
+
+export const zRequestWorkHandoffBody = zWorkHandoffRequest;
+
+export const zRequestWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * The handoff, `requested` (or `accepted` for a takeover by the caller)
+ */
+export const zRequestWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zGetWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The handoff
+ */
+export const zGetWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zAcceptWorkHandoffBody = zWorkHandoffResolution;
+
+export const zAcceptWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The decided handoff
+ */
+export const zAcceptWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zDeclineWorkHandoffBody = zWorkHandoffResolution;
+
+export const zDeclineWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The decided handoff
+ */
+export const zDeclineWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zCancelWorkHandoffBody = zWorkHandoffResolution;
+
+export const zCancelWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The decided handoff
+ */
+export const zCancelWorkHandoffResponse = zWorkHandoffResponse;
 
 export const zListWorkItemDependenciesPath = z.object({
   organizationId: z.uuid(),

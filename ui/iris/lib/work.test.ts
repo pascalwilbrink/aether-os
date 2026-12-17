@@ -384,6 +384,33 @@ describe("activitySentence", () => {
         names,
       ),
     ).toBe("Linked acme/app#12 (deliverable).");
+    expect(
+      activitySentence(
+        {
+          kind: "handoff_requested",
+          details: {
+            kind: "review",
+            to: { kind: "agent", id: AGENT },
+            reason: "Check it",
+          },
+        },
+        names,
+      ),
+    ).toBe("Asked Coder to review it: Check it");
+    expect(
+      activitySentence(
+        {
+          kind: "handoff_resolved",
+          details: {
+            kind: "takeover",
+            to: { kind: "agent", id: AGENT },
+            status: "declined",
+            reason: null,
+          },
+        },
+        names,
+      ),
+    ).toBe("Declined the request for Coder to take it over.");
   });
 });
 

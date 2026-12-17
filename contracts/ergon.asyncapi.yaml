@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -14,7 +14,8 @@ info:
     when it ends), `work-dependency.*` the dependency (1 created, 2
     removed), `work-comment.*` the comment (its `version`: 1 written, one
     more for each edit and the deletion), `work-artifact.*` the link (1
-    linked, 2 unlinked) and `work-execution.*` the execution (1 started, one more
+    linked, 2 unlinked), `work-handoff.*` the handoff (1 requested, 2
+    decided) and `work-execution.*` the execution (1 started, one more
     each time its task finishes). `projectId` is null for work outside any
     project; a dependency's is its `to` work item's.
 
@@ -62,6 +63,10 @@ channels:
         { $ref: "#/components/messages/workArtifactLinked" }
       workArtifactUnlinked:
         { $ref: "#/components/messages/workArtifactUnlinked" }
+      workHandoffRequested:
+        { $ref: "#/components/messages/workHandoffRequested" }
+      workHandoffResolved:
+        { $ref: "#/components/messages/workHandoffResolved" }
       workExecutionStarted:
         { $ref: "#/components/messages/workExecutionStarted" }
       workExecutionCompleted:
@@ -83,6 +88,8 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workCommentDeleted"
       - $ref: "#/channels/ergonEvents/messages/workArtifactLinked"
       - $ref: "#/channels/ergonEvents/messages/workArtifactUnlinked"
+      - $ref: "#/channels/ergonEvents/messages/workHandoffRequested"
+      - $ref: "#/channels/ergonEvents/messages/workHandoffResolved"
       - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
       - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
 
@@ -201,6 +208,26 @@ components:
               eventType: { const: work-artifact.unlinked }
               payload: { $ref: "#/components/schemas/WorkArtifactLink" }
 
+    workHandoffRequested:
+      name: work-handoff.requested
+      summary: Someone was asked to take over, review or help with a work item (Kerykes tells a person asked).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-handoff.requested }
+              payload: { $ref: "#/components/schemas/WorkHandoff" }
+    workHandoffResolved:
+      name: work-handoff.resolved
+      summary: A handoff was accepted, declined or cancelled (a takeover by the caller is requested and accepted at once).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-handoff.resolved }
+              payload: { $ref: "#/components/schemas/WorkHandoff" }
     workExecutionStarted:
       name: work-execution.started
       summary: A Hephaestus task, or a Kairos workflow run, was started for a work item.
@@ -372,6 +399,51 @@ components:
         reason:
           type: [string, "null"]
           description: Why it started, or why it ended (`Person deleted`, `Team archived`, `Agent archived` and `Council archived` when Ergon ended it, with a null actor).
+    HandoffParty:
+      type: object
+      additionalProperties: false
+      required: [kind, id, versionId]
+      properties:
+        kind: { type: string, enum: [person, team, agent, council] }
+        id: { $ref: "#/components/schemas/Uuid" }
+        versionId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    WorkHandoff:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          handoffId,
+          workItemId,
+          workItemTitle,
+          kind,
+          from,
+          to,
+          reason,
+          status,
+          assignmentId,
+        ]
+      properties:
+        handoffId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        workItemTitle: { type: string }
+        kind: { type: string, enum: [review, delegation, assistance, takeover] }
+        from:
+          description: Who was responsible when it was asked.
+          oneOf:
+            - $ref: "#/components/schemas/HandoffParty"
+            - type: "null"
+        to: { $ref: "#/components/schemas/HandoffParty" }
+        reason: { type: string }
+        status:
+          { type: string, enum: [requested, accepted, declined, cancelled] }
+        assignmentId:
+          description: The assignment accepting it made or kept; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
     WorkDependency:
       type: object
       additionalProperties: false
