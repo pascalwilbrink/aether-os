@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { MoreThan, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -23,6 +23,9 @@ import {
   CouncilArchivedError,
 } from './council.errors.js';
 import { CouncilMapper } from './council.mapper.js';
+
+/** How many councils one transaction of `announce` publishes. */
+const ANNOUNCE_BATCH = 500;
 
 /**
  * Councils (../../../../docs/councils.md), like agents: writes need an
@@ -187,5 +190,68 @@ export class CouncilsService {
 
   private notFound(councilId: string): NotFoundException {
     return new NotFoundException(`Council ${councilId} not found`);
+  }
+
+  /**
+   * Publishes every council of every organization again, replaying its
+   * events (the backfill: `POST /v1/councils/announce`): `council.created`
+   * at version 1, then `council.archived` at the current version for an
+   * archived council. In batches, each its own transaction; how many
+   * councils were published.
+   */
+  async announce(): Promise<number> {
+    let announced = 0;
+    let after: string | null = null;
+    for (;;) {
+      const batch = await this.announceBatch(after);
+      announced += batch.count;
+      if (!batch.last) {
+        return announced;
+      }
+      after = batch.last;
+    }
+  }
+
+  @Transactional()
+  private async announceBatch(
+    after: string | null,
+  ): Promise<{ count: number; last: string | null }> {
+    const entities = await this.councils.find({
+      where: after ? { id: MoreThan(after) } : {},
+      order: { id: 'ASC' },
+      take: ANNOUNCE_BATCH,
+    });
+    for (const entity of entities) {
+      await this.events.emit({
+        eventType: 'council.created',
+        aggregateId: entity.id,
+        aggregateVersion: 1,
+        organizationId: entity.organizationId,
+        payload: {
+          councilId: entity.id,
+          key: entity.key,
+          name: entity.name,
+          description: entity.description,
+          createdBy: entity.createdBy,
+          createdAt: entity.createdAt.toISOString(),
+        },
+      });
+      if (entity.status === 'archived') {
+        await this.events.emit({
+          eventType: 'council.archived',
+          aggregateId: entity.id,
+          aggregateVersion: entity.version,
+          organizationId: entity.organizationId,
+          payload: { councilId: entity.id },
+        });
+      }
+    }
+    return {
+      count: entities.length,
+      last:
+        entities.length === ANNOUNCE_BATCH
+          ? entities[entities.length - 1].id
+          : null,
+    };
   }
 }

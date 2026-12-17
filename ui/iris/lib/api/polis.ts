@@ -197,6 +197,16 @@ export const deleteProjectMembership = (
 export type Person = PolisSchemas["PersonResponse"];
 
 /** The organization's persons (`member:read`): the first 100. */
+export type Team = PolisSchemas["TeamResponse"];
+
+/** The organization's active teams (the first 100), for assigning work. */
+export const listTeams = (token: string, organizationId: string) =>
+  call<Page<Team>>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/teams?status=active&limit=100`,
+    token,
+  );
+
 export const listPersons = (token: string, organizationId: string) =>
   call<Page<Person>>(
     config.polisUrl,

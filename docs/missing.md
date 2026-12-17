@@ -80,7 +80,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - ~~Refusing uploads in a suspended organization or archived project, sweeping unfinished uploads~~: done (2026-12-04). Still: retention, deleting a task's files with it, events (`files.md`).
 
 **Ergon**
-- Assignments to teams and councils, queues and templates of work, handoffs, configurable types (`../ergon/CLAUDE.md`).
+- ~~Assignments to teams and councils~~: done (2026-12-17; recorded only: a council's session isn't started on its work, a team's people aren't told). Still: queues and templates of work, handoffs, configurable types (`../ergon/CLAUDE.md`).
 
 **Episteme**
 - Attachments, review schedules, and a UI (`../episteme/CLAUDE.md`); moving Seshat's governance over.

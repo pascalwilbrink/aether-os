@@ -292,7 +292,7 @@ components:
           additionalProperties: false
           required: [kind, id, versionId]
           properties:
-            kind: { type: string, enum: [person, agent] }
+            kind: { type: string, enum: [person, team, agent, council] }
             id: { $ref: "#/components/schemas/Uuid" }
             versionId:
               oneOf:
@@ -302,7 +302,7 @@ components:
           { type: string, enum: [responsible, contributor, reviewer, observer] }
         reason:
           type: [string, "null"]
-          description: Why it started, or why it ended (`Person deleted` and `Agent archived` when Ergon ended it, with a null actor).
+          description: Why it started, or why it ended (`Person deleted`, `Team archived`, `Agent archived` and `Council archived` when Ergon ended it, with a null actor).
     WorkDependency:
       type: object
       additionalProperties: false

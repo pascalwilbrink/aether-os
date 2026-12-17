@@ -1570,6 +1570,44 @@ export type GetSkillVersionResponses = {
 export type GetSkillVersionResponse =
   GetSkillVersionResponses[keyof GetSkillVersionResponses];
 
+export type AnnounceCouncilsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/v1/councils/announce';
+};
+
+export type AnnounceCouncilsErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type AnnounceCouncilsError =
+  AnnounceCouncilsErrors[keyof AnnounceCouncilsErrors];
+
+export type AnnounceCouncilsResponses = {
+  /**
+   * The events are in the outbox
+   */
+  200: AnnouncementResponse;
+};
+
+export type AnnounceCouncilsResponse =
+  AnnounceCouncilsResponses[keyof AnnounceCouncilsResponses];
+
 export type ListCouncilsData = {
   body?: never;
   path: {

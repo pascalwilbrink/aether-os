@@ -39,11 +39,16 @@ export function departmentRows(
       description: department.description,
       status: department.status,
       teams: teams.filter(
-        (team) => team.status === "active" && team.departmentIds.includes(department.id),
+        (team) =>
+          team.status === "active" &&
+          team.departmentIds.includes(department.id),
       ).length,
-      people: persons.filter((person) => person.departmentIds.includes(department.id)).length,
+      people: persons.filter((person) =>
+        person.departmentIds.includes(department.id),
+      ).length,
       projects: projects.filter(
-        (project) => project.status === "active" && project.departmentId === department.id,
+        (project) =>
+          project.status === "active" && project.departmentId === department.id,
       ).length,
     }))
     .sort(
@@ -81,7 +86,11 @@ export type DepartmentTab =
   | "applications"
   | "knowledge";
 
-export const DEPARTMENT_TABS: { key: DepartmentTab; label: string; soon?: boolean }[] = [
+export const DEPARTMENT_TABS: {
+  key: DepartmentTab;
+  label: string;
+  soon?: boolean;
+}[] = [
   { key: "overview", label: "Overview" },
   { key: "teams", label: "Teams" },
   { key: "people", label: "People" },
@@ -95,7 +104,8 @@ export const DEPARTMENT_TABS: { key: DepartmentTab; label: string; soon?: boolea
 export const tabOf = (value: string | string[] | undefined): DepartmentTab =>
   tabFrom(DEPARTMENT_TABS, value);
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
 
 /**
  * "Engineering is part of Aether Systems. It has 38 people across 4 teams,
@@ -112,10 +122,14 @@ export function contextOf(
     people === 0
       ? "It has no people yet"
       : `It has ${count(people, "person", "people")}${
-          teams > 0 ? ` across ${count(teams, "team", "teams")}` : ", in no team yet"
+          teams > 0
+            ? ` across ${count(teams, "team", "teams")}`
+            : ", in no team yet"
         }`;
   const work =
-    projects === 0 ? "no active projects" : count(projects, "active project", "active projects");
+    projects === 0
+      ? "no active projects"
+      : count(projects, "active project", "active projects");
   return `${department} is part of ${organization}. ${who}, and ${work}.`;
 }
 
@@ -142,7 +156,10 @@ export function departmentAgents(
     projectId: string | null;
     departmentId: string | null;
     status: string;
-    responsible: { kind: "person" | "agent"; id: string } | null;
+    responsible: {
+      kind: "person" | "team" | "agent" | "council";
+      id: string;
+    } | null;
   }[],
   agents: {
     id: string;
@@ -156,7 +173,8 @@ export function departmentAgents(
   const byId = new Map(agents.map((agent) => [agent.id, agent]));
   const counts = new Map<string, { open: number; done: number }>();
   for (const item of work) {
-    if (item.responsible?.kind !== "agent" || item.status === "cancelled") continue;
+    if (item.responsible?.kind !== "agent" || item.status === "cancelled")
+      continue;
     const ours =
       item.departmentId === departmentId ||
       (item.projectId !== null && inDepartment.has(item.projectId));

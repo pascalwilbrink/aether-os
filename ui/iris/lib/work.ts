@@ -149,7 +149,9 @@ export const assigneeValue = (assignee: Pick<Assignee, "kind" | "id">) =>
 
 /** The assignee a form's value names, or null. */
 export function assigneeOf(value: string | undefined): Assignee | null {
-  const match = /^(person|agent):([0-9a-f-]{36})$/i.exec((value ?? "").trim());
+  const match = /^(person|team|agent|council):([0-9a-f-]{36})$/i.exec(
+    (value ?? "").trim(),
+  );
   return match ? { kind: match[1] as Assignee["kind"], id: match[2] } : null;
 }
 
@@ -158,10 +160,19 @@ export function assigneeName(
   assignee: Pick<Assignee, "kind" | "id">,
   names: ReadonlyMap<string, string>,
 ): string {
-  return (
-    names.get(assigneeValue(assignee)) ??
-    (assignee.kind === "agent" ? "An agent" : "A person")
-  );
+  return names.get(assigneeValue(assignee)) ?? ASSIGNEE_KINDS[assignee.kind];
+}
+
+const ASSIGNEE_KINDS: Record<Assignee["kind"], string> = {
+  person: "A person",
+  team: "A team",
+  agent: "An agent",
+  council: "A council",
+};
+
+/** What kind of assignee it is, in a word. */
+export function assigneeKindLabel(kind: Assignee["kind"]): string {
+  return ASSIGNEE_KINDS[kind].replace(/^an? /i, "");
 }
 
 /** The request to assign someone, from the assignment form, or what's wrong. */
@@ -169,7 +180,8 @@ export function assignmentOf(
   fields: Record<string, string | undefined>,
 ): { request: Schemas["WorkAssignmentRequest"] } | { error: string } {
   const assignee = assigneeOf(fields.assignee);
-  if (!assignee) return { error: "Choose a person or an agent." };
+  if (!assignee)
+    return { error: "Choose a person, a team, an agent or a council." };
   const role = (fields.role ?? "responsible") as WorkAssignmentRole;
   if (!ROLES.some((entry) => entry.value === role))
     return { error: "Choose a role." };

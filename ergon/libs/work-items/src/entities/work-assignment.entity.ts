@@ -8,7 +8,10 @@ import type { ApiTypes } from '@ergon/core';
  * old `responsible` assignment and starts a new one.
  */
 @Entity({ name: 'work_assignments' })
-@Check('ck_work_assignments_kind', `assignee_kind IN ('person', 'agent')`)
+@Check(
+  'ck_work_assignments_kind',
+  `assignee_kind IN ('person', 'team', 'agent', 'council')`,
+)
 @Check(
   'ck_work_assignments_role',
   `role IN ('responsible', 'contributor', 'reviewer', 'observer')`,
@@ -44,7 +47,7 @@ export class WorkAssignmentEntity {
   @Column({ type: 'text' })
   assigneeKind: ApiTypes.AssigneeKind;
 
-  /** Polis's person ID or Agora's agent ID (`libs/assignees`). */
+  /** Polis's person or team ID, or Agora's agent or council ID (`libs/assignees`). */
   @Column({ type: 'uuid' })
   assigneeId: string;
 

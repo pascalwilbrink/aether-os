@@ -49,6 +49,15 @@ export class TenancyService {
     return unknown;
   }
 
+  /** A team of the organization, as Polis has it now, or null (for assigning work to it). */
+  async team(
+    organizationId: string,
+    teamId: string,
+  ): Promise<{ status: 'active' | 'archived' } | null> {
+    const team = await this.polis.getTeam(organizationId, teamId);
+    return team && team.organizationId === organizationId ? team : null;
+  }
+
   /** The organization's checks, then 404 for an unknown project and `PROJECT_ARCHIVED`. */
   async assertProjectAcceptsWrites(
     organizationId: string,

@@ -17,6 +17,7 @@ import { formatTime, isTaskStatus } from "@/lib/tasks";
 import {
   actionLabel,
   activitySentence,
+  assigneeKindLabel,
   assigneeName,
   dependencySides,
   isOpen,
@@ -332,7 +333,7 @@ export async function WorkItemView({
               >
                 <strong>{assigneeName(entry.assignee, assignees.names)}</strong>
                 <span className="text-xs text-zinc-500">
-                  {entry.assignee.kind === "agent" ? "agent" : "person"} ·{" "}
+                  {assigneeKindLabel(entry.assignee.kind)} ·{" "}
                   {roleLabel(entry.role)} since {formatTime(entry.startedAt)}
                   {entry.reason ? ` · ${entry.reason}` : ""}
                 </span>
@@ -353,7 +354,9 @@ export async function WorkItemView({
           <AssignForm
             workItem={ref}
             persons={assignees.persons}
+            teams={assignees.teams}
             agents={assignees.agents}
+            councils={assignees.councils}
           />
         ) : null}
         {projectPath &&

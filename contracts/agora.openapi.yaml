@@ -472,6 +472,30 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/councils/announce:
+    post:
+      tags: [councils]
+      operationId: announceCouncils
+      x-permission: "`platform:manage` (platform operators)"
+      description: |
+        Publishes every council of every organization again, replaying its
+        events at their versions (no new version): `council.created` at
+        version 1, then, for an archived council, `council.archived` at its
+        current version. The backfill for services that keep a copy of the
+        councils (Ergon, to assign work to them) and missed ones created
+        before they subscribed; council versions aren't announced.
+
+        Consumers keep what they have when it's as new, so running it again
+        is harmless.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The events are in the outbox
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnnouncementResponse" }
+
   /v1/organizations/{organizationId}/councils:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
