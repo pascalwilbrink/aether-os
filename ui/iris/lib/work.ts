@@ -15,6 +15,7 @@ export type WorkActivity = Schemas["WorkActivityResponse"];
 export type WorkItemUpdate = Schemas["WorkItemUpdate"];
 export type WorkDependency = Schemas["WorkDependencyResponse"];
 export type WorkDependencyRequest = Schemas["WorkDependencyRequest"];
+export type WorkExecution = Schemas["WorkExecutionResponse"];
 
 /** Where work lives: a project's, or the organization's outside any project. */
 export interface WorkScope {
@@ -389,6 +390,20 @@ export function dependencySides(
   return sides;
 }
 
+/** What a handoff of each kind asks, after "to". */
+const HANDOFF_ASKS: Record<string, string> = {
+  review: "review it",
+  delegation: "take it on",
+  assistance: "help with it",
+  takeover: "take it over",
+};
+
+const HANDOFF_DECISIONS: Record<string, string> = {
+  accepted: "Accepted",
+  declined: "Declined",
+  cancelled: "Withdrew",
+};
+
 /** One entry of a work item's activity, in a sentence. */
 export function activitySentence(
   entry: Pick<WorkActivity, "kind" | "details">,
@@ -431,8 +446,50 @@ export function activitySentence(
     case "dependency_removed":
       return `A dependency (${text("kind") ?? "?"}) removed.`;
     case "execution_started":
-      return "An agent's task started.";
+      return text("executor") === "workflow"
+        ? "A workflow run started."
+        : "An agent's task started.";
     case "execution_finished":
-      return `An agent's task finished: ${text("status") ?? "?"}${text("failureReason") ? ` (${text("failureReason")})` : ""}.`;
+      return `${text("executor") === "workflow" ? "A workflow run" : "An agent's task"} finished: ${text("status") ?? "?"}${text("failureReason") ? ` (${text("failureReason")})` : ""}.`;
+    case "comment_added":
+      return "Commented.";
+    case "comment_edited":
+      return "Edited a comment.";
+    case "comment_deleted":
+      return "Deleted a comment.";
+    case "artifact_linked":
+      return `Linked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
+    case "handoff_requested":
+    case "handoff_resolved": {
+      const to = details.to as Assignee | undefined;
+      const whom = to?.kind && to.id ? assigneeName(to, names) : "someone";
+      const ask = HANDOFF_ASKS[text("kind") ?? ""] ?? "take it on";
+      const why = text("reason") ? `: ${text("reason")}` : ".";
+      return entry.kind === "handoff_requested"
+        ? `Asked ${whom} to ${ask}${why}`
+        : `${HANDOFF_DECISIONS[text("status") ?? ""] ?? "Answered"} the request for ${whom} to ${ask}${why}`;
+    }
+    case "artifact_unlinked":
+      return `Unlinked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
   }
+}
+
+/**
+ * An execution in a few words, and the task page it links to (a project's
+ * task only): a task an agent ran, or a workflow run in Kairos.
+ */
+export function executionSummary(
+  execution: Pick<WorkExecution, "executor" | "taskId" | "agentId">,
+  names: ReadonlyMap<string, string>,
+  projectPath: string | null,
+): { label: string; href: string | null } {
+  if (execution.executor === "workflow" || !execution.taskId)
+    return { label: "Workflow run", href: null };
+  const agent = execution.agentId
+    ? assigneeName({ kind: "agent", id: execution.agentId }, names)
+    : "an agent";
+  return {
+    label: `Task by ${agent}`,
+    href: projectPath ? `${projectPath}/tasks/${execution.taskId}` : null,
+  };
 }

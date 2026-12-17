@@ -79,6 +79,19 @@ export class AssigneeDirectory {
     }
   }
 
+  /** Whether an active person of the organization is the Pistis user `sub`. */
+  async isPersonOf(
+    organizationId: string,
+    personId: string,
+    sub: string,
+  ): Promise<boolean> {
+    const person = await this.persons.findOneBy({
+      id: personId,
+      organizationId,
+    });
+    return person?.status === 'active' && person.userId === sub;
+  }
+
   /** `person.created` and `.updated`. */
   async recordPerson(
     event: DomainEvent<PolisEvents.PersonCreated | PolisEvents.PersonUpdated>,

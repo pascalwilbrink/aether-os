@@ -84,10 +84,24 @@ export class WorkAssignmentsService {
     if (isClosed(item.status)) {
       throw new WorkItemClosedError(item.id, item.status);
     }
-    if (request.assignee.versionId && request.assignee.kind !== 'agent') {
+    return this.mapper.toAssignmentResponse(
+      await this.assign(item, request, this.access.actor()),
+    );
+  }
+
+  /**
+   * Checks the assignee: a version only for an agent (`400`), and one the
+   * organization has (`UNKNOWN_ASSIGNEE`, `…_ARCHIVED`).
+   */
+  async assertAssignable(
+    organizationId: string,
+    assignee: ApiTypes.Assignee,
+    pointer = '/assignee',
+  ): Promise<void> {
+    if (assignee.versionId && assignee.kind !== 'agent') {
       throw new ValidationProblemException([
         {
-          pointer: '/assignee/versionId',
+          pointer: `${pointer}/versionId`,
           parameter: null,
           code: 'INVALID',
           detail: 'Only an agent assignment is pinned to a version.',
@@ -96,13 +110,40 @@ export class WorkAssignmentsService {
     }
     await this.directory.assertAssignable(
       organizationId,
-      request.assignee.kind,
-      request.assignee.id,
+      assignee.kind,
+      assignee.id,
     );
+  }
+
+  /** Whether the caller is this person of the organization (a person's own takeover). */
+  callerIsPerson(organizationId: string, personId: string): Promise<boolean> {
     const actor = this.access.actor();
+    return actor.subType === 'user'
+      ? this.directory.isPersonOf(organizationId, personId, actor.sub)
+      : Promise.resolve(false);
+  }
+
+  /** The active responsible assignee of a work item, if any. */
+  async responsibleOf(workItemId: string): Promise<Assignee | null> {
+    return (await this.responsibleFor([workItemId])).get(workItemId) ?? null;
+  }
+
+  /**
+   * Assigns someone to a locked work item the caller may change (a
+   * responsible one ends the current one). With `keepHeld`, an assignee
+   * already holding the role keeps that assignment instead of
+   * `ALREADY_ASSIGNED`.
+   */
+  async assign(
+    item: WorkItemEntity,
+    request: ApiTypes.WorkAssignmentRequest,
+    actor: ApiTypes.Actor,
+    keepHeld = false,
+  ): Promise<WorkAssignmentEntity> {
+    await this.assertAssignable(item.organizationId, request.assignee);
     const now = new Date();
     const entity = this.mapper.toAssignmentEntity(item, request, actor, now);
-    const held = await this.assignments.exists({
+    const held = await this.assignments.findOne({
       where: {
         workItemId: item.id,
         assigneeKind: entity.assigneeKind,
@@ -112,6 +153,7 @@ export class WorkAssignmentsService {
       },
     });
     if (held) {
+      if (keepHeld) return held;
       throw new AlreadyAssignedError(entity.role);
     }
     if (entity.role === 'responsible') {
@@ -130,7 +172,7 @@ export class WorkAssignmentsService {
         : error;
     }
     await this.announce(item, entity, 'started', actor, now);
-    return this.mapper.toAssignmentResponse(entity);
+    return entity;
   }
 
   /** Ending an ended assignment returns it unchanged. */

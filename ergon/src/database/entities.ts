@@ -12,9 +12,16 @@ import {
 } from '../../libs/assignees/src/index.js';
 import {
   WorkActivityEntity,
+  WorkArtifactEntity,
+  WorkArtifactLinkEntity,
   WorkAssignmentEntity,
+  WorkCommentEntity,
+  WorkCommentRevisionEntity,
   WorkDependencyEntity,
   WorkExecutionEntity,
+  WorkHandoffEntity,
+  WorkQueueEntity,
+  WorkTemplateEntity,
   WorkItemEntity,
 } from '../../libs/work-items/src/entities/index.js';
 
@@ -25,6 +32,13 @@ export const entities = [
   WorkDependencyEntity,
   WorkActivityEntity,
   WorkExecutionEntity,
+  WorkCommentEntity,
+  WorkCommentRevisionEntity,
+  WorkArtifactEntity,
+  WorkArtifactLinkEntity,
+  WorkHandoffEntity,
+  WorkQueueEntity,
+  WorkTemplateEntity,
   PersonEntity,
   AgentEntity,
   CouncilEntity,

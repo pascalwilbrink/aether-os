@@ -18,6 +18,15 @@ export const zDomainErrorCode = z.enum([
   'DEPENDENCY_EXISTS',
   'DEPENDENCY_CYCLE',
   'DEPENDENCY_LIMIT',
+  'COMMENT_DELETED',
+  'ARTIFACT_ALREADY_LINKED',
+  'ARTIFACT_LIMIT',
+  'HANDOFF_PENDING',
+  'HANDOFF_RESOLVED',
+  'WORK_QUEUE_EXISTS',
+  'WORK_QUEUE_LIMIT',
+  'WORK_TEMPLATE_EXISTS',
+  'WORK_TEMPLATE_ARCHIVED',
 ]);
 
 /**
@@ -185,6 +194,8 @@ export const zWorkItemResponse = z.object({
     reference: z.string().nullable(),
   }),
   responsible: zAssignee.nullable(),
+  templateId: z.uuid().nullable(),
+  templateVersion: z.int().nullable(),
   createdBy: zActor,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -231,6 +242,59 @@ export const zWorkAssignmentResponse = z.object({
   endReason: z.string().nullable(),
 });
 
+/**
+ * What's asked: `delegation` and `takeover` (to become responsible;
+ * a takeover is taking work from whoever holds it, such as an agent
+ * that failed), `review` (to review it), `assistance` (to help).
+ *
+ */
+export const zWorkHandoffKind = z.enum([
+  'review',
+  'delegation',
+  'assistance',
+  'takeover',
+]);
+
+export const zWorkHandoffStatus = z.enum([
+  'requested',
+  'accepted',
+  'declined',
+  'cancelled',
+]);
+
+export const zWorkHandoffRequest = z.object({
+  kind: zWorkHandoffKind,
+  to: zAssignee,
+  reason: z.string().min(1).max(2000),
+});
+
+export const zWorkHandoffResolution = z.object({
+  comment: z.string().max(2000).optional(),
+});
+
+export const zAssigneeRef = z.object({
+  kind: zAssigneeKind,
+  id: z.uuid(),
+  versionId: z.uuid().nullable(),
+});
+
+export const zWorkHandoffResponse = z.object({
+  id: z.uuid(),
+  workItemId: z.uuid(),
+  kind: zWorkHandoffKind,
+  from: zAssigneeRef.nullable(),
+  to: zAssigneeRef,
+  reason: z.string(),
+  status: zWorkHandoffStatus,
+  requestedBy: zActor,
+  requestedAt: z.iso.datetime(),
+  resolvedBy: zActor.nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  comment: z.string().nullable(),
+  assignmentId: z.uuid().nullable(),
+  version: z.int(),
+});
+
 export const zWorkDependencyKind = z.enum(['blocks', 'relates_to']);
 
 export const zWorkDependencyRequest = z.object({
@@ -262,6 +326,13 @@ export const zWorkActivityKind = z.enum([
   'dependency_removed',
   'execution_started',
   'execution_finished',
+  'comment_added',
+  'comment_edited',
+  'comment_deleted',
+  'artifact_linked',
+  'artifact_unlinked',
+  'handoff_requested',
+  'handoff_resolved',
 ]);
 
 /**
@@ -271,7 +342,9 @@ export const zWorkActivityKind = z.enum([
  * `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
  * `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
  * `execution_*` the `executionId`, `taskId`, `agentId` and, when
- * finished, `status` and `failureReason`.
+ * finished, `status` and `failureReason`; `comment_*` the
+ * `commentId` (never the text, which stays with the comment);
+ * `artifact_*` the `linkId`, `artifactId`, `kind`, `role` and `title`.
  *
  */
 export const zWorkActivityResponse = z.object({
@@ -283,26 +356,298 @@ export const zWorkActivityResponse = z.object({
   createdAt: z.iso.datetime(),
 });
 
+export const zWorkCommentRequest = z.object({
+  body: z.string().min(1).max(20000),
+});
+
 /**
- * One attempt at the work: a Hephaestus task, as Hephaestus last
- * announced it. When it starts, a `backlog` or `todo` work item moves
- * to `in_progress`; when it succeeds, an `in_progress` one moves to
+ * A comment by a person or an agent (`author`, with the agent's version
+ * when an agent wrote it). A deleted comment stays as a tombstone:
+ * `body` null, `deletedAt` and `deletedBy` set.
+ *
+ */
+export const zWorkCommentResponse = z.object({
+  id: z.uuid(),
+  workItemId: z.uuid(),
+  body: z.string().nullable(),
+  author: zActor,
+  version: z.int().gte(1),
+  createdAt: z.iso.datetime(),
+  editedAt: z.iso.datetime().nullable(),
+  deletedAt: z.iso.datetime().nullable(),
+  deletedBy: zActor.nullable(),
+});
+
+/**
+ * A comment's text before an edit.
+ */
+export const zWorkCommentRevisionResponse = z.object({
+  version: z.int().gte(1),
+  body: z.string(),
+  createdAt: z.iso.datetime(),
+});
+
+export const zWorkCommentRevisionList = z.object({
+  items: z.array(zWorkCommentRevisionResponse),
+});
+
+/**
+ * Where the artifact lives: `file` a Loculus file, `pull_request` a
+ * GitHub pull request (its state kept from Proxenos's events),
+ * `knowledge_item` a Seshat item, `task_artifact` a Hephaestus
+ * artifact (its status kept from Hephaestus's events), `link` any
+ * other `https` URL.
+ *
+ */
+export const zWorkArtifactKind = z.enum([
+  'file',
+  'pull_request',
+  'knowledge_item',
+  'task_artifact',
+  'link',
+]);
+
+export const zWorkArtifactRole = z.enum([
+  'input',
+  'output',
+  'reference',
+  'evidence',
+  'deliverable',
+]);
+
+/**
+ * `role`, `kind` and the reference that kind needs: `fileId`;
+ * `repository` (`owner/name`) and `number`; `knowledgeItemId`;
+ * `taskId` and `artifactId`; `url`. Other references must be left out.
+ *
+ */
+export const zWorkArtifactLinkRequest = z.object({
+  role: zWorkArtifactRole,
+  kind: zWorkArtifactKind,
+  title: z.string().min(1).max(200).optional(),
+  fileId: z.uuid().optional(),
+  repository: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
+    .optional(),
+  number: z.int().gte(1).optional(),
+  knowledgeItemId: z.uuid().optional(),
+  taskId: z.uuid().optional(),
+  artifactId: z.uuid().optional(),
+  url: z
+    .url()
+    .max(2000)
+    .regex(/^https:\/\//)
+    .optional(),
+});
+
+/**
+ * An artifact as Ergon knows it: what it is and where it lives, and,
+ * for a pull request or a Hephaestus artifact, its last known `state`
+ * (`open`, `closed`, `merged`; or Hephaestus's artifact status, e.g.
+ * `draft`, `final`). Its content stays with its owner.
+ *
+ */
+export const zWorkArtifactResponse = z.object({
+  id: z.uuid(),
+  kind: zWorkArtifactKind,
+  title: z.string(),
+  fileId: z.uuid().nullable(),
+  repository: z.string().nullable(),
+  number: z.int().nullable(),
+  knowledgeItemId: z.uuid().nullable(),
+  taskId: z.uuid().nullable(),
+  artifactId: z.uuid().nullable(),
+  url: z.string().nullable(),
+  state: z.string().nullable(),
+  stateUpdatedAt: z.iso.datetime().nullable(),
+  createdBy: zActor.nullable(),
+  createdAt: z.iso.datetime(),
+});
+
+export const zWorkArtifactLinkResponse = z.object({
+  id: z.uuid(),
+  workItemId: z.uuid(),
+  role: zWorkArtifactRole,
+  linkedBy: zActor.nullable(),
+  linkedAt: z.iso.datetime(),
+  artifact: zWorkArtifactResponse,
+});
+
+export const zWorkArtifactLinkList = z.object({
+  items: z.array(zWorkArtifactLinkResponse),
+});
+
+/**
+ * What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
+ */
+export const zWorkExecutor = z.enum(['agent', 'workflow']);
+
+/**
+ * One attempt at the work, as its owner last announced it: a Hephaestus
+ * task (`executor` `agent`) or a Kairos workflow run (`workflow`). When
+ * either starts, a `backlog` or `todo` work item moves to
+ * `in_progress`; when a task succeeds, an `in_progress` one moves to
  * `in_review` for a person to decide (never to `done` by itself); a
- * failed or cancelled one changes nothing but its record.
+ * workflow run's end, or a failed or cancelled task, changes nothing
+ * but its record (a workflow's task steps are tasks of their own).
  *
  */
 export const zWorkExecutionResponse = z.object({
   id: z.uuid(),
   workItemId: z.uuid(),
-  taskId: z.uuid(),
-  agentId: z.uuid(),
-  agentVersionId: z.uuid(),
+  executor: zWorkExecutor,
+  taskId: z.uuid().nullable(),
+  agentId: z.uuid().nullable(),
+  agentVersionId: z.uuid().nullable(),
+  workflowRunId: z.uuid().nullable(),
+  workflowId: z.uuid().nullable(),
+  workflowVersionId: z.uuid().nullable(),
   status: z.string(),
   failureReason: z.string().nullable(),
   primaryArtifactId: z.uuid().nullable(),
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
+});
+
+/**
+ * Whose work it is: `none` for work nobody is responsible for (to be
+ * taken), or one assignee responsible for it (`id` required).
+ *
+ */
+export const zWorkQueueResponsible = z.object({
+  kind: z.enum(['none', 'person', 'team', 'agent', 'council']),
+  id: z.uuid().optional(),
+});
+
+export const zWorkQueueAssignee = z.object({
+  kind: zAssigneeKind,
+  id: z.uuid(),
+});
+
+/**
+ * Which work items are in the queue: all of the given conditions,
+ * each list meaning one of them. Without `statuses`, the open ones
+ * (`backlog`, `todo`, `in_progress`, `in_review`).
+ *
+ */
+export const zWorkQueueFilter = z.object({
+  statuses: z.array(zWorkItemStatus).min(1).max(6).optional(),
+  types: z.array(zWorkItemType).min(1).max(8).optional(),
+  priorities: z.array(zWorkItemPriority).min(1).max(4).optional(),
+  departmentId: z.uuid().optional(),
+  teamId: z.uuid().optional(),
+  responsible: zWorkQueueResponsible.optional(),
+  reviewer: zWorkQueueAssignee.optional(),
+});
+
+export const zWorkQueueUpdate = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  owner: zWorkQueueAssignee.nullish(),
+  filter: zWorkQueueFilter,
+});
+
+export const zWorkQueueRequest = z.object({
+  projectId: z.uuid().nullish(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  owner: zWorkQueueAssignee.nullish(),
+  filter: zWorkQueueFilter,
+});
+
+export const zWorkQueueResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string(),
+  owner: zWorkQueueAssignee.nullable(),
+  filter: zWorkQueueFilter,
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+export const zWorkTemplateStatus = z.enum(['active', 'archived']);
+
+/**
+ * A part of the work, made as a child of the work item.
+ */
+export const zWorkTemplatePart = z.object({
+  type: zWorkItemType,
+  title: z.string().min(1).max(300),
+  description: z.string().max(65536).optional(),
+  priority: zWorkItemPriority.optional(),
+  needsReview: z.boolean().optional(),
+  requirements: z.array(zWorkBriefItem).max(50).optional(),
+  expectedOutcome: z.string().max(65536).nullish(),
+  constraints: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  responsible: zAssignee.nullish(),
+});
+
+/**
+ * The work item a template makes, and its parts.
+ */
+export const zWorkTemplateContent = z.object({
+  type: zWorkItemType,
+  title: z.string().min(1).max(300),
+  description: z.string().max(65536).optional(),
+  priority: zWorkItemPriority.optional(),
+  needsReview: z.boolean().optional(),
+  requirements: z.array(zWorkBriefItem).max(50).optional(),
+  expectedOutcome: z.string().max(65536).nullish(),
+  constraints: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  responsible: zAssignee.nullish(),
+  parts: z.array(zWorkTemplatePart).max(50).optional(),
+});
+
+export const zWorkTemplateUpdate = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  content: zWorkTemplateContent,
+});
+
+export const zWorkTemplateRequest = z.object({
+  projectId: z.uuid().nullish(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  content: zWorkTemplateContent,
+});
+
+export const zWorkTemplateResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string(),
+  content: zWorkTemplateContent,
+  status: zWorkTemplateStatus,
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+/**
+ * Where the work goes, and what replaces the template's fields.
+ */
+export const zWorkFromTemplateRequest = z.object({
+  projectId: z.uuid().nullish(),
+  parentId: z.uuid().nullish(),
+  status: z.enum(['backlog', 'todo']).optional(),
+  title: z.string().min(1).max(300).optional(),
+  description: z.string().max(65536).optional(),
+  priority: zWorkItemPriority.optional(),
+  dueAt: z.iso.datetime().nullish(),
+  departmentId: z.uuid().nullish(),
+  teamId: z.uuid().nullish(),
+  source: zWorkItemSource.optional(),
 });
 
 /**
@@ -322,8 +667,28 @@ export const zWorkAssignmentPage = z.object({
   nextCursor: zCommonOpenapiNextCursor,
 });
 
+export const zWorkHandoffPage = z.object({
+  items: z.array(zWorkHandoffResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
 export const zWorkActivityPage = z.object({
   items: z.array(zWorkActivityResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkCommentPage = z.object({
+  items: z.array(zWorkCommentResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkTemplatePage = z.object({
+  items: z.array(zWorkTemplateResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkQueuePage = z.object({
+  items: z.array(zWorkQueueResponse),
   nextCursor: zCommonOpenapiNextCursor,
 });
 
@@ -377,6 +742,26 @@ export const zWorkItemId = z.uuid();
 export const zAssignmentId = z.uuid();
 
 export const zDependencyId = z.uuid();
+
+export const zCommentId = z.uuid();
+
+export const zHandoffId = z.uuid();
+
+export const zLinkId = z.uuid();
+
+export const zQueueId = z.uuid();
+
+export const zTemplateId = z.uuid();
+
+/**
+ * Its `version` as read; leave it out to skip the check.
+ */
+export const zResourceIfMatch = z.string().max(32);
+
+/**
+ * The comment's `version` as read; leave it out to skip the check.
+ */
+export const zCommentIfMatch = z.string().max(32);
 
 /**
  * The work item's `version` as read (`"3"` or `3`); leave it out to skip the check.
@@ -494,6 +879,120 @@ export const zListWorkActivityQuery = z.object({
  */
 export const zListWorkActivityResponse = zWorkActivityPage;
 
+export const zListWorkCommentsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+export const zListWorkCommentsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Comments
+ */
+export const zListWorkCommentsResponse = zWorkCommentPage;
+
+export const zCreateWorkCommentBody = zWorkCommentRequest;
+
+export const zCreateWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * Commented
+ */
+export const zCreateWorkCommentResponse = zWorkCommentResponse;
+
+export const zDeleteWorkCommentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zDeleteWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteWorkCommentResponse = z.void();
+
+export const zGetWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * The comment
+ */
+export const zGetWorkCommentResponse = zWorkCommentResponse;
+
+export const zUpdateWorkCommentBody = zWorkCommentRequest;
+
+export const zUpdateWorkCommentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateWorkCommentPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * Edited
+ */
+export const zUpdateWorkCommentResponse = zWorkCommentResponse;
+
+export const zListWorkCommentRevisionsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  commentId: z.uuid(),
+});
+
+/**
+ * Earlier texts
+ */
+export const zListWorkCommentRevisionsResponse = zWorkCommentRevisionList;
+
+export const zListWorkArtifactsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * Linked artifacts
+ */
+export const zListWorkArtifactsResponse = zWorkArtifactLinkList;
+
+export const zLinkWorkArtifactBody = zWorkArtifactLinkRequest;
+
+export const zLinkWorkArtifactPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * Linked
+ */
+export const zLinkWorkArtifactResponse = zWorkArtifactLinkResponse;
+
+export const zUnlinkWorkArtifactPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  linkId: z.uuid(),
+});
+
+/**
+ * Unlinked
+ */
+export const zUnlinkWorkArtifactResponse = z.void();
+
 export const zListWorkExecutionsPath = z.object({
   organizationId: z.uuid(),
   workItemId: z.uuid(),
@@ -550,6 +1049,84 @@ export const zEndWorkAssignmentPath = z.object({
  */
 export const zEndWorkAssignmentResponse = zWorkAssignmentResponse;
 
+export const zListWorkHandoffsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+export const zListWorkHandoffsQuery = z.object({
+  status: zWorkHandoffStatus.optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListWorkHandoffsResponse = zWorkHandoffPage;
+
+export const zRequestWorkHandoffBody = zWorkHandoffRequest;
+
+export const zRequestWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * The handoff, `requested` (or `accepted` for a takeover by the caller)
+ */
+export const zRequestWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zGetWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The handoff
+ */
+export const zGetWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zAcceptWorkHandoffBody = zWorkHandoffResolution;
+
+export const zAcceptWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The decided handoff
+ */
+export const zAcceptWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zDeclineWorkHandoffBody = zWorkHandoffResolution;
+
+export const zDeclineWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The decided handoff
+ */
+export const zDeclineWorkHandoffResponse = zWorkHandoffResponse;
+
+export const zCancelWorkHandoffBody = zWorkHandoffResolution;
+
+export const zCancelWorkHandoffPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  handoffId: z.uuid(),
+});
+
+/**
+ * The decided handoff
+ */
+export const zCancelWorkHandoffResponse = zWorkHandoffResponse;
+
 export const zListWorkItemDependenciesPath = z.object({
   organizationId: z.uuid(),
   workItemId: z.uuid(),
@@ -580,3 +1157,155 @@ export const zDeleteWorkDependencyPath = z.object({
  * Removed
  */
 export const zDeleteWorkDependencyResponse = z.void();
+
+export const zListWorkQueuesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListWorkQueuesQuery = z.object({
+  projectId: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * By name
+ */
+export const zListWorkQueuesResponse = zWorkQueuePage;
+
+export const zCreateWorkQueueBody = zWorkQueueRequest;
+
+export const zCreateWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateWorkQueueResponse = zWorkQueueResponse;
+
+export const zDeleteWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteWorkQueueResponse = z.void();
+
+export const zGetWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+/**
+ * The queue
+ */
+export const zGetWorkQueueResponse = zWorkQueueResponse;
+
+export const zUpdateWorkQueueBody = zWorkQueueUpdate;
+
+export const zUpdateWorkQueueHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+/**
+ * The changed queue
+ */
+export const zUpdateWorkQueueResponse = zWorkQueueResponse;
+
+export const zListWorkQueueItemsPath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+export const zListWorkQueueItemsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Oldest first
+ */
+export const zListWorkQueueItemsResponse = zWorkItemPage;
+
+export const zListWorkTemplatesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListWorkTemplatesQuery = z.object({
+  projectId: z.uuid().optional(),
+  status: zWorkTemplateStatus.optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * By name
+ */
+export const zListWorkTemplatesResponse = zWorkTemplatePage;
+
+export const zCreateWorkTemplateBody = zWorkTemplateRequest;
+
+export const zCreateWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zGetWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The template
+ */
+export const zGetWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zUpdateWorkTemplateBody = zWorkTemplateUpdate;
+
+export const zUpdateWorkTemplateHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The changed template
+ */
+export const zUpdateWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zArchiveWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The archived template
+ */
+export const zArchiveWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zCreateWorkFromTemplateBody = zWorkFromTemplateRequest;
+
+export const zCreateWorkFromTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The work item (its parts are its children)
+ */
+export const zCreateWorkFromTemplateResponse = zWorkItemResponse;

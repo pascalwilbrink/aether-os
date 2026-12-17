@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.3.0
+  version: 0.9.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -12,12 +12,22 @@ info:
     on `eventId`. `work-item.*` events have the work item as aggregate (its
     `version`), `work-assignment.changed` the assignment (1 when it starts, 2
     when it ends), `work-dependency.*` the dependency (1 created, 2
-    removed) and `work-execution.*` the execution (1 started, one more
+    removed), `work-comment.*` the comment (its `version`: 1 written, one
+    more for each edit and the deletion), `work-artifact.*` the link (1
+    linked, 2 unlinked), `work-handoff.*` the handoff (1 requested, 2
+    decided), `work-queue.*` the queue and `work-template.*` the template (their `version`) and `work-execution.*` the execution (1 started, one more
     each time its task finishes). `projectId` is null for work outside any
     project; a dependency's is its `to` work item's.
 
     Blocked is derived and has no event: consumers that care follow
     `work-item.status-changed` of the blocking work and `work-dependency.*`.
+
+    Ergon also **receives commands** on its own direct exchange,
+    `ergon.commands` (routing key = the command name), from other platform
+    services (Kairos). A command is the same envelope; its `eventId` is its
+    idempotency key, its `organizationId` says where, and its `actor`
+    (required, a platform service) who sent it. The outcome comes back as
+    events, never as a reply.
 
 defaultContentType: application/json
 
@@ -50,12 +60,56 @@ channels:
         { $ref: "#/components/messages/workDependencyCreated" }
       workDependencyRemoved:
         { $ref: "#/components/messages/workDependencyRemoved" }
+      workCommentCreated:
+        { $ref: "#/components/messages/workCommentCreated" }
+      workCommentUpdated:
+        { $ref: "#/components/messages/workCommentUpdated" }
+      workCommentDeleted:
+        { $ref: "#/components/messages/workCommentDeleted" }
+      workArtifactLinked:
+        { $ref: "#/components/messages/workArtifactLinked" }
+      workArtifactUnlinked:
+        { $ref: "#/components/messages/workArtifactUnlinked" }
+      workHandoffRequested:
+        { $ref: "#/components/messages/workHandoffRequested" }
+      workHandoffResolved:
+        { $ref: "#/components/messages/workHandoffResolved" }
       workExecutionStarted:
         { $ref: "#/components/messages/workExecutionStarted" }
       workExecutionCompleted:
         { $ref: "#/components/messages/workExecutionCompleted" }
+      workItemCreateRejected:
+        { $ref: "#/components/messages/workItemCreateRejected" }
+      workQueueCreated: { $ref: "#/components/messages/workQueueCreated" }
+      workQueueUpdated: { $ref: "#/components/messages/workQueueUpdated" }
+      workQueueDeleted: { $ref: "#/components/messages/workQueueDeleted" }
+      workTemplateCreated:
+        { $ref: "#/components/messages/workTemplateCreated" }
+      workTemplateUpdated:
+        { $ref: "#/components/messages/workTemplateUpdated" }
+      workTemplateArchived:
+        { $ref: "#/components/messages/workTemplateArchived" }
+
+  ergonCommands:
+    address: ergon.commands
+    description: Direct exchange owned by Ergon; it consumes its own durable queue `ergon.commands`, bound to the command names.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: ergon.commands
+          type: direct
+          durable: true
+          autoDelete: false
+    messages:
+      workItemCreate: { $ref: "#/components/messages/workItemCreate" }
 
 operations:
+  receiveErgonCommands:
+    action: receive
+    channel: { $ref: "#/channels/ergonCommands" }
+    messages:
+      - $ref: "#/channels/ergonCommands/messages/workItemCreate"
   publishErgonEvents:
     action: send
     channel: { $ref: "#/channels/ergonEvents" }
@@ -66,11 +120,57 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workAssignmentChanged"
       - $ref: "#/channels/ergonEvents/messages/workDependencyCreated"
       - $ref: "#/channels/ergonEvents/messages/workDependencyRemoved"
+      - $ref: "#/channels/ergonEvents/messages/workCommentCreated"
+      - $ref: "#/channels/ergonEvents/messages/workCommentUpdated"
+      - $ref: "#/channels/ergonEvents/messages/workCommentDeleted"
+      - $ref: "#/channels/ergonEvents/messages/workArtifactLinked"
+      - $ref: "#/channels/ergonEvents/messages/workArtifactUnlinked"
+      - $ref: "#/channels/ergonEvents/messages/workHandoffRequested"
+      - $ref: "#/channels/ergonEvents/messages/workHandoffResolved"
       - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
       - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
+      - $ref: "#/channels/ergonEvents/messages/workItemCreateRejected"
+      - $ref: "#/channels/ergonEvents/messages/workQueueCreated"
+      - $ref: "#/channels/ergonEvents/messages/workQueueUpdated"
+      - $ref: "#/channels/ergonEvents/messages/workQueueDeleted"
+      - $ref: "#/channels/ergonEvents/messages/workTemplateCreated"
+      - $ref: "#/channels/ergonEvents/messages/workTemplateUpdated"
+      - $ref: "#/channels/ergonEvents/messages/workTemplateArchived"
 
 components:
   messages:
+    workItemCreate:
+      name: work-item.create
+      summary: A command to create a work item (docs/events.md, Commands); answered with `work-item.created` or `work-item.create-rejected`.
+      description: |
+        Handled like `POST …/work-items`, by the same service, as the sending
+        service (its `actor.sub` is the work item's `createdBy`, its source
+        `automation` unless the request names one), with the envelope's
+        `eventId` as the idempotency key: a redelivered or resent command
+        never creates a second work item, and `work-item.created` is
+        published again for the one it created. The work item's project is
+        the request's `projectId` (the envelope's, when set, must be the
+        same). A command that can never succeed (invalid fields, an archived
+        project, a closed or unknown parent) is answered with
+        `work-item.create-rejected` and not retried.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [actor]
+            properties:
+              eventType: { const: work-item.create }
+              payload: { $ref: "#/components/schemas/WorkItemCreate" }
+    workItemCreateRejected:
+      name: work-item.create-rejected
+      summary: A `work-item.create` command couldn't become a work item; its aggregate is the command (`aggregateId` = its `eventId`).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-item.create-rejected }
+              payload: { $ref: "#/components/schemas/WorkItemCreateRejected" }
     workItemCreated:
       name: work-item.created
       summary: A work item was created.
@@ -132,9 +232,81 @@ components:
               eventType: { const: work-dependency.removed }
               payload: { $ref: "#/components/schemas/WorkDependency" }
 
+    workCommentCreated:
+      name: work-comment.created
+      summary: Someone commented on a work item.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-comment.created }
+              payload: { $ref: "#/components/schemas/WorkComment" }
+    workCommentUpdated:
+      name: work-comment.updated
+      summary: A comment was edited by its author.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-comment.updated }
+              payload: { $ref: "#/components/schemas/WorkComment" }
+    workCommentDeleted:
+      name: work-comment.deleted
+      summary: A comment was deleted (its text erased).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-comment.deleted }
+              payload: { $ref: "#/components/schemas/WorkComment" }
+
+    workArtifactLinked:
+      name: work-artifact.linked
+      summary: An artifact was linked to a work item (by someone, or by Ergon for a task's output).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-artifact.linked }
+              payload: { $ref: "#/components/schemas/WorkArtifactLink" }
+    workArtifactUnlinked:
+      name: work-artifact.unlinked
+      summary: An artifact was unlinked from a work item.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-artifact.unlinked }
+              payload: { $ref: "#/components/schemas/WorkArtifactLink" }
+
+    workHandoffRequested:
+      name: work-handoff.requested
+      summary: Someone was asked to take over, review or help with a work item (Kerykes tells a person asked).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-handoff.requested }
+              payload: { $ref: "#/components/schemas/WorkHandoff" }
+    workHandoffResolved:
+      name: work-handoff.resolved
+      summary: A handoff was accepted, declined or cancelled (a takeover by the caller is requested and accepted at once).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-handoff.resolved }
+              payload: { $ref: "#/components/schemas/WorkHandoff" }
     workExecutionStarted:
       name: work-execution.started
-      summary: A Hephaestus task was started for a work item.
+      summary: A Hephaestus task, or a Kairos workflow run, was started for a work item.
       payload:
         allOf:
           - $ref: "#/components/schemas/Envelope"
@@ -144,7 +316,7 @@ components:
               payload: { $ref: "#/components/schemas/WorkExecution" }
     workExecutionCompleted:
       name: work-execution.completed
-      summary: A work item's task succeeded, failed or was cancelled.
+      summary: A work item's task or workflow run succeeded, failed or was cancelled.
       payload:
         allOf:
           - $ref: "#/components/schemas/Envelope"
@@ -152,6 +324,66 @@ components:
             properties:
               eventType: { const: work-execution.completed }
               payload: { $ref: "#/components/schemas/WorkExecution" }
+    workQueueCreated:
+      name: work-queue.created
+      summary: A work queue was made.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-queue.created }
+              payload: { $ref: "#/components/schemas/WorkQueueChanged" }
+    workQueueUpdated:
+      name: work-queue.updated
+      summary: A work queue's name, owner or filter changed.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-queue.updated }
+              payload: { $ref: "#/components/schemas/WorkQueueChanged" }
+    workQueueDeleted:
+      name: work-queue.deleted
+      summary: A work queue was deleted (its work stays).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-queue.deleted }
+              payload: { $ref: "#/components/schemas/WorkQueueChanged" }
+    workTemplateCreated:
+      name: work-template.created
+      summary: A work template was made.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-template.created }
+              payload: { $ref: "#/components/schemas/WorkTemplateChanged" }
+    workTemplateUpdated:
+      name: work-template.updated
+      summary: A work template's name, description or content changed.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-template.updated }
+              payload: { $ref: "#/components/schemas/WorkTemplateChanged" }
+    workTemplateArchived:
+      name: work-template.archived
+      summary: A work template was archived, so no new work comes from it.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-template.archived }
+              payload: { $ref: "#/components/schemas/WorkTemplateChanged" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -244,12 +476,47 @@ components:
           properties:
             kind: { type: string, enum: [person, agent, automation, external] }
             reference: { type: [string, "null"] }
+    WorkItemCreate:
+      type: object
+      additionalProperties: false
+      required: [workItem]
+      properties:
+        automationId:
+          description: The Kairos automation that sent it, echoed in `work-item.create-rejected`.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItem:
+          type: object
+          description: |
+            A `WorkItemRequest` of `ergon.openapi.yaml`, validated against
+            that schema. Not repeated here: the HTTP API's schema is the one
+            definition.
+    WorkItemCreateRejected:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, automationId, code, message]
+      properties:
+        idempotencyKey:
+          type: string
+          description: The command's `eventId`.
+        automationId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        code:
+          type: string
+          description: The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `PROJECT_ARCHIVED`, `WORK_ITEM_CLOSED`, `NOT_FOUND`, …).
+        message: { type: string }
     WorkItemCreated:
       type: object
       additionalProperties: false
       required: [workItem]
       properties:
         workItem: { $ref: "#/components/schemas/WorkItem" }
+        idempotencyKey:
+          type: string
+          description: The `work-item.create` command's `eventId`, when a command created it.
     WorkItemUpdated:
       type: object
       additionalProperties: false
@@ -303,6 +570,51 @@ components:
         reason:
           type: [string, "null"]
           description: Why it started, or why it ended (`Person deleted`, `Team archived`, `Agent archived` and `Council archived` when Ergon ended it, with a null actor).
+    HandoffParty:
+      type: object
+      additionalProperties: false
+      required: [kind, id, versionId]
+      properties:
+        kind: { type: string, enum: [person, team, agent, council] }
+        id: { $ref: "#/components/schemas/Uuid" }
+        versionId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    WorkHandoff:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          handoffId,
+          workItemId,
+          workItemTitle,
+          kind,
+          from,
+          to,
+          reason,
+          status,
+          assignmentId,
+        ]
+      properties:
+        handoffId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        workItemTitle: { type: string }
+        kind: { type: string, enum: [review, delegation, assistance, takeover] }
+        from:
+          description: Who was responsible when it was asked.
+          oneOf:
+            - $ref: "#/components/schemas/HandoffParty"
+            - type: "null"
+        to: { $ref: "#/components/schemas/HandoffParty" }
+        reason: { type: string }
+        status:
+          { type: string, enum: [requested, accepted, declined, cancelled] }
+        assignmentId:
+          description: The assignment accepting it made or kept; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
     WorkDependency:
       type: object
       additionalProperties: false
@@ -312,6 +624,67 @@ components:
         kind: { type: string, enum: [blocks, relates_to] }
         fromWorkItemId: { $ref: "#/components/schemas/Uuid" }
         toWorkItemId: { $ref: "#/components/schemas/Uuid" }
+    WorkComment:
+      type: object
+      additionalProperties: false
+      description: Never the comment's text; read it from Ergon's API.
+      required: [commentId, workItemId, workItemTitle, authorSub]
+      properties:
+        commentId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        workItemTitle: { type: string }
+        authorSub:
+          type: string
+          description: The author's Pistis `sub` (the envelope's `actor` is who made the change).
+    WorkArtifactLink:
+      type: object
+      additionalProperties: false
+      required: [linkId, workItemId, role, artifactId, kind, title]
+      properties:
+        linkId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        role:
+          type: string
+          enum: [input, output, reference, evidence, deliverable]
+        artifactId: { $ref: "#/components/schemas/Uuid" }
+        kind:
+          type: string
+          enum: [file, pull_request, knowledge_item, task_artifact, link]
+        title: { type: string }
+    WorkQueueChanged:
+      type: object
+      additionalProperties: false
+      required: [queueId, projectId, name, owner]
+      properties:
+        queueId: { $ref: "#/components/schemas/Uuid" }
+        projectId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name: { type: string }
+        owner:
+          description: Who looks after it (a person or a team), if anyone.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [kind, id]
+              properties:
+                kind: { type: string, enum: [person, team, agent, council] }
+                id: { $ref: "#/components/schemas/Uuid" }
+    WorkTemplateChanged:
+      type: object
+      additionalProperties: false
+      required: [templateId, projectId, name, status]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        projectId:
+          description: Null for the organization's.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name: { type: string }
+        status: { type: string, enum: [active, archived] }
     WorkExecution:
       type: object
       additionalProperties: false
@@ -319,8 +692,11 @@ components:
         [
           executionId,
           workItemId,
+          executor,
           taskId,
           agentId,
+          workflowRunId,
+          workflowId,
           status,
           failureReason,
           primaryArtifactId,
@@ -328,9 +704,30 @@ components:
       properties:
         executionId: { $ref: "#/components/schemas/Uuid" }
         workItemId: { $ref: "#/components/schemas/Uuid" }
-        taskId: { $ref: "#/components/schemas/Uuid" }
-        agentId: { $ref: "#/components/schemas/Uuid" }
-        status: { type: string, description: The task's status in Hephaestus. }
+        executor:
+          enum: [agent, workflow]
+          description: A Hephaestus task (`agent`) or a Kairos workflow run (`workflow`).
+        taskId:
+          description: Hephaestus's task; null for a workflow run.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        agentId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workflowRunId:
+          description: Kairos's workflow run; null for a task.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workflowId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        status:
+          type: string
+          description: The task's status in Hephaestus, or the workflow run's in Kairos.
         failureReason: { type: [string, "null"] }
         primaryArtifactId:
           oneOf:

@@ -74,3 +74,72 @@ export class DependencyLimitError extends DomainError {
     );
   }
 }
+
+export class CommentDeletedError extends DomainError {
+  constructor(commentId: string) {
+    super(`Comment ${commentId} was deleted.`, 'COMMENT_DELETED');
+  }
+}
+
+export class ArtifactAlreadyLinkedError extends DomainError {
+  constructor(role: string) {
+    super(
+      `That artifact is already linked to the work item as ${role}.`,
+      'ARTIFACT_ALREADY_LINKED',
+    );
+  }
+}
+
+export class ArtifactLimitError extends DomainError {
+  constructor(workItemId: string, limit: number) {
+    super(
+      `Work item ${workItemId} already has ${limit} artifacts.`,
+      'ARTIFACT_LIMIT',
+    );
+  }
+}
+
+export class HandoffPendingError extends DomainError {
+  constructor(handoffId: string) {
+    super(
+      `Handoff ${handoffId} is still waiting for a decision.`,
+      'HANDOFF_PENDING',
+    );
+  }
+}
+
+export class HandoffResolvedError extends DomainError {
+  constructor(handoffId: string, status: string) {
+    super(`Handoff ${handoffId} was already ${status}.`, 'HANDOFF_RESOLVED');
+  }
+}
+
+export class WorkQueueExistsError extends DomainError {
+  constructor(name: string) {
+    super(
+      `A work queue named "${name}" exists already here.`,
+      'WORK_QUEUE_EXISTS',
+    );
+  }
+}
+
+export class WorkQueueLimitError extends DomainError {
+  constructor(limit: number) {
+    super(`At most ${limit} work queues per project.`, 'WORK_QUEUE_LIMIT');
+  }
+}
+
+export class WorkTemplateExistsError extends DomainError {
+  constructor(name: string) {
+    super(
+      `A work template named "${name}" exists already here.`,
+      'WORK_TEMPLATE_EXISTS',
+    );
+  }
+}
+
+export class WorkTemplateArchivedError extends DomainError {
+  constructor(templateId: string) {
+    super(`Work template ${templateId} is archived.`, 'WORK_TEMPLATE_ARCHIVED');
+  }
+}

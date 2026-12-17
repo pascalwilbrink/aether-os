@@ -9,45 +9,126 @@ import type {
   TDataShape,
 } from './client/index.js';
 import type {
+  AcceptWorkHandoffData,
+  AcceptWorkHandoffErrors,
+  AcceptWorkHandoffResponses,
+  ArchiveWorkTemplateData,
+  ArchiveWorkTemplateErrors,
+  ArchiveWorkTemplateResponses,
+  CancelWorkHandoffData,
+  CancelWorkHandoffErrors,
+  CancelWorkHandoffResponses,
   CreateWorkAssignmentData,
   CreateWorkAssignmentErrors,
   CreateWorkAssignmentResponses,
+  CreateWorkCommentData,
+  CreateWorkCommentErrors,
+  CreateWorkCommentResponses,
   CreateWorkDependencyData,
   CreateWorkDependencyErrors,
   CreateWorkDependencyResponses,
+  CreateWorkFromTemplateData,
+  CreateWorkFromTemplateErrors,
+  CreateWorkFromTemplateResponses,
   CreateWorkItemData,
   CreateWorkItemErrors,
   CreateWorkItemResponses,
+  CreateWorkQueueData,
+  CreateWorkQueueErrors,
+  CreateWorkQueueResponses,
+  CreateWorkTemplateData,
+  CreateWorkTemplateErrors,
+  CreateWorkTemplateResponses,
+  DeclineWorkHandoffData,
+  DeclineWorkHandoffErrors,
+  DeclineWorkHandoffResponses,
+  DeleteWorkCommentData,
+  DeleteWorkCommentErrors,
+  DeleteWorkCommentResponses,
   DeleteWorkDependencyData,
   DeleteWorkDependencyErrors,
   DeleteWorkDependencyResponses,
+  DeleteWorkQueueData,
+  DeleteWorkQueueErrors,
+  DeleteWorkQueueResponses,
   EndWorkAssignmentData,
   EndWorkAssignmentErrors,
   EndWorkAssignmentResponses,
+  GetWorkCommentData,
+  GetWorkCommentErrors,
+  GetWorkCommentResponses,
+  GetWorkHandoffData,
+  GetWorkHandoffErrors,
+  GetWorkHandoffResponses,
   GetWorkItemData,
   GetWorkItemErrors,
   GetWorkItemResponses,
+  GetWorkQueueData,
+  GetWorkQueueErrors,
+  GetWorkQueueResponses,
+  GetWorkTemplateData,
+  GetWorkTemplateErrors,
+  GetWorkTemplateResponses,
+  LinkWorkArtifactData,
+  LinkWorkArtifactErrors,
+  LinkWorkArtifactResponses,
   ListWorkActivityData,
   ListWorkActivityErrors,
   ListWorkActivityResponses,
+  ListWorkArtifactsData,
+  ListWorkArtifactsErrors,
+  ListWorkArtifactsResponses,
   ListWorkAssignmentsData,
   ListWorkAssignmentsErrors,
   ListWorkAssignmentsResponses,
+  ListWorkCommentRevisionsData,
+  ListWorkCommentRevisionsErrors,
+  ListWorkCommentRevisionsResponses,
+  ListWorkCommentsData,
+  ListWorkCommentsErrors,
+  ListWorkCommentsResponses,
   ListWorkExecutionsData,
   ListWorkExecutionsErrors,
   ListWorkExecutionsResponses,
+  ListWorkHandoffsData,
+  ListWorkHandoffsErrors,
+  ListWorkHandoffsResponses,
   ListWorkItemDependenciesData,
   ListWorkItemDependenciesErrors,
   ListWorkItemDependenciesResponses,
   ListWorkItemsData,
   ListWorkItemsErrors,
   ListWorkItemsResponses,
+  ListWorkQueueItemsData,
+  ListWorkQueueItemsErrors,
+  ListWorkQueueItemsResponses,
+  ListWorkQueuesData,
+  ListWorkQueuesErrors,
+  ListWorkQueuesResponses,
+  ListWorkTemplatesData,
+  ListWorkTemplatesErrors,
+  ListWorkTemplatesResponses,
+  RequestWorkHandoffData,
+  RequestWorkHandoffErrors,
+  RequestWorkHandoffResponses,
   TransitionWorkItemData,
   TransitionWorkItemErrors,
   TransitionWorkItemResponses,
+  UnlinkWorkArtifactData,
+  UnlinkWorkArtifactErrors,
+  UnlinkWorkArtifactResponses,
+  UpdateWorkCommentData,
+  UpdateWorkCommentErrors,
+  UpdateWorkCommentResponses,
   UpdateWorkItemData,
   UpdateWorkItemErrors,
   UpdateWorkItemResponses,
+  UpdateWorkQueueData,
+  UpdateWorkQueueErrors,
+  UpdateWorkQueueResponses,
+  UpdateWorkTemplateData,
+  UpdateWorkTemplateErrors,
+  UpdateWorkTemplateResponses,
 } from './types.gen.js';
 
 export type Options<
@@ -193,6 +274,199 @@ export const listWorkActivity = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * The discussion on a work item, oldest first (deleted ones as tombstones).
+ */
+export const listWorkComments = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkCommentsData, ThrowOnError>,
+): RequestResult<
+  ListWorkCommentsResponses,
+  ListWorkCommentsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkCommentsResponses,
+    ListWorkCommentsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments',
+    ...options,
+  });
+
+/**
+ * Comment on a work item, as a person or an agent (on work of any status).
+ */
+export const createWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkCommentData, ThrowOnError>,
+): RequestResult<
+  CreateWorkCommentResponses,
+  CreateWorkCommentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkCommentResponses,
+    CreateWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete a comment: its text and earlier revisions are erased, a
+ * tombstone stays in the discussion. Its author can, and so can the
+ * organization's owners and admins (`org:manage`).
+ *
+ */
+export const deleteWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteWorkCommentData, ThrowOnError>,
+): RequestResult<
+  DeleteWorkCommentResponses,
+  DeleteWorkCommentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteWorkCommentResponses,
+    DeleteWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}',
+    ...options,
+  });
+
+export const getWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkCommentData, ThrowOnError>,
+): RequestResult<GetWorkCommentResponses, GetWorkCommentErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetWorkCommentResponses,
+    GetWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}',
+    ...options,
+  });
+
+/**
+ * Edit a comment; only its author can. The earlier text is kept as a revision.
+ */
+export const updateWorkComment = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkCommentData, ThrowOnError>,
+): RequestResult<
+  UpdateWorkCommentResponses,
+  UpdateWorkCommentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkCommentResponses,
+    UpdateWorkCommentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A comment's earlier texts, oldest first (none once it's deleted).
+ */
+export const listWorkCommentRevisions = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkCommentRevisionsData, ThrowOnError>,
+): RequestResult<
+  ListWorkCommentRevisionsResponses,
+  ListWorkCommentRevisionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkCommentRevisionsResponses,
+    ListWorkCommentRevisionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions',
+    ...options,
+  });
+
+/**
+ * What belongs to the work (inputs, outputs, references, evidence, deliverables), oldest first; at most 200.
+ */
+export const listWorkArtifacts = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkArtifactsData, ThrowOnError>,
+): RequestResult<
+  ListWorkArtifactsResponses,
+  ListWorkArtifactsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkArtifactsResponses,
+    ListWorkArtifactsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts',
+    ...options,
+  });
+
+/**
+ * Link an artifact to the work with a role. The artifact is described
+ * by where it lives; the same one (a file, a pull request, …) is kept
+ * once in the organization and can be linked to several work items.
+ * Ergon keeps the reference and metadata, never the content, and
+ * checks nothing about it: reading it is checked by its owner.
+ *
+ */
+export const linkWorkArtifact = <ThrowOnError extends boolean = false>(
+  options: Options<LinkWorkArtifactData, ThrowOnError>,
+): RequestResult<
+  LinkWorkArtifactResponses,
+  LinkWorkArtifactErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    LinkWorkArtifactResponses,
+    LinkWorkArtifactErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Unlink an artifact from the work; an artifact no work item links any more is forgotten.
+ */
+export const unlinkWorkArtifact = <ThrowOnError extends boolean = false>(
+  options: Options<UnlinkWorkArtifactData, ThrowOnError>,
+): RequestResult<
+  UnlinkWorkArtifactResponses,
+  UnlinkWorkArtifactErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    UnlinkWorkArtifactResponses,
+    UnlinkWorkArtifactErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts/{linkId}',
+    ...options,
+  });
+
+/**
  * The attempts at the work: each Hephaestus task started for it (a
  * task whose `workContext` names it), with its status as Hephaestus
  * last announced it. Hephaestus stays the source of truth.
@@ -293,6 +567,155 @@ export const endWorkAssignment = <ThrowOnError extends boolean = false>(
     },
   });
 
+export const listWorkHandoffs = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkHandoffsData, ThrowOnError>,
+): RequestResult<
+  ListWorkHandoffsResponses,
+  ListWorkHandoffsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkHandoffsResponses,
+    ListWorkHandoffsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs',
+    ...options,
+  });
+
+/**
+ * Asks someone to take over responsibility (`delegation`, `takeover`),
+ * review the work (`review`) or help with it (`assistance`). Accepting
+ * it assigns them: `responsible` for a delegation or a takeover (the
+ * current responsible one's assignment ends), `reviewer` for a review,
+ * `contributor` for assistance. A handoff moves no status: the work's
+ * transitions stay explicit. One handoff waits at a time per work item
+ * (`HANDOFF_PENDING`). Not for a `done` or `cancelled` work item
+ * (`WORK_ITEM_CLOSED`), or someone the organization doesn't have or
+ * archived (as for assignments). A person who takes over work
+ * themselves (`takeover` to the caller's own person) is assigned at
+ * once: the handoff is `accepted` when it's made.
+ *
+ */
+export const requestWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<RequestWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  RequestWorkHandoffResponses,
+  RequestWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RequestWorkHandoffResponses,
+    RequestWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkHandoffData, ThrowOnError>,
+): RequestResult<GetWorkHandoffResponses, GetWorkHandoffErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetWorkHandoffResponses,
+    GetWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}',
+    ...options,
+  });
+
+/**
+ * Assigns the one it's addressed to: `responsible` for a delegation or
+ * a takeover (the current responsible one's assignment ends),
+ * `reviewer` for a review, `contributor` for assistance; one who
+ * already holds that role keeps it. Anyone who may change the work
+ * decides, and is recorded as having decided. Only a `requested`
+ * handoff (`HANDOFF_RESOLVED`), not on closed work
+ * (`WORK_ITEM_CLOSED`), and not for someone archived since.
+ *
+ */
+export const acceptWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<AcceptWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  AcceptWorkHandoffResponses,
+  AcceptWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AcceptWorkHandoffResponses,
+    AcceptWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Leaves everything as it was. Anyone who may change the work decides,
+ * and is recorded as having decided. Only a `requested` handoff
+ * (`HANDOFF_RESOLVED`).
+ *
+ */
+export const declineWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<DeclineWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  DeclineWorkHandoffResponses,
+  DeclineWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DeclineWorkHandoffResponses,
+    DeclineWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Withdraws it. Anyone who may change the work, and is recorded as
+ * having done so. Only a `requested` handoff (`HANDOFF_RESOLVED`).
+ *
+ */
+export const cancelWorkHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<CancelWorkHandoffData, ThrowOnError>,
+): RequestResult<
+  CancelWorkHandoffResponses,
+  CancelWorkHandoffErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CancelWorkHandoffResponses,
+    CancelWorkHandoffErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
 /**
  * Every dependency the work item is on either side of (at most
  * `200`), oldest first.
@@ -361,4 +784,276 @@ export const deleteWorkDependency = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/work-dependencies/{dependencyId}',
     ...options,
+  });
+
+/**
+ * A project's queues with `projectId`, otherwise the organization's for work outside any project. By name.
+ */
+export const listWorkQueues = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkQueuesData, ThrowOnError>,
+): RequestResult<ListWorkQueuesResponses, ListWorkQueuesErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListWorkQueuesResponses,
+    ListWorkQueuesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues',
+    ...options,
+  });
+
+/**
+ * A named view of the work in a project (or outside any) that waits
+ * for someone: its filter picks the work items, nothing is copied. A
+ * name is used once per project (`WORK_QUEUE_EXISTS`); at most 100
+ * queues per project (`WORK_QUEUE_LIMIT`).
+ *
+ */
+export const createWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkQueueData, ThrowOnError>,
+): RequestResult<
+  CreateWorkQueueResponses,
+  CreateWorkQueueErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkQueueResponses,
+    CreateWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The queue goes; its work items stay as they are.
+ */
+export const deleteWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteWorkQueueData, ThrowOnError>,
+): RequestResult<
+  DeleteWorkQueueResponses,
+  DeleteWorkQueueErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteWorkQueueResponses,
+    DeleteWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}',
+    ...options,
+  });
+
+export const getWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkQueueData, ThrowOnError>,
+): RequestResult<GetWorkQueueResponses, GetWorkQueueErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetWorkQueueResponses,
+    GetWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}',
+    ...options,
+  });
+
+/**
+ * Replaces its name, description, owner and filter; its project stays.
+ */
+export const updateWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkQueueData, ThrowOnError>,
+): RequestResult<
+  UpdateWorkQueueResponses,
+  UpdateWorkQueueErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkQueueResponses,
+    UpdateWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The work items its filter picks now, oldest first (first in, first
+ * out); the filter is applied as the work is now, so an item leaves the
+ * queue when it no longer matches (taken, done, moved on).
+ *
+ */
+export const listWorkQueueItems = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkQueueItemsData, ThrowOnError>,
+): RequestResult<
+  ListWorkQueueItemsResponses,
+  ListWorkQueueItemsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkQueueItemsResponses,
+    ListWorkQueueItemsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}/items',
+    ...options,
+  });
+
+/**
+ * Without `projectId`, the organization's templates (usable in any
+ * project and outside them); with it, the project's own and the
+ * organization's (`projectId` null), together by name; active ones
+ * unless `status` says otherwise.
+ *
+ */
+export const listWorkTemplates = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkTemplatesData, ThrowOnError>,
+): RequestResult<
+  ListWorkTemplatesResponses,
+  ListWorkTemplatesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkTemplatesResponses,
+    ListWorkTemplatesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates',
+    ...options,
+  });
+
+/**
+ * A reusable definition of a kind of work: the work item's fields and
+ * brief, its parts (children, one level), and who is responsible for
+ * each by default. A name is used once per project, or once among the
+ * organization's (`WORK_TEMPLATE_EXISTS`).
+ *
+ */
+export const createWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  CreateWorkTemplateResponses,
+  CreateWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkTemplateResponses,
+    CreateWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  GetWorkTemplateResponses,
+  GetWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetWorkTemplateResponses,
+    GetWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}',
+    ...options,
+  });
+
+/**
+ * Replaces its name, description and content (its project stays); not
+ * an archived one (`WORK_TEMPLATE_ARCHIVED`). Work made from it before
+ * keeps what it was made with, and the `templateVersion` it came from.
+ *
+ */
+export const updateWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  UpdateWorkTemplateResponses,
+  UpdateWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkTemplateResponses,
+    UpdateWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * No new work from it; the work made from it stays. Archiving an archived one changes nothing.
+ */
+export const archiveWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<ArchiveWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  ArchiveWorkTemplateResponses,
+  ArchiveWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ArchiveWorkTemplateResponses,
+    ArchiveWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}/archive',
+    ...options,
+  });
+
+/**
+ * Makes the work the template describes, as `POST …/work-items` would:
+ * the work item, then each part as its child, each with its default
+ * responsible assigned (an agent made responsible is started by
+ * Kairos's `ergon.work-assigned` automations, as when assigned by
+ * hand). The request's fields replace the template's; a project's
+ * template makes work only in its project (`400` on `projectId`
+ * otherwise). Each work item records `templateId` and
+ * `templateVersion`. All or nothing.
+ *
+ */
+export const createWorkFromTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkFromTemplateData, ThrowOnError>,
+): RequestResult<
+  CreateWorkFromTemplateResponses,
+  CreateWorkFromTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkFromTemplateResponses,
+    CreateWorkFromTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}/work-items',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });

@@ -77,6 +77,10 @@ export class WorkItemMapper {
     source: WorkItemEntity['source'],
     createdBy: ApiTypes.Actor,
     now: Date,
+    origin: {
+      creationKey?: string | null;
+      template?: { id: string; version: number } | null;
+    } = {},
   ): WorkItemEntity {
     return Object.assign(new WorkItemEntity(), {
       id: uuidv7(),
@@ -87,6 +91,9 @@ export class WorkItemMapper {
       completedAt: null,
       source,
       createdBy,
+      creationKey: origin.creationKey ?? null,
+      templateId: origin.template?.id ?? null,
+      templateVersion: origin.template?.version ?? null,
       createdAt: now,
       updatedAt: now,
       version: 1,
@@ -121,6 +128,8 @@ export class WorkItemMapper {
       completedAt: entity.completedAt?.toISOString() ?? null,
       source: entity.source,
       responsible,
+      templateId: entity.templateId,
+      templateVersion: entity.templateVersion,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
@@ -261,20 +270,36 @@ export class WorkItemMapper {
   /** A new execution, from `task.created`; its ID (UUIDv7) is generated here. */
   toExecutionEntity(
     workItem: Pick<WorkItemEntity, 'id' | 'organizationId'>,
-    task: {
-      taskId: string;
-      agentId: string;
-      agentVersionId: string;
-      status: string;
-      taskVersion: number;
-    },
+    source:
+      | {
+          executor: 'agent';
+          taskId: string;
+          agentId: string;
+          agentVersionId: string;
+          status: string;
+          sourceVersion: number;
+        }
+      | {
+          executor: 'workflow';
+          workflowRunId: string;
+          workflowId: string;
+          workflowVersionId: string;
+          status: string;
+          sourceVersion: number;
+        },
     now: Date,
   ): WorkExecutionEntity {
     return Object.assign(new WorkExecutionEntity(), {
       id: uuidv7(),
       organizationId: workItem.organizationId,
       workItemId: workItem.id,
-      ...task,
+      taskId: null,
+      agentId: null,
+      agentVersionId: null,
+      workflowRunId: null,
+      workflowId: null,
+      workflowVersionId: null,
+      ...source,
       failureReason: null,
       primaryArtifactId: null,
       version: 1,
@@ -290,9 +315,13 @@ export class WorkItemMapper {
     return {
       id: entity.id,
       workItemId: entity.workItemId,
+      executor: entity.executor,
       taskId: entity.taskId,
       agentId: entity.agentId,
       agentVersionId: entity.agentVersionId,
+      workflowRunId: entity.workflowRunId,
+      workflowId: entity.workflowId,
+      workflowVersionId: entity.workflowVersionId,
       status: entity.status,
       failureReason: entity.failureReason,
       primaryArtifactId: entity.primaryArtifactId,
@@ -307,8 +336,11 @@ export class WorkItemMapper {
     return {
       executionId: entity.id,
       workItemId: entity.workItemId,
+      executor: entity.executor,
       taskId: entity.taskId,
       agentId: entity.agentId,
+      workflowRunId: entity.workflowRunId,
+      workflowId: entity.workflowId,
       status: entity.status,
       failureReason: entity.failureReason,
       primaryArtifactId: entity.primaryArtifactId,

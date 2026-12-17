@@ -9,6 +9,7 @@ import {
   isOpen,
   dependencyOf,
   dependencySides,
+  executionSummary,
   newWorkItemOf,
   workActions,
   workFieldsOf,
@@ -362,5 +363,80 @@ describe("activitySentence", () => {
         names,
       ),
     ).toBe("An agent's task finished: failed (timeout).");
+    expect(
+      activitySentence(
+        {
+          kind: "execution_finished",
+          details: { executor: "workflow", status: "succeeded" },
+        },
+        names,
+      ),
+    ).toBe("A workflow run finished: succeeded.");
+    expect(
+      activitySentence({ kind: "comment_edited", details: {} }, names),
+    ).toBe("Edited a comment.");
+    expect(
+      activitySentence(
+        {
+          kind: "artifact_linked",
+          details: { title: "acme/app#12", role: "deliverable" },
+        },
+        names,
+      ),
+    ).toBe("Linked acme/app#12 (deliverable).");
+    expect(
+      activitySentence(
+        {
+          kind: "handoff_requested",
+          details: {
+            kind: "review",
+            to: { kind: "agent", id: AGENT },
+            reason: "Check it",
+          },
+        },
+        names,
+      ),
+    ).toBe("Asked Coder to review it: Check it");
+    expect(
+      activitySentence(
+        {
+          kind: "handoff_resolved",
+          details: {
+            kind: "takeover",
+            to: { kind: "agent", id: AGENT },
+            status: "declined",
+            reason: null,
+          },
+        },
+        names,
+      ),
+    ).toBe("Declined the request for Coder to take it over.");
+  });
+});
+
+describe("executionSummary", () => {
+  const names = new Map([[`agent:${AGENT}`, "Coder"]]);
+  it("links a project's task, and names a workflow run", () => {
+    expect(
+      executionSummary(
+        { executor: "agent", taskId: PERSON, agentId: AGENT },
+        names,
+        "/p",
+      ),
+    ).toEqual({ label: "Task by Coder", href: `/p/tasks/${PERSON}` });
+    expect(
+      executionSummary(
+        { executor: "agent", taskId: PERSON, agentId: AGENT },
+        names,
+        null,
+      ).href,
+    ).toBeNull();
+    expect(
+      executionSummary(
+        { executor: "workflow", taskId: null, agentId: null },
+        names,
+        "/p",
+      ),
+    ).toEqual({ label: "Workflow run", href: null });
   });
 });
