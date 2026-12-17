@@ -94,7 +94,9 @@ describe('Councils (e2e)', () => {
       .expect(400);
     // Another organization may use the same key.
     const other = polis.organization();
-    await (await asMember(app, other, ['owner']))
+    await (
+      await asMember(app, other, ['owner'])
+    )
       .post(`/v1/organizations/${other}/councils`)
       .send({ key: 'software-architecture', name: 'x', description: '' })
       .expect(201);
