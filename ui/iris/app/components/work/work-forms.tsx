@@ -20,13 +20,13 @@ import {
   type WorkItemRef,
 } from "./actions";
 
-interface Option {
+export interface Option {
   value: string;
   label: string;
 }
 
 /** A select starting from `values[name]`, keyed: a form reset doesn't move a select to a new defaultValue. */
-function Select({
+export function Select({
   name,
   choices,
   values,
@@ -54,14 +54,18 @@ function Select({
 }
 
 /** A work item's content: title, kind, priority, due date, its brief and whether it needs a review. */
-function WorkItemFields({
+export function WorkItemFields({
   values,
   withStatus,
+  withDue = true,
 }: {
   values: Record<string, string>;
   /** New work: where it starts (backlog or to do). */
   withStatus: boolean;
+  /** A due date (a template has none: it's given when work is made). */
+  withDue?: boolean;
 }) {
+  const columns = 2 + (withStatus ? 1 : 0) + (withDue ? 1 : 0);
   return (
     <>
       <label className="block text-sm">
@@ -75,7 +79,7 @@ function WorkItemFields({
         />
       </label>
       <div
-        className={`grid gap-3 ${withStatus ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
+        className={`grid gap-3 ${columns === 4 ? "sm:grid-cols-4" : columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
       >
         <label className="block text-sm">
           Kind
@@ -109,15 +113,17 @@ function WorkItemFields({
             />
           </label>
         ) : null}
-        <label className="block text-sm">
-          Due <span className="text-zinc-500">(optional)</span>
-          <input
-            name="dueAt"
-            type="date"
-            defaultValue={values.dueAt}
-            className={inputClass}
-          />
-        </label>
+        {withDue ? (
+          <label className="block text-sm">
+            Due <span className="text-zinc-500">(optional)</span>
+            <input
+              name="dueAt"
+              type="date"
+              defaultValue={values.dueAt}
+              className={inputClass}
+            />
+          </label>
+        ) : null}
       </div>
       <label className="block text-sm">
         What and why <span className="text-zinc-500">(Markdown)</span>
