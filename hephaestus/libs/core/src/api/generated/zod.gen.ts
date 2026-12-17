@@ -1017,7 +1017,21 @@ export const zTaskPlanTaskOrigin = z.object({
 
 export const zTaskPlanReference = z.object({
     artifactId: z.uuid(),
-    outcomeEntryKey: z.string().nullable()
+    outcomeEntryKey: z.string().nullable(),
+    revision: z.int().gte(0)
+});
+
+/**
+ * A subtask of the task's plan failed and the planning task's agent
+ * runs again to revise the plan or give up (docs/tasks.md, Subtask
+ * failure).
+ *
+ */
+export const zTaskPlanFailure = z.object({
+    failedTaskId: z.uuid(),
+    failureReason: zTaskFailureReason,
+    planArtifactId: z.uuid(),
+    revision: z.int().gte(1)
 });
 
 /**
@@ -1077,6 +1091,7 @@ export const zTaskResponse = z.object({
     taskTemplateVersion: z.int().gte(1).nullable(),
     origin: zTaskOrigin.nullable(),
     plan: zTaskPlanReference.nullable(),
+    planFailure: zTaskPlanFailure.nullable(),
     workContext: zTaskWorkContext.nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

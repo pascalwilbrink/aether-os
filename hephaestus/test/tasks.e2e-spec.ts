@@ -130,6 +130,7 @@ describe('Tasks (e2e)', () => {
       parentTaskId: null,
       origin: null,
       plan: null,
+      planFailure: null,
       workContext: null,
       topLevelTaskId: first.body.id,
       title: 'Fix the login bug',

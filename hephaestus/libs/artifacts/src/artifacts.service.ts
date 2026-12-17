@@ -261,6 +261,18 @@ export class ArtifactsService {
     return this.mapper.toResponse(entity);
   }
 
+  /** Whether an artifact is a `task_plan` (an execution's outcome). */
+  async isPlan(artifactId: string): Promise<boolean> {
+    return (
+      (
+        await this.artifacts.findOne({
+          where: { id: artifactId },
+          select: { id: true, kind: true },
+        })
+      )?.kind === 'task_plan'
+    );
+  }
+
   /**
    * When the execution's final outcome is a `task_plan`: makes its entries
    * subtasks and the task `waiting` (`TaskPlansService.materialize`), true.

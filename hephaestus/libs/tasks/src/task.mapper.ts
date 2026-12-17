@@ -93,6 +93,7 @@ export class TaskMapper {
       taskTemplateVersion: task.template?.version ?? null,
       origin: task.origin ?? null,
       plan: null,
+      planFailure: null,
       workContext: task.dto.workContext
         ? {
             workItemId: task.dto.workContext.workItemId,
@@ -170,7 +171,12 @@ export class TaskMapper {
       taskTemplateId: entity.taskTemplateId,
       taskTemplateVersion: entity.taskTemplateVersion,
       origin: entity.origin,
-      plan: entity.plan,
+      // Plans from before revisions were counted are the first.
+      plan: entity.plan && {
+        ...entity.plan,
+        revision: entity.plan.revision ?? 0,
+      },
+      planFailure: entity.planFailure,
       workContext: entity.workContext,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

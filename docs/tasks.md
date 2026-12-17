@@ -249,10 +249,12 @@ Rules:
 ### Subtask failure
 
 - **Infrastructure failures** (a sandbox crash, OPA unreachable, a model provider timing out) are retried automatically by Hephaestus, a bounded number of times, before anyone sees them.
-- **Other failures go to the parent.** Hephaestus resumes the parent's agent (Mastra workflows can suspend and resume) with the failure and the subtask's `partial` artifacts, and the parent chooses to:
+- **Other failures go to the parent.** Hephaestus runs the parent's agent again with the failure, and the parent chooses to:
   - retry the subtask;
   - produce a revised plan, which as a new `task_plan` artifact follows the same approval rules; or
   - give up, which fails the parent.
+
+  **Built (first form)** for plans an agent submitted (not a council's, `councils.md`): when a subtask of the planning task's current plan fails (any reason but `access_denied`; a subtask someone cancelled still fails the parent), the plan's unfinished subtasks are cancelled (`plan-revising`), the planning task goes from `waiting` back to `queued` (`revise`, reason `subtask-failed`) with `planFailure` (`failedTaskId`, `failureReason`, `planArtifactId`, `revision`), and its next execution's prompt says how each subtask ended, with the failed one's last error and answer (quoted as data). Retrying is part of the revised plan: the agent submits a new `task_plan` for the work that's left (succeeded subtasks' commits are on the branch already), which follows the same checks and approval rules, becomes subtasks, and counts one more `revision` on the task's `plan`; anything but a plan as that run's outcome gives up, failing the task `subtask_failed` (`plan-abandoned`). After `MAX_PLAN_REVISIONS` (2) revisions the next failure fails the task as before. A person retrying the planning task starts again at revision 0. Partial artifacts aren't passed on yet.
 - **Subtasks from an automation template** have no orchestrating agent; for them the default is to retry per the retry policy, then fail the parent.
 
 ### Status
