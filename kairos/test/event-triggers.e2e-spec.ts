@@ -97,6 +97,8 @@ describe('Event triggers (e2e)', () => {
         needsReview: true,
         dueAt: null,
         source: { kind: 'person', reference: null },
+        templateId: null,
+        templateVersion: null,
       },
       from: 'in_progress',
       to,

@@ -12,6 +12,9 @@ import type {
   AcceptWorkHandoffData,
   AcceptWorkHandoffErrors,
   AcceptWorkHandoffResponses,
+  ArchiveWorkTemplateData,
+  ArchiveWorkTemplateErrors,
+  ArchiveWorkTemplateResponses,
   CancelWorkHandoffData,
   CancelWorkHandoffErrors,
   CancelWorkHandoffResponses,
@@ -24,9 +27,18 @@ import type {
   CreateWorkDependencyData,
   CreateWorkDependencyErrors,
   CreateWorkDependencyResponses,
+  CreateWorkFromTemplateData,
+  CreateWorkFromTemplateErrors,
+  CreateWorkFromTemplateResponses,
   CreateWorkItemData,
   CreateWorkItemErrors,
   CreateWorkItemResponses,
+  CreateWorkQueueData,
+  CreateWorkQueueErrors,
+  CreateWorkQueueResponses,
+  CreateWorkTemplateData,
+  CreateWorkTemplateErrors,
+  CreateWorkTemplateResponses,
   DeclineWorkHandoffData,
   DeclineWorkHandoffErrors,
   DeclineWorkHandoffResponses,
@@ -36,6 +48,9 @@ import type {
   DeleteWorkDependencyData,
   DeleteWorkDependencyErrors,
   DeleteWorkDependencyResponses,
+  DeleteWorkQueueData,
+  DeleteWorkQueueErrors,
+  DeleteWorkQueueResponses,
   EndWorkAssignmentData,
   EndWorkAssignmentErrors,
   EndWorkAssignmentResponses,
@@ -48,6 +63,12 @@ import type {
   GetWorkItemData,
   GetWorkItemErrors,
   GetWorkItemResponses,
+  GetWorkQueueData,
+  GetWorkQueueErrors,
+  GetWorkQueueResponses,
+  GetWorkTemplateData,
+  GetWorkTemplateErrors,
+  GetWorkTemplateResponses,
   LinkWorkArtifactData,
   LinkWorkArtifactErrors,
   LinkWorkArtifactResponses,
@@ -78,6 +99,15 @@ import type {
   ListWorkItemsData,
   ListWorkItemsErrors,
   ListWorkItemsResponses,
+  ListWorkQueueItemsData,
+  ListWorkQueueItemsErrors,
+  ListWorkQueueItemsResponses,
+  ListWorkQueuesData,
+  ListWorkQueuesErrors,
+  ListWorkQueuesResponses,
+  ListWorkTemplatesData,
+  ListWorkTemplatesErrors,
+  ListWorkTemplatesResponses,
   RequestWorkHandoffData,
   RequestWorkHandoffErrors,
   RequestWorkHandoffResponses,
@@ -93,6 +123,12 @@ import type {
   UpdateWorkItemData,
   UpdateWorkItemErrors,
   UpdateWorkItemResponses,
+  UpdateWorkQueueData,
+  UpdateWorkQueueErrors,
+  UpdateWorkQueueResponses,
+  UpdateWorkTemplateData,
+  UpdateWorkTemplateErrors,
+  UpdateWorkTemplateResponses,
 } from './types.gen.js';
 
 export type Options<
@@ -748,4 +784,276 @@ export const deleteWorkDependency = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/work-dependencies/{dependencyId}',
     ...options,
+  });
+
+/**
+ * A project's queues with `projectId`, otherwise the organization's for work outside any project. By name.
+ */
+export const listWorkQueues = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkQueuesData, ThrowOnError>,
+): RequestResult<ListWorkQueuesResponses, ListWorkQueuesErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListWorkQueuesResponses,
+    ListWorkQueuesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues',
+    ...options,
+  });
+
+/**
+ * A named view of the work in a project (or outside any) that waits
+ * for someone: its filter picks the work items, nothing is copied. A
+ * name is used once per project (`WORK_QUEUE_EXISTS`); at most 100
+ * queues per project (`WORK_QUEUE_LIMIT`).
+ *
+ */
+export const createWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkQueueData, ThrowOnError>,
+): RequestResult<
+  CreateWorkQueueResponses,
+  CreateWorkQueueErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkQueueResponses,
+    CreateWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The queue goes; its work items stay as they are.
+ */
+export const deleteWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteWorkQueueData, ThrowOnError>,
+): RequestResult<
+  DeleteWorkQueueResponses,
+  DeleteWorkQueueErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteWorkQueueResponses,
+    DeleteWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}',
+    ...options,
+  });
+
+export const getWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkQueueData, ThrowOnError>,
+): RequestResult<GetWorkQueueResponses, GetWorkQueueErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetWorkQueueResponses,
+    GetWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}',
+    ...options,
+  });
+
+/**
+ * Replaces its name, description, owner and filter; its project stays.
+ */
+export const updateWorkQueue = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkQueueData, ThrowOnError>,
+): RequestResult<
+  UpdateWorkQueueResponses,
+  UpdateWorkQueueErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkQueueResponses,
+    UpdateWorkQueueErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The work items its filter picks now, oldest first (first in, first
+ * out); the filter is applied as the work is now, so an item leaves the
+ * queue when it no longer matches (taken, done, moved on).
+ *
+ */
+export const listWorkQueueItems = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkQueueItemsData, ThrowOnError>,
+): RequestResult<
+  ListWorkQueueItemsResponses,
+  ListWorkQueueItemsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkQueueItemsResponses,
+    ListWorkQueueItemsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-queues/{queueId}/items',
+    ...options,
+  });
+
+/**
+ * Without `projectId`, the organization's templates (usable in any
+ * project and outside them); with it, the project's own and the
+ * organization's (`projectId` null), together by name; active ones
+ * unless `status` says otherwise.
+ *
+ */
+export const listWorkTemplates = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkTemplatesData, ThrowOnError>,
+): RequestResult<
+  ListWorkTemplatesResponses,
+  ListWorkTemplatesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkTemplatesResponses,
+    ListWorkTemplatesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates',
+    ...options,
+  });
+
+/**
+ * A reusable definition of a kind of work: the work item's fields and
+ * brief, its parts (children, one level), and who is responsible for
+ * each by default. A name is used once per project, or once among the
+ * organization's (`WORK_TEMPLATE_EXISTS`).
+ *
+ */
+export const createWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  CreateWorkTemplateResponses,
+  CreateWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkTemplateResponses,
+    CreateWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<GetWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  GetWorkTemplateResponses,
+  GetWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetWorkTemplateResponses,
+    GetWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}',
+    ...options,
+  });
+
+/**
+ * Replaces its name, description and content (its project stays); not
+ * an archived one (`WORK_TEMPLATE_ARCHIVED`). Work made from it before
+ * keeps what it was made with, and the `templateVersion` it came from.
+ *
+ */
+export const updateWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  UpdateWorkTemplateResponses,
+  UpdateWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkTemplateResponses,
+    UpdateWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * No new work from it; the work made from it stays. Archiving an archived one changes nothing.
+ */
+export const archiveWorkTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<ArchiveWorkTemplateData, ThrowOnError>,
+): RequestResult<
+  ArchiveWorkTemplateResponses,
+  ArchiveWorkTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ArchiveWorkTemplateResponses,
+    ArchiveWorkTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}/archive',
+    ...options,
+  });
+
+/**
+ * Makes the work the template describes, as `POST …/work-items` would:
+ * the work item, then each part as its child, each with its default
+ * responsible assigned (an agent made responsible is started by
+ * Kairos's `ergon.work-assigned` automations, as when assigned by
+ * hand). The request's fields replace the template's; a project's
+ * template makes work only in its project (`400` on `projectId`
+ * otherwise). Each work item records `templateId` and
+ * `templateVersion`. All or nothing.
+ *
+ */
+export const createWorkFromTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkFromTemplateData, ThrowOnError>,
+): RequestResult<
+  CreateWorkFromTemplateResponses,
+  CreateWorkFromTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkFromTemplateResponses,
+    CreateWorkFromTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-templates/{templateId}/work-items',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });

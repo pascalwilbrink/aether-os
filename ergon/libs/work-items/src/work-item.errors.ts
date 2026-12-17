@@ -113,3 +113,33 @@ export class HandoffResolvedError extends DomainError {
     super(`Handoff ${handoffId} was already ${status}.`, 'HANDOFF_RESOLVED');
   }
 }
+
+export class WorkQueueExistsError extends DomainError {
+  constructor(name: string) {
+    super(
+      `A work queue named "${name}" exists already here.`,
+      'WORK_QUEUE_EXISTS',
+    );
+  }
+}
+
+export class WorkQueueLimitError extends DomainError {
+  constructor(limit: number) {
+    super(`At most ${limit} work queues per project.`, 'WORK_QUEUE_LIMIT');
+  }
+}
+
+export class WorkTemplateExistsError extends DomainError {
+  constructor(name: string) {
+    super(
+      `A work template named "${name}" exists already here.`,
+      'WORK_TEMPLATE_EXISTS',
+    );
+  }
+}
+
+export class WorkTemplateArchivedError extends DomainError {
+  constructor(templateId: string) {
+    super(`Work template ${templateId} is archived.`, 'WORK_TEMPLATE_ARCHIVED');
+  }
+}

@@ -77,7 +77,10 @@ export class WorkItemMapper {
     source: WorkItemEntity['source'],
     createdBy: ApiTypes.Actor,
     now: Date,
-    creationKey: string | null = null,
+    origin: {
+      creationKey?: string | null;
+      template?: { id: string; version: number } | null;
+    } = {},
   ): WorkItemEntity {
     return Object.assign(new WorkItemEntity(), {
       id: uuidv7(),
@@ -88,7 +91,9 @@ export class WorkItemMapper {
       completedAt: null,
       source,
       createdBy,
-      creationKey,
+      creationKey: origin.creationKey ?? null,
+      templateId: origin.template?.id ?? null,
+      templateVersion: origin.template?.version ?? null,
       createdAt: now,
       updatedAt: now,
       version: 1,
@@ -123,6 +128,8 @@ export class WorkItemMapper {
       completedAt: entity.completedAt?.toISOString() ?? null,
       source: entity.source,
       responsible,
+      templateId: entity.templateId,
+      templateVersion: entity.templateVersion,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

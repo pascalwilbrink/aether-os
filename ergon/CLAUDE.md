@@ -8,7 +8,7 @@ Ergon is the Aether OS service for **work management and coordination**: one mod
 
 Package: **`@aether-os/ergon`**.
 
-Status: **built through roadmap step 10**: work items with their lifecycle and activity, assignments (to persons, teams, agents and councils), dependencies with cycle detection and derived Blocked, comments, artifacts linked to work, executions (Hephaestus's tasks and Kairos's workflow runs), handoffs, Ergon's tools for agents (an MCP tool server) and the `work-item.create` command, on port `3013` (What's built, below). This file is the agreed design for the rest. It says what Ergon owns, how it fits with the other services, and which rules its code must follow. Sections and lines marked **(Proposal)** are suggestions still to be decided. Everything else is a decision; change it on purpose, in this file, not by drifting in code.
+Status: **built through roadmap step 10, with queues and templates**: work items with their lifecycle and activity, assignments (to persons, teams, agents and councils), dependencies with cycle detection and derived Blocked, comments, artifacts linked to work, executions (Hephaestus's tasks and Kairos's workflow runs), handoffs, Ergon's tools for agents (an MCP tool server) and the `work-item.create` command, work queues and work templates, on port `3013` (What's built, below). This file is the agreed design for the rest. It says what Ergon owns, how it fits with the other services, and which rules its code must follow. Sections and lines marked **(Proposal)** are suggestions still to be decided. Everything else is a decision; change it on purpose, in this file, not by drifting in code.
 
 Read the root `../CLAUDE.md` first. It describes the platform, the shared conventions (Krepis, contracts, events, identity) and how the workspace is built. This file adds only what is particular to Ergon.
 
@@ -119,7 +119,7 @@ The same decision is written into `../docs/tasks.md` (Decisions) and `../hephaes
 - **Artifact relationships:** which inputs, outputs, references, evidence and deliverables belong to which work, with metadata. The content stays with its owner.
 - **Execution references:** which executions (by people, agents or workflows) were attempts at which work, with a projection of their state.
 - **Handoffs:** requests to transfer responsibility, and their outcome.
-- Later: **queues** and **templates** of work.
+- **Queues** and **templates** of work.
 
 ## Domain model
 
@@ -240,10 +240,22 @@ An input, output or reference belonging to work: documents, reports, designs, ar
 - **Who (decided):** anyone with the work item's write permission links and unlinks, on work of any status. Ergon checks nothing about the content (whether the file or pull request exists, or the caller may read it): the owner checks that when it's read.
 - **Linked by Ergon itself (decided):** a task's primary artifact (Hephaestus's `artifact.created` with `primary`) is linked as an `output` of the work item the task is for (its execution), with no actor. Its state follows `artifact.status-changed`, a pull request's (whoever linked it) Proxenos's `git.pull-request.updated` (with its URL), each in the owner's event order.
 
-### WorkQueue and WorkTemplate (later)
+### WorkQueue
 
-- **WorkQueue:** a named collection of work awaiting assignment, processing or review (for example, "triage for team X" or "needs human review"). **(Proposal)** defined by filters over work items plus an owner, not by copying items.
-- **WorkTemplate:** a reusable definition of a kind of work (fields, default assignees, children). **(Proposal)** relate it to Hephaestus's task templates rather than duplicating them, following the decision above (a task is the runtime unit).
+A named view of the work waiting for someone, such as "triage for team X" or "needs review by team Y" (decided, built).
+
+- **A filter, not a list (decided):** a queue holds no work items. It is a filter over the work of one scope, a project or the organization's work outside any project: statuses (the open ones, `backlog` to `in_review`, unless given), types, priorities, the owning department and team, who is responsible (`none` for unassigned work, or a person, team, agent or council) and who reviews it. Its work (`GET …/work-queues/{id}/items`) is what matches now, oldest first.
+- **An owner (decided):** a person or a team, checked like an assignee, who looks after the queue. It's recorded only; telling them when work arrives is Kerykes's, later.
+- **Names and limits (decided):** a name is unique in its scope (`WORK_QUEUE_EXISTS`), at most 100 queues per scope (`WORK_QUEUE_LIMIT`). Reading a queue and its work needs the scope's read permission, managing one its write permission, as for the work itself. Changing it takes `If-Match`; deleting it forgets only the filter.
+- **(Proposal)** ordering a queue by priority and due date, and leaving out blocked work, once someone asks; taking the next item from a queue ("pull"), which needs claiming rules.
+
+### WorkTemplate
+
+A reusable definition of a kind of work (decided, built): its type, title, description, priority, `needsReview`, the brief (requirements, expected outcome, constraints, acceptance criteria), who is responsible by default, and its parts (at most 50, each with the same fields and its own responsible one).
+
+- **Scope (decided):** the organization's (any member reads and uses them, `org:work:write` manages them) or a project's (that project's `work:*`). A name is unique in its scope (`WORK_TEMPLATE_EXISTS`). A template is changed in place (`If-Match`, its `version` counts changes) and archived, not deleted; an archived one makes no work (`WORK_TEMPLATE_ARCHIVED`).
+- **Making work from it (decided):** `POST …/work-templates/{id}/work-items` makes a work item and its parts in one transaction, with the caller's permissions, as `POST …/work-items` would: the request names the project (a project template's own by default, and only there), a parent, and may override the title, description, priority, status, due date, department and team. The default responsible ones are assigned as any assignment (so an agent made responsible starts through Kairos); one that's gone (an archived agent) refuses the whole thing. Each item records the template and the version it came from (`templateId`, `templateVersion`).
+- **Not Hephaestus's task templates (decided):** a work template describes the organization's work; Hephaestus's task templates describe a run (its acceptance criteria and verification). **(Proposal)** a work template naming a task template, for Kairos to pass on when it starts the agent.
 
 ## Tools for agents
 
@@ -337,7 +349,9 @@ Ergon follows the platform's messaging conventions (`../docs/events.md`), throug
 - `work-comment.created`, `.updated`, `.deleted` (never the text);
 - `work-artifact.linked`, `.unlinked`;
 - `work-handoff.requested`, `.resolved` (a takeover by the caller is both at once);
-- `work-execution.started`, `.completed`.
+- `work-execution.started`, `.completed`;
+- `work-queue.created`, `.updated`, `.deleted`;
+- `work-template.created`, `.updated`, `.archived`.
 
 Blocked is derived and has no event.
 
@@ -408,7 +422,7 @@ The first implementation lays the foundation of work management, in this order:
 9. **Event contracts and the outbox:** the AsyncAPI spec comes with step 1. Every later step adds its events there.
 10. **Tool contracts for agents** (built: Tools for agents, below, and the `work-item.create` command).
 
-Later: queues, templates, scheduling and planning (estimates, cycles, roadmaps).
+Then queues and templates (built). Later: scheduling and planning (estimates, cycles, roadmaps), configurable types.
 
 Steps 1 to 7 and 10 are built (What's built, below), with the AsyncAPI spec's events (step 9); step 8's contracts are those of the steps so far.
 
@@ -426,6 +440,8 @@ The first slice, on port `3013` with its own database `ergon`:
 - **Dependencies:** `POST …/work-dependencies` (`blocks` or `relates_to`, across the organization's projects, `work:write` on both sides), `DELETE …/work-dependencies/{id}`, `GET …/work-items/{id}/dependencies` (at most 200 per work item). A `blocks` edge that would close a cycle is refused (`domain/dependency-graph.ts`, with a recursive query for what the blocked item leads to, under a per-organization advisory lock); `relates_to` is stored once, smaller ID first.
 - **Permissions** (Krepis): `work:read` / `work:write` in a project, `org:work:read` / `org:work:write` for work outside any project (never with a token limited to one project); session tokens read only. Routes check the organization (`org:read`); `WorkAccess` checks the work item's scope. Writes ask Polis whether the organization and project accept them (`libs/tenancy`, Ergon's own Pistis client `ergon`).
 - **Executions** (`WorkExecutionsService`, `work_executions`, migration `WorkExecutions`): Hephaestus's `task.created` with a `workContext` naming a work item of the organization makes an execution (the task, agent, agent version; one per task), and `task.status-changed`, `.succeeded`, `.failed` and `.cancelled` keep its status, failure reason, primary artifact and end in step, in the task's event order (`sourceVersion`; a retried task runs, and ends, again). Kairos's `workflow-run.started` naming a work item of the organization makes a `workflow` execution (the run, workflow and version; one per run, status `running`), and `workflow-run.ended` records how it ended (its `failureCode` as the failure reason; migration `WorkflowExecutions`); `executor` tells them apart. `GET …/work-items/{id}/executions` (newest first, the work item's read permission). Activity `execution_started` / `execution_finished` and events `work-execution.started` / `.completed`. **Ergon's own transitions** (decided; no actor, `WorkItemsService.advance`, each only where the lifecycle allows it): a task created moves its work item from `backlog` or `todo` to `in_progress`; a task succeeded moves it from `in_progress` to `in_review`, for a person to decide (never to `done` by itself); a failed or cancelled task changes only its record, and the agent stays responsible. A workflow run moves its work item like a task when it starts; its end changes only its record (its task steps are tasks, which move the work themselves, and its approval steps already asked people). Hephaestus stays the source of truth; reviews of its drafts stay there.
+- **Queues** (`WorkQueuesService`, `work_queues`, migration `WorkQueues`; `test/work-queues.e2e-spec.ts`): `GET`/`POST …/work-queues` (a project's with `projectId`), `GET`/`PUT`/`DELETE …/work-queues/{id}`, `GET …/work-queues/{id}/items` (`WorkItemStore.pageMatching`). Events `work-queue.*`.
+- **Templates** (`WorkTemplatesService`, `work_templates` and `work_items.template_id` / `template_version`, migration `WorkTemplates`; `test/work-templates.e2e-spec.ts`): `GET`/`POST …/work-templates` (with `projectId`, that project's and the organization's; `status`), `GET`/`PUT …/work-templates/{id}`, `POST …/{id}/archive`, `POST …/{id}/work-items`. Events `work-template.*`.
 - **Tools for agents** (`libs/work-items/src/tools`: `workToolServer`, an `McpServer` per request on Ergon's services, and `WorkToolsController`; `test/work-tools.e2e-spec.ts`): above.
 - **Commands** (`WorkItemCommands`, `work-item-commands.ts`; `work_items.creation_key`, migration `WorkItemCreationKeys`; `test/work-item-commands.e2e-spec.ts`): `work-item.create`, above.
 - **Events** through the outbox to `ergon.events`; consumed: Polis's `person.*` and `team.archived`, Agora's `agent.created` / `.archived` and `council.created` / `.archived`, Hephaestus's `task.*`, `artifact.created` and `artifact.status-changed`, Proxenos's `git.pull-request.updated`, and Kairos's `workflow-run.started` and `.ended` (queues `ergon.polis-events`, `ergon.agora-events`, `ergon.hephaestus-events`, `ergon.proxenos-events`, `ergon.kairos-events`).

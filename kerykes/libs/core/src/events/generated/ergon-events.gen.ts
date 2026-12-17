@@ -350,6 +350,93 @@ export interface WorkItemUpdated {
   changedFields: string[];
 }
 
+/**
+ * Payload of `work-queue.created`.
+ */
+export interface WorkQueueCreated {
+  queueId: string;
+  projectId: string | null;
+  name: string;
+  /**
+   * Who looks after it (a person or a team), if anyone.
+   */
+  owner: null | {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+  };
+}
+
+/**
+ * Payload of `work-queue.deleted`.
+ */
+export interface WorkQueueDeleted {
+  queueId: string;
+  projectId: string | null;
+  name: string;
+  /**
+   * Who looks after it (a person or a team), if anyone.
+   */
+  owner: null | {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+  };
+}
+
+/**
+ * Payload of `work-queue.updated`.
+ */
+export interface WorkQueueUpdated {
+  queueId: string;
+  projectId: string | null;
+  name: string;
+  /**
+   * Who looks after it (a person or a team), if anyone.
+   */
+  owner: null | {
+    kind: 'person' | 'team' | 'agent' | 'council';
+    id: string;
+  };
+}
+
+/**
+ * Payload of `work-template.archived`.
+ */
+export interface WorkTemplateArchived {
+  templateId: string;
+  /**
+   * Null for the organization's.
+   */
+  projectId: string | null;
+  name: string;
+  status: 'active' | 'archived';
+}
+
+/**
+ * Payload of `work-template.created`.
+ */
+export interface WorkTemplateCreated {
+  templateId: string;
+  /**
+   * Null for the organization's.
+   */
+  projectId: string | null;
+  name: string;
+  status: 'active' | 'archived';
+}
+
+/**
+ * Payload of `work-template.updated`.
+ */
+export interface WorkTemplateUpdated {
+  templateId: string;
+  /**
+   * Null for the organization's.
+   */
+  projectId: string | null;
+  name: string;
+  status: 'active' | 'archived';
+}
+
 /** Every Ergon event type, mapped to its payload. */
 export interface ErgonEventPayloads {
   'work-artifact.linked': WorkArtifactLinked;
@@ -368,6 +455,12 @@ export interface ErgonEventPayloads {
   'work-item.created': WorkItemCreated;
   'work-item.status-changed': WorkItemStatusChanged;
   'work-item.updated': WorkItemUpdated;
+  'work-queue.created': WorkQueueCreated;
+  'work-queue.deleted': WorkQueueDeleted;
+  'work-queue.updated': WorkQueueUpdated;
+  'work-template.archived': WorkTemplateArchived;
+  'work-template.created': WorkTemplateCreated;
+  'work-template.updated': WorkTemplateUpdated;
 }
 
 export type ErgonEventType = keyof ErgonEventPayloads;
@@ -390,6 +483,12 @@ export const ERGON_EVENT_TYPES = [
   'work-item.created',
   'work-item.status-changed',
   'work-item.updated',
+  'work-queue.created',
+  'work-queue.deleted',
+  'work-queue.updated',
+  'work-template.archived',
+  'work-template.created',
+  'work-template.updated',
 ] as const satisfies readonly ErgonEventType[];
 
 /** Every command Ergon accepts, mapped to its payload. */

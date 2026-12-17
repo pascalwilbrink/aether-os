@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ergon API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Work management (`../ergon/CLAUDE.md`): **work items** that people and
     agents do together, who is **assigned** to them, the **dependencies**
@@ -37,6 +37,8 @@ tags:
   - name: artifacts
   - name: activity
   - name: executions
+  - name: queues
+  - name: templates
 
 paths:
   /v1/organizations/{organizationId}/work-items:
@@ -766,6 +768,321 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/organizations/{organizationId}/work-queues:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [queues]
+      operationId: listWorkQueues
+      x-permission: "`work:read` in `projectId`, or `org:work:read` without it"
+      description: A project's queues with `projectId`, otherwise the organization's for work outside any project. By name.
+      parameters:
+        - name: projectId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: By name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkQueuePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [queues]
+      operationId: createWorkQueue
+      x-permission: "`work:write` in `projectId`, or `org:work:write` without it"
+      description: |
+        A named view of the work in a project (or outside any) that waits
+        for someone: its filter picks the work items, nothing is copied. A
+        name is used once per project (`WORK_QUEUE_EXISTS`); at most 100
+        queues per project (`WORK_QUEUE_LIMIT`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkQueueRequest" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkQueueResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-queues/{queueId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/QueueId"
+    get:
+      tags: [queues]
+      operationId: getWorkQueue
+      x-permission: "`work:read` (`org:work:read` outside a project)"
+      responses:
+        "200":
+          description: The queue
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkQueueResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [queues]
+      operationId: updateWorkQueue
+      x-permission: "`work:write` (`org:work:write` outside a project)"
+      description: Replaces its name, description, owner and filter; its project stays.
+      parameters:
+        - $ref: "#/components/parameters/ResourceIfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkQueueUpdate" }
+      responses:
+        "200":
+          description: The changed queue
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkQueueResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [queues]
+      operationId: deleteWorkQueue
+      x-permission: "`work:write` (`org:work:write` outside a project)"
+      description: The queue goes; its work items stay as they are.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-queues/{queueId}/items:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/QueueId"
+    get:
+      tags: [queues]
+      operationId: listWorkQueueItems
+      x-permission: "`work:read` (`org:work:read` outside a project)"
+      description: |
+        The work items its filter picks now, oldest first (first in, first
+        out); the filter is applied as the work is now, so an item leaves the
+        queue when it no longer matches (taken, done, moved on).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkItemPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/work-templates:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [templates]
+      operationId: listWorkTemplates
+      x-permission: "`org:read` for the organization's templates; `work:read` in `projectId` for a project's"
+      description: |
+        Without `projectId`, the organization's templates (usable in any
+        project and outside them); with it, the project's own and the
+        organization's (`projectId` null), together by name; active ones
+        unless `status` says otherwise.
+      parameters:
+        - name: projectId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/WorkTemplateStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: By name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkTemplatePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [templates]
+      operationId: createWorkTemplate
+      x-permission: "`work:write` in `projectId`, or `org:work:write` for the organization's"
+      description: |
+        A reusable definition of a kind of work: the work item's fields and
+        brief, its parts (children, one level), and who is responsible for
+        each by default. A name is used once per project, or once among the
+        organization's (`WORK_TEMPLATE_EXISTS`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkTemplateRequest" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkTemplateResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-templates/{templateId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
+    get:
+      tags: [templates]
+      operationId: getWorkTemplate
+      x-permission: "`org:read` for the organization's; `work:read` for a project's"
+      responses:
+        "200":
+          description: The template
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkTemplateResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [templates]
+      operationId: updateWorkTemplate
+      x-permission: "`work:write` for a project's, `org:work:write` for the organization's"
+      description: |
+        Replaces its name, description and content (its project stays); not
+        an archived one (`WORK_TEMPLATE_ARCHIVED`). Work made from it before
+        keeps what it was made with, and the `templateVersion` it came from.
+      parameters:
+        - $ref: "#/components/parameters/ResourceIfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkTemplateUpdate" }
+      responses:
+        "200":
+          description: The changed template
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkTemplateResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-templates/{templateId}/archive:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
+    post:
+      tags: [templates]
+      operationId: archiveWorkTemplate
+      x-permission: "`work:write` for a project's, `org:work:write` for the organization's"
+      description: No new work from it; the work made from it stays. Archiving an archived one changes nothing.
+      responses:
+        "200":
+          description: The archived template
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkTemplateResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/work-templates/{templateId}/work-items:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
+    post:
+      tags: [templates]
+      operationId: createWorkFromTemplate
+      x-permission: "the template's read permission, and `work:write` where the work goes (`org:work:write` outside a project)"
+      description: |
+        Makes the work the template describes, as `POST …/work-items` would:
+        the work item, then each part as its child, each with its default
+        responsible assigned (an agent made responsible is started by
+        Kairos's `ergon.work-assigned` automations, as when assigned by
+        hand). The request's fields replace the template's; a project's
+        template makes work only in its project (`400` on `projectId`
+        otherwise). Each work item records `templateId` and
+        `templateVersion`. All or nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkFromTemplateRequest" }
+      responses:
+        "201":
+          description: The work item (its parts are its children)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkItemResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
 components:
   parameters:
     OrganizationId:
@@ -803,6 +1120,22 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    QueueId:
+      name: queueId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TemplateId:
+      name: templateId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ResourceIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: Its `version` as read; leave it out to skip the check.
+      schema: { type: string, maxLength: 32 }
     CommentIfMatch:
       name: If-Match
       in: header
@@ -871,6 +1204,10 @@ components:
         - ARTIFACT_LIMIT
         - HANDOFF_PENDING
         - HANDOFF_RESOLVED
+        - WORK_QUEUE_EXISTS
+        - WORK_QUEUE_LIMIT
+        - WORK_TEMPLATE_EXISTS
+        - WORK_TEMPLATE_ARCHIVED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1069,6 +1406,8 @@ components:
         - completedAt
         - source
         - responsible
+        - templateId
+        - templateVersion
         - createdBy
         - createdAt
         - updatedAt
@@ -1119,6 +1458,13 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/Assignee"
+        templateId:
+          type: [string, "null"]
+          format: uuid
+          description: The work template it was made from, if any.
+        templateVersion:
+          type: [integer, "null"]
+          description: The template's `version` it was made from.
         createdBy: { $ref: "#/components/schemas/Actor" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -1654,6 +2000,269 @@ components:
       type: string
       enum: [agent, workflow]
       description: What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
+    # ---------- queues ----------
+    WorkQueueResponsible:
+      type: object
+      additionalProperties: false
+      description: |
+        Whose work it is: `none` for work nobody is responsible for (to be
+        taken), or one assignee responsible for it (`id` required).
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [none, person, team, agent, council] }
+        id: { type: string, format: uuid }
+    WorkQueueFilter:
+      type: object
+      additionalProperties: false
+      description: |
+        Which work items are in the queue: all of the given conditions,
+        each list meaning one of them. Without `statuses`, the open ones
+        (`backlog`, `todo`, `in_progress`, `in_review`).
+      properties:
+        statuses:
+          type: array
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/WorkItemStatus" }
+        types:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/WorkItemType" }
+        priorities:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/WorkItemPriority" }
+        departmentId:
+          type: string
+          format: uuid
+          description: Work this department owns.
+        teamId:
+          type: string
+          format: uuid
+          description: Work this team owns.
+        responsible: { $ref: "#/components/schemas/WorkQueueResponsible" }
+        reviewer:
+          description: Work this assignee is an active reviewer of (e.g. "needs review by team X").
+          $ref: "#/components/schemas/WorkQueueAssignee"
+    WorkQueueAssignee:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { $ref: "#/components/schemas/AssigneeKind" }
+        id: { type: string, format: uuid }
+    WorkQueueUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, filter]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 4000 }
+        owner:
+          description: Who looks after the queue (a person or a team), if anyone; it grants nothing.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WorkQueueAssignee"
+        filter: { $ref: "#/components/schemas/WorkQueueFilter" }
+    WorkQueueRequest:
+      type: object
+      additionalProperties: false
+      required: [name, filter]
+      properties:
+        projectId: { type: [string, "null"], format: uuid }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 4000 }
+        owner:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WorkQueueAssignee"
+        filter: { $ref: "#/components/schemas/WorkQueueFilter" }
+    WorkQueueResponse:
+      type: object
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          name,
+          description,
+          owner,
+          filter,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: [string, "null"], format: uuid }
+        name: { type: string }
+        description: { type: string }
+        owner:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WorkQueueAssignee"
+        filter: { $ref: "#/components/schemas/WorkQueueFilter" }
+        createdBy: { $ref: "#/components/schemas/Actor" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    # ---------- templates ----------
+    WorkTemplateStatus:
+      type: string
+      enum: [active, archived]
+    WorkTemplatePart:
+      type: object
+      additionalProperties: false
+      description: A part of the work, made as a child of the work item.
+      required: [type, title]
+      properties:
+        type: { $ref: "#/components/schemas/WorkItemType" }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, maxLength: 65536 }
+        priority: { $ref: "#/components/schemas/WorkItemPriority" }
+        needsReview: { type: boolean }
+        requirements:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        expectedOutcome: { type: [string, "null"], maxLength: 65536 }
+        constraints:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        acceptanceCriteria:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        responsible:
+          description: Who is responsible for work made from it, by default (checked like an assignment).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Assignee"
+    WorkTemplateContent:
+      type: object
+      additionalProperties: false
+      description: The work item a template makes, and its parts.
+      required: [type, title]
+      properties:
+        type: { $ref: "#/components/schemas/WorkItemType" }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, maxLength: 65536 }
+        priority: { $ref: "#/components/schemas/WorkItemPriority" }
+        needsReview: { type: boolean }
+        requirements:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        expectedOutcome: { type: [string, "null"], maxLength: 65536 }
+        constraints:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        acceptanceCriteria:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkBriefItem" }
+        responsible:
+          description: Who is responsible for work made from it, by default (checked like an assignment).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Assignee"
+        parts:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/WorkTemplatePart" }
+    WorkTemplateUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, content]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 4000 }
+        content: { $ref: "#/components/schemas/WorkTemplateContent" }
+    WorkTemplateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, content]
+      properties:
+        projectId:
+          type: [string, "null"]
+          format: uuid
+          description: The project it belongs to; none for the organization's, usable everywhere.
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 4000 }
+        content: { $ref: "#/components/schemas/WorkTemplateContent" }
+    WorkTemplateResponse:
+      type: object
+      required:
+        [
+          id,
+          organizationId,
+          projectId,
+          name,
+          description,
+          content,
+          status,
+          createdBy,
+          createdAt,
+          updatedAt,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId: { type: [string, "null"], format: uuid }
+        name: { type: string }
+        description: { type: string }
+        content: { $ref: "#/components/schemas/WorkTemplateContent" }
+        status: { $ref: "#/components/schemas/WorkTemplateStatus" }
+        createdBy: { $ref: "#/components/schemas/Actor" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    WorkTemplatePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkTemplateResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+    WorkFromTemplateRequest:
+      type: object
+      additionalProperties: false
+      description: Where the work goes, and what replaces the template's fields.
+      properties:
+        projectId: { type: [string, "null"], format: uuid }
+        parentId: { type: [string, "null"], format: uuid }
+        status:
+          type: string
+          enum: [backlog, todo]
+          description: Where the work item and its parts start (default `backlog`).
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, maxLength: 65536 }
+        priority: { $ref: "#/components/schemas/WorkItemPriority" }
+        dueAt: { type: [string, "null"], format: date-time }
+        departmentId: { type: [string, "null"], format: uuid }
+        teamId: { type: [string, "null"], format: uuid }
+        source: { $ref: "#/components/schemas/WorkItemSource" }
+
+    WorkQueuePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkQueueResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
     WorkExecutionPage:
       type: object
       required: [items, nextCursor]

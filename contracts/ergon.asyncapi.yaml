@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -15,7 +15,7 @@ info:
     removed), `work-comment.*` the comment (its `version`: 1 written, one
     more for each edit and the deletion), `work-artifact.*` the link (1
     linked, 2 unlinked), `work-handoff.*` the handoff (1 requested, 2
-    decided) and `work-execution.*` the execution (1 started, one more
+    decided), `work-queue.*` the queue and `work-template.*` the template (their `version`) and `work-execution.*` the execution (1 started, one more
     each time its task finishes). `projectId` is null for work outside any
     project; a dependency's is its `to` work item's.
 
@@ -80,6 +80,15 @@ channels:
         { $ref: "#/components/messages/workExecutionCompleted" }
       workItemCreateRejected:
         { $ref: "#/components/messages/workItemCreateRejected" }
+      workQueueCreated: { $ref: "#/components/messages/workQueueCreated" }
+      workQueueUpdated: { $ref: "#/components/messages/workQueueUpdated" }
+      workQueueDeleted: { $ref: "#/components/messages/workQueueDeleted" }
+      workTemplateCreated:
+        { $ref: "#/components/messages/workTemplateCreated" }
+      workTemplateUpdated:
+        { $ref: "#/components/messages/workTemplateUpdated" }
+      workTemplateArchived:
+        { $ref: "#/components/messages/workTemplateArchived" }
 
   ergonCommands:
     address: ergon.commands
@@ -121,6 +130,12 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
       - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
       - $ref: "#/channels/ergonEvents/messages/workItemCreateRejected"
+      - $ref: "#/channels/ergonEvents/messages/workQueueCreated"
+      - $ref: "#/channels/ergonEvents/messages/workQueueUpdated"
+      - $ref: "#/channels/ergonEvents/messages/workQueueDeleted"
+      - $ref: "#/channels/ergonEvents/messages/workTemplateCreated"
+      - $ref: "#/channels/ergonEvents/messages/workTemplateUpdated"
+      - $ref: "#/channels/ergonEvents/messages/workTemplateArchived"
 
 components:
   messages:
@@ -309,6 +324,66 @@ components:
             properties:
               eventType: { const: work-execution.completed }
               payload: { $ref: "#/components/schemas/WorkExecution" }
+    workQueueCreated:
+      name: work-queue.created
+      summary: A work queue was made.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-queue.created }
+              payload: { $ref: "#/components/schemas/WorkQueueChanged" }
+    workQueueUpdated:
+      name: work-queue.updated
+      summary: A work queue's name, owner or filter changed.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-queue.updated }
+              payload: { $ref: "#/components/schemas/WorkQueueChanged" }
+    workQueueDeleted:
+      name: work-queue.deleted
+      summary: A work queue was deleted (its work stays).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-queue.deleted }
+              payload: { $ref: "#/components/schemas/WorkQueueChanged" }
+    workTemplateCreated:
+      name: work-template.created
+      summary: A work template was made.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-template.created }
+              payload: { $ref: "#/components/schemas/WorkTemplateChanged" }
+    workTemplateUpdated:
+      name: work-template.updated
+      summary: A work template's name, description or content changed.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-template.updated }
+              payload: { $ref: "#/components/schemas/WorkTemplateChanged" }
+    workTemplateArchived:
+      name: work-template.archived
+      summary: A work template was archived, so no new work comes from it.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-template.archived }
+              payload: { $ref: "#/components/schemas/WorkTemplateChanged" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -576,6 +651,40 @@ components:
           type: string
           enum: [file, pull_request, knowledge_item, task_artifact, link]
         title: { type: string }
+    WorkQueueChanged:
+      type: object
+      additionalProperties: false
+      required: [queueId, projectId, name, owner]
+      properties:
+        queueId: { $ref: "#/components/schemas/Uuid" }
+        projectId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name: { type: string }
+        owner:
+          description: Who looks after it (a person or a team), if anyone.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [kind, id]
+              properties:
+                kind: { type: string, enum: [person, team, agent, council] }
+                id: { $ref: "#/components/schemas/Uuid" }
+    WorkTemplateChanged:
+      type: object
+      additionalProperties: false
+      required: [templateId, projectId, name, status]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        projectId:
+          description: Null for the organization's.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        name: { type: string }
+        status: { type: string, enum: [active, archived] }
     WorkExecution:
       type: object
       additionalProperties: false

@@ -20,6 +20,8 @@ import {
   WorkDependencyEntity,
   WorkExecutionEntity,
   WorkHandoffEntity,
+  WorkQueueEntity,
+  WorkTemplateEntity,
   WorkItemEntity,
 } from '../../libs/work-items/src/entities/index.js';
 
@@ -35,6 +37,8 @@ export const entities = [
   WorkArtifactEntity,
   WorkArtifactLinkEntity,
   WorkHandoffEntity,
+  WorkQueueEntity,
+  WorkTemplateEntity,
   PersonEntity,
   AgentEntity,
   CouncilEntity,

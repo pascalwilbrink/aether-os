@@ -826,6 +826,8 @@ describe('Workflows (e2e)', () => {
       startedAt: null,
       completedAt: null,
       source: { kind: 'person', reference: null },
+      templateId: null,
+      templateVersion: null,
       responsible: { kind: 'agent', id: AGENT, versionId: null },
       createdBy: {
         sub: 'user-1',

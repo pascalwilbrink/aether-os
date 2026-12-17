@@ -495,6 +495,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/work-queues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description A project's queues with `projectId`, otherwise the organization's for work outside any project. By name. */
+        get: operations["listWorkQueues"];
+        put?: never;
+        /**
+         * @description A named view of the work in a project (or outside any) that waits
+         *     for someone: its filter picks the work items, nothing is copied. A
+         *     name is used once per project (`WORK_QUEUE_EXISTS`); at most 100
+         *     queues per project (`WORK_QUEUE_LIMIT`).
+         */
+        post: operations["createWorkQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-queues/{queueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkQueue"];
+        /** @description Replaces its name, description, owner and filter; its project stays. */
+        put: operations["updateWorkQueue"];
+        post?: never;
+        /** @description The queue goes; its work items stay as they are. */
+        delete: operations["deleteWorkQueue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-queues/{queueId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The work items its filter picks now, oldest first (first in, first
+         *     out); the filter is applied as the work is now, so an item leaves the
+         *     queue when it no longer matches (taken, done, moved on).
+         */
+        get: operations["listWorkQueueItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Without `projectId`, the organization's templates (usable in any
+         *     project and outside them); with it, the project's own and the
+         *     organization's (`projectId` null), together by name; active ones
+         *     unless `status` says otherwise.
+         */
+        get: operations["listWorkTemplates"];
+        put?: never;
+        /**
+         * @description A reusable definition of a kind of work: the work item's fields and
+         *     brief, its parts (children, one level), and who is responsible for
+         *     each by default. A name is used once per project, or once among the
+         *     organization's (`WORK_TEMPLATE_EXISTS`).
+         */
+        post: operations["createWorkTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkTemplate"];
+        /**
+         * @description Replaces its name, description and content (its project stays); not
+         *     an archived one (`WORK_TEMPLATE_ARCHIVED`). Work made from it before
+         *     keeps what it was made with, and the `templateVersion` it came from.
+         */
+        put: operations["updateWorkTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-templates/{templateId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description No new work from it; the work made from it stays. Archiving an archived one changes nothing. */
+        post: operations["archiveWorkTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-templates/{templateId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Makes the work the template describes, as `POST …/work-items` would:
+         *     the work item, then each part as its child, each with its default
+         *     responsible assigned (an agent made responsible is started by
+         *     Kairos's `ergon.work-assigned` automations, as when assigned by
+         *     hand). The request's fields replace the template's; a project's
+         *     template makes work only in its project (`400` on `projectId`
+         *     otherwise). Each work item records `templateId` and
+         *     `templateVersion`. All or nothing.
+         */
+        post: operations["createWorkFromTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -532,7 +705,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED" | "ARTIFACT_ALREADY_LINKED" | "ARTIFACT_LIMIT" | "HANDOFF_PENDING" | "HANDOFF_RESOLVED";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED" | "ARTIFACT_ALREADY_LINKED" | "ARTIFACT_LIMIT" | "HANDOFF_PENDING" | "HANDOFF_RESOLVED" | "WORK_QUEUE_EXISTS" | "WORK_QUEUE_LIMIT" | "WORK_TEMPLATE_EXISTS" | "WORK_TEMPLATE_ARCHIVED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -693,6 +866,13 @@ export interface components {
             };
             /** @description The active `responsible` assignee, if any. */
             responsible: null | components["schemas"]["Assignee"];
+            /**
+             * Format: uuid
+             * @description The work template it was made from, if any.
+             */
+            templateId: string | null;
+            /** @description The template's `version` it was made from. */
+            templateVersion: number | null;
             createdBy: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -1068,6 +1248,171 @@ export interface components {
          * @enum {string}
          */
         WorkExecutor: "agent" | "workflow";
+        /**
+         * @description Whose work it is: `none` for work nobody is responsible for (to be
+         *     taken), or one assignee responsible for it (`id` required).
+         */
+        WorkQueueResponsible: {
+            /** @enum {string} */
+            kind: "none" | "person" | "team" | "agent" | "council";
+            /** Format: uuid */
+            id?: string;
+        };
+        /**
+         * @description Which work items are in the queue: all of the given conditions,
+         *     each list meaning one of them. Without `statuses`, the open ones
+         *     (`backlog`, `todo`, `in_progress`, `in_review`).
+         */
+        WorkQueueFilter: {
+            statuses?: components["schemas"]["WorkItemStatus"][];
+            types?: components["schemas"]["WorkItemType"][];
+            priorities?: components["schemas"]["WorkItemPriority"][];
+            /**
+             * Format: uuid
+             * @description Work this department owns.
+             */
+            departmentId?: string;
+            /**
+             * Format: uuid
+             * @description Work this team owns.
+             */
+            teamId?: string;
+            responsible?: components["schemas"]["WorkQueueResponsible"];
+            /** @description Work this assignee is an active reviewer of (e.g. "needs review by team X"). */
+            reviewer?: components["schemas"]["WorkQueueAssignee"];
+        };
+        WorkQueueAssignee: {
+            kind: components["schemas"]["AssigneeKind"];
+            /** Format: uuid */
+            id: string;
+        };
+        WorkQueueUpdate: {
+            name: string;
+            description?: string;
+            /** @description Who looks after the queue (a person or a team), if anyone; it grants nothing. */
+            owner?: null | components["schemas"]["WorkQueueAssignee"];
+            filter: components["schemas"]["WorkQueueFilter"];
+        };
+        WorkQueueRequest: {
+            /** Format: uuid */
+            projectId?: string | null;
+            name: string;
+            description?: string;
+            owner?: null | components["schemas"]["WorkQueueAssignee"];
+            filter: components["schemas"]["WorkQueueFilter"];
+        };
+        WorkQueueResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string | null;
+            name: string;
+            description: string;
+            owner: null | components["schemas"]["WorkQueueAssignee"];
+            filter: components["schemas"]["WorkQueueFilter"];
+            createdBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        /** @enum {string} */
+        WorkTemplateStatus: "active" | "archived";
+        /** @description A part of the work, made as a child of the work item. */
+        WorkTemplatePart: {
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            needsReview?: boolean;
+            requirements?: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome?: string | null;
+            constraints?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkBriefItem"][];
+            /** @description Who is responsible for work made from it, by default (checked like an assignment). */
+            responsible?: null | components["schemas"]["Assignee"];
+        };
+        /** @description The work item a template makes, and its parts. */
+        WorkTemplateContent: {
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            needsReview?: boolean;
+            requirements?: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome?: string | null;
+            constraints?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkBriefItem"][];
+            /** @description Who is responsible for work made from it, by default (checked like an assignment). */
+            responsible?: null | components["schemas"]["Assignee"];
+            parts?: components["schemas"]["WorkTemplatePart"][];
+        };
+        WorkTemplateUpdate: {
+            name: string;
+            description?: string;
+            content: components["schemas"]["WorkTemplateContent"];
+        };
+        WorkTemplateRequest: {
+            /**
+             * Format: uuid
+             * @description The project it belongs to; none for the organization's, usable everywhere.
+             */
+            projectId?: string | null;
+            name: string;
+            description?: string;
+            content: components["schemas"]["WorkTemplateContent"];
+        };
+        WorkTemplateResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string | null;
+            name: string;
+            description: string;
+            content: components["schemas"]["WorkTemplateContent"];
+            status: components["schemas"]["WorkTemplateStatus"];
+            createdBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        WorkTemplatePage: {
+            items: components["schemas"]["WorkTemplateResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description Where the work goes, and what replaces the template's fields. */
+        WorkFromTemplateRequest: {
+            /** Format: uuid */
+            projectId?: string | null;
+            /** Format: uuid */
+            parentId?: string | null;
+            /**
+             * @description Where the work item and its parts start (default `backlog`).
+             * @enum {string}
+             */
+            status?: "backlog" | "todo";
+            title?: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            /** Format: date-time */
+            dueAt?: string | null;
+            /** Format: uuid */
+            departmentId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+            source?: components["schemas"]["WorkItemSource"];
+        };
+        WorkQueuePage: {
+            items: components["schemas"]["WorkQueueResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
         WorkExecutionPage: {
             items: components["schemas"]["WorkExecutionResponse"][];
             nextCursor: components["schemas"]["NextCursor"];
@@ -1178,6 +1523,10 @@ export interface components {
         CommentId: string;
         HandoffId: string;
         LinkId: string;
+        QueueId: string;
+        TemplateId: string;
+        /** @description Its `version` as read; leave it out to skip the check. */
+        ResourceIfMatch: string;
         /** @description The comment's `version` as read; leave it out to skip the check. */
         CommentIfMatch: string;
         /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
@@ -2130,6 +2479,401 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkQueues: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description By name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueuePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkQueueRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Its `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["ResourceIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkQueueUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed queue */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkQueueItems: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTemplates: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: components["schemas"]["WorkTemplateStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description By name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Its `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["ResourceIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    archiveWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archived template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createWorkFromTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkFromTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The work item (its parts are its children) */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
             503: components["responses"]["Unavailable"];
         };
     };

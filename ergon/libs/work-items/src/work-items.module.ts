@@ -9,6 +9,8 @@ import {
   WorkArtifactEntity,
   WorkArtifactLinkEntity,
   WorkHandoffEntity,
+  WorkQueueEntity,
+  WorkTemplateEntity,
   WorkAssignmentEntity,
   WorkCommentEntity,
   WorkCommentRevisionEntity,
@@ -35,6 +37,12 @@ import { WorkCommentsService } from './work-comments.service.js';
 import { WorkDependenciesController } from './work-dependencies.controller.js';
 import { WorkDependenciesService } from './work-dependencies.service.js';
 import { WorkExecutionsService } from './work-executions.service.js';
+import { WorkTemplateMapper } from './work-template.mapper.js';
+import { WorkTemplatesController } from './work-templates.controller.js';
+import { WorkTemplatesService } from './work-templates.service.js';
+import { WorkQueueMapper } from './work-queue.mapper.js';
+import { WorkQueuesController } from './work-queues.controller.js';
+import { WorkQueuesService } from './work-queues.service.js';
 import { WorkItemCommands } from './work-item-commands.js';
 import { WorkItemMapper } from './work-item.mapper.js';
 import { WorkItemStore } from './work-item.store.js';
@@ -55,6 +63,8 @@ import { WorkItemsService } from './work-items.service.js';
       WorkArtifactEntity,
       WorkArtifactLinkEntity,
       WorkHandoffEntity,
+      WorkQueueEntity,
+      WorkTemplateEntity,
     ]),
     TenancyModule,
     AssigneesModule,
@@ -67,6 +77,8 @@ import { WorkItemsService } from './work-items.service.js';
     WorkHandoffsController,
     WorkToolsController,
     WorkDependenciesController,
+    WorkQueuesController,
+    WorkTemplatesController,
   ],
   providers: [
     ArtifactEventsListener,
@@ -86,6 +98,10 @@ import { WorkItemsService } from './work-items.service.js';
     WorkItemMapper,
     WorkItemStore,
     WorkItemsService,
+    WorkQueueMapper,
+    WorkQueuesService,
+    WorkTemplateMapper,
+    WorkTemplatesService,
   ],
   exports: [WorkItemsService, WorkAssignmentsService, WorkDependenciesService],
 })

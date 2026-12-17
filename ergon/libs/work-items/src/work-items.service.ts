@@ -71,6 +71,26 @@ export class WorkItemsService {
     };
   }
 
+  /** A queue's work items; the queue's service checked the caller may read its scope. */
+  async listMatching(
+    scope: { organizationId: string; projectId: string | null },
+    filter: ApiTypes.WorkQueueFilter,
+    page: PageRequest,
+  ): Promise<Page<Response>> {
+    const entities = await this.items.pageMatching(
+      {
+        organizationId: scope.organizationId,
+        scopeId: scope.projectId ?? scope.organizationId,
+      },
+      filter,
+      page,
+    );
+    return {
+      items: await this.present(entities.items),
+      nextCursor: entities.nextCursor,
+    };
+  }
+
   async get(organizationId: string, workItemId: string): Promise<Response> {
     const entity = await this.items.get(organizationId, workItemId);
     this.access.assertCanOnItem(entity, 'read');
@@ -92,13 +112,18 @@ export class WorkItemsService {
    * sending platform service is the actor, trusted with the organization's
    * work (the broker is the trust boundary), and the command's `eventId`
    * makes the work item once; a repeated one announces it again.
+   * `template` is the work template it's made from (WorkTemplatesService).
    */
   @Transactional()
   async create(
     organizationId: string,
     request: ApiTypes.WorkItemRequest,
-    command?: { sender: ApiTypes.Actor; key: string },
+    options: {
+      command?: { sender: ApiTypes.Actor; key: string };
+      template?: { id: string; version: number };
+    } = {},
   ): Promise<Response> {
+    const { command, template } = options;
     if (command) {
       const made = await this.items.findByCreationKey(
         organizationId,
@@ -153,7 +178,7 @@ export class WorkItemsService {
       },
       actor,
       now,
-      command?.key ?? null,
+      { creationKey: command?.key ?? null, template },
     );
     await this.items.insert(entity);
     await this.activity.record(

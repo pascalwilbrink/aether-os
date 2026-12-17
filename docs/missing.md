@@ -80,7 +80,8 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - ~~Refusing uploads in a suspended organization or archived project, sweeping unfinished uploads~~: done (2026-12-04). Still: retention, deleting a task's files with it, events (`files.md`).
 
 **Ergon**
-- ~~Assignments to teams and councils~~: done (2026-12-17; recorded only: a council's session isn't started on its work, a team's people aren't told). Still: queues and templates of work, handoffs, configurable types (`../ergon/CLAUDE.md`).
+- ~~Assignments to teams and councils~~: done (2026-12-17; recorded only: a council's session isn't started on its work, a team's people aren't told).
+- ~~Comments, artifacts, workflow runs as executions, handoffs, tools for agents and the `work-item.create` command, queues and templates~~: done (2026-12-17). Still: Kairos's workflow steps that create and move work (the command is ready, no sender), cancelling an agent's task on a takeover, notifications for handoffs and queues (Kerykes), configurable types, Iris's pages for all of these (`../ergon/CLAUDE.md`).
 
 **Episteme**
 - Attachments, review schedules, and a UI (`../episteme/CLAUDE.md`); moving Seshat's governance over.
@@ -95,7 +96,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Missing | Notes |
 |---|---|
-| ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Not yet: what Ergon itself lacks (assignments to teams and councils, handoffs; section 4). |
+| ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Not yet: assigning teams and councils, comments, artifacts, handoffs, queues and templates (built in Ergon, 2026-12-17; no pages yet). |
 | **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
 | **Onboarding (Initium) screens** | API only; a new person has no guided way in. |
 | **Invitations in Atlas** | Pending invitations, revoking, the organization's `requireVerifiedEmail` setting. |

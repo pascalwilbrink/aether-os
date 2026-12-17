@@ -9,6 +9,8 @@ import { WorkArtifacts1799300000000 } from './1799300000000-WorkArtifacts.js';
 import { WorkflowExecutions1799400000000 } from './1799400000000-WorkflowExecutions.js';
 import { WorkHandoffs1799500000000 } from './1799500000000-WorkHandoffs.js';
 import { WorkItemCreationKeys1799600000000 } from './1799600000000-WorkItemCreationKeys.js';
+import { WorkQueues1799700000000 } from './1799700000000-WorkQueues.js';
+import { WorkTemplates1799800000000 } from './1799800000000-WorkTemplates.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -23,4 +25,6 @@ export const migrations = [
   WorkflowExecutions1799400000000,
   WorkHandoffs1799500000000,
   WorkItemCreationKeys1799600000000,
+  WorkQueues1799700000000,
+  WorkTemplates1799800000000,
 ];

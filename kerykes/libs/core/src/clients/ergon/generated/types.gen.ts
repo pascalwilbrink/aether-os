@@ -26,7 +26,11 @@ export type DomainErrorCode =
   | 'ARTIFACT_ALREADY_LINKED'
   | 'ARTIFACT_LIMIT'
   | 'HANDOFF_PENDING'
-  | 'HANDOFF_RESOLVED';
+  | 'HANDOFF_RESOLVED'
+  | 'WORK_QUEUE_EXISTS'
+  | 'WORK_QUEUE_LIMIT'
+  | 'WORK_TEMPLATE_EXISTS'
+  | 'WORK_TEMPLATE_ARCHIVED';
 
 /**
  * Problem details for a business-rule violation.
@@ -209,6 +213,14 @@ export type WorkItemResponse = {
    * The active `responsible` assignee, if any.
    */
   responsible: null | Assignee;
+  /**
+   * The work template it was made from, if any.
+   */
+  templateId: string | null;
+  /**
+   * The template's `version` it was made from.
+   */
+  templateVersion: number | null;
   createdBy: Actor;
   createdAt: string;
   updatedAt: string;
@@ -606,6 +618,178 @@ export type WorkExecutionResponse = {
  */
 export type WorkExecutor = 'agent' | 'workflow';
 
+/**
+ * Whose work it is: `none` for work nobody is responsible for (to be
+ * taken), or one assignee responsible for it (`id` required).
+ *
+ */
+export type WorkQueueResponsible = {
+  kind: 'none' | 'person' | 'team' | 'agent' | 'council';
+  id?: string;
+};
+
+/**
+ * Which work items are in the queue: all of the given conditions,
+ * each list meaning one of them. Without `statuses`, the open ones
+ * (`backlog`, `todo`, `in_progress`, `in_review`).
+ *
+ */
+export type WorkQueueFilter = {
+  statuses?: Array<WorkItemStatus>;
+  types?: Array<WorkItemType>;
+  priorities?: Array<WorkItemPriority>;
+  /**
+   * Work this department owns.
+   */
+  departmentId?: string;
+  /**
+   * Work this team owns.
+   */
+  teamId?: string;
+  responsible?: WorkQueueResponsible;
+  /**
+   * Work this assignee is an active reviewer of (e.g. "needs review by team X").
+   */
+  reviewer?: WorkQueueAssignee;
+};
+
+export type WorkQueueAssignee = {
+  kind: AssigneeKind;
+  id: string;
+};
+
+export type WorkQueueUpdate = {
+  name: string;
+  description?: string;
+  /**
+   * Who looks after the queue (a person or a team), if anyone; it grants nothing.
+   */
+  owner?: null | WorkQueueAssignee;
+  filter: WorkQueueFilter;
+};
+
+export type WorkQueueRequest = {
+  projectId?: string | null;
+  name: string;
+  description?: string;
+  owner?: null | WorkQueueAssignee;
+  filter: WorkQueueFilter;
+};
+
+export type WorkQueueResponse = {
+  id: string;
+  organizationId: string;
+  projectId: string | null;
+  name: string;
+  description: string;
+  owner: null | WorkQueueAssignee;
+  filter: WorkQueueFilter;
+  createdBy: Actor;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+};
+
+export type WorkTemplateStatus = 'active' | 'archived';
+
+/**
+ * A part of the work, made as a child of the work item.
+ */
+export type WorkTemplatePart = {
+  type: WorkItemType;
+  title: string;
+  description?: string;
+  priority?: WorkItemPriority;
+  needsReview?: boolean;
+  requirements?: Array<WorkBriefItem>;
+  expectedOutcome?: string | null;
+  constraints?: Array<WorkBriefItem>;
+  acceptanceCriteria?: Array<WorkBriefItem>;
+  /**
+   * Who is responsible for work made from it, by default (checked like an assignment).
+   */
+  responsible?: null | Assignee;
+};
+
+/**
+ * The work item a template makes, and its parts.
+ */
+export type WorkTemplateContent = {
+  type: WorkItemType;
+  title: string;
+  description?: string;
+  priority?: WorkItemPriority;
+  needsReview?: boolean;
+  requirements?: Array<WorkBriefItem>;
+  expectedOutcome?: string | null;
+  constraints?: Array<WorkBriefItem>;
+  acceptanceCriteria?: Array<WorkBriefItem>;
+  /**
+   * Who is responsible for work made from it, by default (checked like an assignment).
+   */
+  responsible?: null | Assignee;
+  parts?: Array<WorkTemplatePart>;
+};
+
+export type WorkTemplateUpdate = {
+  name: string;
+  description?: string;
+  content: WorkTemplateContent;
+};
+
+export type WorkTemplateRequest = {
+  /**
+   * The project it belongs to; none for the organization's, usable everywhere.
+   */
+  projectId?: string | null;
+  name: string;
+  description?: string;
+  content: WorkTemplateContent;
+};
+
+export type WorkTemplateResponse = {
+  id: string;
+  organizationId: string;
+  projectId: string | null;
+  name: string;
+  description: string;
+  content: WorkTemplateContent;
+  status: WorkTemplateStatus;
+  createdBy: Actor;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+};
+
+export type WorkTemplatePage = {
+  items: Array<WorkTemplateResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * Where the work goes, and what replaces the template's fields.
+ */
+export type WorkFromTemplateRequest = {
+  projectId?: string | null;
+  parentId?: string | null;
+  /**
+   * Where the work item and its parts start (default `backlog`).
+   */
+  status?: 'backlog' | 'todo';
+  title?: string;
+  description?: string;
+  priority?: WorkItemPriority;
+  dueAt?: string | null;
+  departmentId?: string | null;
+  teamId?: string | null;
+  source?: WorkItemSource;
+};
+
+export type WorkQueuePage = {
+  items: Array<WorkQueueResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
 export type WorkExecutionPage = {
   items: Array<WorkExecutionResponse>;
   nextCursor: CommonOpenapiNextCursor;
@@ -691,6 +875,15 @@ export type CommentId = string;
 export type HandoffId = string;
 
 export type LinkId = string;
+
+export type QueueId = string;
+
+export type TemplateId = string;
+
+/**
+ * Its `version` as read; leave it out to skip the check.
+ */
+export type ResourceIfMatch = string;
 
 /**
  * The comment's `version` as read; leave it out to skip the check.
@@ -2390,3 +2583,707 @@ export type DeleteWorkDependencyResponses = {
 
 export type DeleteWorkDependencyResponse =
   DeleteWorkDependencyResponses[keyof DeleteWorkDependencyResponses];
+
+export type ListWorkQueuesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    projectId?: string;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/work-queues';
+};
+
+export type ListWorkQueuesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkQueuesError =
+  ListWorkQueuesErrors[keyof ListWorkQueuesErrors];
+
+export type ListWorkQueuesResponses = {
+  /**
+   * By name
+   */
+  200: WorkQueuePage;
+};
+
+export type ListWorkQueuesResponse =
+  ListWorkQueuesResponses[keyof ListWorkQueuesResponses];
+
+export type CreateWorkQueueData = {
+  body: WorkQueueRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-queues';
+};
+
+export type CreateWorkQueueErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateWorkQueueError =
+  CreateWorkQueueErrors[keyof CreateWorkQueueErrors];
+
+export type CreateWorkQueueResponses = {
+  /**
+   * Created
+   */
+  201: WorkQueueResponse;
+};
+
+export type CreateWorkQueueResponse =
+  CreateWorkQueueResponses[keyof CreateWorkQueueResponses];
+
+export type DeleteWorkQueueData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    queueId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-queues/{queueId}';
+};
+
+export type DeleteWorkQueueErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeleteWorkQueueError =
+  DeleteWorkQueueErrors[keyof DeleteWorkQueueErrors];
+
+export type DeleteWorkQueueResponses = {
+  /**
+   * Deleted
+   */
+  204: void;
+};
+
+export type DeleteWorkQueueResponse =
+  DeleteWorkQueueResponses[keyof DeleteWorkQueueResponses];
+
+export type GetWorkQueueData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    queueId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-queues/{queueId}';
+};
+
+export type GetWorkQueueErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkQueueError = GetWorkQueueErrors[keyof GetWorkQueueErrors];
+
+export type GetWorkQueueResponses = {
+  /**
+   * The queue
+   */
+  200: WorkQueueResponse;
+};
+
+export type GetWorkQueueResponse =
+  GetWorkQueueResponses[keyof GetWorkQueueResponses];
+
+export type UpdateWorkQueueData = {
+  body: WorkQueueUpdate;
+  headers?: {
+    /**
+     * Its `version` as read; leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    queueId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-queues/{queueId}';
+};
+
+export type UpdateWorkQueueErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the work item's current version.
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UpdateWorkQueueError =
+  UpdateWorkQueueErrors[keyof UpdateWorkQueueErrors];
+
+export type UpdateWorkQueueResponses = {
+  /**
+   * The changed queue
+   */
+  200: WorkQueueResponse;
+};
+
+export type UpdateWorkQueueResponse =
+  UpdateWorkQueueResponses[keyof UpdateWorkQueueResponses];
+
+export type ListWorkQueueItemsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    queueId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/work-queues/{queueId}/items';
+};
+
+export type ListWorkQueueItemsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkQueueItemsError =
+  ListWorkQueueItemsErrors[keyof ListWorkQueueItemsErrors];
+
+export type ListWorkQueueItemsResponses = {
+  /**
+   * Oldest first
+   */
+  200: WorkItemPage;
+};
+
+export type ListWorkQueueItemsResponse =
+  ListWorkQueueItemsResponses[keyof ListWorkQueueItemsResponses];
+
+export type ListWorkTemplatesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    projectId?: string;
+    status?: WorkTemplateStatus;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/work-templates';
+};
+
+export type ListWorkTemplatesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkTemplatesError =
+  ListWorkTemplatesErrors[keyof ListWorkTemplatesErrors];
+
+export type ListWorkTemplatesResponses = {
+  /**
+   * By name
+   */
+  200: WorkTemplatePage;
+};
+
+export type ListWorkTemplatesResponse =
+  ListWorkTemplatesResponses[keyof ListWorkTemplatesResponses];
+
+export type CreateWorkTemplateData = {
+  body: WorkTemplateRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-templates';
+};
+
+export type CreateWorkTemplateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateWorkTemplateError =
+  CreateWorkTemplateErrors[keyof CreateWorkTemplateErrors];
+
+export type CreateWorkTemplateResponses = {
+  /**
+   * Created
+   */
+  201: WorkTemplateResponse;
+};
+
+export type CreateWorkTemplateResponse =
+  CreateWorkTemplateResponses[keyof CreateWorkTemplateResponses];
+
+export type GetWorkTemplateData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    templateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-templates/{templateId}';
+};
+
+export type GetWorkTemplateErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetWorkTemplateError =
+  GetWorkTemplateErrors[keyof GetWorkTemplateErrors];
+
+export type GetWorkTemplateResponses = {
+  /**
+   * The template
+   */
+  200: WorkTemplateResponse;
+};
+
+export type GetWorkTemplateResponse =
+  GetWorkTemplateResponses[keyof GetWorkTemplateResponses];
+
+export type UpdateWorkTemplateData = {
+  body: WorkTemplateUpdate;
+  headers?: {
+    /**
+     * Its `version` as read; leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    templateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-templates/{templateId}';
+};
+
+export type UpdateWorkTemplateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the work item's current version.
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UpdateWorkTemplateError =
+  UpdateWorkTemplateErrors[keyof UpdateWorkTemplateErrors];
+
+export type UpdateWorkTemplateResponses = {
+  /**
+   * The changed template
+   */
+  200: WorkTemplateResponse;
+};
+
+export type UpdateWorkTemplateResponse =
+  UpdateWorkTemplateResponses[keyof UpdateWorkTemplateResponses];
+
+export type ArchiveWorkTemplateData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    templateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-templates/{templateId}/archive';
+};
+
+export type ArchiveWorkTemplateErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ArchiveWorkTemplateError =
+  ArchiveWorkTemplateErrors[keyof ArchiveWorkTemplateErrors];
+
+export type ArchiveWorkTemplateResponses = {
+  /**
+   * The archived template
+   */
+  200: WorkTemplateResponse;
+};
+
+export type ArchiveWorkTemplateResponse =
+  ArchiveWorkTemplateResponses[keyof ArchiveWorkTemplateResponses];
+
+export type CreateWorkFromTemplateData = {
+  body: WorkFromTemplateRequest;
+  path: {
+    organizationId: string;
+    templateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-templates/{templateId}/work-items';
+};
+
+export type CreateWorkFromTemplateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateWorkFromTemplateError =
+  CreateWorkFromTemplateErrors[keyof CreateWorkFromTemplateErrors];
+
+export type CreateWorkFromTemplateResponses = {
+  /**
+   * The work item (its parts are its children)
+   */
+  201: WorkItemResponse;
+};
+
+export type CreateWorkFromTemplateResponse =
+  CreateWorkFromTemplateResponses[keyof CreateWorkFromTemplateResponses];

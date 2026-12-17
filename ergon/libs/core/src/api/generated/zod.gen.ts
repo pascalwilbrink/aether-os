@@ -23,6 +23,10 @@ export const zDomainErrorCode = z.enum([
   'ARTIFACT_LIMIT',
   'HANDOFF_PENDING',
   'HANDOFF_RESOLVED',
+  'WORK_QUEUE_EXISTS',
+  'WORK_QUEUE_LIMIT',
+  'WORK_TEMPLATE_EXISTS',
+  'WORK_TEMPLATE_ARCHIVED',
 ]);
 
 /**
@@ -190,6 +194,8 @@ export const zWorkItemResponse = z.object({
     reference: z.string().nullable(),
   }),
   responsible: zAssignee.nullable(),
+  templateId: z.uuid().nullable(),
+  templateVersion: z.int().nullable(),
   createdBy: zActor,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -507,6 +513,144 @@ export const zWorkExecutionResponse = z.object({
 });
 
 /**
+ * Whose work it is: `none` for work nobody is responsible for (to be
+ * taken), or one assignee responsible for it (`id` required).
+ *
+ */
+export const zWorkQueueResponsible = z.object({
+  kind: z.enum(['none', 'person', 'team', 'agent', 'council']),
+  id: z.uuid().optional(),
+});
+
+export const zWorkQueueAssignee = z.object({
+  kind: zAssigneeKind,
+  id: z.uuid(),
+});
+
+/**
+ * Which work items are in the queue: all of the given conditions,
+ * each list meaning one of them. Without `statuses`, the open ones
+ * (`backlog`, `todo`, `in_progress`, `in_review`).
+ *
+ */
+export const zWorkQueueFilter = z.object({
+  statuses: z.array(zWorkItemStatus).min(1).max(6).optional(),
+  types: z.array(zWorkItemType).min(1).max(8).optional(),
+  priorities: z.array(zWorkItemPriority).min(1).max(4).optional(),
+  departmentId: z.uuid().optional(),
+  teamId: z.uuid().optional(),
+  responsible: zWorkQueueResponsible.optional(),
+  reviewer: zWorkQueueAssignee.optional(),
+});
+
+export const zWorkQueueUpdate = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  owner: zWorkQueueAssignee.nullish(),
+  filter: zWorkQueueFilter,
+});
+
+export const zWorkQueueRequest = z.object({
+  projectId: z.uuid().nullish(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  owner: zWorkQueueAssignee.nullish(),
+  filter: zWorkQueueFilter,
+});
+
+export const zWorkQueueResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string(),
+  owner: zWorkQueueAssignee.nullable(),
+  filter: zWorkQueueFilter,
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+export const zWorkTemplateStatus = z.enum(['active', 'archived']);
+
+/**
+ * A part of the work, made as a child of the work item.
+ */
+export const zWorkTemplatePart = z.object({
+  type: zWorkItemType,
+  title: z.string().min(1).max(300),
+  description: z.string().max(65536).optional(),
+  priority: zWorkItemPriority.optional(),
+  needsReview: z.boolean().optional(),
+  requirements: z.array(zWorkBriefItem).max(50).optional(),
+  expectedOutcome: z.string().max(65536).nullish(),
+  constraints: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  responsible: zAssignee.nullish(),
+});
+
+/**
+ * The work item a template makes, and its parts.
+ */
+export const zWorkTemplateContent = z.object({
+  type: zWorkItemType,
+  title: z.string().min(1).max(300),
+  description: z.string().max(65536).optional(),
+  priority: zWorkItemPriority.optional(),
+  needsReview: z.boolean().optional(),
+  requirements: z.array(zWorkBriefItem).max(50).optional(),
+  expectedOutcome: z.string().max(65536).nullish(),
+  constraints: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  responsible: zAssignee.nullish(),
+  parts: z.array(zWorkTemplatePart).max(50).optional(),
+});
+
+export const zWorkTemplateUpdate = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  content: zWorkTemplateContent,
+});
+
+export const zWorkTemplateRequest = z.object({
+  projectId: z.uuid().nullish(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(4000).optional(),
+  content: zWorkTemplateContent,
+});
+
+export const zWorkTemplateResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string(),
+  content: zWorkTemplateContent,
+  status: zWorkTemplateStatus,
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+/**
+ * Where the work goes, and what replaces the template's fields.
+ */
+export const zWorkFromTemplateRequest = z.object({
+  projectId: z.uuid().nullish(),
+  parentId: z.uuid().nullish(),
+  status: z.enum(['backlog', 'todo']).optional(),
+  title: z.string().min(1).max(300).optional(),
+  description: z.string().max(65536).optional(),
+  priority: zWorkItemPriority.optional(),
+  dueAt: z.iso.datetime().nullish(),
+  departmentId: z.uuid().nullish(),
+  teamId: z.uuid().nullish(),
+  source: zWorkItemSource.optional(),
+});
+
+/**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
 export const zCommonOpenapiNextCursor = z.string().nullable();
@@ -535,6 +679,16 @@ export const zWorkActivityPage = z.object({
 
 export const zWorkCommentPage = z.object({
   items: z.array(zWorkCommentResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkTemplatePage = z.object({
+  items: z.array(zWorkTemplateResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zWorkQueuePage = z.object({
+  items: z.array(zWorkQueueResponse),
   nextCursor: zCommonOpenapiNextCursor,
 });
 
@@ -594,6 +748,15 @@ export const zCommentId = z.uuid();
 export const zHandoffId = z.uuid();
 
 export const zLinkId = z.uuid();
+
+export const zQueueId = z.uuid();
+
+export const zTemplateId = z.uuid();
+
+/**
+ * Its `version` as read; leave it out to skip the check.
+ */
+export const zResourceIfMatch = z.string().max(32);
 
 /**
  * The comment's `version` as read; leave it out to skip the check.
@@ -994,3 +1157,155 @@ export const zDeleteWorkDependencyPath = z.object({
  * Removed
  */
 export const zDeleteWorkDependencyResponse = z.void();
+
+export const zListWorkQueuesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListWorkQueuesQuery = z.object({
+  projectId: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * By name
+ */
+export const zListWorkQueuesResponse = zWorkQueuePage;
+
+export const zCreateWorkQueueBody = zWorkQueueRequest;
+
+export const zCreateWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateWorkQueueResponse = zWorkQueueResponse;
+
+export const zDeleteWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteWorkQueueResponse = z.void();
+
+export const zGetWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+/**
+ * The queue
+ */
+export const zGetWorkQueueResponse = zWorkQueueResponse;
+
+export const zUpdateWorkQueueBody = zWorkQueueUpdate;
+
+export const zUpdateWorkQueueHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateWorkQueuePath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+/**
+ * The changed queue
+ */
+export const zUpdateWorkQueueResponse = zWorkQueueResponse;
+
+export const zListWorkQueueItemsPath = z.object({
+  organizationId: z.uuid(),
+  queueId: z.uuid(),
+});
+
+export const zListWorkQueueItemsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Oldest first
+ */
+export const zListWorkQueueItemsResponse = zWorkItemPage;
+
+export const zListWorkTemplatesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListWorkTemplatesQuery = z.object({
+  projectId: z.uuid().optional(),
+  status: zWorkTemplateStatus.optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * By name
+ */
+export const zListWorkTemplatesResponse = zWorkTemplatePage;
+
+export const zCreateWorkTemplateBody = zWorkTemplateRequest;
+
+export const zCreateWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zGetWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The template
+ */
+export const zGetWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zUpdateWorkTemplateBody = zWorkTemplateUpdate;
+
+export const zUpdateWorkTemplateHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The changed template
+ */
+export const zUpdateWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zArchiveWorkTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The archived template
+ */
+export const zArchiveWorkTemplateResponse = zWorkTemplateResponse;
+
+export const zCreateWorkFromTemplateBody = zWorkFromTemplateRequest;
+
+export const zCreateWorkFromTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * The work item (its parts are its children)
+ */
+export const zCreateWorkFromTemplateResponse = zWorkItemResponse;

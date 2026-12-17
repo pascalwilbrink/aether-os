@@ -8,3 +8,5 @@ export * from './work-comment-revision.entity.js';
 export * from './work-artifact.entity.js';
 export * from './work-artifact-link.entity.js';
 export * from './work-handoff.entity.js';
+export * from './work-queue.entity.js';
+export * from './work-template.entity.js';

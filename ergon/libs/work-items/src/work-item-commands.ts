@@ -141,14 +141,16 @@ export class WorkItemCommands {
     }
     await runAsPrincipal(servicePrincipal(actor.sub, organizationId), () =>
       this.items.create(organizationId, request, {
-        sender: {
-          sub: actor.sub,
-          subType: 'service',
-          agentId: null,
-          agentVersionId: null,
-          taskId: null,
+        command: {
+          sender: {
+            sub: actor.sub,
+            subType: 'service',
+            agentId: null,
+            agentVersionId: null,
+            taskId: null,
+          },
+          key: command.eventId,
         },
-        key: command.eventId,
       }),
     );
   }

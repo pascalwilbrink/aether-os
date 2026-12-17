@@ -125,6 +125,13 @@ export class WorkItemEntity {
   @Column({ type: 'jsonb' })
   createdBy: Actor;
 
+  /** The work template it was made from, and that template's version. */
+  @Column({ type: 'uuid', nullable: true })
+  templateId: string | null;
+
+  @Column({ type: 'integer', nullable: true })
+  templateVersion: number | null;
+
   /** The `work-item.create` command's `eventId` that made it; null otherwise. */
   @Column({ type: 'text', nullable: true })
   creationKey: string | null;
