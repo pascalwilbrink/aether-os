@@ -6,6 +6,8 @@ import { formatTime } from "@/lib/tasks";
 import {
   assigneeName,
   priorityLabel,
+  queuePath,
+  templatePath,
   WORK_STATUSES,
   workPath,
   workStatus,
@@ -46,6 +48,15 @@ export async function WorkList({
   return (
     <>
       <section className="space-y-3">
+        <p className="text-sm">
+          <Link href={queuePath(scope)} className="underline">
+            Queues
+          </Link>{" "}
+          ·{" "}
+          <Link href={templatePath(scope)} className="underline">
+            Templates
+          </Link>
+        </p>
         <div className="flex flex-wrap gap-2">
           <Link href={path} className={chip(!status)}>
             All
@@ -107,6 +118,13 @@ export async function WorkList({
 
       <section className="space-y-3">
         <h2 className="font-medium">New work</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Or make it{" "}
+          <Link href={templatePath(scope)} className="underline">
+            from a template
+          </Link>
+          , with its parts and who is responsible.
+        </p>
         <NewWorkItemForm scope={scope} />
       </section>
     </>

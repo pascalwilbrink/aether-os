@@ -27,6 +27,7 @@ async function Page({ params }: Props) {
       token={session.accessToken}
       scope={scope}
       workItemId={workItemId}
+      viewer={session.sub}
       crumbs={[]}
     />
   );

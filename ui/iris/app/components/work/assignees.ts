@@ -36,6 +36,8 @@ export async function loadAssignees(token: string, organizationId: string) {
   ) => ({ value: assigneeValue({ kind, id }), label });
   for (const person of persons.items) {
     names.set(assigneeValue({ kind: "person", id: person.id }), person.name);
+    // Comments and handoffs name their author by Pistis user (`actorName`).
+    if (person.userId) names.set(`user:${person.userId}`, person.name);
   }
   for (const team of teams.items) {
     names.set(assigneeValue({ kind: "team", id: team.id }), team.name);
@@ -48,6 +50,12 @@ export async function loadAssignees(token: string, organizationId: string) {
   }
   return {
     names,
+    /** The persons by their Pistis user, e.g. to find the signed-in person's own. */
+    personOfUser: new Map(
+      persons.items
+        .filter((person) => person.userId)
+        .map((person) => [person.userId as string, person.id]),
+    ),
     persons: persons.items.map((person) =>
       option("person", person.id, `${person.name} (${person.email})`),
     ),
