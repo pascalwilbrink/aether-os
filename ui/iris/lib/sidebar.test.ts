@@ -45,6 +45,7 @@ describe("sidebar helpers", () => {
     expect(sectionOf(`${base}/skills/x`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/councils/x`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/members`, ORG)).toBe("members");
+    expect(sectionOf(`${base}/work/x/edit`, ORG)).toBe("work");
     for (const page of [
       "settings",
       "budget",
@@ -73,5 +74,4 @@ describe("sidebar helpers", () => {
       "2 services unreachable",
     );
   });
-
 });

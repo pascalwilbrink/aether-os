@@ -3,24 +3,41 @@
 import { useActionState } from "react";
 
 import { buttonClass, FormError, inputClass } from "@aether-os/design";
-import { PRIORITIES, ROLES, WORK_TYPES } from "@/lib/work";
+import {
+  DEPENDENCY_CHOICES,
+  PRIORITIES,
+  ROLES,
+  WORK_TYPES,
+  type WorkScope,
+} from "@/lib/work";
 
-import type { FormState, ProjectRef } from "../actions";
-import { assignWorkAction, createWorkItemAction } from "./actions";
+import type { FormState } from "@/app/orgs/[organizationId]/projects/[projectId]/actions";
+import {
+  addWorkDependencyAction,
+  assignWorkAction,
+  createWorkItemAction,
+  updateWorkItemAction,
+  type WorkItemRef,
+} from "./actions";
 
-/** A new work item of the project: what it is, its brief, and where it starts. */
-export function NewWorkItemForm({ project }: { project: ProjectRef }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(
-    createWorkItemAction.bind(null, project),
-    {},
-  );
-  const values = state.values ?? {};
-  const select = (
-    name: string,
-    choices: { value: string; label: string }[],
-    fallback: string,
-  ) => (
-    // Keyed: a form reset doesn't move a select to a new defaultValue.
+interface Option {
+  value: string;
+  label: string;
+}
+
+/** A select starting from `values[name]`, keyed: a form reset doesn't move a select to a new defaultValue. */
+function Select({
+  name,
+  choices,
+  values,
+  fallback,
+}: {
+  name: string;
+  choices: readonly Option[];
+  values: Record<string, string>;
+  fallback: string;
+}) {
+  return (
     <select
       key={`${name}:${values[name]}`}
       name={name}
@@ -34,9 +51,19 @@ export function NewWorkItemForm({ project }: { project: ProjectRef }) {
       ))}
     </select>
   );
+}
+
+/** A work item's content: title, kind, priority, due date, its brief and whether it needs a review. */
+function WorkItemFields({
+  values,
+  withStatus,
+}: {
+  values: Record<string, string>;
+  /** New work: where it starts (backlog or to do). */
+  withStatus: boolean;
+}) {
   return (
-    <form action={action} className="space-y-3">
-      <FormError error={state.error} />
+    <>
       <label className="block text-sm">
         Title
         <input
@@ -47,26 +74,41 @@ export function NewWorkItemForm({ project }: { project: ProjectRef }) {
           className={inputClass}
         />
       </label>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div
+        className={`grid gap-3 ${withStatus ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
+      >
         <label className="block text-sm">
           Kind
-          {select("type", WORK_TYPES, "task")}
+          <Select
+            name="type"
+            choices={WORK_TYPES}
+            values={values}
+            fallback="task"
+          />
         </label>
         <label className="block text-sm">
           Priority
-          {select("priority", PRIORITIES, "medium")}
+          <Select
+            name="priority"
+            choices={PRIORITIES}
+            values={values}
+            fallback="medium"
+          />
         </label>
-        <label className="block text-sm">
-          Starts in
-          {select(
-            "status",
-            [
-              { value: "backlog", label: "Backlog" },
-              { value: "todo", label: "To do" },
-            ],
-            "backlog",
-          )}
-        </label>
+        {withStatus ? (
+          <label className="block text-sm">
+            Starts in
+            <Select
+              name="status"
+              choices={[
+                { value: "backlog", label: "Backlog" },
+                { value: "todo", label: "To do" },
+              ]}
+              values={values}
+              fallback="backlog"
+            />
+          </label>
+        ) : null}
         <label className="block text-sm">
           Due <span className="text-zinc-500">(optional)</span>
           <input
@@ -124,9 +166,33 @@ export function NewWorkItemForm({ project }: { project: ProjectRef }) {
         />
         A person reviews it before it&apos;s done
       </label>
+    </>
+  );
+}
+
+/**
+ * New work in a scope: a project's (with the project's department) or the
+ * organization's outside any project; a child of `parentId` when given.
+ */
+export function NewWorkItemForm({
+  scope,
+  parentId,
+}: {
+  scope: WorkScope;
+  parentId?: string;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    createWorkItemAction.bind(null, { ...scope, parentId }),
+    {},
+  );
+  return (
+    <form action={action} className="space-y-3">
+      <FormError error={state.error} />
+      <WorkItemFields values={state.values ?? {}} withStatus />
       <p className="text-xs text-zinc-500">
-        An agent made responsible for it runs a task with this brief, when the
-        project has an automation for assigned work.
+        {scope.projectId
+          ? "An agent made responsible for it runs a task with this brief, when the project has an automation for assigned work."
+          : "Work outside a project is for people: an agent's task needs a project, so automations start agents only on a project's work."}
       </p>
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving…" : "Create"}
@@ -135,9 +201,30 @@ export function NewWorkItemForm({ project }: { project: ProjectRef }) {
   );
 }
 
-interface Option {
-  value: string;
-  label: string;
+/** Changes a work item's content (its status moves only through its transitions). */
+export function EditWorkItemForm({
+  workItem,
+  version,
+  initial,
+}: {
+  workItem: WorkItemRef;
+  version: number;
+  /** The fields from the work item as read (`workFieldsOf`). */
+  initial: Record<string, string>;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    updateWorkItemAction.bind(null, { ...workItem, version }),
+    {},
+  );
+  return (
+    <form action={action} className="space-y-3">
+      <FormError error={state.error} />
+      <WorkItemFields values={state.values ?? initial} withStatus={false} />
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+    </form>
+  );
 }
 
 /** Assigns a person or an agent a role on the work item. */
@@ -146,7 +233,7 @@ export function AssignForm({
   persons,
   agents,
 }: {
-  workItem: ProjectRef & { workItemId: string };
+  workItem: WorkItemRef;
   /** `person:<id>` values. */
   persons: Option[];
   /** `agent:<id>` values: active agents with a published version. */
@@ -200,18 +287,12 @@ export function AssignForm({
         </label>
         <label className="block text-sm">
           As
-          <select
-            key={`role:${values.role}`}
+          <Select
             name="role"
-            defaultValue={values.role ?? "responsible"}
-            className={inputClass}
-          >
-            {ROLES.map((role) => (
-              <option key={role.value} value={role.value}>
-                {role.label}
-              </option>
-            ))}
-          </select>
+            choices={ROLES}
+            values={values}
+            fallback="responsible"
+          />
         </label>
         <label className="block grow text-sm">
           Why <span className="text-zinc-500">(optional)</span>
@@ -228,6 +309,61 @@ export function AssignForm({
       </div>
       <p className="text-xs text-zinc-500">
         A new responsible one replaces the current one.
+      </p>
+    </form>
+  );
+}
+
+/** Relates the work item to another of its scope: it blocks it, waits for it, or relates to it. */
+export function DependencyForm({
+  workItem,
+  candidates,
+}: {
+  workItem: WorkItemRef;
+  /** Work items it can relate to: their IDs and titles. */
+  candidates: Option[];
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    addWorkDependencyAction.bind(null, workItem),
+    {},
+  );
+  const values = state.values ?? {};
+  if (candidates.length === 0) {
+    return (
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        No other work here to relate it to.
+      </p>
+    );
+  }
+  return (
+    <form action={action} className="space-y-2">
+      <FormError error={state.error} />
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="block text-sm">
+          This work
+          <Select
+            name="relation"
+            choices={DEPENDENCY_CHOICES}
+            values={values}
+            fallback="blocked_by"
+          />
+        </label>
+        <label className="block grow text-sm">
+          Work
+          <Select
+            name="other"
+            choices={[{ value: "", label: "Choose…" }, ...candidates]}
+            values={values}
+            fallback=""
+          />
+        </label>
+        <button type="submit" disabled={pending} className={buttonClass}>
+          {pending ? "Adding…" : "Add"}
+        </button>
+      </div>
+      <p className="text-xs text-zinc-500">
+        Work that something unfinished blocks shows as blocked until that is
+        done or cancelled.
       </p>
     </form>
   );
