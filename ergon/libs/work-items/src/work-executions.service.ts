@@ -15,7 +15,7 @@ import {
   type PageRequest,
 } from '@ergon/core';
 
-import { WorkExecutionEntity } from './entities/index.js';
+import { WorkExecutionEntity, type WorkItemEntity } from './entities/index.js';
 import { WorkAccess } from './work-access.service.js';
 import { WorkActivityService } from './work-activity.service.js';
 import { WorkItemMapper } from './work-item.mapper.js';
@@ -242,6 +242,19 @@ export class WorkExecutionsService {
         `Its agent's task succeeded (task ${entity.taskId}); a person decides whether it's done`,
       );
     }
+  }
+
+  /** The work item a task of the organization is done for; null for other tasks. */
+  async workItemOfTask(
+    organizationId: string,
+    taskId: string,
+  ): Promise<WorkItemEntity | null> {
+    const execution = await this.executions.findOne({
+      where: { organizationId, taskId },
+    });
+    return execution
+      ? this.items.get(organizationId, execution.workItemId)
+      : null;
   }
 
   /** The execution of the event's task, locked; null for other tasks. */

@@ -6,6 +6,8 @@ import { TenancyModule } from '@ergon/tenancy';
 
 import {
   WorkActivityEntity,
+  WorkArtifactEntity,
+  WorkArtifactLinkEntity,
   WorkAssignmentEntity,
   WorkCommentEntity,
   WorkCommentRevisionEntity,
@@ -13,9 +15,13 @@ import {
   WorkExecutionEntity,
   WorkItemEntity,
 } from './entities/index.js';
+import { ArtifactEventsListener } from './artifact-events.listener.js';
 import { AssigneeEventsListener } from './assignee-events.listener.js';
 import { WorkAccess } from './work-access.service.js';
 import { WorkActivityService } from './work-activity.service.js';
+import { WorkArtifactMapper } from './work-artifact.mapper.js';
+import { WorkArtifactsController } from './work-artifacts.controller.js';
+import { WorkArtifactsService } from './work-artifacts.service.js';
 import { WorkAssignmentsController } from './work-assignments.controller.js';
 import { WorkAssignmentsService } from './work-assignments.service.js';
 import { WorkCommentMapper } from './work-comment.mapper.js';
@@ -29,7 +35,7 @@ import { WorkItemStore } from './work-item.store.js';
 import { WorkItemsController } from './work-items.controller.js';
 import { WorkItemsService } from './work-items.service.js';
 
-/** Work items, their assignments, dependencies, comments and activity (ergon/CLAUDE.md). */
+/** Work items, their assignments, dependencies, comments, artifacts and activity (ergon/CLAUDE.md). */
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -40,6 +46,8 @@ import { WorkItemsService } from './work-items.service.js';
       WorkDependencyEntity,
       WorkActivityEntity,
       WorkExecutionEntity,
+      WorkArtifactEntity,
+      WorkArtifactLinkEntity,
     ]),
     TenancyModule,
     AssigneesModule,
@@ -48,12 +56,16 @@ import { WorkItemsService } from './work-items.service.js';
     WorkItemsController,
     WorkAssignmentsController,
     WorkCommentsController,
+    WorkArtifactsController,
     WorkDependenciesController,
   ],
   providers: [
+    ArtifactEventsListener,
     AssigneeEventsListener,
     WorkAccess,
     WorkActivityService,
+    WorkArtifactMapper,
+    WorkArtifactsService,
     WorkAssignmentsService,
     WorkCommentMapper,
     WorkCommentsService,

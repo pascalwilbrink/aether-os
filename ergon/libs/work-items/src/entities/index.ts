@@ -5,3 +5,5 @@ export * from './work-item.entity.js';
 export * from './work-execution.entity.js';
 export * from './work-comment.entity.js';
 export * from './work-comment-revision.entity.js';
+export * from './work-artifact.entity.js';
+export * from './work-artifact-link.entity.js';

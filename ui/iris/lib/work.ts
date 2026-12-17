@@ -440,5 +440,9 @@ export function activitySentence(
       return "Edited a comment.";
     case "comment_deleted":
       return "Deleted a comment.";
+    case "artifact_linked":
+      return `Linked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
+    case "artifact_unlinked":
+      return `Unlinked ${text("title") ?? "an artifact"} (${text("role") ?? "?"}).`;
   }
 }

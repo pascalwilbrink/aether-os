@@ -12,6 +12,8 @@ import {
 } from '../../libs/assignees/src/index.js';
 import {
   WorkActivityEntity,
+  WorkArtifactEntity,
+  WorkArtifactLinkEntity,
   WorkAssignmentEntity,
   WorkCommentEntity,
   WorkCommentRevisionEntity,
@@ -29,6 +31,8 @@ export const entities = [
   WorkExecutionEntity,
   WorkCommentEntity,
   WorkCommentRevisionEntity,
+  WorkArtifactEntity,
+  WorkArtifactLinkEntity,
   PersonEntity,
   AgentEntity,
   CouncilEntity,

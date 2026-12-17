@@ -113,7 +113,7 @@ Proxenos, the integrations service (see `git.md`), turns verified provider webho
 | `git.installation-changed` | `installationId`, `provider`, `externalId`, `account`, `status`, `repositoriesAdded` / `repositoriesRemoved` (`repositoryId`, `fullName`) | Hephaestus, Kairos |
 | `git.repository-linked` | `linkId`, `projectId`, `repositoryId`, `fullName` | Hephaestus, Iris, Seshat (indexes its documents) |
 | `git.repository-unlinked` | the same, and `reason` (`unlinked`, or `repository-removed` when the installation lost it) | Hephaestus, Iris, Seshat (retires its documents) |
-| `git.pull-request.updated` | `repositoryId`, `repository`, `projectIds` and `links` (the projects the repository is linked to, each with its link, as on `git.pushed`), `number`, `url`, `state` (`open`, `closed`, `merged`), `branch`, `baseBranch`, `headSha`, `mergedAt`, `fromAetherOs` | Hephaestus (artifact `state`, branch cleanup), Kairos (event triggers, workflows' event steps) |
+| `git.pull-request.updated` | `repositoryId`, `repository`, `projectIds` and `links` (the projects the repository is linked to, each with its link, as on `git.pushed`), `number`, `url`, `state` (`open`, `closed`, `merged`), `branch`, `baseBranch`, `headSha`, `mergedAt`, `fromAetherOs` | Hephaestus (artifact `state`, branch cleanup), Kairos (event triggers, workflows' event steps), Ergon (a linked pull request's state) |
 | `git.pushed` | `webhookDeliveryId`, `deliveryId`, `repositoryId`, `repository`, `projectIds`, `links`, `branch`, `before`, `after`, `fromAetherOs`; pushes to the default branch only, the delivery as aggregate | Seshat (repository documents read again) |
 
 ### Kairos (`kairos.events`)
@@ -146,8 +146,8 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 | `task.failed` | `taskId`, `topLevelTaskId`, `requestedBy`, `automationId`, `failureReason`, `partialArtifactIds` | Kriterion, Kairos, Iris, Kerykes, Ergon |
 | `task.cancelled` | `taskId`, `cancelledBy` | Kairos, Iris, Ergon, Kriterion |
 | `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Kairos, Iris |
-| `artifact.created` | `artifactId`, `taskId`, `kind`, `status`, `primary` | Iris, Kriterion |
-| `artifact.status-changed` | `artifactId`, `from`, `to`, `revisionOf` | Iris, Kriterion |
+| `artifact.created` | `artifactId`, `taskId`, `kind`, `status`, `primary` | Iris, Kriterion, Ergon (a primary artifact of a task for a work item, linked as its output) |
+| `artifact.status-changed` | `artifactId`, `from`, `to`, `revisionOf` | Iris, Kriterion, Ergon (a linked artifact's state) |
 | `artifact.deleted` | `artifactId` | Iris, Kriterion |
 | `session.started` | `sessionId`, `agentId` (a council session's facilitator), `agentVersionId`, `councilId`, `councilVersionId` (`councils.md`), `startedBy` (`interaction.md`) | later Iris |
 | `session.ended` | the same, and `reason` (`closed`, `idle`); usage is Pylon's, per session | later Iris |
@@ -179,7 +179,7 @@ Every event has the knowledge item as its aggregate; the item's `revision` grows
 
 ### Ergon (`ergon.events`)
 
-Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `work-item.*` have the work item as aggregate (its `version`), `work-assignment.changed` the assignment (1 started, 2 ended), `work-dependency.*` the dependency (1 created, 2 removed), `work-comment.*` the comment (its version: 1 written, one more per edit and the deletion). `projectId` is null for work outside any project. Blocked is derived and has no event.
+Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `work-item.*` have the work item as aggregate (its `version`), `work-assignment.changed` the assignment (1 started, 2 ended), `work-dependency.*` the dependency (1 created, 2 removed), `work-comment.*` the comment (its version: 1 written, one more per edit and the deletion), `work-artifact.*` the link (1 linked, 2 unlinked). `projectId` is null for work outside any project. Blocked is derived and has no event.
 
 | Event | Payload | Consumers |
 |---|---|---|
@@ -188,6 +188,7 @@ Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `wor
 | `work-assignment.changed` | `change` (`started` / `ended`), `assignmentId`, `workItemId`, `workItemTitle`, `assignee` (`kind`: `person`, `team`, `agent` or `council`; `id`; `versionId`, agents only), `role`, `reason` | Kairos (`ergon.work-assigned` automations start the agent made responsible; other kinds start nothing), Kerykes (the person assigned) |
 | `work-dependency.created` / `.removed` | `dependencyId`, `kind`, `fromWorkItemId`, `toWorkItemId` | later Iris |
 | `work-comment.created` / `.updated` / `.deleted` | `commentId`, `workItemId`, `workItemTitle`, `authorSub` (never the text) | later Kerykes (who follows the work) |
+| `work-artifact.linked` / `.unlinked` | `linkId`, `workItemId`, `role` (`input`, `output`, `reference`, `evidence`, `deliverable`), `artifactId`, `kind` (`file`, `pull_request`, `knowledge_item`, `task_artifact`, `link`), `title` | later Kerykes, Iris |
 | `work-execution.started` / `.completed` | `executionId`, `workItemId`, `taskId`, `agentId`, `status`, `failureReason`, `primaryArtifactId`; the execution as aggregate (1 started, one more per ending) | later Kerykes, Iris |
 
 ### Episteme (`episteme.events`)

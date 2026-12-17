@@ -19,6 +19,8 @@ export const zDomainErrorCode = z.enum([
   'DEPENDENCY_CYCLE',
   'DEPENDENCY_LIMIT',
   'COMMENT_DELETED',
+  'ARTIFACT_ALREADY_LINKED',
+  'ARTIFACT_LIMIT',
 ]);
 
 /**
@@ -266,6 +268,8 @@ export const zWorkActivityKind = z.enum([
   'comment_added',
   'comment_edited',
   'comment_deleted',
+  'artifact_linked',
+  'artifact_unlinked',
 ]);
 
 /**
@@ -276,7 +280,8 @@ export const zWorkActivityKind = z.enum([
  * `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
  * `execution_*` the `executionId`, `taskId`, `agentId` and, when
  * finished, `status` and `failureReason`; `comment_*` the
- * `commentId` (never the text, which stays with the comment).
+ * `commentId` (never the text, which stays with the comment);
+ * `artifact_*` the `linkId`, `artifactId`, `kind`, `role` and `title`.
  *
  */
 export const zWorkActivityResponse = z.object({
@@ -321,6 +326,94 @@ export const zWorkCommentRevisionResponse = z.object({
 
 export const zWorkCommentRevisionList = z.object({
   items: z.array(zWorkCommentRevisionResponse),
+});
+
+/**
+ * Where the artifact lives: `file` a Loculus file, `pull_request` a
+ * GitHub pull request (its state kept from Proxenos's events),
+ * `knowledge_item` a Seshat item, `task_artifact` a Hephaestus
+ * artifact (its status kept from Hephaestus's events), `link` any
+ * other `https` URL.
+ *
+ */
+export const zWorkArtifactKind = z.enum([
+  'file',
+  'pull_request',
+  'knowledge_item',
+  'task_artifact',
+  'link',
+]);
+
+export const zWorkArtifactRole = z.enum([
+  'input',
+  'output',
+  'reference',
+  'evidence',
+  'deliverable',
+]);
+
+/**
+ * `role`, `kind` and the reference that kind needs: `fileId`;
+ * `repository` (`owner/name`) and `number`; `knowledgeItemId`;
+ * `taskId` and `artifactId`; `url`. Other references must be left out.
+ *
+ */
+export const zWorkArtifactLinkRequest = z.object({
+  role: zWorkArtifactRole,
+  kind: zWorkArtifactKind,
+  title: z.string().min(1).max(200).optional(),
+  fileId: z.uuid().optional(),
+  repository: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
+    .optional(),
+  number: z.int().gte(1).optional(),
+  knowledgeItemId: z.uuid().optional(),
+  taskId: z.uuid().optional(),
+  artifactId: z.uuid().optional(),
+  url: z
+    .url()
+    .max(2000)
+    .regex(/^https:\/\//)
+    .optional(),
+});
+
+/**
+ * An artifact as Ergon knows it: what it is and where it lives, and,
+ * for a pull request or a Hephaestus artifact, its last known `state`
+ * (`open`, `closed`, `merged`; or Hephaestus's artifact status, e.g.
+ * `draft`, `final`). Its content stays with its owner.
+ *
+ */
+export const zWorkArtifactResponse = z.object({
+  id: z.uuid(),
+  kind: zWorkArtifactKind,
+  title: z.string(),
+  fileId: z.uuid().nullable(),
+  repository: z.string().nullable(),
+  number: z.int().nullable(),
+  knowledgeItemId: z.uuid().nullable(),
+  taskId: z.uuid().nullable(),
+  artifactId: z.uuid().nullable(),
+  url: z.string().nullable(),
+  state: z.string().nullable(),
+  stateUpdatedAt: z.iso.datetime().nullable(),
+  createdBy: zActor.nullable(),
+  createdAt: z.iso.datetime(),
+});
+
+export const zWorkArtifactLinkResponse = z.object({
+  id: z.uuid(),
+  workItemId: z.uuid(),
+  role: zWorkArtifactRole,
+  linkedBy: zActor.nullable(),
+  linkedAt: z.iso.datetime(),
+  artifact: zWorkArtifactResponse,
+});
+
+export const zWorkArtifactLinkList = z.object({
+  items: z.array(zWorkArtifactLinkResponse),
 });
 
 /**
@@ -424,6 +517,8 @@ export const zAssignmentId = z.uuid();
 export const zDependencyId = z.uuid();
 
 export const zCommentId = z.uuid();
+
+export const zLinkId = z.uuid();
 
 /**
  * The comment's `version` as read; leave it out to skip the check.
@@ -626,6 +721,39 @@ export const zListWorkCommentRevisionsPath = z.object({
  * Earlier texts
  */
 export const zListWorkCommentRevisionsResponse = zWorkCommentRevisionList;
+
+export const zListWorkArtifactsPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * Linked artifacts
+ */
+export const zListWorkArtifactsResponse = zWorkArtifactLinkList;
+
+export const zLinkWorkArtifactBody = zWorkArtifactLinkRequest;
+
+export const zLinkWorkArtifactPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+});
+
+/**
+ * Linked
+ */
+export const zLinkWorkArtifactResponse = zWorkArtifactLinkResponse;
+
+export const zUnlinkWorkArtifactPath = z.object({
+  organizationId: z.uuid(),
+  workItemId: z.uuid(),
+  linkId: z.uuid(),
+});
+
+/**
+ * Unlinked
+ */
+export const zUnlinkWorkArtifactResponse = z.void();
 
 export const zListWorkExecutionsPath = z.object({
   organizationId: z.uuid(),

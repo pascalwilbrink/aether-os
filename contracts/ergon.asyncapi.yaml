@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -13,7 +13,8 @@ info:
     `version`), `work-assignment.changed` the assignment (1 when it starts, 2
     when it ends), `work-dependency.*` the dependency (1 created, 2
     removed), `work-comment.*` the comment (its `version`: 1 written, one
-    more for each edit and the deletion) and `work-execution.*` the execution (1 started, one more
+    more for each edit and the deletion), `work-artifact.*` the link (1
+    linked, 2 unlinked) and `work-execution.*` the execution (1 started, one more
     each time its task finishes). `projectId` is null for work outside any
     project; a dependency's is its `to` work item's.
 
@@ -57,6 +58,10 @@ channels:
         { $ref: "#/components/messages/workCommentUpdated" }
       workCommentDeleted:
         { $ref: "#/components/messages/workCommentDeleted" }
+      workArtifactLinked:
+        { $ref: "#/components/messages/workArtifactLinked" }
+      workArtifactUnlinked:
+        { $ref: "#/components/messages/workArtifactUnlinked" }
       workExecutionStarted:
         { $ref: "#/components/messages/workExecutionStarted" }
       workExecutionCompleted:
@@ -76,6 +81,8 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workCommentCreated"
       - $ref: "#/channels/ergonEvents/messages/workCommentUpdated"
       - $ref: "#/channels/ergonEvents/messages/workCommentDeleted"
+      - $ref: "#/channels/ergonEvents/messages/workArtifactLinked"
+      - $ref: "#/channels/ergonEvents/messages/workArtifactUnlinked"
       - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
       - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
 
@@ -172,6 +179,27 @@ components:
             properties:
               eventType: { const: work-comment.deleted }
               payload: { $ref: "#/components/schemas/WorkComment" }
+
+    workArtifactLinked:
+      name: work-artifact.linked
+      summary: An artifact was linked to a work item (by someone, or by Ergon for a task's output).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-artifact.linked }
+              payload: { $ref: "#/components/schemas/WorkArtifactLink" }
+    workArtifactUnlinked:
+      name: work-artifact.unlinked
+      summary: An artifact was unlinked from a work item.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-artifact.unlinked }
+              payload: { $ref: "#/components/schemas/WorkArtifactLink" }
 
     workExecutionStarted:
       name: work-execution.started
@@ -365,6 +393,21 @@ components:
         authorSub:
           type: string
           description: The author's Pistis `sub` (the envelope's `actor` is who made the change).
+    WorkArtifactLink:
+      type: object
+      additionalProperties: false
+      required: [linkId, workItemId, role, artifactId, kind, title]
+      properties:
+        linkId: { $ref: "#/components/schemas/Uuid" }
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        role:
+          type: string
+          enum: [input, output, reference, evidence, deliverable]
+        artifactId: { $ref: "#/components/schemas/Uuid" }
+        kind:
+          type: string
+          enum: [file, pull_request, knowledge_item, task_artifact, link]
+        title: { type: string }
     WorkExecution:
       type: object
       additionalProperties: false

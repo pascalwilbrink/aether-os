@@ -2,6 +2,30 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `work-artifact.linked`.
+ */
+export interface WorkArtifactLinked {
+  linkId: string;
+  workItemId: string;
+  role: 'input' | 'output' | 'reference' | 'evidence' | 'deliverable';
+  artifactId: string;
+  kind: 'file' | 'pull_request' | 'knowledge_item' | 'task_artifact' | 'link';
+  title: string;
+}
+
+/**
+ * Payload of `work-artifact.unlinked`.
+ */
+export interface WorkArtifactUnlinked {
+  linkId: string;
+  workItemId: string;
+  role: 'input' | 'output' | 'reference' | 'evidence' | 'deliverable';
+  artifactId: string;
+  kind: 'file' | 'pull_request' | 'knowledge_item' | 'task_artifact' | 'link';
+  title: string;
+}
+
+/**
  * Payload of `work-assignment.changed`.
  */
 export interface WorkAssignmentChanged {
@@ -209,6 +233,8 @@ export interface WorkItemUpdated {
 
 /** Every Ergon event type, mapped to its payload. */
 export interface ErgonEventPayloads {
+  'work-artifact.linked': WorkArtifactLinked;
+  'work-artifact.unlinked': WorkArtifactUnlinked;
   'work-assignment.changed': WorkAssignmentChanged;
   'work-comment.created': WorkCommentCreated;
   'work-comment.deleted': WorkCommentDeleted;
@@ -226,6 +252,8 @@ export type ErgonEventType = keyof ErgonEventPayloads;
 
 /** Every Ergon event type in the spec. */
 export const ERGON_EVENT_TYPES = [
+  'work-artifact.linked',
+  'work-artifact.unlinked',
   'work-assignment.changed',
   'work-comment.created',
   'work-comment.deleted',

@@ -22,7 +22,9 @@ export type DomainErrorCode =
   | 'DEPENDENCY_EXISTS'
   | 'DEPENDENCY_CYCLE'
   | 'DEPENDENCY_LIMIT'
-  | 'COMMENT_DELETED';
+  | 'COMMENT_DELETED'
+  | 'ARTIFACT_ALREADY_LINKED'
+  | 'ARTIFACT_LIMIT';
 
 /**
  * Problem details for a business-rule violation.
@@ -315,7 +317,9 @@ export type WorkActivityKind =
   | 'execution_finished'
   | 'comment_added'
   | 'comment_edited'
-  | 'comment_deleted';
+  | 'comment_deleted'
+  | 'artifact_linked'
+  | 'artifact_unlinked';
 
 /**
  * One entry of the work item's record, append-only. `details` depends
@@ -325,7 +329,8 @@ export type WorkActivityKind =
  * `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
  * `execution_*` the `executionId`, `taskId`, `agentId` and, when
  * finished, `status` and `failureReason`; `comment_*` the
- * `commentId` (never the text, which stays with the comment).
+ * `commentId` (never the text, which stays with the comment);
+ * `artifact_*` the `linkId`, `artifactId`, `kind`, `role` and `title`.
  *
  */
 export type WorkActivityResponse = {
@@ -397,6 +402,88 @@ export type WorkCommentRevisionResponse = {
 
 export type WorkCommentRevisionList = {
   items: Array<WorkCommentRevisionResponse>;
+};
+
+/**
+ * Where the artifact lives: `file` a Loculus file, `pull_request` a
+ * GitHub pull request (its state kept from Proxenos's events),
+ * `knowledge_item` a Seshat item, `task_artifact` a Hephaestus
+ * artifact (its status kept from Hephaestus's events), `link` any
+ * other `https` URL.
+ *
+ */
+export type WorkArtifactKind =
+  'file' | 'pull_request' | 'knowledge_item' | 'task_artifact' | 'link';
+
+export type WorkArtifactRole =
+  'input' | 'output' | 'reference' | 'evidence' | 'deliverable';
+
+/**
+ * `role`, `kind` and the reference that kind needs: `fileId`;
+ * `repository` (`owner/name`) and `number`; `knowledgeItemId`;
+ * `taskId` and `artifactId`; `url`. Other references must be left out.
+ *
+ */
+export type WorkArtifactLinkRequest = {
+  role: WorkArtifactRole;
+  kind: WorkArtifactKind;
+  /**
+   * What to call it; by default one is made from the reference. Kept from the first link.
+   */
+  title?: string;
+  fileId?: string;
+  repository?: string;
+  number?: number;
+  knowledgeItemId?: string;
+  taskId?: string;
+  /**
+   * Hephaestus's artifact, with its `taskId`.
+   */
+  artifactId?: string;
+  url?: string;
+};
+
+/**
+ * An artifact as Ergon knows it: what it is and where it lives, and,
+ * for a pull request or a Hephaestus artifact, its last known `state`
+ * (`open`, `closed`, `merged`; or Hephaestus's artifact status, e.g.
+ * `draft`, `final`). Its content stays with its owner.
+ *
+ */
+export type WorkArtifactResponse = {
+  id: string;
+  kind: WorkArtifactKind;
+  title: string;
+  fileId: string | null;
+  repository: string | null;
+  number: number | null;
+  knowledgeItemId: string | null;
+  taskId: string | null;
+  artifactId: string | null;
+  url: string | null;
+  state: string | null;
+  stateUpdatedAt: string | null;
+  /**
+   * Null when Ergon linked it (a task's output).
+   */
+  createdBy: null | Actor;
+  createdAt: string;
+};
+
+export type WorkArtifactLinkResponse = {
+  id: string;
+  workItemId: string;
+  role: WorkArtifactRole;
+  /**
+   * Null when Ergon linked it (a task's output).
+   */
+  linkedBy: null | Actor;
+  linkedAt: string;
+  artifact: WorkArtifactResponse;
+};
+
+export type WorkArtifactLinkList = {
+  items: Array<WorkArtifactLinkResponse>;
 };
 
 /**
@@ -511,6 +598,8 @@ export type AssignmentId = string;
 export type DependencyId = string;
 
 export type CommentId = string;
+
+export type LinkId = string;
 
 /**
  * The comment's `version` as read; leave it out to skip the check.
@@ -1277,6 +1366,164 @@ export type ListWorkCommentRevisionsResponses = {
 
 export type ListWorkCommentRevisionsResponse =
   ListWorkCommentRevisionsResponses[keyof ListWorkCommentRevisionsResponses];
+
+export type ListWorkArtifactsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts';
+};
+
+export type ListWorkArtifactsErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListWorkArtifactsError =
+  ListWorkArtifactsErrors[keyof ListWorkArtifactsErrors];
+
+export type ListWorkArtifactsResponses = {
+  /**
+   * Linked artifacts
+   */
+  200: WorkArtifactLinkList;
+};
+
+export type ListWorkArtifactsResponse =
+  ListWorkArtifactsResponses[keyof ListWorkArtifactsResponses];
+
+export type LinkWorkArtifactData = {
+  body: WorkArtifactLinkRequest;
+  path: {
+    organizationId: string;
+    workItemId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts';
+};
+
+export type LinkWorkArtifactErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type LinkWorkArtifactError =
+  LinkWorkArtifactErrors[keyof LinkWorkArtifactErrors];
+
+export type LinkWorkArtifactResponses = {
+  /**
+   * Linked
+   */
+  201: WorkArtifactLinkResponse;
+};
+
+export type LinkWorkArtifactResponse =
+  LinkWorkArtifactResponses[keyof LinkWorkArtifactResponses];
+
+export type UnlinkWorkArtifactData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    workItemId: string;
+    linkId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts/{linkId}';
+};
+
+export type UnlinkWorkArtifactErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type UnlinkWorkArtifactError =
+  UnlinkWorkArtifactErrors[keyof UnlinkWorkArtifactErrors];
+
+export type UnlinkWorkArtifactResponses = {
+  /**
+   * Unlinked
+   */
+  204: void;
+};
+
+export type UnlinkWorkArtifactResponse =
+  UnlinkWorkArtifactResponses[keyof UnlinkWorkArtifactResponses];
 
 export type ListWorkExecutionsData = {
   body?: never;

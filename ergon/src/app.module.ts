@@ -33,14 +33,22 @@ export const AGORA_SUBSCRIPTIONS = [
   'council.archived',
 ] as const;
 
-/** Hephaestus's tasks, which Ergon follows for the work items they're done for. */
+/**
+ * Hephaestus's tasks, which Ergon follows for the work items they're done
+ * for, and their artifacts, which become the work's outputs.
+ */
 export const HEPHAESTUS_SUBSCRIPTIONS = [
   'task.created',
   'task.status-changed',
   'task.succeeded',
   'task.failed',
   'task.cancelled',
+  'artifact.created',
+  'artifact.status-changed',
 ] as const;
+
+/** Pull requests on connected repositories, whose state Ergon keeps on linked artifacts. */
+export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
@@ -56,8 +64,8 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
         serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
       ],
     }),
-    // Consumes Polis's persons, Agora's agents and Hephaestus's tasks
-    // (ergon.polis-events, ergon.agora-events, ergon.hephaestus-events:
+    // Consumes Polis's persons, Agora's agents, Hephaestus's tasks and
+    // Proxenos's pull requests (ergon.<source>-events:
     // inbox, retries, dead-lettering); publishes its own events to
     // ergon.events through the outbox.
     EventsModule.forRoot({
@@ -67,6 +75,7 @@ export const HEPHAESTUS_SUBSCRIPTIONS = [
         polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
         agora: AGORA_SUBSCRIPTIONS,
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
+        proxenos: PROXENOS_SUBSCRIPTIONS,
       },
       rabbitmq: {
         inject: [ConfigService],

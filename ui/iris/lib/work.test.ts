@@ -365,5 +365,14 @@ describe("activitySentence", () => {
     expect(
       activitySentence({ kind: "comment_edited", details: {} }, names),
     ).toBe("Edited a comment.");
+    expect(
+      activitySentence(
+        {
+          kind: "artifact_linked",
+          details: { title: "acme/app#12", role: "deliverable" },
+        },
+        names,
+      ),
+    ).toBe("Linked acme/app#12 (deliverable).");
   });
 });

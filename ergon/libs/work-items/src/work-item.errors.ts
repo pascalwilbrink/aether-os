@@ -80,3 +80,21 @@ export class CommentDeletedError extends DomainError {
     super(`Comment ${commentId} was deleted.`, 'COMMENT_DELETED');
   }
 }
+
+export class ArtifactAlreadyLinkedError extends DomainError {
+  constructor(role: string) {
+    super(
+      `That artifact is already linked to the work item as ${role}.`,
+      'ARTIFACT_ALREADY_LINKED',
+    );
+  }
+}
+
+export class ArtifactLimitError extends DomainError {
+  constructor(workItemId: string, limit: number) {
+    super(
+      `Work item ${workItemId} already has ${limit} artifacts.`,
+      'ARTIFACT_LIMIT',
+    );
+  }
+}

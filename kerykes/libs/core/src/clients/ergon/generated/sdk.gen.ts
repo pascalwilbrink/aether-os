@@ -36,9 +36,15 @@ import type {
   GetWorkItemData,
   GetWorkItemErrors,
   GetWorkItemResponses,
+  LinkWorkArtifactData,
+  LinkWorkArtifactErrors,
+  LinkWorkArtifactResponses,
   ListWorkActivityData,
   ListWorkActivityErrors,
   ListWorkActivityResponses,
+  ListWorkArtifactsData,
+  ListWorkArtifactsErrors,
+  ListWorkArtifactsResponses,
   ListWorkAssignmentsData,
   ListWorkAssignmentsErrors,
   ListWorkAssignmentsResponses,
@@ -60,6 +66,9 @@ import type {
   TransitionWorkItemData,
   TransitionWorkItemErrors,
   TransitionWorkItemResponses,
+  UnlinkWorkArtifactData,
+  UnlinkWorkArtifactErrors,
+  UnlinkWorkArtifactResponses,
   UpdateWorkCommentData,
   UpdateWorkCommentErrors,
   UpdateWorkCommentResponses,
@@ -331,6 +340,75 @@ export const listWorkCommentRevisions = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions',
+    ...options,
+  });
+
+/**
+ * What belongs to the work (inputs, outputs, references, evidence, deliverables), oldest first; at most 200.
+ */
+export const listWorkArtifacts = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkArtifactsData, ThrowOnError>,
+): RequestResult<
+  ListWorkArtifactsResponses,
+  ListWorkArtifactsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkArtifactsResponses,
+    ListWorkArtifactsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts',
+    ...options,
+  });
+
+/**
+ * Link an artifact to the work with a role. The artifact is described
+ * by where it lives; the same one (a file, a pull request, …) is kept
+ * once in the organization and can be linked to several work items.
+ * Ergon keeps the reference and metadata, never the content, and
+ * checks nothing about it: reading it is checked by its owner.
+ *
+ */
+export const linkWorkArtifact = <ThrowOnError extends boolean = false>(
+  options: Options<LinkWorkArtifactData, ThrowOnError>,
+): RequestResult<
+  LinkWorkArtifactResponses,
+  LinkWorkArtifactErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    LinkWorkArtifactResponses,
+    LinkWorkArtifactErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Unlink an artifact from the work; an artifact no work item links any more is forgotten.
+ */
+export const unlinkWorkArtifact = <ThrowOnError extends boolean = false>(
+  options: Options<UnlinkWorkArtifactData, ThrowOnError>,
+): RequestResult<
+  UnlinkWorkArtifactResponses,
+  UnlinkWorkArtifactErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    UnlinkWorkArtifactResponses,
+    UnlinkWorkArtifactErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts/{linkId}',
     ...options,
   });
 

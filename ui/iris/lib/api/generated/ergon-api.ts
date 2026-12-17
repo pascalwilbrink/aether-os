@@ -169,6 +169,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        /** What belongs to the work (inputs, outputs, references, evidence, deliverables), oldest first; at most 200. */
+        get: operations["listWorkArtifacts"];
+        put?: never;
+        /**
+         * Link an artifact to the work with a role. The artifact is described
+         *     by where it lives; the same one (a file, a pull request, …) is kept
+         *     once in the organization and can be linked to several work items.
+         *     Ergon keeps the reference and metadata, never the content, and
+         *     checks nothing about it: reading it is checked by its owner.
+         */
+        post: operations["linkWorkArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                linkId: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink an artifact from the work; an artifact no work item links any more is forgotten. */
+        delete: operations["unlinkWorkArtifact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/work-items/{workItemId}/executions": {
         parameters: {
             query?: never;
@@ -354,7 +402,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED" | "ARTIFACT_ALREADY_LINKED" | "ARTIFACT_LIMIT";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -618,7 +666,7 @@ export interface components {
             items: components["schemas"]["WorkDependencyResponse"][];
         };
         /** @enum {string} */
-        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished" | "comment_added" | "comment_edited" | "comment_deleted";
+        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished" | "comment_added" | "comment_edited" | "comment_deleted" | "artifact_linked" | "artifact_unlinked";
         /**
          * @description One entry of the work item's record, append-only. `details` depends
          *     on `kind`: `updated` lists the changed `fields`; `status_changed` has
@@ -627,7 +675,8 @@ export interface components {
          *     `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
          *     `execution_*` the `executionId`, `taskId`, `agentId` and, when
          *     finished, `status` and `failureReason`; `comment_*` the
-         *     `commentId` (never the text, which stays with the comment).
+         *     `commentId` (never the text, which stays with the comment);
+         *     `artifact_*` the `linkId`, `artifactId`, `kind`, `role` and `title`.
          */
         WorkActivityResponse: {
             /** Format: uuid */
@@ -690,6 +739,88 @@ export interface components {
         };
         WorkCommentRevisionList: {
             items: components["schemas"]["WorkCommentRevisionResponse"][];
+        };
+        /**
+         * @description Where the artifact lives: `file` a Loculus file, `pull_request` a
+         *     GitHub pull request (its state kept from Proxenos's events),
+         *     `knowledge_item` a Seshat item, `task_artifact` a Hephaestus
+         *     artifact (its status kept from Hephaestus's events), `link` any
+         *     other `https` URL.
+         * @enum {string}
+         */
+        WorkArtifactKind: "file" | "pull_request" | "knowledge_item" | "task_artifact" | "link";
+        /** @enum {string} */
+        WorkArtifactRole: "input" | "output" | "reference" | "evidence" | "deliverable";
+        /**
+         * @description `role`, `kind` and the reference that kind needs: `fileId`;
+         *     `repository` (`owner/name`) and `number`; `knowledgeItemId`;
+         *     `taskId` and `artifactId`; `url`. Other references must be left out.
+         */
+        WorkArtifactLinkRequest: {
+            role: components["schemas"]["WorkArtifactRole"];
+            kind: components["schemas"]["WorkArtifactKind"];
+            /** @description What to call it; by default one is made from the reference. Kept from the first link. */
+            title?: string;
+            /** Format: uuid */
+            fileId?: string;
+            repository?: string;
+            number?: number;
+            /** Format: uuid */
+            knowledgeItemId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /**
+             * Format: uuid
+             * @description Hephaestus's artifact, with its `taskId`.
+             */
+            artifactId?: string;
+            /** Format: uri */
+            url?: string;
+        };
+        /**
+         * @description An artifact as Ergon knows it: what it is and where it lives, and,
+         *     for a pull request or a Hephaestus artifact, its last known `state`
+         *     (`open`, `closed`, `merged`; or Hephaestus's artifact status, e.g.
+         *     `draft`, `final`). Its content stays with its owner.
+         */
+        WorkArtifactResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WorkArtifactKind"];
+            title: string;
+            /** Format: uuid */
+            fileId: string | null;
+            repository: string | null;
+            number: number | null;
+            /** Format: uuid */
+            knowledgeItemId: string | null;
+            /** Format: uuid */
+            taskId: string | null;
+            /** Format: uuid */
+            artifactId: string | null;
+            url: string | null;
+            state: string | null;
+            /** Format: date-time */
+            stateUpdatedAt: string | null;
+            /** @description Null when Ergon linked it (a task's output). */
+            createdBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkArtifactLinkResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            role: components["schemas"]["WorkArtifactRole"];
+            /** @description Null when Ergon linked it (a task's output). */
+            linkedBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            linkedAt: string;
+            artifact: components["schemas"]["WorkArtifactResponse"];
+        };
+        WorkArtifactLinkList: {
+            items: components["schemas"]["WorkArtifactLinkResponse"][];
         };
         /**
          * @description One attempt at the work: a Hephaestus task, as Hephaestus last
@@ -835,6 +966,7 @@ export interface components {
         AssignmentId: string;
         DependencyId: string;
         CommentId: string;
+        LinkId: string;
         /** @description The comment's `version` as read; leave it out to skip the check. */
         CommentIfMatch: string;
         /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
@@ -1279,6 +1411,91 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Linked artifacts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkArtifactLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkArtifactLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Linked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkArtifactLinkResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    unlinkWorkArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                linkId: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
         };
     };
     listWorkExecutions: {

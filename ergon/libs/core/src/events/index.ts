@@ -10,3 +10,6 @@ export type * as AgoraEvents from './generated/agora-events.gen.js';
 
 /** Hephaestus's events, as Ergon consumes them (../contracts/hephaestus.asyncapi.yaml). */
 export type * as HephaestusEvents from './generated/hephaestus-events.gen.js';
+
+/** Proxenos's events, as Ergon consumes them (../contracts/proxenos.asyncapi.yaml). */
+export type * as ProxenosEvents from './generated/proxenos-events.gen.js';
