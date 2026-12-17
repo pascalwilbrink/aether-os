@@ -1,9 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
 import { asMember, createApp, type Client } from './app.js';
 import type { FakePolis } from './fake-polis.js';
 import { outboxEvents } from './outbox.js';
+import { tokens } from './tokens.js';
 
 const MISSING_ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -124,6 +126,35 @@ describe('Councils (e2e)', () => {
       ['council.created', 1],
       ['council.archived', 2],
     ]);
+  });
+
+  it('announces every council again, replaying its events (the backfill)', async () => {
+    const active = await council('active-one');
+    const archived = await council('archived-one');
+    await owner.post(`${councils}/${archived}/archive`).expect(200);
+    const before = (await outboxEvents(app)).length;
+
+    const operator = request
+      .agent(app.getHttpServer())
+      .set(
+        'authorization',
+        `Bearer ${await tokens.service('operator', ['platform:read', 'platform:manage'])}`,
+      );
+    const res = await operator.post('/v1/councils/announce').expect(200);
+    expect(res.body).toEqual({ announced: 2 });
+    const announced = (await outboxEvents(app))
+      .slice(before)
+      .map((e) => [e.eventType, e.aggregateId, e.aggregateVersion]);
+    expect(announced).toEqual(
+      expect.arrayContaining([
+        ['council.created', active, 1],
+        ['council.created', archived, 1],
+        ['council.archived', archived, 2],
+      ]),
+    );
+    expect(announced).toHaveLength(3);
+
+    await owner.post('/v1/councils/announce').expect(403);
   });
 
   it('versions councils of published agents, publishing one at a time', async () => {

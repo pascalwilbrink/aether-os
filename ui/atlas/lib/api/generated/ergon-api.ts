@@ -142,11 +142,15 @@ export interface paths {
          *     active `responsible` assignment: a new one ends the old one (a
          *     reassignment). The same assignee can't hold the same role twice
          *     (`ALREADY_ASSIGNED`). Not for a `done` or `cancelled` work item
-         *     (`WORK_ITEM_CLOSED`), a person or agent Ergon doesn't know in the
-         *     organization (`UNKNOWN_ASSIGNEE`), or an archived agent
-         *     (`AGENT_ARCHIVED`). Deleting the person in Polis or archiving the
-         *     agent in Agora ends their assignments. An assignment grants no access
-         *     to anything.
+         *     (`WORK_ITEM_CLOSED`), a person, team, agent or council the
+         *     organization doesn't have (`UNKNOWN_ASSIGNEE`), or an archived one
+         *     (`TEAM_ARCHIVED`, `AGENT_ARCHIVED`, `COUNCIL_ARCHIVED`). A
+         *     `versionId` is only for an agent (`400`). Deleting the person in
+         *     Polis, archiving the team in Polis, or archiving the agent or
+         *     council in Agora ends their assignments. An assignment grants no
+         *     access to anything, and assigning a team or a council starts nothing
+         *     by itself: no agent is started for them, and the team's people
+         *     aren't assigned one by one.
          */
         post: operations["createWorkAssignment"];
         delete?: never;
@@ -282,7 +286,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -455,20 +459,21 @@ export interface components {
             nextCursor: components["schemas"]["NextCursor"];
         };
         /**
-         * @description `person` (a person of the organization, Polis's ID) or `agent`
-         *     (Agora's ID). Ergon knows them from Polis's `person.*` and Agora's
-         *     `agent.*` events; anyone else is `UNKNOWN_ASSIGNEE`. Teams and
-         *     councils come later.
+         * @description `person` (a person of the organization, Polis's ID), `team` (a team
+         *     of the organization, Polis's ID), `agent` or `council` (Agora's
+         *     IDs). Ergon knows persons, agents and councils from Polis's
+         *     `person.*` and Agora's `agent.*` and `council.*` events, and asks
+         *     Polis for a team; anyone else is `UNKNOWN_ASSIGNEE`.
          * @enum {string}
          */
-        AssigneeKind: "person" | "agent";
+        AssigneeKind: "person" | "team" | "agent" | "council";
         Assignee: {
             kind: components["schemas"]["AssigneeKind"];
             /** Format: uuid */
             id: string;
             /**
              * Format: uuid
-             * @description The agent's version, when the assignment is pinned to one.
+             * @description The agent's version, when the assignment is pinned to one (agents only).
              */
             versionId?: string | null;
         };

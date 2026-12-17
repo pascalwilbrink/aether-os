@@ -22,10 +22,16 @@ export const POLIS_SUBSCRIPTIONS = [
   'person.created',
   'person.updated',
   'person.deleted',
+  'team.archived',
 ] as const;
 
-/** Agora's agents, which work can be assigned to. */
-export const AGORA_SUBSCRIPTIONS = ['agent.created', 'agent.archived'] as const;
+/** Agora's agents and councils, which work can be assigned to. */
+export const AGORA_SUBSCRIPTIONS = [
+  'agent.created',
+  'agent.archived',
+  'council.created',
+  'council.archived',
+] as const;
 
 /** Hephaestus's tasks, which Ergon follows for the work items they're done for. */
 export const HEPHAESTUS_SUBSCRIPTIONS = [

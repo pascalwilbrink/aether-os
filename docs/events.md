@@ -61,7 +61,7 @@ Rules:
 | `organization.deleted` | `organizationId` | Every service (delete tenant data) |
 | `project.created` / `project.archived` / `project.deleted` | `projectId` (and on `project.created` its `departmentId`, or null) | Hephaestus, Kairos, Themis, Seshat |
 | `person.created` / `person.updated` / `person.deleted` | `personId`, and `userId` (the linked Pistis user, or null) and `departmentIds` on created and updated; IDs only, no personal data. `person.updated` is also re-sent for every person, at the same version, by `POST /v1/persons/announce` (the backfill) | Ergon (whom work can be assigned to); later Kerykes, Seshat |
-| `team.created` / `team.updated` / `team.archived` | `teamId`, `departmentIds` | later Kerykes, Iris |
+| `team.created` / `team.updated` / `team.archived` | `teamId`, `departmentIds` | Ergon (`team.archived`: ends the team's assignments); later Kerykes, Iris |
 | `team-member.added` / `team-member.removed` | `teamId`, `personId`; removed also when the person was deleted | later Kerykes, Iris |
 | `project.department-changed` | `projectId`, `from`, `to` (department IDs or null) | Seshat (which department's knowledge a project sees) |
 | `department.created` / `department.updated` / `department.archived` | `departmentId` (and `slug` on `department.created`) | Seshat (planned), Iris |
@@ -85,8 +85,8 @@ Agents' events have the agent as their aggregate, skills' the skill; its version
 | `skill.created` | `skillId`, `name`, `createdBy`, `createdAt` (its first version follows) | Hephaestus (its copy of skills) |
 | `skill.archived` | `skillId` | Hephaestus (new versions can't choose it) |
 | `skill-version.published` | `skillId`, `skillVersionId`, `version` (the whole version, its files included: at most 1 MiB) | Hephaestus (its copy: runs read it), Kriterion |
-| `council.created` | `councilId`, `key`, `name`, `description`, `createdBy`, `createdAt` | Hephaestus (its copy) |
-| `council.archived` | `councilId` | Hephaestus (no new sessions) |
+| `council.created` | `councilId`, `key`, `name`, `description`, `createdBy`, `createdAt`; re-sent for every council at version 1 by `POST /v1/councils/announce` (the backfill) | Hephaestus (its copy), Ergon (whom work can be assigned to) |
+| `council.archived` | `councilId`; re-sent at the council's current version for archived councils by the backfill | Hephaestus (no new sessions), Ergon (ends the council's assignments) |
 | `council-version.published` | `councilId`, `councilVersionId`, `previousVersionId`, `version` (the whole version) | Hephaestus (its copy: new sessions use it) |
 | `council-version.deprecated` | `councilId`, `councilVersionId` | Hephaestus |
 
@@ -185,7 +185,7 @@ Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `wor
 |---|---|---|
 | `work-item.created` / `.updated` | `workItem` (`id`, `parentId`, `type`, `title`, `status`, `priority`, `needsReview`, `dueAt`, `source`); `.updated` adds `changedFields` | later Iris, Seshat |
 | `work-item.status-changed` | `workItem`, `from`, `to`, `action`, `reason` (done and cancelled included) | Kerykes (`in_review`: the work's reviewers); later Kairos |
-| `work-assignment.changed` | `change` (`started` / `ended`), `assignmentId`, `workItemId`, `workItemTitle`, `assignee` (`kind`, `id`, `versionId`), `role`, `reason` | Kairos (`ergon.work-assigned` automations start the agent made responsible), Kerykes (the person assigned) |
+| `work-assignment.changed` | `change` (`started` / `ended`), `assignmentId`, `workItemId`, `workItemTitle`, `assignee` (`kind`: `person`, `team`, `agent` or `council`; `id`; `versionId`, agents only), `role`, `reason` | Kairos (`ergon.work-assigned` automations start the agent made responsible; other kinds start nothing), Kerykes (the person assigned) |
 | `work-dependency.created` / `.removed` | `dependencyId`, `kind`, `fromWorkItemId`, `toWorkItemId` | later Iris |
 | `work-execution.started` / `.completed` | `executionId`, `workItemId`, `taskId`, `agentId`, `status`, `failureReason`, `primaryArtifactId`; the execution as aggregate (1 started, one more per ending) | later Kerykes, Iris |
 

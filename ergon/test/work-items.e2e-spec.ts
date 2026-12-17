@@ -715,6 +715,137 @@ describe('Work items (e2e)', () => {
     });
   });
 
+  describe('teams and councils', () => {
+    const assignments = (id: string) => `${items()}/${id}/assignments`;
+    const assign = (
+      id: string,
+      kind: string,
+      assigneeId: string,
+      role = 'responsible',
+    ) =>
+      owner
+        .post(assignments(id))
+        .send({ assignee: { kind, id: assigneeId }, role });
+
+    const councilEvent = (eventType: string, councilId: string, version = 1) =>
+      deliver(
+        'agora',
+        eventType,
+        councilId,
+        version,
+        eventType === 'council.archived'
+          ? { councilId }
+          : {
+              councilId,
+              key: 'architecture',
+              name: 'Architecture',
+              description: '',
+              createdBy: 'owner-1',
+              createdAt: new Date().toISOString(),
+            },
+      );
+
+    it('assigns a team Polis has, and ends its assignments when Polis archives it', async () => {
+      const item = await create();
+      const team = polis.team(orgId);
+      const assigned = await assign(item.id, 'team', team).expect(201);
+      expect(assigned.body.assignee).toEqual({
+        kind: 'team',
+        id: team,
+        versionId: null,
+      });
+      await owner.get(`${items()}/${item.id}`).expect(({ body }) =>
+        expect(body.responsible).toEqual({
+          kind: 'team',
+          id: team,
+          versionId: null,
+        }),
+      );
+
+      // Unknown, another organization's, archived, or pinned to a version.
+      const unknown = await assign(item.id, 'team', uuidv7()).expect(409);
+      expect(unknown.body.code).toBe('UNKNOWN_ASSIGNEE');
+      await assign(item.id, 'team', polis.team(polis.organization())).expect(
+        409,
+      );
+      const archived = await assign(
+        item.id,
+        'team',
+        polis.team(orgId, 'archived'),
+      ).expect(409);
+      expect(archived.body.code).toBe('TEAM_ARCHIVED');
+      await owner
+        .post(assignments(item.id))
+        .send({
+          assignee: { kind: 'team', id: team, versionId: AGENT_VERSION },
+          role: 'observer',
+        })
+        .expect(400);
+
+      await deliver('polis', 'team.archived', team, 3, {
+        teamId: team,
+        departmentIds: [],
+      });
+      const history = await owner.get(assignments(item.id)).expect(200);
+      expect(history.body.items[0]).toMatchObject({
+        id: assigned.body.id,
+        status: 'ended',
+        endReason: 'Team archived',
+        endedBy: null,
+      });
+      await owner
+        .get(`${items()}/${item.id}`)
+        .expect(({ body }) => expect(body.responsible).toBeNull());
+      const changed = (await outboxEvents(app)).filter(
+        (e) => e.eventType === 'work-assignment.changed',
+      );
+      expect(
+        changed.map((e) => {
+          const payload = e.payload as {
+            change: string;
+            assignee: { kind: string };
+          };
+          return [payload.change, payload.assignee.kind];
+        }),
+      ).toEqual([
+        ['started', 'team'],
+        ['ended', 'team'],
+      ]);
+    });
+
+    it('assigns a council Agora announced, until it is archived', async () => {
+      const item = await create();
+      const council = uuidv7();
+      const unknown = await assign(item.id, 'council', council).expect(409);
+      expect(unknown.body.code).toBe('UNKNOWN_ASSIGNEE');
+
+      await councilEvent('council.created', council);
+      const assigned = await assign(item.id, 'council', council).expect(201);
+      // A person takes part as a reviewer beside the council.
+      await assign(item.id, 'person', PERSON, 'reviewer').expect(201);
+
+      await councilEvent('council.archived', council, 3);
+      // A late, older creation doesn't bring it back.
+      await councilEvent('council.created', council, 1);
+      const history = await owner.get(assignments(item.id)).expect(200);
+      const ended = history.body.items.find(
+        (a: { id: string }) => a.id === assigned.body.id,
+      );
+      expect(ended).toMatchObject({
+        status: 'ended',
+        endReason: 'Council archived',
+      });
+      const again = await assign(item.id, 'council', council).expect(409);
+      expect(again.body.code).toBe('COUNCIL_ARCHIVED');
+      // The person's assignment stays.
+      expect(
+        history.body.items.filter(
+          (a: { status: string }) => a.status === 'active',
+        ),
+      ).toHaveLength(1);
+    });
+  });
+
   describe('dependencies', () => {
     it('derives Blocked from blockers that are not finished', async () => {
       const first = await create({ status: 'todo', title: 'First' });

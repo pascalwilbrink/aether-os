@@ -8,6 +8,7 @@ import { CouncilVersionEntity } from './council-version.entity.js';
 import { CouncilVersionsService } from './council-versions.service.js';
 import { CouncilEntity } from './council.entity.js';
 import { CouncilMapper } from './council.mapper.js';
+import { CouncilsAnnounceController } from './councils-announce.controller.js';
 import { CouncilsController } from './councils.controller.js';
 import { CouncilsService } from './councils.service.js';
 
@@ -18,7 +19,7 @@ import { CouncilsService } from './councils.service.js';
     TenancyModule,
     AgentsModule,
   ],
-  controllers: [CouncilsController],
+  controllers: [CouncilsController, CouncilsAnnounceController],
   providers: [CouncilsService, CouncilVersionsService, CouncilMapper],
   exports: [CouncilsService, CouncilVersionsService],
 })

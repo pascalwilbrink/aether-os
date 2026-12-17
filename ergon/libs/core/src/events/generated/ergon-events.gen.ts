@@ -10,13 +10,13 @@ export interface WorkAssignmentChanged {
   workItemId: string;
   workItemTitle: string;
   assignee: {
-    kind: 'person' | 'agent';
+    kind: 'person' | 'team' | 'agent' | 'council';
     id: string;
     versionId: string | null;
   };
   role: 'responsible' | 'contributor' | 'reviewer' | 'observer';
   /**
-   * Why it started, or why it ended (`Person deleted` and `Agent archived` when Ergon ended it, with a null actor).
+   * Why it started, or why it ended (`Person deleted`, `Team archived`, `Agent archived` and `Council archived` when Ergon ended it, with a null actor).
    */
   reason: string | null;
 }

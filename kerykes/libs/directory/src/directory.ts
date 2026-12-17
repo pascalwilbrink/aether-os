@@ -23,8 +23,8 @@ export interface UserInfo {
 
 /** An active assignment on a work item in Ergon. */
 export interface WorkAssigneeInfo {
-  kind: 'person' | 'agent';
-  /** Polis's person or Agora's agent. */
+  kind: 'person' | 'team' | 'agent' | 'council';
+  /** Polis's person or team, or Agora's agent or council. */
   id: string;
   role: 'responsible' | 'contributor' | 'reviewer' | 'observer';
 }

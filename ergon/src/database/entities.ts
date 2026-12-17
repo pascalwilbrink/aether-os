@@ -5,7 +5,11 @@ import {
   RateLimitWindowEntity,
 } from '@aether-os/krepis';
 
-import { AgentEntity, PersonEntity } from '../../libs/assignees/src/index.js';
+import {
+  AgentEntity,
+  CouncilEntity,
+  PersonEntity,
+} from '../../libs/assignees/src/index.js';
 import {
   WorkActivityEntity,
   WorkAssignmentEntity,
@@ -23,6 +27,7 @@ export const entities = [
   WorkExecutionEntity,
   PersonEntity,
   AgentEntity,
+  CouncilEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,

@@ -237,11 +237,15 @@ export const listWorkAssignments = <ThrowOnError extends boolean = false>(
  * active `responsible` assignment: a new one ends the old one (a
  * reassignment). The same assignee can't hold the same role twice
  * (`ALREADY_ASSIGNED`). Not for a `done` or `cancelled` work item
- * (`WORK_ITEM_CLOSED`), a person or agent Ergon doesn't know in the
- * organization (`UNKNOWN_ASSIGNEE`), or an archived agent
- * (`AGENT_ARCHIVED`). Deleting the person in Polis or archiving the
- * agent in Agora ends their assignments. An assignment grants no access
- * to anything.
+ * (`WORK_ITEM_CLOSED`), a person, team, agent or council the
+ * organization doesn't have (`UNKNOWN_ASSIGNEE`), or an archived one
+ * (`TEAM_ARCHIVED`, `AGENT_ARCHIVED`, `COUNCIL_ARCHIVED`). A
+ * `versionId` is only for an agent (`400`). Deleting the person in
+ * Polis, archiving the team in Polis, or archiving the agent or
+ * council in Agora ends their assignments. An assignment grants no
+ * access to anything, and assigning a team or a council starts nothing
+ * by itself: no agent is started for them, and the team's people
+ * aren't assigned one by one.
  *
  */
 export const createWorkAssignment = <ThrowOnError extends boolean = false>(

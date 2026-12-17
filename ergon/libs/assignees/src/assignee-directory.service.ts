@@ -2,18 +2,32 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 
-import type { AgoraEvents, DomainEvent, PolisEvents } from '@ergon/core';
+import type {
+  AgoraEvents,
+  ApiTypes,
+  DomainEvent,
+  PolisEvents,
+} from '@ergon/core';
+import { TenancyService } from '@ergon/tenancy';
 
 import { AgentEntity } from './agent.entity.js';
-import { AgentArchivedError, UnknownAssigneeError } from './assignee.errors.js';
+import {
+  AgentArchivedError,
+  CouncilArchivedError,
+  TeamArchivedError,
+  UnknownAssigneeError,
+} from './assignee.errors.js';
+import { CouncilEntity } from './council.entity.js';
 import { PersonEntity } from './person.entity.js';
 
-export type AssigneeKind = 'person' | 'agent';
+export type AssigneeKind = ApiTypes.AssigneeKind;
 
 /**
- * The persons (Polis) and agents (Agora) work can be assigned to, copied
- * from their events. Every write is an upsert guarded by the owner's
- * version, so late, repeated or out-of-order events never move a copy back.
+ * The persons (Polis), agents and councils (Agora) work can be assigned
+ * to, copied from their events, and the teams, asked of Polis (whose team
+ * events carry no state worth copying: only archiving ends assignments).
+ * Every write is an upsert guarded by the owner's version, so late,
+ * repeated or out-of-order events never move a copy back.
  */
 @Injectable()
 export class AssigneeDirectory {
@@ -22,27 +36,46 @@ export class AssigneeDirectory {
     private readonly persons: Repository<PersonEntity>,
     @InjectRepository(AgentEntity)
     private readonly agents: Repository<AgentEntity>,
+    @InjectRepository(CouncilEntity)
+    private readonly councils: Repository<CouncilEntity>,
+    private readonly tenancy: TenancyService,
   ) {}
 
-  /** `UNKNOWN_ASSIGNEE` unless the organization has them; `AGENT_ARCHIVED`. */
+  /**
+   * `UNKNOWN_ASSIGNEE` unless the organization has them; `TEAM_ARCHIVED`,
+   * `AGENT_ARCHIVED`, `COUNCIL_ARCHIVED`.
+   */
   async assertAssignable(
     organizationId: string,
     kind: AssigneeKind,
     id: string,
   ): Promise<void> {
-    if (kind === 'person') {
-      const person = await this.persons.findOneBy({ id, organizationId });
-      if (!person || person.status !== 'active') {
-        throw new UnknownAssigneeError(kind, id);
+    switch (kind) {
+      case 'person': {
+        const person = await this.persons.findOneBy({ id, organizationId });
+        if (!person || person.status !== 'active') {
+          throw new UnknownAssigneeError(kind, id);
+        }
+        return;
       }
-      return;
-    }
-    const agent = await this.agents.findOneBy({ id, organizationId });
-    if (!agent) {
-      throw new UnknownAssigneeError(kind, id);
-    }
-    if (agent.status !== 'active') {
-      throw new AgentArchivedError(id);
+      case 'team': {
+        const team = await this.tenancy.team(organizationId, id);
+        if (!team) throw new UnknownAssigneeError(kind, id);
+        if (team.status !== 'active') throw new TeamArchivedError(id);
+        return;
+      }
+      case 'agent': {
+        const agent = await this.agents.findOneBy({ id, organizationId });
+        if (!agent) throw new UnknownAssigneeError(kind, id);
+        if (agent.status !== 'active') throw new AgentArchivedError(id);
+        return;
+      }
+      case 'council': {
+        const council = await this.councils.findOneBy({ id, organizationId });
+        if (!council) throw new UnknownAssigneeError(kind, id);
+        if (council.status !== 'active') throw new CouncilArchivedError(id);
+        return;
+      }
     }
   }
 
@@ -96,6 +129,50 @@ export class AssigneeDirectory {
       .insert()
       .values({
         id: event.payload.agentId,
+        organizationId: organizationOf(event),
+        name: '',
+        status: 'archived',
+        version: event.aggregateVersion,
+        receivedAt: new Date(),
+      })
+      .orUpdate(['status', 'version', 'received_at'], ['id'], {
+        overwriteCondition: { where: 'copy.version < EXCLUDED.version' },
+      })
+      .returning(['id'])
+      .execute();
+    return result.raw.length > 0;
+  }
+
+  /** `council.created`. */
+  async recordCouncil(
+    event: DomainEvent<AgoraEvents.CouncilCreated>,
+  ): Promise<void> {
+    await this.councils
+      .createQueryBuilder('copy')
+      .insert()
+      .values({
+        id: event.payload.councilId,
+        organizationId: organizationOf(event),
+        name: event.payload.name,
+        status: 'active',
+        version: event.aggregateVersion,
+        receivedAt: new Date(),
+      })
+      .orUpdate(['name', 'version', 'received_at'], ['id'], {
+        overwriteCondition: { where: 'copy.version < EXCLUDED.version' },
+      })
+      .execute();
+  }
+
+  /** `council.archived`; true when this event archived it. */
+  async archiveCouncil(
+    event: DomainEvent<AgoraEvents.CouncilArchived>,
+  ): Promise<boolean> {
+    const result = await this.councils
+      .createQueryBuilder('copy')
+      .insert()
+      .values({
+        id: event.payload.councilId,
         organizationId: organizationOf(event),
         name: '',
         status: 'archived',

@@ -12,9 +12,10 @@ import {
 import { WorkAssignmentsService } from './work-assignments.service.js';
 
 /**
- * Keeps the persons and agents work can be assigned to in step with Polis
- * and Agora, and ends the assignments of a person who was deleted or an
- * agent that was archived (in the same transaction as the copy).
+ * Keeps the persons, agents and councils work can be assigned to in step
+ * with Polis and Agora, and ends the assignments of a person who was
+ * deleted, or a team, agent or council that was archived (in the same
+ * transaction as the copy; teams have no copy, Polis is asked).
  */
 @Injectable()
 export class AssigneeEventsListener {
@@ -50,6 +51,42 @@ export class AssigneeEventsListener {
         'person',
         event.payload.personId,
         'Person deleted',
+      );
+    }
+  }
+
+  @OnDomainEvent('polis.team.archived')
+  @Transactional()
+  async onTeamArchived(
+    event: DomainEvent<PolisEvents.TeamArchived>,
+  ): Promise<void> {
+    await this.assignments.endAllFor(
+      organizationOf(event),
+      'team',
+      event.payload.teamId,
+      'Team archived',
+    );
+  }
+
+  @OnDomainEvent('agora.council.created')
+  @Transactional()
+  async onCouncilCreated(
+    event: DomainEvent<AgoraEvents.CouncilCreated>,
+  ): Promise<void> {
+    await this.directory.recordCouncil(event);
+  }
+
+  @OnDomainEvent('agora.council.archived')
+  @Transactional()
+  async onCouncilArchived(
+    event: DomainEvent<AgoraEvents.CouncilArchived>,
+  ): Promise<void> {
+    if (await this.directory.archiveCouncil(event)) {
+      await this.assignments.endAllFor(
+        organizationOf(event),
+        'council',
+        event.payload.councilId,
+        'Council archived',
       );
     }
   }

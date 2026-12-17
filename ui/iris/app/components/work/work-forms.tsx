@@ -227,28 +227,40 @@ export function EditWorkItemForm({
   );
 }
 
-/** Assigns a person or an agent a role on the work item. */
+/** Assigns a person, a team, an agent or a council a role on the work item. */
 export function AssignForm({
   workItem,
   persons,
+  teams,
   agents,
+  councils,
 }: {
   workItem: WorkItemRef;
   /** `person:<id>` values. */
   persons: Option[];
+  /** `team:<id>` values: active teams. */
+  teams: Option[];
   /** `agent:<id>` values: active agents with a published version. */
   agents: Option[];
+  /** `council:<id>` values: active councils with a version. */
+  councils: Option[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     assignWorkAction.bind(null, workItem),
     {},
   );
   const values = state.values ?? {};
-  if (persons.length === 0 && agents.length === 0) {
+  const groups = [
+    { label: "Agents", options: agents },
+    { label: "Councils", options: councils },
+    { label: "People", options: persons },
+    { label: "Teams", options: teams },
+  ].filter((group) => group.options.length > 0);
+  if (groups.length === 0) {
     return (
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        No one to assign: the organization has no persons you can see, and no
-        agent with a published version.
+        No one to assign: the organization has no persons or teams you can see,
+        and no agent or council with a published version.
       </p>
     );
   }
@@ -265,24 +277,15 @@ export function AssignForm({
             className={inputClass}
           >
             <option value="">Choose…</option>
-            {agents.length ? (
-              <optgroup label="Agents">
-                {agents.map((agent) => (
-                  <option key={agent.value} value={agent.value}>
-                    {agent.label}
+            {groups.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options.map((entry) => (
+                  <option key={entry.value} value={entry.value}>
+                    {entry.label}
                   </option>
                 ))}
               </optgroup>
-            ) : null}
-            {persons.length ? (
-              <optgroup label="People">
-                {persons.map((person) => (
-                  <option key={person.value} value={person.value}>
-                    {person.label}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
+            ))}
           </select>
         </label>
         <label className="block text-sm">
@@ -308,7 +311,8 @@ export function AssignForm({
         </button>
       </div>
       <p className="text-xs text-zinc-500">
-        A new responsible one replaces the current one.
+        A new responsible one replaces the current one. A team or a council made
+        responsible is recorded only: no agent is started for it.
       </p>
     </form>
   );

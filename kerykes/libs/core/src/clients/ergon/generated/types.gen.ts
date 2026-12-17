@@ -16,6 +16,8 @@ export type DomainErrorCode =
   | 'ALREADY_ASSIGNED'
   | 'UNKNOWN_ASSIGNEE'
   | 'AGENT_ARCHIVED'
+  | 'TEAM_ARCHIVED'
+  | 'COUNCIL_ARCHIVED'
   | 'SELF_DEPENDENCY'
   | 'DEPENDENCY_EXISTS'
   | 'DEPENDENCY_CYCLE'
@@ -214,19 +216,20 @@ export type WorkItemPage = {
 };
 
 /**
- * `person` (a person of the organization, Polis's ID) or `agent`
- * (Agora's ID). Ergon knows them from Polis's `person.*` and Agora's
- * `agent.*` events; anyone else is `UNKNOWN_ASSIGNEE`. Teams and
- * councils come later.
+ * `person` (a person of the organization, Polis's ID), `team` (a team
+ * of the organization, Polis's ID), `agent` or `council` (Agora's
+ * IDs). Ergon knows persons, agents and councils from Polis's
+ * `person.*` and Agora's `agent.*` and `council.*` events, and asks
+ * Polis for a team; anyone else is `UNKNOWN_ASSIGNEE`.
  *
  */
-export type AssigneeKind = 'person' | 'agent';
+export type AssigneeKind = 'person' | 'team' | 'agent' | 'council';
 
 export type Assignee = {
   kind: AssigneeKind;
   id: string;
   /**
-   * The agent's version, when the assignment is pinned to one.
+   * The agent's version, when the assignment is pinned to one (agents only).
    */
   versionId?: string | null;
 };

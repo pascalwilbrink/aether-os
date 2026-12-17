@@ -284,6 +284,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/councils/announce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Publishes every council of every organization again, replaying its
+         *     events at their versions (no new version): `council.created` at
+         *     version 1, then, for an archived council, `council.archived` at its
+         *     current version. The backfill for services that keep a copy of the
+         *     councils (Ergon, to assign work to them) and missed ones created
+         *     before they subscribed; council versions aren't announced.
+         *
+         *     Consumers keep what they have when it's as new, so running it again
+         *     is harmless.
+         */
+        post: operations["announceCouncils"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/councils": {
         parameters: {
             query?: never;
@@ -1495,6 +1522,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    announceCouncils: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events are in the outbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listCouncils: {

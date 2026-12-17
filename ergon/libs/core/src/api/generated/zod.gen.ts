@@ -12,6 +12,8 @@ export const zDomainErrorCode = z.enum([
   'ALREADY_ASSIGNED',
   'UNKNOWN_ASSIGNEE',
   'AGENT_ARCHIVED',
+  'TEAM_ARCHIVED',
+  'COUNCIL_ARCHIVED',
   'SELF_DEPENDENCY',
   'DEPENDENCY_EXISTS',
   'DEPENDENCY_CYCLE',
@@ -142,13 +144,14 @@ export const zWorkItemTransitionRequest = z.object({
 });
 
 /**
- * `person` (a person of the organization, Polis's ID) or `agent`
- * (Agora's ID). Ergon knows them from Polis's `person.*` and Agora's
- * `agent.*` events; anyone else is `UNKNOWN_ASSIGNEE`. Teams and
- * councils come later.
+ * `person` (a person of the organization, Polis's ID), `team` (a team
+ * of the organization, Polis's ID), `agent` or `council` (Agora's
+ * IDs). Ergon knows persons, agents and councils from Polis's
+ * `person.*` and Agora's `agent.*` and `council.*` events, and asks
+ * Polis for a team; anyone else is `UNKNOWN_ASSIGNEE`.
  *
  */
-export const zAssigneeKind = z.enum(['person', 'agent']);
+export const zAssigneeKind = z.enum(['person', 'team', 'agent', 'council']);
 
 export const zAssignee = z.object({
   kind: zAssigneeKind,

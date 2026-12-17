@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   activitySentence,
+  assigneeKindLabel,
   assigneeName,
   assigneeOf,
   assignmentOf,
@@ -59,7 +60,12 @@ describe("workActions", () => {
 describe("assignees", () => {
   it("reads a form's value", () => {
     expect(assigneeOf(`agent:${AGENT}`)).toEqual({ kind: "agent", id: AGENT });
-    expect(assigneeOf(`team:${AGENT}`)).toBeNull();
+    expect(assigneeOf(`team:${AGENT}`)).toEqual({ kind: "team", id: AGENT });
+    expect(assigneeOf(`council:${AGENT}`)).toEqual({
+      kind: "council",
+      id: AGENT,
+    });
+    expect(assigneeOf(`user:${AGENT}`)).toBeNull();
     expect(assigneeOf("")).toBeNull();
   });
 
@@ -67,6 +73,11 @@ describe("assignees", () => {
     const names = new Map([[`person:${PERSON}`, "Ada"]]);
     expect(assigneeName({ kind: "person", id: PERSON }, names)).toBe("Ada");
     expect(assigneeName({ kind: "agent", id: AGENT }, names)).toBe("An agent");
+    expect(assigneeName({ kind: "council", id: AGENT }, names)).toBe(
+      "A council",
+    );
+    expect(assigneeKindLabel("team")).toBe("team");
+    expect(assigneeKindLabel("agent")).toBe("agent");
   });
 
   it("builds an assignment", () => {
@@ -76,7 +87,7 @@ describe("assignees", () => {
       request: { assignee: { kind: "person", id: PERSON }, role: "reviewer" },
     });
     expect(assignmentOf({ assignee: "", role: "responsible" })).toEqual({
-      error: "Choose a person or an agent.",
+      error: "Choose a person, a team, an agent or a council.",
     });
     expect(assignmentOf({ assignee: `agent:${AGENT}`, role: "owner" })).toEqual(
       { error: "Choose a role." },

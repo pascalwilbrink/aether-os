@@ -8,6 +8,7 @@ import {
   isUniqueViolation,
   mapPage,
   Transactional,
+  ValidationProblemException,
   type ApiTypes,
   type Page,
   type PageRequest,
@@ -83,6 +84,16 @@ export class WorkAssignmentsService {
     if (isClosed(item.status)) {
       throw new WorkItemClosedError(item.id, item.status);
     }
+    if (request.assignee.versionId && request.assignee.kind !== 'agent') {
+      throw new ValidationProblemException([
+        {
+          pointer: '/assignee/versionId',
+          parameter: null,
+          code: 'INVALID',
+          detail: 'Only an agent assignment is pinned to a version.',
+        },
+      ]);
+    }
     await this.directory.assertAssignable(
       organizationId,
       request.assignee.kind,
@@ -147,8 +158,9 @@ export class WorkAssignmentsService {
   }
 
   /**
-   * Ends every active assignment of a person Polis deleted or an agent
-   * Agora archived, as Ergon's own work (no actor).
+   * Ends every active assignment of a person Polis deleted, a team it
+   * archived, or an agent or council Agora archived, as Ergon's own work
+   * (no actor).
    */
   async endAllFor(
     organizationId: string,

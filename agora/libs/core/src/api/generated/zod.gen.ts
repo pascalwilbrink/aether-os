@@ -654,6 +654,11 @@ export const zGetSkillVersionPath = z.object({
  */
 export const zGetSkillVersionResponse = zSkillVersionResponse;
 
+/**
+ * The events are in the outbox
+ */
+export const zAnnounceCouncilsResponse = zAnnouncementResponse;
+
 export const zListCouncilsPath = z.object({
   organizationId: z.uuid(),
 });
