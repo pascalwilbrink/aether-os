@@ -26,6 +26,7 @@ import { WorkArtifactsService } from './work-artifacts.service.js';
 import { WorkHandoffMapper } from './work-handoff.mapper.js';
 import { WorkHandoffsController } from './work-handoffs.controller.js';
 import { WorkHandoffsService } from './work-handoffs.service.js';
+import { WorkToolsController } from './tools/work-tools.controller.js';
 import { WorkAssignmentsController } from './work-assignments.controller.js';
 import { WorkAssignmentsService } from './work-assignments.service.js';
 import { WorkCommentMapper } from './work-comment.mapper.js';
@@ -34,6 +35,7 @@ import { WorkCommentsService } from './work-comments.service.js';
 import { WorkDependenciesController } from './work-dependencies.controller.js';
 import { WorkDependenciesService } from './work-dependencies.service.js';
 import { WorkExecutionsService } from './work-executions.service.js';
+import { WorkItemCommands } from './work-item-commands.js';
 import { WorkItemMapper } from './work-item.mapper.js';
 import { WorkItemStore } from './work-item.store.js';
 import { WorkItemsController } from './work-items.controller.js';
@@ -63,6 +65,7 @@ import { WorkItemsService } from './work-items.service.js';
     WorkCommentsController,
     WorkArtifactsController,
     WorkHandoffsController,
+    WorkToolsController,
     WorkDependenciesController,
   ],
   providers: [
@@ -79,6 +82,7 @@ import { WorkItemsService } from './work-items.service.js';
     WorkCommentsService,
     WorkDependenciesService,
     WorkExecutionsService,
+    WorkItemCommands,
     WorkItemMapper,
     WorkItemStore,
     WorkItemsService,

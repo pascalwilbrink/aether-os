@@ -7,6 +7,7 @@ import {
   DatabaseModule,
   EventsModule,
   HealthModule,
+  ERGON_COMMAND_TYPES,
   ERGON_PUBLISHED_EVENTS,
   ergonConfigModule,
   ErgonEventsModule,
@@ -77,6 +78,8 @@ export const KAIROS_SUBSCRIPTIONS = [
     EventsModule.forRoot({
       service: 'ergon',
       publish: ERGON_PUBLISHED_EVENTS,
+      // work-item.create from platform services (ergon.commands).
+      commands: ERGON_COMMAND_TYPES,
       subscribe: {
         polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
         agora: AGORA_SUBSCRIPTIONS,

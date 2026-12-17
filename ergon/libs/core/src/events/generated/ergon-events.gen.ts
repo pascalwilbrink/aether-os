@@ -219,6 +219,39 @@ export interface WorkHandoffResolved {
 }
 
 /**
+ * Payload of `work-item.create`.
+ */
+export interface WorkItemCreate {
+  /**
+   * The Kairos automation that sent it, echoed in `work-item.create-rejected`.
+   */
+  automationId?: string | null;
+  /**
+   * A `WorkItemRequest` of `ergon.openapi.yaml`, validated against
+   * that schema. Not repeated here: the HTTP API's schema is the one
+   * definition.
+   *
+   */
+  workItem: {};
+}
+
+/**
+ * Payload of `work-item.create-rejected`.
+ */
+export interface WorkItemCreateRejected {
+  /**
+   * The command's `eventId`.
+   */
+  idempotencyKey: string;
+  automationId: string | null;
+  /**
+   * The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `PROJECT_ARCHIVED`, `WORK_ITEM_CLOSED`, `NOT_FOUND`, …).
+   */
+  code: string;
+  message: string;
+}
+
+/**
  * Payload of `work-item.created`.
  */
 export interface WorkItemCreated {
@@ -245,6 +278,10 @@ export interface WorkItemCreated {
       reference: string | null;
     };
   };
+  /**
+   * The `work-item.create` command's `eventId`, when a command created it.
+   */
+  idempotencyKey?: string;
 }
 
 /**
@@ -327,6 +364,7 @@ export interface ErgonEventPayloads {
   'work-execution.started': WorkExecutionStarted;
   'work-handoff.requested': WorkHandoffRequested;
   'work-handoff.resolved': WorkHandoffResolved;
+  'work-item.create-rejected': WorkItemCreateRejected;
   'work-item.created': WorkItemCreated;
   'work-item.status-changed': WorkItemStatusChanged;
   'work-item.updated': WorkItemUpdated;
@@ -348,7 +386,20 @@ export const ERGON_EVENT_TYPES = [
   'work-execution.started',
   'work-handoff.requested',
   'work-handoff.resolved',
+  'work-item.create-rejected',
   'work-item.created',
   'work-item.status-changed',
   'work-item.updated',
 ] as const satisfies readonly ErgonEventType[];
+
+/** Every command Ergon accepts, mapped to its payload. */
+export interface ErgonCommandPayloads {
+  'work-item.create': WorkItemCreate;
+}
+
+export type ErgonCommandType = keyof ErgonCommandPayloads;
+
+/** Every command Ergon accepts (on `ergon.commands`). */
+export const ERGON_COMMAND_TYPES = [
+  'work-item.create',
+] as const satisfies readonly ErgonCommandType[];

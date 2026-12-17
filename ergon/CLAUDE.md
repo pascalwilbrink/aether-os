@@ -8,7 +8,7 @@ Ergon is the Aether OS service for **work management and coordination**: one mod
 
 Package: **`@aether-os/ergon`**.
 
-Status: **built through roadmap step 7**: work items with their lifecycle and activity, assignments (to persons, teams, agents and councils), dependencies with cycle detection and derived Blocked, comments, artifacts linked to work, executions (Hephaestus's tasks and Kairos's workflow runs) and handoffs, on port `3013` (What's built, below). This file is the agreed design for the rest. It says what Ergon owns, how it fits with the other services, and which rules its code must follow. Sections and lines marked **(Proposal)** are suggestions still to be decided. Everything else is a decision; change it on purpose, in this file, not by drifting in code.
+Status: **built through roadmap step 10**: work items with their lifecycle and activity, assignments (to persons, teams, agents and councils), dependencies with cycle detection and derived Blocked, comments, artifacts linked to work, executions (Hephaestus's tasks and Kairos's workflow runs), handoffs, Ergon's tools for agents (an MCP tool server) and the `work-item.create` command, on port `3013` (What's built, below). This file is the agreed design for the rest. It says what Ergon owns, how it fits with the other services, and which rules its code must follow. Sections and lines marked **(Proposal)** are suggestions still to be decided. Everything else is a decision; change it on purpose, in this file, not by drifting in code.
 
 Read the root `../CLAUDE.md` first. It describes the platform, the shared conventions (Krepis, contracts, events, identity) and how the workspace is built. This file adds only what is particular to Ergon.
 
@@ -245,6 +245,16 @@ An input, output or reference belonging to work: documents, reports, designs, ar
 - **WorkQueue:** a named collection of work awaiting assignment, processing or review (for example, "triage for team X" or "needs human review"). **(Proposal)** defined by filters over work items plus an owner, not by copying items.
 - **WorkTemplate:** a reusable definition of a kind of work (fields, default assignees, children). **(Proposal)** relate it to Hephaestus's task templates rather than duplicating them, following the decision above (a task is the runtime unit).
 
+## Tools for agents
+
+Ergon is an MCP tool server (decided, built), so an agent working on work can read and change it as people do in Iris, the way Seshat's knowledge reaches agents:
+
+- **Where:** `POST /v1/mcp` (Streamable HTTP, stateless, JSON answers; `GET` and `DELETE` are `405`). The caller's token is an organization's (`org:read`); a token without an organization is `403`.
+- **Registering it:** an organization's tool server in Hephaestus (`../hephaestus/CLAUDE.md`, Tool servers) with the URL `<ERGON_URL>/v1/mcp` and authentication `task-token`, Ergon's origin in Hephaestus's `TOOL_SERVER_TRUSTED_ORIGINS`; agent versions then choose it like any tool server (`ergon_<tool>`).
+- **As the caller:** every tool calls the service the HTTP API calls, with the caller's own token (a task token: the agent's service account, limited to its project; a session token reads only), so every permission and rule is the API's, and the actor recorded is the agent (its service account, agent, version and task).
+- **The tools:** `get_work_item`, `list_work_items` (a project's, or a parent's parts in its project, by status, at most 50), `create_work_item` (a `WorkItemRequest`), `transition_work_item`, `list_comments`, `add_comment`, `link_artifact` and `request_handoff` (asking a person for review, help or to take over). No tool assigns work or decides handoffs: those stay with people (and Kairos).
+- **Refusals** are the tool's error, `CODE: what it says` (a validation's pointers and details), never internals.
+
 ## Work lifecycle
 
 Statuses: `backlog`, `todo`, `in_progress`, `in_review`, `done`, `cancelled`.
@@ -331,7 +341,13 @@ Ergon follows the platform's messaging conventions (`../docs/events.md`), throug
 
 Blocked is derived and has no event.
 
-**Commands Ergon may accept (Proposal):** for example `work-item.create`, so Kairos can create work while Ergon is down, with an idempotency key, like Hephaestus's `task.create` (`../docs/events.md`, Commands).
+**Commands (decided, built).** Ergon accepts `work-item.create` on its own direct exchange `ergon.commands` (Krepis's `EventsModule` `commands`), so a platform service such as Kairos can create work while Ergon is down, like Hephaestus's `task.create` (`../docs/events.md`, Commands):
+
+- The payload is `workItem`, a `WorkItemRequest` checked against the HTTP API's own schema, and `automationId` (echoed in a rejection). Only platform services (`actor.sub_type: service`) send it.
+- It goes through `WorkItemsService.create`, like `POST …/work-items`, as the sending service: its `sub` is `createdBy`, the source is `automation` unless the request names one, and its permission isn't checked (the broker is the trust boundary), but everything else is: the organization and project accepting writes, the department and team, the parent (in the organization, not closed, its project).
+- The command's `eventId` is the idempotency key, kept on the work item (`creation_key`, unique per organization): a resent command makes nothing new and publishes `work-item.created` again (as the work item is now), with `idempotencyKey`.
+- A command that can never succeed gets `work-item.create-rejected` (`idempotencyKey`, `automationId`, the code the HTTP API would give), in a savepoint so nothing is left behind; one that may pass (Polis down) throws and is retried. Without an organization it's logged and dropped.
+- Kairos doesn't send it yet: its workflows' steps that create work are still to come.
 
 **Not everything needs an event.** Reads and operations that need an immediate answer (creating a work item from Iris, checking a dependency) are synchronous HTTP calls. Events announce what changed, for whoever cares.
 
@@ -376,10 +392,6 @@ Blocked is derived and has no event.
 
 - **Libraries under `libs/`** (`core`, `tenancy`, `work-items`), as in the other services, with the pure domain in each library's `domain/` folder.
 
-### Proposed
-
-- A `work-item.create` command for internal callers, beside the HTTP API.
-- Ergon's own MCP tool server (work items, comments, artifacts, handoffs) that agent versions can choose, as Seshat's knowledge tools are offered today.
 
 ## Roadmap
 
@@ -394,11 +406,11 @@ The first implementation lays the foundation of work management, in this order:
 7. **WorkHandoff:** after the Ergon ↔ Hephaestus decision on reviews (built).
 8. **Integration contracts:** Polis, Pistis, Agora, Hephaestus, Kairos, Proxenos.
 9. **Event contracts and the outbox:** the AsyncAPI spec comes with step 1. Every later step adds its events there.
-10. **Tool contracts for agents.**
+10. **Tool contracts for agents** (built: Tools for agents, below, and the `work-item.create` command).
 
 Later: queues, templates, scheduling and planning (estimates, cycles, roadmaps).
 
-Steps 1 to 7 are built (What's built, below), with the AsyncAPI spec's events (step 9).
+Steps 1 to 7 and 10 are built (What's built, below), with the AsyncAPI spec's events (step 9); step 8's contracts are those of the steps so far.
 
 ## What's built
 
@@ -414,6 +426,8 @@ The first slice, on port `3013` with its own database `ergon`:
 - **Dependencies:** `POST …/work-dependencies` (`blocks` or `relates_to`, across the organization's projects, `work:write` on both sides), `DELETE …/work-dependencies/{id}`, `GET …/work-items/{id}/dependencies` (at most 200 per work item). A `blocks` edge that would close a cycle is refused (`domain/dependency-graph.ts`, with a recursive query for what the blocked item leads to, under a per-organization advisory lock); `relates_to` is stored once, smaller ID first.
 - **Permissions** (Krepis): `work:read` / `work:write` in a project, `org:work:read` / `org:work:write` for work outside any project (never with a token limited to one project); session tokens read only. Routes check the organization (`org:read`); `WorkAccess` checks the work item's scope. Writes ask Polis whether the organization and project accept them (`libs/tenancy`, Ergon's own Pistis client `ergon`).
 - **Executions** (`WorkExecutionsService`, `work_executions`, migration `WorkExecutions`): Hephaestus's `task.created` with a `workContext` naming a work item of the organization makes an execution (the task, agent, agent version; one per task), and `task.status-changed`, `.succeeded`, `.failed` and `.cancelled` keep its status, failure reason, primary artifact and end in step, in the task's event order (`sourceVersion`; a retried task runs, and ends, again). Kairos's `workflow-run.started` naming a work item of the organization makes a `workflow` execution (the run, workflow and version; one per run, status `running`), and `workflow-run.ended` records how it ended (its `failureCode` as the failure reason; migration `WorkflowExecutions`); `executor` tells them apart. `GET …/work-items/{id}/executions` (newest first, the work item's read permission). Activity `execution_started` / `execution_finished` and events `work-execution.started` / `.completed`. **Ergon's own transitions** (decided; no actor, `WorkItemsService.advance`, each only where the lifecycle allows it): a task created moves its work item from `backlog` or `todo` to `in_progress`; a task succeeded moves it from `in_progress` to `in_review`, for a person to decide (never to `done` by itself); a failed or cancelled task changes only its record, and the agent stays responsible. A workflow run moves its work item like a task when it starts; its end changes only its record (its task steps are tasks, which move the work themselves, and its approval steps already asked people). Hephaestus stays the source of truth; reviews of its drafts stay there.
+- **Tools for agents** (`libs/work-items/src/tools`: `workToolServer`, an `McpServer` per request on Ergon's services, and `WorkToolsController`; `test/work-tools.e2e-spec.ts`): above.
+- **Commands** (`WorkItemCommands`, `work-item-commands.ts`; `work_items.creation_key`, migration `WorkItemCreationKeys`; `test/work-item-commands.e2e-spec.ts`): `work-item.create`, above.
 - **Events** through the outbox to `ergon.events`; consumed: Polis's `person.*` and `team.archived`, Agora's `agent.created` / `.archived` and `council.created` / `.archived`, Hephaestus's `task.*`, `artifact.created` and `artifact.status-changed`, Proxenos's `git.pull-request.updated`, and Kairos's `workflow-run.started` and `.ended` (queues `ergon.polis-events`, `ergon.agora-events`, `ergon.hephaestus-events`, `ergon.proxenos-events`, `ergon.kairos-events`).
 
 ```bash

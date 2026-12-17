@@ -87,16 +87,35 @@ export class WorkItemsService {
     return this.activity.list(entity, page);
   }
 
+  /**
+   * `command` is a `work-item.create` command (WorkItemCommands): the
+   * sending platform service is the actor, trusted with the organization's
+   * work (the broker is the trust boundary), and the command's `eventId`
+   * makes the work item once; a repeated one announces it again.
+   */
   @Transactional()
   async create(
     organizationId: string,
     request: ApiTypes.WorkItemRequest,
+    command?: { sender: ApiTypes.Actor; key: string },
   ): Promise<Response> {
+    if (command) {
+      const made = await this.items.findByCreationKey(
+        organizationId,
+        command.key,
+      );
+      if (made) {
+        await this.announceCreated(made);
+        return this.presentOne(made);
+      }
+    }
     let projectId = request.projectId ?? null;
     const parentId = request.parentId ?? null;
     if (parentId) {
       const parent = await this.items.get(organizationId, parentId, true);
-      this.access.assertCanOnItem(parent, 'read');
+      if (!command) {
+        this.access.assertCanOnItem(parent, 'read');
+      }
       if (request.projectId === undefined) {
         projectId = parent.projectId;
       } else if (projectId !== parent.projectId) {
@@ -113,23 +132,28 @@ export class WorkItemsService {
         throw new WorkItemClosedError(parent.id, parent.status);
       }
     }
-    this.access.assertCan(projectId, 'write');
+    if (!command) {
+      this.access.assertCan(projectId, 'write');
+    }
     await this.access.assertAcceptsWrites({ organizationId, projectId });
     await this.access.assertOwners(organizationId, {
       departmentId: request.departmentId ?? null,
       teamId: request.teamId ?? null,
     });
-    const actor = this.access.actor();
+    const actor = command?.sender ?? this.access.actor();
     const now = new Date();
     const entity = this.mapper.toEntity(
       { organizationId, projectId, parentId },
       request,
       {
-        kind: request.source?.kind ?? this.access.defaultSource(),
+        kind:
+          request.source?.kind ??
+          (command ? 'automation' : this.access.defaultSource()),
         reference: request.source?.reference ?? null,
       },
       actor,
       now,
+      command?.key ?? null,
     );
     await this.items.insert(entity);
     await this.activity.record(
@@ -139,15 +163,24 @@ export class WorkItemsService {
       { status: entity.status },
       now,
     );
+    await this.announceCreated(entity);
+    return this.presentOne(entity);
+  }
+
+  /** `work-item.created`, with the command's key when a command made it. */
+  private async announceCreated(entity: WorkItemEntity): Promise<void> {
     await this.events.emit({
       eventType: 'work-item.created',
       aggregateId: entity.id,
+      // A repeated command's answer carries the work item as it is now.
       aggregateVersion: entity.version,
-      organizationId,
-      projectId,
-      payload: { workItem: this.mapper.toSnapshot(entity) },
+      organizationId: entity.organizationId,
+      projectId: entity.projectId,
+      payload: {
+        workItem: this.mapper.toSnapshot(entity),
+        ...(entity.creationKey ? { idempotencyKey: entity.creationKey } : {}),
+      },
     });
-    return this.presentOne(entity);
   }
 
   /** The full content; changes nothing (and announces nothing) when it's the same. */

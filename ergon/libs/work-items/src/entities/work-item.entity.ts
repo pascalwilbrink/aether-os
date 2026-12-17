@@ -38,6 +38,11 @@ export type StoredSource = {
 ])
 // A parent's children.
 @Index('ix_work_items_parent_id', ['parentId'])
+// One work item per `work-item.create` command.
+@Index('ux_work_items_creation_key', ['organizationId', 'creationKey'], {
+  unique: true,
+  where: 'creation_key IS NOT NULL',
+})
 export class WorkItemEntity {
   @PrimaryColumn({ type: 'uuid' })
   id: string;
@@ -119,6 +124,10 @@ export class WorkItemEntity {
 
   @Column({ type: 'jsonb' })
   createdBy: Actor;
+
+  /** The `work-item.create` command's `eventId` that made it; null otherwise. */
+  @Column({ type: 'text', nullable: true })
+  creationKey: string | null;
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;

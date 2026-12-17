@@ -48,6 +48,14 @@ export class WorkItemStore {
     return [locked.get(a)!, locked.get(b)!];
   }
 
+  /** The work item a `work-item.create` command made, if any. */
+  findByCreationKey(
+    organizationId: string,
+    creationKey: string,
+  ): Promise<WorkItemEntity | null> {
+    return this.items.findOneBy({ organizationId, creationKey });
+  }
+
   async insert(entity: WorkItemEntity): Promise<void> {
     await this.items.insert(entity);
   }

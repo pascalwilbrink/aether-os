@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -21,6 +21,13 @@ info:
 
     Blocked is derived and has no event: consumers that care follow
     `work-item.status-changed` of the blocking work and `work-dependency.*`.
+
+    Ergon also **receives commands** on its own direct exchange,
+    `ergon.commands` (routing key = the command name), from other platform
+    services (Kairos). A command is the same envelope; its `eventId` is its
+    idempotency key, its `organizationId` says where, and its `actor`
+    (required, a platform service) who sent it. The outcome comes back as
+    events, never as a reply.
 
 defaultContentType: application/json
 
@@ -71,8 +78,29 @@ channels:
         { $ref: "#/components/messages/workExecutionStarted" }
       workExecutionCompleted:
         { $ref: "#/components/messages/workExecutionCompleted" }
+      workItemCreateRejected:
+        { $ref: "#/components/messages/workItemCreateRejected" }
+
+  ergonCommands:
+    address: ergon.commands
+    description: Direct exchange owned by Ergon; it consumes its own durable queue `ergon.commands`, bound to the command names.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: ergon.commands
+          type: direct
+          durable: true
+          autoDelete: false
+    messages:
+      workItemCreate: { $ref: "#/components/messages/workItemCreate" }
 
 operations:
+  receiveErgonCommands:
+    action: receive
+    channel: { $ref: "#/channels/ergonCommands" }
+    messages:
+      - $ref: "#/channels/ergonCommands/messages/workItemCreate"
   publishErgonEvents:
     action: send
     channel: { $ref: "#/channels/ergonEvents" }
@@ -92,9 +120,42 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workHandoffResolved"
       - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
       - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
+      - $ref: "#/channels/ergonEvents/messages/workItemCreateRejected"
 
 components:
   messages:
+    workItemCreate:
+      name: work-item.create
+      summary: A command to create a work item (docs/events.md, Commands); answered with `work-item.created` or `work-item.create-rejected`.
+      description: |
+        Handled like `POST …/work-items`, by the same service, as the sending
+        service (its `actor.sub` is the work item's `createdBy`, its source
+        `automation` unless the request names one), with the envelope's
+        `eventId` as the idempotency key: a redelivered or resent command
+        never creates a second work item, and `work-item.created` is
+        published again for the one it created. The work item's project is
+        the request's `projectId` (the envelope's, when set, must be the
+        same). A command that can never succeed (invalid fields, an archived
+        project, a closed or unknown parent) is answered with
+        `work-item.create-rejected` and not retried.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [actor]
+            properties:
+              eventType: { const: work-item.create }
+              payload: { $ref: "#/components/schemas/WorkItemCreate" }
+    workItemCreateRejected:
+      name: work-item.create-rejected
+      summary: A `work-item.create` command couldn't become a work item; its aggregate is the command (`aggregateId` = its `eventId`).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-item.create-rejected }
+              payload: { $ref: "#/components/schemas/WorkItemCreateRejected" }
     workItemCreated:
       name: work-item.created
       summary: A work item was created.
@@ -340,12 +401,47 @@ components:
           properties:
             kind: { type: string, enum: [person, agent, automation, external] }
             reference: { type: [string, "null"] }
+    WorkItemCreate:
+      type: object
+      additionalProperties: false
+      required: [workItem]
+      properties:
+        automationId:
+          description: The Kairos automation that sent it, echoed in `work-item.create-rejected`.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItem:
+          type: object
+          description: |
+            A `WorkItemRequest` of `ergon.openapi.yaml`, validated against
+            that schema. Not repeated here: the HTTP API's schema is the one
+            definition.
+    WorkItemCreateRejected:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, automationId, code, message]
+      properties:
+        idempotencyKey:
+          type: string
+          description: The command's `eventId`.
+        automationId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        code:
+          type: string
+          description: The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `PROJECT_ARCHIVED`, `WORK_ITEM_CLOSED`, `NOT_FOUND`, …).
+        message: { type: string }
     WorkItemCreated:
       type: object
       additionalProperties: false
       required: [workItem]
       properties:
         workItem: { $ref: "#/components/schemas/WorkItem" }
+        idempotencyKey:
+          type: string
+          description: The `work-item.create` command's `eventId`, when a command created it.
     WorkItemUpdated:
       type: object
       additionalProperties: false
