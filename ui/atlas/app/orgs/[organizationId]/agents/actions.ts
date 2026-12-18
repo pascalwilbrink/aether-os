@@ -20,6 +20,11 @@ import {
   publishAgentVersion,
 } from "@/lib/api/agora";
 import { messageOf } from "@/lib/api/messages";
+import {
+  getAgentPlacement,
+  updateAgentPlacement,
+  type AgentPlacementRequest,
+} from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import type { FormState } from "@/lib/forms";
 import { orgPath } from "@/lib/pages";
@@ -197,4 +202,37 @@ export async function archiveAgentAction(
   }
   revalidatePath(path);
   return {};
+}
+
+/**
+ * Changes part of where the agent sits (Polis, `org:manage`): its
+ * department, its teams or its responsibilities. Polis takes the whole
+ * placement, so the rest goes along as it is; `version` is the one the page
+ * showed, and a newer one refuses the change.
+ */
+export async function placeAgentAction(
+  organizationId: string,
+  agentId: string,
+  version: number,
+  change: Partial<AgentPlacementRequest>,
+): Promise<FormState> {
+  const path = orgPath(organizationId, `/agents/${agentId}`);
+  const { accessToken } = await requireAdmin(organizationId, `${path}?tab=organization`);
+  try {
+    const { departmentId, teamIds, responsibilities } = await getAgentPlacement(
+      accessToken,
+      organizationId,
+      agentId,
+    );
+    await updateAgentPlacement(accessToken, organizationId, agentId, version, {
+      departmentId,
+      teamIds,
+      responsibilities,
+      ...change,
+    });
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  return { saved: true };
 }

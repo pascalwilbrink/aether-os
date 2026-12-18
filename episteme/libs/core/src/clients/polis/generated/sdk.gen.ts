@@ -57,6 +57,9 @@ import type {
   DeleteProjectMembershipData,
   DeleteProjectMembershipErrors,
   DeleteProjectMembershipResponses,
+  GetAgentPlacementData,
+  GetAgentPlacementErrors,
+  GetAgentPlacementResponses,
   GetDepartmentData,
   GetDepartmentErrors,
   GetDepartmentResponses,
@@ -135,6 +138,9 @@ import type {
   SuspendOrganizationData,
   SuspendOrganizationErrors,
   SuspendOrganizationResponses,
+  UpdateAgentPlacementData,
+  UpdateAgentPlacementErrors,
+  UpdateAgentPlacementResponses,
   UpdateDepartmentData,
   UpdateDepartmentErrors,
   UpdateDepartmentResponses,
@@ -647,6 +653,58 @@ export const listInvitations = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/invitations',
     ...options,
+  });
+
+/**
+ * Where an agent sits in the organization: its department, its teams
+ * and what it's responsible for. An agent that was never placed has an
+ * empty placement at version 0.
+ *
+ */
+export const getAgentPlacement = <ThrowOnError extends boolean = false>(
+  options: Options<GetAgentPlacementData, ThrowOnError>,
+): RequestResult<
+  GetAgentPlacementResponses,
+  GetAgentPlacementErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetAgentPlacementResponses,
+    GetAgentPlacementErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agent-placements/{agentId}',
+    ...options,
+  });
+
+/**
+ * Replaces the whole placement. A department or team the agent joins
+ * must be active (`DEPARTMENT_ARCHIVED`, `TEAM_ARCHIVED`); one it stays
+ * in may be archived. Owners are persons of the organization; deleting
+ * a person leaves their responsibilities without an owner. Unchanged →
+ * no new version and no event. A placement grants nothing.
+ *
+ */
+export const updateAgentPlacement = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateAgentPlacementData, ThrowOnError>,
+): RequestResult<
+  UpdateAgentPlacementResponses,
+  UpdateAgentPlacementErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateAgentPlacementResponses,
+    UpdateAgentPlacementErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agent-placements/{agentId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 export const listTeams = <ThrowOnError extends boolean = false>(

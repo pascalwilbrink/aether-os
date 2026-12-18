@@ -131,7 +131,7 @@ export const AGENT_TABS: { key: AgentTab; label: string; soon?: boolean }[] = [
   { key: "overview", label: "Overview" },
   { key: "configuration", label: "Configuration" },
   { key: "capabilities", label: "Capabilities" },
-  { key: "organization", label: "Organization", soon: true },
+  { key: "organization", label: "Organization" },
   { key: "evaluations", label: "Evaluations", soon: true },
   { key: "deployments", label: "Deployments", soon: true },
   { key: "versions", label: "Versions" },

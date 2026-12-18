@@ -87,6 +87,15 @@
       "compilerOptions": {
         "tsConfigPath": "libs/teams/tsconfig.lib.json"
       }
+    },
+    "agent-placements": {
+      "type": "library",
+      "root": "libs/agent-placements",
+      "entryFile": "index",
+      "sourceRoot": "libs/agent-placements/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/agent-placements/tsconfig.lib.json"
+      }
     }
   }
 }

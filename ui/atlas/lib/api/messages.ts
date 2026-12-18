@@ -67,6 +67,9 @@ export function messageOf(error: unknown): string {
   if (error.code && INITIUM_MESSAGES[error.code]) {
     return INITIUM_MESSAGES[error.code];
   }
+  if (error.status === 412) {
+    return "Someone changed this at the same time. Reload the page and try again.";
+  }
   if (error.status === 403) {
     return "You aren't allowed to do that.";
   }

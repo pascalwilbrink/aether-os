@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -33,6 +33,7 @@ tags:
   - name: persons
   - name: invitations
   - name: teams
+  - name: agent-placements
   - name: projects
   - name: memberships
   - name: project-memberships
@@ -648,6 +649,69 @@ paths:
               schema: { $ref: "#/components/schemas/InvitationPage" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/agent-placements/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: agentId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+        description: The agent's ID in Agora. Polis doesn't check that it exists.
+    get:
+      tags: [agent-placements]
+      operationId: getAgentPlacement
+      x-permission: "`org:read`, or `platform:read`"
+      description: |
+        Where an agent sits in the organization: its department, its teams
+        and what it's responsible for. An agent that was never placed has an
+        empty placement at version 0.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentPlacementResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [agent-placements]
+      operationId: updateAgentPlacement
+      x-permission: "`org:manage`"
+      description: |
+        Replaces the whole placement. A department or team the agent joins
+        must be active (`DEPARTMENT_ARCHIVED`, `TEAM_ARCHIVED`); one it stays
+        in may be archived. Owners are persons of the organization; deleting
+        a person leaves their responsibilities without an owner. Unchanged →
+        no new version and no event. A placement grants nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateAgentPlacementRequest" }
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentPlacementResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/teams:
     parameters:
@@ -1735,6 +1799,61 @@ components:
         departmentIds:
           $ref: "#/components/schemas/TeamDepartmentIds"
           default: []
+    AgentResponsibility:
+      type: object
+      additionalProperties: false
+      required: [description, ownerPersonId]
+      properties:
+        description: { type: string, minLength: 1, maxLength: 500 }
+        ownerPersonId:
+          type: [string, "null"]
+          format: uuid
+          description: The person answering for it, if any.
+    UpdateAgentPlacementRequest:
+      type: object
+      additionalProperties: false
+      required: [departmentId, teamIds, responsibilities]
+      properties:
+        departmentId: { type: [string, "null"], format: uuid }
+        teamIds:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+        responsibilities:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/AgentResponsibility" }
+    AgentPlacementResponse:
+      type: object
+      required:
+        [
+          agentId,
+          organizationId,
+          departmentId,
+          teamIds,
+          responsibilities,
+          updatedAt,
+          version,
+        ]
+      properties:
+        agentId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        departmentId: { type: [string, "null"], format: uuid }
+        teamIds:
+          type: array
+          items: { type: string, format: uuid }
+        responsibilities:
+          type: array
+          items: { $ref: "#/components/schemas/AgentResponsibility" }
+        updatedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+          description: Null when it was never placed.
+        version:
+          type: integer
+          minimum: 0
+          description: 0 when it was never placed; its `ETag`.
     UpdateTeamRequest:
       type: object
       additionalProperties: false

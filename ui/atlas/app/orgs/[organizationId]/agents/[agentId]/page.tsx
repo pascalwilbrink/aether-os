@@ -40,6 +40,7 @@ import { PublicationBadge } from "../../../../components/publication-badge";
 import { archiveAgentAction, publishVersionAction, saveAgentAction } from "../actions";
 import { factoryOptions } from "../factory-options";
 import { AgentMenu } from "./agent-menu";
+import { Organization } from "./organization";
 
 type Props = PageProps<"/orgs/[organizationId]/agents/[agentId]">;
 
@@ -53,9 +54,9 @@ const VERSION_STATUS: Record<AgentVersion["status"], string> = {
 };
 
 /**
- * An agent (Agora, read only): its published version's configuration,
- * capabilities, tools and skills, its versions and what happened to it, in
- * tabs (`?tab=`). It's written, published and archived in Iris ("Edit
+ * An agent (Agora): its published version's configuration, capabilities,
+ * tools and skills, where it sits in the organization (Polis), its versions
+ * and what happened to it, in tabs (`?tab=`). It's written, published and archived in Iris ("Edit
  * configuration").
  */
 export default function AgentPage({ params, searchParams }: Props) {
@@ -156,6 +157,13 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
         <Configuration version={shown} isPublished={shown !== null && shown === published} />
       ) : tab === "capabilities" ? (
         <Capabilities version={shown} irisAgent={irisAgent} />
+      ) : tab === "organization" ? (
+        <Organization
+          token={token}
+          organizationId={organizationId}
+          agentId={agentId}
+          editable={active}
+        />
       ) : tab === "versions" ? (
         <Panel
           title="Versions"

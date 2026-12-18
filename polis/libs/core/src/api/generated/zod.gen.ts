@@ -188,6 +188,27 @@ export const zCreateTeamRequest = z.object({
     departmentIds: zTeamDepartmentIds.optional().default([])
 });
 
+export const zAgentResponsibility = z.object({
+    description: z.string().min(1).max(500),
+    ownerPersonId: z.uuid().nullable()
+});
+
+export const zUpdateAgentPlacementRequest = z.object({
+    departmentId: z.uuid().nullable(),
+    teamIds: z.array(z.uuid()).max(50),
+    responsibilities: z.array(zAgentResponsibility).max(20)
+});
+
+export const zAgentPlacementResponse = z.object({
+    agentId: z.uuid(),
+    organizationId: z.uuid(),
+    departmentId: z.uuid().nullable(),
+    teamIds: z.array(z.uuid()),
+    responsibilities: z.array(zAgentResponsibility),
+    updatedAt: zTimestamp.nullable(),
+    version: z.int().gte(0)
+});
+
 export const zUpdateTeamRequest = z.object({
     name: z.string().min(1).max(200),
     description: z.string().max(2000),
@@ -746,6 +767,32 @@ export const zListInvitationsQuery = z.object({
  * Newest first
  */
 export const zListInvitationsResponse = zInvitationPage;
+
+export const zGetAgentPlacementPath = z.object({
+    organizationId: z.uuid(),
+    agentId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetAgentPlacementResponse = zAgentPlacementResponse;
+
+export const zUpdateAgentPlacementBody = zUpdateAgentPlacementRequest;
+
+export const zUpdateAgentPlacementHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zUpdateAgentPlacementPath = z.object({
+    organizationId: z.uuid(),
+    agentId: z.uuid()
+});
+
+/**
+ * Updated
+ */
+export const zUpdateAgentPlacementResponse = zAgentPlacementResponse;
 
 export const zListTeamsPath = z.object({
     organizationId: z.uuid()

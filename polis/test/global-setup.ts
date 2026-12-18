@@ -23,6 +23,7 @@ import { PersonInvitationEntity } from '../libs/persons/src/person-invitation.en
 import { TeamEntity } from '../libs/teams/src/team.entity.js';
 import { TeamDepartmentEntity } from '../libs/teams/src/team-department.entity.js';
 import { TeamMemberEntity } from '../libs/teams/src/team-member.entity.js';
+import { AgentPlacementEntity } from '../libs/agent-placements/src/agent-placement.entity.js';
 import { migrations } from '../src/database/migrations/index.js';
 
 declare module 'vitest' {
@@ -60,6 +61,7 @@ export default async function setup(project: TestProject) {
         TeamEntity,
         TeamDepartmentEntity,
         TeamMemberEntity,
+        AgentPlacementEntity,
         InboxMessageEntity,
       ],
     }),

@@ -32,6 +32,10 @@
       "@polis/departments/*": ["./libs/departments/src/*"],
       "@polis/project-memberships": ["./libs/project-memberships/src/index.ts"],
       "@polis/project-memberships/*": ["./libs/project-memberships/src/*"],
+      "@polis/agent-placements": [
+        "./libs/agent-placements/src/index.ts"
+      ],
+      "@polis/agent-placements/*": ["./libs/agent-placements/src/*"],
       "@polis/teams": ["./libs/teams/src/index.ts"],
       "@polis/teams/*": ["./libs/teams/src/*"],
       "@polis/persons": ["./libs/persons/src/index.ts"],

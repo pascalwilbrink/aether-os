@@ -233,6 +233,36 @@ export type CreateTeamRequest = {
     departmentIds?: TeamDepartmentIds;
 };
 
+export type AgentResponsibility = {
+    description: string;
+    /**
+     * The person answering for it, if any.
+     */
+    ownerPersonId: string | null;
+};
+
+export type UpdateAgentPlacementRequest = {
+    departmentId: string | null;
+    teamIds: Array<string>;
+    responsibilities: Array<AgentResponsibility>;
+};
+
+export type AgentPlacementResponse = {
+    agentId: string;
+    organizationId: string;
+    departmentId: string | null;
+    teamIds: Array<string>;
+    responsibilities: Array<AgentResponsibility>;
+    /**
+     * Null when it was never placed.
+     */
+    updatedAt: Timestamp | null;
+    /**
+     * 0 when it was never placed; its `ETag`.
+     */
+    version: number;
+};
+
 export type UpdateTeamRequest = {
     name: string;
     description: string;
@@ -1849,6 +1879,131 @@ export type ListInvitationsResponses = {
 };
 
 export type ListInvitationsResponse = ListInvitationsResponses[keyof ListInvitationsResponses];
+
+export type GetAgentPlacementData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        /**
+         * The agent's ID in Agora. Polis doesn't check that it exists.
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/agent-placements/{agentId}';
+};
+
+export type GetAgentPlacementErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type GetAgentPlacementError = GetAgentPlacementErrors[keyof GetAgentPlacementErrors];
+
+export type GetAgentPlacementResponses = {
+    /**
+     * OK
+     */
+    200: AgentPlacementResponse;
+};
+
+export type GetAgentPlacementResponse = GetAgentPlacementResponses[keyof GetAgentPlacementResponses];
+
+export type UpdateAgentPlacementData = {
+    body: UpdateAgentPlacementRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
+    path: {
+        organizationId: string;
+        /**
+         * The agent's ID in Agora. Polis doesn't check that it exists.
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/agent-placements/{agentId}';
+};
+
+export type UpdateAgentPlacementErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
+};
+
+export type UpdateAgentPlacementError = UpdateAgentPlacementErrors[keyof UpdateAgentPlacementErrors];
+
+export type UpdateAgentPlacementResponses = {
+    /**
+     * Updated
+     */
+    200: AgentPlacementResponse;
+};
+
+export type UpdateAgentPlacementResponse = UpdateAgentPlacementResponses[keyof UpdateAgentPlacementResponses];
 
 export type ListTeamsData = {
     body?: never;
