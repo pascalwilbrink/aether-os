@@ -8,7 +8,7 @@ Initium is Aether-os's **onboarding** service: a person who has signed in (a Pis
 
 Package: **`@aether-os/initium`**, port **`3015`**, database `initium`.
 
-Status: **API only** (What's built, below). Iris's or Atlas's onboarding screens come later.
+Status: the API (What's built, below); its screens are Atlas's `/onboarding` (`../ui/atlas/CLAUDE.md`, Onboarding).
 
 Read the root `../CLAUDE.md` first, and `../polis/CLAUDE.md` before changing any step: nearly everything Initium does is a call to Polis.
 
@@ -43,7 +43,7 @@ Read the root `../CLAUDE.md` first, and `../polis/CLAUDE.md` before changing any
   - `OnboardingService`: the steps, calling `PolisGateway` and `PylonGateway` (generated clients, the person's token passed on, `upstreamCall` turning their answers into problems: refusals with their status and code, failures `503`); `OnboardingController` (`/v1/onboardings…`, `@Authenticated()`; the service checks the person and the organization's token).
 - **`src/`:** configuration (`POLIS_URL`, `PYLON_URL`, `UPSTREAM_TIMEOUT_MS` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis, Pylon), events (publishes `initium.events`), migration `Initial`.
 - **Tests:** `pnpm test`: the domain, the service against fakes of Polis, Pylon and the store (`test/fake-polis.ts`, `test/fake-pylon.ts`: steps, resuming, taking over, tokens, secrets kept out), the upstream error mapping. `pnpm test:e2e` against Postgres and RabbitMQ with Polis and Pylon faked (`test/onboarding.e2e-spec.ts`, `test/health.e2e-spec.ts`).
-- **Not yet:** screens (Iris).
+- **Screens:** Atlas's `/onboarding`.
 
 ```bash
 pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3015)

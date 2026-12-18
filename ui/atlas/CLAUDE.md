@@ -38,6 +38,15 @@ Atlas is Pistis's OAuth client on the server ("backend for frontend"), through `
 - **Projects** (`/projects`): every project; a project's page lists who has a role in it (people and service accounts) to change or remove, and gives a member a role (`withoutProjectRole`: members without one, not owners or admins, who are admins of every project; Polis caps the role by the organization role, `PROJECT_ROLE_EXCEEDS_CAP`). An archived project's roles are read only. Creating and changing projects stays in Iris.
 - **People:** the list (role or email, departments, whether they've signed up), someone new (name, email, role, gender, description, departments); a person's page changes them, deletes them (out of every department and team), lists their teams, and shows their **Access**: their role to change or remove, access to give once they've signed up, or that they haven't yet. A person is linked by Polis to the user with the same email address.
 
+## Onboarding (`app/onboarding`)
+
+`/onboarding` (from `/orgs`, "Set up a new organization") sets up a new organization with **Initium** (`../../initium/CLAUDE.md`, `lib/api/initium.ts`, `INITIUM_URL`): organization, structure (departments and teams), project, model key, colleagues, then a review that completes it. Anyone signed in may; it isn't behind `requireAdmin`, since the organization doesn't exist yet.
+
+- **Initium's state decides what's shown** (`lib/onboarding.ts`, tested): each step is saved when it's sent, so closing the page and coming back goes on at the next step; `?step=` opens the current step or one that's done or skipped (read only). The onboarding starts with the first step sent, not by looking.
+- **Every step after the organization needs a token for it:** creating it goes through `/auth/sign-in?organization=…&returnTo=/onboarding`, and so does the page when the session is for another one.
+- **Half-done steps** (Polis refused a slug part of the way) keep what was made already, locked, and can't be skipped; the rest can be corrected.
+- The model key goes through a Server Function to Initium and on to Pylon; it's never in a state that's returned.
+
 `lib/members.ts` (tested) joins memberships, Pistis's users and persons; `lib/access.ts` loads them for a page. A role `<select>` is keyed on the current role, since a form resets after its action and would otherwise show the old one.
 
 Forms are client components (`useActionState`) over Server Functions (`actions.ts` beside each page), bound to the organization's and the resource's IDs. A refused form shows Polis's message (`messageOf`, `lib/api/messages.ts`, by problem code) and keeps what was typed (`FormState.values`, `lib/forms.ts`); department checkboxes show the active departments and archived ones only while checked (Polis keeps someone in an archived department but takes no one new). Lists are read whole, page by page (`all`, `lib/api/http.ts`). A Polis that doesn't answer is an error page with "Try again" (`app/error.tsx`).

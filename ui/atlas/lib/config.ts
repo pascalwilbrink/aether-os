@@ -72,6 +72,10 @@ export const config = {
   get hephaestusUrl() {
     return value("HEPHAESTUS_URL", "http://localhost:3002");
   },
+  /** Onboarding: creating an organization and setting it up, step by step. */
+  get initiumUrl() {
+    return value("INITIUM_URL", "http://localhost:3015");
+  },
   /** Iris, where agents are created and managed; the dashboard links there. */
   get irisUrl() {
     return value("IRIS_URL", "http://localhost:3010");
