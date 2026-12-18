@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Ergon events
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Events Ergon publishes to the `ergon.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -80,6 +80,10 @@ channels:
         { $ref: "#/components/messages/workExecutionCompleted" }
       workItemCreateRejected:
         { $ref: "#/components/messages/workItemCreateRejected" }
+      workItemTransitionCompleted:
+        { $ref: "#/components/messages/workItemTransitionCompleted" }
+      workItemTransitionRejected:
+        { $ref: "#/components/messages/workItemTransitionRejected" }
       workQueueCreated: { $ref: "#/components/messages/workQueueCreated" }
       workQueueUpdated: { $ref: "#/components/messages/workQueueUpdated" }
       workQueueDeleted: { $ref: "#/components/messages/workQueueDeleted" }
@@ -103,6 +107,8 @@ channels:
           autoDelete: false
     messages:
       workItemCreate: { $ref: "#/components/messages/workItemCreate" }
+      workItemTransition:
+        { $ref: "#/components/messages/workItemTransition" }
 
 operations:
   receiveErgonCommands:
@@ -110,6 +116,7 @@ operations:
     channel: { $ref: "#/channels/ergonCommands" }
     messages:
       - $ref: "#/channels/ergonCommands/messages/workItemCreate"
+      - $ref: "#/channels/ergonCommands/messages/workItemTransition"
   publishErgonEvents:
     action: send
     channel: { $ref: "#/channels/ergonEvents" }
@@ -130,6 +137,8 @@ operations:
       - $ref: "#/channels/ergonEvents/messages/workExecutionStarted"
       - $ref: "#/channels/ergonEvents/messages/workExecutionCompleted"
       - $ref: "#/channels/ergonEvents/messages/workItemCreateRejected"
+      - $ref: "#/channels/ergonEvents/messages/workItemTransitionCompleted"
+      - $ref: "#/channels/ergonEvents/messages/workItemTransitionRejected"
       - $ref: "#/channels/ergonEvents/messages/workQueueCreated"
       - $ref: "#/channels/ergonEvents/messages/workQueueUpdated"
       - $ref: "#/channels/ergonEvents/messages/workQueueDeleted"
@@ -161,6 +170,51 @@ components:
             properties:
               eventType: { const: work-item.create }
               payload: { $ref: "#/components/schemas/WorkItemCreate" }
+    workItemTransition:
+      name: work-item.transition
+      summary: A command to move a work item through its lifecycle (docs/events.md, Commands); answered with `work-item.transition-completed` or `work-item.transition-rejected`.
+      description: |
+        Handled like `POST …/work-items/{id}/transition`, as the sending
+        service (its `actor.sub` is the change's actor; its permission isn't
+        checked, the broker is the trust boundary), without `If-Match`: the
+        action applies to the work item as it is when the command is
+        handled. A work item already where the action leads changes nothing
+        and is answered with `changed` false. The answer carries the
+        command's `eventId` as `idempotencyKey`; a redelivered command is
+        deduplicated by Ergon's inbox. A command that can never succeed
+        (unknown work item, an action its status doesn't allow, review
+        required, open children, an archived project) is answered with
+        `work-item.transition-rejected` and not retried.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [actor]
+            properties:
+              eventType: { const: work-item.transition }
+              payload: { $ref: "#/components/schemas/WorkItemTransition" }
+    workItemTransitionCompleted:
+      name: work-item.transition-completed
+      summary: A `work-item.transition` command was applied, or the work item was already where it leads; its aggregate is the work item. A change is also announced as `work-item.status-changed`.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-item.transition-completed }
+              payload:
+                { $ref: "#/components/schemas/WorkItemTransitionCompleted" }
+    workItemTransitionRejected:
+      name: work-item.transition-rejected
+      summary: A `work-item.transition` command couldn't be applied; its aggregate is the command (`aggregateId` = its `eventId`).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: work-item.transition-rejected }
+              payload:
+                { $ref: "#/components/schemas/WorkItemTransitionRejected" }
     workItemCreateRejected:
       name: work-item.create-rejected
       summary: A `work-item.create` command couldn't become a work item; its aggregate is the command (`aggregateId` = its `eventId`).
@@ -492,6 +546,74 @@ components:
             A `WorkItemRequest` of `ergon.openapi.yaml`, validated against
             that schema. Not repeated here: the HTTP API's schema is the one
             definition.
+    WorkItemTransition:
+      type: object
+      additionalProperties: false
+      required: [workItemId, action]
+      properties:
+        automationId:
+          description: The Kairos automation that sent it, echoed in the answer.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        action:
+          type: string
+          description: A `WorkItemAction` of `ergon.openapi.yaml`.
+          enum:
+            [
+              plan,
+              defer,
+              start,
+              stop,
+              submit,
+              request_changes,
+              approve,
+              complete,
+              cancel,
+              reopen,
+            ]
+        reason: { type: [string, "null"], maxLength: 2000 }
+    WorkItemTransitionCompleted:
+      type: object
+      additionalProperties: false
+      required:
+        [idempotencyKey, automationId, workItemId, action, from, to, changed]
+      properties:
+        idempotencyKey:
+          type: string
+          description: The command's `eventId`.
+        automationId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItemId: { $ref: "#/components/schemas/Uuid" }
+        action: { type: string }
+        from: { type: string, description: The status before. }
+        to: { type: string, description: The status now. }
+        changed:
+          type: boolean
+          description: False when the work item was already where the action leads.
+    WorkItemTransitionRejected:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, automationId, workItemId, code, message]
+      properties:
+        idempotencyKey:
+          type: string
+          description: The command's `eventId`.
+        automationId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        workItemId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        code:
+          type: string
+          description: The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_TRANSITION`, `REVIEW_REQUIRED`, `CHILDREN_OPEN`, `PROJECT_ARCHIVED`, …).
+        message: { type: string }
     WorkItemCreateRejected:
       type: object
       additionalProperties: false

@@ -9,7 +9,7 @@ Status: agreed conventions and envelope, documentation only. Sections marked **P
 | | Convention |
 |---|---|
 | Events | Facts that happened, in the past tense or as a state: `task.succeeded`, `membership.revoked`. Published to the producer's topic exchange `<service>.events`; the routing key is the event type. |
-| Commands | Requests to a specific service: `task.create`, `task.cancel`, `work-item.create`. Sent to `<service>.commands`, a direct exchange owned by the receiver; routing key is the command name. The outcome comes back as events, never as a reply. |
+| Commands | Requests to a specific service: `task.create`, `task.cancel`, `work-item.create`, `work-item.transition`. Sent to `<service>.commands`, a direct exchange owned by the receiver; routing key is the command name. The outcome comes back as events, never as a reply. |
 | Queues | Each consumer owns a durable queue per purpose (`<consumer>.<producer>-events`, e.g. `hephaestus.polis-events`), bound to the routing keys it needs. |
 | Delivery | At least once. Producers use the transactional outbox; consumers deduplicate on `eventId`. |
 | In code | Services only emit and handle **local events**; Krepis's messaging module bridges them to and from RabbitMQ (see `engineering.md`, Events in code). |
@@ -120,7 +120,7 @@ Proxenos, the integrations service (see `git.md`), turns verified provider webho
 
 | Event | Payload | Consumers |
 |---|---|---|
-Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate, and a workflow run's `workflow-run.started`, `.approval-requested` and `.ended` (`workflows.md`), with the workflow run as theirs. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and Hephaestus's `task.created` / `task.create-rejected` / `task.cancelled` (`automations.md`, `workflows.md`), and the events of its catalogue for event triggers (`automations.md`, The platform's events): Ergon's `work-item.created`, `work-item.status-changed` and `work-execution.completed`, Proxenos's `git.pushed`, Seshat's `knowledge-item.proposed` and `.accepted`, Hephaestus's `task.awaiting-review` and `artifact.status-changed`, and Kriterion's `evaluation.completed`.
+Published (`../contracts/kairos.asyncapi.yaml`): `automation.triggered`, with the run as its aggregate, and a workflow run's `workflow-run.started`, `.approval-requested` and `.ended` (`workflows.md`), with the workflow run as theirs. Kairos consumes Proxenos's issue events, Ergon's `work-assignment.changed` and its answers to work steps' commands (`work-item.created`, `.create-rejected`, `.transition-completed`, `.transition-rejected`) and Hephaestus's `task.created` / `task.create-rejected` / `task.cancelled` (`automations.md`, `workflows.md`), and the events of its catalogue for event triggers (`automations.md`, The platform's events): Ergon's `work-item.created`, `work-item.status-changed` and `work-execution.completed`, Proxenos's `git.pushed`, Seshat's `knowledge-item.proposed` and `.accepted`, Hephaestus's `task.awaiting-review` and `artifact.status-changed`, and Kriterion's `evaluation.completed`.
 
 | Event | Payload | Consumers |
 |---|---|---|
@@ -184,7 +184,9 @@ Work management (`../ergon/CLAUDE.md`, `../contracts/ergon.asyncapi.yaml`). `wor
 | Event | Payload | Consumers |
 |---|---|---|
 | `work-item.created` / `.updated` | `workItem` (`id`, `parentId`, `type`, `title`, `status`, `priority`, `needsReview`, `dueAt`, `source`); `.created` adds `idempotencyKey` when a `work-item.create` command made it (published again, as the work item is now, for a resent command); `.updated` adds `changedFields` | Kairos (event triggers); later Iris, Seshat |
-| `work-item.create-rejected` | `idempotencyKey`, `automationId`, `code`, `message`; the command as aggregate | the sender (Kairos, once it sends the command) |
+| `work-item.create-rejected` | `idempotencyKey`, `automationId`, `code`, `message`; the command as aggregate | the sender (Kairos's work steps) |
+| `work-item.transition-completed` | `idempotencyKey`, `automationId`, `workItemId`, `action`, `from`, `to`, `changed` (false when it was already there); the work item as aggregate | the sender (Kairos's work steps) |
+| `work-item.transition-rejected` | `idempotencyKey`, `automationId`, `workItemId`, `code`, `message`; the command as aggregate | the sender (Kairos's work steps) |
 | `work-item.status-changed` | `workItem`, `from`, `to`, `action`, `reason` (done and cancelled included) | Kerykes (`in_review`: the work's reviewers); later Kairos |
 | `work-assignment.changed` | `change` (`started` / `ended`), `assignmentId`, `workItemId`, `workItemTitle`, `assignee` (`kind`: `person`, `team`, `agent` or `council`; `id`; `versionId`, agents only), `role`, `reason` | Kairos (`ergon.work-assigned` automations start the agent made responsible; other kinds start nothing), Kerykes (the person assigned) |
 | `work-dependency.created` / `.removed` | `dependencyId`, `kind`, `fromWorkItemId`, `toWorkItemId` | later Iris |
@@ -260,13 +262,14 @@ Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.ve
 
 **Built:** Hephaestus accepts `task.create` on `hephaestus.commands` (`../contracts/hephaestus.asyncapi.yaml`, the `receive` operation; Krepis's `EventsModule` `commands` option), with `task` (a `CreateTaskRequest`) or `template` (`templateId` plus a `CreateTaskFromTemplateRequest`) and `automationId`. Only platform services (`actor.sub_type: service`) may send it. Differences from the table below: `concurrencyKey` is `concurrency: { key, policy }` inside `task` or `template` (`tasks.md`, Concurrency; a skip is `task.create-rejected` with `TASK_CONCURRENCY_SKIPPED`), and no `automationId` on the task itself. `task.cancel` is built too: Hephaestus cancels the task (and its unfinished subtasks, as `POST …/cancel`) only for the service that requested it (`requestedBy` = `actor.sub`), in the envelope's organization and project, and logs and drops any other (an unknown task, another sender's, one that finished); Kriterion sends it for a cancelled evaluation's tasks. Kairos and Kriterion (an evaluation's tasks, `../kriterion/CLAUDE.md`) send it (`DomainEvents.send` in Krepis: an outbox row for `hephaestus.commands`, with the sending service as `actor`; `EventsModule`'s `send` option declares the receiver's exchange) with a run's ID as its `eventId`.
 
-Ergon accepts `work-item.create` on `ergon.commands` (`../contracts/ergon.asyncapi.yaml`; `../ergon/CLAUDE.md`, Commands): `workItem`, checked against the HTTP API's `WorkItemRequest`, created by the same service as `POST …/work-items`, as the sending service (its source `automation` unless the request names one), only from platform services; the envelope's `projectId`, when set, must be the request's. No sender uses it yet.
+Ergon accepts `work-item.create` on `ergon.commands` (`../contracts/ergon.asyncapi.yaml`; `../ergon/CLAUDE.md`, Commands): `workItem`, checked against the HTTP API's `WorkItemRequest`, created by the same service as `POST …/work-items`, as the sending service (its source `automation` unless the request names one), only from platform services; the envelope's `projectId`, when set, must be the request's. It also accepts `work-item.transition` (`workItemId`, `action`, `reason`): an action of the lifecycle, as the sending service, without `If-Match`, work already where it leads unchanged, only the envelope's project's work. Kairos's workflows send both (`workflows.md`, Acting on work).
 
 | Command | Receiver | Payload | Outcome events |
 |---|---|---|---|
 | `task.create` | Hephaestus (`hephaestus.commands`) | `projectId`, `agentId` or `templateId` + version, `inputs`, `automationId`, `concurrencyKey`; `eventId` is the idempotency key | `task.created` or `task.create-rejected` |
 | `task.cancel` | Hephaestus (`hephaestus.commands`) | `taskId`, `reason` (for the logs); idempotent | `task.cancelled` (none for a command dropped) |
 | `work-item.create` | Ergon (`ergon.commands`) | `workItem` (a `WorkItemRequest`), `automationId`; `eventId` is the idempotency key | `work-item.created` (with `idempotencyKey`) or `work-item.create-rejected` |
+| `work-item.transition` | Ergon (`ergon.commands`) | `workItemId`, `action`, `reason`, `automationId`; `eventId` is the idempotency key | `work-item.transition-completed` or `work-item.transition-rejected` |
 
 - The same application service handles a command and the matching HTTP endpoint, so both paths validate the same way (see `../CLAUDE.md`).
 - A redelivered `task.create` with an `eventId` Hephaestus has seen returns the same outcome again (re-publishes `task.created` for the existing task) instead of creating a second task. Krepis's inbox hands commands to their handler every time for this (events it skips).

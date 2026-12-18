@@ -13,6 +13,7 @@ import {
   Transactional,
   type ApiTypes,
   type DomainEvent,
+  type ErgonEvents,
   type HephaestusEvents,
   type Page,
   type PageRequest,
@@ -53,6 +54,7 @@ type Detail = ApiTypes.WorkflowRunDetail;
 type TaskStep = Extract<WorkflowStep, { type: 'task' }>;
 type ApprovalStep = Extract<WorkflowStep, { type: 'approval' }>;
 type EventStep = Extract<WorkflowStep, { type: 'event' }>;
+type WorkStep = Extract<WorkflowStep, { type: 'work' }>;
 
 /** Where a step goes next: another step (or none: the run succeeds), or the run fails. */
 type Next = { step: string | null } | { failure: WorkflowRunFailure };
@@ -538,13 +540,105 @@ export class WorkflowRunsService {
     return { automationRunId: run.automationRunId };
   }
 
+  /** Ergon made a work step's work item. */
+  @OnDomainEvent('ergon.work-item.created')
+  async onWorkItemCreated(
+    event: DomainEvent<ErgonEvents.WorkItemCreated>,
+  ): Promise<void> {
+    const key = event.payload.idempotencyKey;
+    if (!key) return;
+    await this.finishWork(event.organizationId, key, {
+      outcome: 'created',
+      workItemId: event.payload.workItem.id,
+      status: event.payload.workItem.status,
+      failureReason: null,
+    });
+  }
+
+  /** Ergon refused to make a work step's work item. */
+  @OnDomainEvent('ergon.work-item.create-rejected')
+  async onWorkItemCreateRejected(
+    event: DomainEvent<ErgonEvents.WorkItemCreateRejected>,
+  ): Promise<void> {
+    await this.finishWork(event.organizationId, event.payload.idempotencyKey, {
+      outcome: 'rejected',
+      workItemId: null,
+      status: null,
+      failureReason: event.payload.code,
+    });
+  }
+
+  /** Ergon moved a work step's work item (or it was already there). */
+  @OnDomainEvent('ergon.work-item.transition-completed')
+  async onWorkItemTransitionCompleted(
+    event: DomainEvent<ErgonEvents.WorkItemTransitionCompleted>,
+  ): Promise<void> {
+    await this.finishWork(event.organizationId, event.payload.idempotencyKey, {
+      outcome: event.payload.changed ? 'moved' : 'unchanged',
+      workItemId: event.payload.workItemId,
+      status: event.payload.to,
+      failureReason: null,
+    });
+  }
+
+  /** Ergon refused to move a work step's work item. */
+  @OnDomainEvent('ergon.work-item.transition-rejected')
+  async onWorkItemTransitionRejected(
+    event: DomainEvent<ErgonEvents.WorkItemTransitionRejected>,
+  ): Promise<void> {
+    await this.finishWork(event.organizationId, event.payload.idempotencyKey, {
+      outcome: 'rejected',
+      workItemId: event.payload.workItemId,
+      status: null,
+      failureReason: event.payload.code,
+    });
+  }
+
   /** The step run a command was for, by its idempotency key; null for other commands. */
   private async stepOfCommand(
     organizationId: string | null,
     key: string,
+    type: 'task' | 'work' = 'task',
   ): Promise<WorkflowStepRunEntity | null> {
     if (!organizationId || !/^[0-9a-f-]{36}$/i.test(key)) return null;
-    return this.stepRuns.findOneBy({ id: key, organizationId, type: 'task' });
+    return this.stepRuns.findOneBy({ id: key, organizationId, type });
+  }
+
+  /**
+   * Ergon answered a work step's command: with the run locked, it goes on
+   * to `next`, or after a refusal to `onFailure`. Answers to other
+   * commands (or a step no longer running) change nothing.
+   */
+  private async finishWork(
+    organizationId: string | null,
+    key: string,
+    result: StepResult,
+  ): Promise<void> {
+    const unlocked = await this.stepOfCommand(organizationId, key, 'work');
+    if (!unlocked) return;
+    const run = await this.runs.findOne({
+      where: { id: unlocked.runId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const step = await this.stepRuns.findOneByOrFail({ id: unlocked.id });
+    if (!run || run.status !== 'running' || step.status !== 'running') return;
+    const definition = await this.workflows.definitionOf(run.workflowVersionId);
+    const work = definition.steps[step.key] as WorkStep;
+    await this.complete(
+      run,
+      definition,
+      step,
+      result,
+      result.outcome !== 'rejected'
+        ? { step: work.next ?? null }
+        : work.onFailure
+          ? { step: work.onFailure }
+          : failure(
+              'STEP_FAILED',
+              `Ergon refused ${step.key} (${result.failureReason}).`,
+              step.key,
+            ),
+    );
   }
 
   /** A task step's task ended: with the run locked, it goes on to `next` or `onFailure`. */
@@ -671,6 +765,46 @@ export class WorkflowRunsService {
             organizationId: run.organizationId,
             projectId: run.projectId,
             payload: taskCreate(run, step, scope),
+          });
+          await this.save(run, now);
+          return;
+        }
+        case 'work': {
+          const command = workCommand(run, step, scope);
+          if ('refused' in command) {
+            // Nothing to send: no work item to move, or not an ID.
+            await this.record(
+              run,
+              stepRun,
+              {
+                outcome: 'rejected',
+                workItemId: null,
+                status: null,
+                failureReason: command.refused,
+              },
+              now,
+            );
+            if (step.onFailure) {
+              key = step.onFailure;
+              continue;
+            }
+            await this.end(
+              run,
+              'failed',
+              { code: 'STEP_FAILED', message: command.message, stepKey: key },
+              now,
+            );
+            return;
+          }
+          await this.stepRuns.insert(stepRun);
+          await this.domainEvents.send('ergon', {
+            eventId: stepRun.id,
+            eventType: command.eventType,
+            aggregateId: stepRun.id,
+            aggregateVersion: 1,
+            organizationId: run.organizationId,
+            projectId: run.projectId,
+            payload: command.payload,
           });
           await this.save(run, now);
           return;
@@ -940,5 +1074,107 @@ function workContextOf(
     agentId,
     departmentId: work.departmentId,
     teamId: work.teamId,
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What a work step sends Ergon, or why it can't send anything. */
+type WorkCommand =
+  | {
+      eventType: 'work-item.create';
+      payload: ErgonEvents.WorkItemCreate;
+    }
+  | {
+      eventType: 'work-item.transition';
+      payload: ErgonEvents.WorkItemTransition;
+    }
+  | { refused: string; message: string };
+
+/**
+ * A work step's command (docs/workflows.md, Acting on work): its texts
+ * filled in from the run's scope. `create` makes a work item in the run's
+ * project (a `parentId` left empty is none); `transition` moves the work
+ * item named, or the run's own. An ID that isn't one is refused here,
+ * before anything is sent.
+ */
+export function workCommand(
+  run: WorkflowRunEntity,
+  step: WorkStep,
+  scope: Scope,
+): WorkCommand {
+  if (step.create) {
+    const create = step.create;
+    const parentId = create.parentId
+      ? renderText(create.parentId, scope).trim()
+      : '';
+    if (parentId && !UUID.test(parentId)) {
+      return {
+        refused: 'INVALID_WORK_ITEM_ID',
+        message: `The parent of ${run.currentStep}'s work isn't a work item's ID.`,
+      };
+    }
+    const criteria = (create.acceptanceCriteria ?? [])
+      .map((text) => renderText(text, scope).trim())
+      .filter((text) => text.length > 0);
+    return {
+      eventType: 'work-item.create',
+      payload: {
+        automationId: run.automationId,
+        workItem: {
+          projectId: run.projectId,
+          type: create.type,
+          title: renderText(create.title, scope).slice(0, 300),
+          ...(create.description !== undefined
+            ? { description: renderText(create.description, scope) }
+            : {}),
+          ...(create.expectedOutcome !== undefined
+            ? { expectedOutcome: renderText(create.expectedOutcome, scope) }
+            : {}),
+          ...(criteria.length > 0
+            ? {
+                acceptanceCriteria: criteria.map((description, index) => ({
+                  key: `AC-${index + 1}`,
+                  description: description.slice(0, 4000),
+                })),
+              }
+            : {}),
+          ...(create.priority ? { priority: create.priority } : {}),
+          ...(create.status ? { status: create.status } : {}),
+          ...(create.needsReview !== undefined
+            ? { needsReview: create.needsReview }
+            : {}),
+          ...(parentId ? { parentId } : {}),
+        },
+      },
+    };
+  }
+  const transition = step.transition!;
+  const workItemId =
+    transition.workItemId !== undefined
+      ? renderText(transition.workItemId, scope).trim()
+      : (run.workItemId ?? '');
+  if (!workItemId) {
+    return {
+      refused: 'WORK_ITEM_REQUIRED',
+      message: `${run.currentStep} names no work item, and the run isn't for one.`,
+    };
+  }
+  if (!UUID.test(workItemId)) {
+    return {
+      refused: 'INVALID_WORK_ITEM_ID',
+      message: `${run.currentStep}'s work item isn't a work item's ID.`,
+    };
+  }
+  return {
+    eventType: 'work-item.transition',
+    payload: {
+      automationId: run.automationId,
+      workItemId,
+      action: transition.action,
+      ...(transition.reason !== undefined
+        ? { reason: renderText(transition.reason, scope).slice(0, 2000) }
+        : {}),
+    },
   };
 }

@@ -958,7 +958,7 @@ export interface components {
                 [key: string]: components["schemas"]["WorkflowStep"];
             };
         };
-        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["EventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"];
+        WorkflowStep: components["schemas"]["TaskStep"] | components["schemas"]["WaitStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["EventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["EndStep"] | components["schemas"]["WorkStep"];
         /**
          * @description Starts a task in Hephaestus: exactly one of `task` and `template`.
          *     It runs as the run's service account (the starting automation's, or
@@ -1065,6 +1065,64 @@ export interface components {
             message?: string;
         };
         /**
+         * @description Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
+         *     of `create` (a new work item in the run's project, Ergon's
+         *     `work-item.create` command) and `transition` (moves a work item
+         *     through its lifecycle, `work-item.transition`). Sent through the
+         *     outbox as Kairos, so it survives Ergon being down; the step waits
+         *     for Ergon's answer. Results: `outcome` (`created`, `moved`,
+         *     `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+         */
+        WorkStep: {
+            /** @constant */
+            type: "work";
+            create?: components["schemas"]["WorkflowWorkCreate"];
+            transition?: components["schemas"]["WorkflowWorkTransition"];
+            /** @description After Ergon did it (or the work item was already there); none ends the run, succeeded. */
+            next?: null | components["schemas"]["StepKey"];
+            /** @description After Ergon refused it; none fails the run (`STEP_FAILED`). */
+            onFailure?: null | components["schemas"]["StepKey"];
+        };
+        /**
+         * @description The new work item. Its texts may use the run's fields (`{{…}}`),
+         *     except untrusted ones (an issue's title). Created as Kairos, its
+         *     source `automation`, in the run's project.
+         */
+        WorkflowWorkCreate: {
+            /**
+             * @description A work item type of Ergon (`task`, `bug`, `feature`, …).
+             * @enum {string}
+             */
+            type: "task" | "bug" | "feature" | "incident" | "research" | "improvement" | "review" | "initiative";
+            title: string;
+            description?: string;
+            expectedOutcome?: string;
+            /** @description One criterion each, keyed `AC-1`, `AC-2`, … in Ergon. */
+            acceptanceCriteria?: string[];
+            /** @enum {string} */
+            priority?: "low" | "medium" | "high" | "urgent";
+            /**
+             * @description Where it starts (default `backlog`).
+             * @enum {string}
+             */
+            status?: "backlog" | "todo";
+            needsReview?: boolean;
+            /** @description The work it's a part of, as a work item's ID once filled in, e.g. `{{trigger.workItem.id}}` or `{{steps.<key>.workItemId}}`. */
+            parentId?: string;
+        };
+        WorkflowWorkTransition: {
+            /** @description The work item, as its ID once filled in (`{{steps.<key>.workItemId}}`, …). Left out, the work item the run is for (Ergon's work started it); without one the step fails at once (`WORK_ITEM_REQUIRED`). */
+            workItemId?: string;
+            /**
+             * @description An action of Ergon's lifecycle: `plan`, `defer`, `start`, `stop`,
+             *     `submit`, `request_changes`, `approve`, `complete`, `cancel`,
+             *     `reopen`.
+             * @enum {string}
+             */
+            action: "plan" | "defer" | "start" | "stop" | "submit" | "request_changes" | "approve" | "complete" | "cancel" | "reopen";
+            reason?: string;
+        };
+        /**
          * @description `all`, `any` or `not` of others, or a test of one `field`: `equals`
          *     a value, is `in` a list, or `exists`. A missing field equals nothing
          *     and doesn't exist. At most 5 deep.
@@ -1159,7 +1217,7 @@ export interface components {
             id: string;
             key: string;
             /** @enum {string} */
-            type: "task" | "wait" | "approval" | "event" | "branch" | "end";
+            type: "task" | "wait" | "approval" | "event" | "branch" | "end" | "work";
             status: components["schemas"]["WorkflowStepRunStatus"];
             /** Format: uuid */
             taskId: string | null;

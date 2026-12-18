@@ -11,7 +11,12 @@ import {
   type PageRequest,
 } from '@ergon/core';
 
-import { decideTransition, isClosed } from './domain/index.js';
+import {
+  decideTransition,
+  isClosed,
+  TRANSITIONS,
+  type TransitionDecision,
+} from './domain/index.js';
 import type { WorkItemEntity } from './entities/index.js';
 import { WorkAccess } from './work-access.service.js';
 import { WorkActivityService } from './work-activity.service.js';
@@ -269,26 +274,66 @@ export class WorkItemsService {
     if (request.action === 'complete' || request.action === 'approve') {
       openChildren = await this.items.hasOpenChildren(entity.id);
     }
-    const decision = decideTransition(
+    const to = refuseOrMove(
       entity,
       request.action,
-      () => openChildren,
+      decideTransition(entity, request.action, () => openChildren),
     );
-    if ('refused' in decision) {
-      throw decision.refused === 'REVIEW_REQUIRED'
-        ? new ReviewRequiredError(entity.id)
-        : decision.refused === 'CHILDREN_OPEN'
-          ? new ChildrenOpenError(entity.id)
-          : new InvalidTransitionError(entity.status, request.action);
-    }
     await this.apply(
       entity,
       request.action,
-      decision.to,
+      to,
       request.reason ?? null,
       this.access.actor(),
     );
     return this.presentOne(entity);
+  }
+
+  /**
+   * A `work-item.transition` command (WorkItemCommands): the action as the
+   * sending platform service, trusted with the organization's work (the
+   * broker is the trust boundary), without `If-Match`. A work item already
+   * where the action leads changes nothing (`changed` false), so a workflow
+   * moving work Ergon has already moved (a task that started it) goes on.
+   */
+  @Transactional()
+  async transitionByCommand(
+    organizationId: string,
+    workItemId: string,
+    action: ApiTypes.WorkItemAction,
+    reason: string | null,
+    sender: ApiTypes.Actor,
+  ): Promise<{
+    projectId: string | null;
+    version: number;
+    from: ApiTypes.WorkItemStatus;
+    to: ApiTypes.WorkItemStatus;
+    changed: boolean;
+  }> {
+    const entity = await this.items.get(organizationId, workItemId, true);
+    await this.access.assertAcceptsWrites(entity);
+    const from = entity.status;
+    const { projectId } = entity;
+    if (Object.values(TRANSITIONS[action]).includes(from)) {
+      return {
+        projectId,
+        version: entity.version,
+        from,
+        to: from,
+        changed: false,
+      };
+    }
+    const openChildren =
+      action === 'complete' || action === 'approve'
+        ? await this.items.hasOpenChildren(entity.id)
+        : false;
+    const to = refuseOrMove(
+      entity,
+      action,
+      decideTransition(entity, action, () => openChildren),
+    );
+    await this.apply(entity, action, to, reason, sender);
+    return { projectId, version: entity.version, from, to, changed: true };
   }
 
   /**
@@ -398,4 +443,20 @@ export class WorkItemsService {
       ),
     );
   }
+}
+
+/** Where a decided transition goes, or the error for its refusal. */
+function refuseOrMove(
+  entity: WorkItemEntity,
+  action: ApiTypes.WorkItemAction,
+  decision: TransitionDecision,
+): ApiTypes.WorkItemStatus {
+  if ('to' in decision) {
+    return decision.to;
+  }
+  throw decision.refused === 'REVIEW_REQUIRED'
+    ? new ReviewRequiredError(entity.id)
+    : decision.refused === 'CHILDREN_OPEN'
+      ? new ChildrenOpenError(entity.id)
+      : new InvalidTransitionError(entity.status, action);
 }

@@ -236,7 +236,7 @@ sequenceDiagram
     Iris->>Ergon: transition or handoff
 ```
 
-**Not built yet:** starting a council's session on work assigned to it, telling a team's people, cancelling the agent's task when a person takes over, Kairos's workflow steps that create and move work.
+**Not built yet:** starting a council's session on work assigned to it, telling a team's people, cancelling the agent's task when a person takes over. (Kairos's workflows can create and move work since 2026-12-18: `workflows.md`, Acting on work.)
 
 ## 6. Talking to an agent or a council
 

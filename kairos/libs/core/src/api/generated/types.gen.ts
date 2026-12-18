@@ -575,7 +575,13 @@ export type WorkflowDefinition = {
 };
 
 export type WorkflowStep =
-  TaskStep | WaitStep | ApprovalStep | EventStep | BranchStep | EndStep;
+  | TaskStep
+  | WaitStep
+  | ApprovalStep
+  | EventStep
+  | BranchStep
+  | EndStep
+  | WorkStep;
 
 /**
  * Starts a task in Hephaestus: exactly one of `task` and `template`.
@@ -721,6 +727,93 @@ export type EndStep = {
 };
 
 /**
+ * Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
+ * of `create` (a new work item in the run's project, Ergon's
+ * `work-item.create` command) and `transition` (moves a work item
+ * through its lifecycle, `work-item.transition`). Sent through the
+ * outbox as Kairos, so it survives Ergon being down; the step waits
+ * for Ergon's answer. Results: `outcome` (`created`, `moved`,
+ * `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+ *
+ */
+export type WorkStep = {
+  type: 'work';
+  create?: WorkflowWorkCreate;
+  transition?: WorkflowWorkTransition;
+  /**
+   * After Ergon did it (or the work item was already there); none ends the run, succeeded.
+   */
+  next?: null | StepKey;
+  /**
+   * After Ergon refused it; none fails the run (`STEP_FAILED`).
+   */
+  onFailure?: null | StepKey;
+};
+
+/**
+ * The new work item. Its texts may use the run's fields (`{{…}}`),
+ * except untrusted ones (an issue's title). Created as Kairos, its
+ * source `automation`, in the run's project.
+ *
+ */
+export type WorkflowWorkCreate = {
+  /**
+   * A work item type of Ergon (`task`, `bug`, `feature`, …).
+   */
+  type:
+    | 'task'
+    | 'bug'
+    | 'feature'
+    | 'incident'
+    | 'research'
+    | 'improvement'
+    | 'review'
+    | 'initiative';
+  title: string;
+  description?: string;
+  expectedOutcome?: string;
+  /**
+   * One criterion each, keyed `AC-1`, `AC-2`, … in Ergon.
+   */
+  acceptanceCriteria?: Array<string>;
+  priority?: 'low' | 'medium' | 'high' | 'urgent';
+  /**
+   * Where it starts (default `backlog`).
+   */
+  status?: 'backlog' | 'todo';
+  needsReview?: boolean;
+  /**
+   * The work it's a part of, as a work item's ID once filled in, e.g. `{{trigger.workItem.id}}` or `{{steps.<key>.workItemId}}`.
+   */
+  parentId?: string;
+};
+
+export type WorkflowWorkTransition = {
+  /**
+   * The work item, as its ID once filled in (`{{steps.<key>.workItemId}}`, …). Left out, the work item the run is for (Ergon's work started it); without one the step fails at once (`WORK_ITEM_REQUIRED`).
+   */
+  workItemId?: string;
+  /**
+   * An action of Ergon's lifecycle: `plan`, `defer`, `start`, `stop`,
+   * `submit`, `request_changes`, `approve`, `complete`, `cancel`,
+   * `reopen`.
+   *
+   */
+  action:
+    | 'plan'
+    | 'defer'
+    | 'start'
+    | 'stop'
+    | 'submit'
+    | 'request_changes'
+    | 'approve'
+    | 'complete'
+    | 'cancel'
+    | 'reopen';
+  reason?: string;
+};
+
+/**
  * `all`, `any` or `not` of others, or a test of one `field`: `equals`
  * a value, is `in` a list, or `exists`. A missing field equals nothing
  * and doesn't exist. At most 5 deep.
@@ -829,7 +922,7 @@ export type WorkflowStepRunResponse = {
    */
   id: string;
   key: string;
-  type: 'task' | 'wait' | 'approval' | 'event' | 'branch' | 'end';
+  type: 'task' | 'wait' | 'approval' | 'event' | 'branch' | 'end' | 'work';
   status: WorkflowStepRunStatus;
   taskId: string | null;
   /**

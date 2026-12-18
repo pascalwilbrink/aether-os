@@ -321,6 +321,74 @@ export interface WorkItemStatusChanged {
 }
 
 /**
+ * Payload of `work-item.transition`.
+ */
+export interface WorkItemTransition {
+  /**
+   * The Kairos automation that sent it, echoed in the answer.
+   */
+  automationId?: string | null;
+  workItemId: string;
+  /**
+   * A `WorkItemAction` of `ergon.openapi.yaml`.
+   */
+  action:
+    | 'plan'
+    | 'defer'
+    | 'start'
+    | 'stop'
+    | 'submit'
+    | 'request_changes'
+    | 'approve'
+    | 'complete'
+    | 'cancel'
+    | 'reopen';
+  reason?: string | null;
+}
+
+/**
+ * Payload of `work-item.transition-completed`.
+ */
+export interface WorkItemTransitionCompleted {
+  /**
+   * The command's `eventId`.
+   */
+  idempotencyKey: string;
+  automationId: string | null;
+  workItemId: string;
+  action: string;
+  /**
+   * The status before.
+   */
+  from: string;
+  /**
+   * The status now.
+   */
+  to: string;
+  /**
+   * False when the work item was already where the action leads.
+   */
+  changed: boolean;
+}
+
+/**
+ * Payload of `work-item.transition-rejected`.
+ */
+export interface WorkItemTransitionRejected {
+  /**
+   * The command's `eventId`.
+   */
+  idempotencyKey: string;
+  automationId: string | null;
+  workItemId: string | null;
+  /**
+   * The problem's code, as the HTTP API would give it (`VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_TRANSITION`, `REVIEW_REQUIRED`, `CHILDREN_OPEN`, `PROJECT_ARCHIVED`, …).
+   */
+  code: string;
+  message: string;
+}
+
+/**
  * Payload of `work-item.updated`.
  */
 export interface WorkItemUpdated {
@@ -454,6 +522,8 @@ export interface ErgonEventPayloads {
   'work-item.create-rejected': WorkItemCreateRejected;
   'work-item.created': WorkItemCreated;
   'work-item.status-changed': WorkItemStatusChanged;
+  'work-item.transition-completed': WorkItemTransitionCompleted;
+  'work-item.transition-rejected': WorkItemTransitionRejected;
   'work-item.updated': WorkItemUpdated;
   'work-queue.created': WorkQueueCreated;
   'work-queue.deleted': WorkQueueDeleted;
@@ -482,6 +552,8 @@ export const ERGON_EVENT_TYPES = [
   'work-item.create-rejected',
   'work-item.created',
   'work-item.status-changed',
+  'work-item.transition-completed',
+  'work-item.transition-rejected',
   'work-item.updated',
   'work-queue.created',
   'work-queue.deleted',
@@ -494,6 +566,7 @@ export const ERGON_EVENT_TYPES = [
 /** Every command Ergon accepts, mapped to its payload. */
 export interface ErgonCommandPayloads {
   'work-item.create': WorkItemCreate;
+  'work-item.transition': WorkItemTransition;
 }
 
 export type ErgonCommandType = keyof ErgonCommandPayloads;
@@ -501,4 +574,5 @@ export type ErgonCommandType = keyof ErgonCommandPayloads;
 /** Every command Ergon accepts (on `ergon.commands`). */
 export const ERGON_COMMAND_TYPES = [
   'work-item.create',
+  'work-item.transition',
 ] as const satisfies readonly ErgonCommandType[];

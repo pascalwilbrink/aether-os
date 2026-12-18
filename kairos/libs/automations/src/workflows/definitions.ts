@@ -51,6 +51,7 @@ export const STEP_RESULTS: Record<StepType, readonly string[]> = {
   event: ['outcome', 'eventId'],
   branch: ['outcome'],
   end: ['outcome'],
+  work: ['outcome', 'workItemId', 'status', 'failureReason'],
 };
 
 /**
@@ -147,6 +148,9 @@ function targetsOf(step: WorkflowStep): { pointer: string; key: string }[] {
       );
       named.push(['otherwise', step.otherwise]);
       break;
+    case 'work':
+      named.push(['next', step.next], ['onFailure', step.onFailure]);
+      break;
     case 'end':
       break;
   }
@@ -171,6 +175,9 @@ function textsOf(step: WorkflowStep): { pointer: string; text: string }[] {
       })),
     ];
   }
+  if (step.type === 'work') {
+    return workTextsOf(step);
+  }
   if (step.type === 'approval') {
     return [
       { pointer: 'title', text: step.title },
@@ -180,6 +187,36 @@ function textsOf(step: WorkflowStep): { pointer: string; text: string }[] {
     ];
   }
   return [];
+}
+
+/** A work step's texts: what it creates, or which work it moves and why. */
+function workTextsOf(
+  step: Extract<WorkflowStep, { type: 'work' }>,
+): { pointer: string; text: string }[] {
+  const texts: { pointer: string; text: string | undefined }[] = [];
+  if (step.create) {
+    const { create } = step;
+    texts.push(
+      { pointer: 'create/title', text: create.title },
+      { pointer: 'create/description', text: create.description },
+      { pointer: 'create/expectedOutcome', text: create.expectedOutcome },
+      { pointer: 'create/parentId', text: create.parentId },
+      ...(create.acceptanceCriteria ?? []).map((text, index) => ({
+        pointer: `create/acceptanceCriteria/${index}`,
+        text,
+      })),
+    );
+  }
+  if (step.transition) {
+    texts.push(
+      { pointer: 'transition/workItemId', text: step.transition.workItemId },
+      { pointer: 'transition/reason', text: step.transition.reason },
+    );
+  }
+  return texts.filter(
+    (entry): entry is { pointer: string; text: string } =>
+      typeof entry.text === 'string',
+  );
 }
 
 /**
@@ -279,6 +316,9 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
         detail: 'Give exactly one of task and template.',
       });
     }
+    if (step.type === 'work') {
+      problems.push(...workStepProblems(step, at));
+    }
     if (step.type === 'wait') {
       const ms = durationMs(step.duration);
       if (ms === null || ms < MIN_DURATION || ms > MAX_DURATION) {
@@ -353,8 +393,40 @@ export function definitionProblems(definition: WorkflowDefinition): Problem[] {
   if (loop) {
     problems.push({
       pointer: `/definition/steps/${loop[0]}`,
-      detail: `${loop.join(' → ')} loops through branches alone: put a task, wait or approval step in the loop.`,
+      detail: `${loop.join(' → ')} loops through branches alone: put a task, wait, event, approval or work step in the loop.`,
     });
+  }
+  return problems;
+}
+
+/**
+ * A work step's problems: not exactly one of `create` and `transition`, and
+ * untrusted fields (an issue's title) in its texts, which would become
+ * work's content as if a person wrote it (docs/git.md, Untrusted input).
+ */
+function workStepProblems(
+  step: Extract<WorkflowStep, { type: 'work' }>,
+  at: string,
+): Problem[] {
+  const problems: Problem[] = [];
+  if (!step.create === !step.transition) {
+    problems.push({
+      pointer: at,
+      detail: 'Give exactly one of create and transition.',
+    });
+  }
+  for (const { pointer, text } of workTextsOf(step)) {
+    const untrusted = placeholdersIn(text).filter(
+      (name) =>
+        name.startsWith('trigger.') &&
+        UNTRUSTED_FIELDS.has(name.slice('trigger.'.length)),
+    );
+    if (untrusted.length > 0) {
+      problems.push({
+        pointer: `${at}/${pointer}`,
+        detail: `${untrusted.join(', ')} can't go into work: it's untrusted input. Link the issue instead ({{trigger.issue.url}}).`,
+      });
+    }
   }
   return problems;
 }

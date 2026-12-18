@@ -10,7 +10,7 @@ import { outboxEvents } from './outbox.js';
 
 const AUTOMATION = '0193a1b2-c3d4-7e5f-8a9b-0000000000f1';
 
-describe('The work-item.create command (e2e)', () => {
+describe('The work-item commands (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
   let orgId: string;
@@ -148,6 +148,147 @@ describe('The work-item.create command (e2e)', () => {
       })),
     );
     expect(await published('work-item.created')).toHaveLength(0);
+  });
+
+  /** A transition command as Kairos sends it. */
+  const transition = (
+    workItemId: string,
+    action: string,
+    overrides: Partial<DomainEvent> = {},
+  ): DomainEvent => ({
+    eventId: uuidv7(),
+    eventType: 'work-item.transition',
+    schemaVersion: 1,
+    aggregateId: workItemId,
+    aggregateVersion: 1,
+    occurredAt: new Date(),
+    organizationId: orgId,
+    projectId,
+    actor: { sub: 'kairos', sub_type: 'service' },
+    payload: {
+      automationId: AUTOMATION,
+      workItemId,
+      action,
+      reason: 'Workflow step',
+    },
+    ...overrides,
+  });
+
+  const newItem = async (body: Record<string, unknown> = {}) =>
+    (
+      await owner
+        .post(items())
+        .send({ type: 'task', title: 'Write it', projectId, ...body })
+        .expect(201)
+    ).body as { id: string; status: string };
+
+  it('moves work as the sending service, answering with the outcome', async () => {
+    const item = await newItem({ status: 'todo' });
+    const sent = transition(item.id, 'start');
+    await deliver(sent);
+
+    const read = (await owner.get(`${items()}/${item.id}`).expect(200))
+      .body as Record<string, unknown>;
+    expect(read.status).toBe('in_progress');
+    const [changed] = await published('work-item.status-changed');
+    expect(changed.actor).toMatchObject({ sub: 'kairos' });
+    expect(changed.payload).toMatchObject({
+      from: 'todo',
+      to: 'in_progress',
+      action: 'start',
+      reason: 'Workflow step',
+    });
+    const [completed] = await published('work-item.transition-completed');
+    expect(completed.aggregateId).toBe(item.id);
+    expect(completed.payload).toEqual({
+      idempotencyKey: sent.eventId,
+      automationId: AUTOMATION,
+      workItemId: item.id,
+      action: 'start',
+      from: 'todo',
+      to: 'in_progress',
+      changed: true,
+    });
+
+    // Already where the action leads: nothing changes, and it's answered.
+    const again = transition(item.id, 'start');
+    await deliver(again);
+    expect(await published('work-item.status-changed')).toHaveLength(1);
+    const answers = await published('work-item.transition-completed');
+    expect(answers[1].payload).toMatchObject({
+      idempotencyKey: again.eventId,
+      from: 'in_progress',
+      to: 'in_progress',
+      changed: false,
+    });
+  });
+
+  it('rejects transitions that can never happen, without retrying', async () => {
+    const backlog = await newItem();
+    const reviewed = await newItem({ status: 'todo', needsReview: true });
+    await deliver(transition(reviewed.id, 'start'));
+    const elsewhere = await newItem({ projectId: polis.project(orgId) });
+    const missing = uuidv7();
+    const sent = [
+      transition(backlog.id, 'submit'),
+      transition(reviewed.id, 'complete'),
+      transition(missing, 'start'),
+      transition(backlog.id, 'plan', {
+        actor: { sub: 'someone', sub_type: 'user' },
+      }),
+      transition(backlog.id, 'fly'),
+      transition(elsewhere.id, 'plan'),
+    ];
+    for (const event of sent) {
+      await deliver(event);
+    }
+
+    const rejected = await published('work-item.transition-rejected');
+    expect(
+      rejected.map((event) => {
+        const payload = event.payload as {
+          idempotencyKey: string;
+          code: string;
+          workItemId: string | null;
+        };
+        return {
+          key: payload.idempotencyKey,
+          code: payload.code,
+          workItemId: payload.workItemId,
+          aggregateId: event.aggregateId,
+        };
+      }),
+    ).toEqual(
+      sent.map((event, i) => ({
+        key: event.eventId,
+        code: [
+          'INVALID_TRANSITION',
+          'REVIEW_REQUIRED',
+          'NOT_FOUND',
+          'FORBIDDEN',
+          'VALIDATION_FAILED',
+          'NOT_FOUND',
+        ][i],
+        workItemId: [
+          backlog.id,
+          reviewed.id,
+          missing,
+          backlog.id,
+          backlog.id,
+          elsewhere.id,
+        ][i],
+        aggregateId: event.eventId,
+      })),
+    );
+    // Nothing moved: the other project's work stays in the backlog.
+    const other = (await owner.get(`${items()}/${elsewhere.id}`).expect(200))
+      .body as { status: string };
+    expect(other.status).toBe('backlog');
+    expect(
+      (await published('work-item.status-changed')).map(
+        (event) => (event.payload as { action: string }).action,
+      ),
+    ).toEqual(['start']);
   });
 
   it('drops a command without an organization', async () => {
