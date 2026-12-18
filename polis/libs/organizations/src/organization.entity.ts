@@ -1,5 +1,6 @@
 import { Check, Column, Entity, Index, PrimaryColumn, Unique } from 'typeorm';
 
+import type { OrganizationSettings } from './organization-settings.js';
 import type { OrganizationStatus } from './organization-transitions.js';
 
 @Entity({ name: 'organizations' })
@@ -19,6 +20,13 @@ export class OrganizationEntity {
 
   @Column({ type: 'text' })
   status: OrganizationStatus;
+
+  /**
+   * Settings an owner may change (`organization-settings.ts`); only what
+   * differs from the defaults is stored.
+   */
+  @Column({ type: 'jsonb', default: {} })
+  settings: OrganizationSettings;
 
   @Column({ type: 'text' })
   createdBy: string;

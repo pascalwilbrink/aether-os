@@ -72,6 +72,28 @@ export class MembershipsService {
     );
   }
 
+  /**
+   * Grants the membership an invitation carries (`../docs/invitations.md`):
+   * the inviter's permission was checked when it was made and again by the
+   * caller (still an owner or admin), so no caller check here; `createdBy`
+   * is the inviter. Never `owner`. `MEMBERSHIP_EXISTS` if the user is a
+   * member already (callers check first: a failed insert aborts the
+   * transaction).
+   */
+  @Transactional()
+  grantFromInvitation(
+    organizationId: string,
+    userId: string,
+    role: Exclude<OrganizationRole, 'owner'>,
+    invitedBy: string,
+  ): Promise<MembershipResponse> {
+    return this.grant(
+      organizationId,
+      { subjectType: 'user', subject: userId, roles: [role] },
+      invitedBy,
+    );
+  }
+
   private async grant(
     organizationId: string,
     dto: CreateMembershipRequest,

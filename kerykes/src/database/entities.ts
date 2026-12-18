@@ -12,6 +12,7 @@ import {
 } from '../../libs/memberships/src/membership.entities.js';
 import {
   EmailDeliveryEntity,
+  InvitationEmailEntity,
   NotificationEntity,
 } from '../../libs/notifications/src/notification.entities.js';
 
@@ -22,6 +23,7 @@ export const entities = [
   OrganizationSyncEntity,
   NotificationEntity,
   EmailDeliveryEntity,
+  InvitationEmailEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,

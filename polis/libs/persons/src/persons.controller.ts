@@ -19,8 +19,11 @@ import {
   ETag,
 } from '@polis/core';
 
+import { InvitationRequest } from './dto/invitation.request.js';
+import { InvitationResponse } from './dto/invitation.response.js';
 import { ListPersonsQuery } from './dto/list-persons.query.js';
 import { PersonPage } from './dto/person-page.response.js';
+import { PersonInvitationParams } from './dto/person-invitation.params.js';
 import { PersonParams } from './dto/person.params.js';
 import { PersonRequest } from './dto/person.request.js';
 import { PersonResponse } from './dto/person.response.js';
@@ -79,5 +82,37 @@ export class PersonsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   delete(@Param() { organizationId, personId }: PersonParams) {
     return this.persons.delete(organizationId, personId);
+  }
+
+  @Post(':personId/invitation')
+  @Created()
+  @RequirePermission('member:manage')
+  @ZodSerializerDto(InvitationResponse)
+  @ETag()
+  invite(
+    @Param() { organizationId, personId }: PersonInvitationParams,
+    @Body() body: InvitationRequest,
+  ) {
+    return this.persons.invite(organizationId, personId, body);
+  }
+
+  @Get(':personId/invitation')
+  @RequirePermission('member:read')
+  @PlatformAccess('platform:read')
+  @ZodSerializerDto(InvitationResponse)
+  @ETag()
+  invitation(@Param() { organizationId, personId }: PersonInvitationParams) {
+    return this.persons.invitation(organizationId, personId);
+  }
+
+  @Post(':personId/invitation/revoke')
+  @RequirePermission('member:manage')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(InvitationResponse)
+  @ETag()
+  revokeInvitation(
+    @Param() { organizationId, personId }: PersonInvitationParams,
+  ) {
+    return this.persons.revokeInvitation(organizationId, personId);
   }
 }

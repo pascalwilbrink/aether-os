@@ -90,6 +90,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The organization's settings. The `ETag` is the organization's
+         *     version: changing a setting is a new version of the organization.
+         */
+        get: operations["getOrganizationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/settings/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Replaces the invitation settings (`../docs/invitations.md`).
+         *     `requireVerifiedEmail` (on by default): an invitation is only applied
+         *     to a user whose email address is verified. Only owners may change it
+         *     (`403` for anyone else). Turning it off applies, in the same
+         *     transaction, every pending invitation whose person is linked to a
+         *     user. Unchanged → no new version and no event; a change publishes
+         *     `organization-settings.updated`.
+         */
+        put: operations["updateInvitationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/departments": {
         parameters: {
             query?: never;
@@ -204,7 +253,10 @@ export interface paths {
          *     linked to the Pistis user with the same email address (`userId`),
          *     when exactly one user has it and no other person of the organization
          *     is linked to them; otherwise when such a user is created later.
-         *     Persons grant nothing: roles stay on memberships.
+         *     Persons grant nothing: roles stay on memberships. With `invitation`,
+         *     the person is invited in the same transaction (as `POST
+         *     …/persons/{personId}/invitation` would), and applied at once when
+         *     their user may have it already.
          */
         post: operations["createPerson"];
         delete?: never;
@@ -228,11 +280,85 @@ export interface paths {
          * @description Replaces the person's fields and departments (departments it joins
          *     must be active; one it stays in may be archived). A new email
          *     address links the person anew: to the one user with that address,
-         *     else to no one. Unchanged → no new version and no event.
+         *     else to no one, and may apply their pending invitation. Unchanged →
+         *     no new version and no event. `invitation` is only for creating a
+         *     person (`400` here): invite with `POST …/invitation`.
          */
         put: operations["updatePerson"];
         post?: never;
         delete: operations["deletePerson"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/persons/{personId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        /** @description The person's current or last invitation; `404` when they never had one. */
+        get: operations["getPersonInvitation"];
+        put?: never;
+        /**
+         * @description Invites the person into the organization with a role (`admin`,
+         *     `member` or `viewer`; never `owner`), `../docs/invitations.md`.
+         *     Polis grants it as a membership when the person is linked to a user
+         *     whose email address is verified (unless an owner turned
+         *     `requireVerifiedEmail` off), while the invitation is pending and
+         *     unexpired and its inviter is still an owner or admin. When all of
+         *     that holds already, it's applied at once and returned `accepted`.
+         *     `INVITATION_PENDING` when one is pending; `PERSON_HAS_ACCESS` when
+         *     the person's user is a member already.
+         */
+        post: operations["invitePerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/persons/{personId}/invitation/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Revokes the person's pending invitation. Idempotent: a revoked one is
+         *     returned as it is; an accepted or expired one is `INVITATION_NOT_PENDING`.
+         */
+        post: operations["revokePersonInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -616,7 +742,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER";
+        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER" | "INVITATION_PENDING" | "INVITATION_NOT_PENDING" | "PERSON_HAS_ACCESS";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -646,6 +772,17 @@ export interface components {
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        InvitationSettings: {
+            /** @description Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off. */
+            requireVerifiedEmail: boolean;
+        };
+        OrganizationSettingsResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            invitations: components["schemas"]["InvitationSettings"];
+            /** @description The organization's version. */
             version: components["schemas"]["Version"];
         };
         OrganizationPage: components["schemas"]["PageMeta"] & {
@@ -698,6 +835,8 @@ export interface components {
              * @default []
              */
             departmentIds: string[];
+            /** @description Only when creating a person, who is invited with it. */
+            invitation?: components["schemas"]["InvitationRequest"];
         };
         PersonResponse: {
             /** Format: uuid */
@@ -719,6 +858,58 @@ export interface components {
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
             version: components["schemas"]["Version"];
+            /** @description The person's current or last invitation, or null. */
+            invitation: components["schemas"]["InvitationSummary"] | null;
+        };
+        /**
+         * @description The organization role an invitation grants; never `owner`.
+         * @enum {string}
+         */
+        InvitationRole: "admin" | "member" | "viewer";
+        /** @enum {string} */
+        InvitationStatus: "pending" | "accepted" | "revoked" | "expired";
+        InvitationRequest: {
+            role: components["schemas"]["InvitationRole"];
+            /** @default 30 */
+            expiresInDays: number;
+        };
+        InvitationSummary: {
+            /** Format: uuid */
+            id: string;
+            role: components["schemas"]["InvitationRole"];
+            status: components["schemas"]["InvitationStatus"];
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        InvitationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            personId: string;
+            role: components["schemas"]["InvitationRole"];
+            status: components["schemas"]["InvitationStatus"];
+            /** @description The inviter's `sub`; they must still be an owner or admin when it's applied. */
+            invitedBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description When it stopped being pending. */
+            decidedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Who revoked it (`sub`); null when it wasn't revoked by someone. */
+            revokedBy: string | null;
+            /** @description Why it was revoked. */
+            revokeReason: components["schemas"]["InvitationRevokeReason"] | null;
+            /**
+             * Format: uuid
+             * @description The membership it granted; null unless accepted, and when the user was a member already.
+             */
+            membershipId: string | null;
+            version: components["schemas"]["Version"];
+        };
+        /** @enum {string} */
+        InvitationRevokeReason: "revoked" | "inviter_lost_access" | "person_deleted";
+        InvitationPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["InvitationResponse"][];
         };
         AnnouncementResponse: {
             /** @description How many were published. */
@@ -1005,6 +1196,7 @@ export interface components {
         ProjectId: string;
         TeamId: string;
         DepartmentId: string;
+        PersonId: string;
         MembershipId: string;
         /** @description Page size. */
         Limit: number;
@@ -1224,6 +1416,74 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    getOrganizationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettingsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateInvitationSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettingsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
             412: components["responses"]["VersionMismatch"];
         };
     };
@@ -1602,6 +1862,141 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             412: components["responses"]["VersionMismatch"];
+        };
+    };
+    getPersonInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    invitePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Invited (or applied at once) */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    revokePersonInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["InvitationStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listTeams: {

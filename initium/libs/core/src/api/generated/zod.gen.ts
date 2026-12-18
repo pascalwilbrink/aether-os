@@ -147,8 +147,9 @@ export const zInvitation = z.object({
   role: zInvitationRole,
   departmentKeys: z.array(z.string()),
   personId: z.uuid().nullable(),
+  invitationId: z.uuid().nullable(),
   membershipId: z.uuid().nullable(),
-  outcome: z.enum(['pending', 'member', 'awaiting_sign_up']),
+  outcome: z.enum(['pending', 'member', 'invited']),
 });
 
 export const zOnboardingSteps = z.object({

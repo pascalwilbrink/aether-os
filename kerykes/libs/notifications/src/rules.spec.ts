@@ -302,6 +302,48 @@ describe('notification rules', () => {
     ).toBeNull();
   });
 
+  it('tells the inviter when a person they invited joins or the invitation expires', () => {
+    const accepted = planFor(
+      event(
+        'person-invitation.accepted',
+        {
+          invitationId: 'i1',
+          personId: 'p1',
+          userId: 'u2',
+          role: 'member',
+          invitedBy: 'u1',
+          membershipId: 'm1',
+        },
+        { projectId: null },
+      ),
+      'polis',
+    )!;
+    expect(accepted).toMatchObject({
+      type: 'invitation_accepted',
+      audience: { kind: 'user', sub: 'u1' },
+      requires: { organization: 'member:manage' },
+      link: `/orgs/${ORG}/members`,
+      groupKey: 'invitation:i1:accepted',
+      email: true,
+    });
+    expect(accepted.render(null).body).toBe(
+      'A person you invited joined the organization as member.',
+    );
+    const expired = planFor(
+      event(
+        'person-invitation.expired',
+        { invitationId: 'i2', personId: 'p2', invitedBy: 'u1' },
+        { projectId: null },
+      ),
+      'polis',
+    )!;
+    expect(expired).toMatchObject({
+      type: 'invitation_expired',
+      audience: { kind: 'user', sub: 'u1' },
+      groupKey: 'invitation:i2:expired',
+    });
+  });
+
   describe('work in Ergon', () => {
     const WORK = '0193a1b2-c3d4-7e5f-8a9b-000000000005';
     const PERSON = '0193a1b2-c3d4-7e5f-8a9b-000000000006';

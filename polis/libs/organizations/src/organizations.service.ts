@@ -19,7 +19,10 @@ import {
 } from '@polis/core';
 
 import type { CreateOrganizationRequest } from './dto/create-organization.request.js';
+import type { InvitationSettingsRequest } from './dto/invitation-settings.request.js';
+import type { OrganizationSettingsResponse } from './dto/organization-settings.response.js';
 import type { OrganizationResponse } from './dto/organization.response.js';
+import { invitationSettingsOf } from './organization-settings.js';
 import {
   nextOrganizationStatus,
   organizationAcceptsWrites,
@@ -131,6 +134,75 @@ export class OrganizationsService {
     );
   }
 
+  async settings(id: string): Promise<OrganizationSettingsResponse> {
+    return settingsResponse(await this.load(id));
+  }
+
+  /**
+   * Replaces the invitation settings: owners only (`403`), `If-Match` with
+   * the organization's version. A change is a new version and
+   * `organization-settings.updated`, whose local handler (persons) applies
+   * pending invitations in this transaction when verification is turned
+   * off.
+   */
+  @Transactional()
+  async updateInvitationSettings(
+    id: string,
+    dto: InvitationSettingsRequest,
+  ): Promise<OrganizationSettingsResponse> {
+    if (!this.access.principal().organizationRoles.includes('owner')) {
+      throw new ForbiddenException('Only owners change invitation settings');
+    }
+    await this.assertAcceptsWrites(id);
+    const entity = await this.load(id, true);
+    assertIfMatch(entity.version, `Organization ${id}`);
+    const before = invitationSettingsOf(entity.settings);
+    if (before.requireVerifiedEmail === dto.requireVerifiedEmail) {
+      return settingsResponse(entity);
+    }
+    entity.settings = {
+      ...entity.settings,
+      invitations: {
+        ...entity.settings.invitations,
+        requireVerifiedEmail: dto.requireVerifiedEmail,
+      },
+    };
+    entity.updatedAt = new Date();
+    entity.version += 1;
+    await this.organizations.save(entity);
+    await this.events.emit({
+      eventType: 'organization-settings.updated',
+      aggregateId: entity.id,
+      aggregateVersion: entity.version,
+      organizationId: entity.id,
+      payload: {
+        organizationId: entity.id,
+        changed: ['invitations.requireVerifiedEmail'],
+        invitations: invitationSettingsOf(entity.settings),
+      },
+    });
+
+    return settingsResponse(entity);
+  }
+
+  /**
+   * What applying an invitation needs to know of the organization: whether
+   * it accepts writes now and its invitation settings; null if it doesn't
+   * exist.
+   */
+  async invitationPolicy(
+    id: string,
+  ): Promise<{ acceptsWrites: boolean; requireVerifiedEmail: boolean } | null> {
+    const entity = await this.organizations.findOneBy({ id });
+    if (!entity) {
+      return null;
+    }
+    return {
+      acceptsWrites: organizationAcceptsWrites(entity.status),
+      ...invitationSettingsOf(entity.settings),
+    };
+  }
+
   /** For reads of an organization's resources: 404 unless it exists. */
   async assertExists(id: string): Promise<void> {
     if (!(await this.organizations.existsBy({ id }))) {
@@ -204,4 +276,14 @@ export class OrganizationsService {
   private notFound(id: string): NotFoundException {
     return new NotFoundException(`Organization ${id} not found`);
   }
+}
+
+function settingsResponse(
+  entity: OrganizationEntity,
+): OrganizationSettingsResponse {
+  return {
+    organizationId: entity.id,
+    invitations: invitationSettingsOf(entity.settings),
+    version: entity.version,
+  };
 }

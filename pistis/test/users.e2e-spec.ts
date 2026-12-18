@@ -133,6 +133,7 @@ describe('Users (e2e)', () => {
       displayName: 'Ada',
       email: 'ada@example.com',
       status: 'active',
+      emailVerified: true,
       ...fields,
     });
 
@@ -149,7 +150,12 @@ describe('Users (e2e)', () => {
     await http().post(`/v1/users/${user.id}/disable`).expect(200);
     await http().post(`/v1/users/${user.id}/enable`).expect(200);
 
-    const changed = { displayName: 'Ada L.', email: 'ada@example.org' };
+    // Google verified ada@example.com, not the new address.
+    const changed = {
+      displayName: 'Ada L.',
+      email: 'ada@example.org',
+      emailVerified: false,
+    };
     expect(await userEvents()).toEqual([
       ['user.created', 1, snapshot()],
       ['user.updated', 2, snapshot(changed)],

@@ -22,7 +22,10 @@ export type DomainErrorCode =
   | 'TEAM_SLUG_TAKEN'
   | 'TEAM_ARCHIVED'
   | 'TEAM_MEMBER_EXISTS'
-  | 'LAST_OWNER';
+  | 'LAST_OWNER'
+  | 'INVITATION_PENDING'
+  | 'INVITATION_NOT_PENDING'
+  | 'PERSON_HAS_ACCESS';
 
 /**
  * Problem details for a business-rule violation.
@@ -61,6 +64,22 @@ export type OrganizationResponse = {
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+  version: Version;
+};
+
+export type InvitationSettings = {
+  /**
+   * Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off.
+   */
+  requireVerifiedEmail: boolean;
+};
+
+export type OrganizationSettingsResponse = {
+  organizationId: string;
+  invitations: InvitationSettings;
+  /**
+   * The organization's version.
+   */
   version: Version;
 };
 
@@ -120,6 +139,10 @@ export type PersonRequest = {
    * The organization's departments the person is in.
    */
   departmentIds?: Array<string>;
+  /**
+   * Only when creating a person, who is invited with it.
+   */
+  invitation?: InvitationRequest;
 };
 
 export type PersonResponse = {
@@ -139,6 +162,67 @@ export type PersonResponse = {
   createdAt: Timestamp;
   updatedAt: Timestamp;
   version: Version;
+  /**
+   * The person's current or last invitation, or null.
+   */
+  invitation: InvitationSummary | null;
+};
+
+/**
+ * The organization role an invitation grants; never `owner`.
+ */
+export type InvitationRole = 'admin' | 'member' | 'viewer';
+
+export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+
+export type InvitationRequest = {
+  role: InvitationRole;
+  expiresInDays?: number;
+};
+
+export type InvitationSummary = {
+  id: string;
+  role: InvitationRole;
+  status: InvitationStatus;
+  expiresAt: Timestamp;
+};
+
+export type InvitationResponse = {
+  id: string;
+  organizationId: string;
+  personId: string;
+  role: InvitationRole;
+  status: InvitationStatus;
+  /**
+   * The inviter's `sub`; they must still be an owner or admin when it's applied.
+   */
+  invitedBy: string;
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+  /**
+   * When it stopped being pending.
+   */
+  decidedAt: Timestamp | null;
+  /**
+   * Who revoked it (`sub`); null when it wasn't revoked by someone.
+   */
+  revokedBy: string | null;
+  /**
+   * Why it was revoked.
+   */
+  revokeReason: InvitationRevokeReason | null;
+  /**
+   * The membership it granted; null unless accepted, and when the user was a member already.
+   */
+  membershipId: string | null;
+  version: Version;
+};
+
+export type InvitationRevokeReason =
+  'revoked' | 'inviter_lost_access' | 'person_deleted';
+
+export type InvitationPage = PageMeta & {
+  items: Array<InvitationResponse>;
 };
 
 export type AnnouncementResponse = {
@@ -426,6 +510,8 @@ export type ProjectId = string;
 export type TeamId = string;
 
 export type DepartmentId = string;
+
+export type PersonId = string;
 
 export type MembershipId = string;
 
@@ -795,6 +881,127 @@ export type ActivateOrganizationResponses = {
 
 export type ActivateOrganizationResponse =
   ActivateOrganizationResponses[keyof ActivateOrganizationResponses];
+
+export type GetOrganizationSettingsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/settings';
+};
+
+export type GetOrganizationSettingsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetOrganizationSettingsError =
+  GetOrganizationSettingsErrors[keyof GetOrganizationSettingsErrors];
+
+export type GetOrganizationSettingsResponses = {
+  /**
+   * OK
+   */
+  200: OrganizationSettingsResponse;
+};
+
+export type GetOrganizationSettingsResponse =
+  GetOrganizationSettingsResponses[keyof GetOrganizationSettingsResponses];
+
+export type UpdateInvitationSettingsData = {
+  body: InvitationSettings;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/settings/invitations';
+};
+
+export type UpdateInvitationSettingsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type UpdateInvitationSettingsError =
+  UpdateInvitationSettingsErrors[keyof UpdateInvitationSettingsErrors];
+
+export type UpdateInvitationSettingsResponses = {
+  /**
+   * Updated
+   */
+  200: OrganizationSettingsResponse;
+};
+
+export type UpdateInvitationSettingsResponse =
+  UpdateInvitationSettingsResponses[keyof UpdateInvitationSettingsResponses];
 
 export type ListDepartmentsData = {
   body?: never;
@@ -1460,6 +1667,246 @@ export type UpdatePersonResponses = {
 
 export type UpdatePersonResponse =
   UpdatePersonResponses[keyof UpdatePersonResponses];
+
+export type GetPersonInvitationData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    personId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/persons/{personId}/invitation';
+};
+
+export type GetPersonInvitationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetPersonInvitationError =
+  GetPersonInvitationErrors[keyof GetPersonInvitationErrors];
+
+export type GetPersonInvitationResponses = {
+  /**
+   * OK
+   */
+  200: InvitationResponse;
+};
+
+export type GetPersonInvitationResponse =
+  GetPersonInvitationResponses[keyof GetPersonInvitationResponses];
+
+export type InvitePersonData = {
+  body: InvitationRequest;
+  path: {
+    organizationId: string;
+    personId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/persons/{personId}/invitation';
+};
+
+export type InvitePersonErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type InvitePersonError = InvitePersonErrors[keyof InvitePersonErrors];
+
+export type InvitePersonResponses = {
+  /**
+   * Invited (or applied at once)
+   */
+  201: InvitationResponse;
+};
+
+export type InvitePersonResponse =
+  InvitePersonResponses[keyof InvitePersonResponses];
+
+export type RevokePersonInvitationData = {
+  body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     * or a bare `3` too, `*` for any). The change is refused with
+     * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     * out to skip the check (`docs/api.md`, Optimistic concurrency).
+     *
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    personId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/persons/{personId}/invitation/revoke';
+};
+
+export type RevokePersonInvitationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+   * `version`; someone changed it since it was read. Read it again and
+   * retry.
+   *
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type RevokePersonInvitationError =
+  RevokePersonInvitationErrors[keyof RevokePersonInvitationErrors];
+
+export type RevokePersonInvitationResponses = {
+  /**
+   * Revoked
+   */
+  200: InvitationResponse;
+};
+
+export type RevokePersonInvitationResponse =
+  RevokePersonInvitationResponses[keyof RevokePersonInvitationResponses];
+
+export type ListInvitationsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    status?: InvitationStatus;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/invitations';
+};
+
+export type ListInvitationsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListInvitationsError =
+  ListInvitationsErrors[keyof ListInvitationsErrors];
+
+export type ListInvitationsResponses = {
+  /**
+   * Newest first
+   */
+  200: InvitationPage;
+};
+
+export type ListInvitationsResponse =
+  ListInvitationsResponses[keyof ListInvitationsResponses];
 
 export type ListTeamsData = {
   body?: never;

@@ -6,6 +6,7 @@ import type {
   Created,
   CreatedPerson,
   GroupKind,
+  PersonInvitation,
   PolisGateway,
 } from '@initium/onboarding';
 
@@ -39,7 +40,12 @@ export class FakePolis implements PolisGateway {
     subject: string;
     roles: string[];
   }[] = [];
-  /** Signed-up Pistis users, by email address. */
+  readonly invitations: (PersonInvitation & {
+    organizationId: string;
+    personId: string;
+    role: string;
+  })[] = [];
+  /** Signed-up Pistis users (with a verified address), by email address. */
   readonly signedUp = new Map<string, string>();
   /** The tokens each call came with. */
   readonly tokens: string[] = [];
@@ -172,23 +178,79 @@ export class FakePolis implements PolisGateway {
     });
   }
 
-  createMembership(
+  /**
+   * Polis's invitations: refused for someone with access, or with one
+   * pending; granted at once (a membership) for a signed-up person.
+   */
+  invitePerson(
     token: string,
     organizationId: string,
-    body: { subject: string; roles: string[] },
-  ): Promise<{ id: string }> {
-    return this.run('createMembership', token, () => {
+    personId: string,
+    body: { role: string },
+  ): Promise<PersonInvitation> {
+    return this.run('invitePerson', token, () => {
+      const person = this.persons.find(
+        (p) => p.organizationId === organizationId && p.id === personId,
+      );
+      if (!person) throw notFound();
       if (
+        person.userId &&
         this.memberships.some(
           (m) =>
-            m.organizationId === organizationId && m.subject === body.subject,
+            m.organizationId === organizationId && m.subject === person.userId,
         )
       ) {
-        throw conflict('MEMBERSHIP_EXISTS');
+        throw conflict('PERSON_HAS_ACCESS');
       }
-      const membership = { id: randomUUID(), organizationId, ...body };
-      this.memberships.push(membership);
-      return { id: membership.id };
+      if (
+        this.invitations.some(
+          (i) => i.personId === personId && i.status === 'pending',
+        )
+      ) {
+        throw conflict('INVITATION_PENDING');
+      }
+      let membershipId: string | null = null;
+      if (person.userId) {
+        membershipId = randomUUID();
+        this.memberships.push({
+          id: membershipId,
+          organizationId,
+          subject: person.userId,
+          roles: [body.role],
+        });
+      }
+      const invitation = {
+        id: randomUUID(),
+        organizationId,
+        personId,
+        role: body.role,
+        status: person.userId ? ('accepted' as const) : ('pending' as const),
+        membershipId,
+      };
+      this.invitations.push(invitation);
+      return {
+        id: invitation.id,
+        status: invitation.status,
+        membershipId: invitation.membershipId,
+      };
+    });
+  }
+
+  personInvitation(
+    token: string,
+    organizationId: string,
+    personId: string,
+  ): Promise<PersonInvitation> {
+    return this.run('personInvitation', token, () => {
+      const found = this.invitations.findLast(
+        (i) => i.organizationId === organizationId && i.personId === personId,
+      );
+      if (!found) throw notFound();
+      return {
+        id: found.id,
+        status: found.status,
+        membershipId: found.membershipId,
+      };
     });
   }
 
@@ -276,6 +338,12 @@ function group(
 
 function conflict(code: string): ProblemException {
   return new ProblemException(409, code, `Polis: ${code}`, {
+    upstream: 'polis',
+  });
+}
+
+function notFound(): ProblemException {
+  return new ProblemException(404, 'NOT_FOUND', 'Polis: not found', {
     upstream: 'polis',
   });
 }

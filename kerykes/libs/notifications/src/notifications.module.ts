@@ -1,4 +1,4 @@
-import { Module, Optional } from '@nestjs/common';
+import { Logger, Module, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -7,11 +7,18 @@ import { DirectoryModule } from '@kerykes/directory';
 import { MembershipsModule } from '@kerykes/memberships';
 
 import { EmailDispatcher } from './email-dispatcher.js';
-import { EmailSender, NoEmailSender, SmtpEmailSender } from './email-sender.js';
+import {
+  EmailSender,
+  LogEmailSender,
+  NoEmailSender,
+  SmtpEmailSender,
+} from './email-sender.js';
 import { EventsListener } from './events.listener.js';
 import { InboxService } from './inbox.service.js';
+import { InvitationEmailsService } from './invitation-emails.service.js';
 import {
   EmailDeliveryEntity,
+  InvitationEmailEntity,
   NotificationEntity,
 } from './notification.entities.js';
 import { NotificationMapper } from './notification.mapper.js';
@@ -25,7 +32,11 @@ import { NotificationsService } from './notifications.service.js';
 /** Notifications: from events to the inbox and email. */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([NotificationEntity, EmailDeliveryEntity]),
+    TypeOrmModule.forFeature([
+      NotificationEntity,
+      EmailDeliveryEntity,
+      InvitationEmailEntity,
+    ]),
     DirectoryModule,
     MembershipsModule,
   ],
@@ -36,6 +47,7 @@ import { NotificationsService } from './notifications.service.js';
     NotificationMapper,
     EventsListener,
     EmailDispatcher,
+    InvitationEmailsService,
     {
       provide: NOTIFICATIONS_OPTIONS,
       inject: [ConfigService],
@@ -53,9 +65,20 @@ import { NotificationsService } from './notifications.service.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): EmailSender => {
         const url = config.get('SMTP_URL', { infer: true });
-        return config.get('EMAIL_DRIVER', { infer: true }) === 'smtp' && url
-          ? new SmtpEmailSender(url, config.get('EMAIL_FROM', { infer: true }))
-          : new NoEmailSender();
+        const from = config.get('EMAIL_FROM', { infer: true });
+        switch (config.get('EMAIL_DRIVER', { infer: true })) {
+          case 'smtp':
+            return url ? new SmtpEmailSender(url, from) : new NoEmailSender();
+          case 'log':
+            if (config.get('NODE_ENV', { infer: true }) === 'production') {
+              new Logger('Email').warn(
+                'EMAIL_DRIVER=log: emails are written to the log, not sent',
+              );
+            }
+            return new LogEmailSender(from);
+          default:
+            return new NoEmailSender();
+        }
       },
     },
   ],

@@ -6,7 +6,7 @@ Status: documentation of what's built (2026-12-17). Each journey links to the de
 
 | # | Journey | Who | Services |
 |---|---|---|---|
-| 1 | [Starting an organization](#1-starting-an-organization) | A person new to Aether-os | Pistis, Initium, Polis, Pylon, Atlas |
+| 1 | [Starting an organization](#1-starting-an-organization) | A person new to Aether-os | Pistis, Initium, Polis, Pylon, Kerykes |
 | 2 | [Building and publishing an agent](#2-building-and-publishing-an-agent) | A developer | Iris, Agora, Pylon, Hephaestus, Themis |
 | 3 | [Running a task and reviewing its result](#3-running-a-task-and-reviewing-its-result) | A project member, then an approver | Iris, Hephaestus, Pistis, Pylon, OPA, Seshat, Loculus, Kriterion, Kerykes |
 | 4 | [From a GitHub issue to a pull request](#4-from-a-github-issue-to-a-pull-request) | Someone filing an issue | GitHub, Proxenos, Kairos, Hephaestus |
@@ -24,8 +24,8 @@ Someone signs in for the first time and sets up an organization (`../initium/CLA
 1. **Sign in.** The person signs in through Pistis, with a password or an external provider such as Entra ID. Pistis is the only token issuer. A first token isn't for any organization yet (`resource=urn:aether-os`).
 2. **Create the organization.** Initium's first step creates it in Polis with the person's own token, and Polis makes them its owner. Initium never acts with a token of its own: each service checks its own permissions.
 3. **A token for the organization.** Every later step needs a token scoped to the new organization. Pistis issues it, with the person's roles from Polis as claims (`org_roles`).
-4. **Set it up.** Each of these steps is optional and can come in any order: departments and teams, a first project (Polis), the organization's model key (passed straight to Pylon, which stores it in OpenBao), and colleagues. Each colleague becomes a Polis person. Those who have signed up get a membership with their role at once; the rest wait.
-5. **Give access later.** In Atlas, an owner or admin gives access to colleagues once they've signed up, and changes or removes their roles.
+4. **Set it up.** Each of these steps is optional and can come in any order: departments and teams, a first project (Polis), the organization's model key (passed straight to Pylon, which stores it in OpenBao), and colleagues. Each colleague becomes a Polis person with an invitation for their role (`invitations.md`): Polis grants it at once to someone signed up with a verified address, and Kerykes emails the rest.
+5. **Colleagues join.** When an invited colleague signs up with that verified address, Polis links them to their person and grants the role; the inviter is told. In Atlas, an owner or admin changes or removes roles.
 
 ```mermaid
 sequenceDiagram
@@ -35,7 +35,7 @@ sequenceDiagram
     participant Polis
     participant Pylon
     participant Bao as OpenBao
-    participant Atlas
+    participant Kerykes
 
     P->>Pistis: sign in (password or external provider)
     Pistis-->>P: token without an organization
@@ -46,15 +46,18 @@ sequenceDiagram
     Pistis->>Polis: memberships of this user
     Pistis-->>P: token with org_roles owner
     P->>Initium: structure, project, model key, colleagues
-    Initium->>Polis: departments, teams, project, persons, memberships
+    Initium->>Polis: departments, teams, project, persons, invitations
+    Polis->>Polis: grant invited roles to signed-up, verified colleagues
+    Polis-)Kerykes: person-invitation.created
+    Kerykes->>Polis: the invited address
+    Kerykes-)P: email to each invited colleague
     Initium->>Pylon: organization's model key
     Pylon->>Bao: store the key
     Note over Initium: steps resume after a failure. The key is never kept by Initium.
-    P->>Atlas: later, give access to colleagues who signed up
-    Atlas->>Polis: grant membership with a role
+    Note over Polis: a colleague who signs up later with the verified address is granted the role then
 ```
 
-**Not built yet:** Initium's screens (it's an API only), invitations that Polis grants when someone signs up with a verified email address, emails to colleagues, password reset and email verification in Pistis.
+**Not built yet:** Initium's screens (it's an API only), Atlas's invitation pages, a real email service (Kerykes writes emails to its log until there is one), password reset and email verification in Pistis.
 
 ## 2. Building and publishing an agent
 

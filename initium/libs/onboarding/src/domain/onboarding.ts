@@ -44,8 +44,9 @@ export interface InvitationItem {
   role: InvitationRole;
   departmentKeys: string[];
   personId: string | null;
+  invitationId: string | null;
   membershipId: string | null;
-  outcome: 'pending' | 'member' | 'awaiting_sign_up';
+  outcome: 'pending' | 'member' | 'invited';
 }
 
 /** What each step planned and what it created so far (stored as `jsonb`). */
@@ -355,6 +356,7 @@ export function invitationsPlan(
     role: i.role,
     departmentKeys: [...new Set(i.departmentKeys ?? [])],
     personId: null,
+    invitationId: null,
     membershipId: null,
     outcome: 'pending' as const,
   }));

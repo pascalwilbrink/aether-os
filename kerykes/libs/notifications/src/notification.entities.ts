@@ -13,7 +13,7 @@ export type NotificationType = ApiTypes.NotificationType;
 @Entity('notifications')
 @Check(
   'ck_notifications_type',
-  `type IN ('review_requested', 'task_failed', 'task_succeeded', 'task_paused', 'budget_threshold', 'membership_granted', 'plan_review_requested', 'work_assigned', 'work_review_requested', 'workflow_approval_requested')`,
+  `type IN ('review_requested', 'task_failed', 'task_succeeded', 'task_paused', 'budget_threshold', 'membership_granted', 'plan_review_requested', 'work_assigned', 'work_review_requested', 'workflow_approval_requested', 'invitation_accepted', 'invitation_expired')`,
 )
 @Index(
   'uq_notifications_organization_id_recipient_group_key',
@@ -101,6 +101,62 @@ export type EmailDeliveryStatus = 'pending' | 'sent' | 'failed' | 'skipped';
 export class EmailDeliveryEntity {
   @PrimaryColumn('uuid')
   notificationId: string;
+
+  @Column('text')
+  status: EmailDeliveryStatus;
+
+  @Column('integer')
+  attempts: number;
+
+  /** When it's due; also the lease of a try in progress. */
+  @Column('timestamptz')
+  nextAttemptAt: Date;
+
+  /** Why it failed or was skipped. */
+  @Column('text', { nullable: true })
+  reason: string | null;
+
+  @Column('timestamptz', { nullable: true })
+  sentAt: Date | null;
+
+  @Column('timestamptz')
+  createdAt: Date;
+
+  @Column('timestamptz')
+  updatedAt: Date;
+}
+
+/**
+ * The email that invites a person into an organization
+ * (`../docs/invitations.md`, In Kerykes): to the invited address, which
+ * isn't a user yet, so it has no inbox entry. Checked again before it goes
+ * (the person still there, the invitation still pending and unexpired);
+ * retried like notifications' emails.
+ */
+@Entity('invitation_emails')
+@Check(
+  'ck_invitation_emails_status',
+  `status IN ('pending', 'sent', 'failed', 'skipped')`,
+)
+@Index('ix_invitation_emails_due', ['nextAttemptAt'], {
+  where: `status = 'pending'`,
+})
+export class InvitationEmailEntity {
+  /** Polis's invitation; one email per invitation. */
+  @PrimaryColumn('uuid')
+  invitationId: string;
+
+  @Column('uuid')
+  organizationId: string;
+
+  @Column('uuid')
+  personId: string;
+
+  @Column('text')
+  role: string;
+
+  @Column('timestamptz')
+  expiresAt: Date;
 
   @Column('text')
   status: EmailDeliveryStatus;

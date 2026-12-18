@@ -12,6 +12,7 @@ import { Directory } from '@kerykes/directory';
 
 import { emailFor } from './email-content.js';
 import { EmailSender } from './email-sender.js';
+import { InvitationEmailsService } from './invitation-emails.service.js';
 import {
   EmailDeliveryEntity,
   NotificationEntity,
@@ -31,7 +32,7 @@ const BATCH = 20;
  * `EMAIL_POLL_INTERVAL_MS`, on every instance: each claims a batch by
  * moving its `next_attempt_at` forward (a lease, `FOR UPDATE SKIP LOCKED`),
  * then, per email, checks the recipient may still be told, takes their
- * address from Pistis, and sends it. A failed try waits
+ * address from Pistis, and sends it; then invitations' emails. A failed try waits
  * `EMAIL_RETRY_BACKOFF_MS`, doubled each time, until `EMAIL_MAX_ATTEMPTS`.
  */
 @Injectable()
@@ -50,6 +51,7 @@ export class EmailDispatcher
     private readonly notificationsService: NotificationsService,
     private readonly directory: Directory,
     private readonly sender: EmailSender,
+    private readonly invitationEmails: InvitationEmailsService,
     @Inject(NOTIFICATIONS_OPTIONS)
     private readonly options: NotificationsOptions,
   ) {}
@@ -73,13 +75,16 @@ export class EmailDispatcher
     await this.running;
   }
 
-  /** One round: claims what's due and sends it; how many were handled. */
+  /**
+   * One round: claims what's due and sends it, notifications' emails and
+   * invitations' (`InvitationEmailsService`); how many were handled.
+   */
   async tick(now = new Date()): Promise<number> {
     const claimed = await this.claim(now);
     for (const delivery of claimed) {
       await this.deliver(delivery, now);
     }
-    return claimed.length;
+    return claimed.length + (await this.invitationEmails.tick(now));
   }
 
   private claim(now: Date): Promise<EmailDeliveryEntity[]> {

@@ -21,6 +21,8 @@ export const zEnv = z.object({
    * them by name, `TRUST_PROXY` says whose `X-Forwarded-For` to believe.
    */
   ...zRateLimitEnv.shape,
+  /** How often pending invitations past their time are marked expired; 0 turns it off. */
+  INVITATION_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
   /** Requests per caller and minute on routes without a limit of their own; 0 turns it off. */
   RATE_LIMIT_DEFAULT: z.coerce.number().int().min(0).default(1200),
 });

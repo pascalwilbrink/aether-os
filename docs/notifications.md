@@ -47,6 +47,8 @@ What the first form decided where this document left room:
 | `work-assignment.changed` (started, a person) | Work assigned to you, by role (responsible, reviewer, contributor, observer), without the work's title or the reason | The person's user (Polis's person, once they've signed up), not when they assigned themselves; `work:read` in the project, `org:work:read` for work outside any | In-app; email when responsible or reviewer |
 | `workflow-run.approval-requested` (Kairos, `workflows.md`) | A workflow waiting at an approval step, once per step run, with the step's key and its timeout but never its title (filled in from the trigger), linking to the automation that started the run (Iris has no workflow pages yet) | The project's approvers (holding `task:approve`) | In-app, email |
 | `work-item.status-changed` (to `in_review`, work in a project) | Work waiting for review, once per submission | The work's reviewers (persons with the `reviewer` role), else the person responsible for it, else the project's approvers: the first with a user other than whoever submitted it, holding `work:write` | In-app, email |
+| `person-invitation.created` (Polis, `invitations.md`) | You're invited to join the organization (its name and the role), sent while the invitation is still the person's current pending one | The invited address (from Polis; not a user yet, so no inbox) | Email only |
+| `person-invitation.accepted` / `.expired` | Someone you invited joined; an invitation you sent expired. Names no one | The inviter, while they hold `member:manage` | In-app, email |
 
 Further types are added by adding a row: an event, a rule for recipients, default channels.
 
@@ -100,7 +102,7 @@ Rules:
 - **Grouped:** one notification per review round of a task tree (pending drafts are reviewed together, see `tasks.md`), not one per draft; repeated failures of the same task within a short window are collapsed.
 - **Rate-limited** per recipient, with the excess going to the digest.
 - **Retried** with backoff per channel; delivery status (sent, failed, bounced) is recorded per notification, and repeated email bounces disable email for that address until it's confirmed again.
-- **Email** goes through an `EmailSender` port, with adapters for Resend and SES in production and SMTP for Mailpit locally (`localhost:1025`, UI on `localhost:8025`). Sending domains are verified (SPF, DKIM, DMARC) at the provider.
+- **Email** goes through an `EmailSender` port, with adapters for Resend and SES in production (not built) and SMTP for Mailpit locally (`localhost:1025`, UI on `localhost:8025`). Until there's an email service, `EMAIL_DRIVER=log` (the default) writes each email to Kerykes's log instead. Sending domains are verified (SPF, DKIM, DMARC) at the provider.
 - **Email addresses** come from Pistis (the user's verified email). Kerykes doesn't let users enter another address.
 - Kerykes is per organization like everything else: a user in two organizations has two inboxes, matching their one-organization-per-token sessions.
 

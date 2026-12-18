@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 
-import { OnDomainEvent, type DomainEvent } from '@kerykes/core';
+import {
+  OnDomainEvent,
+  type DomainEvent,
+  type PolisEvents,
+} from '@kerykes/core';
 
+import { InvitationEmailsService } from './invitation-emails.service.js';
 import { NotificationsService } from './notifications.service.js';
 
 /**
@@ -11,7 +16,10 @@ import { NotificationsService } from './notifications.service.js';
  */
 @Injectable()
 export class EventsListener {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly invitationEmails: InvitationEmailsService,
+  ) {}
 
   @OnDomainEvent('hephaestus.task.awaiting-review')
   @OnDomainEvent('hephaestus.task.failed')
@@ -40,7 +48,19 @@ export class EventsListener {
 
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
+  @OnDomainEvent('polis.person-invitation.accepted')
+  @OnDomainEvent('polis.person-invitation.expired')
   async onPolisEvent(event: DomainEvent<unknown>): Promise<void> {
     await this.notifications.notify('polis', event);
+  }
+
+  /** The invited person's email (`InvitationEmailsService`). */
+  @OnDomainEvent('polis.person-invitation.created')
+  async onInvitationCreated(
+    event: DomainEvent<
+      PolisEvents.PolisEventPayloads['person-invitation.created']
+    >,
+  ): Promise<void> {
+    await this.invitationEmails.record(event);
   }
 }

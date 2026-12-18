@@ -69,8 +69,14 @@ import type {
   GetOrganizationData,
   GetOrganizationErrors,
   GetOrganizationResponses,
+  GetOrganizationSettingsData,
+  GetOrganizationSettingsErrors,
+  GetOrganizationSettingsResponses,
   GetPersonData,
   GetPersonErrors,
+  GetPersonInvitationData,
+  GetPersonInvitationErrors,
+  GetPersonInvitationResponses,
   GetPersonResponses,
   GetProjectData,
   GetProjectErrors,
@@ -81,9 +87,15 @@ import type {
   GetTeamData,
   GetTeamErrors,
   GetTeamResponses,
+  InvitePersonData,
+  InvitePersonErrors,
+  InvitePersonResponses,
   ListDepartmentsData,
   ListDepartmentsErrors,
   ListDepartmentsResponses,
+  ListInvitationsData,
+  ListInvitationsErrors,
+  ListInvitationsResponses,
   ListMembershipsData,
   ListMembershipsErrors,
   ListMembershipsOfSubjectData,
@@ -114,6 +126,9 @@ import type {
   RemoveTeamMemberData,
   RemoveTeamMemberErrors,
   RemoveTeamMemberResponses,
+  RevokePersonInvitationData,
+  RevokePersonInvitationErrors,
+  RevokePersonInvitationResponses,
   SetProjectDepartmentData,
   SetProjectDepartmentErrors,
   SetProjectDepartmentResponses,
@@ -123,6 +138,9 @@ import type {
   UpdateDepartmentData,
   UpdateDepartmentErrors,
   UpdateDepartmentResponses,
+  UpdateInvitationSettingsData,
+  UpdateInvitationSettingsErrors,
+  UpdateInvitationSettingsResponses,
   UpdateMembershipData,
   UpdateMembershipErrors,
   UpdateMembershipResponses,
@@ -259,6 +277,59 @@ export const activateOrganization = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/activate',
     ...options,
+  });
+
+/**
+ * The organization's settings. The `ETag` is the organization's
+ * version: changing a setting is a new version of the organization.
+ *
+ */
+export const getOrganizationSettings = <ThrowOnError extends boolean = false>(
+  options: Options<GetOrganizationSettingsData, ThrowOnError>,
+): RequestResult<
+  GetOrganizationSettingsResponses,
+  GetOrganizationSettingsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetOrganizationSettingsResponses,
+    GetOrganizationSettingsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/settings',
+    ...options,
+  });
+
+/**
+ * Replaces the invitation settings (`../docs/invitations.md`).
+ * `requireVerifiedEmail` (on by default): an invitation is only applied
+ * to a user whose email address is verified. Only owners may change it
+ * (`403` for anyone else). Turning it off applies, in the same
+ * transaction, every pending invitation whose person is linked to a
+ * user. Unchanged → no new version and no event; a change publishes
+ * `organization-settings.updated`.
+ *
+ */
+export const updateInvitationSettings = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateInvitationSettingsData, ThrowOnError>,
+): RequestResult<
+  UpdateInvitationSettingsResponses,
+  UpdateInvitationSettingsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateInvitationSettingsResponses,
+    UpdateInvitationSettingsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/settings/invitations',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 export const listDepartments = <ThrowOnError extends boolean = false>(
@@ -415,7 +486,10 @@ export const listPersons = <ThrowOnError extends boolean = false>(
  * linked to the Pistis user with the same email address (`userId`),
  * when exactly one user has it and no other person of the organization
  * is linked to them; otherwise when such a user is created later.
- * Persons grant nothing: roles stay on memberships.
+ * Persons grant nothing: roles stay on memberships. With `invitation`,
+ * the person is invited in the same transaction (as `POST
+ * …/persons/{personId}/invitation` would), and applied at once when
+ * their user may have it already.
  *
  */
 export const createPerson = <ThrowOnError extends boolean = false>(
@@ -465,7 +539,9 @@ export const getPerson = <ThrowOnError extends boolean = false>(
  * Replaces the person's fields and departments (departments it joins
  * must be active; one it stays in may be archived). A new email
  * address links the person anew: to the one user with that address,
- * else to no one. Unchanged → no new version and no event.
+ * else to no one, and may apply their pending invitation. Unchanged →
+ * no new version and no event. `invitation` is only for creating a
+ * person (`400` here): invite with `POST …/invitation`.
  *
  */
 export const updatePerson = <ThrowOnError extends boolean = false>(
@@ -483,6 +559,94 @@ export const updatePerson = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * The person's current or last invitation; `404` when they never had one.
+ */
+export const getPersonInvitation = <ThrowOnError extends boolean = false>(
+  options: Options<GetPersonInvitationData, ThrowOnError>,
+): RequestResult<
+  GetPersonInvitationResponses,
+  GetPersonInvitationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetPersonInvitationResponses,
+    GetPersonInvitationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/persons/{personId}/invitation',
+    ...options,
+  });
+
+/**
+ * Invites the person into the organization with a role (`admin`,
+ * `member` or `viewer`; never `owner`), `../docs/invitations.md`.
+ * Polis grants it as a membership when the person is linked to a user
+ * whose email address is verified (unless an owner turned
+ * `requireVerifiedEmail` off), while the invitation is pending and
+ * unexpired and its inviter is still an owner or admin. When all of
+ * that holds already, it's applied at once and returned `accepted`.
+ * `INVITATION_PENDING` when one is pending; `PERSON_HAS_ACCESS` when
+ * the person's user is a member already.
+ *
+ */
+export const invitePerson = <ThrowOnError extends boolean = false>(
+  options: Options<InvitePersonData, ThrowOnError>,
+): RequestResult<InvitePersonResponses, InvitePersonErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    InvitePersonResponses,
+    InvitePersonErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/persons/{personId}/invitation',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Revokes the person's pending invitation. Idempotent: a revoked one is
+ * returned as it is; an accepted or expired one is `INVITATION_NOT_PENDING`.
+ *
+ */
+export const revokePersonInvitation = <ThrowOnError extends boolean = false>(
+  options: Options<RevokePersonInvitationData, ThrowOnError>,
+): RequestResult<
+  RevokePersonInvitationResponses,
+  RevokePersonInvitationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RevokePersonInvitationResponses,
+    RevokePersonInvitationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/persons/{personId}/invitation/revoke',
+    ...options,
+  });
+
+export const listInvitations = <ThrowOnError extends boolean = false>(
+  options: Options<ListInvitationsData, ThrowOnError>,
+): RequestResult<
+  ListInvitationsResponses,
+  ListInvitationsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListInvitationsResponses,
+    ListInvitationsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/invitations',
+    ...options,
   });
 
 export const listTeams = <ThrowOnError extends boolean = false>(

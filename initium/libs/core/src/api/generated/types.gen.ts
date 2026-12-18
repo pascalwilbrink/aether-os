@@ -195,16 +195,20 @@ export type Invitation = {
    */
   personId: string | null;
   /**
-   * Their membership, when Initium created it (null when they had one already).
+   * Their invitation in Polis (null when they had access already).
+   */
+  invitationId: string | null;
+  /**
+   * The membership Polis granted for the invitation, once it has (null when they had one already, or until they sign up).
    */
   membershipId: string | null;
   /**
    * `pending`: not recorded yet. `member`: they have access.
-   * `awaiting_sign_up`: recorded as a person; access is given in Atlas
-   * once they have signed up.
+   * `invited`: recorded as a person and invited; Polis grants the
+   * role when they sign up with a verified address.
    *
    */
-  outcome: 'pending' | 'member' | 'awaiting_sign_up';
+  outcome: 'pending' | 'member' | 'invited';
 };
 
 export type OnboardingPage = {

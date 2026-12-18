@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 
+import type { ApiTypes } from '@polis/core';
+
 import type { PersonRequest } from './dto/person.request.js';
 import type { PersonResponse } from './dto/person.response.js';
 import { PersonEntity } from './person.entity.js';
@@ -41,7 +43,11 @@ export class PersonMapper {
     } satisfies PersonEntity);
   }
 
-  toResponse(entity: PersonEntity, departmentIds: string[]): PersonResponse {
+  toResponse(
+    entity: PersonEntity,
+    departmentIds: string[],
+    invitation: ApiTypes.InvitationSummary | null,
+  ): PersonResponse {
     return {
       id: entity.id,
       organizationId: entity.organizationId,
@@ -56,6 +62,7 @@ export class PersonMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       version: entity.version,
+      invitation,
     };
   }
 }

@@ -21,7 +21,7 @@ Initium is where a person who has just signed in to [Aether-os](../CLAUDE.md) cr
 - **No secrets kept:** the model key goes straight to Pylon (OpenBao). Initium never stores, logs or returns it, and never puts it in an event.
 - **One at a time:** a person has at most one onboarding in progress, and starting again returns it. Completed and abandoned onboardings are kept. Every change is published as an event (`onboarding.started`, `.step-finished`, `.completed`, `.abandoned`).
 
-Initium has an API only. Onboarding screens in Iris come later, and invitations that Polis grants on sign-up are a proposal in [`docs/invitations.md`](../docs/invitations.md). How it's built, and the open questions, are in [`CLAUDE.md`](CLAUDE.md).
+Initium has an API only. Onboarding screens in Iris come later, Colleagues are invited through Polis's invitations, granted when they sign up with a verified address ([`docs/invitations.md`](../docs/invitations.md)). How it's built, and the open questions, are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Running it
 

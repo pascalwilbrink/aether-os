@@ -6,6 +6,7 @@ import {
   PolisGateway,
   type Created,
   type CreatedPerson,
+  type PersonInvitation,
   type GroupKind,
 } from './polis-gateway.js';
 import { upstreamCall, type UpstreamResult } from './upstream-call.js';
@@ -203,23 +204,34 @@ export class HttpPolisGateway extends PolisGateway {
     return null;
   }
 
-  async createMembership(
+  async invitePerson(
     token: string,
     organizationId: string,
-    body: { subject: string; roles: string[] },
-  ): Promise<{ id: string }> {
-    const created = await this.call(() =>
-      PolisApi.createMembership({
+    personId: string,
+    body: { role: string },
+  ): Promise<PersonInvitation> {
+    const invitation = await this.call(() =>
+      PolisApi.invitePerson({
         ...this.as(token),
-        path: { organizationId },
-        body: {
-          subjectType: 'user',
-          subject: body.subject,
-          roles: body.roles as PolisApi.OrganizationRole[],
-        },
+        path: { organizationId, personId },
+        body: { role: body.role as PolisApi.InvitationRole },
       }),
     );
-    return { id: created.id };
+    return invitationOf(invitation);
+  }
+
+  async personInvitation(
+    token: string,
+    organizationId: string,
+    personId: string,
+  ): Promise<PersonInvitation> {
+    const invitation = await this.call(() =>
+      PolisApi.getPersonInvitation({
+        ...this.as(token),
+        path: { organizationId, personId },
+      }),
+    );
+    return invitationOf(invitation);
   }
 
   /** The person's token, passed on as it came. */
@@ -230,4 +242,14 @@ export class HttpPolisGateway extends PolisGateway {
   private call<T>(request: () => Promise<UpstreamResult<T>>): Promise<T> {
     return upstreamCall('Polis', request, this.logger);
   }
+}
+
+function invitationOf(
+  invitation: PolisApi.InvitationResponse,
+): PersonInvitation {
+  return {
+    id: invitation.id,
+    status: invitation.status,
+    membershipId: invitation.membershipId,
+  };
 }

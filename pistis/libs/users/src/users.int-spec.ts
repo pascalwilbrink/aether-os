@@ -75,9 +75,69 @@ describe('Users and their identities (Postgres)', () => {
           displayName: 'Ada',
           email: 'ada@example.com',
           status: 'active',
+          emailVerified: true,
         },
       },
     });
+  });
+
+  it('says whether the address is verified, and announces a change', async () => {
+    const outbox = (): Promise<
+      {
+        routing_key: string;
+        message: { aggregateVersion: number; payload: Record<string, unknown> };
+      }[]
+    > =>
+      moduleRef
+        .get(DataSource)
+        .query('SELECT routing_key, message FROM outbox ORDER BY id');
+    const { user } = await accounts.resolveSignIn({
+      ...google('g-1'),
+      emailVerified: false,
+    });
+    expect((await outbox())[0].message.payload).toMatchObject({
+      emailVerified: false,
+    });
+
+    // The provider verifies the address at the next sign-in.
+    await accounts.resolveSignIn(google('g-1'));
+    let rows = await outbox();
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      routing_key: 'user.updated',
+      message: { aggregateVersion: 2, payload: { emailVerified: true } },
+    });
+
+    // Another address is not the verified one.
+    await users.update(user.id, {
+      displayName: 'Ada',
+      email: 'ada@elsewhere.example',
+    });
+    rows = await outbox();
+    expect(rows[2].message.payload).toMatchObject({
+      email: 'ada@elsewhere.example',
+      emailVerified: false,
+    });
+
+    // An identity verifying it, linked later, makes it verified.
+    await providers.link(user.id, {
+      provider: 'github',
+      subject: '42',
+      email: 'ADA@elsewhere.example ',
+      emailVerified: true,
+    });
+    rows = await outbox();
+    expect(rows[3].message).toMatchObject({
+      aggregateVersion: 4,
+      payload: { emailVerified: true },
+    });
+
+    // Unlinking it takes it away again.
+    const github = await providers.findForUser(user.id, 'github');
+    await providers.unlink(user.id, github!.id);
+    rows = await outbox();
+    expect(rows[4].message.payload).toMatchObject({ emailVerified: false });
+    expect(rows).toHaveLength(5);
   });
 
   it('signs in through any linked provider as the same user', async () => {

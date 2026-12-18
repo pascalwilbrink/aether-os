@@ -9,6 +9,7 @@ process.env.DATABASE_URL = inject('databaseUrl');
 process.env.RABBITMQ_URL = inject('rabbitmqUrl');
 // Tests run the relay themselves (OutboxRelay.relayBatch).
 process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
+process.env.INVITATION_EXPIRY_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 // Test apps trust the run's test keys (test/tokens.ts) instead of Pistis.
 const { tokens } = await import('./tokens.js');

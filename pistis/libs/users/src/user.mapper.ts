@@ -8,6 +8,12 @@ import { UserEntity } from './user.entity.js';
 export interface NewUser {
   displayName: string;
   email: string | null;
+  /**
+   * Whether the identity the user is created with verified `email` (a first
+   * sign-in); `UsersService.refreshEmailVerified` corrects it once the
+   * identity is linked, so it only saves a second event.
+   */
+  emailVerified?: boolean;
 }
 
 @Injectable()
@@ -19,6 +25,7 @@ export class UserMapper {
       displayName: user.displayName,
       email: user.email,
       status: 'active',
+      emailVerified: Boolean(user.email) && user.emailVerified === true,
       createdAt: now,
       updatedAt: now,
       lastSignInAt: null,

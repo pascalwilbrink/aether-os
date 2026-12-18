@@ -115,6 +115,7 @@ describe('Persons (e2e)', () => {
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
       version: 1,
+      invitation: null,
     });
     const id = created.body.id as string;
 

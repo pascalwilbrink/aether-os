@@ -135,6 +135,14 @@ export function planFor(
       return membershipGranted(
         event as DomainEvent<Polis['membership.granted']>,
       );
+    case 'polis.person-invitation.accepted':
+      return invitationAccepted(
+        event as DomainEvent<Polis['person-invitation.accepted']>,
+      );
+    case 'polis.person-invitation.expired':
+      return invitationExpired(
+        event as DomainEvent<Polis['person-invitation.expired']>,
+      );
     case 'polis.project-membership.granted':
       return projectMembershipGranted(
         event as DomainEvent<Polis['project-membership.granted']>,
@@ -530,6 +538,58 @@ function workReviewRequested(
     render: (projectName) => ({
       title: 'Work is waiting for your review',
       body: `A work item ${inProject(projectName)} is ready for review. Approve it or ask for changes on its page.`,
+    }),
+  };
+}
+
+/**
+ * A person someone invited joined (`../docs/invitations.md`, In Kerykes):
+ * tell the inviter, if they may still invite people. Names no
+ * one: the inviter finds who on the organization's members.
+ */
+function invitationAccepted(
+  event: DomainEvent<Polis['person-invitation.accepted']>,
+): NotificationPlan | null {
+  const { payload } = event;
+  if (!event.organizationId) return null;
+  const organizationId = event.organizationId;
+  return {
+    type: 'invitation_accepted',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'user', sub: payload.invitedBy },
+    requires: { organization: 'member:manage' },
+    link: `/orgs/${organizationId}/members`,
+    groupKey: `invitation:${payload.invitationId}:accepted`,
+    email: true,
+    render: () => ({
+      title: 'Someone you invited joined',
+      body: `A person you invited joined the organization as ${payload.role}.`,
+    }),
+  };
+}
+
+/** An invitation someone sent expired before the person joined: tell them. */
+function invitationExpired(
+  event: DomainEvent<Polis['person-invitation.expired']>,
+): NotificationPlan | null {
+  const { payload } = event;
+  if (!event.organizationId) return null;
+  const organizationId = event.organizationId;
+  return {
+    type: 'invitation_expired',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'user', sub: payload.invitedBy },
+    requires: { organization: 'member:manage' },
+    link: `/orgs/${organizationId}/members`,
+    groupKey: `invitation:${payload.invitationId}:expired`,
+    email: true,
+    render: () => ({
+      title: 'An invitation you sent expired',
+      body: "A person you invited didn't join before the invitation expired. You can invite them again.",
     }),
   };
 }

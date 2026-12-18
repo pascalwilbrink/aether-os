@@ -96,6 +96,17 @@ export interface MembershipRoleChanged {
 }
 
 /**
+ * Payload of `organization-settings.updated`.
+ */
+export interface OrganizationSettingsUpdated {
+  organizationId: string;
+  changed: 'invitations.requireVerifiedEmail'[];
+  invitations: {
+    requireVerifiedEmail: boolean;
+  };
+}
+
+/**
  * Payload of `organization.created`.
  */
 export interface OrganizationCreated {
@@ -117,6 +128,54 @@ export interface OrganizationReactivated {
 export interface OrganizationSuspended {
   organizationId: string;
   reason: string | null;
+}
+
+/**
+ * Payload of `person-invitation.accepted`.
+ */
+export interface PersonInvitationAccepted {
+  invitationId: string;
+  personId: string;
+  userId: string;
+  role: 'admin' | 'member' | 'viewer';
+  invitedBy: string;
+  /**
+   * The membership granted; null when the user was a member already.
+   */
+  membershipId: string | null;
+}
+
+/**
+ * Payload of `person-invitation.created`.
+ */
+export interface PersonInvitationCreated {
+  invitationId: string;
+  personId: string;
+  role: 'admin' | 'member' | 'viewer';
+  /**
+   * The inviter's `sub`.
+   */
+  invitedBy: string;
+  expiresAt: string;
+}
+
+/**
+ * Payload of `person-invitation.expired`.
+ */
+export interface PersonInvitationExpired {
+  invitationId: string;
+  personId: string;
+  invitedBy: string;
+}
+
+/**
+ * Payload of `person-invitation.revoked`.
+ */
+export interface PersonInvitationRevoked {
+  invitationId: string;
+  personId: string;
+  invitedBy: string;
+  reason: 'revoked' | 'inviter_lost_access' | 'person_deleted';
 }
 
 /**
@@ -291,9 +350,14 @@ export interface PolisEventPayloads {
   'membership.granted': MembershipGranted;
   'membership.revoked': MembershipRevoked;
   'membership.role-changed': MembershipRoleChanged;
+  'organization-settings.updated': OrganizationSettingsUpdated;
   'organization.created': OrganizationCreated;
   'organization.reactivated': OrganizationReactivated;
   'organization.suspended': OrganizationSuspended;
+  'person-invitation.accepted': PersonInvitationAccepted;
+  'person-invitation.created': PersonInvitationCreated;
+  'person-invitation.expired': PersonInvitationExpired;
+  'person-invitation.revoked': PersonInvitationRevoked;
   'person.created': PersonCreated;
   'person.deleted': PersonDeleted;
   'person.updated': PersonUpdated;
@@ -320,9 +384,14 @@ export const POLIS_EVENT_TYPES = [
   'membership.granted',
   'membership.revoked',
   'membership.role-changed',
+  'organization-settings.updated',
   'organization.created',
   'organization.reactivated',
   'organization.suspended',
+  'person-invitation.accepted',
+  'person-invitation.created',
+  'person-invitation.expired',
+  'person-invitation.revoked',
   'person.created',
   'person.deleted',
   'person.updated',

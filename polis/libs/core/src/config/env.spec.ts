@@ -14,6 +14,7 @@ describe('zEnv', () => {
       PORT: 3001,
       OUTBOX_RELAY_INTERVAL_MS: 1000,
       RATE_LIMITS: {},
+      INVITATION_EXPIRY_INTERVAL_MS: 60_000,
       RATE_LIMIT_DEFAULT: 1200,
       TRUST_PROXY: 'loopback, linklocal, uniquelocal',
     });

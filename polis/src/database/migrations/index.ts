@@ -10,6 +10,7 @@ import { Teams1795590000000 } from './1795590000000-Teams.js';
 import { UserVersions1795610000000 } from './1795610000000-UserVersions.js';
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
+import { Invitations1797583432641 } from './1797583432641-Invitations.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -30,4 +31,5 @@ export const migrations = [
   UserVersions1795610000000,
   AccessChanges1796500000000,
   RateLimitWindows1797000000000,
+  Invitations1797583432641,
 ];

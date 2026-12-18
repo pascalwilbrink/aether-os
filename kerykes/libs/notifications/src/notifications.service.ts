@@ -6,6 +6,7 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   Transactional,
   type DomainEvent,
+  type OrganizationPermission,
   type ProjectPermission,
 } from '@kerykes/core';
 import { Directory } from '@kerykes/directory';
@@ -39,6 +40,15 @@ const PROJECT_PERMISSIONS: Partial<
  * who hold what it requires now, one inbox entry each (a repeat of its
  * group adds nothing), and an email to send where the plan has one.
  */
+/** What a recipient must hold, outside a project, to be emailed a notification of the type. */
+const ORGANIZATION_PERMISSIONS: Partial<
+  Record<NotificationEntity['type'], OrganizationPermission>
+> = {
+  work_assigned: 'org:work:read',
+  invitation_accepted: 'member:manage',
+  invitation_expired: 'member:manage',
+};
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -141,7 +151,7 @@ export class NotificationsService {
     return this.memberships.holdsOrganizationPermission(
       organizationId,
       recipient,
-      type === 'work_assigned' ? 'org:work:read' : 'org:read',
+      ORGANIZATION_PERMISSIONS[type] ?? 'org:read',
     );
   }
 

@@ -64,6 +64,7 @@ export class UserProvidersService {
       }
       throw error;
     }
+    await this.users.refreshEmailVerified(userId);
 
     return this.mapper.toResponse(entity);
   }
@@ -101,6 +102,7 @@ export class UserProvidersService {
       throw new UserLastProviderError(userId);
     }
     await this.providers.remove(entity);
+    await this.users.refreshEmailVerified(userId);
   }
 
   /** The user's identity at a provider, if any. */
@@ -130,6 +132,13 @@ export class UserProvidersService {
     profile: { email: string | null; emailVerified: boolean },
     now: Date,
   ): Promise<void> {
+    const entity = await this.providers.findOneBy({ id: userProviderId });
+    if (!entity) {
+      return;
+    }
+    const changed =
+      entity.email !== profile.email ||
+      entity.emailVerified !== profile.emailVerified;
     await this.providers.update(
       { id: userProviderId },
       {
@@ -138,5 +147,8 @@ export class UserProvidersService {
         lastSignInAt: now,
       },
     );
+    if (changed) {
+      await this.users.refreshEmailVerified(entity.userId);
+    }
   }
 }
