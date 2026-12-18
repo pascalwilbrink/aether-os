@@ -46,8 +46,6 @@ export const roleLabel = (role: OrganizationRole | ProjectRole) =>
   [...ORGANIZATION_ROLES, ...PROJECT_ROLES].find((entry) => entry.role === role)
     ?.label ?? role;
 
-export const isOrganizationRole = (value: unknown): value is OrganizationRole =>
-  ORGANIZATION_ROLES.some((entry) => entry.role === value);
 export const isProjectRole = (value: unknown): value is ProjectRole =>
   PROJECT_ROLES.some((entry) => entry.role === value);
 

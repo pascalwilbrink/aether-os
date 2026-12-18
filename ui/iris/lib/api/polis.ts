@@ -94,46 +94,6 @@ export const listMemberships = (
     token,
   );
 
-export const createMembership = (
-  token: string,
-  organizationId: string,
-  body: PolisSchemas["CreateMembershipRequest"],
-) =>
-  call<Membership>(config.polisUrl, membershipsOf(organizationId), token, {
-    method: "POST",
-    body,
-  });
-
-/** Replaces the roles. */
-export const updateMembership = (
-  token: string,
-  organizationId: string,
-  membershipId: string,
-  roles: OrganizationRole[],
-) =>
-  call<Membership>(
-    config.polisUrl,
-    `${membershipsOf(organizationId)}/${membershipId}`,
-    token,
-    {
-      method: "PUT",
-      body: { roles },
-    },
-  );
-
-/** Removes the principal from the organization (and, in Polis, from its projects). */
-export const deleteMembership = (
-  token: string,
-  organizationId: string,
-  membershipId: string,
-) =>
-  call<void>(
-    config.polisUrl,
-    `${membershipsOf(organizationId)}/${membershipId}`,
-    token,
-    { method: "DELETE" },
-  );
-
 /** Who has a role in the project (`project:read`). */
 export const listProjectMemberships = (
   token: string,
