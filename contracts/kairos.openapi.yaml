@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -1485,6 +1485,7 @@ components:
         - $ref: "#/components/schemas/EventStep"
         - $ref: "#/components/schemas/BranchStep"
         - $ref: "#/components/schemas/EndStep"
+        - $ref: "#/components/schemas/WorkStep"
     TaskStep:
       type: object
       additionalProperties: false
@@ -1650,6 +1651,102 @@ components:
         type: { type: string, const: end }
         outcome: { type: string, enum: [succeeded, failed] }
         message: { type: string, maxLength: 1000 }
+    WorkStep:
+      type: object
+      additionalProperties: false
+      required: [type]
+      description: |
+        Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
+        of `create` (a new work item in the run's project, Ergon's
+        `work-item.create` command) and `transition` (moves a work item
+        through its lifecycle, `work-item.transition`). Sent through the
+        outbox as Kairos, so it survives Ergon being down; the step waits
+        for Ergon's answer. Results: `outcome` (`created`, `moved`,
+        `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+      properties:
+        type: { type: string, const: work }
+        create: { $ref: "#/components/schemas/WorkflowWorkCreate" }
+        transition: { $ref: "#/components/schemas/WorkflowWorkTransition" }
+        next:
+          description: After Ergon did it (or the work item was already there); none ends the run, succeeded.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+        onFailure:
+          description: After Ergon refused it; none fails the run (`STEP_FAILED`).
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StepKey"
+    WorkflowWorkCreate:
+      type: object
+      additionalProperties: false
+      required: [type, title]
+      description: |
+        The new work item. Its texts may use the run's fields (`{{…}}`),
+        except untrusted ones (an issue's title). Created as Kairos, its
+        source `automation`, in the run's project.
+      properties:
+        type:
+          type: string
+          description: A work item type of Ergon (`task`, `bug`, `feature`, …).
+          enum:
+            [
+              task,
+              bug,
+              feature,
+              incident,
+              research,
+              improvement,
+              review,
+              initiative,
+            ]
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, maxLength: 65536 }
+        expectedOutcome: { type: string, maxLength: 65536 }
+        acceptanceCriteria:
+          type: array
+          description: One criterion each, keyed `AC-1`, `AC-2`, … in Ergon.
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 4000 }
+        priority: { type: string, enum: [low, medium, high, urgent] }
+        status:
+          type: string
+          enum: [backlog, todo]
+          description: Where it starts (default `backlog`).
+        needsReview: { type: boolean }
+        parentId:
+          type: string
+          maxLength: 200
+          description: The work it's a part of, as a work item's ID once filled in, e.g. `{{trigger.workItem.id}}` or `{{steps.<key>.workItemId}}`.
+    WorkflowWorkTransition:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        workItemId:
+          type: string
+          maxLength: 200
+          description: The work item, as its ID once filled in (`{{steps.<key>.workItemId}}`, …). Left out, the work item the run is for (Ergon's work started it); without one the step fails at once (`WORK_ITEM_REQUIRED`).
+        action:
+          type: string
+          description: |
+            An action of Ergon's lifecycle: `plan`, `defer`, `start`, `stop`,
+            `submit`, `request_changes`, `approve`, `complete`, `cancel`,
+            `reopen`.
+          enum:
+            [
+              plan,
+              defer,
+              start,
+              stop,
+              submit,
+              request_changes,
+              approve,
+              complete,
+              cancel,
+              reopen,
+            ]
+        reason: { type: string, maxLength: 2000 }
     Condition:
       description: |
         `all`, `any` or `not` of others, or a test of one `field`: `equals`
@@ -1816,7 +1913,7 @@ components:
           description: A task step's `task.create` idempotency key; an approval's ID for deciding it.
         key: { type: string }
         type:
-          { type: string, enum: [task, wait, approval, event, branch, end] }
+          { type: string, enum: [task, wait, approval, event, branch, end, work] }
         status: { $ref: "#/components/schemas/WorkflowStepRunStatus" }
         taskId:
           type: [string, "null"]

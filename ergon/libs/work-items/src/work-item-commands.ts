@@ -11,6 +11,8 @@ import {
   Transactional,
   ValidationProblemException,
   zWorkItemRequest,
+  zWorkItemTransitionRequest,
+  type ApiTypes,
   type DomainEvent,
   type ErgonCommandPayloads,
   type Principal,
@@ -19,6 +21,7 @@ import {
 import { WorkItemsService } from './work-items.service.js';
 
 type WorkItemCreate = ErgonCommandPayloads['work-item.create'];
+type WorkItemTransition = ErgonCommandPayloads['work-item.transition'];
 
 /** The command's payload, its work item checked against the HTTP API's schema. */
 const zWorkItemCreate = z.strictObject({
@@ -26,7 +29,15 @@ const zWorkItemCreate = z.strictObject({
   workItem: zWorkItemRequest.strict(),
 });
 
-/** Why a command can't become a work item: answered, never retried. */
+/** The transition command's payload, its action one the HTTP API takes. */
+const zWorkItemTransition = z.strictObject({
+  automationId: z.uuid().nullish(),
+  workItemId: z.uuid(),
+  action: zWorkItemTransitionRequest.shape.action,
+  reason: z.string().max(2000).nullish(),
+});
+
+/** Why a command can't be done: answered, never retried. */
 class Rejection extends Error {
   constructor(
     readonly code: string,
@@ -98,6 +109,106 @@ export class WorkItemCommands {
   }
 
   /**
+   * The `work-item.transition` command: the action applied as the sending
+   * service (`WorkItemsService.transitionByCommand`), answered with
+   * `work-item.transition-completed`, or `work-item.transition-rejected`
+   * for one that can never succeed. Redelivery is the inbox's to
+   * deduplicate; failures that may pass throw and are retried.
+   */
+  @OnDomainEvent('commands.work-item.transition')
+  async onTransition(command: DomainEvent<WorkItemTransition>): Promise<void> {
+    const organizationId = command.organizationId;
+    if (!organizationId) {
+      this.logger.warn(
+        `work-item.transition ${command.eventId} without an organization; dropped`,
+      );
+      return;
+    }
+    const payload = command.payload as Partial<WorkItemTransition> | undefined;
+    const automationId =
+      typeof payload?.automationId === 'string' ? payload.automationId : null;
+    const workItemId =
+      typeof payload?.workItemId === 'string' &&
+      z.uuid().safeParse(payload.workItemId).success
+        ? payload.workItemId
+        : null;
+    try {
+      const moved = await this.transition(organizationId, command);
+      await this.events.emit({
+        eventType: 'work-item.transition-completed',
+        aggregateId: moved.workItemId,
+        aggregateVersion: moved.version,
+        organizationId,
+        projectId: moved.projectId,
+        payload: {
+          idempotencyKey: command.eventId,
+          automationId,
+          workItemId: moved.workItemId,
+          action: moved.action,
+          from: moved.from,
+          to: moved.to,
+          changed: moved.changed,
+        },
+      });
+    } catch (error) {
+      const rejection = rejectionOf(error);
+      if (!rejection) {
+        throw error;
+      }
+      this.logger.warn(
+        `work-item.transition ${command.eventId} rejected: ${rejection.code}`,
+      );
+      await this.events.emit({
+        eventType: 'work-item.transition-rejected',
+        aggregateId: command.eventId,
+        aggregateVersion: 1,
+        organizationId,
+        projectId: command.projectId ?? null,
+        payload: {
+          idempotencyKey: command.eventId,
+          automationId,
+          workItemId,
+          code: rejection.code,
+          message: rejection.message,
+        },
+      });
+    }
+  }
+
+  /** Applies the transition as the sending service, in a savepoint (as `create`). */
+  @Transactional({ propagation: Propagation.NESTED })
+  private async transition(
+    organizationId: string,
+    command: DomainEvent<WorkItemTransition>,
+  ) {
+    const actor = senderOf(command, 'work-item.transition');
+    const parsed = zWorkItemTransition.safeParse(command.payload);
+    if (!parsed.success) {
+      throw validationRejection(parsed.error);
+    }
+    const { workItemId, action, reason } = parsed.data;
+    const moved = await runAsPrincipal(
+      servicePrincipal(actor.sub, organizationId),
+      () =>
+        this.items.transitionByCommand(
+          organizationId,
+          workItemId,
+          action,
+          reason ?? null,
+          actor,
+        ),
+    );
+    if (command.projectId && moved.projectId !== command.projectId) {
+      // A project's sender moves only its project's work (rolled back here).
+      throw new Rejection(
+        'NOT_FOUND',
+        `Work item ${workItemId} isn't in project ${command.projectId}.`,
+      );
+    }
+    return { ...moved, workItemId, action };
+  }
+
+  /**
    * Creates the work item as the sending service, in a savepoint: a command
    * rejected halfway leaves nothing behind, while the rejection is recorded
    * in the inbox's transaction.
@@ -107,26 +218,10 @@ export class WorkItemCommands {
     organizationId: string,
     command: DomainEvent<WorkItemCreate>,
   ): Promise<void> {
-    const { actor } = command;
-    // Only platform services send commands (the broker is the trust
-    // boundary; this keeps a leaked user event from becoming work).
-    if (actor?.sub_type !== 'service') {
-      throw new Rejection(
-        'FORBIDDEN',
-        'Only platform services send work-item.create commands.',
-      );
-    }
+    const actor = senderOf(command, 'work-item.create');
     const parsed = zWorkItemCreate.safeParse(command.payload);
     if (!parsed.success) {
-      throw new Rejection(
-        'VALIDATION_FAILED',
-        parsed.error.issues
-          .map(
-            (issue) =>
-              `${issue.path.join('.') || '(payload)'}: ${issue.message}`,
-          )
-          .join('; '),
-      );
+      throw validationRejection(parsed.error);
     }
     const request = parsed.data.workItem;
     if (
@@ -142,18 +237,49 @@ export class WorkItemCommands {
     await runAsPrincipal(servicePrincipal(actor.sub, organizationId), () =>
       this.items.create(organizationId, request, {
         command: {
-          sender: {
-            sub: actor.sub,
-            subType: 'service',
-            agentId: null,
-            agentVersionId: null,
-            taskId: null,
-          },
+          sender: actor,
           key: command.eventId,
         },
       }),
     );
   }
+}
+
+/**
+ * The command's sender as the actor of what it does. Only platform services
+ * send commands (the broker is the trust boundary; this keeps a leaked user
+ * event from becoming work).
+ */
+function senderOf(
+  command: DomainEvent<unknown>,
+  name: string,
+): ApiTypes.Actor & { sub: string } {
+  const { actor } = command;
+  if (actor?.sub_type !== 'service') {
+    throw new Rejection(
+      'FORBIDDEN',
+      `Only platform services send ${name} commands.`,
+    );
+  }
+  return {
+    sub: actor.sub,
+    subType: 'service',
+    agentId: null,
+    agentVersionId: null,
+    taskId: null,
+  };
+}
+
+/** A payload that doesn't parse, as `VALIDATION_FAILED`. */
+function validationRejection(error: z.ZodError): Rejection {
+  return new Rejection(
+    'VALIDATION_FAILED',
+    error.issues
+      .map(
+        (issue) => `${issue.path.join('.') || '(payload)'}: ${issue.message}`,
+      )
+      .join('; '),
+  );
 }
 
 /** The sending service as the principal of its command (its events' actor). */

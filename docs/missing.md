@@ -66,7 +66,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Kairos**
 - Other triggers: Slack, Jira (schedules done 2026-12-09, task outcomes in Hephaestus done 2026-12-10: `automations.md`, Schedules and Task outcomes; their forms in Iris still to come); comment filters; automation templates (the per-automation concurrency limit done 2026-12-10: `maxActiveTasks`, `automations.md`; its field in Iris's form still to come).
-- Workflows built 2026-12-10 (`workflows.md`: versions, task, wait, approval, branch and end steps, started by automations, by Ergon's work assignments and by hand with the workflow's own service account; Kerykes notifies approvers). Event steps (waiting for one of the catalogue's events) built 2026-12-11. Not yet: Iris's pages, Ergon steps, parallel steps.
+- Workflows built 2026-12-10 (`workflows.md`: versions, task, wait, approval, branch and end steps, started by automations, by Ergon's work assignments and by hand with the workflow's own service account; Kerykes notifies approvers). Event steps (waiting for one of the catalogue's events) built 2026-12-11. Work steps (creating and moving Ergon's work) built 2026-12-18. Not yet: Iris's pages, parallel steps, work steps that assign work.
 - Event triggers built 2026-12-10 (`automations.md`, The platform's events: a catalogue of Ergon's, Proxenos's, Seshat's, Hephaestus's and Kriterion's events, conditions over their fields, loop rules). Pull requests (`git.pull-request.updated`, with its projects from Proxenos) and workflows' event steps built 2026-12-11. Not yet: Iris's form, a limit on fires per hour (**Proposal**).
 
 **Kerykes**
@@ -81,7 +81,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Ergon**
 - ~~Assignments to teams and councils~~: done (2026-12-17; recorded only: a council's session isn't started on its work, a team's people aren't told).
-- ~~Comments, artifacts, workflow runs as executions, handoffs, tools for agents and the `work-item.create` command, queues and templates~~: done (2026-12-17). Still: Kairos's workflow steps that create and move work (the command is ready, no sender), cancelling an agent's task on a takeover, notifications for handoffs and queues (Kerykes), configurable types (`../ergon/CLAUDE.md`). Iris's pages for them built (2026-12-17).
+- ~~Comments, artifacts, workflow runs as executions, handoffs, tools for agents and the `work-item.create` command, queues and templates~~: done (2026-12-17). Kairos's workflow steps that create and move work done (2026-12-18: the `work-item.transition` command, work steps). Still: work steps that assign work, cancelling an agent's task on a takeover, notifications for handoffs and queues (Kerykes), configurable types (`../ergon/CLAUDE.md`). Iris's pages for them built (2026-12-17).
 
 **Episteme**
 - Attachments, review schedules, and a UI (`../episteme/CLAUDE.md`); moving Seshat's governance over.

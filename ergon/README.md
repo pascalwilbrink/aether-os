@@ -18,7 +18,7 @@ Ergon holds the work that people, teams, agents and councils do together in [Aet
 - **Executions:** Hephaestus's tasks and Kairos's workflow runs done for a work item, followed from their events. A task that starts moves the work to `in_progress`, and one that succeeds moves it to `in_review`.
 - **Handoffs:** review, delegation, assistance and takeover, accepted or declined.
 - **Work queues** (named filters over the work waiting for someone) and **work templates** (work and its parts, with who is responsible, made in one go).
-- **Tools for agents** (an MCP tool server at `/v1/mcp`), the `work-item.create` command, and an event for every change (`ergon.events`).
+- **Tools for agents** (an MCP tool server at `/v1/mcp`), the `work-item.create` and `work-item.transition` commands (Kairos's workflows create and move work with them), and an event for every change (`ergon.events`).
 
 Iris shows all of it on a project's Work pages and the organization's. The design, its boundaries and its roadmap are in [`CLAUDE.md`](CLAUDE.md), and how agents are started on assigned work is in [`docs/automations.md`](../docs/automations.md).
 

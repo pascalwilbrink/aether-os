@@ -364,6 +364,68 @@ export const zEndStep = z.object({
 });
 
 /**
+ * The new work item. Its texts may use the run's fields (`{{…}}`),
+ * except untrusted ones (an issue's title). Created as Kairos, its
+ * source `automation`, in the run's project.
+ *
+ */
+export const zWorkflowWorkCreate = z.object({
+  type: z.enum([
+    'task',
+    'bug',
+    'feature',
+    'incident',
+    'research',
+    'improvement',
+    'review',
+    'initiative',
+  ]),
+  title: z.string().min(1).max(300),
+  description: z.string().max(65536).optional(),
+  expectedOutcome: z.string().max(65536).optional(),
+  acceptanceCriteria: z.array(z.string().min(1).max(4000)).max(50).optional(),
+  priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
+  status: z.enum(['backlog', 'todo']).optional(),
+  needsReview: z.boolean().optional(),
+  parentId: z.string().max(200).optional(),
+});
+
+export const zWorkflowWorkTransition = z.object({
+  workItemId: z.string().max(200).optional(),
+  action: z.enum([
+    'plan',
+    'defer',
+    'start',
+    'stop',
+    'submit',
+    'request_changes',
+    'approve',
+    'complete',
+    'cancel',
+    'reopen',
+  ]),
+  reason: z.string().max(2000).optional(),
+});
+
+/**
+ * Acts in Ergon (`../docs/workflows.md`, Acting on work): exactly one
+ * of `create` (a new work item in the run's project, Ergon's
+ * `work-item.create` command) and `transition` (moves a work item
+ * through its lifecycle, `work-item.transition`). Sent through the
+ * outbox as Kairos, so it survives Ergon being down; the step waits
+ * for Ergon's answer. Results: `outcome` (`created`, `moved`,
+ * `unchanged`, `rejected`), `workItemId`, `status`, `failureReason`.
+ *
+ */
+export const zWorkStep = z.object({
+  type: z.literal('work'),
+  create: zWorkflowWorkCreate.optional(),
+  transition: zWorkflowWorkTransition.optional(),
+  next: zStepKey.nullish(),
+  onFailure: zStepKey.nullish(),
+});
+
+/**
  * `all`, `any` or `not` of others, or a test of one `field`: `equals`
  * a value, is `in` a list, or `exists`. A missing field equals nothing
  * and doesn't exist. At most 5 deep.
@@ -486,6 +548,7 @@ export const zWorkflowStep = z.union([
   zEventStep,
   zBranchStep,
   zEndStep,
+  zWorkStep,
 ]);
 
 /**
@@ -584,7 +647,7 @@ export const zWorkflowStepRunStatus = z.enum([
 export const zWorkflowStepRunResponse = z.object({
   id: z.uuid(),
   key: z.string(),
-  type: z.enum(['task', 'wait', 'approval', 'event', 'branch', 'end']),
+  type: z.enum(['task', 'wait', 'approval', 'event', 'branch', 'end', 'work']),
   status: zWorkflowStepRunStatus,
   taskId: z.uuid().nullable(),
   event: z

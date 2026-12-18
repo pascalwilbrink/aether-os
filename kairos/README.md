@@ -19,7 +19,7 @@ Kairos decides when an agent gets to work in [Aether-os](../CLAUDE.md). An autom
 - **Runs:** each firing is recorded, sent to Hephaestus as a `task.create` command over RabbitMQ, and follows Hephaestus's answer.
 - **Its own service account** per automation (made in Pistis, with roles in Polis) when none is named, and automation tokens to read what it fires on.
 - **Concurrency:** a limit on how many of an automation's tasks run at once, and concurrency keys.
-- **Workflows** ([`docs/workflows.md`](../docs/workflows.md)): versioned definitions of task, wait, event, approval, branch and end steps, started by an automation, by Ergon's work or by hand, run on Kairos's own Postgres.
+- **Workflows** ([`docs/workflows.md`](../docs/workflows.md)): versioned definitions of task, wait, event, approval, branch, end and work steps (creating and moving Ergon's work), started by an automation, by Ergon's work or by hand, run on Kairos's own Postgres.
 - **Events** for every change (`kairos.events`).
 
 How automations work is in [`docs/automations.md`](../docs/automations.md); how Kairos is built, configured and tested is in [`CLAUDE.md`](CLAUDE.md).

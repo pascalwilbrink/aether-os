@@ -24,8 +24,18 @@ export const PROXENOS_SUBSCRIPTIONS = [
   'github.issue-comment.created',
 ] as const;
 
-/** Ergon's assignments, which `ergon.work-assigned` automations fire on. */
-export const ERGON_SUBSCRIPTIONS = ['work-assignment.changed'] as const;
+/**
+ * Ergon's assignments, which `ergon.work-assigned` automations fire on, and
+ * its answers to the commands workflows' work steps send (docs/workflows.md,
+ * Acting on work).
+ */
+export const ERGON_SUBSCRIPTIONS = [
+  'work-assignment.changed',
+  'work-item.created',
+  'work-item.create-rejected',
+  'work-item.transition-completed',
+  'work-item.transition-rejected',
+] as const;
 
 /**
  * Hephaestus's answers to Kairos's `task.create` commands, the task
@@ -83,7 +93,10 @@ function withCatalogue(service: string, own: readonly string[]): string[] {
         seshat: withCatalogue('seshat', []),
         kriterion: withCatalogue('kriterion', []),
       },
-      send: { hephaestus: ['task.create', 'task.cancel'] },
+      send: {
+        hephaestus: ['task.create', 'task.cancel'],
+        ergon: ['work-item.create', 'work-item.transition'],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({

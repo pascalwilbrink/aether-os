@@ -2,7 +2,7 @@
 
 How Kairos runs work in steps: tasks one after another, waits, approvals by people, and branches that choose what comes next. Ergon (`../ergon/CLAUDE.md`) and Episteme (`../episteme/CLAUDE.md`) both leave configurable processes to Kairos.
 
-Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `approval`, `branch` and `end` steps, cancelling a run. Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
+Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), cancelling a run. Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
 
 ## Decisions
 
@@ -49,16 +49,17 @@ A step names what comes next; a step with no `next` ends the run, succeeded.
 | `approval` | Asks people with `task:approve` to approve or reject, with a `title` and `instructions`; with a `timeout` (up to 30 days), it stops waiting then. | `next` when approved; `onRejected` (none: the run fails, `APPROVAL_REJECTED`); `onTimeout` (none: the run fails, `APPROVAL_TIMED_OUT`) |
 | `branch` | Takes the first of its `cases` (1 to 20) whose `when` holds. | that case's `next`, else `otherwise` (none: the run ends, succeeded) |
 | `end` | Ends the run `succeeded` or `failed`, with a `message`. | – |
+| `work` | Acts in Ergon (Acting on work, below): `create` makes a work item in the run's project, `transition` moves one through its lifecycle. | `next` when Ergon did it (or the work item was already there); `onFailure` when Ergon refused it (none: the run fails, `STEP_FAILED`) |
 
 **Fields.** Texts (titles, instructions, template inputs) and conditions use the same names:
 
 - `trigger.*`: the fields of the automation's trigger, as in `automations.md` (`trigger.issue.number`, `trigger.schedule.date`, `trigger.task.id`, `trigger.workItem.id`, `trigger.workItem.title`, `trigger.agent.id`, …), or a start by hand's inputs (`trigger.input.<name>`). A workflow doesn't know which automations start it, so any trigger's fields are accepted when it's saved; one the trigger didn't have is empty in a text and missing in a condition. `trigger.issue.title` stays untrusted (`git.md`, Untrusted input): it's never pasted into a task's text but sent as an untrusted input, as automations do.
-- `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; event: `received`, `timed_out`; branch: `matched`, `otherwise`); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`; an event step `eventId` and the event's own fields (`steps.merged.pullRequest.url`), missing when it timed out.
+- `steps.<key>.<result>`: the latest result of an earlier step. Every step has `outcome` (task: `succeeded`, `failed`, `cancelled`, `rejected`; approval: `approved`, `rejected`, `timed_out`; wait: `elapsed`; event: `received`, `timed_out`; branch: `matched`, `otherwise`); a task also `taskId`, `failureReason`, `primaryArtifactId`; an approval `decidedBy` and `comment`; an event step `eventId` and the event's own fields (`steps.merged.pullRequest.url`), missing when it timed out; a work step `workItemId`, `status` (where the work item is now) and `failureReason` (its outcome `created`, `moved`, `unchanged` or `rejected`).
 - `run.id`, `workflow.id`, `automation.id` (missing in a run started by hand).
 
 **Conditions:** `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": {...} }`, `{ "field": "…", "equals": <string, number, boolean or null> }`, `{ "field": "…", "in": [...] }`, `{ "field": "…", "exists": true }`; at most 5 deep. A missing field equals nothing (not even `null`) and doesn't `exist`.
 
-**Checked when a version is saved** (`400` with a JSON Pointer per problem): `start` and every step a step names exist; every step is reachable from `start`; fields name known trigger fields, or a step that exists and a result its type has; an event step's `event` is in the catalogue, its `when` names that event's fields, and the `{{…}}` in its values name known fields; a loop must pass through a `task`, `wait`, `event` or `approval` step (a loop of branches alone would spin); at most 50 steps. Agents, templates and repository links aren't checked: Hephaestus checks them when a step asks, and a refusal fails the step (its `onFailure`).
+**Checked when a version is saved** (`400` with a JSON Pointer per problem): `start` and every step a step names exist; every step is reachable from `start`; fields name known trigger fields, or a step that exists and a result its type has; an event step's `event` is in the catalogue, its `when` names that event's fields, and the `{{…}}` in its values name known fields; a work step has exactly one of `create` and `transition`, and no untrusted field in its texts; a loop must pass through a `task`, `wait`, `event`, `approval` or `work` step (a loop of branches alone would spin); at most 50 steps. Agents, templates and repository links aren't checked: Hephaestus checks them when a step asks, and a refusal fails the step (its `onFailure`).
 
 ## Running
 
@@ -97,6 +98,34 @@ An event step waits for one of the event triggers' catalogue (`GET /v1/automatio
 
 An `ergon.work-assigned` automation (`automations.md`, Work assigned to agents) can start a workflow instead of the work item's task. Kairos reads the work item as the automation, as it does for a task (gone, closed or reassigned: the automation run is `skipped`), and the run keeps the work item (`workItemId`) and its context. Its fields are the work's (`trigger.workItem.id`, `.type`, `.title`, `trigger.agent.id`); a task step that names no agent runs the agent the work was assigned to, and every task step carries the **work context** `{ workItemId, organizationId, agentId (the step's agent), departmentId, teamId }`, so Ergon follows each of its tasks (a started task moves the work to `in_progress`, a succeeded one to `in_review`).
 
+### Acting on work
+
+```json
+"followUp": {
+  "type": "work",
+  "create": {
+    "type": "bug", "title": "Follow up on {{trigger.workItem.title}}",
+    "parentId": "{{trigger.workItem.id}}", "status": "todo",
+    "acceptanceCriteria": ["The customer has an answer"]
+  },
+  "next": "submit"
+},
+"submit": {
+  "type": "work",
+  "transition": { "action": "submit", "reason": "Drafted by {{steps.draft.taskId}}" },
+  "onFailure": "notify"
+}
+```
+
+A work step creates or moves Ergon's work (`../ergon/CLAUDE.md`, Commands): exactly one of `create` and `transition`.
+
+- **Sent as commands**, through Kairos's outbox to `ergon.commands`, so a run goes on when Ergon is back: `work-item.create` and `work-item.transition`, each with the step run's ID as its `eventId` (the idempotency key), as Kairos (a platform service: Ergon checks no permission, the broker is the trust boundary, but everything else, such as an archived project, an action its status doesn't allow, review required or open children). The step waits for Ergon's answer: `work-item.created` or `.create-rejected`, `work-item.transition-completed` or `.transition-rejected`. A run cancelled meanwhile ignores it.
+- **`create`**: `type`, `title`, `description`, `expectedOutcome`, `acceptanceCriteria` (texts, keyed `AC-1`, `AC-2`, … in Ergon; one that comes out empty is left out), `priority`, `status` (`backlog` or `todo`), `needsReview`, and `parentId` (the work it's part of, e.g. `{{trigger.workItem.id}}`; left empty, none). Always in the run's project, its source `automation`, created by Kairos. Not yet: assigning it (an assignment command), its department and team.
+- **`transition`**: `action` (`plan`, `defer`, `start`, `stop`, `submit`, `request_changes`, `approve`, `complete`, `cancel`, `reopen`; Ergon's lifecycle), `workItemId` (a text, e.g. `{{steps.followUp.workItemId}}`; left out, the work item the run is for, when Ergon's work started it) and `reason` (kept in the work's activity). No `If-Match`: the action applies to the work item as it is then. Work already where the action leads (moved by its task, `in_progress` when the task starts and `in_review` when it succeeds) is `unchanged`, not refused, so a workflow can say what it wants without racing Ergon. Only work in the run's project: another project's is refused (`NOT_FOUND`).
+- **Refused at once**, without sending anything: a transition with no work item (none named, and the run isn't for one: `WORK_ITEM_REQUIRED`), and a `workItemId` or `parentId` that isn't a UUID once filled in (`INVALID_WORK_ITEM_ID`); the step goes to `onFailure`, else the run fails.
+- **Untrusted input stays out**: an issue's title (`trigger.issue.title`) can't be used in a work step's texts (`400` when the version is saved), since it would become work content as if a person wrote it (`git.md`, Untrusted input); link the issue (`{{trigger.issue.url}}`) instead.
+- **No loops:** Ergon's events about work Kairos created or moved have Kairos as their actor, so they fire no event trigger (`automations.md`, The platform's events); an event step still sees them.
+
 ### Starting by hand
 
 `POST …/workflows/{workflowId}/runs` (`automation:manage`) starts the published version with `inputs` (at most 20, `trigger.input.<name>`), an optional repository link of the project, and the service account its tasks run as: one named (it needs a role in the project), or **the workflow's own**. The first start that needs it makes it, as an automation's is made (`automations.md`, Its own service account): in Pistis, with organization `member` and project `editor` in Polis, all with the caller's token, outside a transaction (two starts racing keep the first). Archiving the workflow disables it. The run has no automation (`automationId` null), records who started it (`startedBy`), and answers with its detail once every step that didn't have to wait has run. `409` when nothing is published (`WORKFLOW_NOT_PUBLISHED`) or the workflow is archived (`WORKFLOW_ARCHIVED`), and when the project doesn't accept writes. Its approvals notify the project's approvers like any other, linking to the project until Iris has workflow pages.
@@ -121,5 +150,6 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 ## Not yet
 
 - **Iris's pages** (workflows, their versions in an editor, runs and approvals, starting a run). Until then, an approval's notification links to the automation that started the run (the project, for a run started by hand).
-- Waiting for any of several events in one step, and for events outside the catalogue. Steps that act in Ergon (create or transition work), running steps in parallel, a task step that takes the work item's own brief.
+- Waiting for any of several events in one step, and for events outside the catalogue. Running steps in parallel, a task step that takes the work item's own brief.
+- Work steps that assign work, comment on it or link artifacts to it (Ergon has commands for creating and moving work only).
 - Events for the definitions (`workflow.*`), as Agora's.

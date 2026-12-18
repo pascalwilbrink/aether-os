@@ -410,3 +410,95 @@ describe('event steps', () => {
     });
   });
 });
+
+describe('work steps', () => {
+  it("creates work and moves it, using the run's fields", () => {
+    expect(
+      definitionProblems({
+        start: 'make',
+        steps: {
+          make: {
+            type: 'work',
+            create: {
+              type: 'bug',
+              title: 'Follow up on {{trigger.workItem.title}}',
+              parentId: '{{trigger.workItem.id}}',
+              acceptanceCriteria: ['Run {{run.id}} is linked'],
+            },
+            next: 'start',
+            onFailure: 'stop',
+          },
+          start: {
+            type: 'work',
+            transition: {
+              workItemId: '{{steps.make.workItemId}}',
+              action: 'plan',
+              reason: 'Made by {{workflow.id}}',
+            },
+            next: 'check',
+          },
+          check: {
+            type: 'branch',
+            cases: [
+              {
+                when: { field: 'steps.start.status', equals: 'todo' },
+                next: 'stop',
+              },
+            ],
+          },
+          stop: { type: 'end', outcome: 'failed' },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('wants exactly one of create and transition, and only known fields', () => {
+    expect(
+      pointers({
+        start: 'both',
+        steps: {
+          both: {
+            type: 'work',
+            create: { type: 'task', title: 'A' },
+            transition: { action: 'start' },
+            next: 'neither',
+          },
+          neither: { type: 'work', next: 'unknown' },
+          unknown: {
+            type: 'work',
+            transition: {
+              workItemId: '{{steps.both.taskId}}',
+              action: 'start',
+            },
+          },
+        },
+      }),
+    ).toEqual([
+      '/definition/steps/both',
+      '/definition/steps/neither',
+      '/definition/steps/unknown/transition/workItemId',
+    ]);
+  });
+
+  it("keeps an issue's title out of work", () => {
+    const problems = definitionProblems({
+      start: 'make',
+      steps: {
+        make: {
+          type: 'work',
+          create: {
+            type: 'bug',
+            title: '{{trigger.issue.title}}',
+            description: 'From {{trigger.issue.url}}',
+          },
+        },
+      },
+    });
+    expect(problems).toEqual([
+      {
+        pointer: '/definition/steps/make/create/title',
+        detail: expect.stringContaining('untrusted input'),
+      },
+    ]);
+  });
+});

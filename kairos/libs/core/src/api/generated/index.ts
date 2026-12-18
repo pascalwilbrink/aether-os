@@ -196,4 +196,7 @@ export type {
   WorkflowVersionRequest,
   WorkflowVersionResponse,
   WorkflowVersionStatus,
+  WorkflowWorkCreate,
+  WorkflowWorkTransition,
+  WorkStep,
 } from './types.gen.js';
