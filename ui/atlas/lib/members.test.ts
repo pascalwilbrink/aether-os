@@ -37,6 +37,7 @@ const person = (id: string, userId: string | null, name = id): Person => ({
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
   version: 1,
+  invitation: null,
 });
 
 const grant = (subject: string): ProjectMembership => ({
