@@ -3,12 +3,14 @@
  * (their organization role, once they've signed up), and searching and
  * filtering it in the browser. Tested (`people.test.ts`).
  */
-import type { OrganizationRole } from "./api/polis";
+import type { InvitationSummary, OrganizationRole } from "./api/polis";
 import { highestRole, type Member } from "./members";
 
 export type AccessState =
   | { kind: "member"; role: OrganizationRole; disabled: boolean }
   | { kind: "no_access" }
+  /** A pending invitation (`docs/invitations.md`): signed up or not, no access yet. */
+  | { kind: "invited"; role: InvitationSummary["role"]; signedUp: boolean }
   | { kind: "not_signed_up" };
 
 export interface PersonRow {
@@ -20,9 +22,11 @@ export interface PersonRow {
   departments: { id: string; name: string }[];
   teams: { id: string; name: string }[];
   access: AccessState;
+  /** Their current or last invitation, if any. */
+  invitation: InvitationSummary | null;
 }
 
-export type AccessFilter = "all" | "member" | "no_access" | "not_signed_up";
+export type AccessFilter = "all" | "member" | "no_access" | "invited" | "not_signed_up";
 
 export function personRows(
   persons: {
@@ -32,6 +36,7 @@ export function personRows(
     role: string | null;
     departmentIds: string[];
     userId: string | null;
+    invitation?: InvitationSummary | null;
   }[],
   departments: { id: string; name: string }[],
   /** Active teams with their members' person IDs. */
@@ -43,11 +48,13 @@ export function personRows(
   return persons
     .map((person) => {
       const member = person.userId ? memberByUser.get(person.userId) : undefined;
-      const access: AccessState =
-        person.userId === null
-          ? { kind: "not_signed_up" }
-          : member
-            ? { kind: "member", role: highestRole(member.roles), disabled: member.disabled }
+      const invitation = person.invitation ?? null;
+      const access: AccessState = member
+        ? { kind: "member", role: highestRole(member.roles), disabled: member.disabled }
+        : invitation?.status === "pending"
+          ? { kind: "invited", role: invitation.role, signedUp: person.userId !== null }
+          : person.userId === null
+            ? { kind: "not_signed_up" }
             : { kind: "no_access" };
       return {
         id: person.id,
@@ -62,6 +69,7 @@ export function personRows(
           .filter((team) => team.personIds.includes(person.id))
           .map((team) => ({ id: team.id, name: team.name })),
         access,
+        invitation,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -96,9 +104,15 @@ export function filterPeople(
 export function peopleTotals(rows: PersonRow[]) {
   return {
     people: rows.length,
-    signedUp: rows.filter((row) => row.access.kind !== "not_signed_up").length,
+    signedUp: rows.filter(
+      (row) =>
+        row.access.kind === "member" ||
+        row.access.kind === "no_access" ||
+        (row.access.kind === "invited" && row.access.signedUp),
+    ).length,
     withAccess: rows.filter((row) => row.access.kind === "member").length,
     awaitingAccess: rows.filter((row) => row.access.kind === "no_access").length,
+    invited: rows.filter((row) => row.access.kind === "invited").length,
     withoutDepartment: rows.filter((row) => row.departments.length === 0).length,
   };
 }

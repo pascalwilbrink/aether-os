@@ -11,6 +11,7 @@ import {
   type PersonRequest,
 } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
+import { invitationFrom } from "@/lib/invitations";
 import {
   departmentIdsOf,
   optionalTextOf,
@@ -38,9 +39,18 @@ export async function createPersonAction(
 ): Promise<FormState> {
   const path = orgPath(organizationId, "/people");
   const { accessToken } = await requireAdmin(organizationId, path);
+  // Invited with it when "Invite them" is checked (Polis takes it only on create).
+  let invitation: PersonRequest["invitation"];
+  if (form.get("invite") === "on") {
+    const parsed = invitationFrom(textOf(form, "invitationRole"), textOf(form, "invitationDays"));
+    if ("error" in parsed) {
+      return { error: parsed.error, values: valuesOf(form) };
+    }
+    invitation = parsed;
+  }
   let id: string;
   try {
-    id = (await createPerson(accessToken, organizationId, personOf(form))).id;
+    id = (await createPerson(accessToken, organizationId, { ...personOf(form), invitation })).id;
   } catch (error) {
     return { error: messageOf(error), values: valuesOf(form) };
   }

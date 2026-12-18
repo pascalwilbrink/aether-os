@@ -25,7 +25,7 @@ Someone signs in for the first time and sets up an organization (`../initium/CLA
 2. **Create the organization.** Initium's first step creates it in Polis with the person's own token, and Polis makes them its owner. Initium never acts with a token of its own: each service checks its own permissions.
 3. **A token for the organization.** Every later step needs a token scoped to the new organization. Pistis issues it, with the person's roles from Polis as claims (`org_roles`).
 4. **Set it up.** Each of these steps is optional and can come in any order: departments and teams, a first project (Polis), the organization's model key (passed straight to Pylon, which stores it in OpenBao), and colleagues. Each colleague becomes a Polis person with an invitation for their role (`invitations.md`): Polis grants it at once to someone signed up with a verified address, and Kerykes emails the rest.
-5. **Colleagues join.** When an invited colleague signs up with that verified address, Polis links them to their person and grants the role; the inviter is told. In Atlas, an owner or admin changes or removes roles.
+5. **Colleagues join.** When an invited colleague signs up with that verified address, Polis links them to their person and grants the role; the inviter is told. In Atlas, an owner or admin follows invitations (the Invitations page, revoking pending ones), invites more people from the People pages, and changes or removes roles.
 
 ```mermaid
 sequenceDiagram
@@ -57,7 +57,7 @@ sequenceDiagram
     Note over Polis: a colleague who signs up later with the verified address is granted the role then
 ```
 
-**Not built yet:** Initium's screens (it's an API only), Atlas's invitation pages, a real email service (Kerykes writes emails to its log until there is one), password reset and email verification in Pistis.
+**Not built yet:** Initium's screens (it's an API only), Atlas's `requireVerifiedEmail` setting, a real email service (Kerykes writes emails to its log until there is one), password reset and email verification in Pistis.
 
 ## 2. Building and publishing an agent
 
