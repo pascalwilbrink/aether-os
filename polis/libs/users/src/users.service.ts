@@ -72,6 +72,7 @@ export class UsersService {
         displayName: payload.displayName,
         email: payload.email,
         status: payload.status,
+        emailVerified: payload.emailVerified ?? false,
         // When Pistis created the user: this event's time only for
         // `user.created`; a first sight through a later event (the backfill)
         // has no better one.
@@ -80,7 +81,14 @@ export class UsersService {
         version: event.aggregateVersion,
       })
       .orUpdate(
-        ['display_name', 'email', 'status', 'received_at', 'version'],
+        [
+          'display_name',
+          'email',
+          'status',
+          'email_verified',
+          'received_at',
+          'version',
+        ],
         ['id'],
         { overwriteCondition: { where: 'copy.version < EXCLUDED.version' } },
       )

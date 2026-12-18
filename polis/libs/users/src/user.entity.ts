@@ -22,6 +22,14 @@ export class UserEntity {
   @Column({ type: 'text' })
   status: 'active' | 'disabled';
 
+  /**
+   * Whether Pistis says `email` is verified (its `emailVerified`; false
+   * from events published before it had it). Invitations apply only to
+   * verified addresses while the organization requires it.
+   */
+  @Column({ type: 'boolean', default: false })
+  emailVerified: boolean;
+
   /** When Pistis created the user (the event's `occurredAt`). */
   @Column({ type: 'timestamptz' })
   createdAt: Date;

@@ -61,6 +61,10 @@ export class AccountsService {
     const user = await this.users.create({
       displayName: dto.displayName,
       email: dto.email,
+      // Verified when the first identity verified this very address.
+      emailVerified:
+        dto.provider?.emailVerified === true &&
+        sameAddress(dto.provider.email, dto.email),
     });
     if (dto.password) {
       await this.passwords.setUp(user.id, dto.password);
@@ -140,6 +144,7 @@ export class AccountsService {
     const created = await this.users.create({
       displayName: identity.displayName ?? identity.email ?? 'New user',
       email: identity.email,
+      emailVerified: identity.emailVerified,
     });
     const link = await this.providers.link(created.id, {
       provider: identity.provider,
@@ -152,4 +157,12 @@ export class AccountsService {
 
     return { user, created: true };
   }
+}
+
+function sameAddress(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const left = a?.trim().toLowerCase();
+  return Boolean(left) && left === b?.trim().toLowerCase();
 }

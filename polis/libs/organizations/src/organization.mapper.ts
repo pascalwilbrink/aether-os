@@ -18,6 +18,7 @@ export class OrganizationMapper {
       name: dto.name,
       slug: dto.slug,
       status: 'active',
+      settings: {},
       createdBy,
       createdAt: now,
       updatedAt: now,

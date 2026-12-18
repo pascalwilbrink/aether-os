@@ -21,6 +21,14 @@ export interface UserInfo {
   status: 'active' | 'disabled';
 }
 
+/** A person invited into an organization, as Polis has them now. */
+export interface InviteeInfo {
+  /** The address the invitation is sent to (the person's, in lowercase). */
+  email: string;
+  /** The person's current or last invitation, or null. */
+  invitation: { id: string; status: string } | null;
+}
+
 /** An active assignment on a work item in Ergon. */
 export interface WorkAssigneeInfo {
   kind: 'person' | 'team' | 'agent' | 'council';
@@ -62,6 +70,19 @@ export abstract class Directory {
     organizationId: string,
     personId: string,
   ): Promise<string | null>;
+
+  /** An organization's name, or null when Polis doesn't know it. */
+  abstract organizationName(organizationId: string): Promise<string | null>;
+
+  /**
+   * A person of the organization with their address and current invitation
+   * (Polis), or null when there's no such person: who an invitation's email
+   * goes to, and whether it's still pending.
+   */
+  abstract invitee(
+    organizationId: string,
+    personId: string,
+  ): Promise<InviteeInfo | null>;
 
   /**
    * A work item's active assignments (Ergon; work in a project only), or

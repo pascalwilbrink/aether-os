@@ -211,9 +211,9 @@ Knowledge governance (`../episteme/CLAUDE.md`, `../contracts/episteme.asyncapi.y
 | `knowledge-version.published` | `resource`, `version`, `previousVersionId` | Seshat (indexes it where the resource belongs, reading it from Episteme's API, and answers with `knowledge-indexing.*`), later Kerykes |
 | `knowledge-version.withdrawn` | `resourceId`, `version`, `reason` (`superseded`, `resource_archived`) | Seshat (reads the resource again: its item holds only the published version) |
 
-### Invitations (Proposal)
+### Invitations
 
-From `invitations.md`; not published yet. On `polis.events`, with the invitation as aggregate: `person-invitation.created` (`invitationId`, `personId`, `role`, `expiresAt`), `.accepted` (adds `userId`, `membershipId`, null when they were a member already), `.revoked` (`reason`: `revoked`, `inviter_lost_access`) and `.expired`. Also `organization-settings.updated` (`organizationId`, `changed`), for the `requireVerifiedEmail` setting. Pistis's user events gain `emailVerified`. Consumers: Kerykes (emails to the invited address and the inviter), Iris, Atlas.
+From `invitations.md`. On `polis.events`, with the invitation as aggregate, each with `invitationId`, `personId` and `invitedBy`: `person-invitation.created` (adds `role`, `expiresAt`), `.accepted` (adds `userId`, `role`, `membershipId`, null when they were a member already), `.revoked` (adds `reason`: `revoked`, `inviter_lost_access`, `person_deleted`) and `.expired`. Also `organization-settings.updated` (`organizationId`, `changed`, `invitations`), for the `requireVerifiedEmail` setting. Pistis's user events carry `emailVerified`. Consumers: Kerykes (`.created`: the email to the invited address; `.accepted`, `.expired`: the inviter), later Atlas.
 
 ### Initium (`initium.events`)
 

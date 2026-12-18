@@ -24,6 +24,9 @@ export const POLIS_SUBSCRIPTIONS = [
   'project-membership.granted',
   'project-membership.role-changed',
   'project-membership.revoked',
+  'person-invitation.created',
+  'person-invitation.accepted',
+  'person-invitation.expired',
 ] as const;
 
 /** Hephaestus's events that need people (docs/notifications.md, Notifications). */

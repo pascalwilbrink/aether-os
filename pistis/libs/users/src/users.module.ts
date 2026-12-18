@@ -24,6 +24,7 @@ import {
   UsersController,
 } from './users.controller.js';
 import { UsersService } from './users.service.js';
+import { VerifiedEmails } from './verified-emails.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { UsersService } from './users.service.js';
   providers: [
     UsersService,
     UserMapper,
+    VerifiedEmails,
     UserProvidersService,
     UserProviderMapper,
     AccountsService,

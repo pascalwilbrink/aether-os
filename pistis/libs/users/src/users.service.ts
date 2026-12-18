@@ -22,6 +22,7 @@ import {
 import { UserEntity } from './user.entity.js';
 import { UserMapper, type NewUser } from './user.mapper.js';
 import { UserDisabledError } from './users.errors.js';
+import { VerifiedEmails } from './verified-emails.js';
 
 /** How many users one transaction of `announce` publishes. */
 const ANNOUNCE_BATCH = 500;
@@ -39,6 +40,7 @@ export class UsersService {
     private readonly users: Repository<UserEntity>,
     private readonly mapper: UserMapper,
     private readonly events: PistisEvents,
+    private readonly verifiedEmails: VerifiedEmails,
   ) {}
 
   /**
@@ -88,11 +90,20 @@ export class UsersService {
   async update(userId: string, dto: UpdateUserRequest): Promise<UserResponse> {
     const entity = await this.load(userId, true);
     assertIfMatch(entity.version, `User ${userId}`);
-    const before = { displayName: entity.displayName, email: entity.email };
+    const before = {
+      displayName: entity.displayName,
+      email: entity.email,
+      emailVerified: entity.emailVerified,
+    };
     this.mapper.applyTo(entity, dto, new Date());
+    entity.emailVerified = await this.verifiedEmails.isVerified(
+      entity.id,
+      entity.email,
+    );
     if (
       before.displayName === entity.displayName &&
-      before.email === entity.email
+      before.email === entity.email &&
+      before.emailVerified === entity.emailVerified
     ) {
       // Nothing changed: no new version, no event.
       return this.mapper.toResponse(await this.load(userId));
@@ -161,6 +172,29 @@ export class UsersService {
     await this.load(userId, true);
   }
 
+  /**
+   * Works out again whether the user's address is verified, after their
+   * identities changed (linked, unlinked, a sign-in reporting a new
+   * address): a change is a new version and `user.updated`. In the
+   * caller's transaction.
+   */
+  @Transactional()
+  async refreshEmailVerified(userId: string): Promise<void> {
+    const entity = await this.load(userId, true);
+    const verified = await this.verifiedEmails.isVerified(
+      entity.id,
+      entity.email,
+    );
+    if (verified === entity.emailVerified) {
+      return;
+    }
+    entity.emailVerified = verified;
+    entity.updatedAt = new Date();
+    entity.version += 1;
+    await this.users.save(entity);
+    await this.publish('user.updated', entity);
+  }
+
   /** Records a sign-in; `USER_DISABLED` for a disabled user. */
   @Transactional()
   async recordSignIn(userId: string, now: Date): Promise<UserResponse> {
@@ -214,6 +248,7 @@ export class UsersService {
         displayName: entity.displayName,
         email: entity.email,
         status: entity.status,
+        emailVerified: entity.emailVerified,
       },
     });
   }

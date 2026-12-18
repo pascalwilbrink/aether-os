@@ -111,7 +111,7 @@ describe('Onboarding (e2e)', () => {
       invited.body.steps.invitations.invitations.map(
         (i: { outcome: string }) => i.outcome,
       ),
-    ).toEqual(['member', 'awaiting_sign_up']);
+    ).toEqual(['member', 'invited']);
 
     const completed = await owner
       .post(`/v1/onboardings/${id}/complete`)

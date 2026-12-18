@@ -44,6 +44,7 @@ import {
   PylonGateway,
   type Created,
   type GroupKind,
+  type PersonInvitation,
 } from './upstream/index.js';
 
 type Response = ApiTypes.OnboardingResponse;
@@ -351,6 +352,7 @@ export class OnboardingService {
     const sub = caller.principal.sub;
     const progress: (keyof InvitationItem)[] = [
       'personId',
+      'invitationId',
       'membershipId',
       'outcome',
     ];
@@ -388,24 +390,18 @@ export class OnboardingService {
         o.steps.invitations.invitations[index].personId = person.id;
         return [];
       });
-      let membershipId: string | null = null;
-      if (person.userId) {
-        try {
-          membershipId = (
-            await this.polis.createMembership(caller.token, organizationId, {
-              subject: person.userId,
-              roles: [invitation.role],
-            })
-          ).id;
-        } catch (error) {
-          // They're a member already (an earlier attempt, or before).
-          if (!isUpstreamProblem(error, 'MEMBERSHIP_EXISTS')) throw error;
-        }
-      }
+      const invited = await this.invite(
+        caller,
+        organizationId,
+        person.id,
+        invitation,
+      );
       await this.change(id, sub, (o) => {
         const item = o.steps.invitations.invitations[index];
-        item.membershipId = membershipId;
-        item.outcome = person.userId ? 'member' : 'awaiting_sign_up';
+        item.invitationId = invited?.id ?? null;
+        item.membershipId = invited?.membershipId ?? null;
+        item.outcome =
+          !invited || invited.status === 'accepted' ? 'member' : 'invited';
         return [];
       });
     }
@@ -558,6 +554,29 @@ export class OnboardingService {
       );
       if (!found) throw error;
       return found;
+    }
+  }
+
+  /**
+   * Invites the colleague's person in Polis, which grants the role once
+   * they're linked to a user with a verified address (at once when they've
+   * signed up). Null when they have access already; the pending invitation
+   * of an earlier attempt when there is one.
+   */
+  private async invite(
+    { token }: Caller,
+    organizationId: string,
+    personId: string,
+    invitation: InvitationItem,
+  ): Promise<PersonInvitation | null> {
+    try {
+      return await this.polis.invitePerson(token, organizationId, personId, {
+        role: invitation.role,
+      });
+    } catch (error) {
+      if (isUpstreamProblem(error, 'PERSON_HAS_ACCESS')) return null;
+      if (!isUpstreamProblem(error, 'INVITATION_PENDING')) throw error;
+      return this.polis.personInvitation(token, organizationId, personId);
     }
   }
 

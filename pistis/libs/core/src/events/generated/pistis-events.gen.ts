@@ -12,6 +12,10 @@ export interface UserCreated {
    */
   email: string | null;
   status: 'active' | 'disabled';
+  /**
+   * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+   */
+  emailVerified?: boolean;
 }
 
 /**
@@ -25,6 +29,10 @@ export interface UserDisabled {
    */
   email: string | null;
   status: 'active' | 'disabled';
+  /**
+   * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+   */
+  emailVerified?: boolean;
 }
 
 /**
@@ -38,6 +46,10 @@ export interface UserEnabled {
    */
   email: string | null;
   status: 'active' | 'disabled';
+  /**
+   * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+   */
+  emailVerified?: boolean;
 }
 
 /**
@@ -51,6 +63,10 @@ export interface UserUpdated {
    */
   email: string | null;
   status: 'active' | 'disabled';
+  /**
+   * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+   */
+  emailVerified?: boolean;
 }
 
 /** Every Pistis event type, mapped to its payload. */

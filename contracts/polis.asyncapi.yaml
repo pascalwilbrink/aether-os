@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Polis events
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Events Polis publishes to the `polis.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -64,6 +64,11 @@ channels:
       personCreated: { $ref: "#/components/messages/personCreated" }
       personUpdated: { $ref: "#/components/messages/personUpdated" }
       personDeleted: { $ref: "#/components/messages/personDeleted" }
+      personInvitationCreated: { $ref: "#/components/messages/personInvitationCreated" }
+      personInvitationAccepted: { $ref: "#/components/messages/personInvitationAccepted" }
+      personInvitationRevoked: { $ref: "#/components/messages/personInvitationRevoked" }
+      personInvitationExpired: { $ref: "#/components/messages/personInvitationExpired" }
+      organizationSettingsUpdated: { $ref: "#/components/messages/organizationSettingsUpdated" }
       teamCreated: { $ref: "#/components/messages/teamCreated" }
       teamUpdated: { $ref: "#/components/messages/teamUpdated" }
       teamArchived: { $ref: "#/components/messages/teamArchived" }
@@ -93,6 +98,11 @@ operations:
       - $ref: "#/channels/polisEvents/messages/personCreated"
       - $ref: "#/channels/polisEvents/messages/personUpdated"
       - $ref: "#/channels/polisEvents/messages/personDeleted"
+      - $ref: "#/channels/polisEvents/messages/personInvitationCreated"
+      - $ref: "#/channels/polisEvents/messages/personInvitationAccepted"
+      - $ref: "#/channels/polisEvents/messages/personInvitationRevoked"
+      - $ref: "#/channels/polisEvents/messages/personInvitationExpired"
+      - $ref: "#/channels/polisEvents/messages/organizationSettingsUpdated"
       - $ref: "#/channels/polisEvents/messages/teamCreated"
       - $ref: "#/channels/polisEvents/messages/teamUpdated"
       - $ref: "#/channels/polisEvents/messages/teamArchived"
@@ -285,6 +295,56 @@ components:
             properties:
               eventType: { const: person.deleted }
               payload: { $ref: "#/components/schemas/PersonDeleted" }
+    personInvitationCreated:
+      name: person-invitation.created
+      summary: "A person was invited into the organization with a role."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: person-invitation.created }
+              payload: { $ref: "#/components/schemas/PersonInvitationCreated" }
+    personInvitationAccepted:
+      name: person-invitation.accepted
+      summary: "An invitation was applied: the person's user got the role (`membershipId`), or was a member already (null). `membership.granted` is in the same transaction."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: person-invitation.accepted }
+              payload: { $ref: "#/components/schemas/PersonInvitationAccepted" }
+    personInvitationRevoked:
+      name: person-invitation.revoked
+      summary: "An invitation was revoked: by an owner or admin, because its inviter lost access by the time it would apply, or because the person was deleted."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: person-invitation.revoked }
+              payload: { $ref: "#/components/schemas/PersonInvitationRevoked" }
+    personInvitationExpired:
+      name: person-invitation.expired
+      summary: "An invitation expired before it was applied."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: person-invitation.expired }
+              payload: { $ref: "#/components/schemas/PersonInvitationExpired" }
+    organizationSettingsUpdated:
+      name: organization-settings.updated
+      summary: "An owner changed the organization's settings."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization-settings.updated }
+              payload: { $ref: "#/components/schemas/OrganizationSettingsUpdated" }
 
     teamCreated:
       name: team.created
@@ -476,6 +536,65 @@ components:
       required: [personId]
       properties:
         personId: { $ref: "#/components/schemas/Uuid" }
+    PersonInvitationCreated:
+      type: object
+      additionalProperties: false
+      description: IDs and the role only; the invited address is read from Polis's API (the person).
+      required: [invitationId, personId, role, invitedBy, expiresAt]
+      properties:
+        invitationId: { $ref: "#/components/schemas/Uuid" }
+        personId: { $ref: "#/components/schemas/Uuid" }
+        role: { enum: [admin, member, viewer] }
+        invitedBy: { type: string, description: "The inviter's `sub`." }
+        expiresAt: { type: string, format: date-time }
+    PersonInvitationAccepted:
+      type: object
+      additionalProperties: false
+      required: [invitationId, personId, userId, role, invitedBy, membershipId]
+      properties:
+        invitationId: { $ref: "#/components/schemas/Uuid" }
+        personId: { $ref: "#/components/schemas/Uuid" }
+        userId: { $ref: "#/components/schemas/Uuid" }
+        role: { enum: [admin, member, viewer] }
+        invitedBy: { type: string }
+        membershipId:
+          description: The membership granted; null when the user was a member already.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    PersonInvitationRevoked:
+      type: object
+      additionalProperties: false
+      required: [invitationId, personId, invitedBy, reason]
+      properties:
+        invitationId: { $ref: "#/components/schemas/Uuid" }
+        personId: { $ref: "#/components/schemas/Uuid" }
+        invitedBy: { type: string }
+        reason: { enum: [revoked, inviter_lost_access, person_deleted] }
+    PersonInvitationExpired:
+      type: object
+      additionalProperties: false
+      required: [invitationId, personId, invitedBy]
+      properties:
+        invitationId: { $ref: "#/components/schemas/Uuid" }
+        personId: { $ref: "#/components/schemas/Uuid" }
+        invitedBy: { type: string }
+    OrganizationSettingsUpdated:
+      type: object
+      additionalProperties: false
+      description: The settings as they are now and which keys changed; settings hold no personal data.
+      required: [organizationId, changed, invitations]
+      properties:
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        changed:
+          type: array
+          items: { enum: [invitations.requireVerifiedEmail] }
+        invitations:
+          type: object
+          additionalProperties: false
+          required: [requireVerifiedEmail]
+          properties:
+            requireVerifiedEmail: { type: boolean }
     TeamCreated: { $ref: "#/components/schemas/TeamChanged" }
     TeamUpdated: { $ref: "#/components/schemas/TeamChanged" }
     TeamArchived: { $ref: "#/components/schemas/TeamChanged" }

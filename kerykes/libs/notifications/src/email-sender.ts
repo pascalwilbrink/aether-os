@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 
 export interface EmailMessage {
@@ -35,6 +36,34 @@ export class SmtpEmailSender extends EmailSender {
   /** Whether the server answers and takes Kerykes's login, for `/health`. */
   async verify(): Promise<void> {
     await this.transport.verify();
+  }
+}
+
+/**
+ * Writes each email to the log instead of sending it (`EMAIL_DRIVER=log`):
+ * for development, and for a deployment without an email service yet.
+ * Counts as sent. The log holds the address and the text, so it's no
+ * replacement for a real sender in production.
+ */
+export class LogEmailSender extends EmailSender {
+  private readonly logger = new Logger('Email');
+
+  constructor(private readonly from: string) {
+    super();
+  }
+
+  send(message: EmailMessage): Promise<void> {
+    this.logger.log(
+      [
+        `Email (not sent, EMAIL_DRIVER=log)`,
+        `From: ${this.from}`,
+        `To: ${message.to}`,
+        `Subject: ${message.subject}`,
+        '',
+        message.text,
+      ].join('\n'),
+    );
+    return Promise.resolve();
   }
 }
 

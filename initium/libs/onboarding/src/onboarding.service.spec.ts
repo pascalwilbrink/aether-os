@@ -444,28 +444,39 @@ describe('OnboardingService', () => {
     ).toHaveLength(1);
   });
 
-  it('records colleagues, giving access to those who have signed up', async () => {
+  it('invites colleagues, giving access at once to those who have signed up', async () => {
     const { id, org } = await withOrganization();
     polis.signedUp.set('ada@example.com', 'ada-sub');
-    polis.fail('createMembership');
+    // Ben's invitation is made, but the answer is lost.
+    polis.fail('invitePerson', 'lost');
     const body = {
       invitations: [
-        { name: 'Ada', email: 'Ada@Example.com', role: 'admin' as const },
         { name: 'Ben', email: 'ben@example.com', role: 'member' as const },
+        { name: 'Ada', email: 'Ada@Example.com', role: 'admin' as const },
       ],
     };
     expect((await problem(service.invitations(id, org, body))).status).toBe(
       503,
     );
     const done = await service.invitations(id, org, body);
+    const ben = polis.invitations.find((i) => i.role === 'member')!;
+    const ada = polis.invitations.find((i) => i.role === 'admin')!;
     expect(done.steps.invitations.invitations).toMatchObject([
-      { email: 'ada@example.com', outcome: 'member', role: 'admin' },
       {
         email: 'ben@example.com',
-        outcome: 'awaiting_sign_up',
+        outcome: 'invited',
+        invitationId: ben.id,
         membershipId: null,
       },
+      {
+        email: 'ada@example.com',
+        outcome: 'member',
+        role: 'admin',
+        invitationId: ada.id,
+        membershipId: ada.membershipId,
+      },
     ]);
+    expect(polis.invitations).toHaveLength(2);
     expect(polis.persons).toHaveLength(2);
     expect(
       polis.memberships.find((m) => m.subject === 'ada-sub')?.roles,
@@ -479,6 +490,7 @@ describe('OnboardingService', () => {
     });
     expect(self.steps.invitations.invitations[0]).toMatchObject({
       outcome: 'member',
+      invitationId: null,
       membershipId: null,
     });
   });

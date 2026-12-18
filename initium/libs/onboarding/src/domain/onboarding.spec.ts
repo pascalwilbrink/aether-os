@@ -197,6 +197,7 @@ describe('onboarding rules', () => {
         role: 'member',
         departmentKeys: ['eng'],
         personId: null,
+        invitationId: null,
         membershipId: null,
         outcome: 'pending',
       },

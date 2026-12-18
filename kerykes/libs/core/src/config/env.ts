@@ -36,11 +36,13 @@ export const zEnv = z
     /** Iris, which emails link to. */
     IRIS_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
     /**
-     * `none`: no email (in-app only; deliveries are recorded as skipped);
-     * `smtp`: through `SMTP_URL` (Mailpit locally; Resend and SES accept
-     * SMTP too).
+     * `log` (the default): each email written to Kerykes's log instead of
+     * sent, for development and until there's an email service (the log
+     * then holds addresses: not for production); `none`: no email (in-app
+     * only; deliveries are recorded as skipped); `smtp`: through `SMTP_URL`
+     * (Mailpit locally; Resend and SES accept SMTP too).
      */
-    EMAIL_DRIVER: z.enum(['none', 'smtp']).default('none'),
+    EMAIL_DRIVER: z.enum(['log', 'none', 'smtp']).default('log'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     /** The sender, e.g. `Aether-os <notifications@example.com>`. */
     EMAIL_FROM: z

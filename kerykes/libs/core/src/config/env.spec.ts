@@ -16,7 +16,7 @@ describe('Kerykes env', () => {
       PISTIS_CLIENT_ID: 'kerykes',
       OUTBOX_RELAY_INTERVAL_MS: 1000,
       IRIS_URL: 'http://localhost:3000',
-      EMAIL_DRIVER: 'none',
+      EMAIL_DRIVER: 'log',
       EMAIL_POLL_INTERVAL_MS: 5000,
       EMAIL_MAX_ATTEMPTS: 5,
       EMAIL_RETRY_BACKOFF_MS: 30_000,

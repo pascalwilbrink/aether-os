@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -228,11 +228,12 @@ paths:
       description: |
         Records each colleague as a person of the organization in Polis (in
         the departments of the `structure` step named by `departmentKeys`),
-        which links them to their Pistis user by email address. Someone who
-        has signed up already gets access at once, a membership with the
-        `role` (`member`); someone who hasn't is `awaiting_sign_up`: an
-        owner or admin gives them access in Atlas once they have signed up.
-        Nobody is emailed yet.
+        which links them to their Pistis user by email address, and invites
+        them with the `role` (Polis's invitations, `docs/invitations.md`).
+        Polis grants it as a membership as soon as the person is linked to a
+        user with a verified address (at once for someone who has signed up:
+        `member`), or when they sign up later (`invited`); Kerykes emails
+        the invitation. Someone who has access already is `member`.
       requestBody:
         required: true
         content:
@@ -616,7 +617,16 @@ components:
     Invitation:
       type: object
       required:
-        [name, email, role, departmentKeys, personId, membershipId, outcome]
+        [
+          name,
+          email,
+          role,
+          departmentKeys,
+          personId,
+          invitationId,
+          membershipId,
+          outcome,
+        ]
       properties:
         name: { type: string }
         email: { type: string, description: In lowercase. }
@@ -629,17 +639,21 @@ components:
             description: The person in Polis,
             once recorded.,
           }
+        invitationId:
+          type: [string, "null"]
+          format: uuid
+          description: Their invitation in Polis (null when they had access already).
         membershipId:
           type: [string, "null"]
           format: uuid
-          description: Their membership, when Initium created it (null when they had one already).
+          description: The membership Polis granted for the invitation, once it has (null when they had one already, or until they sign up).
         outcome:
           type: string
           description: |
             `pending`: not recorded yet. `member`: they have access.
-            `awaiting_sign_up`: recorded as a person; access is given in Atlas
-            once they have signed up.
-          enum: [pending, member, awaiting_sign_up]
+            `invited`: recorded as a person and invited; Polis grants the
+            role when they sign up with a verified address.
+          enum: [pending, member, invited]
     OnboardingPage:
       type: object
       required: [items, nextCursor]

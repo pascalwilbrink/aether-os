@@ -13,6 +13,7 @@ import {
 
 import {
   Directory,
+  type InviteeInfo,
   type MemberInfo,
   type ProjectGrantInfo,
   type UserInfo,
@@ -167,6 +168,35 @@ export class HttpDirectory extends Directory {
       }),
     );
     return person?.userId ?? null;
+  }
+
+  async organizationName(organizationId: string): Promise<string | null> {
+    const organization = await this.call('Polis', () =>
+      PolisApi.getOrganization({
+        client: this.polis,
+        path: { organizationId },
+      }),
+    );
+    return organization?.name ?? null;
+  }
+
+  async invitee(
+    organizationId: string,
+    personId: string,
+  ): Promise<InviteeInfo | null> {
+    const person = await this.call('Polis', () =>
+      PolisApi.getPerson({
+        client: this.polis,
+        path: { organizationId, personId },
+      }),
+    );
+    if (!person) return null;
+    return {
+      email: person.email,
+      invitation: person.invitation
+        ? { id: person.invitation.id, status: person.invitation.status }
+        : null,
+    };
   }
 
   async workAssignments(

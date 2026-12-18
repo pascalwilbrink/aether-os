@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, Not, type Repository } from 'typeorm';
+import { In, IsNull, MoreThan, Not, type Repository } from 'typeorm';
 
 import {
-  AccessControl,
+  currentPrincipal,
   findPage,
   isUniqueViolation,
   OnDomainEvent,
@@ -12,17 +12,22 @@ import {
   type DomainEvent,
   type Page,
   type PageRequest,
+  type PolisEventPayloads,
   assertIfMatch,
+  ValidationProblemException,
 } from '@polis/core';
 import { OrganizationsService } from '@polis/organizations';
 import { UsersService, type UserSnapshot } from '@polis/users';
 
+import type { InvitationRequest } from './dto/invitation.request.js';
+import type { InvitationResponse } from './dto/invitation.response.js';
 import type { PersonRequest } from './dto/person.request.js';
 import type { PersonResponse } from './dto/person.response.js';
 import { PersonDepartmentsService } from './person-departments.service.js';
 import { PersonEntity } from './person.entity.js';
 import { PersonEmailTakenError } from './person.errors.js';
 import { PersonMapper, personFields } from './person.mapper.js';
+import { PersonInvitationsService } from './person-invitations.service.js';
 
 /**
  * The people of an organization: their name, email address, description,
@@ -31,7 +36,8 @@ import { PersonMapper, personFields } from './person.mapper.js';
  * address: when exactly one user has the person's address and no other
  * person of the organization is linked to that user, on creation, on a new
  * address, or when such a user is created later (Pistis's `user.created`).
- * Persons grant nothing; roles stay on memberships.
+ * Persons grant nothing; roles stay on memberships, which an invitation
+ * of the person grants once they're linked (`PersonInvitationsService`).
  */
 /** How many persons one transaction of `announce` publishes. */
 const ANNOUNCE_BATCH = 500;
@@ -46,7 +52,7 @@ export class PersonsService {
     private readonly departments: PersonDepartmentsService,
     private readonly users: UsersService,
     private readonly events: PolisEvents,
-    private readonly access: AccessControl,
+    private readonly invitations: PersonInvitationsService,
   ) {}
 
   @Transactional()
@@ -58,7 +64,7 @@ export class PersonsService {
     const entity = this.mapper.toEntity(
       dto,
       organizationId,
-      this.access.principal().sub,
+      callerSub(),
       new Date(),
     );
     entity.userId = await this.userFor(organizationId, entity.email, entity.id);
@@ -76,8 +82,20 @@ export class PersonsService {
       dto.departmentIds ?? [],
     );
     await this.emitChanged('person.created', entity, departmentIds);
+    const invitation = dto.invitation
+      ? await this.invitations.invite(entity, dto.invitation)
+      : null;
 
-    return this.mapper.toResponse(entity, departmentIds);
+    return this.mapper.toResponse(
+      entity,
+      departmentIds,
+      invitation && {
+        id: invitation.id,
+        role: invitation.role,
+        status: invitation.status,
+        expiresAt: invitation.expiresAt,
+      },
+    );
   }
 
   async list(
@@ -86,10 +104,13 @@ export class PersonsService {
   ): Promise<Page<PersonResponse>> {
     await this.organizations.assertExists(organizationId);
     const { departmentId, userId, ...page } = query;
-    let ids: string[] | undefined;
+    let inDepartment: string[] | undefined;
     if (departmentId) {
-      ids = await this.departments.personIdsIn(organizationId, departmentId);
-      if (ids.length === 0) {
+      inDepartment = await this.departments.personIdsIn(
+        organizationId,
+        departmentId,
+      );
+      if (inDepartment.length === 0) {
         return { items: [], nextCursor: null };
       }
     }
@@ -99,20 +120,24 @@ export class PersonsService {
         where: {
           organizationId,
           ...(userId ? { userId } : {}),
-          ...(ids ? { id: ids } : {}),
+          ...(inDepartment ? { id: inDepartment } : {}),
         },
         sortBy: 'createdAt',
         direction: 'DESC',
       },
       page,
     );
-    const departments = await this.departments.of(
-      entities.items.map((entity) => entity.id),
-    );
+    const ids = entities.items.map((entity) => entity.id);
+    const departments = await this.departments.of(ids);
+    const invitations = await this.invitations.summaries(ids);
 
     return {
       items: entities.items.map((entity) =>
-        this.mapper.toResponse(entity, departments.get(entity.id) ?? []),
+        this.mapper.toResponse(
+          entity,
+          departments.get(entity.id) ?? [],
+          invitations.get(entity.id) ?? null,
+        ),
       ),
       nextCursor: entities.nextCursor,
     };
@@ -153,6 +178,17 @@ export class PersonsService {
     dto: PersonRequest,
   ): Promise<PersonResponse> {
     await this.organizations.assertAcceptsWrites(organizationId);
+    if (dto.invitation) {
+      throw new ValidationProblemException([
+        {
+          pointer: '/invitation',
+          parameter: null,
+          code: 'INVALID',
+          detail:
+            'Only for creating a person: invite with POST …/persons/{personId}/invitation.',
+        },
+      ]);
+    }
     const entity = await this.load(organizationId, personId, true);
     assertIfMatch(entity.version, `Person ${personId}`);
     const fields = personFields(dto);
@@ -173,7 +209,7 @@ export class PersonsService {
       dto.departmentIds ?? [],
     );
     if (!fieldsChanged && !changed) {
-      return this.mapper.toResponse(entity, departmentIds);
+      return this.withInvitation(entity, departmentIds);
     }
     entity.updatedAt = new Date();
     entity.version += 1;
@@ -186,8 +222,71 @@ export class PersonsService {
       throw error;
     }
     await this.emitChanged('person.updated', entity, departmentIds);
+    await this.invitations.applyFor(entity);
 
-    return this.mapper.toResponse(entity, departmentIds);
+    return this.withInvitation(entity, departmentIds);
+  }
+
+  /** Invites the person (`../docs/invitations.md`); applied at once when it can be. */
+  @Transactional()
+  async invite(
+    organizationId: string,
+    personId: string,
+    dto: InvitationRequest,
+  ): Promise<InvitationResponse> {
+    await this.organizations.assertAcceptsWrites(organizationId);
+    const entity = await this.load(organizationId, personId, true);
+    return this.invitations.invite(entity, dto);
+  }
+
+  /** The person's current or last invitation. */
+  async invitation(
+    organizationId: string,
+    personId: string,
+  ): Promise<InvitationResponse> {
+    await this.organizations.assertExists(organizationId);
+    return this.invitations.current(await this.load(organizationId, personId));
+  }
+
+  @Transactional()
+  async revokeInvitation(
+    organizationId: string,
+    personId: string,
+  ): Promise<InvitationResponse> {
+    await this.organizations.assertAcceptsWrites(organizationId);
+    const entity = await this.load(organizationId, personId, true);
+    return this.invitations.revoke(entity);
+  }
+
+  /**
+   * An owner stopped requiring verified addresses: the organization's
+   * pending invitations whose persons are linked apply now, in the same
+   * transaction as the change.
+   */
+  @OnDomainEvent('polis.organization-settings.updated')
+  async onSettingsUpdated(
+    event: DomainEvent<PolisEventPayloads['organization-settings.updated']>,
+  ): Promise<void> {
+    if (event.payload.invitations.requireVerifiedEmail) {
+      return;
+    }
+    const personIds = await this.invitations.pendingPersonIds(
+      event.payload.organizationId,
+    );
+    if (personIds.length === 0) {
+      return;
+    }
+    const linked = await this.persons.find({
+      where: {
+        id: In(personIds),
+        organizationId: event.payload.organizationId,
+        userId: Not(IsNull()),
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const entity of linked) {
+      await this.invitations.applyFor(entity);
+    }
   }
 
   @Transactional()
@@ -267,19 +366,27 @@ export class PersonsService {
       await this.saveLinkChange(entity);
     }
 
-    if (!email || (await this.users.idsWithEmail(email)).length !== 1) {
-      return;
-    }
-    const waiting = await this.persons.find({
-      where: { email, userId: IsNull() },
-      lock: { mode: 'pessimistic_write' },
-    });
-    for (const entity of waiting) {
-      if (await this.isLinked(entity.organizationId, user.id, entity.id)) {
-        continue;
+    if (email && (await this.users.idsWithEmail(email)).length === 1) {
+      const waiting = await this.persons.find({
+        where: { email, userId: IsNull() },
+        lock: { mode: 'pessimistic_write' },
+      });
+      for (const entity of waiting) {
+        if (await this.isLinked(entity.organizationId, user.id, entity.id)) {
+          continue;
+        }
+        entity.userId = user.id;
+        await this.saveLinkChange(entity);
       }
-      entity.userId = user.id;
-      await this.saveLinkChange(entity);
+    }
+
+    // Invitations of the persons linked to the user now: a new link, or a
+    // verified address, may let them apply.
+    for (const entity of await this.persons.find({
+      where: { userId: user.id },
+      lock: { mode: 'pessimistic_write' },
+    })) {
+      await this.invitations.applyFor(entity);
     }
   }
 
@@ -340,6 +447,7 @@ export class PersonsService {
       entity,
       departments.get(entity.id) ?? [],
     );
+    await this.invitations.applyFor(entity);
   }
 
   /**
@@ -388,7 +496,19 @@ export class PersonsService {
 
   private async response(entity: PersonEntity): Promise<PersonResponse> {
     const departments = await this.departments.of([entity.id]);
-    return this.mapper.toResponse(entity, departments.get(entity.id) ?? []);
+    return this.withInvitation(entity, departments.get(entity.id) ?? []);
+  }
+
+  private async withInvitation(
+    entity: PersonEntity,
+    departmentIds: string[],
+  ): Promise<PersonResponse> {
+    const invitations = await this.invitations.summaries([entity.id]);
+    return this.mapper.toResponse(
+      entity,
+      departmentIds,
+      invitations.get(entity.id) ?? null,
+    );
   }
 
   /** Scoped to the organization: another organization's person is a 404. */
@@ -406,4 +526,13 @@ export class PersonsService {
     }
     return entity;
   }
+}
+
+/** The caller's `sub` (`createdBy`); every route that creates a person is authenticated. */
+function callerSub(): string {
+  const principal = currentPrincipal();
+  if (!principal) {
+    throw new Error('No authenticated principal');
+  }
+  return principal.sub;
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -31,6 +31,7 @@ tags:
   - name: organizations
   - name: departments
   - name: persons
+  - name: invitations
   - name: teams
   - name: projects
   - name: memberships
@@ -167,6 +168,69 @@ paths:
               schema: { $ref: "#/components/schemas/OrganizationResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/settings:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [organizations]
+      operationId: getOrganizationSettings
+      x-permission: "`org:read`, or `platform:read`"
+      description: |
+        The organization's settings. The `ETag` is the organization's
+        version: changing a setting is a new version of the organization.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationSettingsResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/settings/invitations:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    put:
+      tags: [organizations]
+      operationId: updateInvitationSettings
+      x-permission: "`org:manage`, and the caller is an `owner`"
+      description: |
+        Replaces the invitation settings (`../docs/invitations.md`).
+        `requireVerifiedEmail` (on by default): an invitation is only applied
+        to a user whose email address is verified. Only owners may change it
+        (`403` for anyone else). Turning it off applies, in the same
+        transaction, every pending invitation whose person is linked to a
+        user. Unchanged → no new version and no event; a change publishes
+        `organization-settings.updated`.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvitationSettings" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationSettingsResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
         "412":
           {
             $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
@@ -347,7 +411,10 @@ paths:
         linked to the Pistis user with the same email address (`userId`),
         when exactly one user has it and no other person of the organization
         is linked to them; otherwise when such a user is created later.
-        Persons grant nothing: roles stay on memberships.
+        Persons grant nothing: roles stay on memberships. With `invitation`,
+        the person is invited in the same transaction (as `POST
+        …/persons/{personId}/invitation` would), and applied at once when
+        their user may have it already.
       requestBody:
         required: true
         content:
@@ -427,7 +494,9 @@ paths:
         Replaces the person's fields and departments (departments it joins
         must be active; one it stays in may be archived). A new email
         address links the person anew: to the one user with that address,
-        else to no one. Unchanged → no new version and no event.
+        else to no one, and may apply their pending invitation. Unchanged →
+        no new version and no event. `invitation` is only for creating a
+        person (`400` here): invite with `POST …/invitation`.
       requestBody:
         required: true
         content:
@@ -469,6 +538,116 @@ paths:
           {
             $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
           }
+
+  /v1/organizations/{organizationId}/persons/{personId}/invitation:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PersonId"
+    post:
+      tags: [invitations]
+      operationId: invitePerson
+      x-permission: "`member:manage`"
+      description: |
+        Invites the person into the organization with a role (`admin`,
+        `member` or `viewer`; never `owner`), `../docs/invitations.md`.
+        Polis grants it as a membership when the person is linked to a user
+        whose email address is verified (unless an owner turned
+        `requireVerifiedEmail` off), while the invitation is pending and
+        unexpired and its inviter is still an owner or admin. When all of
+        that holds already, it's applied at once and returned `accepted`.
+        `INVITATION_PENDING` when one is pending; `PERSON_HAS_ACCESS` when
+        the person's user is a member already.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvitationRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Invited (or applied at once)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+    get:
+      tags: [invitations]
+      operationId: getPersonInvitation
+      x-permission: "`member:read`, or `platform:read`"
+      description: The person's current or last invitation; `404` when they never had one.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/persons/{personId}/invitation/revoke:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/PersonId"
+    post:
+      tags: [invitations]
+      operationId: revokePersonInvitation
+      x-permission: "`member:manage`"
+      description: |
+        Revokes the person's pending invitation. Idempotent: a revoked one is
+        returned as it is; an accepted or expired one is `INVITATION_NOT_PENDING`.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Revoked
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [invitations]
+      operationId: listInvitations
+      x-permission: "`member:read`, or `platform:read`"
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/InvitationStatus" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/teams:
     parameters:
@@ -1162,6 +1341,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    PersonId:
+      name: personId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     MembershipId:
       name: membershipId
       in: path
@@ -1211,6 +1395,9 @@ components:
         - TEAM_ARCHIVED
         - TEAM_MEMBER_EXISTS
         - LAST_OWNER
+        - INVITATION_PENDING
+        - INVITATION_NOT_PENDING
+        - PERSON_HAS_ACCESS
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1262,6 +1449,23 @@ components:
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }
         version: { $ref: "#/components/schemas/Version" }
+    InvitationSettings:
+      type: object
+      additionalProperties: false
+      required: [requireVerifiedEmail]
+      properties:
+        requireVerifiedEmail:
+          type: boolean
+          description: Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off.
+    OrganizationSettingsResponse:
+      type: object
+      required: [organizationId, invitations, version]
+      properties:
+        organizationId: { type: string, format: uuid }
+        invitations: { $ref: "#/components/schemas/InvitationSettings" }
+        version:
+          $ref: "#/components/schemas/Version"
+          description: The organization's version.
     OrganizationPage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"
@@ -1357,6 +1561,9 @@ components:
           items: { type: string, format: uuid }
           default: []
           description: The organization's departments the person is in.
+        invitation:
+          $ref: "#/components/schemas/InvitationRequest"
+          description: Only when creating a person, who is invited with it.
     PersonResponse:
       type: object
       required:
@@ -1374,6 +1581,7 @@ components:
           createdAt,
           updatedAt,
           version,
+          invitation,
         ]
       properties:
         id: { type: string, format: uuid }
@@ -1394,6 +1602,98 @@ components:
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }
         version: { $ref: "#/components/schemas/Version" }
+        invitation:
+          description: The person's current or last invitation, or null.
+          oneOf:
+            - $ref: "#/components/schemas/InvitationSummary"
+            - type: "null"
+
+    # ---------- invitations ----------
+    InvitationRole:
+      type: string
+      enum: [admin, member, viewer]
+      description: The organization role an invitation grants; never `owner`.
+    InvitationStatus:
+      type: string
+      enum: [pending, accepted, revoked, expired]
+    InvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role: { $ref: "#/components/schemas/InvitationRole" }
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 30
+    InvitationSummary:
+      type: object
+      required: [id, role, status, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/InvitationRole" }
+        status: { $ref: "#/components/schemas/InvitationStatus" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    InvitationResponse:
+      type: object
+      required:
+        [
+          id,
+          organizationId,
+          personId,
+          role,
+          status,
+          invitedBy,
+          createdAt,
+          expiresAt,
+          decidedAt,
+          revokedBy,
+          revokeReason,
+          membershipId,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        personId: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/InvitationRole" }
+        status: { $ref: "#/components/schemas/InvitationStatus" }
+        invitedBy:
+          type: string
+          description: The inviter's `sub`; they must still be an owner or admin when it's applied.
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        decidedAt:
+          description: When it stopped being pending.
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        revokedBy:
+          type: [string, "null"]
+          description: Who revoked it (`sub`); null when it wasn't revoked by someone.
+        revokeReason:
+          description: Why it was revoked.
+          oneOf:
+            - $ref: "#/components/schemas/InvitationRevokeReason"
+            - type: "null"
+        membershipId:
+          type: [string, "null"]
+          format: uuid
+          description: The membership it granted; null unless accepted, and when the user was a member already.
+        version: { $ref: "#/components/schemas/Version" }
+    InvitationRevokeReason:
+      type: string
+      enum: [revoked, inviter_lost_access, person_deleted]
+    InvitationPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/InvitationResponse" }
     AnnouncementResponse:
       type: object
       required: [announced]

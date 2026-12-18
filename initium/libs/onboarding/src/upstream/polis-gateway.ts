@@ -4,6 +4,14 @@ export interface Created {
   createdBy: string;
 }
 
+/** A person's invitation in Polis, as far as Initium needs it. */
+export interface PersonInvitation {
+  id: string;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  /** The membership Polis granted for it, once accepted (null if they had one). */
+  membershipId: string | null;
+}
+
 export interface CreatedPerson {
   id: string;
   /** The Pistis user it's linked to by email address, if one has signed up. */
@@ -80,9 +88,21 @@ export abstract class PolisGateway {
     email: string,
   ): Promise<CreatedPerson | null>;
 
-  abstract createMembership(
+  /**
+   * Invites the person with an organization role (Polis grants it as a
+   * membership once they're linked to a user with a verified address).
+   */
+  abstract invitePerson(
     token: string,
     organizationId: string,
-    body: { subject: string; roles: string[] },
-  ): Promise<{ id: string }>;
+    personId: string,
+    body: { role: string },
+  ): Promise<PersonInvitation>;
+
+  /** The person's latest invitation. */
+  abstract personInvitation(
+    token: string,
+    organizationId: string,
+    personId: string,
+  ): Promise<PersonInvitation>;
 }

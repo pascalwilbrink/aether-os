@@ -46,10 +46,10 @@ Nothing can be deployed today. Every item here blocks a first production environ
 ## 4. Gaps in the services that exist
 
 **Polis**
-- Invitations and the `requireVerifiedEmail` setting (`invitations.md`, proposal). Pistis's `emailVerified` on user events comes with it.
+- ~~Invitations and the `requireVerifiedEmail` setting~~: built, with Pistis's `emailVerified` (2026-12-18, `invitations.md`).
 
 **Initium**
-- Switching the colleagues step to Polis's invitations once they exist (`../initium/CLAUDE.md`, open question 1).
+- ~~Switching the colleagues step to Polis's invitations~~: built (2026-12-18).
 - Templates (suggested structure, a starter agent); what happens to abandoned organizations (open questions 3 and 4).
 
 **Hephaestus**
@@ -71,7 +71,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 **Kerykes**
 - Preferences, digests, rate limits, watchers, Slack and Teams, bounce handling, inbox retention (`notifications.md`).
-- Emails for invitations (`invitations.md`) and the knowledge inbox (`knowledge.md`).
+- Emails for the knowledge inbox (`knowledge.md`); invitations' emails are built. A real email service (Resend or SES): until then `EMAIL_DRIVER=log` writes emails to the log.
 
 **Proxenos**
 - Only GitHub: Slack, Teams, Jira and Recall.ai connections are all to come.
@@ -116,7 +116,7 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 ## Suggested order
 
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
-2. Password reset and email verification in Pistis, then invitations in Polis and Initium's switch to them: a real organization can't be onboarded safely without them.
+2. Password reset and email verification in Pistis (invitations in Polis and Initium's switch to them are built, 2026-12-18): password users' invitations wait for a verified address, or an owner turns `requireVerifiedEmail` off.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
 4. Episteme's pages in Iris, Initium's screens (Ergon's pages are built): the services exist but nobody can use them.
 5. Themis's and Kriterion's pages in Iris (both services' first slices are built, and Kriterion's offline evaluations' backend).

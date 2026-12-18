@@ -2,11 +2,11 @@
 
 How a person who hasn't signed up yet gets access to an organization: an owner or admin **invites** them with a role, and **Polis grants it** when the person signs up and is linked to their Pistis user. Initium's onboarding is the first caller (`../initium/CLAUDE.md`); Atlas comes next.
 
-Status: **proposal, agreed direction** (the platform's owner chose Polis granting invited roles over a platform permission for Initium). Nothing is built yet. Open questions are at the end.
+Status: **built** (2026-12-18) in Pistis (`emailVerified`), Polis (invitations, the setting, expiry), Kerykes (the emails, the inviter's notifications) and Initium (the colleagues step). Not built: Atlas's pages. Open questions are at the end.
 
 ## The problem
 
-Polis already records **persons** by email address and links each to the Pistis user with the same address when that user appears (`../polis/CLAUDE.md`, Persons). But a person grants nothing: access is a **membership**, and creating one needs `member:manage`. So a colleague invited during onboarding is `awaiting_sign_up` until an owner or admin notices they've signed up and gives them access in Atlas.
+Polis already records **persons** by email address and links each to the Pistis user with the same address when that user appears (`../polis/CLAUDE.md`, Persons). But a person grants nothing: access is a **membership**, and creating one needs `member:manage`. So a colleague invited during onboarding was `awaiting_sign_up` until an owner or admin notices they've signed up and gives them access in Atlas.
 
 Two other answers were considered and rejected:
 
@@ -26,7 +26,7 @@ Two other answers were considered and rejected:
 | **What it grants** | A membership with the invited role. If the user already has a membership in the organization, it's left as it is (an invitation never changes an existing role) and the invitation is `accepted` without one. |
 | **Lifetime** | `pending` → `accepted` (applied), `revoked` (by an owner or admin, or because its inviter lost `member:manage` by the time it would apply), `expired` (after `expiresAt`, 30 days by default, at most 90). One `pending` invitation per person. |
 | **Consent** | The person joins when they sign up with that verified address: the invitation is what they were sent and what they signed up for. They can leave the organization like any member. (Asking them to accept explicitly first is open question 2.) |
-| **Events** | `person-invitation.created`, `.accepted` (with the `membershipId`, null when they were a member already), `.revoked` (`reason`: `revoked`, `inviter_lost_access`), `.expired`, on `polis.events`; the membership's own `membership.created` as today, in the same transaction. IDs and the role only: no email addresses. |
+| **Events** | `person-invitation.created`, `.accepted` (with the `membershipId`, null when they were a member already), `.revoked` (`reason`: `revoked`, `inviter_lost_access`, `person_deleted`), `.expired`, on `polis.events`; the membership's own `membership.created` as today, in the same transaction. IDs and the role only: no email addresses. |
 | **Tokens** | Nothing new: Pistis reads memberships when it issues a token (`identity.md`), so the person's next token carries the role. |
 
 ## In Polis
@@ -47,7 +47,7 @@ Two other answers were considered and rejected:
 
 **Setting** (on `organizations`, a `settings` `jsonb` with one key to start): `invitations.requireVerifiedEmail`, `true` unless an owner set it to `false`.
 
-**API** (`../contracts/polis.openapi.yaml`, Proposal):
+**API** (`../contracts/polis.openapi.yaml`):
 
 - `GET /v1/organizations/{organizationId}/settings` (`org:read`) and `PUT /v1/organizations/{organizationId}/settings/invitations` `{ requireVerifiedEmail }` (owners only: Krepis's `org:manage` plus an owner check, as granting `owner` has today; `If-Match` with the organization's `version`). Event `organization-settings.updated` (`organizationId`, `changed`: the keys, and their new values, which hold no personal data).
 
@@ -57,9 +57,11 @@ Two other answers were considered and rejected:
 - `PersonRequest` gains an optional `invitation: { role, expiresInDays? }`, so a person and their invitation are created in one call and one transaction (what Initium uses).
 - `PersonResponse` gains `invitation` (`role`, `status`, `expiresAt`, or null).
 
-**Applying it:** `PersonsService` already has one place a person gets a `userId` (`userFor`, used on create, on an address change and in `onUserChanged`). After a link, it calls `PersonInvitationsService.applyFor(person)` in the same transaction: the checks in the table above (the verified address only while the organization's `requireVerifiedEmail` is on), then `MembershipsService.createFromInvitation` (a method that skips the caller's permission check because the invitation carries it, and records `createdBy` as the inviter, with the event's `actor` the system). When the user's `emailVerified` turns true later (a `user.updated` event), the same check runs for persons already linked to them; so does turning `requireVerifiedEmail` off, for the organization's linked persons with a pending invitation (in the same transaction as the change, so the owner's decision and the access it grants are one change).
+**Applying it:** `PersonsService` already has one place a person gets a `userId` (`userFor`, used on create, on an address change and in `onUserChanged`). After a link, it calls `PersonInvitationsService.applyFor(person)` in the same transaction: the checks in the table above (the verified address only while the organization's `requireVerifiedEmail` is on), then `MembershipsService.grantFromInvitation` (a method that skips the caller's permission check because the invitation carries it, and records `createdBy` as the inviter, with the event's `actor` the system). When the user's `emailVerified` turns true later (a `user.updated` event), the same check runs for persons already linked to them; so does turning `requireVerifiedEmail` off, for the organization's linked persons with a pending invitation (in the same transaction as the change, so the owner's decision and the access it grants are one change).
 
-**Expiry:** a small poller (`FOR UPDATE SKIP LOCKED`, as Seshat's and Hephaestus's) marks pending invitations past `expiresAt` as `expired`, with the event; applying one also checks `expiresAt`, so a late poller never lets an expired invitation through.
+**Expiry:** a small poller (`InvitationExpiry`, every `INVITATION_EXPIRY_INTERVAL_MS`, a minute by default; `FOR UPDATE SKIP LOCKED`, as Seshat's and Hephaestus's) marks pending invitations past `expiresAt` as `expired`, with the event; applying one also checks `expiresAt`, so a late poller never lets an expired invitation through.
+
+**Deleting a person** revokes their pending invitation (`person_deleted`).
 
 **Inviter lost access:** checked at apply time against Polis's own memberships (the inviter has `owner` or `admin`, which grant `member:manage`; for `admin`-role invitations the inviter must still be an owner or admin as now). If not, the invitation is `revoked` with `inviter_lost_access`, and an owner or admin can invite again.
 
@@ -69,18 +71,18 @@ Two other answers were considered and rejected:
 
 ## In Initium
 
-The `invitations` step creates each person **with** their invitation (`PersonRequest.invitation`) instead of creating a membership itself. Outcomes:
+The `invitations` step creates each person and then invites them (`POST …/persons/{personId}/invitation`, the person's own token) instead of creating a membership itself. Two calls rather than `PersonRequest.invitation`, because the invitation's own response carries the `membershipId`, and a retry after a lost answer is the same call (`INVITATION_PENDING`: the pending one is read back; `PERSON_HAS_ACCESS`: `member`). Outcomes:
 
 - `member`: applied at once (a verified, signed-up user), or they were a member already;
 - `invited`: pending in Polis, applied when they sign up with a verified address (replaces `awaiting_sign_up`);
 - the step no longer calls `createMembership`, and needs no adoption of `MEMBERSHIP_EXISTS`.
 
-Initium shows the invitation's status from Polis rather than keeping its own copy (an onboarding's record says what it asked for, Polis what happened).
+Each colleague's record keeps the `invitationId` (and the `membershipId` when it applied at once); what happens later is Polis's to say (an onboarding's record says what it asked for, Polis what happened).
 
 ## In Atlas and Kerykes
 
-- **Atlas:** pending invitations on the People page (role, inviter, expiry), revoke and invite again; inviting a person from their page.
-- **Kerykes:** an email to the invited address on `person-invitation.created` ("sign up with this address to join"), and to the inviter on `.accepted` and `.expired`. Kerykes reads the address from Polis with its own token (events carry none).
+- **Atlas (not built):** pending invitations on the People page (role, inviter, expiry), revoke and invite again; inviting a person from their page.
+- **Kerykes:** an email to the invited address on `person-invitation.created` ("sign up with this address to join"; `invitation_emails`, one per invitation, sent by the email dispatcher only while Polis still says the invitation is the person's current one, pending and unexpired), and inbox notifications (emailed too) to the inviter on `.accepted` and `.expired` (`invitation_accepted`, `invitation_expired`), only while the inviter holds `member:manage`. Kerykes reads the address and the organization's name from Polis with its own token (events carry none). Without an email service, Kerykes's default `EMAIL_DRIVER=log` writes each email to its log instead (`../kerykes/CLAUDE.md`).
 
 ## Security notes
 

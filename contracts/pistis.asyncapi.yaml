@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Pistis events
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Events Pistis publishes to the `pistis.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -162,6 +162,9 @@ components:
             - type: string
             - type: "null"
         status: { enum: [active, disabled] }
+        emailVerified:
+          type: boolean
+          description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
     UserUpdated:
       type: object
       additionalProperties: false
@@ -178,6 +181,9 @@ components:
             - type: string
             - type: "null"
         status: { enum: [active, disabled] }
+        emailVerified:
+          type: boolean
+          description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
     UserDisabled:
       type: object
       additionalProperties: false
@@ -194,6 +200,9 @@ components:
             - type: string
             - type: "null"
         status: { enum: [active, disabled] }
+        emailVerified:
+          type: boolean
+          description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
     UserEnabled:
       type: object
       additionalProperties: false
@@ -210,3 +219,6 @@ components:
             - type: string
             - type: "null"
         status: { enum: [active, disabled] }
+        emailVerified:
+          type: boolean
+          description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.

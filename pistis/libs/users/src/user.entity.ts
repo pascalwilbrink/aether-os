@@ -21,6 +21,14 @@ export class UserEntity {
   @Column({ type: 'text' })
   status: UserStatus;
 
+  /**
+   * Whether `email` is verified: one of the user's linked identities last
+   * reported `email_verified` for this address (`VerifiedEmails`). Kept so
+   * a change bumps `version`; never used to find or link a user.
+   */
+  @Column({ type: 'boolean', default: false })
+  emailVerified: boolean;
+
   @Column({ type: 'timestamptz' })
   createdAt: Date;
 

@@ -18,7 +18,10 @@ export const zDomainErrorCode = z.enum([
     'TEAM_SLUG_TAKEN',
     'TEAM_ARCHIVED',
     'TEAM_MEMBER_EXISTS',
-    'LAST_OWNER'
+    'LAST_OWNER',
+    'INVITATION_PENDING',
+    'INVITATION_NOT_PENDING',
+    'PERSON_HAS_ACCESS'
 ]);
 
 /**
@@ -54,6 +57,16 @@ export const zOrganizationResponse = z.object({
     version: zVersion
 });
 
+export const zInvitationSettings = z.object({
+    requireVerifiedEmail: z.boolean()
+});
+
+export const zOrganizationSettingsResponse = z.object({
+    organizationId: z.uuid(),
+    invitations: zInvitationSettings,
+    version: zVersion
+});
+
 export const zDepartmentStatus = z.enum(['active', 'archived']);
 
 export const zCreateDepartmentRequest = z.object({
@@ -80,13 +93,42 @@ export const zDepartmentResponse = z.object({
     version: zVersion
 });
 
+/**
+ * The organization role an invitation grants; never `owner`.
+ */
+export const zInvitationRole = z.enum([
+    'admin',
+    'member',
+    'viewer'
+]);
+
+export const zInvitationStatus = z.enum([
+    'pending',
+    'accepted',
+    'revoked',
+    'expired'
+]);
+
+export const zInvitationRequest = z.object({
+    role: zInvitationRole,
+    expiresInDays: z.int().gte(1).lte(90).optional().default(30)
+});
+
 export const zPersonRequest = z.object({
     name: z.string().min(1).max(200),
     email: z.email().max(320),
     description: z.string().max(2000).optional().default(''),
     role: z.string().max(200).nullish(),
     gender: z.string().max(100).nullish(),
-    departmentIds: z.array(z.uuid()).max(50).optional().default([])
+    departmentIds: z.array(z.uuid()).max(50).optional().default([]),
+    invitation: zInvitationRequest.optional()
+});
+
+export const zInvitationSummary = z.object({
+    id: z.uuid(),
+    role: zInvitationRole,
+    status: zInvitationStatus,
+    expiresAt: zTimestamp
 });
 
 export const zPersonResponse = z.object({
@@ -102,6 +144,29 @@ export const zPersonResponse = z.object({
     createdBy: z.string(),
     createdAt: zTimestamp,
     updatedAt: zTimestamp,
+    version: zVersion,
+    invitation: zInvitationSummary.nullable()
+});
+
+export const zInvitationRevokeReason = z.enum([
+    'revoked',
+    'inviter_lost_access',
+    'person_deleted'
+]);
+
+export const zInvitationResponse = z.object({
+    id: z.uuid(),
+    organizationId: z.uuid(),
+    personId: z.uuid(),
+    role: zInvitationRole,
+    status: zInvitationStatus,
+    invitedBy: z.string(),
+    createdAt: zTimestamp,
+    expiresAt: zTimestamp,
+    decidedAt: zTimestamp.nullable(),
+    revokedBy: z.string().nullable(),
+    revokeReason: zInvitationRevokeReason.nullable(),
+    membershipId: z.uuid().nullable(),
     version: zVersion
 });
 
@@ -289,6 +354,10 @@ export const zDepartmentPage = zPageMeta.and(z.object({
     items: z.array(zDepartmentResponse)
 }));
 
+export const zInvitationPage = zPageMeta.and(z.object({
+    items: z.array(zInvitationResponse)
+}));
+
 export const zPersonPage = zPageMeta.and(z.object({
     items: z.array(zPersonResponse)
 }));
@@ -364,6 +433,8 @@ export const zProjectId = z.uuid();
 export const zTeamId = z.uuid();
 
 export const zDepartmentId = z.uuid();
+
+export const zPersonId = z.uuid();
 
 export const zMembershipId = z.uuid();
 
@@ -462,6 +533,30 @@ export const zActivateOrganizationPath = z.object({
  * Active (or already active)
  */
 export const zActivateOrganizationResponse = zOrganizationResponse;
+
+export const zGetOrganizationSettingsPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetOrganizationSettingsResponse = zOrganizationSettingsResponse;
+
+export const zUpdateInvitationSettingsBody = zInvitationSettings;
+
+export const zUpdateInvitationSettingsHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zUpdateInvitationSettingsPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * Updated
+ */
+export const zUpdateInvitationSettingsResponse = zOrganizationSettingsResponse;
 
 export const zListDepartmentsPath = z.object({
     organizationId: z.uuid()
@@ -600,6 +695,57 @@ export const zUpdatePersonPath = z.object({
  * Updated
  */
 export const zUpdatePersonResponse = zPersonResponse;
+
+export const zGetPersonInvitationPath = z.object({
+    organizationId: z.uuid(),
+    personId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetPersonInvitationResponse = zInvitationResponse;
+
+export const zInvitePersonBody = zInvitationRequest;
+
+export const zInvitePersonPath = z.object({
+    organizationId: z.uuid(),
+    personId: z.uuid()
+});
+
+/**
+ * Invited (or applied at once)
+ */
+export const zInvitePersonResponse = zInvitationResponse;
+
+export const zRevokePersonInvitationHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zRevokePersonInvitationPath = z.object({
+    organizationId: z.uuid(),
+    personId: z.uuid()
+});
+
+/**
+ * Revoked
+ */
+export const zRevokePersonInvitationResponse = zInvitationResponse;
+
+export const zListInvitationsPath = z.object({
+    organizationId: z.uuid()
+});
+
+export const zListInvitationsQuery = z.object({
+    status: zInvitationStatus.optional(),
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    cursor: z.string().min(1).max(1024).optional()
+});
+
+/**
+ * Newest first
+ */
+export const zListInvitationsResponse = zInvitationPage;
 
 export const zListTeamsPath = z.object({
     organizationId: z.uuid()
