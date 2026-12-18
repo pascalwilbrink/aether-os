@@ -19,6 +19,8 @@ pnpm test           # vitest: lib/**/*.test.ts
 pnpm generate:api   # lib/api/generated/polis-api.ts from @aether-os/contracts (Polis's spec)
 ```
 
+**Turbopack's dev cache on disk is off** (`turbopackFileSystemCacheForDev: false` in `next.config.ts`, Iris's too): started on a cache from before files changed, Next 16.4.6 refreshes the page without end. Try it again after upgrading Next.
+
 Locally Atlas needs Pistis (`localhost:3003`: sign-in, and members' names and email addresses, `GET …/users`, and service accounts' names) and Polis (`3001`). Configuration is read on the server when used (`lib/config.ts`): `PISTIS_ISSUER`, `ATLAS_CLIENT_ID` (`atlas`), `ATLAS_URL`, `ATLAS_SESSION_SECRET` (≥ 32 characters), `POLIS_URL`, `PISTIS_URL` (defaults to the issuer's origin); outside production each has a local default, `next start` (production) needs them all (`.env.example`; locally `pnpm env:sync` writes `.env` from the root `.env`, checked against `config/env.schema.json`, kept in step with `lib/config.ts` by hand). Pistis registers the public client `atlas` (redirect `http://localhost:3012/auth/callback`) outside production. To sign in locally, create a user with Pistis's `operator` client (`../../pistis/CLAUDE.md`, "Creating a user locally") and an organization they own (in Iris).
 
 ## Signing in, and who gets in (`lib/auth/current.ts`, `app/auth`, `proxy.ts`)

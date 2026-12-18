@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
   cacheComponents: true,
+  experimental: {
+    // Started on a cache from before files changed (a pull, a branch switch),
+    // Turbopack (Next 16.4.6) announces a change after every render, and the
+    // page refreshes without end. Costs a slower first compile in development.
+    turbopackFileSystemCacheForDev: false,
+  },
   turbopack: {
     rules: {
       "*.css": {
