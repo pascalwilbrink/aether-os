@@ -36,6 +36,12 @@ const FIELD =
 const LABEL = "block text-sm font-medium text-zinc-700 dark:text-zinc-300";
 
 /**
+ * One object, not a `{}` per render: on the server each re-render takes the
+ * initial state anew, and a new object would look like a new outcome forever.
+ */
+const INITIAL_STATE: CreateAgentState = {};
+
+/**
  * "Create agent" and its wizard: identity, configuration, capabilities,
  * availability and a review, kept in the browser until it's sent; the
  * Server Function makes the agent and its first version in Agora.
@@ -70,8 +76,8 @@ export function AgentFactory({
   const [draft, setDraft] = useState<AgentDraft>(start);
   const [step, setStep] = useState(first);
   const [problem, setProblem] = useState<string | null>(null);
-  const [state, submit, pending] = useActionState(action, {});
-  const [shownState, setShownState] = useState<CreateAgentState | null>(null);
+  const [state, submit, pending] = useActionState(action, INITIAL_STATE);
+  const [shownState, setShownState] = useState<CreateAgentState>(INITIAL_STATE);
 
   // Opening is state (a trigger renders with `open`); the dialog follows it.
   const [isOpen, setIsOpen] = useState(openOnLoad);
