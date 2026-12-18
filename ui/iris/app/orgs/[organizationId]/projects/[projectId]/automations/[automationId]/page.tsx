@@ -64,9 +64,11 @@ async function AutomationDetails({ params }: Props) {
   const template = options.templates.find(
     (choice) => choice.id === action.template?.templateId,
   )?.name;
-  const runsAs = options.serviceAccounts.find(
-    (choice) => choice.id === action.serviceAccountId,
-  )?.name;
+  const runsAs = automation.ownServiceAccount
+    ? "its own service account"
+    : options.serviceAccounts.find(
+        (choice) => choice.id === action.serviceAccountId,
+      )?.name;
 
   return (
     <div className="space-y-10">

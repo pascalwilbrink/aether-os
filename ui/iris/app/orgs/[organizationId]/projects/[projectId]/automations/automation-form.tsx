@@ -64,14 +64,6 @@ export function AutomationForm({
       : "github.issue",
   );
   const work = trigger === "ergon.work-assigned";
-  if (options.serviceAccounts.length === 0) {
-    return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        An automation&apos;s tasks run as a service account with a role in this
-        project: give one a role under Access, on the project&apos;s page.
-      </p>
-    );
-  }
   const select = (
     name: string,
     choices: { value: string; label: string }[],
@@ -329,10 +321,28 @@ export function AutomationForm({
             </p>
           </>
         )}
-        <label className="block text-sm">
-          Runs as
-          {select("serviceAccountId", options_(options.serviceAccounts))}
-        </label>
+        {defaults.account === "own" ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Runs as its own service account, made for it.
+          </p>
+        ) : (
+          <label className="block text-sm">
+            Runs as
+            {select(
+              "serviceAccountId",
+              options_(options.serviceAccounts),
+              defaults.account === "named"
+                ? undefined
+                : "Its own service account (made for it)",
+            )}
+            {defaults.account === "named" ? null : (
+              <span className="mt-1 block text-xs text-zinc-500">
+                Its own can work in this project only, and is disabled when the
+                automation is archived.
+              </span>
+            )}
+          </label>
+        )}
         {work
           ? null
           : checkbox(

@@ -243,6 +243,28 @@ describe("automations", () => {
     });
   });
 
+  it("leaves the service account to Kairos when none is chosen", () => {
+    for (const trigger of ["github.issue", "ergon.work-assigned"]) {
+      const result = requestOf(
+        fields({ trigger, serviceAccountId: "", concurrencyKey: "" }),
+      );
+      if (!("request" in result)) throw new Error(result.error);
+      expect(result.request.action).not.toHaveProperty("serviceAccountId");
+    }
+    const named = requestOf(fields({}));
+    if (!("request" in named)) throw new Error(named.error);
+    const automation = (ownServiceAccount: boolean) =>
+      ({ ...named.request, ownServiceAccount }) as unknown as Automation;
+    expect(fieldsOf(automation(true))).toMatchObject({
+      account: "own",
+      serviceAccountId: "",
+    });
+    expect(fieldsOf(automation(false))).toMatchObject({
+      account: "named",
+      serviceAccountId: "sa-1",
+    });
+  });
+
   it("gives each trigger its own concurrency key in the form", () => {
     const issue = fieldsOf();
     expect(concurrencyKeyFor("github.issue", issue)).toBe(
