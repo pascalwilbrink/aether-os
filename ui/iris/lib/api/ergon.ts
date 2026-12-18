@@ -203,16 +203,31 @@ export const deleteWorkDependency = (
 
 // --- Comments (the work item's write permission; only the author edits) ---
 
-/** Its comments, oldest first (the first 200), deleted ones as tombstones. */
-export const listWorkComments = (
+/**
+ * Its comments, oldest first (the first 200: two pages, Ergon gives at most
+ * 100 at a time), deleted ones as tombstones.
+ */
+export const listWorkComments = async (
   token: string,
   organizationId: string,
   workItemId: string,
-) =>
-  ergon<Page<WorkComment>>(
-    `${workItemOf(organizationId, workItemId)}/comments?limit=200`,
-    token,
-  );
+): Promise<Page<WorkComment>> => {
+  const page = (cursor?: string) => {
+    const query = new URLSearchParams({ limit: "100" });
+    if (cursor) query.set("cursor", cursor);
+    return ergon<Page<WorkComment>>(
+      `${workItemOf(organizationId, workItemId)}/comments?${query}`,
+      token,
+    );
+  };
+  const first = await page();
+  if (!first.nextCursor) return first;
+  const second = await page(first.nextCursor);
+  return {
+    items: [...first.items, ...second.items],
+    nextCursor: second.nextCursor,
+  };
+};
 
 export const createWorkComment = (
   token: string,
