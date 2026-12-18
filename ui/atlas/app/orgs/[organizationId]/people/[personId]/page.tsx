@@ -50,7 +50,11 @@ async function Content({ params }: Pick<Props, "params">) {
         description={
           <>
             {person.email} ·{" "}
-            {person.userId ? "signed up" : "hasn't signed up yet"}
+            {person.userId
+              ? "signed up"
+              : person.invitation?.status === "pending"
+                ? "invited, hasn't signed up yet"
+                : "hasn't signed up yet"}
           </>
         }
         back={{ href: orgPath(organizationId, "/people"), label: "People" }}

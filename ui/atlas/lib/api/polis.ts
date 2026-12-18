@@ -19,6 +19,11 @@ export type ProjectRole = PolisSchemas["ProjectRole"];
 export type SubjectType = PolisSchemas["SubjectType"];
 export type Person = PolisSchemas["PersonResponse"];
 export type PersonRequest = PolisSchemas["PersonRequest"];
+export type Invitation = PolisSchemas["InvitationResponse"];
+export type InvitationRequest = PolisSchemas["InvitationRequest"];
+export type InvitationRole = PolisSchemas["InvitationRole"];
+export type InvitationStatus = PolisSchemas["InvitationStatus"];
+export type InvitationSummary = PolisSchemas["InvitationSummary"];
 
 const json = (method: string, body?: unknown) => ({ method, body });
 const query = (params: Record<string, string | null | undefined>) => {
@@ -255,6 +260,62 @@ export const deletePerson = (
     token,
     json("DELETE"),
   );
+
+// --- Invitations (`docs/invitations.md`) ---
+
+const invitation = (organizationId: string, personId: string) =>
+  `${persons(organizationId)}/${personId}/invitation`;
+
+/** Invites someone with a role; Polis applies it at once when they've signed up with a verified address. */
+export const invitePerson = (
+  token: string,
+  organizationId: string,
+  personId: string,
+  body: InvitationRequest,
+) =>
+  call<Invitation>(
+    config.polisUrl,
+    invitation(organizationId, personId),
+    token,
+    json("POST", body),
+  );
+
+/** Someone's current or last invitation (`404` when they never had one). */
+export const getPersonInvitation = (
+  token: string,
+  organizationId: string,
+  personId: string,
+) => call<Invitation>(config.polisUrl, invitation(organizationId, personId), token);
+
+/** Revokes someone's pending invitation, as read (`version`: `412` when it changed since). */
+export const revokePersonInvitation = (
+  token: string,
+  organizationId: string,
+  personId: string,
+  version: number,
+) =>
+  call<Invitation>(
+    config.polisUrl,
+    `${invitation(organizationId, personId)}/revoke`,
+    token,
+    { method: "POST", headers: { "if-match": `"${version}"` } },
+  );
+
+/** One page of the organization's invitations, newest first. */
+export const listInvitations = (
+  token: string,
+  organizationId: string,
+  filter: { status?: InvitationStatus; cursor?: string | null; limit?: number } = {},
+) => {
+  const search = new URLSearchParams({ limit: String(filter.limit ?? 50) });
+  if (filter.status) search.set("status", filter.status);
+  if (filter.cursor) search.set("cursor", filter.cursor);
+  return call<Page<Invitation>>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/invitations?${search}`,
+    token,
+  );
+};
 
 // --- Projects (read only: they're managed in Iris) ---
 

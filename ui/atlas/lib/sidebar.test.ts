@@ -42,6 +42,7 @@ describe("SIDEBAR", () => {
       "/councils",
       "/models",
       "/members",
+      "/invitations",
     ]);
   });
 });

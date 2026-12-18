@@ -35,7 +35,7 @@ export async function call<T>(
   base: string,
   path: string,
   token: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -47,6 +47,7 @@ export async function call<T>(
         ...(init.body === undefined
           ? {}
           : { "content-type": "application/json" }),
+        ...init.headers,
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",

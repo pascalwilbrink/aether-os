@@ -99,7 +99,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Assigning teams and councils, comments, artifacts, handoffs, queues and templates built (2026-12-17). |
 | **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
 | **Onboarding (Initium) screens** | API only; a new person has no guided way in. |
-| **Invitations in Atlas** | Pending invitations, revoking, the organization's `requireVerifiedEmail` setting. |
+| **Invitations setting in Atlas** | The organization's `requireVerifiedEmail` setting (owners only); the Invitations page and inviting from the People pages are built. |
 | **Copilot actions** | Approving drafts, cancelling and retrying tasks from the copilot; the copilot outside projects (`interaction.md`). |
 | **Knowledge an execution used** | On the task page; it's only in the activity log for now (`knowledge.md`). |
 | **End-to-end tests of the UIs** | Iris and Atlas have unit tests only; nothing drives them in a browser. |

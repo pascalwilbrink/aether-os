@@ -19,6 +19,7 @@ const ACCESS_FILTERS: { value: AccessFilter; label: string }[] = [
   { value: "all", label: "Any access" },
   { value: "member", label: "Has access" },
   { value: "no_access", label: "Signed up, no access" },
+  { value: "invited", label: "Invited" },
   { value: "not_signed_up", label: "Not signed up" },
 ];
 
@@ -158,6 +159,12 @@ export function PeopleTable({
                     </td>
                     <td className="px-6 py-3.5">
                       <AccessBadge access={row.access} />
+                      {row.access.kind === "not_signed_up" &&
+                      (row.invitation?.status === "expired" || row.invitation?.status === "revoked") ? (
+                        <p className="mt-1 text-xs text-zinc-500">
+                          Invitation {row.invitation.status}
+                        </p>
+                      ) : null}
                     </td>
                   </tr>
                 ))
@@ -212,6 +219,20 @@ function AccessBadge({ access }: { access: AccessState }) {
       <span className={`${badge} border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300`}>
         <span className="size-1.5 rounded-full bg-violet-500" />
         {roleLabel(access.role)}
+      </span>
+    );
+  }
+  if (access.kind === "invited") {
+    return (
+      <span
+        className={`${badge} border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300`}
+        title={
+          access.signedUp
+            ? "Signed up: the role is theirs once their email address is verified"
+            : "Invited: the role is theirs once they sign up"
+        }
+      >
+        Invited · {roleLabel(access.role)}
       </span>
     );
   }
