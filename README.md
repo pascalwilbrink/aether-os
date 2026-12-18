@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.webp" width="800" alt="Aether OS" />
+</p>
+
 # Aether OS
 
 Aether OS is a platform for building, running and supporting AI agents. It is both an **agent factory** and an **organizational operating system**:
