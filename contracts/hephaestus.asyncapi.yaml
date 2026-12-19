@@ -52,6 +52,7 @@ channels:
       taskCancelled: { $ref: "#/components/messages/taskCancelled" }
       taskAwaitingReview: { $ref: "#/components/messages/taskAwaitingReview" }
       taskVerified: { $ref: "#/components/messages/taskVerified" }
+      taskAgentReviewed: { $ref: "#/components/messages/taskAgentReviewed" }
       taskPaused: { $ref: "#/components/messages/taskPaused" }
       taskResumed: { $ref: "#/components/messages/taskResumed" }
       artifactCreated: { $ref: "#/components/messages/artifactCreated" }
@@ -97,6 +98,7 @@ operations:
       - $ref: "#/channels/hephaestusEvents/messages/taskCancelled"
       - $ref: "#/channels/hephaestusEvents/messages/taskAwaitingReview"
       - $ref: "#/channels/hephaestusEvents/messages/taskVerified"
+      - $ref: "#/channels/hephaestusEvents/messages/taskAgentReviewed"
       - $ref: "#/channels/hephaestusEvents/messages/taskPaused"
       - $ref: "#/channels/hephaestusEvents/messages/taskResumed"
       - $ref: "#/channels/hephaestusEvents/messages/artifactCreated"
@@ -230,6 +232,16 @@ components:
             properties:
               eventType: { const: task.verified }
               payload: { $ref: "#/components/schemas/TaskVerified" }
+    taskAgentReviewed:
+      name: task.agent-reviewed
+      summary: A task's reviewing agent reviewed a run, or couldn't (docs/agent-reviews.md).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: task.agent-reviewed }
+              payload: { $ref: "#/components/schemas/TaskAgentReviewed" }
     taskAwaitingReview:
       name: task.awaiting-review
       summary: A task's drafts wait for someone with `task:approve` (Kerykes tells them).
@@ -531,6 +543,37 @@ components:
             properties:
               key: { type: string }
               outcome: { type: string, enum: [passed, failed, manual] }
+    TaskAgentReviewed:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          taskId,
+          executionId,
+          agentVersionId,
+          reviewerAgentId,
+          reviewerAgentVersionId,
+          round,
+          outcome,
+          sentBack,
+          blocking,
+          notes,
+        ]
+      properties:
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        executionId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId:
+          $ref: "#/components/schemas/Uuid"
+          description: The version that did the work.
+        reviewerAgentId: { $ref: "#/components/schemas/Uuid" }
+        reviewerAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        round: { type: integer, minimum: 1 }
+        outcome:
+          { type: string, enum: [passed, changes_requested, not_reviewed] }
+        sentBack: { type: boolean }
+        blocking:
+          { type: integer, minimum: 0, description: How many blocking findings. }
+        notes: { type: integer, minimum: 0, description: How many notes. }
     TaskAwaitingReview:
       type: object
       additionalProperties: false

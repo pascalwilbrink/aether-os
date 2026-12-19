@@ -43,6 +43,7 @@ describe("automations", () => {
           serviceAccountId: "sa-1",
           workInRepository: true,
           reviewArtifactKinds: [],
+          reviewAgent: null,
           // One task per issue at a time, by default.
           concurrency: {
             key: "{{repository}}#{{issue.number}}",
@@ -202,6 +203,7 @@ describe("automations", () => {
         action: {
           serviceAccountId: "sa-1",
           reviewArtifactKinds: ["*"],
+          reviewAgent: null,
           concurrency: { key: "{{workItem.id}}", policy: "queue" },
           context: [],
         },
@@ -292,5 +294,32 @@ describe("automations", () => {
         concurrencyKey: "",
       }),
     ).toBe("");
+  });
+
+  it("takes an agent that reviews before the person does", () => {
+    const reviewed = (extra: Record<string, string>) =>
+      requestOf(fields({ review: "all", reviewAgentId: "agent-2", ...extra }));
+    expect(reviewed({ reviewMaxRounds: "3" })).toMatchObject({
+      request: {
+        action: {
+          reviewArtifactKinds: ["*"],
+          reviewAgent: { agentId: "agent-2", maxRounds: 3 },
+        },
+      },
+    });
+    expect(reviewed({ review: "" })).toMatchObject({
+      error: expect.stringContaining("needs approval"),
+    });
+    expect(reviewed({ reviewAgentId: "agent-1" })).toMatchObject({
+      error: expect.stringContaining("its own work"),
+    });
+    // Work triggers: whoever is assigned; Kairos leaves the reviewer's own out.
+    expect(
+      reviewed({
+        trigger: "ergon.work-assigned",
+        reviewAgentId: "agent-1",
+        concurrencyKey: "{{workItem.id}}",
+      }),
+    ).toHaveProperty("request");
   });
 });

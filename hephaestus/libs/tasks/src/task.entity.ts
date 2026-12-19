@@ -147,6 +147,10 @@ export class TaskEntity {
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   reviewArtifactKinds: string[];
 
+  /** The agent that reviews before a person does (docs/agent-reviews.md), its version pinned. */
+  @Column({ type: 'jsonb', nullable: true })
+  reviewAgent: Required<ApiTypes.TaskReviewAgent> | null;
+
   /** The definition of done, fixed at creation (docs/tasks.md). */
   @Column({ type: 'jsonb', default: () => "'[]'" })
   acceptanceCriteria: ApiTypes.AcceptanceCriterion[];

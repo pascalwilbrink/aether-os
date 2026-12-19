@@ -221,6 +221,25 @@ describe('triggers', () => {
         concurrency: { key: '{{issue.number}}', policy: 'queue' },
       }).map((problem) => problem.pointer),
     ).toEqual(['/action/reviewArtifactKinds', '/action/concurrency']);
+    expect(
+      actionProblems(issueTrigger, {
+        serviceAccountId: 'sa',
+        workflow,
+        reviewAgent: { agentId: 'r' },
+      }).map((problem) => problem.pointer),
+    ).toEqual(['/action/reviewAgent']);
+    // A reviewing agent is another one, for results a person approves.
+    const task = { agentId: 'a', title: 'T', instructions: 'I' };
+    const reviewed = (agentId: string, reviewArtifactKinds: string[]) =>
+      actionProblems(issueTrigger, {
+        serviceAccountId: 'sa',
+        task,
+        reviewArtifactKinds,
+        reviewAgent: { agentId },
+      }).map((problem) => problem.pointer);
+    expect(reviewed('r', ['*'])).toEqual([]);
+    expect(reviewed('a', ['*'])).toEqual(['/action/reviewAgent']);
+    expect(reviewed('r', [])).toEqual(['/action/reviewAgent']);
     // Work assigned to an agent can start a workflow, never a task of its own.
     expect(
       actionProblems(

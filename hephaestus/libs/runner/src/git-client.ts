@@ -224,6 +224,11 @@ export class GitClient {
     });
   }
 
+  /** Points a ref of this repository at a commit. */
+  async updateRef(directory: string, ref: string, sha: string): Promise<void> {
+    await this.run(['update-ref', ref, sha], { cwd: directory });
+  }
+
   /**
    * Fetches a bundle's `HEAD` into `ref` after checking it applies here
    * (its prerequisites are in this repository); returns the fetched commit.

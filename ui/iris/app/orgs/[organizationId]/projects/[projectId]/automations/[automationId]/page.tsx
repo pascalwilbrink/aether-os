@@ -59,6 +59,9 @@ async function AutomationDetails({ params }: Props) {
   const agent = options.agents.find(
     (choice) => choice.id === action.task?.agentId,
   )?.name;
+  const reviewer = options.agents.find(
+    (choice) => choice.id === action.reviewAgent?.agentId,
+  )?.name;
   const template = options.templates.find(
     (choice) => choice.id === action.template?.templateId,
   )?.name;
@@ -107,6 +110,9 @@ async function AutomationDetails({ params }: Props) {
               : ", in the issue's repository"}
             {(action.reviewArtifactKinds ?? []).length > 0
               ? "; everything it produces needs approval"
+              : ""}
+            {action.reviewAgent
+              ? `, after ${reviewer ?? "an agent no longer available"} has reviewed it`
               : ""}
             .
             {action.concurrency ? (

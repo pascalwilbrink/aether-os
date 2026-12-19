@@ -39,6 +39,18 @@ export interface AgentRunInput {
    */
   failedChecks: FailedCheck[];
   /**
+   * What the task's reviewing agent sent back (docs/agent-reviews.md): its
+   * blocking findings, for the agent to fix in the same sandbox. Absent or
+   * empty otherwise.
+   */
+  findings?: ApiTypes.AgentReviewFinding[];
+  /**
+   * This run is a review of another agent's result (docs/agent-reviews.md):
+   * the agent gets that instead of the task to do, and answers with
+   * `submit_review` instead of artifacts. Absent for a run that does a task.
+   */
+  review?: AgentReviewRequest;
+  /**
    * The repository checked out in the sandbox, when the task works in one
    * (docs/git.md): the agent commits there; only commits are kept.
    */
@@ -72,6 +84,27 @@ export interface AgentRunInput {
    * Hephaestus shutting down): save what's needed and return quickly.
    */
   signal: AbortSignal;
+}
+
+/** A reviewing agent's answer. */
+export interface SubmittedReview {
+  outcome: 'passed' | 'changes_requested';
+  summary: string;
+  findings: ApiTypes.AgentReviewFinding[];
+}
+
+/** What a reviewing agent looks at, and where its answer goes. */
+export interface AgentReviewRequest {
+  /** The other agent's last answer. */
+  summary: string;
+  artifacts: ApiTypes.ArtifactResponse[];
+  results: ApiTypes.CriterionResult[];
+  /** What the run's commits build on; null without a repository. */
+  baseSha: string | null;
+  /** The task's earlier reviews, oldest first. */
+  earlier: ApiTypes.AgentReview[];
+  /** The last one submitted counts. */
+  submit(review: SubmittedReview): void;
 }
 
 export interface AgentRepository {

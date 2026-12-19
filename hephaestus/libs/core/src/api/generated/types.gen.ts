@@ -713,6 +713,32 @@ export type TaskReviewSettings = {
      * Artifact kinds that need approval; `*` for every kind. Empty for none.
      */
     artifactKinds: Array<string>;
+    /**
+     * An agent that reviews the result before a person does
+     * (docs/agent-reviews.md): after the task's checks pass and before
+     * its drafts wait for approval. Needs `artifactKinds`. Null or left
+     * out for none.
+     *
+     */
+    agent?: TaskReviewAgent | null;
+};
+
+/**
+ * The reviewing agent: one of the organization's, never the one that
+ * does the task (`TASK_FIELDS_INVALID`). It approves nothing: a person
+ * still does.
+ *
+ */
+export type TaskReviewAgent = {
+    agentId: string;
+    /**
+     * The version that reviews; pinned when the task is created (the published one when left out). Always set in a response.
+     */
+    agentVersionId?: string;
+    /**
+     * How often it may send work back (2 when left out), counted apart from failed checks. After that the result goes to the person with the open findings.
+     */
+    maxRounds?: number;
 };
 
 export type TaskResponse = {
@@ -1140,6 +1166,10 @@ export type ExecutionResponse = {
     repository: ExecutionRepository | null;
     sandbox: ExecutionSandbox | null;
     /**
+     * What the reviewing agent said, oldest first (docs/agent-reviews.md); empty without one.
+     */
+    agentReviews: Array<AgentReview>;
+    /**
      * The execution's trace (OpenTelemetry, 32 hex characters): its
      * agent run, model and tool calls, in Jaeger and Langfuse. Null
      * when Hephaestus wasn't tracing (no `OTEL_EXPORTER_OTLP_ENDPOINT`).
@@ -1148,6 +1178,50 @@ export type ExecutionResponse = {
     traceId: string | null;
     startedAt: string;
     endedAt: string | null;
+};
+
+/**
+ * One review of the execution's result by the task's reviewing agent (docs/agent-reviews.md).
+ */
+export type AgentReview = {
+    /**
+     * 1, 2, … within the execution.
+     */
+    round: number;
+    agentId: string;
+    agentVersionId: string;
+    /**
+     * `not_reviewed`: the agent couldn't answer (`reason`); the result went to the person without a review.
+     */
+    outcome: 'passed' | 'changes_requested' | 'not_reviewed';
+    /**
+     * The blocking findings went back to the agent that did the work. False once `maxRounds` is used up; the person then gets them.
+     */
+    sentBack: boolean;
+    summary: string | null;
+    findings: Array<AgentReviewFinding>;
+    /**
+     * Why there's no review (`not_reviewed`); never contains secrets.
+     */
+    reason: string | null;
+    reviewedAt: string;
+};
+
+export type AgentReviewFinding = {
+    /**
+     * Only `blocking` findings go back to the agent.
+     */
+    severity: 'blocking' | 'note';
+    /**
+     * What's wrong.
+     */
+    problem: string;
+    file: string | null;
+    line: number | null;
+    /**
+     * How to see it (a command, an input and what happens).
+     */
+    evidence: string | null;
 };
 
 /**

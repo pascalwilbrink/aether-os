@@ -392,7 +392,10 @@ describe('Task plans (e2e)', () => {
     const children = await subtasks(taskId);
     expect(children).toHaveLength(2);
     // Subtasks keep the planning task's review settings.
-    expect(children[0].review).toEqual({ artifactKinds: ['task_plan'] });
+    expect(children[0].review).toEqual({
+      artifactKinds: ['task_plan'],
+      agent: null,
+    });
 
     await runAll();
     expect((await task(taskId)).status).toBe('succeeded');

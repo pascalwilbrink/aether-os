@@ -197,6 +197,7 @@ describe('Running tasks (e2e)', () => {
           // Its agent version needs no sandbox.
           sandbox: null,
           // Not tracing in tests (no OTLP endpoint).
+          agentReviews: [],
           traceId: null,
           startedAt: expect.any(String),
           endedAt: expect.any(String),

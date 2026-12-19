@@ -109,6 +109,28 @@ export interface SessionStarted {
 }
 
 /**
+ * Payload of `task.agent-reviewed`.
+ */
+export interface TaskAgentReviewed {
+  taskId: string;
+  executionId: string;
+  agentVersionId: string;
+  reviewerAgentId: string;
+  reviewerAgentVersionId: string;
+  round: number;
+  outcome: 'passed' | 'changes_requested' | 'not_reviewed';
+  sentBack: boolean;
+  /**
+   * How many blocking findings.
+   */
+  blocking: number;
+  /**
+   * How many notes.
+   */
+  notes: number;
+}
+
+/**
  * Payload of `task.awaiting-review`.
  */
 export interface TaskAwaitingReview {
@@ -347,6 +369,7 @@ export interface HephaestusEventPayloads {
   'deliberation-round.concluded': DeliberationRoundConcluded;
   'session.ended': SessionEnded;
   'session.started': SessionStarted;
+  'task.agent-reviewed': TaskAgentReviewed;
   'task.awaiting-review': TaskAwaitingReview;
   'task.cancelled': TaskCancelled;
   'task.create-rejected': TaskCreateRejected;
@@ -369,6 +392,7 @@ export const HEPHAESTUS_EVENT_TYPES = [
   'deliberation-round.concluded',
   'session.ended',
   'session.started',
+  'task.agent-reviewed',
   'task.awaiting-review',
   'task.cancelled',
   'task.create-rejected',

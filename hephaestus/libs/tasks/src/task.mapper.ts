@@ -16,6 +16,8 @@ export interface NewTask {
   organizationId: string;
   projectId: string;
   agentVersionId: string;
+  /** Who reviews the result before a person, its version pinned. */
+  reviewAgent?: Required<ApiTypes.TaskReviewAgent> | null;
   /** The parent's tree, or null for a new top-level task. */
   topLevelTaskId: string | null;
   requestedBy: string;
@@ -67,6 +69,7 @@ export class TaskMapper {
       pausedFor: null,
       dependsOn: [...new Set(task.dto.dependsOn ?? [])],
       reviewArtifactKinds: [...new Set(task.dto.review?.artifactKinds ?? [])],
+      reviewAgent: task.reviewAgent ?? null,
       reviewRound: 0,
       acceptanceCriteria: [
         ...(task.template?.acceptanceCriteria ?? []).map((criterion) => ({
@@ -149,7 +152,10 @@ export class TaskMapper {
       dependsOn: entity.dependsOn,
       attempt: entity.attempt,
       primaryArtifactId: entity.primaryArtifactId,
-      review: { artifactKinds: entity.reviewArtifactKinds },
+      review: {
+        artifactKinds: entity.reviewArtifactKinds,
+        agent: entity.reviewAgent,
+      },
       reviewRound: entity.reviewRound,
       acceptanceCriteria: entity.acceptanceCriteria,
       repository: entity.repositoryLinkId

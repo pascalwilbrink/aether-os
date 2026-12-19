@@ -128,6 +128,7 @@ export function effectiveTemplate(
           ...(content.review?.artifactKinds ?? []),
         ]),
       ],
+      agent: content.review?.agent ?? base?.review.agent ?? null,
     },
   };
 }

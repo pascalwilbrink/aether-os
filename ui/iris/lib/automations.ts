@@ -121,6 +121,7 @@ export function fieldsOf(automation?: Automation): AutomationFields {
       workInRepository: "on",
       concurrencyKey: ISSUE_CONCURRENCY_KEY,
       concurrencyPolicy: "queue",
+      reviewMaxRounds: "2",
       title: "Fix #{{issue.number}}: {{issue.title}}",
       instructions:
         "Fix the issue {{issue.url}} in {{repository}}, reported by {{author}}.",
@@ -163,6 +164,8 @@ export function fieldsOf(automation?: Automation): AutomationFields {
     account: automation.ownServiceAccount ? "own" : "named",
     workInRepository: action.workInRepository === false ? "" : "on",
     review: (action.reviewArtifactKinds ?? []).length > 0 ? "all" : "",
+    reviewAgentId: action.reviewAgent?.agentId ?? "",
+    reviewMaxRounds: String(action.reviewAgent?.maxRounds ?? 2),
     concurrencyKey: action.concurrency?.key ?? "",
     concurrencyPolicy: action.concurrency?.policy ?? "queue",
     context: (action.context ?? []).map((entry) => entry.itemId).join(","),
@@ -218,6 +221,8 @@ export function requestOf(
   if ("error" in concurrency) return concurrency;
   const context = taskContextOf(value("context").split(","));
   if ("error" in context) return context;
+  const review = reviewOf(value);
+  if ("error" in review) return review;
   return {
     request: {
       name: value("name"),
@@ -235,7 +240,7 @@ export function requestOf(
         ...(task ? { task } : { template }),
         ...serviceAccountOf(value),
         workInRepository: on("workInRepository"),
-        reviewArtifactKinds: value("review") === "all" ? ["*"] : [],
+        ...review.review,
         concurrency: concurrency.concurrency,
         context: context.context,
       },
@@ -251,6 +256,46 @@ const serviceAccountOf = (value: (name: string) => string) =>
   value("serviceAccountId")
     ? { serviceAccountId: value("serviceAccountId") }
     : {};
+
+/**
+ * Who reviews what its tasks produce: a person (approval), and before them
+ * an agent, which needs that approval.
+ */
+function reviewOf(value: (name: string) => string):
+  | {
+      review: Pick<
+        AutomationRequest["action"],
+        "reviewArtifactKinds" | "reviewAgent"
+      >;
+    }
+  | { error: string } {
+  const approval = value("review") === "all";
+  const agentId = value("reviewAgentId");
+  if (agentId && !approval) {
+    return {
+      error:
+        "An agent reviews before a person does: check “Everything it produces needs approval” too.",
+    };
+  }
+  if (
+    agentId &&
+    value("trigger") !== "ergon.work-assigned" &&
+    value("kind") !== "template" &&
+    agentId === value("agentId")
+  ) {
+    return {
+      error: "An agent can't review its own work: choose another one.",
+    };
+  }
+  return {
+    review: {
+      reviewArtifactKinds: approval ? ["*"] : [],
+      reviewAgent: agentId
+        ? { agentId, maxRounds: Number(value("reviewMaxRounds")) || 2 }
+        : null,
+    },
+  };
+}
 
 /** The concurrency setting from the form's fields, or what's wrong with them. */
 function concurrencyOf(
@@ -287,6 +332,8 @@ function workRequestOf(
   if ("error" in concurrency) return concurrency;
   const context = taskContextOf(value("context").split(","));
   if ("error" in context) return context;
+  const review = reviewOf(value);
+  if ("error" in review) return review;
   return {
     request: {
       name: value("name"),
@@ -298,7 +345,7 @@ function workRequestOf(
       },
       action: {
         ...serviceAccountOf(value),
-        reviewArtifactKinds: value("review") === "all" ? ["*"] : [],
+        ...review.review,
         concurrency: concurrency.concurrency,
         context: context.context,
       },

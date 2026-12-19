@@ -78,6 +78,7 @@ The task lifecycle (states, executions, timeouts, cancellation, retries, concurr
 | `docs/engineering.md` | NestJS libraries to use, service structure (controller → service → repository, mappers), transactions, Zod DTOs and generated clients, events in code, databases and migrations, calls between services, configuration, logging (Winston → Loki), testing (Testcontainers) | Agreed |
 | `docs/identity.md` | Principals, tokens, roles, permissions, enforcement | Agreed |
 | `docs/tasks.md` | Tasks, subtasks, artifacts, templates, verification, documents, task lifecycle | Agreed, lifecycle proposed |
+| `docs/agent-reviews.md` | A second agent reviews a task's result before a person does: a step inside the task, after its checks, sending back blocking findings; people still approve | Built (first form: Hephaestus, Kairos's `reviewAgent`, Iris); on work items and templates, several reviewers and measuring to come |
 | `docs/git.md` | GitHub App, repository access, one shared branch per task tree, webhooks, untrusted input | Agreed |
 | `docs/models.md` | Model gateway (inside Hephaestus), provider keys (BYOK and platform), metering, budgets (tasks pause at the limit) | Agreed |
 | `docs/pylon.md` | Pylon: the model gateway as its own service: pass-through provider APIs, embeddings, identity and budgets contract with Hephaestus, events, moving out of Hephaestus | Built (every model call and embedding goes through it) |

@@ -271,13 +271,14 @@ export class ExecutionsService {
    */
   /**
    * Back to the agent in the same execution, after its checks passed
-   * (docs/git.md: a branch conflict to resolve). Nothing changes once the
+   * (docs/git.md: a branch conflict to resolve; docs/agent-reviews.md: the
+   * reviewing agent's findings). Nothing changes once the
    * execution ended.
    */
   @Transactional()
   async returnToAgent(
     source: ArtifactSource,
-    reason: 'branch-conflict',
+    reason: 'branch-conflict' | 'agent-review',
   ): Promise<void> {
     const execution = await this.lock(source.executionId);
     if (execution?.status !== 'running') {
@@ -308,6 +309,54 @@ export class ExecutionsService {
     if (retry) {
       await this.moveTask(execution, [['run', 'checks-failed']]);
     }
+  }
+
+  /**
+   * Keeps what the reviewing agent said with the execution, and publishes
+   * `task.agent-reviewed`; when its findings go back, the task is `running`
+   * again (docs/agent-reviews.md).
+   */
+  @Transactional()
+  async recordAgentReview(
+    source: ArtifactSource,
+    review: Omit<ApiTypes.AgentReview, 'round' | 'reviewedAt'>,
+  ): Promise<void> {
+    const execution = await this.lock(source.executionId);
+    if (execution?.status !== 'running') {
+      return;
+    }
+    const round = execution.agentReviews.length + 1;
+    execution.agentReviews = [
+      ...execution.agentReviews,
+      { ...review, round, reviewedAt: new Date().toISOString() },
+    ];
+    await this.executions.save(execution);
+    const count = (severity: ApiTypes.AgentReviewFinding['severity']) =>
+      review.findings.filter((f) => f.severity === severity).length;
+    await this.tasks.recordAgentReview(source.organizationId, source.taskId, {
+      executionId: source.executionId,
+      agentVersionId: source.agentVersionId,
+      reviewerAgentId: review.agentId,
+      reviewerAgentVersionId: review.agentVersionId,
+      round,
+      outcome: review.outcome,
+      sentBack: review.sentBack,
+      blocking: count('blocking'),
+      notes: count('note'),
+    });
+    if (review.sentBack) {
+      await this.returnToAgent(source, 'agent-review');
+    }
+  }
+
+  /** A task's agent reviews so far, over its executions, oldest first. */
+  async agentReviewsOf(taskId: string): Promise<ApiTypes.AgentReview[]> {
+    const executions = await this.executions.find({
+      where: { taskId },
+      order: { number: 'ASC' },
+      select: { id: true, number: true, agentReviews: true },
+    });
+    return executions.flatMap((execution) => execution.agentReviews);
   }
 
   /** What reviewers sent back for the task's next run (a revision). */
