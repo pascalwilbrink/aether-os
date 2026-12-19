@@ -281,6 +281,10 @@ Requirements only add up: an automation can make approval stricter than policy, 
 
 A task carries its own setting, pinned when it is created: `review.artifactKinds`, the kinds that need approval (`*` for all); automations set it on the `task.create` command. Policy is asked separately, for each artifact when its execution completes (Themis's `approval` point, `policies.md`, Approvals), and can only add: an artifact is a draft when either requires it. Each artifact records why (`approvalRequiredBy`).
 
+### An agent's review first
+
+A task whose results need approval can name a reviewing agent (`review.agent`): after the checks pass it looks at the result, and its blocking findings go back to the task's agent before a person is asked (`agent-reviews.md`). It never approves.
+
 ### Request changes
 
 Reviewing a draft has three answers, all requiring `task:approve`:

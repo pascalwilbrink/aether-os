@@ -50,6 +50,7 @@ import { RateLimitWindows1796800000000 } from './1796800000000-RateLimitWindows.
 import { TaskConcurrencyLimits1797700000000 } from './1797700000000-TaskConcurrencyLimits.js';
 import { TaskPlans1798500000000 } from './1798500000000-TaskPlans.js';
 import { TaskPlanFailures1799000000000 } from './1799000000000-TaskPlanFailures.js';
+import { AgentReviews1799500000000 } from './1799500000000-AgentReviews.js';
 import { ToolServerVersions1797300000000 } from './1797300000000-ToolServerVersions.js';
 
 /**
@@ -112,4 +113,5 @@ export const migrations = [
   TaskConcurrencyLimits1797700000000,
   TaskPlans1798500000000,
   TaskPlanFailures1799000000000,
+  AgentReviews1799500000000,
 ];

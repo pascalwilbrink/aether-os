@@ -141,6 +141,8 @@ export class WorkspacesService {
       order: { createdAt: 'ASC', id: 'ASC' },
     });
     for (const entity of entities) {
+      // The first is the agent's own; a later one its reviewer's.
+      if (sandboxes.has(entity.executionId)) continue;
       sandboxes.set(entity.executionId, {
         workspaceId: entity.id,
         networkAccess: entity.sandbox.networkAccess,

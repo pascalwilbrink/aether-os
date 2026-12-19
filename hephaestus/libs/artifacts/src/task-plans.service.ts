@@ -172,7 +172,14 @@ function subtaskOf(
     serviceAccountId: context.serviceAccountId,
     parentTaskId,
     dependsOn: (entry.dependsOn ?? []).map((key) => created.get(key)!),
-    review: { artifactKinds: context.reviewArtifactKinds },
+    review: {
+      ...context.review,
+      // An agent doesn't review its own work.
+      agent:
+        context.review.agent?.agentId === (entry.agentId ?? context.agentId)
+          ? null
+          : context.review.agent,
+    },
   };
 }
 

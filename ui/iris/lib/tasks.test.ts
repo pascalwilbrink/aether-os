@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Artifact, Execution } from "./api";
 import {
+  agentReviewLabel,
   artifactsByExecution,
   decidedWith,
   toDecide,
@@ -167,7 +168,11 @@ describe("what a review still needs", () => {
     });
     const all = [main, answer, file, policy];
     expect(decidedWith(answer, all)?.id).toBe("main");
-    expect(toDecide(all).map(({ id }) => id)).toEqual(["main", "file", "policy"]);
+    expect(toDecide(all).map(({ id }) => id)).toEqual([
+      "main",
+      "file",
+      "policy",
+    ]);
   });
 
   it("asks about a text when the main result was decided already, or is the text", () => {
@@ -175,5 +180,42 @@ describe("what a review still needs", () => {
     expect(toDecide([{ ...main, status: "final" }, answer])).toEqual([answer]);
     const only = draft("only", { primary: true });
     expect(toDecide([only])).toEqual([only]);
+  });
+
+  it("says what a reviewing agent's review came to", () => {
+    const review = {
+      round: 1,
+      agentId: "a",
+      agentVersionId: "v",
+      outcome: "changes_requested" as const,
+      sentBack: true,
+      summary: null,
+      findings: [
+        {
+          severity: "blocking" as const,
+          problem: "p",
+          file: null,
+          line: null,
+          evidence: null,
+        },
+      ],
+      reason: null,
+      reviewedAt: "2026-12-19T10:00:00Z",
+    };
+    expect(agentReviewLabel(review)).toEqual({
+      text: "1 blocking problem, sent back to the agent",
+      attention: false,
+    });
+    expect(agentReviewLabel({ ...review, sentBack: false }).attention).toBe(
+      true,
+    );
+    // Never shown as passed.
+    expect(
+      agentReviewLabel({
+        ...review,
+        outcome: "not_reviewed",
+        reason: "No key",
+      }),
+    ).toEqual({ text: "not reviewed. No key.", attention: true });
   });
 });

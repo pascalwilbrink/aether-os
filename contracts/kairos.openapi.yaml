@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kairos API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Automations (`../docs/automations.md`): a **trigger** (a GitHub issue
     event from Proxenos, work assigned to an agent in Ergon, or a schedule)
@@ -1061,8 +1061,8 @@ components:
         `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
         runs its published version's steps (`../docs/workflows.md`); its
         tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
-        and set their own review kinds, so `reviewArtifactKinds` and
-        `concurrency` are refused with it.
+        and set their own review kinds, so `reviewArtifactKinds`,
+        `reviewAgent` and `concurrency` are refused with it.
         `workInRepository` is for `github.issue` only; the other triggers
         name their repository link themselves.
       properties:
@@ -1123,6 +1123,24 @@ components:
           description: Artifact kinds that need approval before delivery (`*` for all), as a task's `review.artifactKinds`.
           maxItems: 20
           items: { type: string, minLength: 1, maxLength: 50 }
+        reviewAgent:
+          description: |
+            An agent that reviews each task's result before a person does
+            (`../docs/agent-reviews.md`), as a task's `review.agent`; needs
+            `reviewArtifactKinds`. Its version is pinned per task. Left out
+            of a task it would do itself. Null or left out for none.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [agentId]
+              properties:
+                agentId: { type: string, format: uuid }
+                maxRounds:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  description: How often it may send work back (2 when left out).
         context:
           type: array
           maxItems: 50

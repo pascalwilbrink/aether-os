@@ -150,7 +150,7 @@ describe('Tasks (e2e)', () => {
       dependsOn: [],
       attempt: 1,
       primaryArtifactId: null,
-      review: { artifactKinds: [] },
+      review: { artifactKinds: [], agent: null },
       reviewRound: 0,
       acceptanceCriteria: [],
       taskTemplateId: null,

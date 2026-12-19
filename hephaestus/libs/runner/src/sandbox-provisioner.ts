@@ -25,6 +25,8 @@ export interface SandboxRequest {
   task: TaskResponse;
   executionId: string;
   agentVersion: AgentVersion;
+  /** `review`: a second sandbox, for the execution's reviewing agent. */
+  purpose?: 'review';
   /** Aborted when the execution stops: give up, and leave nothing behind. */
   signal: AbortSignal;
 }
@@ -34,6 +36,8 @@ export interface SandboxRelease {
   organizationId: string;
   executionId: string;
   reference: Record<string, unknown> | null;
+  /** Only this review's sandbox; left out, everything the execution has. */
+  purpose?: 'review';
 }
 
 /**

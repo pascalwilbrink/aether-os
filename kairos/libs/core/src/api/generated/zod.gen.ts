@@ -156,8 +156,8 @@ export const zAutomationTemplateAction = z.object({
  * `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
  * runs its published version's steps (`../docs/workflows.md`); its
  * tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
- * and set their own review kinds, so `reviewArtifactKinds` and
- * `concurrency` are refused with it.
+ * and set their own review kinds, so `reviewArtifactKinds`,
+ * `reviewAgent` and `concurrency` are refused with it.
  * `workInRepository` is for `github.issue` only; the other triggers
  * name their repository link themselves.
  *
@@ -180,6 +180,12 @@ export const zAutomationAction = z.object({
     .nullish(),
   maxActiveTasks: z.int().gte(1).lte(100).nullish(),
   reviewArtifactKinds: z.array(z.string().min(1).max(50)).max(20).optional(),
+  reviewAgent: z
+    .object({
+      agentId: z.uuid(),
+      maxRounds: z.int().gte(1).lte(5).optional(),
+    })
+    .nullish(),
   context: z
     .array(
       z.object({

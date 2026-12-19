@@ -359,13 +359,26 @@ export const zTaskConcurrencyLimit = z.object({
 });
 
 /**
+ * The reviewing agent: one of the organization's, never the one that
+ * does the task (`TASK_FIELDS_INVALID`). It approves nothing: a person
+ * still does.
+ *
+ */
+export const zTaskReviewAgent = z.object({
+    agentId: z.uuid(),
+    agentVersionId: z.uuid().optional(),
+    maxRounds: z.int().gte(1).lte(5).optional()
+});
+
+/**
  * Which of the task's artifacts need approval before they're final
  * (docs/tasks.md, What needs approval). Pinned when the task is
  * created; automations and Themis policy will add to it later.
  *
  */
 export const zTaskReviewSettings = z.object({
-    artifactKinds: z.array(z.string().min(1).max(50)).max(20)
+    artifactKinds: z.array(z.string().min(1).max(50)).max(20),
+    agent: zTaskReviewAgent.nullish()
 });
 
 /**
@@ -681,6 +694,33 @@ export const zExecutionFailureReason = z.enum([
     'policy_denied'
 ]);
 
+export const zAgentReviewFinding = z.object({
+    severity: z.enum(['blocking', 'note']),
+    problem: z.string(),
+    file: z.string().nullable(),
+    line: z.int().gte(1).nullable(),
+    evidence: z.string().nullable()
+});
+
+/**
+ * One review of the execution's result by the task's reviewing agent (docs/agent-reviews.md).
+ */
+export const zAgentReview = z.object({
+    round: z.int().gte(1),
+    agentId: z.uuid(),
+    agentVersionId: z.uuid(),
+    outcome: z.enum([
+        'passed',
+        'changes_requested',
+        'not_reviewed'
+    ]),
+    sentBack: z.boolean(),
+    summary: z.string().nullable(),
+    findings: z.array(zAgentReviewFinding),
+    reason: z.string().nullable(),
+    reviewedAt: z.iso.datetime()
+});
+
 /**
  * The sandbox the execution ran in (its workspace), and what it could
  * reach: none for a version without `runtime.sandboxRequired`. Seen
@@ -780,6 +820,7 @@ export const zExecutionResponse = z.object({
     usage: zExecutionUsage,
     repository: zExecutionRepository.nullable(),
     sandbox: zExecutionSandbox.nullable(),
+    agentReviews: z.array(zAgentReview),
     traceId: z.string().regex(/^[0-9a-f]{32}$/).nullable(),
     startedAt: z.iso.datetime(),
     endedAt: z.iso.datetime().nullable()

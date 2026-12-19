@@ -42,7 +42,7 @@ describe('effectiveTemplate', () => {
         { name: 'notes', required: false },
       ],
       acceptanceCriteria: fixBug.acceptanceCriteria,
-      review: { artifactKinds: ['json'] },
+      review: { artifactKinds: ['json'], agent: null },
     });
   });
 

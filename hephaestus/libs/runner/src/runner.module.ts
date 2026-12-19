@@ -22,6 +22,7 @@ import { agentTracing } from './agent-tracing.js';
 import { MastraAgentRuntime } from './mastra-agent-runtime.js';
 import { ExecutionMapper } from './execution.mapper.js';
 import { ExecutionPreparer } from './execution-preparer.js';
+import { AgentReviewer } from './agent-reviewer.js';
 import { ExecutionReaper } from './execution-reaper.js';
 import { ExecutionsController } from './executions.controller.js';
 import { ExecutionHistory } from './execution-history.js';
@@ -247,6 +248,7 @@ import {
     ExecutionReaper,
     ExecutionPreparer,
     Verifier,
+    AgentReviewer,
     TaskRunner,
   ],
   exports: [ExecutionsService, ExecutionHistory, TaskRunner],

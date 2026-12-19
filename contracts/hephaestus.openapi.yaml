@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.37.0
+  version: 0.38.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -2607,6 +2607,34 @@ components:
           uniqueItems: true
           description: Artifact kinds that need approval; `*` for every kind. Empty for none.
           items: { type: string, minLength: 1, maxLength: 50 }
+        agent:
+          description: |
+            An agent that reviews the result before a person does
+            (docs/agent-reviews.md): after the task's checks pass and before
+            its drafts wait for approval. Needs `artifactKinds`. Null or left
+            out for none.
+          oneOf:
+            - { $ref: "#/components/schemas/TaskReviewAgent" }
+            - { type: "null" }
+    TaskReviewAgent:
+      type: object
+      additionalProperties: false
+      required: [agentId]
+      description: |
+        The reviewing agent: one of the organization's, never the one that
+        does the task (`TASK_FIELDS_INVALID`). It approves nothing: a person
+        still does.
+      properties:
+        agentId: { type: string, format: uuid }
+        agentVersionId:
+          type: string
+          format: uuid
+          description: The version that reviews; pinned when the task is created (the published one when left out). Always set in a response.
+        maxRounds:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: How often it may send work back (2 when left out), counted apart from failed checks. After that the result goes to the person with the open findings.
     TaskResponse:
       type: object
       required:
@@ -3218,6 +3246,7 @@ components:
           usage,
           repository,
           sandbox,
+          agentReviews,
           traceId,
           startedAt,
           endedAt,
@@ -3253,6 +3282,10 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ExecutionSandbox"
             - { type: "null" }
+        agentReviews:
+          type: array
+          description: What the reviewing agent said, oldest first (docs/agent-reviews.md); empty without one.
+          items: { $ref: "#/components/schemas/AgentReview" }
         traceId:
           description: |
             The execution's trace (OpenTelemetry, 32 hex characters): its
@@ -3262,6 +3295,56 @@ components:
           pattern: "^[0-9a-f]{32}$"
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
+    AgentReview:
+      type: object
+      additionalProperties: false
+      description: One review of the execution's result by the task's reviewing agent (docs/agent-reviews.md).
+      required:
+        [
+          round,
+          agentId,
+          agentVersionId,
+          outcome,
+          sentBack,
+          summary,
+          findings,
+          reason,
+          reviewedAt,
+        ]
+      properties:
+        round: { type: integer, minimum: 1, description: "1, 2, … within the execution." }
+        agentId: { type: string, format: uuid }
+        agentVersionId: { type: string, format: uuid }
+        outcome:
+          type: string
+          enum: [passed, changes_requested, not_reviewed]
+          description: "`not_reviewed`: the agent couldn't answer (`reason`); the result went to the person without a review."
+        sentBack:
+          type: boolean
+          description: The blocking findings went back to the agent that did the work. False once `maxRounds` is used up; the person then gets them.
+        summary: { type: [string, "null"] }
+        findings:
+          type: array
+          items: { $ref: "#/components/schemas/AgentReviewFinding" }
+        reason:
+          type: [string, "null"]
+          description: Why there's no review (`not_reviewed`); never contains secrets.
+        reviewedAt: { type: string, format: date-time }
+    AgentReviewFinding:
+      type: object
+      additionalProperties: false
+      required: [severity, problem, file, line, evidence]
+      properties:
+        severity:
+          type: string
+          enum: [blocking, note]
+          description: Only `blocking` findings go back to the agent.
+        problem: { type: string, description: What's wrong. }
+        file: { type: [string, "null"] }
+        line: { type: [integer, "null"], minimum: 1 }
+        evidence:
+          type: [string, "null"]
+          description: How to see it (a command, an input and what happens).
     ExecutionSandbox:
       type: object
       additionalProperties: false

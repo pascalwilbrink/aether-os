@@ -40,7 +40,10 @@ describe('Work automations (e2e)', () => {
   const automations = () =>
     `/v1/organizations/${orgId}/projects/${projectId}/automations`;
 
-  const create = async (trigger: Record<string, unknown> = {}) =>
+  const create = async (
+    trigger: Record<string, unknown> = {},
+    action: Record<string, unknown> = {},
+  ) =>
     (
       await owner
         .post(automations())
@@ -52,6 +55,7 @@ describe('Work automations (e2e)', () => {
             reviewArtifactKinds: ['text'],
             concurrency: { key: '{{workItem.id}}', policy: 'queue' },
             maxActiveTasks: 3,
+            ...action,
           },
         })
         .expect(201)
@@ -142,6 +146,40 @@ describe('Work automations (e2e)', () => {
   const runs = async (automationId: string) =>
     (await owner.get(`${automations()}/${automationId}/runs`).expect(200)).body
       .items as Record<string, unknown>[];
+
+  it('has another agent review the work, but never the one that does it', async () => {
+    const reviewer = uuidv7();
+    const automation = await create(
+      {},
+      { reviewAgent: { agentId: reviewer, maxRounds: 1 } },
+    );
+    expect(automation).toMatchObject({
+      action: { reviewAgent: { agentId: reviewer, maxRounds: 1 } },
+    });
+    const first = workItem();
+    await deliver(assigned(first));
+    const second = workItem({
+      responsible: { kind: 'agent', id: reviewer, versionId: null },
+    } as Partial<WorkItem>);
+    await deliver(
+      assigned(second, {
+        assignee: { kind: 'agent', id: reviewer, versionId: null },
+      }),
+    );
+
+    const commands = await outbox('hephaestus.commands');
+    expect(
+      commands.map(
+        (command) => (command.payload.task as { review: unknown }).review,
+      ),
+    ).toEqual([
+      {
+        artifactKinds: ['text'],
+        agent: { agentId: reviewer, maxRounds: 1 },
+      },
+      { artifactKinds: ['text'] },
+    ]);
+  });
 
   it('starts the assigned agent on the work item, with its work context', async () => {
     const automation = await create({ repositoryLinkId: LINK });

@@ -60,12 +60,14 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
     task,
     executionId,
     agentVersion,
+    purpose,
     signal,
   }: SandboxRequest): Promise<Sandbox | null> {
     if (!agentVersion.runtime.sandboxRequired) {
       return null;
     }
     const { runtime } = agentVersion;
+    const sandboxId = purpose ? reviewSandboxId(executionId) : executionId;
     // Checked when Agora created the version; the limits may have changed.
     const problems = sandboxRuntimeProblems(runtime, this.options.limits);
     if (problems.length > 0) {
@@ -103,7 +105,7 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
     try {
       const created = await this.driver.create(
         {
-          sandboxId: executionId,
+          sandboxId,
           image,
           user: this.options.user,
           cpus: this.options.cpus,
@@ -137,11 +139,11 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
         },
         agentSandbox: created.agentSandbox,
         exec: (command, options) =>
-          this.driver.exec(executionId, command, options),
+          this.driver.exec(sandboxId, command, options),
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await this.driver.remove(executionId).catch(() => undefined);
+      await this.driver.remove(sandboxId).catch(() => undefined);
       await this.workspaces
         .markFailed(organizationId, workspace.id, message)
         .catch(() => undefined);
@@ -155,23 +157,33 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
   async destroy({
     organizationId,
     executionId,
+    reference,
+    purpose,
   }: SandboxRelease): Promise<void> {
-    const workspaces = await this.workspaces.activeForExecution(
+    const active = await this.workspaces.activeForExecution(
       organizationId,
       executionId,
     );
+    const workspaces = purpose
+      ? active.filter(({ id }) => id === reference?.workspaceId)
+      : active;
     if (workspaces.length === 0) {
       // Never got as far as a workspace (or already destroyed).
       return;
     }
     // What it tried to reach and wasn't allowed to, before the proxy goes.
+    const sandboxId = purpose ? reviewSandboxId(executionId) : executionId;
     const blockedHosts = await this.driver
-      .blockedHosts(executionId)
+      .blockedHosts(sandboxId)
       .catch((error: unknown) => {
         this.logger.warn(`Blocked hosts unknown: ${String(error)}`);
         return [];
       });
-    await this.driver.remove(executionId);
+    await this.driver.remove(sandboxId);
+    if (!purpose && workspaces.length > 1) {
+      // A review was going on when the execution ended.
+      await this.driver.remove(reviewSandboxId(executionId));
+    }
     for (const workspace of workspaces) {
       if (blockedHosts.length > 0) {
         await this.workspaces.recordBlockedHosts(
@@ -201,4 +213,9 @@ export class WorkspaceSandboxProvisioner extends SandboxProvisioner {
       }
     }
   }
+}
+
+/** An execution's second sandbox, its reviewing agent's (one at a time). */
+function reviewSandboxId(executionId: string): string {
+  return `${executionId}-review`;
 }
