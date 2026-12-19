@@ -10,8 +10,9 @@ import { asMember, asTask, createApp } from './app.js';
 // the app's configuration is read when its module is first imported, and
 // each test file has its own modules.
 vi.hoisted(() => {
+  // A day: windows start on the clock, so a minute could end mid-test.
   process.env.RATE_LIMITS =
-    'judgements=2/60,judgements.organization=5/60,default=off';
+    'judgements=2/86400,judgements.organization=5/86400,default=off';
 });
 
 describe('Rate limits (e2e)', () => {

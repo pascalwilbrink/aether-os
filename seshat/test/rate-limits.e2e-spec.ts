@@ -9,7 +9,8 @@ import type { FakePolis } from './fake-polis.js';
 // the app's configuration is read when its module is first imported, and
 // each test file has its own modules.
 vi.hoisted(() => {
-  process.env.RATE_LIMITS = 'knowledge.search=2/60,default=off';
+  // A day: windows start on the clock, so a minute could end mid-test.
+  process.env.RATE_LIMITS = 'knowledge.search=2/86400,default=off';
 });
 
 describe('Rate limits (e2e)', () => {
