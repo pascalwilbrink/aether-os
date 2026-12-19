@@ -55,8 +55,24 @@ export const INITIUM_MESSAGES: Record<string, string> = {
     "You're signed in to another organization. Reload the page to go on.",
 };
 
+/** Messages for Episteme's problem codes (`contracts/episteme.openapi.yaml`). */
+export const EPISTEME_MESSAGES: Record<string, string> = {
+  INVALID_TRANSITION:
+    "Its status changed in the meantime. Reload the page to see what's possible now.",
+  DRAFT_EXISTS:
+    "There's a version being written or reviewed already: finish that one first.",
+  NOT_A_DRAFT: "Only a draft can be changed. Reload the page.",
+  NOT_IN_REVIEW: "It isn't in review any more. Reload the page.",
+  NOT_APPROVED: "Only an approved version can be published.",
+  RESOURCE_ARCHIVED: "This resource is archived: it can't change any more.",
+  RESOURCE_PUBLISHED: "It was published before: archive it instead.",
+  OWNER_REQUIRED: "It needs at least one owner.",
+  UNKNOWN_PERSON: "One of those people isn't in the organization any more.",
+  UNKNOWN_VERSION: "That version doesn't exist.",
+};
+
 /**
- * A message for people from an API error: Polis's, Agora's or Initium's code, then common
+ * A message for people from an API error: Polis's, Agora's, Initium's or Episteme's code, then common
  * statuses. Anything that isn't an API error (a redirect) is thrown on.
  */
 export function messageOf(error: unknown): string {
@@ -71,6 +87,9 @@ export function messageOf(error: unknown): string {
   }
   if (error.code && INITIUM_MESSAGES[error.code]) {
     return INITIUM_MESSAGES[error.code];
+  }
+  if (error.code && EPISTEME_MESSAGES[error.code]) {
+    return EPISTEME_MESSAGES[error.code];
   }
   if (error.status === 403) {
     return "You aren't allowed to do that.";

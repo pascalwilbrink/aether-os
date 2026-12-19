@@ -31,6 +31,8 @@ describe("SIDEBAR", () => {
       "/projects",
       "/agents",
       "/councils",
+      "/knowledge",
+      "/reviews",
       "/integrations",
       "/models",
       "/members",

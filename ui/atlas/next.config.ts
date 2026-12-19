@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     // Turbopack (Next 16.4.6) announces a change after every render, and the
     // page refreshes without end. Costs a slower first compile in development.
     turbopackFileSystemCacheForDev: false,
+    // A knowledge resource's content is up to 1 MiB (Episteme), more once encoded.
+    serverActions: { bodySizeLimit: "4mb" },
   },
   turbopack: {
     rules: {

@@ -71,9 +71,13 @@ export const SIDEBAR: SidebarGroup[] = [
   {
     title: "Knowledge",
     items: [
-      { label: "Knowledge resources", icon: "book" },
+      { label: "Knowledge resources", icon: "book", path: "/knowledge" },
       { label: "Taxonomy", icon: "tag" },
-      { label: "Reviews & approvals", icon: "clipboard-check" },
+      {
+        label: "Reviews & approvals",
+        icon: "clipboard-check",
+        path: "/reviews",
+      },
     ],
   },
   {

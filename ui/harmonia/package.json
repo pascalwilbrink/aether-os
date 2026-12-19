@@ -17,6 +17,10 @@
       "types": "./dist/lists.d.ts",
       "import": "./dist/lists.js"
     },
+    "./markdown": {
+      "types": "./dist/markdown.d.ts",
+      "import": "./dist/markdown.js"
+    },
     "./theme.css": "./theme.css"
   },
   "files": [
@@ -37,10 +41,15 @@
   "devDependencies": {
     "@types/node": "^20",
     "@types/react": "^19",
+    "@types/react-dom": "^19.3.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "typescript": "^5",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   }
 }
