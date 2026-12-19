@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import {
   ActionButton,
-  SectionTabs,
+  SectionNav,
 } from "@aether-os/harmonia";
 import { RoleForm } from "@/app/components/action-forms";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
@@ -116,9 +116,9 @@ async function Settings({ params }: Props) {
     <div className="space-y-10">
       <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
 
-      <SectionTabs
+      <SectionNav
         label="Settings"
-        tabs={[
+        sections={[
           {
             key: "repositories",
             label: "Repositories",

@@ -31,3 +31,13 @@ export const tabClass = (current: boolean) =>
       ? "border-violet-500 font-medium text-zinc-900 dark:text-zinc-100"
       : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
   }`;
+
+/** A page's sections, listed beside them (`SectionNav`). */
+export const sideNavClass =
+  "flex gap-1 self-start overflow-x-auto text-sm lg:sticky lg:top-8 lg:flex-col";
+export const sideLinkClass = (current: boolean) =>
+  `shrink-0 rounded-lg px-3 py-2 ${
+    current
+      ? "bg-violet-50 font-medium text-violet-900 dark:bg-violet-500/15 dark:text-violet-100"
+      : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
+  }`;

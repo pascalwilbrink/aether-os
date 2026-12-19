@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import {
   ActionButton,
-  SectionTabs,
+  SectionNav,
 } from "@aether-os/harmonia";
 import type { CouncilVersion } from "@/lib/api";
 import { getCouncil, listAgents, listCouncilVersions } from "@/lib/api/agora";
@@ -90,9 +90,9 @@ async function Council({ params }: Props) {
         ) : null}
       </div>
 
-      <SectionTabs
+      <SectionNav
         label="Council"
-        tabs={[
+        sections={[
           {
             key: "versions",
             label: "Versions",

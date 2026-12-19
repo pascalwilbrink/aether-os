@@ -2,7 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { SectionTabs } from "@aether-os/harmonia";
+import { SectionNav } from "@aether-os/harmonia";
 import { ArtifactContent } from "@/app/components/artifact-view";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { TaskBrief } from "@/app/components/task-brief";
@@ -94,7 +94,7 @@ async function TaskView({
   const groups = artifactsByExecution(executions.items, artifacts.items);
   const waiting = toDecide(artifacts.items);
   // What the person most likely came for.
-  const openTab =
+  const openSection =
     groups.length > 0
       ? "results"
       : executions.items.length > 0
@@ -176,10 +176,10 @@ async function TaskView({
         <TaskActions task={ref} cancel={actions.cancel} retry={actions.retry} />
       </div>
 
-      <SectionTabs
+      <SectionNav
         label="Task"
-        initial={openTab}
-        tabs={[
+        initial={openSection}
+        sections={[
           {
             key: "brief",
             label: "Brief",

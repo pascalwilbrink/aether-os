@@ -3,7 +3,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 
 import {
   ActionButton,
-  SectionTabs,
+  SectionNav,
 } from "@aether-os/harmonia";
 import { StatusBadge } from "@/app/components/status-badge";
 import {
@@ -357,9 +357,9 @@ export async function WorkItemView({
         </div>
       </div>
 
-      <SectionTabs
+      <SectionNav
         label="Work item"
-        tabs={[
+        sections={[
           {
             key: "overview",
             label: "Overview",

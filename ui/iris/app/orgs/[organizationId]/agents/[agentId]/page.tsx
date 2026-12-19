@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import {
   ActionButton,
-  SectionTabs,
+  SectionNav,
 } from "@aether-os/harmonia";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { ModelKeyForm } from "@/app/components/model-key-form";
@@ -127,9 +127,9 @@ async function AgentDetails({ params }: Props) {
         {agent.status === "active" ? <ArchiveButton agent={ref} /> : null}
       </div>
 
-      <SectionTabs
+      <SectionNav
         label="Agent"
-        tabs={[
+        sections={[
           {
             key: "versions",
             label: "Versions",
