@@ -35,4 +35,14 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Kairos's API: a new project's automation, with the person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/kairos.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/kairos/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

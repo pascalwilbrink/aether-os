@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 
 import {
   mapPage,
@@ -40,6 +40,7 @@ import {
 } from './onboarding.store.js';
 import {
   isUpstreamProblem,
+  KairosGateway,
   PolisGateway,
   PylonGateway,
   type Created,
@@ -64,11 +65,14 @@ export interface Caller {
  */
 @Injectable()
 export class OnboardingService {
+  private readonly logger = new Logger(OnboardingService.name);
+
   constructor(
     private readonly store: OnboardingStore,
     private readonly mapper: OnboardingMapper,
     private readonly polis: PolisGateway,
     private readonly pylon: PylonGateway,
+    private readonly kairos: KairosGateway,
   ) {}
 
   async start(
@@ -301,13 +305,41 @@ export class OnboardingService {
         }),
     );
 
-    return this.respond(
-      await this.change(id, sub, (o) => {
-        if (o.steps.project.status === 'done') return false;
-        o.steps.project = { status: 'done', projectId, ...plan };
-        return [finished(o, 'project', 'done', [projectId])];
-      }),
-    );
+    let finishedHere = false;
+    const after = await this.change(id, sub, (o) => {
+      finishedHere = o.steps.project.status !== 'done';
+      if (!finishedHere) return false;
+      o.steps.project = { status: 'done', projectId, ...plan };
+      return [finished(o, 'project', 'done', [projectId])];
+    });
+    if (finishedHere) {
+      await this.startAgentsOnWork(caller, organizationId, projectId);
+    }
+    return this.respond(after);
+  }
+
+  /**
+   * The automation that starts agents on the project's work. Only the
+   * request that finished the step makes it, once: two would start every
+   * agent twice. Without it the project works, so a refusal doesn't undo the
+   * step; Iris says on the work that nothing starts its agent.
+   */
+  private async startAgentsOnWork(
+    caller: Caller,
+    organizationId: string,
+    projectId: string,
+  ): Promise<void> {
+    try {
+      await this.kairos.createWorkAutomation(
+        caller.token,
+        organizationId,
+        projectId,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Project ${projectId} has no automation for assigned work: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   // ---------- the model key ----------

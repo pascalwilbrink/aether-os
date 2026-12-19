@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { Principal } from '@initium/core';
 
 import { FakePolis, subOf } from '../../../test/fake-polis.js';
+import { FakeKairos } from '../../../test/fake-kairos.js';
 import { FakePylon } from '../../../test/fake-pylon.js';
 import { newSteps } from './domain/index.js';
 import type { OnboardingEntity } from './onboarding.entity.js';
@@ -104,6 +105,7 @@ const problem = async (promise: Promise<unknown>) => {
 describe('OnboardingService', () => {
   let polis: FakePolis;
   let pylon: FakePylon;
+  let kairos: FakeKairos;
   let store: MemoryStore;
   let service: OnboardingService;
   const olga = person('olga');
@@ -111,12 +113,14 @@ describe('OnboardingService', () => {
   beforeEach(() => {
     polis = new FakePolis();
     pylon = new FakePylon();
+    kairos = new FakeKairos();
     store = new MemoryStore();
     service = new OnboardingService(
       store as unknown as OnboardingStore,
       new OnboardingMapper(),
       polis,
       pylon,
+      kairos,
     );
   });
 
@@ -394,6 +398,31 @@ describe('OnboardingService', () => {
     expect(project.departmentId).toBe(
       done.steps.structure.departments[0].departmentId,
     );
+  });
+
+  it('gives the first project an automation that starts agents on its work, once', async () => {
+    const { id, org } = await withOrganization();
+    const website = { name: 'Website', slug: 'website' };
+    const done = await service.project(id, org, website);
+    await service.project(id, org, website);
+    expect(kairos.automations).toEqual([
+      {
+        token: org.token,
+        organizationId: org.principal.organizationId,
+        projectId: done.steps.project.projectId,
+      },
+    ]);
+  });
+
+  it('keeps the project when Kairos can’t make its automation', async () => {
+    const { id, org } = await withOrganization();
+    kairos.down = true;
+    const done = await service.project(id, org, {
+      name: 'Website',
+      slug: 'website',
+    });
+    expect(done.steps.project.status).toBe('done');
+    expect(kairos.automations).toEqual([]);
   });
 
   it('passes the model key on to Pylon and keeps only the provider', async () => {

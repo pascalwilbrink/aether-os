@@ -14,5 +14,6 @@ resources:
 database: initium
 bus: true
 calls:
+  - kairos
   - polis
   - pylon

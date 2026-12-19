@@ -16,6 +16,7 @@ export const UPSTREAM_OPTIONS = Symbol('UPSTREAM_OPTIONS');
 export interface UpstreamOptions {
   polisUrl: string;
   pylonUrl: string;
+  kairosUrl: string;
   /** Per call; docs/engineering.md's default is 5 seconds. */
   timeoutMs: number;
 }

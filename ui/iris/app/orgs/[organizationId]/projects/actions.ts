@@ -1,12 +1,14 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 
 import { ApiError } from "@/lib/api/http";
+import { createAutomation } from "@/lib/api/kairos";
 import { messageOf } from "@/lib/api/messages";
 import { createProject } from "@/lib/api/polis";
 import { organizationRoles } from "@aether-os/sign-in";
 import { requireOrganization } from "@/lib/auth/current";
+import { NEW_PROJECT_AUTOMATION } from "@/lib/automations";
 import { newProjectRequest, type NewProjectFields } from "@/lib/projects";
 
 export interface NewProjectState {
@@ -16,7 +18,10 @@ export interface NewProjectState {
 }
 
 /**
- * Creates a project (Polis, `project:create`), then opens it. Owners and
+ * Creates a project (Polis, `project:create`), with an automation that
+ * starts agents on the work they're made responsible for when asked (Kairos;
+ * owners and admins, who may make its service account), then opens it.
+ * Owners and
  * admins are admins in every project already. Anyone else gets a role in it
  * from Polis (the creator's), which their token doesn't carry yet: they go
  * through a new sign-in for the organization (a redirect round trip, no
@@ -65,9 +70,27 @@ export async function createProjectAction(
   }
   const roles = organizationRoles(session.accessToken);
   const project = `/orgs/${organizationId}/projects/${projectId}`;
+  const manages = roles.includes("owner") || roles.includes("admin");
+  let automated = true;
+  if (manages && form.get("automate") === "on") {
+    try {
+      await createAutomation(
+        session.accessToken,
+        organizationId,
+        projectId,
+        NEW_PROJECT_AUTOMATION,
+      );
+    } catch (error) {
+      unstable_rethrow(error);
+      // The project is there: say on its Automations tab that this isn't.
+      automated = false;
+    }
+  }
   redirect(
-    roles.includes("owner") || roles.includes("admin")
-      ? project
+    manages
+      ? automated
+        ? project
+        : `${project}/automations?missing=work`
       : `/auth/sign-in?organization=${organizationId}&returnTo=${encodeURIComponent(project)}`,
   );
 }

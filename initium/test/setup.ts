@@ -14,7 +14,8 @@ process.env.NODE_ENV = 'test';
 const { tokens } = await import('./tokens.js');
 process.env.PISTIS_ISSUER = tokens.issuer;
 process.env.PISTIS_JWKS = JSON.stringify(tokens.jwks);
-// Polis and Pylon are faked (test/fake-polis.ts, test/fake-pylon.ts).
+// Polis, Pylon and Kairos are faked (test/fake-*.ts).
 process.env.POLIS_URL = 'http://polis.invalid';
 process.env.PYLON_URL = 'http://pylon.invalid';
+process.env.KAIROS_URL = 'http://kairos.invalid';
 initializeTransactions();
