@@ -33,6 +33,15 @@ export interface AgentDraft {
   networkAccess: "none" | "restricted";
   /** Hosts a restricted sandbox may reach, separated by spaces, commas or lines. */
   allowedHosts: string;
+  /** One of Hephaestus's images; empty for its default. */
+  sandboxImage: string;
+  /** MiB; empty for Hephaestus's defaults. */
+  sandboxMemoryMb: string;
+  sandboxWorkspaceMb: string;
+  /** How many steps a task's run may take; empty for the default (20). */
+  maxSteps: string;
+  /** The policy set version pinned (Themis), carried over from version to version. */
+  policySetVersionId: string | null;
   capabilities: string[];
   /** Tool servers by name (all their tools). */
   toolServers: string[];
@@ -54,6 +63,11 @@ export const emptyDraft = (): AgentDraft => ({
   sandboxRequired: false,
   networkAccess: "none",
   allowedHosts: "",
+  sandboxImage: "",
+  sandboxMemoryMb: "",
+  sandboxWorkspaceMb: "",
+  maxSteps: "",
+  policySetVersionId: null,
   capabilities: [],
   toolServers: [],
   skills: [],
@@ -101,6 +115,22 @@ export function stepError(draft: AgentDraft, step: AgentStep): string | null {
       const n = Number(draft.maxTokens);
       if (!Number.isInteger(n) || n < 1) return "Max tokens is a whole number above 0.";
     }
+    if (draft.maxSteps.trim()) {
+      const n = Number(draft.maxSteps);
+      if (!Number.isInteger(n) || n < 1 || n > 200) return "Steps are a whole number from 1 to 200.";
+    }
+    if (draft.sandboxRequired) {
+      for (const [text, what, least] of [
+        [draft.sandboxMemoryMb, "memory", 64],
+        [draft.sandboxWorkspaceMb, "workspace", 16],
+      ] as const) {
+        if (!text.trim()) continue;
+        const n = Number(text);
+        if (!Number.isInteger(n) || n < least) {
+          return `The sandbox's ${what} is a whole number of MiB, at least ${least}.`;
+        }
+      }
+    }
     if (draft.networkAccess === "restricted") {
       if (!draft.sandboxRequired) return "Network access is for a sandbox: require one, or choose no network.";
       const invalid = hostsOf(draft.allowedHosts).find((host) => !HOST.test(host));
@@ -129,7 +159,12 @@ export interface AgentRequest {
       sandboxRequired: boolean;
       networkAccess?: "none" | "restricted";
       allowedHosts?: string[];
+      maxSteps?: number;
+      sandboxImage?: string;
+      sandboxMemoryMb?: number;
+      sandboxWorkspaceMb?: number;
     };
+    policySetVersionId?: string;
   };
   publish: boolean;
 }
@@ -152,9 +187,17 @@ export function agentRequest(
     executionMode: draft.executionMode,
     sandboxRequired: draft.sandboxRequired,
   };
-  if (draft.sandboxRequired && draft.networkAccess === "restricted") {
-    runtime.networkAccess = "restricted";
-    runtime.allowedHosts = hostsOf(draft.allowedHosts);
+  if (draft.maxSteps.trim()) runtime.maxSteps = Number(draft.maxSteps);
+  if (draft.sandboxRequired) {
+    if (draft.networkAccess === "restricted") {
+      runtime.networkAccess = "restricted";
+      runtime.allowedHosts = hostsOf(draft.allowedHosts);
+    }
+    if (draft.sandboxImage.trim()) runtime.sandboxImage = draft.sandboxImage.trim();
+    if (draft.sandboxMemoryMb.trim()) runtime.sandboxMemoryMb = Number(draft.sandboxMemoryMb);
+    if (draft.sandboxWorkspaceMb.trim()) {
+      runtime.sandboxWorkspaceMb = Number(draft.sandboxWorkspaceMb);
+    }
   }
   return {
     request: {
@@ -166,6 +209,7 @@ export function agentRequest(
         tools: [...new Set(draft.toolServers)].map((name) => ({ name, enabled: true })),
         skills: draft.skills.map((skill) => ({ ...skill, enabled: true })),
         runtime,
+        ...(draft.policySetVersionId ? { policySetVersionId: draft.policySetVersionId } : {}),
       },
       publish: draft.publish,
     },
@@ -186,7 +230,12 @@ export function draftFromVersion(
       sandboxRequired: boolean;
       networkAccess?: "none" | "restricted";
       allowedHosts?: string[];
+      maxSteps?: number;
+      sandboxImage?: string;
+      sandboxMemoryMb?: number;
+      sandboxWorkspaceMb?: number;
     };
+    policySetVersionId?: string | null;
   } | null,
 ): AgentDraft {
   const draft = { ...emptyDraft(), name: agent.name, description: agent.description };
@@ -201,6 +250,11 @@ export function draftFromVersion(
     sandboxRequired: version.runtime.sandboxRequired,
     networkAccess: version.runtime.networkAccess ?? "none",
     allowedHosts: (version.runtime.allowedHosts ?? []).join(", "),
+    sandboxImage: version.runtime.sandboxImage ?? "",
+    sandboxMemoryMb: version.runtime.sandboxMemoryMb?.toString() ?? "",
+    sandboxWorkspaceMb: version.runtime.sandboxWorkspaceMb?.toString() ?? "",
+    maxSteps: version.runtime.maxSteps?.toString() ?? "",
+    policySetVersionId: version.policySetVersionId ?? null,
     capabilities: version.capabilities,
     toolServers: version.tools.filter((t) => t.enabled).map((t) => t.name),
     skills: version.skills.filter((s) => s.enabled).map(({ name, version }) => ({ name, version })),

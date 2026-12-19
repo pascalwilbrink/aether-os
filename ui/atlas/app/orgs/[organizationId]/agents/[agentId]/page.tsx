@@ -377,6 +377,29 @@ function Configuration({
               ["Runtime", runtime.provider],
               ["Execution mode", runtime.executionMode === "coding" ? "Coding" : "Standard"],
               ["Sandbox", runtime.sandboxRequired ? "Required" : "Not needed"],
+              ...(runtime.sandboxRequired
+                ? ([
+                    [
+                      "Sandbox image",
+                      runtime.sandboxImage ? (
+                        <span key="i" className="font-mono text-xs break-all">
+                          {runtime.sandboxImage}
+                        </span>
+                      ) : (
+                        "Default"
+                      ),
+                    ],
+                    [
+                      "Sandbox memory",
+                      runtime.sandboxMemoryMb ? `${runtime.sandboxMemoryMb} MiB` : "Default",
+                    ],
+                    [
+                      "Sandbox workspace",
+                      runtime.sandboxWorkspaceMb ? `${runtime.sandboxWorkspaceMb} MiB` : "Default",
+                    ],
+                  ] as [string, ReactNode][])
+                : []),
+              ["Steps per task", runtime.maxSteps ?? "20 (default)"],
               ["Network", runtime.networkAccess ?? "none"],
               [
                 "Allowed hosts",

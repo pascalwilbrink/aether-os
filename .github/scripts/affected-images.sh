@@ -11,8 +11,8 @@
 # - Otherwise the images of the packages affected-filter.sh selects (changed
 #   since <base>, and their dependents) that have a Dockerfile, so a Krepis
 #   change rebuilds every service; Echo's when echo/ changed (it's built
-#   from its own directory), and the dev sandbox's (infra/sandbox/dev, an
-#   image agents' sandboxes run) when it changed.
+#   from its own directory), and the sandboxes' (infra/sandbox/dev and
+#   infra/sandbox/php, images agents' sandboxes run) when they changed.
 # - The all-in-one image (the root Dockerfile, which builds everything) only
 #   when everything is selected, when its own files changed, or with
 #   --all-in-one (CI passes it on pushes to main).
@@ -49,12 +49,14 @@ else
 fi
 
 if $everything; then
-  dirs="$(image_dirs --filter '!aether-os'; echo echo; echo infra/sandbox/dev)"
+  dirs="$(image_dirs --filter '!aether-os'; echo echo; echo infra/sandbox/dev; echo infra/sandbox/php)"
   all_in_one=--all-in-one
 else
   dirs="$(image_dirs --filter "...[$base]" --filter '!aether-os')"
   grep -q '^echo/' <<<"$changed" && dirs="$(printf '%s\necho' "$dirs")"
-  grep -q '^infra/sandbox/dev/' <<<"$changed" && dirs="$(printf '%s\ninfra/sandbox/dev' "$dirs")"
+  for sandbox in dev php; do
+    grep -q "^infra/sandbox/$sandbox/" <<<"$changed" && dirs="$(printf '%s\ninfra/sandbox/%s' "$dirs" "$sandbox")"
+  done
   grep -Eq '^Dockerfile$' <<<"$changed" && all_in_one=--all-in-one
 fi
 
@@ -63,9 +65,9 @@ fi
     if [[ "$dir" == echo ]]; then
       # Python, outside the Node build: its own directory is the context.
       jq -nc '{image: "echo", dockerfile: "echo/Dockerfile", context: "echo"}'
-    elif [[ "$dir" == infra/sandbox/dev ]]; then
+    elif [[ "$dir" == infra/sandbox/* ]]; then
       # Not a package: nothing of the workspace goes in.
-      jq -nc '{image: "sandbox-dev", dockerfile: "infra/sandbox/dev/Dockerfile", context: "infra/sandbox/dev"}'
+      jq -nc --arg dir "$dir" '{image: "sandbox-\($dir | split("/") | last)", dockerfile: "\($dir)/Dockerfile", context: $dir}'
     else
       jq -nc --arg dir "$dir" '{image: ($dir | split("/") | last), dockerfile: "\($dir)/Dockerfile", context: "."}'
     fi

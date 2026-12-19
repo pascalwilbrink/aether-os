@@ -438,6 +438,16 @@ function Configuration({
             />
           ))}
         </div>
+        <label className={LABEL}>
+          Steps per task
+          <input
+            value={draft.maxSteps}
+            onChange={(event) => update({ maxSteps: event.target.value })}
+            inputMode="numeric"
+            placeholder="20; more for coding (at most 200)"
+            className={FIELD}
+          />
+        </label>
         <label className="flex items-center gap-3 text-sm">
           <input
             type="checkbox"
@@ -454,6 +464,46 @@ function Configuration({
         </label>
         {draft.sandboxRequired ? (
           <div className="space-y-3 pl-7">
+            <label className={LABEL}>
+              Image
+              <input
+                value={draft.sandboxImage}
+                onChange={(event) => update({ sandboxImage: event.target.value })}
+                maxLength={255}
+                spellCheck={false}
+                placeholder="The platform's default"
+                className={`${FIELD} font-mono text-xs`}
+              />
+              <span className="mt-1 block text-xs font-normal text-zinc-500">
+                What&apos;s installed in it, e.g. PHP. One of the images Hephaestus allows; a wrong
+                one is refused with the list.
+              </span>
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={LABEL}>
+                Memory (MiB)
+                <input
+                  value={draft.sandboxMemoryMb}
+                  onChange={(event) => update({ sandboxMemoryMb: event.target.value })}
+                  inputMode="numeric"
+                  placeholder="The platform's default"
+                  className={FIELD}
+                />
+              </label>
+              <label className={LABEL}>
+                Workspace (MiB)
+                <input
+                  value={draft.sandboxWorkspaceMb}
+                  onChange={(event) => update({ sandboxWorkspaceMb: event.target.value })}
+                  inputMode="numeric"
+                  placeholder="The platform's default"
+                  className={FIELD}
+                />
+              </label>
+            </div>
+            <p className="text-xs text-zinc-500">
+              Files in the workspace count against the memory.
+            </p>
             <label className="flex items-center gap-3 text-sm">
               <input
                 type="checkbox"
@@ -467,6 +517,7 @@ function Configuration({
             </label>
             {draft.networkAccess === "restricted" ? (
               <textarea
+                aria-label="Allowed hosts"
                 value={draft.allowedHosts}
                 onChange={(event) => update({ allowedHosts: event.target.value })}
                 rows={2}
@@ -771,6 +822,23 @@ function Review({
               : ""
           }`,
         ],
+        ...(draft.sandboxRequired
+          ? ([
+              [
+                "Sandbox",
+                [
+                  draft.sandboxImage.trim() || "the default image",
+                  draft.sandboxMemoryMb.trim() ? `${draft.sandboxMemoryMb} MiB memory` : null,
+                  draft.sandboxWorkspaceMb.trim()
+                    ? `${draft.sandboxWorkspaceMb} MiB workspace`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              ],
+            ] as [string, ReactNode][])
+          : []),
+        ["Steps per task", draft.maxSteps.trim() || "20 (the default)"],
         [
           "Instructions",
           <span key="i" className="line-clamp-3 font-mono text-xs whitespace-pre-wrap">

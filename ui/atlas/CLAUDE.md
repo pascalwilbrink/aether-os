@@ -47,6 +47,8 @@ Atlas is Pistis's OAuth client on the server ("backend for frontend"), through `
 - **Half-done steps** (Polis refused a slug part of the way) keep what was made already, locked, and can't be skipped; the rest can be corrected.
 - The model key goes through a Server Function to Initium and on to Pylon; it's never in a state that's returned.
 
+**The agent wizard's runtime** (`lib/agent-draft.ts`): steps per task, and for a sandbox its image (one Hephaestus allows, `SANDBOX_IMAGES`; a wrong one is refused with the list), memory, workspace and network. A new version keeps what the one before had, its policy pin too.
+
 **An agent's Organization tab** (`agents/[agentId]/organization.tsx`): its department, teams and responsibilities (each with a person answering for it), Polis's agent placement (`…/agent-placements/{agentId}`). The department and teams are saved as they're chosen, the responsibilities with a button; each change sends the version the page showed (`ifMatch` in `lib/api/http.ts`). Read only for an archived agent.
 
 `lib/members.ts` (tested) joins memberships, Pistis's users and persons; `lib/access.ts` loads them for a page. A role `<select>` is keyed on the current role, since a form resets after its action and would otherwise show the old one.
