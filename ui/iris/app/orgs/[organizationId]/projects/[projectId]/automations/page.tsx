@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonClass } from "@aether-os/design";
+import { buttonClass } from "@aether-os/harmonia";
 
 import { listAutomations, type Automation } from "@/lib/api/kairos";
 import { listRepositoryLinks, orUnavailable } from "@/lib/api/proxenos";

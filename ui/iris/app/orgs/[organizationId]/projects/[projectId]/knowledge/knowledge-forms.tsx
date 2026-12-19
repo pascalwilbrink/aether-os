@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { buttonClass, FormError, inputClass } from "@aether-os/harmonia";
 import { WRITABLE_TYPES } from "@/lib/knowledge";
 
 import type { FormState, ProjectRef } from "../actions";

@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { AgentIcon, BookIcon, BriefcaseIcon, BuildingIcon, UsersIcon } from "@aether-os/design";
+import { AgentIcon, BookIcon, BriefcaseIcon, BuildingIcon, UsersIcon } from "@aether-os/harmonia";
 
 import { listAgents } from "@/lib/api/agora";
 import { listOrganizationWorkItems, listProjectWorkItems } from "@/lib/api/ergon";

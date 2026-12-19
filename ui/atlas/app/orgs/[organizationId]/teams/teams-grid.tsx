@@ -8,7 +8,7 @@ import {
   BuildingIcon,
   IdBadgeIcon,
   UsersIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { plural, tintOf } from "@/lib/lists";
 import { initials } from "@/lib/sidebar";

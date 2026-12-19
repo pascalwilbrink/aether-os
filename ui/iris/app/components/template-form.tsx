@@ -4,7 +4,7 @@ import { useActionState } from "react";
 
 import { CriteriaEditor } from "@/app/components/criteria-editor";
 import { DeliverablesEditor } from "@/app/components/deliverables-editor";
-import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { buttonClass, FormError, inputClass } from "@aether-os/harmonia";
 import {
   KnowledgePicker,
   type KnowledgeOption,

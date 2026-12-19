@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 
-import { CloseIcon, FormError, PlusIcon } from "@aether-os/design";
+import { CloseIcon, FormError, PlusIcon } from "@aether-os/harmonia";
 
 import type { AgentPlacementRequest } from "@/lib/api/polis";
 import type { FormState } from "@/lib/forms";

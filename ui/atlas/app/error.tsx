@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClass } from "@aether-os/design";
+import { buttonClass } from "@aether-os/harmonia";
 
 /** A page that failed (Polis down, say): what happened, and trying again. */
 export default function PageError({

@@ -9,7 +9,7 @@ import {
   CloseIcon,
   PlusIcon,
   PuzzleIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import {
   AGENT_STEPS,

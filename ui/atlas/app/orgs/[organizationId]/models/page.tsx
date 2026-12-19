@@ -2,7 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ArrowUpRightIcon, KeyIcon } from "@aether-os/design";
+import { ArrowUpRightIcon, KeyIcon } from "@aether-os/harmonia";
 
 import { listAgents, listAgentVersions } from "@/lib/api/agora";
 import { listModelKeys, listModels, usageByModel } from "@/lib/api/pylon";

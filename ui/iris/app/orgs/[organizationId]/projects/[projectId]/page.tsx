@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonClass } from "@aether-os/design";
+import { buttonClass } from "@aether-os/harmonia";
 
 import { CopilotPageContext } from "@/app/components/page-context";
 import { StatusBadge } from "@/app/components/status-badge";

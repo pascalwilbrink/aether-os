@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { buttonClass, FormError, inputClass } from "@aether-os/harmonia";
 import {
   filesOfZip,
   isJunk,

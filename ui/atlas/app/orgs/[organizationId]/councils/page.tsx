@@ -7,7 +7,7 @@ import {
   CouncilIcon,
   PlusIcon,
   ShieldCheckIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { listAgents, listCouncils, listCouncilVersions } from "@/lib/api/agora";
 import { requireAdmin } from "@/lib/auth/current";

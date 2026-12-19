@@ -11,7 +11,7 @@ import {
   PulseIcon,
   storeValue,
   useStoredValue,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import {
   chipsOf,

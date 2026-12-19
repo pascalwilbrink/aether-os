@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PlusIcon } from "@aether-os/design";
+import { PlusIcon } from "@aether-os/harmonia";
 
 import { isAdmin } from "@/lib/admin";
 import { myMemberships } from "@/lib/api/polis";

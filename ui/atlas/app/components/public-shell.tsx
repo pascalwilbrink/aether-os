@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { LogoIcon, ThemeSwitch } from "@aether-os/design";
+import { LogoIcon, ThemeSwitch } from "@aether-os/harmonia";
 
 import { THEME_KEY } from "@/lib/theme";
 

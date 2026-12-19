@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { AgentIcon, ArrowRightIcon, CouncilIcon, IdBadgeIcon } from "@aether-os/design";
+import { AgentIcon, ArrowRightIcon, CouncilIcon, IdBadgeIcon } from "@aether-os/harmonia";
 
 import {
   filterCouncils,

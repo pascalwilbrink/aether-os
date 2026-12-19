@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ArrowRightIcon } from "@aether-os/design";
+import { ArrowRightIcon } from "@aether-os/harmonia";
 
 import {
   ONBOARDING_STEPS,

@@ -22,7 +22,7 @@ packages:
   - echo
   - ui/iris
   - ui/atlas
-  - ui/design
+  - ui/harmonia
   - ui/sign-in
 
 # Native builds allowed during install.

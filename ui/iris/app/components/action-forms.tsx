@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, FormError, secondaryButtonClass } from "@aether-os/design";
+import { buttonClass, FormError, secondaryButtonClass } from "@aether-os/harmonia";
 
 /** What these forms' Server Functions return. */
 export interface ActionState {

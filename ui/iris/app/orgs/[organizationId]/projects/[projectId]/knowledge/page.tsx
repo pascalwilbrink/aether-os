@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ActionButton } from "@/app/components/action-forms";
-import { inputClass, secondaryButtonClass } from "@aether-os/design";
+import { inputClass, secondaryButtonClass } from "@aether-os/harmonia";
 import { orUnavailable } from "@/lib/api/http";
 import { listRepositoryLinks } from "@/lib/api/proxenos";
 import {

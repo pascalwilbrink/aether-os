@@ -26,7 +26,7 @@ Iris is where people work with [Aether-os](../../CLAUDE.md): their agents, proje
   - tool servers (MCP) and skills.
 - **The inbox:** Kerykes's notifications, with the unread count in the sidebar.
 
-Iris has a sidebar and light and dark themes from the design system ([`@aether-os/design`](../design)). Its sign-in is shared with Atlas ([`@aether-os/sign-in`](../sign-in)). When a service isn't running, its pages say so and the rest of Iris keeps working. Every page, and how it's built, is listed in [`CLAUDE.md`](CLAUDE.md).
+Iris has a sidebar and light and dark themes from the design system ([`@aether-os/harmonia`](../harmonia)). Its sign-in is shared with Atlas ([`@aether-os/sign-in`](../sign-in)). When a service isn't running, its pages say so and the rest of Iris keeps working. Every page, and how it's built, is listed in [`CLAUDE.md`](CLAUDE.md).
 
 ## Running it
 

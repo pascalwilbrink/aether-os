@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { inputClass } from "@aether-os/design";
+import { inputClass } from "@aether-os/harmonia";
 import type { CriterionRow } from "@/lib/templates";
 
 const emptyRow = (type: CriterionRow["type"] = "command"): CriterionRow => ({

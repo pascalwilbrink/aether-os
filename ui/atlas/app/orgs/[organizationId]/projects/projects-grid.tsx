@@ -8,7 +8,7 @@ import {
   BuildingIcon,
   CalendarIcon,
   FolderIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { plural } from "@/lib/lists";
 import {

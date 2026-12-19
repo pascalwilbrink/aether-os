@@ -19,7 +19,7 @@ import { z } from "zod";
 
 import { usePageContexts } from "@/app/components/page-context";
 import { useSessionRunEvents } from "@/app/components/session-run-events";
-import { storeValue, useStoredValue } from "@aether-os/design";
+import { storeValue, useStoredValue } from "@aether-os/harmonia";
 import {
   copilotAgentOf,
   copilotHref,

@@ -45,7 +45,7 @@ import {
   ZapIcon,
   storeValue,
   useStoredValue,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import {
   initials,

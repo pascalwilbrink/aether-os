@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { ArrowUpRightIcon, MoreIcon } from "@aether-os/design";
+import { ArrowUpRightIcon, MoreIcon } from "@aether-os/harmonia";
 
 import type { AgentDraft } from "@/lib/agent-draft";
 import type { FormState } from "@/lib/forms";

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { CheckCircleIcon, CloseIcon, LogoIcon, ThemeSwitch } from "@aether-os/design";
+import { CheckCircleIcon, CloseIcon, LogoIcon, ThemeSwitch } from "@aether-os/harmonia";
 
 import { currentOnboarding } from "@/lib/api/initium";
 import { requireSession } from "@/lib/auth/current";

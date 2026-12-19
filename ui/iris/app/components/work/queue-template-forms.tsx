@@ -7,7 +7,7 @@ import {
   FormError,
   inputClass,
   secondaryButtonClass,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 import {
   PRIORITIES,
   WORK_STATUSES,

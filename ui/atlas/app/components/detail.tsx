@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 
-import { ArrowRightIcon, ChevronRightIcon } from "@aether-os/design";
+import { ArrowRightIcon, ChevronRightIcon } from "@aether-os/harmonia";
 
 /**
  * The building blocks of a detail page (a department, a team): the way back,

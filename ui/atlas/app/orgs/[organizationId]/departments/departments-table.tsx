@@ -9,7 +9,7 @@ import {
   ChevronRightIcon,
   FilterIcon,
   SearchIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import {
   filterDepartments,

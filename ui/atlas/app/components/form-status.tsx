@@ -1,4 +1,4 @@
-import { FormError } from "@aether-os/design";
+import { FormError } from "@aether-os/harmonia";
 
 import type { FormState } from "@/lib/forms";
 

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { buttonClass, FormError, inputClass } from "@aether-os/harmonia";
 import { CriteriaEditor } from "@/app/components/criteria-editor";
 import {
   DEPENDENCY_CHOICES,

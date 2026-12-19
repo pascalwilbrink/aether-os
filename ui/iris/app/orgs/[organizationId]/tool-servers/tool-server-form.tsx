@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { buttonClass, FormError, inputClass } from "@aether-os/harmonia";
 import type { ToolServer } from "@/lib/api";
 import { AUTH_TYPES } from "@/lib/tool-servers";
 

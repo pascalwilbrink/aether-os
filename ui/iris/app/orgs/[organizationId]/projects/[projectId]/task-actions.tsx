@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { FormError, secondaryButtonClass } from "@aether-os/design";
+import { FormError, secondaryButtonClass } from "@aether-os/harmonia";
 
 import { taskAction, type FormState, type ProjectRef } from "./actions";
 

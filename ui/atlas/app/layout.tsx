@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { themeScript } from "@aether-os/design";
+import { themeScript } from "@aether-os/harmonia";
 
 import { THEME_KEY } from "@/lib/theme";
 

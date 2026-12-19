@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { CloseIcon, PlusIcon } from "@aether-os/design";
+import { CloseIcon, PlusIcon } from "@aether-os/harmonia";
 
 import {
   structureError,

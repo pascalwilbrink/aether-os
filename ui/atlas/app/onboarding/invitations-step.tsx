@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { CloseIcon } from "@aether-os/design";
+import { CloseIcon } from "@aether-os/harmonia";
 
 import {
   invitationRows,

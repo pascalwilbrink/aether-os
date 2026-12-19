@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState, startTransition, type ReactNode } from "react";
 
-import { ArrowRightIcon } from "@aether-os/design";
+import { ArrowRightIcon } from "@aether-os/harmonia";
 
 import type { SkippableStep } from "@/lib/api/initium";
 

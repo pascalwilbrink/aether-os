@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
-import { CheckCircleIcon, HierarchyIcon, IdBadgeIcon, KeyIcon } from "@aether-os/design";
+import { CheckCircleIcon, HierarchyIcon, IdBadgeIcon, KeyIcon } from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
 import { listDepartments, listTeamMembers, listTeams } from "@/lib/api/polis";

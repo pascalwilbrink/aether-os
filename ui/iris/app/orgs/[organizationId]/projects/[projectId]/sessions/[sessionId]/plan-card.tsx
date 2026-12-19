@@ -8,7 +8,7 @@ import {
   FormError,
   inputClass,
   secondaryButtonClass,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 import { StatusBadge } from "@/app/components/status-badge";
 import type { CouncilPlan, CouncilPlanEntry, SessionMember, Task } from "@/lib/api";
 import { planEntryGroups, planStatus } from "@/lib/plans";

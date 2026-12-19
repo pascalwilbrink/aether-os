@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "@aether-os/design";
+import { ChevronLeftIcon, ChevronRightIcon } from "@aether-os/harmonia";
 
 import { pageOf, plural, tintOf } from "@/lib/lists";
 import { roleLabel } from "@/lib/members";

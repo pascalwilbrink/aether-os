@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { ActionButton } from "@/app/components/action-forms";
-import { secondaryButtonClass } from "@aether-os/design";
+import { secondaryButtonClass } from "@aether-os/harmonia";
 import { listNotifications, type Notification } from "@/lib/api/kerykes";
 import { requireOrganization } from "@/lib/auth/current";
 import { inboxFilter, NOTIFICATION_TYPE_LABELS } from "@/lib/notifications";

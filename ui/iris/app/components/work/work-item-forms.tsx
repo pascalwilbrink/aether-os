@@ -7,7 +7,7 @@ import {
   FormError,
   inputClass,
   secondaryButtonClass,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 import { ARTIFACT_ROLES, HANDOFF_KINDS, LINKABLE_KINDS } from "@/lib/work";
 
 import type { FormState } from "@/app/orgs/[organizationId]/projects/[projectId]/actions";

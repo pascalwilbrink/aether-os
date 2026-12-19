@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aether-os/design": "workspace:*",
+    "@aether-os/harmonia": "workspace:*",
     "@aether-os/sign-in": "workspace:*",
     "@ag-ui/client": "1.0.2",
     "@copilotkit/react-core": "1.85.0",

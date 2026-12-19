@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { inputClass } from "@aether-os/design";
+import { inputClass } from "@aether-os/harmonia";
 import {
   BRIEF_LIMITS,
   DELIVERABLE_KINDS,

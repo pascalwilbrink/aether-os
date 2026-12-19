@@ -8,7 +8,7 @@ import {
   FolderIcon,
   TargetIcon,
   UsersIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
 import { listProjectWorkItems } from "@/lib/api/ergon";

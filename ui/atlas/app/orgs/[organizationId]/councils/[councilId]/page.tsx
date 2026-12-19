@@ -9,7 +9,7 @@ import {
   IdBadgeIcon,
   ShieldCheckIcon,
   TargetIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
 import { agentActivity, type Publication } from "@/lib/agents";

@@ -6,7 +6,7 @@
 
 <p align="center"><em>The titan who holds up the heavens: the management interface of Aether-os.</em></p>
 
-Atlas is where an organization's owners and admins manage it in [Aether-os](../../CLAUDE.md): its departments, teams and people, and who has access with which role. It's a Next.js app beside Iris, built on the same design system ([`@aether-os/design`](../design)) and signing in through Pistis the same way ([`@aether-os/sign-in`](../sign-in)). Iris is where the work is done; Atlas is where the organization is kept in order.
+Atlas is where an organization's owners and admins manage it in [Aether-os](../../CLAUDE.md): its departments, teams and people, and who has access with which role. It's a Next.js app beside Iris, built on the same design system ([`@aether-os/harmonia`](../harmonia)) and signing in through Pistis the same way ([`@aether-os/sign-in`](../sign-in)). Iris is where the work is done; Atlas is where the organization is kept in order.
 
 ## What it does
 

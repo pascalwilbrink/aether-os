@@ -16,7 +16,7 @@ import {
   RocketIcon,
   ShieldCheckIcon,
   UsersIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { listAgents, listCouncils } from "@/lib/api/agora";
 import { serviceHealth, type ServiceHealth } from "@/lib/api/health";

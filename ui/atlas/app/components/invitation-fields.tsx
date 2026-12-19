@@ -1,4 +1,4 @@
-import { inputClass } from "@aether-os/design";
+import { inputClass } from "@aether-os/harmonia";
 
 import { EXPIRY_DAYS, INVITATION_ROLES } from "@/lib/invitations";
 

@@ -29,7 +29,7 @@ import {
   storeValue,
   useStoredValue,
   ThemeSwitch,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { THEME_KEY } from "@/lib/theme";
 import { unreadBadge } from "@/lib/notifications";

@@ -7,7 +7,7 @@ import {
   HierarchyIcon,
   PulseIcon,
   PuzzleIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
 import { draftFromVersion } from "@/lib/agent-draft";

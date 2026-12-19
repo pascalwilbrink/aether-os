@@ -7,7 +7,7 @@ import {
   CheckCircleIcon,
   HierarchyIcon,
   UsersIcon,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 
 import { listProjectWorkItems } from "@/lib/api/ergon";
 import {

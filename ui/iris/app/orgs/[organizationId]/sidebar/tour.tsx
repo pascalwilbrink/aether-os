@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { storeValue, useStoredValue } from "@aether-os/design";
+import { storeValue, useStoredValue } from "@aether-os/harmonia";
 import {
   cardPosition,
   TOUR_KEY,

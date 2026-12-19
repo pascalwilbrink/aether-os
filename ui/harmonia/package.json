@@ -1,5 +1,5 @@
 {
-  "name": "@aether-os/design",
+  "name": "@aether-os/harmonia",
   "version": "0.1.0",
   "description": "Aether-os's design system: theme, form styles, icons and small UI primitives for its React interfaces",
   "private": true,
@@ -27,11 +27,15 @@
     "prepare": "pnpm build"
   },
   "peerDependencies": {
+    "next": "^16.0.0",
     "react": "^19.0.0"
   },
   "devDependencies": {
+    "@types/node": "^20",
     "@types/react": "^19",
+    "next": "16.4.6",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "typescript": "^5",
     "vitest": "^4.1.12"
   }

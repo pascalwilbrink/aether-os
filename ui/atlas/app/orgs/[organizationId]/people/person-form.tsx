@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import { buttonClass, inputClass } from "@aether-os/design";
+import { buttonClass, inputClass } from "@aether-os/harmonia";
 
 import type { Department, Person } from "@/lib/api/polis";
 import type { FormState } from "@/lib/forms";

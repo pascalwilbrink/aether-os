@@ -7,7 +7,7 @@ import {
   FormError,
   inputClass,
   secondaryButtonClass,
-} from "@aether-os/design";
+} from "@aether-os/harmonia";
 import type { AgentVersion, Model, Skill, ToolServer } from "@/lib/api";
 import { fieldsOf, modelChoices } from "@/lib/agents";
 import { SKILL_FIELD, SKILL_VERSION_FIELD, versionChoices } from "@/lib/skills";
