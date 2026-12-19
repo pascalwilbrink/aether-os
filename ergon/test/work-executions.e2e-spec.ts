@@ -124,19 +124,20 @@ describe('Work executions (e2e)', () => {
     version: number,
     from: string,
     to: string,
-  ) =>
-    taskEvent('task.status-changed', taskId, version, {
-      from,
-      to,
-      reason: null,
-    });
+    reason: string | null = null,
+  ) => taskEvent('task.status-changed', taskId, version, { from, to, reason });
 
-  const succeeded = (taskId: string, version: number) =>
+  const succeeded = (
+    taskId: string,
+    version: number,
+    approvedBy: string | null = null,
+  ) =>
     taskEvent('task.succeeded', taskId, version, {
       topLevelTaskId: taskId,
       requestedBy: 'kairos',
       primaryArtifactId: ARTIFACT,
       artifactIds: [ARTIFACT],
+      approvedBy,
     });
 
   const failed = (taskId: string, version: number) =>
@@ -237,6 +238,116 @@ describe('Work executions (e2e)', () => {
     expect(
       (await activityKinds(item.id)).filter((k) => k === 'execution_finished'),
     ).toHaveLength(2);
+  });
+
+  /** A task for the work, whose result waits for review. */
+  const inReview = async (workItemId: string) => {
+    const taskId = uuidv7();
+    await taskCreated(taskId, workItemId);
+    await statusChanged(taskId, 2, 'verifying', 'awaiting_review');
+    return taskId;
+  };
+
+  const person = async (userId: string | null) => {
+    const personId = uuidv7();
+    await app.get(EventInbox).receive('polis', {
+      eventId: uuidv7(),
+      eventType: 'person.created',
+      schemaVersion: 1,
+      aggregateId: personId,
+      aggregateVersion: 1,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId: null,
+      actor: { sub: 'user-1', sub_type: 'user' },
+      payload: { personId, userId, departmentIds: [] },
+    } as DomainEvent);
+    return personId;
+  };
+
+  it("follows its task's review, and is done once a person approved the result", async () => {
+    const item = await create({ status: 'todo', needsReview: true });
+    const taskId = await inReview(item.id);
+    expect((await get(item.id)).status).toBe('in_review');
+
+    await statusChanged(
+      taskId,
+      3,
+      'awaiting_review',
+      'queued',
+      'changes-requested',
+    );
+    expect((await get(item.id)).status).toBe('in_progress');
+
+    await statusChanged(taskId, 4, 'verifying', 'awaiting_review');
+    await statusChanged(taskId, 5, 'awaiting_review', 'delivering');
+    expect((await get(item.id)).status).toBe('in_review');
+
+    await statusChanged(taskId, 6, 'delivering', 'succeeded');
+    await succeeded(taskId, 6, 'user-7');
+    await succeeded(taskId, 6, 'user-7');
+    const done = await get(item.id);
+    expect(done.status).toBe('done');
+    expect(done.completedAt).not.toBeNull();
+    const moves = (
+      (await owner.get(`${items()}/${item.id}/activity`).expect(200)).body
+        .items as {
+        kind: string;
+        actor: { sub: string } | null;
+        details: { to: string };
+      }[]
+    ).filter(({ kind }) => kind === 'status_changed');
+    expect(
+      moves.map(({ details, actor }) => [details.to, actor?.sub ?? null]),
+    ).toEqual([
+      ['in_progress', null],
+      ['in_review', null],
+      ['in_progress', null],
+      ['in_review', null],
+      ['done', 'user-7'],
+    ]);
+  });
+
+  it('goes back when the result is rejected or its delivery fails', async () => {
+    for (const from of ['awaiting_review', 'delivering']) {
+      const item = await create({ status: 'todo' });
+      const taskId = await inReview(item.id);
+      await statusChanged(taskId, 3, from, 'failed', 'draft-rejected');
+      await failed(taskId, 3);
+      expect((await get(item.id)).status).toBe('in_progress');
+    }
+  });
+
+  it('stays in review for an open part, another task, or a reviewer who has not approved', async () => {
+    const parent = await create({ status: 'todo' });
+    const child = await create({ status: 'todo', parentId: parent.id });
+    await succeeded(await inReview(parent.id), 3, 'user-7');
+    expect((await get(parent.id)).status).toBe('in_review');
+    expect((await get(child.id)).status).toBe('todo');
+
+    const shared = await create({ status: 'todo' });
+    const first = await inReview(shared.id);
+    const second = uuidv7();
+    await taskCreated(second, shared.id);
+    await succeeded(first, 3, 'user-7');
+    expect((await get(shared.id)).status).toBe('in_review');
+    await succeeded(second, 2, 'user-7');
+    expect((await get(shared.id)).status).toBe('done');
+
+    const approver = uuidv7();
+    const reviewer = await person(approver);
+    for (const [by, status] of [
+      [uuidv7(), 'in_review'],
+      [approver, 'done'],
+    ]) {
+      const reviewed = await create({ status: 'todo' });
+      await owner
+        .post(`${items()}/${reviewed.id}/assignments`)
+        .send({ assignee: { kind: 'person', id: reviewer }, role: 'reviewer' })
+        .expect(201);
+      await succeeded(await inReview(reviewed.id), 3, by);
+      expect((await get(reviewed.id)).status).toBe(status);
+    }
   });
 
   it('leaves work a person moved on, and ignores tasks that are not for work', async () => {

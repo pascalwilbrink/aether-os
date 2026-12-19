@@ -140,10 +140,10 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 |---|---|---|
 | `task.created` | `taskId`, `parentTaskId`, `topLevelTaskId`, `automationId`, `agentVersionId`, `taskTemplateVersion`, `idempotencyKey`, `workContext` (the Ergon work item it's done for, or null) | Kairos (correlate its command), Kriterion (an evaluation's result), Iris, Ergon (a task with a `workContext` becomes an execution of its work item) |
 | `task.create-rejected` | `idempotencyKey`, `code`, `message` | Kairos, Kriterion |
-| `task.status-changed` | `taskId`, `from`, `to`, `reason` | Iris, Ergon (its executions' status) |
+| `task.status-changed` | `taskId`, `from`, `to`, `reason` | Iris, Ergon (its executions' status; its work item follows the task's review) |
 | `task.awaiting-review` | `taskId`, `topLevelTaskId`, `requestedBy`, draft artifact IDs, `round` | Kerykes, Iris, Kriterion |
 | `task.verified` | `taskId`, `executionId`, `round`, per-criterion `key` and `outcome` | Kriterion |
-| `task.succeeded` | `taskId`, `requestedBy`, `primaryArtifactId`, `artifactIds`, `costUsd` | Kriterion, Kairos, Iris, Kerykes, Ergon (its work item to `in_review`) |
+| `task.succeeded` | `taskId`, `requestedBy`, `primaryArtifactId`, `artifactIds`, `approvedBy` (who approved the primary artifact, or null), `costUsd` | Kriterion, Kairos, Iris, Kerykes, Ergon (its work item to `in_review`, or `done` when a person approved the result) |
 | `task.failed` | `taskId`, `topLevelTaskId`, `requestedBy`, `automationId`, `failureReason`, `partialArtifactIds` | Kriterion, Kairos, Iris, Kerykes, Ergon |
 | `task.cancelled` | `taskId`, `cancelledBy` | Kairos, Iris, Ergon, Kriterion |
 | `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Kairos, Iris |

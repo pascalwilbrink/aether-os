@@ -315,6 +315,10 @@ export interface TaskSucceeded {
    * Every `final` artifact of the task, the primary one included.
    */
   artifactIds: string[];
+  /**
+   * The person (their Pistis `sub`) who approved the primary artifact; null when it needed no approval.
+   */
+  approvedBy: string | null;
 }
 
 /**

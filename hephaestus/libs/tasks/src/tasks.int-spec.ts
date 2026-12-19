@@ -84,7 +84,11 @@ describe('TasksService (Postgres)', () => {
     ] as const) {
       await tasks.transition(orgId, taskId, action, null, {
         // As the runner records it (artifacts are another library's).
-        outcome: { primaryArtifactId: ARTIFACT, artifactIds: [ARTIFACT] },
+        outcome: {
+          primaryArtifactId: ARTIFACT,
+          artifactIds: [ARTIFACT],
+          approvedBy: null,
+        },
       });
     }
   }

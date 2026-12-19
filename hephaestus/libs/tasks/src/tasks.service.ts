@@ -456,7 +456,12 @@ export class TasksService {
       notBefore?: Date;
       reason?: string;
       /** Required to `succeed`: the artifacts it produced. */
-      outcome?: { primaryArtifactId: string; artifactIds: string[] };
+      outcome?: {
+        primaryArtifactId: string;
+        artifactIds: string[];
+        /** Who approved the primary one; null when nobody had to. */
+        approvedBy: string | null;
+      };
       /** Required to `await-review`: the drafts waiting. */
       draftArtifactIds?: string[];
       /** Required to `pause`: the budget that ran out. */
@@ -520,6 +525,7 @@ export class TasksService {
       options.outcome?.artifactIds ??
         options.draftArtifactIds ??
         (options.plan ? [options.plan.artifactId] : []),
+      options.outcome?.approvedBy ?? null,
     );
     if (next === 'succeeded') {
       await this.unblockDependents(task);
@@ -838,6 +844,7 @@ export class TasksService {
     failureReason: TaskFailureReason | null,
     cancelledBy: string | null,
     artifactIds: string[] = [],
+    approvedBy: string | null = null,
   ): Promise<void> {
     const from = task.status;
     const now = new Date();
@@ -875,6 +882,7 @@ export class TasksService {
           requestedBy: task.requestedBy,
           primaryArtifactId: task.primaryArtifactId!,
           artifactIds,
+          approvedBy,
         },
       });
     } else if (to === 'failed' && failureReason) {
