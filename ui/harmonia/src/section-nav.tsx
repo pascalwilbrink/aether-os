@@ -60,13 +60,11 @@ export function SectionNav({
           className={sideLinkClass(section.key === current)}
           onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-            // The section without the browser jumping to it.
+            // The section without the browser jumping to it. `null`, not the
+            // current state: so Next's router learns the address, and a save
+            // on the page doesn't put back the one without the section.
             event.preventDefault();
-            window.history.replaceState(
-              window.history.state,
-              "",
-              `#${section.key}`,
-            );
+            window.history.replaceState(null, "", `#${section.key}`);
             window.dispatchEvent(new Event(CHANGED));
           }}
         >
