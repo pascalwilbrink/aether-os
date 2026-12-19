@@ -97,6 +97,7 @@ function serviceName(base: string): string {
   if (base === config.pylonUrl) return "Pylon";
   if (base === config.hephaestusUrl) return "Hephaestus";
   if (base === config.initiumUrl) return "Initium";
+  if (base === config.proxenosUrl) return "Proxenos";
   return "A service";
 }
 

@@ -27,6 +27,7 @@ import {
   orUnavailable,
 } from "@/lib/api/proxenos";
 import { requireOrganization } from "@/lib/auth/current";
+import { config } from "@/lib/config";
 import { taskDraftParam } from "@/lib/copilot";
 import { automationStatus, triggerSummary } from "@/lib/automations";
 import { linkableRepositories, repositoryChoices } from "@/lib/github";
@@ -78,6 +79,8 @@ async function Project({ params, searchParams }: Props) {
   const path = `/orgs/${organizationId}/projects/${projectId}`;
   const session = await requireOrganization(organizationId, path);
   const token = session.accessToken;
+  // Where GitHub is connected: Atlas, by owners and admins.
+  const integrationsUrl = `${config.atlasUrl}/orgs/${organizationId}/integrations`;
 
   // Reading members needs `member:read` (every organization role has it); without it, less to show.
   const orEmpty = <T,>(
@@ -473,10 +476,10 @@ async function Project({ params, searchParams }: Props) {
             Repositories this project&apos;s tasks can work in: the agent
             commits in a copy, and its work arrives as a pull request. They come
             from the organization&apos;s{" "}
-            <Link href={`/orgs/${organizationId}/github`} className="underline">
+            <a href={integrationsUrl} className="underline">
               GitHub
-            </Link>{" "}
-            connection.
+            </a>{" "}
+            connection, which its owners and admins manage in Atlas.
           </p>
         </div>
         {links.unavailable ? (
@@ -528,7 +531,7 @@ async function Project({ params, searchParams }: Props) {
                 id,
                 name: fullName,
               }))}
-              connectHref={`/orgs/${organizationId}/github`}
+              connectHref={integrationsUrl}
               unavailable={repositories.unavailable}
             />
           </>

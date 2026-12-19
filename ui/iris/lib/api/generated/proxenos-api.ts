@@ -41,7 +41,7 @@ export interface paths {
          *     `code` for the person's GitHub token and checks with it that they can
          *     access the installation, then records the installation and its
          *     repositories for the state's organization. Always answers with a
-         *     redirect back to Iris: `?github=connected`, or `?github=failed&reason=…`.
+         *     redirect back to Atlas: `?github=connected`, or `?github=failed&reason=…`.
          */
         get: operations["githubSetup"];
         put?: never;
@@ -352,7 +352,7 @@ export interface components {
             nextCursor: components["schemas"]["NextCursor"];
         };
         GitHubConnectRequest: {
-            /** @description A path in Iris to come back to after the installation (default `/orgs/<organizationId>`). */
+            /** @description A path in Atlas to come back to after the installation (default `/orgs/<organizationId>`). */
             returnTo?: string;
         };
         GitHubConnectResponse: {
@@ -687,7 +687,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Back to Iris. */
+            /** @description Back to Atlas. */
             303: {
                 headers: {
                     Location?: string;

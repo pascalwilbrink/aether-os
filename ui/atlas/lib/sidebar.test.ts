@@ -40,6 +40,7 @@ describe("SIDEBAR", () => {
       "/projects",
       "/agents",
       "/councils",
+      "/integrations",
       "/models",
       "/members",
     ]);

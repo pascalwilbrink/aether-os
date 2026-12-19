@@ -102,7 +102,7 @@ export const connectGitHub = <ThrowOnError extends boolean = false>(
  * `code` for the person's GitHub token and checks with it that they can
  * access the installation, then records the installation and its
  * repositories for the state's organization. Always answers with a
- * redirect back to Iris: `?github=connected`, or `?github=failed&reason=…`.
+ * redirect back to Atlas: `?github=connected`, or `?github=failed&reason=…`.
  *
  */
 export const githubSetup = <ThrowOnError extends boolean = false>(

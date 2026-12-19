@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 
 import { buttonClass, FormError, inputClass } from "@aether-os/design";
@@ -21,6 +20,7 @@ export function LinkRepositoryForm({
   project: ProjectRef;
   /** The organization's available repositories this project hasn't linked. */
   repositories: { id: string; name: string }[];
+  /** Atlas's Integrations page. */
   connectHref: string;
   unavailable: boolean;
 }) {
@@ -35,10 +35,11 @@ export function LinkRepositoryForm({
     return (
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         No other repositories to link.{" "}
-        <Link href={connectHref} className="underline">
-          Connect GitHub
-        </Link>{" "}
-        or add repositories to its installation to link more.
+        Owners and admins{" "}
+        <a href={connectHref} className="underline">
+          connect GitHub in Atlas
+        </a>
+        , or add repositories to its installation there.
       </p>
     );
   }

@@ -14,7 +14,7 @@ describe('Proxenos env', () => {
     expect(env).toMatchObject({
       PORT: 3004,
       PISTIS_CLIENT_ID: 'proxenos',
-      IRIS_URL: 'http://localhost:3000',
+      ATLAS_URL: 'http://localhost:3012',
       GITHUB_URL: 'https://github.com',
       GITHUB_API_URL: 'https://api.github.com',
       GITHUB_APP_SECRET_PATH: 'platform/github-app',

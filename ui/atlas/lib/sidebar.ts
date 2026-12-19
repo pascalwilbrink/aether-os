@@ -86,7 +86,7 @@ export const SIDEBAR: SidebarGroup[] = [
   {
     title: "Platform",
     items: [
-      { label: "Integrations", icon: "plug" },
+      { label: "Integrations", icon: "plug", path: "/integrations" },
       { label: "Models & providers", icon: "chip", path: "/models" },
       { label: "Policies", icon: "shield" },
       { label: "Audit log", icon: "filter" },
