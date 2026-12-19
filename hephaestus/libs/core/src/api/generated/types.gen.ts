@@ -441,7 +441,7 @@ export type CriterionCheck = ({
 } & JudgeCheck);
 
 /**
- * Run in the task's sandbox (the agent version must need one); exit code 0 passes.
+ * Run in the task's sandbox (the agent version must need one), in the task's repository when it has one, else in `/workspace`; exit code 0 passes.
  */
 export type CommandCheck = {
     type: 'command';

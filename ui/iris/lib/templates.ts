@@ -69,6 +69,8 @@ export const textFromInputs = (inputs: readonly TemplateInput[]) =>
 /** The criteria editor's rows (JSON), checked; empty rows are left out. */
 export function criteriaFromJson(
   json: string | undefined,
+  /** Gives a criterion without a key the next free `PREFIX-n`; else a key is asked for. */
+  prefix?: string,
 ): { criteria: CriterionRequest[] } | { error: string } {
   if (!json) return { criteria: [] };
   let rows: unknown;
@@ -81,11 +83,21 @@ export function criteriaFromJson(
     return { error: "The acceptance criteria couldn't be read." };
   }
   const criteria: CriterionRequest[] = [];
+  const typed = new Set(
+    (rows as Partial<CriterionRow>[]).map((row) =>
+      String(row.key ?? "").trim(),
+    ),
+  );
+  let next = 1;
   for (const row of rows as Partial<CriterionRow>[]) {
-    const key = String(row.key ?? "").trim();
+    let key = String(row.key ?? "").trim();
     const description = String(row.description ?? "").trim();
     const command = String(row.command ?? "").trim();
     if (!key && !description && !command) continue;
+    if (!key && prefix) {
+      while (typed.has(`${prefix}-${next}`)) next++;
+      key = `${prefix}-${next++}`;
+    }
     if (!KEY.test(key)) {
       return {
         error: `A criterion's key is letters, digits, dots, hyphens and underscores, e.g. tests-pass; not "${key}".`,

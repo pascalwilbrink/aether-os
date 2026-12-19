@@ -64,7 +64,7 @@ describe('briefOf', () => {
       '- pr (pull request, the main outcome): The change',
       '- notes (file, named notes-*.md): Release notes',
       '## Acceptance criteria',
-      '- tests [REQ-1]: The tests pass (runs `pnpm test` in your sandbox; it must exit 0)',
+      "- tests [REQ-1]: The tests pass (runs `pnpm test` in your sandbox, in the task's repository if it has one; it must exit 0)",
     ].map((text) => brief.indexOf(text));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);

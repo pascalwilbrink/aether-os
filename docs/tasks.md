@@ -160,7 +160,7 @@ Check types (Proposal):
 
 | `check.type` | How it's checked | Example |
 |---|---|---|
-| `command` | A command run in the task's sandbox; exit code 0 passes | `pnpm test`, `pnpm lint` |
+| `command` | A command run in the task's sandbox, in its repository when it has one (else `/workspace`); exit code 0 passes | `pnpm test`, `pnpm lint` |
 | `judge` | A Kriterion evaluator (LLM judge) scores the artifacts against the criterion's description, with a pass threshold | "The PR description explains the root cause" |
 | `artifact` | A structural check on the artifacts | "Primary artifact is a `pull_request`", "touches no files outside `src/`" |
 | `manual` | Left to the reviewer: shown as an unchecked item at review, and approving the draft confirms it | "UX copy reads well" |

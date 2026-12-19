@@ -2246,7 +2246,7 @@ components:
       type: object
       additionalProperties: false
       required: [type, command]
-      description: Run in the task's sandbox (the agent version must need one); exit code 0 passes.
+      description: Run in the task's sandbox (the agent version must need one), in the task's repository when it has one, else in `/workspace`; exit code 0 passes.
       properties:
         type: { type: string, const: command }
         command: { type: string, minLength: 1, maxLength: 4000 }

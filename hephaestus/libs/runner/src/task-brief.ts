@@ -124,7 +124,7 @@ export function briefOf(given: Brief): string {
         ...criteria.map((criterion) => {
           const how =
             criterion.check.type === 'command'
-              ? ` (runs \`${criterion.check.command}\` in your sandbox; it must exit 0)`
+              ? ` (runs \`${criterion.check.command}\` in your sandbox, in the task's repository if it has one; it must exit 0)`
               : criterion.check.type === 'manual'
                 ? ' (a reviewer checks it)'
                 : '';

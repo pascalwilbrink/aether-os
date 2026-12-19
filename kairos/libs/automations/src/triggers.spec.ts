@@ -379,6 +379,31 @@ describe('work triggers', () => {
     });
   });
 
+  it('keeps the command that checks a criterion', () => {
+    const check = {
+      type: 'command' as const,
+      command: 'composer test',
+      timeoutSeconds: 600,
+    };
+    const task = workTaskOf(
+      workItem({
+        acceptanceCriteria: [
+          { key: 'TESTS', description: 'The tests pass', check },
+          { key: 'AC-1', description: 'Checked by finance' },
+        ],
+      }),
+      AGENT,
+    );
+    expect(task.acceptanceCriteria).toEqual([
+      { key: 'TESTS', description: 'The tests pass', check },
+      {
+        key: 'AC-1',
+        description: 'Checked by finance',
+        check: { type: 'manual' },
+      },
+    ]);
+  });
+
   it('refuses a task or template on a work trigger, and unknown fields', () => {
     expect(
       actionProblems(any, {

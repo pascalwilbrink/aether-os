@@ -1,3 +1,4 @@
+import type { ApiTypes } from '@hephaestus/core';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -224,6 +225,7 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
       repository?: boolean;
       parentTaskId?: string;
       review?: string[];
+      acceptanceCriteria?: ApiTypes.AcceptanceCriterionRequest[];
     } = {},
   ) {
     const published = await publishedAgent(moduleRef, organizationId, {
@@ -250,6 +252,7 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
           serviceAccountId: SERVICE_ACCOUNT,
           parentTaskId: options.parentTaskId,
           review: { artifactKinds: options.review ?? [] },
+          acceptanceCriteria: options.acceptanceCriteria,
           repository:
             options.repository === false ? undefined : { linkId: LINK },
         },
@@ -302,6 +305,35 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
           [taskId],
         )) as { reason: string }[]
     ).map((row) => row.reason);
+
+  it('runs command checks in the repository, and gives a failure back to the agent', async () => {
+    let runs = 0;
+    runtime.behaviour = async (input) => {
+      runs += 1;
+      const text = runs === 1 ? 'draft' : 'ready';
+      await shell(
+        input,
+        `cd /workspace/repo && echo ${text} > STATUS.md && git add . && git commit -q -m "${text}"`,
+      );
+      return { outcome: 'completed', summary: text };
+    };
+    const created = await taskFor({
+      acceptanceCriteria: [
+        {
+          key: 'READY',
+          description: 'It says ready',
+          check: { type: 'command', command: 'grep ready STATUS.md' },
+        },
+      ],
+    });
+
+    await runOnce();
+
+    expect(runs).toBe(2);
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'delivering',
+    });
+  });
 
   it('checks the repository out in the sandbox, and takes the commits back out', async () => {
     let seen: Record<string, string> = {};
