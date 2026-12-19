@@ -1,8 +1,8 @@
 # Invitations
 
-How a person who hasn't signed up yet gets access to an organization: an owner or admin **invites** them with a role, and **Polis grants it** when the person signs up and is linked to their Pistis user. Initium's onboarding is the first caller (`../initium/CLAUDE.md`); Atlas comes next.
+How a person who hasn't signed up yet gets access to an organization: an owner or admin **invites** them with a role, and **Polis grants it** when the person signs up and is linked to their Pistis user. Initium's onboarding is the first caller (`../initium/CLAUDE.md`); Atlas is the other (`../ui/atlas/CLAUDE.md`).
 
-Status: **built** (2026-12-18) in Pistis (`emailVerified`), Polis (invitations, the setting, expiry), Kerykes (the emails, the inviter's notifications) and Initium (the colleagues step). Not built: Atlas's pages. Open questions are at the end.
+Status: **built** (2026-12-18) in Pistis (`emailVerified`), Polis (invitations, the setting, expiry), Kerykes (the emails, the inviter's notifications) and Initium (the colleagues step); Atlas's pages (the Invitations page, inviting from the People pages) since 2026-12-18. Not built: the `requireVerifiedEmail` setting in Atlas. Open questions are at the end.
 
 ## The problem
 
@@ -81,7 +81,7 @@ Each colleague's record keeps the `invitationId` (and the `membershipId` when it
 
 ## In Atlas and Kerykes
 
-- **Atlas (not built):** pending invitations on the People page (role, inviter, expiry), revoke and invite again; inviting a person from their page.
+- **Atlas (built):** an **Invitations** page (`/invitations`): the organization's invitations by status (pending, accepted, revoked, expired), newest first, a page at a time, with the person, role, inviter and what came of it (when it expires, or when and why it was decided); a pending one is revoked there (`If-Match` its version). On the **People** pages: an Access column showing who's invited (and whose last invitation expired or was revoked), an optional invite when adding someone (role, 1 to 90 days, 30 by default), and a person's Access panel: Invite someone who hasn't signed up, their pending invitation to revoke, Invite again after one expired or was revoked. Not built: the `requireVerifiedEmail` setting (owners only).
 - **Kerykes:** an email to the invited address on `person-invitation.created` ("sign up with this address to join"; `invitation_emails`, one per invitation, sent by the email dispatcher only while Polis still says the invitation is the person's current one, pending and unexpired), and inbox notifications (emailed too) to the inviter on `.accepted` and `.expired` (`invitation_accepted`, `invitation_expired`), only while the inviter holds `member:manage`. Kerykes reads the address and the organization's name from Polis with its own token (events carry none). Without an email service, Kerykes's default `EMAIL_DRIVER=log` writes each email to its log instead (`../kerykes/CLAUDE.md`).
 
 ## Security notes

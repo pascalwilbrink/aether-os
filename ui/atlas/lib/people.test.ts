@@ -70,7 +70,36 @@ describe("peopleTotals", () => {
       signedUp: 2,
       withAccess: 1,
       awaitingAccess: 1,
+      invited: 0,
       withoutDepartment: 1,
     });
+  });
+});
+
+describe("invitations", () => {
+  const pending = { id: "i1", role: "viewer" as const, status: "pending" as const, expiresAt: "2027-01-01T00:00:00Z" };
+  const invited = personRows(
+    [
+      { ...person("p4", "Di", null), invitation: pending },
+      { ...person("p5", "Ed", "u5"), invitation: pending },
+      { ...person("p6", "Fa", null), invitation: { ...pending, status: "expired" as const } },
+    ],
+    [],
+    [],
+    [],
+  );
+
+  it("shows a pending invitation as invited, signed up or not", () => {
+    expect(invited.map((r) => [r.name, r.access])).toEqual([
+      ["Di", { kind: "invited", role: "viewer", signedUp: false }],
+      ["Ed", { kind: "invited", role: "viewer", signedUp: true }],
+      ["Fa", { kind: "not_signed_up" }],
+    ]);
+    expect(invited[2].invitation?.status).toBe("expired");
+  });
+
+  it("filters and counts them", () => {
+    expect(filterPeople(invited, "", "all", "invited").map((r) => r.id)).toEqual(["p4", "p5"]);
+    expect(peopleTotals(invited)).toMatchObject({ people: 3, signedUp: 1, invited: 2 });
   });
 });

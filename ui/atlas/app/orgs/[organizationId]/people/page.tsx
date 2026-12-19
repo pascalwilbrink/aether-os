@@ -68,7 +68,13 @@ async function Content({ params }: Pick<Props, "params">) {
     {
       label: "With access",
       value: totals.withAccess,
-      detail: totals.awaitingAccess > 0 ? `${totals.awaitingAccess} waiting` : undefined,
+      detail:
+        [
+          totals.awaitingAccess > 0 ? `${totals.awaitingAccess} waiting` : null,
+          totals.invited > 0 ? `${totals.invited} invited` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
       Icon: KeyIcon,
     },
     { label: "Without a department", value: totals.withoutDepartment, Icon: HierarchyIcon },
@@ -98,7 +104,7 @@ async function Content({ params }: Pick<Props, "params">) {
         <CreateDialog
           label="Add person"
           title="Add someone"
-          description="They're linked to the Aether-os user with the same email address once they sign up; then you can give them access."
+          description="They're linked to the Aether-os user with the same email address once they sign up. Invite them now, or give them access once they've signed up."
         >
           <PersonForm
             action={createPersonAction.bind(null, organizationId)}

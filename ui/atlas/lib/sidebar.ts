@@ -8,6 +8,7 @@ export type SidebarIconName =
   | "hierarchy"
   | "users"
   | "id-badge"
+  | "inbox"
   | "key"
   | "briefcase"
   | "window"
@@ -97,6 +98,8 @@ export const SIDEBAR: SidebarGroup[] = [
     items: [
       // Who has access, with which organization role (the Members page).
       { label: "Users & accounts", icon: "user-cog", path: "/members" },
+      // Who's been invited, with which role, and what came of it.
+      { label: "Invitations", icon: "inbox", path: "/invitations" },
       { label: "Roles & permissions", icon: "key" },
       { label: "Settings", icon: "sliders" },
     ],

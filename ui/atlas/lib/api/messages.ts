@@ -22,6 +22,11 @@ export const POLIS_MESSAGES: Record<string, string> = {
   PROJECT_ROLE_EXCEEDS_CAP:
     "Their organization role doesn't allow that much in a project.",
   PROJECT_ARCHIVED: "The project is archived.",
+  INVITATION_PENDING: "They have a pending invitation already.",
+  INVITATION_NOT_PENDING:
+    "The invitation isn't pending any more: it was accepted or has expired.",
+  PERSON_HAS_ACCESS: "They have access already.",
+  VERSION_MISMATCH: "Someone changed this at the same time. Reload and try again.",
 };
 
 /** Messages for Agora's problem codes (`contracts/agora.openapi.yaml`). */
@@ -66,9 +71,6 @@ export function messageOf(error: unknown): string {
   }
   if (error.code && INITIUM_MESSAGES[error.code]) {
     return INITIUM_MESSAGES[error.code];
-  }
-  if (error.status === 412) {
-    return "Someone changed this at the same time. Reload the page and try again.";
   }
   if (error.status === 403) {
     return "You aren't allowed to do that.";

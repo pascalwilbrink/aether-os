@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { buttonClass, inputClass } from "@aether-os/design";
 
@@ -9,8 +9,12 @@ import type { FormState } from "@/lib/forms";
 
 import { DepartmentsField } from "../../../components/departments-field";
 import { FormStatus } from "../../../components/form-status";
+import { InvitationFields } from "../../../components/invitation-fields";
 
-/** A new person, or a person's details and departments. */
+/**
+ * A new person (and, if checked, their invitation: `docs/invitations.md`),
+ * or a person's details and departments.
+ */
 export function PersonForm({
   action,
   departments,
@@ -25,6 +29,7 @@ export function PersonForm({
   const [state, run, pending] = useActionState(action, {});
   const value = (name: string, fallback: string | null = "") =>
     state.values?.text[name] ?? fallback ?? "";
+  const [invite, setInvite] = useState(false);
 
   return (
     <form action={run} className="space-y-3">
@@ -87,6 +92,31 @@ export function PersonForm({
         departments={departments}
         checked={state.values?.departmentIds ?? initial?.departmentIds ?? []}
       />
+      {initial ? null : (
+        <fieldset className="space-y-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              name="invite"
+              checked={invite}
+              onChange={(event) => setInvite(event.target.checked)}
+            />
+            Invite them
+          </label>
+          {invite ? (
+            <>
+              <InvitationFields
+                role={state.values?.text.invitationRole}
+                days={state.values?.text.invitationDays}
+              />
+              <p className="text-xs text-zinc-500">
+                They get an email, and the role once they sign up with this
+                address and it&apos;s verified.
+              </p>
+            </>
+          ) : null}
+        </fieldset>
+      )}
       <p className="text-xs text-zinc-500">
         The role is a job title, for information: what someone may do in
         Aether-os comes from their membership. Someone is linked to the user

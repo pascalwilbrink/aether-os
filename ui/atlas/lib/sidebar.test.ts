@@ -43,6 +43,7 @@ describe("SIDEBAR", () => {
       "/integrations",
       "/models",
       "/members",
+      "/invitations",
     ]);
   });
 });

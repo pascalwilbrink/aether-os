@@ -29,15 +29,15 @@ const UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
  * A JSON call to an Aether-os API with the session's access token. A
  * service that doesn't answer (refused, timed out) or answers 502–504 is an
  * `ApiError` with status 503 and `SERVICE_UNAVAILABLE`. A `401` (the token
- * is invalid or expired) signs out of Atlas (`/auth/expired`). `ifMatch` is
- * the version a change is based on: it's refused (`VERSION_MISMATCH`) when
- * there's a newer one.
+ * is invalid or expired) signs out of Atlas (`/auth/expired`). With an
+ * `if-match` header (the version a change is based on) it's refused
+ * (`VERSION_MISMATCH`) when there's a newer one.
  */
 export async function call<T>(
   base: string,
   path: string,
   token: string,
-  init: { method?: string; body?: unknown; ifMatch?: number } = {},
+  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -49,9 +49,7 @@ export async function call<T>(
         ...(init.body === undefined
           ? {}
           : { "content-type": "application/json" }),
-        ...(init.ifMatch === undefined
-          ? {}
-          : { "if-match": `"${init.ifMatch}"` }),
+        ...init.headers,
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
