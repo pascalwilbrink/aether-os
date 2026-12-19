@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  initials,
   projectColor,
   projectOf,
   roleLabel,
@@ -13,13 +12,6 @@ const ORG = "0193a1b2-c3d4-7e5f-8a9b-000000000001";
 const PROJECT = "0193a1b2-c3d4-7e5f-8a9b-000000000003";
 
 describe("sidebar helpers", () => {
-  it("makes initials", () => {
-    expect(initials("Ada Lovelace")).toBe("AL");
-    expect(initials("Ada Byron Lovelace")).toBe("AL");
-    expect(initials("acme")).toBe("A");
-    expect(initials("  ")).toBe("?");
-  });
-
   it("gives each project a stable colour", () => {
     expect(projectColor(PROJECT)).toBe(projectColor(PROJECT));
     expect(projectColor(PROJECT)).toMatch(/^bg-[a-z]+-500$/);

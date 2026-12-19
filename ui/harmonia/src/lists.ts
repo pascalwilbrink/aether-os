@@ -1,6 +1,6 @@
 /**
- * Helpers for the lists Atlas reads whole and searches, filters and pages
- * in the browser (departments, teams). Tested (`lists.test.ts`).
+ * Pure helpers for lists read whole and searched, filtered and paged in the
+ * browser. Also at `@aether-os/harmonia/lists`, without React or Next.js.
  */
 
 /** One page of rows (0-based), with how many pages there are (at least one). */
@@ -23,7 +23,7 @@ const TINTS = [
   "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
 ];
 
-/** A colour of its own for each department, the same on every visit. */
+/** A colour of its own for each thing in a list, the same on every visit. */
 export function tintOf(id: string): string {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -44,4 +44,13 @@ export function tabFrom<K extends string>(
 ): K {
   const tab = tabs.find((entry) => entry.key === value);
   return tab && !tab.soon ? tab.key : tabs[0].key;
+}
+
+/** Up to two initials, for an avatar: "Ada Lovelace" → "AL", "acme" → "A". */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  const letters =
+    words.length === 1 ? words[0][0] : words[0][0] + words[words.length - 1][0];
+  return letters.toUpperCase();
 }

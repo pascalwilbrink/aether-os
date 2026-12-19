@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pageOf, plural, tabFrom, tintOf } from "./lists";
+import { initials, pageOf, plural, tabFrom, tintOf } from "./lists.js";
 
 describe("pageOf", () => {
   it("pages and clamps", () => {
@@ -29,5 +29,14 @@ describe("tabFrom", () => {
     expect(tabFrom(tabs, "b")).toBe("b");
     expect(tabFrom(tabs, "c")).toBe("a");
     expect(tabFrom(tabs, undefined)).toBe("a");
+  });
+});
+
+describe("initials", () => {
+  it("takes the first and last words' letters", () => {
+    expect(initials("Aether Systems")).toBe("AS");
+    expect(initials("Alex van der Morgan")).toBe("AM");
+    expect(initials("ada")).toBe("A");
+    expect(initials("  ")).toBe("?");
   });
 });

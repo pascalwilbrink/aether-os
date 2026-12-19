@@ -8,10 +8,11 @@ import {
   ChevronRightIcon,
   ChipIcon,
   FilterSelect,
+  pageOf,
+  plural,
   SearchField,
 } from "@aether-os/harmonia";
 
-import { pageOf, plural } from "@/lib/lists";
 import {
   filterModels,
   price,

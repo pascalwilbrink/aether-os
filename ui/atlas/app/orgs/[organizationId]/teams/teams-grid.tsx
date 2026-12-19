@@ -8,12 +8,13 @@ import {
   BuildingIcon,
   FilterSelect,
   IdBadgeIcon,
+  initials,
+  plural,
   SearchField,
+  tintOf,
   UsersIcon,
 } from "@aether-os/harmonia";
 
-import { plural, tintOf } from "@/lib/lists";
-import { initials } from "@/lib/sidebar";
 import {
   filterTeams,
   type DepartmentFilter,

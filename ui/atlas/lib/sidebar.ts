@@ -120,12 +120,3 @@ export function isCurrent(
   if (path === "") return pathname === base || pathname === `${base}/`;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
-
-/** Up to two initials: "Aether Systems" → "AS", "ada" → "A". */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  const letters =
-    words.length === 1 ? words[0][0] : words[0][0] + words[words.length - 1][0];
-  return letters.toUpperCase();
-}

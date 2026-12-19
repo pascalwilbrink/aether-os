@@ -8,7 +8,10 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   FilterIcon,
+  pageOf,
+  plural,
   SearchIcon,
+  tintOf,
 } from "@aether-os/harmonia";
 
 import {
@@ -16,7 +19,6 @@ import {
   type DepartmentRow,
   type StatusFilter,
 } from "@/lib/departments";
-import { pageOf, plural, tintOf } from "@/lib/lists";
 
 const PAGE_SIZE = 10;
 

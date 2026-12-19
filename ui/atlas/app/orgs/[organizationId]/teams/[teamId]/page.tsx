@@ -13,13 +13,17 @@ import {
   DetailSkeleton,
   Empty,
   HierarchyIcon,
+  initials,
   Panel,
   PanelLink,
+  plural,
   RowIcon,
   Rows,
   RowText,
   StatTiles,
+  tabFrom,
   Tabs,
+  tintOf,
   UsersIcon,
 } from "@aether-os/harmonia";
 
@@ -33,9 +37,7 @@ import {
   type Person,
 } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
-import { plural, tabFrom, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
-import { initials } from "@/lib/sidebar";
 import { TEAM_TABS, teamProjects, type TeamProject } from "@/lib/teams";
 
 import {

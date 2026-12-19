@@ -4,7 +4,7 @@
  * departments, read whole). Tested (`departments.test.ts`).
  */
 
-import { tabFrom } from "./lists";
+import { tabFrom } from "@aether-os/harmonia/lists";
 
 export interface DepartmentRow {
   id: string;

@@ -13,16 +13,20 @@ import {
   DetailSkeleton,
   Empty,
   FolderIcon,
+  initials,
   KeyIcon,
   Panel,
   PanelLink,
+  plural,
   RowIcon,
   Rows,
   RowText,
   shortDate,
   StatTiles,
+  tabFrom,
   Tabs,
   TargetIcon,
+  tintOf,
   UsersIcon,
 } from "@aether-os/harmonia";
 
@@ -39,7 +43,6 @@ import {
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import { timeAgo } from "@/lib/dashboard";
-import { plural, tabFrom, tintOf } from "@/lib/lists";
 import {
   accountsWithoutProjectRole,
   grantableProjectRoles,
@@ -63,7 +66,6 @@ import {
   workByTeam,
   type Health,
 } from "@/lib/projects";
-import { initials } from "@/lib/sidebar";
 
 import { GrantForm, RoleForm } from "../../../../components/role-forms";
 import {

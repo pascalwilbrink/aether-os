@@ -14,14 +14,17 @@ import {
   DetailSkeleton,
   Empty,
   Facts,
+  initials,
   Panel,
   PanelLink,
+  plural,
   RowIcon,
   Rows,
   RowText,
   shortDate,
   StatTiles,
   Tabs,
+  tintOf,
   UsersIcon,
 } from "@aether-os/harmonia";
 
@@ -48,9 +51,7 @@ import {
   type DepartmentAgent,
   type DepartmentTab,
 } from "@/lib/departments";
-import { plural, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
-import { initials } from "@/lib/sidebar";
 
 import { archiveDepartmentAction, updateDepartmentAction } from "../actions";
 import { DepartmentForm } from "../department-form";

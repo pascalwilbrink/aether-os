@@ -2,18 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-  type SVGProps,
-} from "react";
+import { useState } from "react";
 
 import {
   AgentIcon,
-  ArrowUpRightIcon,
   BriefcaseIcon,
   ChevronDownIcon,
   FolderIcon,
@@ -22,24 +14,22 @@ import {
   LayersIcon,
   LifebuoyIcon,
   LogoIcon,
-  MenuIcon,
-  PanelIcon,
+  MenuAction,
+  OrganizationSwitcher,
   SettingsIcon,
+  Sidebar,
+  SidebarFooterLink,
+  SidebarGroup,
+  SidebarLink,
+  sidebarLinkClass,
+  UserMenu,
   UsersIcon,
-  storeValue,
-  useStoredValue,
-  ThemeSwitch,
+  useSidebarCollapsed,
 } from "@aether-os/harmonia";
 
 import { THEME_KEY } from "@/lib/theme";
 import { unreadBadge } from "@/lib/notifications";
-import {
-  initials,
-  projectColor,
-  projectOf,
-  sectionOf,
-  type SidebarSection,
-} from "@/lib/sidebar";
+import { projectColor, projectOf, sectionOf } from "@/lib/sidebar";
 
 import { startTour, Tour } from "./tour";
 
@@ -58,98 +48,228 @@ export interface SidebarData {
 const HELP_URL = "https://github.com/pascalwilbrink/aether-os/tree/main/docs";
 const COLLAPSED_KEY = "iris-sidebar-collapsed";
 
-type IconType = ComponentType<SVGProps<SVGSVGElement>>;
-
-/** Closes a popover on a click outside it or Escape. */
-function useDismiss(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) close();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, close]);
-  return ref;
-}
+/** The sections after the projects, under `/orgs/<id>`. */
+const SECTIONS = [
+  { key: "agents", label: "Agents", Icon: AgentIcon },
+  { key: "templates", label: "Templates", Icon: LayersIcon },
+  { key: "members", label: "Members", Icon: UsersIcon },
+  { key: "settings", label: "Settings", Icon: SettingsIcon },
+] as const;
 
 /**
- * The organization's sidebar: the logo, the organization (switch to another),
- * its sections and projects, the services' status, help, and the person
- * (theme, switch organization, sign out). Collapses to icons (remembered in
- * this browser); on small screens it's a drawer behind a menu button.
+ * The organization's sidebar, from Harmonia's parts: Iris's logo, its
+ * sections and projects, the services' status and help. `data-tour` marks
+ * what the tour points at.
  */
 export function SidebarView({ data }: { data: SidebarData }) {
-  const pathname = usePathname();
-  const collapsed = useStoredValue(COLLAPSED_KEY) === "true";
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const toggleCollapsed = () => storeValue(COLLAPSED_KEY, String(!collapsed));
+  const base = `/orgs/${data.organization.id}`;
+  const section = sectionOf(usePathname(), data.organization.id);
+  const unread = data.unread === null ? null : unreadBadge(data.unread);
 
   return (
     <>
-      <Tour base={`/orgs/${data.organization.id}`} />
-      {/* Small screens: a bar with the menu button. */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-zinc-100/90 px-4 py-2 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-[#0f0f11]/90">
-        <Logo />
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="rounded-md p-2 text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800"
-          aria-label="Open the menu"
-        >
-          <MenuIcon />
-        </button>
-      </div>
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/40"
-            aria-label="Close the menu"
-            onClick={() => setMobileOpen(false)}
-          />
-          {/* A link followed in the drawer closes it. */}
-          <div
-            className="absolute inset-y-0 left-0 w-72 max-w-[85vw]"
-            onClickCapture={(event) => {
-              if ((event.target as Element).closest("a")) setMobileOpen(false);
-            }}
-          >
-            <Panel
-              data={data}
-              pathname={pathname}
-              collapsed={false}
-              onCollapse={() => setMobileOpen(false)}
+      <Tour base={base} />
+      <Sidebar
+        storageKey={COLLAPSED_KEY}
+        home={{ href: base, label: "Home" }}
+        logo={<Logo />}
+        switcher={
+          <div data-tour="organization">
+            <OrganizationSwitcher
+              organization={data.organization}
+              detail="Organization"
+              organizations={data.organizations}
             />
           </div>
-        </div>
-      ) : null}
-
-      <div
-        className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 md:block ${
-          collapsed ? "w-[72px]" : "w-72"
-        }`}
+        }
+        footer={<Footer data={data} base={base} />}
       >
-        <Panel
-          data={data}
-          pathname={pathname}
-          collapsed={collapsed}
-          onCollapse={toggleCollapsed}
+        <SidebarGroup title="Organization">
+          <li data-tour="home">
+            <SidebarLink
+              href={base}
+              label="Home"
+              Icon={HomeIcon}
+              current={section === "home"}
+            />
+          </li>
+          <li data-tour="inbox">
+            <SidebarLink
+              href={`${base}/notifications`}
+              label="Inbox"
+              Icon={InboxIcon}
+              current={section === "inbox"}
+              badge={
+                unread ? { text: unread, label: `${unread} unread` } : null
+              }
+            />
+          </li>
+          <li data-tour="work">
+            <SidebarLink
+              href={`${base}/work`}
+              label="Work"
+              Icon={BriefcaseIcon}
+              current={section === "work"}
+            />
+          </li>
+          <li data-tour="projects">
+            <Projects
+              data={data}
+              base={base}
+              inProjects={section === "projects"}
+            />
+          </li>
+          {SECTIONS.map(({ key, label, Icon }) => (
+            <li key={key} data-tour={key}>
+              <SidebarLink
+                href={`${base}/${key}`}
+                label={label}
+                Icon={Icon}
+                current={section === key}
+              />
+            </li>
+          ))}
+        </SidebarGroup>
+      </Sidebar>
+    </>
+  );
+}
+
+/** The overview of projects, with the projects themselves under it, to show or hide. */
+function Projects({
+  data,
+  base,
+  inProjects,
+}: {
+  data: SidebarData;
+  base: string;
+  inProjects: boolean;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(true);
+  const href = `${base}/projects`;
+  const currentProject = projectOf(pathname, data.organization.id);
+
+  if (useSidebarCollapsed()) {
+    return (
+      <SidebarLink
+        href={href}
+        label="Projects"
+        Icon={FolderIcon}
+        current={inProjects}
+      />
+    );
+  }
+  return (
+    <>
+      <div className="relative">
+        <Link
+          href={href}
+          aria-current={pathname === href ? "page" : undefined}
+          className={`${sidebarLinkClass(pathname === href)} pr-10`}
+        >
+          <FolderIcon className="shrink-0" />
+          <span className="flex-1">Projects</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-label={open ? "Hide the projects" : "Show the projects"}
+          className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md p-1.5 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+        >
+          <ChevronDownIcon
+            width={16}
+            height={16}
+            className={`transition-transform ${open ? "" : "-rotate-90"}`}
+          />
+        </button>
+      </div>
+      {open ? (
+        <ul className="mt-1 ml-[21px] space-y-0.5 border-l border-zinc-200 pl-3 dark:border-zinc-800">
+          {data.projects.length === 0 ? (
+            <li className="px-3 py-1.5 text-sm text-zinc-500">
+              No projects yet
+            </li>
+          ) : (
+            data.projects.map((project) => (
+              <li key={project.id}>
+                <Link
+                  href={`${base}/projects/${project.id}`}
+                  aria-current={
+                    currentProject === project.id ? "page" : undefined
+                  }
+                  className={`flex items-center gap-3 rounded-md px-3 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800/60 ${
+                    currentProject === project.id
+                      ? "bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800/70 dark:text-zinc-100"
+                      : ""
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 shrink-0 rounded-full ${projectColor(project.id)}`}
+                  />
+                  <span className="flex-1 truncate">{project.name}</span>
+                  {project.attention ? (
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400"
+                      title="Unread notifications"
+                    />
+                  ) : null}
+                </Link>
+              </li>
+            ))
+          )}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function Footer({ data, base }: { data: SidebarData; base: string }) {
+  const { ok, text, down } = data.status;
+  return (
+    <>
+      <div data-tour="user">
+        <UserMenu
+          name={data.user.name}
+          role={data.user.role}
+          themeKey={THEME_KEY}
+        >
+          <MenuAction onSelect={startTour}>Take the tour</MenuAction>
+        </UserMenu>
+      </div>
+      <div className="mt-1">
+        <SidebarFooterLink
+          href={`${base}/settings#status`}
+          label={text}
+          title={
+            down.length > 0 ? `Unreachable: ${down.join(", ")}` : undefined
+          }
+          icon={
+            <span
+              className={`size-2 rounded-full ${
+                ok
+                  ? "bg-emerald-600 dark:bg-emerald-400"
+                  : "bg-amber-500 dark:bg-amber-400"
+              }`}
+            />
+          }
+          arrow
+        />
+        <SidebarFooterLink
+          href={HELP_URL}
+          label="Help & resources"
+          icon={<LifebuoyIcon width={18} height={18} />}
+          external
+          arrow
         />
       </div>
     </>
   );
 }
 
-function Logo({ compact = false }: { compact?: boolean }) {
+function Logo() {
+  const compact = useSidebarCollapsed();
   return (
     <span className="flex items-center gap-2.5">
       <LogoIcon
@@ -166,507 +286,5 @@ function Logo({ compact = false }: { compact?: boolean }) {
         </>
       )}
     </span>
-  );
-}
-
-function Panel({
-  data,
-  pathname,
-  collapsed,
-  onCollapse,
-}: {
-  data: SidebarData;
-  pathname: string;
-  collapsed: boolean;
-  onCollapse: () => void;
-}) {
-  const org = data.organization.id;
-  const base = `/orgs/${org}`;
-  const section = sectionOf(pathname, org);
-  const currentProject = projectOf(pathname, org);
-  const [projectsOpen, setProjectsOpen] = useState(true);
-  const badge = data.unread === null ? null : unreadBadge(data.unread);
-
-  const items: {
-    key: SidebarSection;
-    label: string;
-    href: string;
-    Icon: IconType;
-    badge?: string | null;
-  }[] = [
-    { key: "home", label: "Home", href: base, Icon: HomeIcon },
-    {
-      key: "inbox",
-      label: "Inbox",
-      href: `${base}/notifications`,
-      Icon: InboxIcon,
-      badge,
-    },
-    { key: "work", label: "Work", href: `${base}/work`, Icon: BriefcaseIcon },
-  ];
-  const rest: {
-    key: SidebarSection;
-    label: string;
-    href: string;
-    Icon: IconType;
-  }[] = [
-    { key: "agents", label: "Agents", href: `${base}/agents`, Icon: AgentIcon },
-    {
-      key: "templates",
-      label: "Templates",
-      href: `${base}/templates`,
-      Icon: LayersIcon,
-    },
-    {
-      key: "members",
-      label: "Members",
-      href: `${base}/members`,
-      Icon: UsersIcon,
-    },
-    {
-      key: "settings",
-      label: "Settings",
-      href: `${base}/settings`,
-      Icon: SettingsIcon,
-    },
-  ];
-
-  return (
-    <nav
-      aria-label="Organization"
-      className="flex h-full flex-col border-r border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-800/80 dark:bg-[#0f0f11] dark:text-zinc-400"
-    >
-      <div
-        className={`flex items-center px-4 pt-5 pb-4 ${collapsed ? "flex-col gap-3" : "justify-between"}`}
-      >
-        <Link
-          href={base}
-          className="text-zinc-900 dark:text-zinc-100"
-          aria-label="Home"
-        >
-          <Logo compact={collapsed} />
-        </Link>
-        <button
-          type="button"
-          onClick={onCollapse}
-          className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-          title={collapsed ? "Expand" : "Collapse"}
-        >
-          <PanelIcon className={collapsed ? "rotate-180" : ""} />
-        </button>
-      </div>
-
-      <div className="px-3" data-tour="organization">
-        <OrganizationSwitcher data={data} collapsed={collapsed} />
-      </div>
-
-      <div className="mt-6 min-h-0 flex-1 overflow-y-auto px-3">
-        {collapsed ? null : (
-          <p className="mb-2 px-3 text-[11px] font-medium tracking-[0.2em] text-zinc-500">
-            ORGANIZATION
-          </p>
-        )}
-        <ul className="space-y-1">
-          {items.map(({ key, ...item }) => (
-            <li key={key}>
-              <NavItem
-                {...item}
-                tour={key}
-                active={section === key}
-                collapsed={collapsed}
-              />
-            </li>
-          ))}
-          <li data-tour="projects">
-            {collapsed ? (
-              <NavItem
-                label="Projects"
-                href={`${base}/projects`}
-                Icon={FolderIcon}
-                active={section === "projects"}
-                collapsed
-              />
-            ) : (
-              <>
-                <div
-                  className={`flex items-center rounded-lg ${
-                    pathname === `${base}/projects`
-                      ? "bg-violet-100/70 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"
-                      : section === "projects"
-                        ? "text-zinc-900 dark:text-zinc-100"
-                        : ""
-                  }`}
-                >
-                  <Link
-                    href={`${base}/projects`}
-                    aria-current={
-                      pathname === `${base}/projects` ? "page" : undefined
-                    }
-                    className="flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium hover:bg-zinc-200/70 dark:hover:bg-zinc-800/60"
-                  >
-                    <FolderIcon className="shrink-0" />
-                    <span className="flex-1">Projects</span>
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setProjectsOpen((open) => !open)}
-                    aria-expanded={projectsOpen}
-                    aria-label={
-                      projectsOpen ? "Hide the projects" : "Show the projects"
-                    }
-                    className="mr-1 rounded-md p-1.5 hover:bg-zinc-200/70 dark:hover:bg-zinc-800/60"
-                  >
-                    <ChevronDownIcon
-                      width={16}
-                      height={16}
-                      className={`transition-transform ${projectsOpen ? "" : "-rotate-90"}`}
-                    />
-                  </button>
-                </div>
-                {projectsOpen ? (
-                  <ul className="mt-1 ml-[21px] space-y-0.5 border-l border-zinc-300 pl-3 dark:border-zinc-800">
-                    {data.projects.length === 0 ? (
-                      <li className="px-3 py-1.5 text-sm text-zinc-500">
-                        No projects yet
-                      </li>
-                    ) : (
-                      data.projects.map((project) => (
-                        <li key={project.id}>
-                          <Link
-                            href={`${base}/projects/${project.id}`}
-                            aria-current={
-                              currentProject === project.id ? "page" : undefined
-                            }
-                            className={`flex items-center gap-3 rounded-md px-3 py-1.5 text-sm hover:bg-zinc-200/70 dark:hover:bg-zinc-800/60 ${
-                              currentProject === project.id
-                                ? "bg-zinc-200/80 font-medium text-zinc-900 dark:bg-zinc-800/70 dark:text-zinc-100"
-                                : ""
-                            }`}
-                          >
-                            <span
-                              className={`size-1.5 shrink-0 rounded-full ${projectColor(project.id)}`}
-                            />
-                            <span className="flex-1 truncate">
-                              {project.name}
-                            </span>
-                            {project.attention ? (
-                              <span
-                                className="size-1.5 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400"
-                                title="Unread notifications"
-                              />
-                            ) : null}
-                          </Link>
-                        </li>
-                      ))
-                    )}
-                  </ul>
-                ) : null}
-              </>
-            )}
-          </li>
-          {rest.map(({ key, ...item }) => (
-            <li key={key}>
-              <NavItem
-                {...item}
-                tour={key}
-                active={section === key}
-                collapsed={collapsed}
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="space-y-1 px-3 pb-3">
-        <Link
-          href={`${base}/settings#status`}
-          title={
-            data.status.down.length > 0
-              ? `Unreachable: ${data.status.down.join(", ")}`
-              : undefined
-          }
-          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-zinc-200/70 dark:hover:bg-zinc-800/60 ${
-            collapsed ? "justify-center" : ""
-          }`}
-        >
-          <span
-            className={`size-2 shrink-0 rounded-full ${
-              data.status.ok
-                ? "bg-emerald-600 dark:bg-emerald-400"
-                : "bg-amber-500 dark:bg-amber-400"
-            }`}
-          />
-          {collapsed ? (
-            <span className="sr-only">{data.status.text}</span>
-          ) : (
-            <>
-              <span className="flex-1">{data.status.text}</span>
-              <ArrowUpRightIcon width={16} height={16} />
-            </>
-          )}
-        </Link>
-        <a
-          href={HELP_URL}
-          target="_blank"
-          rel="noreferrer"
-          title={collapsed ? "Help & resources" : undefined}
-          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] hover:bg-zinc-200/70 dark:hover:bg-zinc-800/60 ${
-            collapsed ? "justify-center" : ""
-          }`}
-        >
-          <LifebuoyIcon className="shrink-0" />
-          {collapsed ? (
-            <span className="sr-only">Help & resources</span>
-          ) : (
-            <>
-              <span className="flex-1">Help &amp; resources</span>
-              <ArrowUpRightIcon width={16} height={16} />
-            </>
-          )}
-        </a>
-      </div>
-
-      <div className="border-t border-zinc-200 px-3 py-3 dark:border-zinc-800">
-        <div data-tour="user">
-          <UserMenu data={data} collapsed={collapsed} />
-        </div>
-      </div>
-    </nav>
-  );
-}
-
-function NavItem({
-  label,
-  href,
-  Icon,
-  active,
-  collapsed,
-  badge,
-  tour,
-}: {
-  label: string;
-  href: string;
-  Icon: IconType;
-  active: boolean;
-  collapsed: boolean;
-  badge?: string | null;
-  /** What the tour calls it (`data-tour`). */
-  tour?: string;
-}) {
-  return (
-    <Link
-      href={href}
-      data-tour={tour}
-      aria-current={active ? "page" : undefined}
-      title={collapsed ? label : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium ${
-        collapsed ? "justify-center" : ""
-      } ${
-        active
-          ? "bg-violet-100/70 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"
-          : "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
-      }`}
-    >
-      <span className="relative shrink-0">
-        <Icon />
-        {badge && collapsed ? (
-          <span
-            className="absolute -top-2 -right-2.5 rounded-md bg-violet-600 px-1 text-[10px] leading-4 font-semibold text-white"
-            aria-label={`${badge} unread`}
-          >
-            {badge}
-          </span>
-        ) : null}
-      </span>
-      {collapsed ? (
-        <span className="sr-only">{label}</span>
-      ) : (
-        <span className="flex-1">{label}</span>
-      )}
-      {badge && !collapsed ? (
-        <span
-          className="rounded-md bg-violet-100 px-1.5 py-0.5 text-xs font-semibold text-violet-600 dark:bg-violet-500/20 dark:text-violet-300"
-          aria-label={`${badge} unread`}
-        >
-          {badge}
-        </span>
-      ) : null}
-    </Link>
-  );
-}
-
-function Popover({
-  children,
-  align = "bottom",
-}: {
-  children: ReactNode;
-  align?: "bottom" | "top";
-}) {
-  return (
-    <div
-      className={`absolute left-0 z-50 w-64 rounded-xl border border-zinc-200 bg-white p-1.5 text-sm text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 ${
-        align === "bottom" ? "top-full mt-2" : "bottom-full mb-2"
-      }`}
-    >
-      {children}
-    </div>
-  );
-}
-
-function OrganizationSwitcher({
-  data,
-  collapsed,
-}: {
-  data: SidebarData;
-  collapsed: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss(open, () => setOpen(false));
-  const others = data.organizations.filter(
-    (organization) => organization.id !== data.organization.id,
-  );
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        title={collapsed ? data.organization.name : undefined}
-        className={`flex w-full items-center gap-3 rounded-xl text-left ${
-          collapsed
-            ? "justify-center p-1"
-            : "border border-zinc-200 bg-white p-2.5 hover:border-zinc-300 dark:border-zinc-800 dark:bg-transparent dark:hover:border-zinc-700"
-        }`}
-      >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-lg font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
-          {initials(data.organization.name).slice(0, 1)}
-        </span>
-        {collapsed ? null : (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
-                {data.organization.name}
-              </span>
-              <span className="block text-sm text-zinc-500">Organization</span>
-            </span>
-            <ChevronDownIcon width={18} height={18} className="text-zinc-500" />
-          </>
-        )}
-      </button>
-      {open ? (
-        <Popover>
-          <p className="px-2.5 pt-1.5 pb-1 text-xs text-zinc-500">
-            Switch organization
-          </p>
-          {others.length === 0 ? (
-            <p className="px-2.5 py-1.5 text-zinc-500">
-              No other organizations
-            </p>
-          ) : (
-            others.map((organization) => (
-              // A new sign-in for that organization (one per token).
-              <a
-                key={organization.id}
-                href={`/auth/sign-in?organization=${organization.id}`}
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <span className="flex size-6 items-center justify-center rounded-md bg-zinc-200 text-xs font-semibold dark:bg-zinc-800">
-                  {initials(organization.name).slice(0, 1)}
-                </span>
-                <span className="truncate">{organization.name}</span>
-              </a>
-            ))
-          )}
-          <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-          <Link
-            href="/orgs"
-            className="block rounded-lg px-2.5 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            All organizations…
-          </Link>
-        </Popover>
-      ) : null}
-    </div>
-  );
-}
-
-function UserMenu({
-  data,
-  collapsed,
-}: {
-  data: SidebarData;
-  collapsed: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss(open, () => setOpen(false));
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        title={collapsed ? data.user.name : undefined}
-        className={`flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-zinc-200/70 dark:hover:bg-zinc-800/60 ${
-          collapsed ? "justify-center" : ""
-        }`}
-      >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-violet-100 text-sm font-semibold text-violet-600 dark:bg-violet-500/20 dark:text-violet-300">
-          {initials(data.user.name)}
-        </span>
-        {collapsed ? null : (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
-                {data.user.name}
-              </span>
-              {data.user.role ? (
-                <span className="block text-sm text-zinc-500">
-                  {data.user.role}
-                </span>
-              ) : null}
-            </span>
-            <ChevronDownIcon width={18} height={18} className="text-zinc-500" />
-          </>
-        )}
-      </button>
-      {open ? (
-        <Popover align="top">
-          <div className="flex items-center justify-between px-2.5 py-1.5">
-            <span className="text-zinc-500">Theme</span>
-            <ThemeSwitch storageKey={THEME_KEY} />
-          </div>
-          <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              startTour();
-            }}
-            className="w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            Take the tour
-          </button>
-          <Link
-            href="/orgs"
-            className="block rounded-lg px-2.5 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            Switch organization
-          </Link>
-          <form action="/auth/sign-out" method="post">
-            <button
-              type="submit"
-              className="w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            >
-              Sign out
-            </button>
-          </form>
-        </Popover>
-      ) : null}
-    </div>
   );
 }

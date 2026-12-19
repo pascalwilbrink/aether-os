@@ -9,10 +9,11 @@ import {
   CalendarIcon,
   FilterSelect,
   FolderIcon,
+  initials,
+  plural,
   SearchField,
 } from "@aether-os/harmonia";
 
-import { plural } from "@/lib/lists";
 import {
   filterProjects,
   HEALTH_LABEL,
@@ -20,7 +21,6 @@ import {
   type HealthFilter,
   type ProjectCard,
 } from "@/lib/projects";
-import { initials } from "@/lib/sidebar";
 
 
 const MAX_AVATARS = 4;

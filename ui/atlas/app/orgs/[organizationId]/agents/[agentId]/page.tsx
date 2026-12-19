@@ -14,12 +14,15 @@ import {
   HierarchyIcon,
   Panel,
   PanelLink,
+  plural,
   PulseIcon,
   PuzzleIcon,
   shortDate,
   StatTiles,
   StatusBadge,
+  tabFrom,
   Tabs,
+  tintOf,
 } from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
@@ -30,7 +33,6 @@ import { getOrganization } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import { timeAgo } from "@/lib/dashboard";
-import { plural, tabFrom, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
 
 import { EventList } from "../../../../components/event-list";

@@ -15,14 +15,17 @@ import {
   IdBadgeIcon,
   Panel,
   PanelLink,
+  plural,
   RowIcon,
   RowText,
   ShieldCheckIcon,
   shortDate,
   StatTiles,
   StatusBadge,
+  tabFrom,
   Tabs,
   TargetIcon,
+  tintOf,
 } from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
@@ -37,7 +40,6 @@ import {
   participants,
   type Participant,
 } from "@/lib/councils";
-import { plural, tabFrom, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
 
 import { EventList } from "../../../../components/event-list";

@@ -1,16 +1,5 @@
 /** Pure helpers for the organization sidebar (`app/orgs/[organizationId]/sidebar`). */
 
-/** Up to two initials, for an avatar: "Ada Lovelace" → "AL", "acme" → "A". */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  const letters =
-    words.length === 1
-      ? [words[0][0]]
-      : [words[0][0], words[words.length - 1][0]];
-  return letters.join("").toUpperCase();
-}
-
 /** A project's dot colour: stable per project, from a small palette. */
 const PROJECT_COLORS = [
   "bg-violet-500",

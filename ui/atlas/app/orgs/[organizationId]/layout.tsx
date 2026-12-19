@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { SidebarPlaceholder } from "@aether-os/harmonia";
+
 import { Sidebar } from "./sidebar/sidebar";
 
 /**
@@ -22,12 +24,5 @@ export default function OrganizationLayout({
         </div>
       </main>
     </div>
-  );
-}
-
-/** The sidebar's room while it loads, so the page doesn't shift. */
-function SidebarPlaceholder() {
-  return (
-    <div className="sticky top-0 hidden h-screen w-72 shrink-0 border-r border-zinc-200 bg-white md:block dark:border-zinc-800 dark:bg-[#111114]" />
   );
 }

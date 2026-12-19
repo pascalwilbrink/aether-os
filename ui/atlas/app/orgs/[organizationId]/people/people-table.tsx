@@ -3,12 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { ChevronLeftIcon, ChevronRightIcon, FilterSelect, SearchField } from "@aether-os/harmonia";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  FilterSelect,
+  initials,
+  pageOf,
+  plural,
+  SearchField,
+  tintOf,
+} from "@aether-os/harmonia";
 
-import { pageOf, plural, tintOf } from "@/lib/lists";
 import { roleLabel } from "@/lib/members";
 import { filterPeople, type AccessFilter, type AccessState, type PersonRow } from "@/lib/people";
-import { initials } from "@/lib/sidebar";
 
 
 const PAGE_SIZE = 20;
