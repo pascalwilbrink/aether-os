@@ -1408,7 +1408,7 @@ export interface components {
         };
         /** @description How a criterion is checked; by Hephaestus, never by the agent's word. */
         CriterionCheck: components["schemas"]["CommandCheck"] | components["schemas"]["ArtifactCheck"] | components["schemas"]["ManualCheck"] | components["schemas"]["JudgeCheck"];
-        /** @description Run in the task's sandbox (the agent version must need one); exit code 0 passes. */
+        /** @description Run in the task's sandbox (the agent version must need one), in the task's repository when it has one, else in `/workspace`; exit code 0 passes. */
         CommandCheck: {
             /**
              * @description discriminator enum property added by openapi-typescript

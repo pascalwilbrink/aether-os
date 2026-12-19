@@ -842,7 +842,7 @@ const planCriterion = z.object({
   type: z
     .enum(['command', 'artifact', 'manual'])
     .describe(
-      'command: a shell command that must exit 0 in the sandbox; artifact: a deliverable was submitted; manual: left to a reviewer',
+      'command: a shell command that must exit 0 in the sandbox (run in the repository, if the task has one); artifact: a deliverable was submitted; manual: left to a reviewer',
     ),
   command: z.string().max(4000).optional().describe('For type command'),
   timeoutSeconds: z.number().int().min(1).max(3600).optional(),

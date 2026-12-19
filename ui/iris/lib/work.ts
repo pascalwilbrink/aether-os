@@ -1,5 +1,6 @@
 import type { components } from "./api/generated/ergon-api";
 import { BRIEF_LIMITS, itemsFromText, textFromItems } from "./task-brief";
+import { criteriaFromJson, rowsFromCriteria } from "./templates";
 
 type Schemas = components["schemas"];
 export type WorkItem = Schemas["WorkItemResponse"];
@@ -212,8 +213,11 @@ function contentOf(
   const lists = {
     requirements: itemsFromText(value("requirements"), "REQ"),
     constraints: itemsFromText(value("constraints"), "CON"),
-    acceptanceCriteria: itemsFromText(value("acceptanceCriteria"), "AC"),
   };
+  const criteria = criteriaFromJson(fields.criteria, "AC");
+  if ("error" in criteria) return criteria;
+  if (criteria.criteria.length > BRIEF_LIMITS.items)
+    return { error: `At most ${BRIEF_LIMITS.items} acceptance criteria.` };
   for (const list of Object.values(lists)) {
     if ("error" in list) return list;
     if (list.items.length > BRIEF_LIMITS.items)
@@ -234,7 +238,13 @@ function contentOf(
       needsReview: value("needsReview") === "on",
       requirements: items(lists.requirements),
       constraints: items(lists.constraints),
-      acceptanceCriteria: items(lists.acceptanceCriteria),
+      // Without a check the reviewer decides.
+      acceptanceCriteria: criteria.criteria.map(
+        ({ key, description, check }) =>
+          check.type === "command"
+            ? { key, description, check }
+            : { key, description },
+      ),
       expectedOutcome: expectedOutcome || null,
       dueAt: dueAt ? new Date(dueAt).toISOString() : null,
     },
@@ -269,6 +279,17 @@ export function newWorkItemOf(
   };
 }
 
+/** The criteria editor's rows for work's acceptance criteria. */
+const criteriaJson = (criteria: WorkItem["acceptanceCriteria"]) =>
+  JSON.stringify(
+    rowsFromCriteria(
+      criteria.map(({ check, ...criterion }) => ({
+        ...criterion,
+        check: check ?? { type: "manual" },
+      })),
+    ),
+  );
+
 /** The edit form's fields from a work item (what `workItemUpdateOf` reads back). */
 export function workFieldsOf(item: WorkItem): Record<string, string> {
   return {
@@ -280,7 +301,7 @@ export function workFieldsOf(item: WorkItem): Record<string, string> {
     expectedOutcome: item.expectedOutcome ?? "",
     requirements: textFromItems(item.requirements),
     constraints: textFromItems(item.constraints),
-    acceptanceCriteria: textFromItems(item.acceptanceCriteria),
+    criteria: criteriaJson(item.acceptanceCriteria),
     needsReview: item.needsReview ? "on" : "",
   };
 }
@@ -900,14 +921,12 @@ export interface PartRow {
 }
 
 export const partRowsOf = (parts: readonly WorkTemplatePart[] = []) =>
-  parts.map(
-    ({ title, type, responsible, ...rest }): PartRow => ({
-      title,
-      type,
-      responsible: responsible ? assigneeValue(responsible) : "",
-      rest,
-    }),
-  );
+  parts.map(({ title, type, responsible, ...rest }): PartRow => ({
+    title,
+    type,
+    responsible: responsible ? assigneeValue(responsible) : "",
+    rest,
+  }));
 
 /** The template's parts from the editor's JSON, or what's wrong. */
 export function partsOf(
@@ -989,7 +1008,7 @@ export function templateFieldsOf(
     expectedOutcome: content.expectedOutcome ?? "",
     requirements: textFromItems(content.requirements ?? []),
     constraints: textFromItems(content.constraints ?? []),
-    acceptanceCriteria: textFromItems(content.acceptanceCriteria ?? []),
+    criteria: criteriaJson(content.acceptanceCriteria ?? []),
     needsReview: content.needsReview ? "on" : "",
     responsible: content.responsible ? assigneeValue(content.responsible) : "",
   };

@@ -345,8 +345,9 @@ export function workFieldsOf(
 
 /**
  * The task a work item asks of its agent (Hephaestus's `CreateTaskRequest`
- * fields): its brief, its acceptance criteria as `manual` checks (people
- * confirm them when they review), and its work context.
+ * fields): its brief, its acceptance criteria (with the command that checks
+ * them, else `manual`: people confirm those when they review), and its work
+ * context.
  */
 export function workTaskOf(workItem: WorkItem, agentId: string) {
   return {
@@ -367,7 +368,7 @@ export function workTaskOf(workItem: WorkItem, agentId: string) {
           acceptanceCriteria: workItem.acceptanceCriteria.map((criterion) => ({
             key: criterion.key,
             description: criterion.description.slice(0, 2000),
-            check: { type: 'manual' as const },
+            check: criterion.check ?? { type: 'manual' as const },
           })),
         }
       : {}),

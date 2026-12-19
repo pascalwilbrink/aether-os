@@ -157,7 +157,7 @@ The central entity: one unit of work.
 - **No project needed.** A work item can exist outside any project, for example a department's or team's work.
 - **Types:** `task`, `bug`, `feature`, `incident`, `research`, `improvement`, `review`, `initiative`. A fixed enum to start (built), configurable per organization later.
 - **Hierarchy:** a child is a work item with a `parentId`, the same entity. Hierarchy (what it's part of) is independent of dependencies (what must happen first).
-- **Fields:** align with the fields Hephaestus tasks already use (`requirements`, `expectedOutcome`, `acceptanceCriteria`, `context`, `constraints`, `deliverables`, `../docs/tasks.md` Task fields), so a work item handed to an agent becomes a task brief without translation. Built: `requirements`, `expectedOutcome`, `constraints`, `acceptanceCriteria`; `context` and `deliverables` come with artifacts.
+- **Fields:** align with the fields Hephaestus tasks already use (`requirements`, `expectedOutcome`, `acceptanceCriteria`, `context`, `constraints`, `deliverables`, `../docs/tasks.md` Task fields), so a work item handed to an agent becomes a task brief without translation. Built: `requirements`, `expectedOutcome`, `constraints`, `acceptanceCriteria`; `context` and `deliverables` come with artifacts. An acceptance criterion may carry a `check` (built): a command Hephaestus runs before an agent's task can succeed, in its sandbox and repository; without one the reviewer decides.
 
 ### WorkAssignment
 

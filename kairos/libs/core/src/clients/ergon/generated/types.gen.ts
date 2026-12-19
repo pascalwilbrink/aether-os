@@ -108,11 +108,37 @@ export type WorkItemSource = {
 };
 
 /**
- * A requirement, constraint or acceptance criterion, as Hephaestus's task brief has them.
+ * A requirement or constraint, as Hephaestus's task brief has them.
  */
 export type WorkBriefItem = {
   key: string;
   description: string;
+};
+
+/**
+ * How it's decided that the work is done.
+ */
+export type WorkAcceptanceCriterion = {
+  key: string;
+  description: string;
+  check?: WorkCriterionCheck;
+};
+
+/**
+ * A command that checks the criterion when an agent does the work, as
+ * Hephaestus's `CommandCheck`: run in its task's sandbox (the agent
+ * needs one), in the task's repository when it has one; exit code 0
+ * passes, and a failure goes back to the agent. Without a check the
+ * reviewer decides.
+ *
+ */
+export type WorkCriterionCheck = {
+  type: 'command';
+  command: string;
+  /**
+   * 300 if left out.
+   */
+  timeoutSeconds?: number;
 };
 
 export type WorkItemUpdate = {
@@ -130,7 +156,7 @@ export type WorkItemUpdate = {
   requirements?: Array<WorkBriefItem>;
   expectedOutcome?: string | null;
   constraints?: Array<WorkBriefItem>;
-  acceptanceCriteria?: Array<WorkBriefItem>;
+  acceptanceCriteria?: Array<WorkAcceptanceCriterion>;
   dueAt?: string | null;
   /**
    * The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
@@ -158,7 +184,7 @@ export type WorkItemRequest = {
   requirements?: Array<WorkBriefItem>;
   expectedOutcome?: string | null;
   constraints?: Array<WorkBriefItem>;
-  acceptanceCriteria?: Array<WorkBriefItem>;
+  acceptanceCriteria?: Array<WorkAcceptanceCriterion>;
   dueAt?: string | null;
   /**
    * The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
@@ -195,7 +221,7 @@ export type WorkItemResponse = {
   requirements: Array<WorkBriefItem>;
   expectedOutcome: string | null;
   constraints: Array<WorkBriefItem>;
-  acceptanceCriteria: Array<WorkBriefItem>;
+  acceptanceCriteria: Array<WorkAcceptanceCriterion>;
   dueAt: string | null;
   /**
    * When it was first started.
@@ -704,7 +730,7 @@ export type WorkTemplatePart = {
   requirements?: Array<WorkBriefItem>;
   expectedOutcome?: string | null;
   constraints?: Array<WorkBriefItem>;
-  acceptanceCriteria?: Array<WorkBriefItem>;
+  acceptanceCriteria?: Array<WorkAcceptanceCriterion>;
   /**
    * Who is responsible for work made from it, by default (checked like an assignment).
    */
@@ -723,7 +749,7 @@ export type WorkTemplateContent = {
   requirements?: Array<WorkBriefItem>;
   expectedOutcome?: string | null;
   constraints?: Array<WorkBriefItem>;
-  acceptanceCriteria?: Array<WorkBriefItem>;
+  acceptanceCriteria?: Array<WorkAcceptanceCriterion>;
   /**
    * Who is responsible for work made from it, by default (checked like an assignment).
    */

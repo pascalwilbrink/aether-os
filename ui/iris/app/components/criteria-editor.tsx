@@ -5,20 +5,28 @@ import { useState } from "react";
 import { inputClass } from "@aether-os/design";
 import type { CriterionRow } from "@/lib/templates";
 
-const emptyRow = (): CriterionRow => ({
+const emptyRow = (type: CriterionRow["type"] = "command"): CriterionRow => ({
   key: "",
   description: "",
-  type: "command",
+  type,
   command: "",
 });
 
 /**
- * A template's acceptance criteria (docs/tasks.md, Definition of done): a
+ * A template's or a work item's (`forWork`: keys may be left out, and the
+ * reviewer checks unless a command is given) acceptance criteria
+ * (docs/tasks.md, Definition of done): a
  * row each, checked by a command in the task's sandbox (exit code 0 passes)
  * or by the reviewer, sent as JSON in the `criteria` field and checked by
  * the Server Function (`criteriaFromJson`). Deliverables add their own.
  */
-export function CriteriaEditor({ initial }: { initial?: string }) {
+export function CriteriaEditor({
+  initial,
+  forWork = false,
+}: {
+  initial?: string;
+  forWork?: boolean;
+}) {
   const [rows, setRows] = useState<CriterionRow[]>(() => rowsOf(initial));
   const update = (index: number, change: Partial<CriterionRow>) =>
     setRows((current) =>
@@ -31,9 +39,12 @@ export function CriteriaEditor({ initial }: { initial?: string }) {
       </legend>
       <input type="hidden" name="criteria" value={JSON.stringify(rows)} />
       <p className="text-xs text-zinc-500">
-        How a task from it is checked before it can succeed; failures go back to
-        the agent. A command runs in the task&apos;s sandbox (its agent version
-        needs one) and passes with exit code 0.
+        {forWork
+          ? "How you know it's done. "
+          : "How a task from it is checked before it can succeed. "}
+        A command runs when an agent finishes, in its sandbox (the agent needs
+        one), from the top of the repository if it works in one. Exit code 0
+        passes; a failure goes back to the agent.
       </p>
       <ul className="mt-2 space-y-2">
         {rows.map((row, index) => (
@@ -43,7 +54,7 @@ export function CriteriaEditor({ initial }: { initial?: string }) {
           >
             <input
               aria-label="Key"
-              placeholder="tests-pass"
+              placeholder={forWork ? "Key (optional)" : "tests-pass"}
               value={row.key}
               onChange={(event) => update(index, { key: event.target.value })}
               className={`${inputClass} mt-0 font-mono`}
@@ -73,7 +84,11 @@ export function CriteriaEditor({ initial }: { initial?: string }) {
             {row.type === "command" ? (
               <input
                 aria-label="Command"
-                placeholder="pnpm test"
+                placeholder={
+                  forWork
+                    ? "cd packages/invoices && pnpm test"
+                    : "pnpm test"
+                }
                 value={row.command}
                 onChange={(event) =>
                   update(index, { command: event.target.value })
@@ -96,7 +111,12 @@ export function CriteriaEditor({ initial }: { initial?: string }) {
       {rows.length < 50 ? (
         <button
           type="button"
-          onClick={() => setRows((current) => [...current, emptyRow()])}
+          onClick={() =>
+            setRows((current) => [
+              ...current,
+              emptyRow(forWork ? "manual" : "command"),
+            ])
+          }
           className="mt-2 underline"
         >
           Add a criterion

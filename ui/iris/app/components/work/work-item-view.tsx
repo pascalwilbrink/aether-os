@@ -67,7 +67,7 @@ export function BriefList({
   items,
 }: {
   title: string;
-  items: WorkItem["requirements"];
+  items: WorkItem["acceptanceCriteria"];
 }) {
   if (items.length === 0) return null;
   return (
@@ -78,6 +78,14 @@ export function BriefList({
           <li key={item.key}>
             <span className="font-mono text-xs text-zinc-500">{item.key}</span>{" "}
             {item.description}
+            {item.check ? (
+              <span className="block text-xs text-zinc-500">
+                Checked by{" "}
+                <code className="font-mono break-all">
+                  {item.check.command}
+                </code>
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>

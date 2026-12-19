@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ergon API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Work management (`../ergon/CLAUDE.md`): **work items** that people and
     agents do together, who is **assigned** to them, the **dependencies**
@@ -1292,12 +1292,39 @@ components:
           description: E.g. a Kairos run ID, or a GitHub issue's URL.
     WorkBriefItem:
       type: object
-      description: A requirement, constraint or acceptance criterion, as Hephaestus's task brief has them.
+      description: A requirement or constraint, as Hephaestus's task brief has them.
       additionalProperties: false
       required: [key, description]
       properties:
         key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" }
         description: { type: string, minLength: 1, maxLength: 4000 }
+    WorkAcceptanceCriterion:
+      type: object
+      description: How it's decided that the work is done.
+      additionalProperties: false
+      required: [key, description]
+      properties:
+        key: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+        check: { $ref: "#/components/schemas/WorkCriterionCheck" }
+    WorkCriterionCheck:
+      type: object
+      description: |
+        A command that checks the criterion when an agent does the work, as
+        Hephaestus's `CommandCheck`: run in its task's sandbox (the agent
+        needs one), in the task's repository when it has one; exit code 0
+        passes, and a failure goes back to the agent. Without a check the
+        reviewer decides.
+      additionalProperties: false
+      required: [type, command]
+      properties:
+        type: { type: string, const: command }
+        command: { type: string, minLength: 1, maxLength: 4000 }
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 900
+          description: 300 if left out.
     WorkItemUpdate:
       type: object
       additionalProperties: false
@@ -1325,7 +1352,7 @@ components:
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: "#/components/schemas/WorkBriefItem" }
+          items: { $ref: "#/components/schemas/WorkAcceptanceCriterion" }
         dueAt: { type: [string, "null"], format: date-time }
         departmentId:
           type: [string, "null"]
@@ -1364,7 +1391,7 @@ components:
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: "#/components/schemas/WorkBriefItem" }
+          items: { $ref: "#/components/schemas/WorkAcceptanceCriterion" }
         dueAt: { type: [string, "null"], format: date-time }
         departmentId:
           type: [string, "null"]
@@ -1437,7 +1464,7 @@ components:
           items: { $ref: "#/components/schemas/WorkBriefItem" }
         acceptanceCriteria:
           type: array
-          items: { $ref: "#/components/schemas/WorkBriefItem" }
+          items: { $ref: "#/components/schemas/WorkAcceptanceCriterion" }
         dueAt: { type: [string, "null"], format: date-time }
         startedAt:
           type: [string, "null"]
@@ -2140,7 +2167,7 @@ components:
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: "#/components/schemas/WorkBriefItem" }
+          items: { $ref: "#/components/schemas/WorkAcceptanceCriterion" }
         responsible:
           description: Who is responsible for work made from it, by default (checked like an assignment).
           oneOf:
@@ -2169,7 +2196,7 @@ components:
         acceptanceCriteria:
           type: array
           maxItems: 50
-          items: { $ref: "#/components/schemas/WorkBriefItem" }
+          items: { $ref: "#/components/schemas/WorkAcceptanceCriterion" }
         responsible:
           description: Who is responsible for work made from it, by default (checked like an assignment).
           oneOf:

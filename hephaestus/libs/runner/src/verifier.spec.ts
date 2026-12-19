@@ -114,3 +114,48 @@ describe('Verifier: deliverables', () => {
     ).rejects.toThrow("Couldn't count the commits");
   });
 });
+
+describe('Verifier: commands', () => {
+  const verifier = new Verifier(new NoJudges());
+  const tests: ApiTypes.AcceptanceCriterion = {
+    key: 'tests',
+    description: 'The tests pass',
+    check: { type: 'command', command: 'composer test' },
+    source: 'task',
+  };
+
+  const run = async (repository: { path: string; baseSha: string } | null) => {
+    const executeCommand = vi.fn(() =>
+      Promise.resolve({ exitCode: 1, stdout: '1 failed', stderr: '' }),
+    );
+    const [result] = await verifier.verify({
+      criteria: [tests],
+      artifacts: [],
+      sandbox: { agentSandbox: { executeCommand } } as unknown as Sandbox,
+      repository,
+    });
+    return { result, executeCommand };
+  };
+
+  it("runs in the task's repository, and a failure carries the output", async () => {
+    const { result, executeCommand } = await run({
+      path: '/workspace/repo',
+      baseSha: 'abc',
+    });
+    expect(executeCommand).toHaveBeenCalledWith('composer test', [], {
+      timeout: 300_000,
+      cwd: '/workspace/repo',
+    });
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      output: 'Exit code 1.\n1 failed',
+    });
+  });
+
+  it('runs where the sandbox starts without a repository', async () => {
+    const { executeCommand } = await run(null);
+    expect(executeCommand).toHaveBeenCalledWith('composer test', [], {
+      timeout: 300_000,
+    });
+  });
+});

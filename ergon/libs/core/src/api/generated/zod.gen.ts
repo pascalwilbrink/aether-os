@@ -106,11 +106,34 @@ export const zWorkItemSource = z.object({
 });
 
 /**
- * A requirement, constraint or acceptance criterion, as Hephaestus's task brief has them.
+ * A requirement or constraint, as Hephaestus's task brief has them.
  */
 export const zWorkBriefItem = z.object({
   key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/),
   description: z.string().min(1).max(4000),
+});
+
+/**
+ * A command that checks the criterion when an agent does the work, as
+ * Hephaestus's `CommandCheck`: run in its task's sandbox (the agent
+ * needs one), in the task's repository when it has one; exit code 0
+ * passes, and a failure goes back to the agent. Without a check the
+ * reviewer decides.
+ *
+ */
+export const zWorkCriterionCheck = z.object({
+  type: z.literal('command'),
+  command: z.string().min(1).max(4000),
+  timeoutSeconds: z.int().gte(1).lte(900).optional(),
+});
+
+/**
+ * How it's decided that the work is done.
+ */
+export const zWorkAcceptanceCriterion = z.object({
+  key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/),
+  description: z.string().min(1).max(4000),
+  check: zWorkCriterionCheck.optional(),
 });
 
 export const zWorkItemUpdate = z.object({
@@ -122,7 +145,7 @@ export const zWorkItemUpdate = z.object({
   requirements: z.array(zWorkBriefItem).max(50).optional(),
   expectedOutcome: z.string().max(65536).nullish(),
   constraints: z.array(zWorkBriefItem).max(50).optional(),
-  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkAcceptanceCriterion).max(50).optional(),
   dueAt: z.iso.datetime().nullish(),
   departmentId: z.uuid().nullish(),
   teamId: z.uuid().nullish(),
@@ -141,7 +164,7 @@ export const zWorkItemRequest = z.object({
   requirements: z.array(zWorkBriefItem).max(50).optional(),
   expectedOutcome: z.string().max(65536).nullish(),
   constraints: z.array(zWorkBriefItem).max(50).optional(),
-  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkAcceptanceCriterion).max(50).optional(),
   dueAt: z.iso.datetime().nullish(),
   departmentId: z.uuid().nullish(),
   teamId: z.uuid().nullish(),
@@ -185,7 +208,7 @@ export const zWorkItemResponse = z.object({
   requirements: z.array(zWorkBriefItem),
   expectedOutcome: z.string().nullable(),
   constraints: z.array(zWorkBriefItem),
-  acceptanceCriteria: z.array(zWorkBriefItem),
+  acceptanceCriteria: z.array(zWorkAcceptanceCriterion),
   dueAt: z.iso.datetime().nullable(),
   startedAt: z.iso.datetime().nullable(),
   completedAt: z.iso.datetime().nullable(),
@@ -586,7 +609,7 @@ export const zWorkTemplatePart = z.object({
   requirements: z.array(zWorkBriefItem).max(50).optional(),
   expectedOutcome: z.string().max(65536).nullish(),
   constraints: z.array(zWorkBriefItem).max(50).optional(),
-  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkAcceptanceCriterion).max(50).optional(),
   responsible: zAssignee.nullish(),
 });
 
@@ -602,7 +625,7 @@ export const zWorkTemplateContent = z.object({
   requirements: z.array(zWorkBriefItem).max(50).optional(),
   expectedOutcome: z.string().max(65536).nullish(),
   constraints: z.array(zWorkBriefItem).max(50).optional(),
-  acceptanceCriteria: z.array(zWorkBriefItem).max(50).optional(),
+  acceptanceCriteria: z.array(zWorkAcceptanceCriterion).max(50).optional(),
   responsible: zAssignee.nullish(),
   parts: z.array(zWorkTemplatePart).max(50).optional(),
 });

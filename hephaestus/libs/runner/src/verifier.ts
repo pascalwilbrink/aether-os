@@ -32,7 +32,7 @@ export interface VerificationInput {
 /**
  * Checks a run against the task's acceptance criteria (docs/tasks.md,
  * Verification). Hephaestus runs the checks, never the agent: `command` in
- * the task's sandbox (exit code 0 passes), `artifact` on the recorded
+ * the task's sandbox (in its repository, if any; exit code 0 passes), `artifact` on the recorded
  * artifacts, `judge` by Kriterion's evaluator (kriterion/CLAUDE.md), and
  * `manual` is left to the reviewer. A check that can't run (the sandbox is
  * gone, the judge doesn't answer) throws: an infrastructure failure, never
@@ -101,6 +101,8 @@ export class Verifier {
           check.timeoutSeconds ?? DEFAULT_COMMAND_TIMEOUT_SECONDS;
         const result = await execute(check.command, [], {
           timeout: timeoutSeconds * 1000,
+          // `composer test` means the repository's, not /workspace's.
+          ...(repository ? { cwd: repository.path } : {}),
         });
         const output = tail(`${result.stdout}${result.stderr}`);
         if (result.timedOut) {

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { CriteriaEditor } from "@/app/components/criteria-editor";
 import {
   DEPENDENCY_CHOICES,
   PRIORITIES,
@@ -143,12 +144,11 @@ export function WorkItemFields({
           className={inputClass}
         />
       </label>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {(
           [
             ["requirements", "Requirements"],
             ["constraints", "Constraints"],
-            ["acceptanceCriteria", "Acceptance criteria"],
           ] as const
         ).map(([name, label]) => (
           <label key={name} className="block text-sm">
@@ -163,6 +163,11 @@ export function WorkItemFields({
           </label>
         ))}
       </div>
+      <CriteriaEditor
+        key={`criteria-${values.criteria}`}
+        initial={values.criteria}
+        forWork
+      />
       <label className="flex items-center gap-2 text-sm">
         <input
           key={`needsReview:${values.needsReview}`}

@@ -756,10 +756,30 @@ export interface components {
             /** @description E.g. a Kairos run ID, or a GitHub issue's URL. */
             reference?: string | null;
         };
-        /** @description A requirement, constraint or acceptance criterion, as Hephaestus's task brief has them. */
+        /** @description A requirement or constraint, as Hephaestus's task brief has them. */
         WorkBriefItem: {
             key: string;
             description: string;
+        };
+        /** @description How it's decided that the work is done. */
+        WorkAcceptanceCriterion: {
+            key: string;
+            description: string;
+            check?: components["schemas"]["WorkCriterionCheck"];
+        };
+        /**
+         * @description A command that checks the criterion when an agent does the work, as
+         *     Hephaestus's `CommandCheck`: run in its task's sandbox (the agent
+         *     needs one), in the task's repository when it has one; exit code 0
+         *     passes, and a failure goes back to the agent. Without a check the
+         *     reviewer decides.
+         */
+        WorkCriterionCheck: {
+            /** @constant */
+            type: "command";
+            command: string;
+            /** @description 300 if left out. */
+            timeoutSeconds?: number;
         };
         WorkItemUpdate: {
             type: components["schemas"]["WorkItemType"];
@@ -772,7 +792,7 @@ export interface components {
             requirements?: components["schemas"]["WorkBriefItem"][];
             expectedOutcome?: string | null;
             constraints?: components["schemas"]["WorkBriefItem"][];
-            acceptanceCriteria?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
             /** Format: date-time */
             dueAt?: string | null;
             /**
@@ -805,7 +825,7 @@ export interface components {
             requirements?: components["schemas"]["WorkBriefItem"][];
             expectedOutcome?: string | null;
             constraints?: components["schemas"]["WorkBriefItem"][];
-            acceptanceCriteria?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
             /** Format: date-time */
             dueAt?: string | null;
             /**
@@ -847,7 +867,7 @@ export interface components {
             requirements: components["schemas"]["WorkBriefItem"][];
             expectedOutcome: string | null;
             constraints: components["schemas"]["WorkBriefItem"][];
-            acceptanceCriteria: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria: components["schemas"]["WorkAcceptanceCriterion"][];
             /** Format: date-time */
             dueAt: string | null;
             /**
@@ -1331,7 +1351,7 @@ export interface components {
             requirements?: components["schemas"]["WorkBriefItem"][];
             expectedOutcome?: string | null;
             constraints?: components["schemas"]["WorkBriefItem"][];
-            acceptanceCriteria?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
             /** @description Who is responsible for work made from it, by default (checked like an assignment). */
             responsible?: null | components["schemas"]["Assignee"];
         };
@@ -1345,7 +1365,7 @@ export interface components {
             requirements?: components["schemas"]["WorkBriefItem"][];
             expectedOutcome?: string | null;
             constraints?: components["schemas"]["WorkBriefItem"][];
-            acceptanceCriteria?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
             /** @description Who is responsible for work made from it, by default (checked like an assignment). */
             responsible?: null | components["schemas"]["Assignee"];
             parts?: components["schemas"]["WorkTemplatePart"][];

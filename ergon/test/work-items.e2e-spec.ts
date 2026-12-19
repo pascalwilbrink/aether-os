@@ -171,6 +171,32 @@ describe('Work items (e2e)', () => {
       });
     });
 
+    it('keeps the command that checks a criterion, and refuses an empty one', async () => {
+      const acceptanceCriteria = [
+        {
+          key: 'TESTS',
+          description: 'The tests pass',
+          check: { type: 'command', command: 'composer test' },
+        },
+        { key: 'AC-1', description: 'It reads well' },
+      ];
+      const made = await create({ acceptanceCriteria });
+      const { body } = await owner.get(`${items()}/${made.id}`).expect(200);
+      expect(body.acceptanceCriteria).toEqual(acceptanceCriteria);
+      const [tests] = acceptanceCriteria;
+      await owner
+        .post(items())
+        .send({
+          type: 'task',
+          title: 'No command',
+          projectId,
+          acceptanceCriteria: [
+            { ...tests, check: { type: 'command', command: '' } },
+          ],
+        })
+        .expect(400);
+    });
+
     it('keeps work outside any project to the organization', async () => {
       const member = await asMember(app, orgId, ['member']);
       const item = await create({ projectId: null }, member);

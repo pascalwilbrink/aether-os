@@ -4,6 +4,7 @@ import type { ApiTypes } from '@ergon/core';
 
 export type WorkItemStatus = ApiTypes.WorkItemStatus;
 export type WorkBriefItem = ApiTypes.WorkBriefItem;
+export type WorkAcceptanceCriterion = ApiTypes.WorkAcceptanceCriterion;
 export type Actor = ApiTypes.Actor;
 export type StoredSource = {
   kind: ApiTypes.WorkItemSourceKind;
@@ -108,7 +109,7 @@ export class WorkItemEntity {
   constraints: WorkBriefItem[];
 
   @Column({ type: 'jsonb' })
-  acceptanceCriteria: WorkBriefItem[];
+  acceptanceCriteria: WorkAcceptanceCriterion[];
 
   @Column({ type: 'timestamptz', nullable: true })
   dueAt: Date | null;
