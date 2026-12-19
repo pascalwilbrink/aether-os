@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  type Automation,
   concurrencyKeyFor,
   fieldsOf,
-  requestOf,
   isApiOnlyTrigger,
+  NEW_PROJECT_AUTOMATION,
+  requestOf,
   triggerSummary,
-  type Automation,
 } from "./automations";
 
 const fields = (overrides: Record<string, string> = {}) => ({
@@ -263,6 +264,18 @@ describe("automations", () => {
       account: "named",
       serviceAccountId: "sa-1",
     });
+  });
+
+  it("starts a project with what the form makes for assigned work", () => {
+    const result = requestOf({
+      ...fieldsOf(),
+      name: NEW_PROJECT_AUTOMATION.name,
+      description: NEW_PROJECT_AUTOMATION.description ?? "",
+      trigger: "ergon.work-assigned",
+      concurrencyKey: concurrencyKeyFor("ergon.work-assigned", fieldsOf()),
+      review: "all",
+    });
+    expect(result).toMatchObject({ request: NEW_PROJECT_AUTOMATION });
   });
 
   it("gives each trigger its own concurrency key in the form", () => {

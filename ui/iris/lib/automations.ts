@@ -91,6 +91,25 @@ export const FORM_TRIGGERS: { value: FormTrigger; label: string }[] = [
   },
 ];
 
+/**
+ * The automation a new project starts with: an agent made responsible for
+ * work starts on it, and what it produces waits for a person's approval.
+ * Initium gives an onboarding's first project the same one.
+ */
+export const NEW_PROJECT_AUTOMATION: AutomationRequest = {
+  name: "Start agents on assigned work",
+  description: "Made with the project.",
+  trigger: {
+    type: "ergon.work-assigned",
+    agentId: null,
+    repositoryLinkId: null,
+  },
+  action: {
+    reviewArtifactKinds: ["*"],
+    concurrency: { key: WORK_CONCURRENCY_KEY, policy: "queue" },
+  },
+};
+
 /** The form's fields for an automation (or a new one's defaults). */
 export function fieldsOf(automation?: Automation): AutomationFields {
   if (!automation) {

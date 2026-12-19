@@ -27,7 +27,9 @@ export const zEnv = z.object({
   POLIS_URL: z.url({ protocol: /^https?$/ }),
   /** Pylon's API (model keys), called with the person's own token. */
   PYLON_URL: z.url({ protocol: /^https?$/ }),
-  /** Per call to Polis or Pylon. */
+  /** Kairos's API (a new project's automation), called with the person's own token. */
+  KAIROS_URL: z.url({ protocol: /^https?$/ }),
+  /** Per call to Polis, Pylon or Kairos. */
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
 });
 

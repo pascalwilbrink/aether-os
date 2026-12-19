@@ -105,7 +105,10 @@ export interface paths {
         put?: never;
         /**
          * @description Creates the first project in Polis; `departmentKey` puts it in a
-         *     department of the `structure` step, which must be done.
+         *     department of the `structure` step, which must be done. The project
+         *     starts with an automation in Kairos (`automation:manage`) that starts
+         *     an agent made responsible for work in it, its results waiting for
+         *     approval; when Kairos can't make it, the step is done without.
          */
         post: operations["createOnboardingProject"];
         delete?: never;

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { organizationRoles } from "@aether-os/sign-in";
+
 import { listNotifications } from "@/lib/api/kerykes";
 import { listProjects } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
@@ -64,6 +66,9 @@ async function Projects({ params, searchParams }: Props) {
         </div>
         <NewProjectDialog
           action={createProjectAction.bind(null, organizationId)}
+          mayAutomate={organizationRoles(session.accessToken).some(
+            (role) => role === "owner" || role === "admin",
+          )}
         />
       </div>
 

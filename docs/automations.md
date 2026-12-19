@@ -28,6 +28,8 @@ The issue's title (and later its body) is written by whoever opened it: it reach
 
 ## Work assigned to agents
 
+A new project starts with such an automation (Iris's New project, unless unticked, and Initium's project step): any agent, no repository, everything it produces needing approval. Link a repository and choose it in the automation for agents that work in one.
+
 The way agents start on Ergon's work (`../ergon/CLAUDE.md`, decided: Kairos starts agents, Ergon never calls Hephaestus). A trigger `{ type: 'ergon.work-assigned', agentId?, repositoryLinkId? }` fires on Ergon's `work-assignment.changed` when an agent becomes `responsible` for a work item in the automation's project (the trigger's agent only, if it names one). Its action gives neither `task` nor `template`: the task is the work item's. Or it gives a `workflow` (`workflows.md`, Started by Ergon's work): its run carries the work item, and its task steps run in the work's context.
 
 1. Kairos reads the work item from Ergon (`GET …/work-items/{id}` with its own token, `platform:read`; Ergon not answering leaves the event to be retried).

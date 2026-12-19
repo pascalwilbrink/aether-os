@@ -30,6 +30,7 @@ import { OnboardingModule } from '@initium/onboarding';
         serviceCheck('pistis', config.get('PISTIS_ISSUER', { infer: true })),
         serviceCheck('polis', config.get('POLIS_URL', { infer: true })),
         serviceCheck('pylon', config.get('PYLON_URL', { infer: true })),
+        serviceCheck('kairos', config.get('KAIROS_URL', { infer: true })),
       ],
     }),
     // Publishes its events to initium.events through the outbox; consumes nothing yet.

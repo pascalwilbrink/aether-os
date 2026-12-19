@@ -23,7 +23,14 @@ type Action = (
  * edited. A refused form stays open with what was typed; a created project
  * opens (the action redirects).
  */
-export function NewProjectDialog({ action }: { action: Action }) {
+export function NewProjectDialog({
+  action,
+  mayAutomate,
+}: {
+  action: Action;
+  /** Owners and admins: they may make the project's automation. */
+  mayAutomate: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, formAction, pending] = useActionState(action, {});
   const [name, setName] = useState("");
@@ -108,6 +115,23 @@ export function NewProjectDialog({ action }: { action: Action }) {
               className={inputClass}
             />
           </label>
+          {mayAutomate ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="automate"
+                defaultChecked
+                className="mt-1"
+              />
+              <span>
+                Start agents on work they&apos;re made responsible for
+                <span className="block text-xs text-zinc-500">
+                  An automation you can change later; what agents produce waits
+                  for your approval.
+                </span>
+              </span>
+            </label>
+          ) : null}
           <div className="flex justify-end gap-2">
             <button
               type="button"

@@ -18,7 +18,7 @@ export interface UpstreamResult<T> {
  * onboarding resumes where it stopped).
  */
 export async function upstreamCall<T>(
-  service: 'Polis' | 'Pylon',
+  service: 'Polis' | 'Pylon' | 'Kairos',
   request: () => Promise<UpstreamResult<T>>,
   logger: Logger,
 ): Promise<T> {

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { buttonClass } from "@aether-os/design";
 
-import { listAutomations } from "@/lib/api/kairos";
+import { listAutomations, type Automation } from "@/lib/api/kairos";
 import { listRepositoryLinks, orUnavailable } from "@/lib/api/proxenos";
 import { requireOrganization } from "@/lib/auth/current";
 import { automationStatus, triggerSummary } from "@/lib/automations";
@@ -19,8 +19,9 @@ export default function AutomationsPage(props: Props) {
   );
 }
 
-async function Automations({ params }: Props) {
+async function Automations({ params, searchParams }: Props) {
   const { organizationId, projectId } = await params;
+  const { missing } = await searchParams;
   const path = `/orgs/${organizationId}/projects/${projectId}`;
   const { accessToken: token } = await requireOrganization(
     organizationId,
@@ -49,6 +50,16 @@ async function Automations({ params }: Props) {
           New automation
         </Link>
       </div>
+      {missing === "work" && !automations.items.some(startsAgents) ? (
+        <p
+          role="alert"
+          className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+        >
+          The project was created, but not the automation that starts agents on
+          the work they&apos;re made responsible for. Make it with New
+          automation: “An agent is made responsible for work”.
+        </p>
+      ) : null}
       <section className="space-y-3">
         {automations.unavailable ? (
           <p className="text-sm text-amber-700 dark:text-amber-300">
@@ -92,3 +103,7 @@ async function Automations({ params }: Props) {
     </div>
   );
 }
+
+/** Whether it starts agents on the work they're made responsible for. */
+const startsAgents = ({ status, trigger }: Automation) =>
+  status === "active" && trigger.type === "ergon.work-assigned";
