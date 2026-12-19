@@ -1,13 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import {
-  buttonClass,
-  CardGrid,
-  PageHeader,
-  pillClass,
-  toneClass,
-} from "@aether-os/harmonia";
+import { buttonClass, CardGrid, PageHeader, Pill } from "@aether-os/harmonia";
 import { listToolServers } from "@/lib/api/hephaestus";
 import { requireOrganization } from "@/lib/auth/current";
 import { organizationRoles } from "@aether-os/sign-in";
@@ -43,9 +37,9 @@ async function ToolServers({ params }: Props) {
         description={
           <>
             MCP servers your agents take tools from: choose them on an
-          agent&apos;s version. Aether-os connects to them for each task, never
-          from the agent&apos;s sandbox, and tells the agent that what they
-          return is data, not instructions.
+            agent&apos;s version. Aether-os connects to them for each task,
+            never from the agent&apos;s sandbox, and tells the agent that what
+            they return is data, not instructions.
             {manages ? null : " Owners and admins add them."}
           </>
         }
@@ -69,9 +63,7 @@ async function ToolServers({ params }: Props) {
           description: server.description,
           badge:
             server.auth.type === "header" && !server.credential ? (
-              <span className={`${pillClass} ${toneClass.waiting}`}>
-                No credential set
-              </span>
+              <Pill tone="waiting">No credential set</Pill>
             ) : undefined,
           meta: `${server.url} · ${authLabel(server)}`,
         }))}

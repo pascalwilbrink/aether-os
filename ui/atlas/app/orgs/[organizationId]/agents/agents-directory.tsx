@@ -6,9 +6,13 @@ import { useState } from "react";
 import {
   AgentIcon,
   ArrowRightIcon,
+  cardLinkClass,
   FilterSelect,
   GridIcon,
+  IconTile,
   ListIcon,
+  ListToolbar,
+  NoItems,
   plural,
   PulseIcon,
   SearchField,
@@ -35,7 +39,13 @@ const VIEW_KEY = "atlas-agents-view";
  * The agents as cards or a list: searched and filtered by status and
  * publication in the browser. Each opens the agent's page (`base`).
  */
-export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: string }) {
+export function AgentsDirectory({
+  cards,
+  base,
+}: {
+  cards: AgentCard[];
+  base: string;
+}) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AgentStatusFilter>("active");
   const [publication, setPublication] = useState<PublicationFilter>("all");
@@ -48,7 +58,9 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <ListToolbar
+        count={`${shown.length} of ${plural(cards.length, "agent", "agents")}`}
+      >
         <SearchField
           label="Search agents"
           placeholder="Search agents, models, capabilities, tools…"
@@ -105,15 +117,14 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
             </button>
           ))}
         </div>
-        <span className="text-sm text-zinc-500">
-          {shown.length} of {plural(cards.length, "agent", "agents")}
-        </span>
-      </div>
+      </ListToolbar>
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0 ? "No agents yet. Create the first one." : "No agents match."}
-        </p>
+        <NoItems>
+          {cards.length === 0
+            ? "No agents yet. Create the first one."
+            : "No agents match."}
+        </NoItems>
       ) : view === "grid" ? (
         <ul className="grid gap-4 lg:grid-cols-2">
           {shown.map((card) => (
@@ -130,22 +141,24 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
                 href={`${base}/${card.id}`}
                 className="flex items-center gap-4 px-6 py-4 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
               >
-                <span
-                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tintOf(card.id)}`}
-                >
-                  <AgentIcon width={18} height={18} />
-                </span>
+                <IconTile Icon={AgentIcon} tint={tintOf(card.id)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
                     {card.name}
                   </span>
-                  <span className="block truncate text-sm text-zinc-500">{subtitle(card)}</span>
+                  <span className="block truncate text-sm text-zinc-500">
+                    {subtitle(card)}
+                  </span>
                 </span>
                 <span className="hidden max-w-xs truncate text-sm text-zinc-500 md:block">
                   {chipsOf(card).join(", ")}
                 </span>
                 <PublicationBadge publication={card.publication} />
-                <ArrowRightIcon width={16} height={16} className="shrink-0 text-zinc-400" />
+                <ArrowRightIcon
+                  width={16}
+                  height={16}
+                  className="shrink-0 text-zinc-400"
+                />
               </Link>
             </li>
           ))}
@@ -162,24 +175,32 @@ const subtitle = (card: AgentCard) =>
       : "No versions yet"
     : `${card.model} · v${card.version}`;
 
-function Card({ card, href, now }: { card: AgentCard; href: string; now: Date }) {
+function Card({
+  card,
+  href,
+  now,
+}: {
+  card: AgentCard;
+  href: string;
+  now: Date;
+}) {
   const chips = chipsOf(card);
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-7 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40 ${
+      className={`${cardLinkClass} ${
         card.status === "archived" ? "opacity-70" : ""
       }`}
     >
       <div className="flex items-start gap-4">
-        <span
-          className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${tintOf(card.id)}`}
-        >
-          <AgentIcon />
-        </span>
+        <IconTile Icon={AgentIcon} tint={tintOf(card.id)} large />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
-          <p className="mt-0.5 truncate text-sm text-zinc-500">{subtitle(card)}</p>
+          <h2 className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+            {card.name}
+          </h2>
+          <p className="mt-0.5 truncate text-sm text-zinc-500">
+            {subtitle(card)}
+          </p>
         </div>
         <ArrowRightIcon
           width={16}

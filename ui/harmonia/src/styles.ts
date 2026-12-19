@@ -2,6 +2,9 @@
 export const cardClass =
   "rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel";
 
+/** A card that is a link. */
+export const cardLinkClass = `${cardClass} group flex h-full flex-col p-6 transition-colors hover:border-violet-300 dark:hover:border-violet-500/40`;
+
 /** A status pill's shape; its colours are a tone's (`toneClass`). */
 export const pillClass =
   "inline-block shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium tracking-normal";

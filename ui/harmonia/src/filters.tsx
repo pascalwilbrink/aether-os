@@ -3,7 +3,7 @@
 import { ChevronDownIcon, SearchIcon } from "./icons.js";
 
 const FIELD =
-  "rounded-xl border border-zinc-200 bg-white text-sm outline-none focus:border-violet-400 dark:border-zinc-800 dark:bg-[#141418] dark:focus:border-violet-500/60";
+  "rounded-xl border border-zinc-200 bg-white text-sm outline-none focus:border-violet-400 dark:border-zinc-800 dark:bg-panel dark:focus:border-violet-500/60";
 
 /** A list's search box (filters as you type). */
 export function SearchField({

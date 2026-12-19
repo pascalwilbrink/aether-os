@@ -5,12 +5,17 @@ import { useState } from "react";
 
 import {
   ArrowRightIcon,
+  AvatarStack,
   BuildingIcon,
+  cardLinkClass,
   FilterSelect,
+  IconTile,
   IdBadgeIcon,
-  initials,
+  ListToolbar,
+  NoItems,
   plural,
   SearchField,
+  StatusBadge,
   tintOf,
   UsersIcon,
 } from "@aether-os/harmonia";
@@ -21,7 +26,6 @@ import {
   type TeamCard,
   type TeamStatusFilter,
 } from "@/lib/teams";
-
 
 const MAX_AVATARS = 4;
 
@@ -42,11 +46,15 @@ export function TeamsGrid({
   const [status, setStatus] = useState<TeamStatusFilter>("active");
 
   const shown = filterTeams(cards, query, department, status);
-  const ofStatus = cards.filter((card) => status === "all" || card.status === status);
+  const ofStatus = cards.filter(
+    (card) => status === "all" || card.status === status,
+  );
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <ListToolbar
+        count={`${shown.length} of ${plural(ofStatus.length, "team", "teams")}`}
+      >
         <SearchField
           label="Search teams"
           placeholder="Search teams, members, departments…"
@@ -73,15 +81,14 @@ export function TeamsGrid({
             { value: "all", label: "All statuses" },
           ]}
         />
-        <span className="text-sm text-zinc-500">
-          {shown.length} of {plural(ofStatus.length, "team", "teams")}
-        </span>
-      </div>
+      </ListToolbar>
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0 ? "No teams yet. Create the first one." : "No teams match."}
-        </p>
+        <NoItems>
+          {cards.length === 0
+            ? "No teams yet. Create the first one."
+            : "No teams match."}
+        </NoItems>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((card) => (
@@ -96,30 +103,16 @@ export function TeamsGrid({
 }
 
 function Card({ card, href }: { card: TeamCard; href: string }) {
-  const extra = card.members.length - MAX_AVATARS;
   return (
-    <Link
-      href={href}
-      className="group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40"
-    >
+    <Link href={href} className={cardLinkClass}>
       <div className="flex items-start justify-between">
-        <span className={`flex size-12 items-center justify-center rounded-xl ${tintOf(card.id)}`}>
-          <UsersIcon />
-        </span>
-        {card.status === "active" ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            Active
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
-            <span className="size-1.5 rounded-full bg-zinc-400" />
-            Archived
-          </span>
-        )}
+        <IconTile Icon={UsersIcon} tint={tintOf(card.id)} large />
+        <StatusBadge status={card.status} />
       </div>
 
-      <h2 className="mt-5 text-lg font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
+      <h2 className="mt-5 text-lg font-medium text-zinc-900 dark:text-zinc-100">
+        {card.name}
+      </h2>
       <p className="mt-1.5 line-clamp-2 text-sm text-zinc-500">
         {card.description || <span className="italic">No description</span>}
       </p>
@@ -134,28 +127,11 @@ function Card({ card, href }: { card: TeamCard; href: string }) {
       </p>
 
       <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <div className="flex -space-x-2">
-          {card.members.length === 0 ? (
-            <span className="text-sm text-zinc-500">No members yet</span>
-          ) : (
-            <>
-              {card.members.slice(0, MAX_AVATARS).map((member) => (
-                <span
-                  key={member.id}
-                  title={member.name}
-                  className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-[11px] font-medium text-zinc-700 dark:border-panel dark:bg-zinc-800 dark:text-zinc-200"
-                >
-                  {initials(member.name)}
-                </span>
-              ))}
-              {extra > 0 ? (
-                <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-panel dark:bg-zinc-700 dark:text-zinc-300">
-                  +{extra}
-                </span>
-              ) : null}
-            </>
-          )}
-        </div>
+        <AvatarStack
+          items={card.members}
+          max={MAX_AVATARS}
+          empty="No members yet"
+        />
         <div className="flex items-center gap-3 text-sm text-zinc-500">
           <span className="flex items-center gap-1.5" title="Members">
             <IdBadgeIcon width={16} height={16} />

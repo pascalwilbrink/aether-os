@@ -1,12 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import {
   ArrowRightIcon,
   CheckCircleIcon,
   CloseIcon,
+  largeButtonClass,
   PlusIcon,
   PuzzleIcon,
 } from "@aether-os/harmonia";
@@ -54,7 +61,10 @@ export function AgentFactory({
   version,
   trigger,
 }: {
-  action: (state: CreateAgentState, form: FormData) => Promise<CreateAgentState>;
+  action: (
+    state: CreateAgentState,
+    form: FormData,
+  ) => Promise<CreateAgentState>;
   options: FactoryOptions;
   /** `/orgs/<id>/agents`, for the agent made when something after it was refused. */
   base: string;
@@ -88,7 +98,13 @@ export function AgentFactory({
   // A refused submit goes back to the step with the problem.
   if (state !== shownState) {
     setShownState(state);
-    if (state.step) setStep(Math.max(0, steps.findIndex((s) => s.key === state.step)));
+    if (state.step)
+      setStep(
+        Math.max(
+          0,
+          steps.findIndex((s) => s.key === state.step),
+        ),
+      );
   }
 
   const key: AgentStep = steps[step].key;
@@ -123,11 +139,7 @@ export function AgentFactory({
       {trigger ? (
         trigger(open)
       ) : (
-        <button
-          type="button"
-          onClick={open}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500"
-        >
+        <button type="button" onClick={open} className={largeButtonClass}>
           <PlusIcon width={18} height={18} />
           Create agent
         </button>
@@ -147,7 +159,11 @@ export function AgentFactory({
           onKeyDown={(event) => {
             // Enter in a one-line field goes on a step; only the review's button sends.
             const target = event.target as HTMLElement;
-            if (event.key === "Enter" && target.tagName === "INPUT" && key !== "review") {
+            if (
+              event.key === "Enter" &&
+              target.tagName === "INPUT" &&
+              key !== "review"
+            ) {
               event.preventDefault();
               if (target.getAttribute("data-enter") !== "local") forward();
             }
@@ -199,7 +215,11 @@ export function AgentFactory({
                           : "border-zinc-300 text-zinc-500 dark:border-zinc-700"
                     }`}
                   >
-                    {index < step ? <CheckCircleIcon width={16} height={16} /> : index + 1}
+                    {index < step ? (
+                      <CheckCircleIcon width={16} height={16} />
+                    ) : (
+                      index + 1
+                    )}
                   </span>
                   <span
                     className={`text-sm ${index === step ? "font-medium" : "text-zinc-500"}`}
@@ -217,19 +237,33 @@ export function AgentFactory({
           <div className="min-h-0 flex-1 overflow-y-auto px-8 py-8">
             <div className="mx-auto max-w-2xl">
               {key === "identity" ? (
-                <Identity draft={draft} update={update} editing={Boolean(version)} />
+                <Identity
+                  draft={draft}
+                  update={update}
+                  editing={Boolean(version)}
+                />
               ) : key === "configuration" ? (
-                <Configuration draft={draft} update={update} models={options.models} />
+                <Configuration
+                  draft={draft}
+                  update={update}
+                  models={options.models}
+                />
               ) : key === "capabilities" ? (
                 <Capabilities draft={draft} update={update} options={options} />
               ) : key === "availability" ? (
-                <Availability draft={draft} update={update} number={version?.number ?? 1} />
+                <Availability
+                  draft={draft}
+                  update={update}
+                  number={version?.number ?? 1}
+                />
               ) : (
                 <Review
                   draft={draft}
                   options={options}
                   number={version?.number ?? 1}
-                  goTo={(stepKey) => goTo(steps.findIndex((s) => s.key === stepKey))}
+                  goTo={(stepKey) =>
+                    goTo(steps.findIndex((s) => s.key === stepKey))
+                  }
                   withIdentity
                 />
               )}
@@ -243,7 +277,10 @@ export function AgentFactory({
                   {!problem && state.agentId ? (
                     <>
                       {" "}
-                      <Link href={`${base}/${state.agentId}`} className="font-medium underline">
+                      <Link
+                        href={`${base}/${state.agentId}`}
+                        className="font-medium underline"
+                      >
                         Open the agent
                       </Link>
                     </>
@@ -292,9 +329,18 @@ export function AgentFactory({
   );
 }
 
-type StepProps = { draft: AgentDraft; update: (patch: Partial<AgentDraft>) => void };
+type StepProps = {
+  draft: AgentDraft;
+  update: (patch: Partial<AgentDraft>) => void;
+};
 
-function Heading({ title, description }: { title: string; description: string }) {
+function Heading({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
   return (
     <div className="mb-6">
       <h3 className="text-lg font-medium">{title}</h3>
@@ -303,7 +349,11 @@ function Heading({ title, description }: { title: string; description: string })
   );
 }
 
-function Identity({ draft, update, editing }: StepProps & { editing: boolean }) {
+function Identity({
+  draft,
+  update,
+  editing,
+}: StepProps & { editing: boolean }) {
   return (
     <div className="space-y-6">
       <Heading
@@ -371,7 +421,8 @@ function Configuration({
         Model <span className="text-rose-500">*</span>
         {models === null ? (
           <span className="mt-2 block text-sm font-normal text-rose-600 dark:text-rose-400">
-            Pylon can&apos;t be reached, so there are no models to choose from. Try again later.
+            Pylon can&apos;t be reached, so there are no models to choose from.
+            Try again later.
           </span>
         ) : (
           <select
@@ -426,7 +477,9 @@ function Configuration({
         />
       </label>
       <fieldset className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <legend className="px-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">Runtime</legend>
+        <legend className="px-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          Runtime
+        </legend>
         <div className="flex flex-wrap gap-2">
           {(["standard", "coding"] as const).map((mode) => (
             <Choice
@@ -434,7 +487,11 @@ function Configuration({
               checked={draft.executionMode === mode}
               onSelect={() => update({ executionMode: mode })}
               title={mode === "standard" ? "Standard" : "Coding"}
-              detail={mode === "standard" ? "Answers and acts with its tools" : "Works in a repository"}
+              detail={
+                mode === "standard"
+                  ? "Answers and acts with its tools"
+                  : "Works in a repository"
+              }
             />
           ))}
         </div>
@@ -455,7 +512,9 @@ function Configuration({
             onChange={(event) =>
               update({
                 sandboxRequired: event.target.checked,
-                networkAccess: event.target.checked ? draft.networkAccess : "none",
+                networkAccess: event.target.checked
+                  ? draft.networkAccess
+                  : "none",
               })
             }
             className="size-4 accent-violet-600"
@@ -468,15 +527,17 @@ function Configuration({
               Image
               <input
                 value={draft.sandboxImage}
-                onChange={(event) => update({ sandboxImage: event.target.value })}
+                onChange={(event) =>
+                  update({ sandboxImage: event.target.value })
+                }
                 maxLength={255}
                 spellCheck={false}
                 placeholder="The platform's default"
                 className={`${FIELD} font-mono text-xs`}
               />
               <span className="mt-1 block text-xs font-normal text-zinc-500">
-                What&apos;s installed in it, e.g. PHP. One of the images Hephaestus allows; a wrong
-                one is refused with the list.
+                What&apos;s installed in it, e.g. PHP. One of the images
+                Hephaestus allows; a wrong one is refused with the list.
               </span>
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -484,7 +545,9 @@ function Configuration({
                 Memory (MiB)
                 <input
                   value={draft.sandboxMemoryMb}
-                  onChange={(event) => update({ sandboxMemoryMb: event.target.value })}
+                  onChange={(event) =>
+                    update({ sandboxMemoryMb: event.target.value })
+                  }
                   inputMode="numeric"
                   placeholder="The platform's default"
                   className={FIELD}
@@ -494,7 +557,9 @@ function Configuration({
                 Workspace (MiB)
                 <input
                   value={draft.sandboxWorkspaceMb}
-                  onChange={(event) => update({ sandboxWorkspaceMb: event.target.value })}
+                  onChange={(event) =>
+                    update({ sandboxWorkspaceMb: event.target.value })
+                  }
                   inputMode="numeric"
                   placeholder="The platform's default"
                   className={FIELD}
@@ -509,7 +574,9 @@ function Configuration({
                 type="checkbox"
                 checked={draft.networkAccess === "restricted"}
                 onChange={(event) =>
-                  update({ networkAccess: event.target.checked ? "restricted" : "none" })
+                  update({
+                    networkAccess: event.target.checked ? "restricted" : "none",
+                  })
                 }
                 className="size-4 accent-violet-600"
               />
@@ -519,7 +586,9 @@ function Configuration({
               <textarea
                 aria-label="Allowed hosts"
                 value={draft.allowedHosts}
-                onChange={(event) => update({ allowedHosts: event.target.value })}
+                onChange={(event) =>
+                  update({ allowedHosts: event.target.value })
+                }
                 rows={2}
                 placeholder="api.example.com, *.example.com"
                 className={`${FIELD} mt-0 font-mono text-xs`}
@@ -532,15 +601,27 @@ function Configuration({
   );
 }
 
-function Capabilities({ draft, update, options }: StepProps & { options: FactoryOptions }) {
+function Capabilities({
+  draft,
+  update,
+  options,
+}: StepProps & { options: FactoryOptions }) {
   const [entry, setEntry] = useState("");
   const add = () => {
-    const values = entry.split(",").map((v) => v.trim()).filter(Boolean);
-    if (values.length > 0) update({ capabilities: [...new Set([...draft.capabilities, ...values])] });
+    const values = entry
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (values.length > 0)
+      update({
+        capabilities: [...new Set([...draft.capabilities, ...values])],
+      });
     setEntry("");
   };
   const toggle = <T,>(list: T[], item: T, same: (a: T, b: T) => boolean) =>
-    list.some((x) => same(x, item)) ? list.filter((x) => !same(x, item)) : [...list, item];
+    list.some((x) => same(x, item))
+      ? list.filter((x) => !same(x, item))
+      : [...list, item];
 
   return (
     <div className="space-y-8">
@@ -584,7 +665,11 @@ function Capabilities({ draft, update, options }: StepProps & { options: Factory
                   type="button"
                   aria-label={`Remove ${capability}`}
                   onClick={() =>
-                    update({ capabilities: draft.capabilities.filter((c) => c !== capability) })
+                    update({
+                      capabilities: draft.capabilities.filter(
+                        (c) => c !== capability,
+                      ),
+                    })
                   }
                   className="rounded p-0.5 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
                 >
@@ -599,7 +684,11 @@ function Capabilities({ draft, update, options }: StepProps & { options: Factory
       <OptionList
         title="Tool servers"
         hint="All of a server's tools; choose single tools on the agent in Iris."
-        unavailable={options.toolServers === null ? "Hephaestus can't be reached, so tool servers can't be chosen now." : null}
+        unavailable={
+          options.toolServers === null
+            ? "Hephaestus can't be reached, so tool servers can't be chosen now."
+            : null
+        }
         empty="The organization has no tool servers yet."
         items={(options.toolServers ?? []).map((server) => ({
           key: server.name,
@@ -607,14 +696,22 @@ function Capabilities({ draft, update, options }: StepProps & { options: Factory
           detail: server.description,
           checked: draft.toolServers.includes(server.name),
           onToggle: () =>
-            update({ toolServers: toggle(draft.toolServers, server.name, (a, b) => a === b) }),
+            update({
+              toolServers: toggle(
+                draft.toolServers,
+                server.name,
+                (a, b) => a === b,
+              ),
+            }),
         }))}
       />
 
       <OptionList
         title="Skills"
         hint="Pinned at their latest version."
-        unavailable={options.skills === null ? "Agora's skills can't be read now." : null}
+        unavailable={
+          options.skills === null ? "Agora's skills can't be read now." : null
+        }
         empty="The organization has no skills yet."
         items={(options.skills ?? []).map((skill) => ({
           key: skill.name,
@@ -646,7 +743,13 @@ function OptionList({
   hint: string;
   unavailable: string | null;
   empty: string;
-  items: { key: string; title: string; detail: string; checked: boolean; onToggle: () => void }[];
+  items: {
+    key: string;
+    title: string;
+    detail: string;
+    checked: boolean;
+    onToggle: () => void;
+  }[];
 }) {
   return (
     <div>
@@ -676,7 +779,9 @@ function OptionList({
                 <span className="min-w-0">
                   <span className="block font-mono text-sm">{item.title}</span>
                   {item.detail ? (
-                    <span className="mt-0.5 line-clamp-2 block text-xs text-zinc-500">{item.detail}</span>
+                    <span className="mt-0.5 line-clamp-2 block text-xs text-zinc-500">
+                      {item.detail}
+                    </span>
                   ) : null}
                 </span>
               </label>
@@ -717,7 +822,11 @@ function Choice({
   );
 }
 
-function Availability({ draft, update, number }: StepProps & { number: number }) {
+function Availability({
+  draft,
+  update,
+  number,
+}: StepProps & { number: number }) {
   return (
     <div className="space-y-6">
       <Heading
@@ -763,8 +872,13 @@ function Review({
   goTo: (step: AgentStep) => void;
   withIdentity: boolean;
 }) {
-  const model = options.models?.find((m) => m.value === draft.model)?.label ?? draft.model;
-  const section = (step: AgentStep, title: string, rows: [string, ReactNode][]) => (
+  const model =
+    options.models?.find((m) => m.value === draft.model)?.label ?? draft.model;
+  const section = (
+    step: AgentStep,
+    title: string,
+    rows: [string, ReactNode][],
+  ) => (
     <section className="rounded-xl border border-zinc-200 dark:border-zinc-800">
       <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
         <h4 className="text-sm font-medium">{title}</h4>
@@ -828,7 +942,9 @@ function Review({
                 "Sandbox",
                 [
                   draft.sandboxImage.trim() || "the default image",
-                  draft.sandboxMemoryMb.trim() ? `${draft.sandboxMemoryMb} MiB memory` : null,
+                  draft.sandboxMemoryMb.trim()
+                    ? `${draft.sandboxMemoryMb} MiB memory`
+                    : null,
                   draft.sandboxWorkspaceMb.trim()
                     ? `${draft.sandboxWorkspaceMb} MiB workspace`
                     : null,
@@ -841,7 +957,10 @@ function Review({
         ["Steps per task", draft.maxSteps.trim() || "20 (the default)"],
         [
           "Instructions",
-          <span key="i" className="line-clamp-3 font-mono text-xs whitespace-pre-wrap">
+          <span
+            key="i"
+            className="line-clamp-3 font-mono text-xs whitespace-pre-wrap"
+          >
             {draft.instructions}
           </span>,
         ],
@@ -849,10 +968,16 @@ function Review({
       {section("capabilities", "Capabilities", [
         ["Capabilities", draft.capabilities.join(", ") || none],
         ["Tool servers", draft.toolServers.join(", ") || none],
-        ["Skills", draft.skills.map((s) => `${s.name} v${s.version}`).join(", ") || none],
+        [
+          "Skills",
+          draft.skills.map((s) => `${s.name} v${s.version}`).join(", ") || none,
+        ],
       ])}
       {section("availability", "Availability", [
-        [`Version ${number}`, draft.publish ? "Published at once" : "Kept as a draft"],
+        [
+          `Version ${number}`,
+          draft.publish ? "Published at once" : "Kept as a draft",
+        ],
       ])}
     </div>
   );

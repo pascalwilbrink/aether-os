@@ -6,9 +6,14 @@ import { useState } from "react";
 import {
   AgentIcon,
   ArrowRightIcon,
+  AvatarStack,
+  cardLinkClass,
   CouncilIcon,
   FilterSelect,
+  IconTile,
   IdBadgeIcon,
+  ListToolbar,
+  NoItems,
   plural,
   SearchField,
   StatusBadge,
@@ -35,14 +40,22 @@ const created = (iso: string) =>
   });
 
 /** The councils as cards: searched and filtered by status in the browser; each opens its page (`base`). */
-export function CouncilsGrid({ cards, base }: { cards: CouncilCard[]; base: string }) {
+export function CouncilsGrid({
+  cards,
+  base,
+}: {
+  cards: CouncilCard[];
+  base: string;
+}) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CouncilStatusFilter>("active");
   const shown = filterCouncils(cards, query, status);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <ListToolbar
+        count={`${shown.length} of ${plural(cards.length, "council", "councils")}`}
+      >
         <SearchField
           label="Search councils"
           placeholder="Search councils, facilitators, members…"
@@ -59,15 +72,14 @@ export function CouncilsGrid({ cards, base }: { cards: CouncilCard[]; base: stri
             { value: "all", label: "All statuses" },
           ]}
         />
-        <span className="text-sm text-zinc-500">
-          {shown.length} of {plural(cards.length, "council", "councils")}
-        </span>
-      </div>
+      </ListToolbar>
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0 ? "No councils yet. Create the first one." : "No councils match."}
-        </p>
+        <NoItems>
+          {cards.length === 0
+            ? "No councils yet. Create the first one."
+            : "No councils match."}
+        </NoItems>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((card) => (
@@ -82,20 +94,15 @@ export function CouncilsGrid({ cards, base }: { cards: CouncilCard[]; base: stri
 }
 
 function Card({ card, href }: { card: CouncilCard; href: string }) {
-  const extra = card.members.length - MAX_AVATARS;
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40 ${
+      className={`${cardLinkClass} ${
         card.status === "archived" ? "opacity-70" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <span
-          className={`flex size-12 items-center justify-center rounded-xl ${tintOf(card.id)}`}
-        >
-          <CouncilIcon />
-        </span>
+        <IconTile Icon={CouncilIcon} tint={tintOf(card.id)} large />
         <span className="flex flex-wrap justify-end gap-2">
           <StatusBadge status={card.status} />
           {card.publication === "published" ? null : (
@@ -105,7 +112,9 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
       </div>
 
       <div className="mt-5 flex items-start justify-between gap-4">
-        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
+        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">
+          {card.name}
+        </h2>
         <ArrowRightIcon
           width={16}
           height={16}
@@ -119,7 +128,9 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
       <p className="mt-auto flex items-center gap-2 pt-5 text-sm text-zinc-500">
         <IdBadgeIcon width={16} height={16} className="shrink-0" />
         <span className="truncate">
-          {card.facilitator ? `Facilitated by ${card.facilitator.name}` : "No facilitator yet"}
+          {card.facilitator
+            ? `Facilitated by ${card.facilitator.name}`
+            : "No facilitator yet"}
         </span>
       </p>
       {card.modes.length > 0 ? (
@@ -129,35 +140,25 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
       ) : null}
 
       <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <div className="flex -space-x-2">
-          {card.members.length === 0 ? (
-            <span className="text-sm text-zinc-500">No members yet</span>
-          ) : (
-            <>
-              {card.members.slice(0, MAX_AVATARS).map((member) => (
-                <span
-                  key={member.id}
-                  title={`${member.name} (${member.participation})`}
-                  className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-zinc-600 dark:border-panel dark:bg-zinc-800 dark:text-zinc-300"
-                >
-                  <AgentIcon width={15} height={15} />
-                </span>
-              ))}
-              {extra > 0 ? (
-                <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-panel dark:bg-zinc-700 dark:text-zinc-300">
-                  +{extra}
-                </span>
-              ) : null}
-            </>
-          )}
-        </div>
+        <AvatarStack
+          items={card.members.map(({ id, name, participation }) => ({
+            id,
+            name,
+            hint: `${name} (${participation})`,
+          }))}
+          max={MAX_AVATARS}
+          empty="No members yet"
+          Icon={AgentIcon}
+        />
         <span className="text-xs text-zinc-500">
           {plural(card.members.length, "AI member", "AI members")}
         </span>
       </div>
       <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
         <span>Created {created(card.createdAt)}</span>
-        <span>{card.version === null ? "Agora" : `Agora · v${card.version}`}</span>
+        <span>
+          {card.version === null ? "Agora" : `Agora · v${card.version}`}
+        </span>
       </div>
     </Link>
   );

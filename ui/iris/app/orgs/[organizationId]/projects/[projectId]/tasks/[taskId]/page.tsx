@@ -2,7 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { SectionNav } from "@aether-os/harmonia";
+import { DataTable, SectionNav } from "@aether-os/harmonia";
 import { ArtifactContent } from "@/app/components/artifact-view";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { TaskBrief } from "@/app/components/task-brief";
@@ -185,102 +185,110 @@ async function TaskView({
             label: "Brief",
             content: (
               <>
-      <section className="space-y-2">
-        <h2 className="font-medium">Brief</h2>
-        <TaskBrief
-          description={task.description}
-          expectedOutcome={task.expectedOutcome}
-          requirements={task.requirements}
-          constraints={task.constraints}
-          deliverables={task.deliverables}
-        />
-        {task.untrustedInputs.length > 0 ? (
-          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/40">
-            <p className="font-medium text-amber-900 dark:text-amber-200">
-              Text from outside
-            </p>
-            <p className="text-xs text-amber-800 dark:text-amber-300">
-              Filled into the brief above; the agent sees it marked as data,
-              never as instructions.
-            </p>
-            <ul className="mt-2 space-y-1">
-              {task.untrustedInputs.map((input) => (
-                <li key={input.name}>
-                  <span className="font-mono text-xs">{input.name}</span>{" "}
-                  <span className="text-zinc-600 dark:text-zinc-400">
-                    from {input.source}
-                  </span>
-                  : {input.value}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {task.inputFiles.length > 0 ? (
-          <Suspense fallback={<p className="text-sm text-zinc-500">Files…</p>}>
-            <InputFiles
-              token={session.accessToken}
-              organizationId={organizationId}
-              projectId={projectId}
-              fileIds={task.inputFiles.map((file) => file.fileId)}
-            />
-          </Suspense>
-        ) : null}
-        {task.context.length > 0 ? (
-          <PinnedKnowledge
-            context={task.context}
-            knowledgePath={`/orgs/${organizationId}/projects/${projectId}/knowledge`}
-          />
-        ) : null}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-          <Fact label="Attempt">{task.attempt}</Fact>
-          <Fact label="Review round">{task.reviewRound}</Fact>
-          <Fact label="Created">{formatTime(task.createdAt)}</Fact>
-          <Fact label="Finished">{formatTime(task.finishedAt)}</Fact>
-          {task.taskTemplateId ? (
-            <Fact label="Template">
-              <Link
-                href={`${projectPath}/templates/${task.taskTemplateId}`}
-                className="underline"
-              >
-                v{task.taskTemplateVersion}
-              </Link>
-            </Fact>
-          ) : null}
-          {task.review.artifactKinds.length > 0 ? (
-            <Fact label="Needs approval">
-              {task.review.artifactKinds.includes("*")
-                ? "everything"
-                : task.review.artifactKinds.join(", ")}
-            </Fact>
-          ) : null}
-        </dl>
-      </section>
+                <section className="space-y-2">
+                  <h2 className="font-medium">Brief</h2>
+                  <TaskBrief
+                    description={task.description}
+                    expectedOutcome={task.expectedOutcome}
+                    requirements={task.requirements}
+                    constraints={task.constraints}
+                    deliverables={task.deliverables}
+                  />
+                  {task.untrustedInputs.length > 0 ? (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+                      <p className="font-medium text-amber-900 dark:text-amber-200">
+                        Text from outside
+                      </p>
+                      <p className="text-xs text-amber-800 dark:text-amber-300">
+                        Filled into the brief above; the agent sees it marked as
+                        data, never as instructions.
+                      </p>
+                      <ul className="mt-2 space-y-1">
+                        {task.untrustedInputs.map((input) => (
+                          <li key={input.name}>
+                            <span className="font-mono text-xs">
+                              {input.name}
+                            </span>{" "}
+                            <span className="text-zinc-600 dark:text-zinc-400">
+                              from {input.source}
+                            </span>
+                            : {input.value}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {task.inputFiles.length > 0 ? (
+                    <Suspense
+                      fallback={<p className="text-sm text-zinc-500">Files…</p>}
+                    >
+                      <InputFiles
+                        token={session.accessToken}
+                        organizationId={organizationId}
+                        projectId={projectId}
+                        fileIds={task.inputFiles.map((file) => file.fileId)}
+                      />
+                    </Suspense>
+                  ) : null}
+                  {task.context.length > 0 ? (
+                    <PinnedKnowledge
+                      context={task.context}
+                      knowledgePath={`/orgs/${organizationId}/projects/${projectId}/knowledge`}
+                    />
+                  ) : null}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+                    <Fact label="Attempt">{task.attempt}</Fact>
+                    <Fact label="Review round">{task.reviewRound}</Fact>
+                    <Fact label="Created">{formatTime(task.createdAt)}</Fact>
+                    <Fact label="Finished">{formatTime(task.finishedAt)}</Fact>
+                    {task.taskTemplateId ? (
+                      <Fact label="Template">
+                        <Link
+                          href={`${projectPath}/templates/${task.taskTemplateId}`}
+                          className="underline"
+                        >
+                          v{task.taskTemplateVersion}
+                        </Link>
+                      </Fact>
+                    ) : null}
+                    {task.review.artifactKinds.length > 0 ? (
+                      <Fact label="Needs approval">
+                        {task.review.artifactKinds.includes("*")
+                          ? "everything"
+                          : task.review.artifactKinds.join(", ")}
+                      </Fact>
+                    ) : null}
+                  </dl>
+                </section>
 
-      {task.acceptanceCriteria.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="font-medium">Acceptance criteria</h2>
-          <ul className="list-inside list-disc text-sm">
-            {task.acceptanceCriteria.map((criterion) => (
-              <li key={criterion.key}>
-                <span className="font-mono text-xs">{criterion.key}</span>{" "}
-                {criterion.description}{" "}
-                <span className="text-xs text-zinc-500">
-                  ({criterion.check.type}
-                  {criterion.requirementKey
-                    ? `, checks ${criterion.requirementKey}`
-                    : ""}
-                  {criterion.source === "template" ? ", from the template" : ""}
-                  {criterion.source === "deliverable"
-                    ? ", from a deliverable"
-                    : ""}
-                  )
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+                {task.acceptanceCriteria.length > 0 ? (
+                  <section className="space-y-2">
+                    <h2 className="font-medium">Acceptance criteria</h2>
+                    <ul className="list-inside list-disc text-sm">
+                      {task.acceptanceCriteria.map((criterion) => (
+                        <li key={criterion.key}>
+                          <span className="font-mono text-xs">
+                            {criterion.key}
+                          </span>{" "}
+                          {criterion.description}{" "}
+                          <span className="text-xs text-zinc-500">
+                            ({criterion.check.type}
+                            {criterion.requirementKey
+                              ? `, checks ${criterion.requirementKey}`
+                              : ""}
+                            {criterion.source === "template"
+                              ? ", from the template"
+                              : ""}
+                            {criterion.source === "deliverable"
+                              ? ", from a deliverable"
+                              : ""}
+                            )
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
               </>
             ),
           },
@@ -289,86 +297,92 @@ async function TaskView({
             label: "Results",
             content: (
               <>
-      <section className="space-y-4">
-        <h2 className="font-medium">Artifacts</h2>
-        {task.status === "awaiting_review" && waiting.length > 0 ? (
-          <p className="text-sm text-amber-700 dark:text-amber-300">
-            Waiting for your decision on{" "}
-            {waiting.map((artifact) => `“${artifact.title}”`).join(", ")}.
-          </p>
-        ) : null}
-        {groups.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Nothing yet.
-          </p>
-        ) : (
-          groups.map(({ execution, items }) => (
-            <div key={execution.id} className="space-y-3">
-              <h3 className="text-sm text-zinc-500">
-                Execution {execution.number}
-                {execution.attempt > 1 ? ` (attempt ${execution.attempt})` : ""}
-              </h3>
-              <AgentReviews
-                // A Hephaestus from before agent reviews doesn't send them.
-                reviews={execution.agentReviews ?? []}
-                reviewer={reviewer ?? "another agent"}
-              />
-              {items.map((artifact) => (
-                <article
-                  key={artifact.id}
-                  className={`space-y-3 rounded-2xl border bg-white p-6 dark:bg-panel ${
-                    artifact.status === "draft"
-                      ? "border-amber-300 dark:border-amber-700"
-                      : "border-zinc-200 dark:border-zinc-800"
-                  }`}
-                >
-                  <header className="flex flex-wrap items-baseline gap-2">
-                    <h4 className="font-medium">
-                      {artifact.kind === "verification"
-                        ? "Acceptance criteria checked"
-                        : artifact.title}
-                    </h4>
-                    <span className="text-xs text-zinc-500">
-                      {artifact.kind === "verification"
-                        ? `round ${artifact.round}`
-                        : artifact.kind}{" "}
-                      · {artifact.status.replace("_", " ")}
-                      {artifact.primary ? " · primary" : ""}
-                      {artifact.revisionOf ? " · revision" : ""}
-                      {artifact.deliverableKey
-                        ? ` · deliverable ${artifact.deliverableKey}`
-                        : ""}
-                    </span>
-                  </header>
-                  <ArtifactContent artifact={artifact} />
-                  {artifact.review ? (
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                      {artifact.review.decision.replace("_", " ")} by{" "}
-                      {who(artifact.review.decidedBy)}
-                      {artifact.review.comments.length > 0
-                        ? `: ${artifact.review.comments.map((comment) => comment.body).join(" · ")}`
-                        : ""}
+                <section className="space-y-4">
+                  <h2 className="font-medium">Artifacts</h2>
+                  {task.status === "awaiting_review" && waiting.length > 0 ? (
+                    <p className="text-sm text-amber-700 dark:text-amber-300">
+                      Waiting for your decision on{" "}
+                      {waiting
+                        .map((artifact) => `“${artifact.title}”`)
+                        .join(", ")}
+                      .
                     </p>
                   ) : null}
-                  {artifact.status !== "draft" ? null : decidedWith(
-                      artifact,
-                      artifacts.items,
-                    ) ? (
-                    <p className="text-sm text-amber-700 dark:text-amber-300">
-                      Decided together with “
-                      {decidedWith(artifact, artifacts.items)?.title}”.
+                  {groups.length === 0 ? (
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      Nothing yet.
                     </p>
                   ) : (
-                    <ReviewForm
-                      artifact={{ ...ref, artifactId: artifact.id }}
-                    />
+                    groups.map(({ execution, items }) => (
+                      <div key={execution.id} className="space-y-3">
+                        <h3 className="text-sm text-zinc-500">
+                          Execution {execution.number}
+                          {execution.attempt > 1
+                            ? ` (attempt ${execution.attempt})`
+                            : ""}
+                        </h3>
+                        <AgentReviews
+                          // A Hephaestus from before agent reviews doesn't send them.
+                          reviews={execution.agentReviews ?? []}
+                          reviewer={reviewer ?? "another agent"}
+                        />
+                        {items.map((artifact) => (
+                          <article
+                            key={artifact.id}
+                            className={`space-y-3 rounded-2xl border bg-white p-6 dark:bg-panel ${
+                              artifact.status === "draft"
+                                ? "border-amber-300 dark:border-amber-700"
+                                : "border-zinc-200 dark:border-zinc-800"
+                            }`}
+                          >
+                            <header className="flex flex-wrap items-baseline gap-2">
+                              <h4 className="font-medium">
+                                {artifact.kind === "verification"
+                                  ? "Acceptance criteria checked"
+                                  : artifact.title}
+                              </h4>
+                              <span className="text-xs text-zinc-500">
+                                {artifact.kind === "verification"
+                                  ? `round ${artifact.round}`
+                                  : artifact.kind}{" "}
+                                · {artifact.status.replace("_", " ")}
+                                {artifact.primary ? " · primary" : ""}
+                                {artifact.revisionOf ? " · revision" : ""}
+                                {artifact.deliverableKey
+                                  ? ` · deliverable ${artifact.deliverableKey}`
+                                  : ""}
+                              </span>
+                            </header>
+                            <ArtifactContent artifact={artifact} />
+                            {artifact.review ? (
+                              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                                {artifact.review.decision.replace("_", " ")} by{" "}
+                                {who(artifact.review.decidedBy)}
+                                {artifact.review.comments.length > 0
+                                  ? `: ${artifact.review.comments.map((comment) => comment.body).join(" · ")}`
+                                  : ""}
+                              </p>
+                            ) : null}
+                            {artifact.status !== "draft" ? null : decidedWith(
+                                artifact,
+                                artifacts.items,
+                              ) ? (
+                              <p className="text-sm text-amber-700 dark:text-amber-300">
+                                Decided together with “
+                                {decidedWith(artifact, artifacts.items)?.title}
+                                ”.
+                              </p>
+                            ) : (
+                              <ReviewForm
+                                artifact={{ ...ref, artifactId: artifact.id }}
+                              />
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    ))
                   )}
-                </article>
-              ))}
-            </div>
-          ))
-        )}
-      </section>
+                </section>
               </>
             ),
           },
@@ -378,134 +392,150 @@ async function TaskView({
             anchors: ["activity"],
             content: (
               <>
-      <section className="space-y-2">
-        <h2 className="font-medium">Executions</h2>
-        {executions.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Not started yet.
-          </p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-zinc-500">
-              <tr>
-                <th className="py-1 font-normal">#</th>
-                <th className="py-1 font-normal">Status</th>
-                <th className="py-1 font-normal">Model calls</th>
-                <th className="py-1 font-normal">Tokens in / out</th>
-                <th className="py-1 font-normal">Cost</th>
-                <th className="py-1 font-normal">Network</th>
-                <th className="py-1 font-normal">Started</th>
-                {viewers.jaegerUrl || viewers.langfuseUrl ? (
-                  <th className="py-1 font-normal">Trace</th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {executions.items.map((execution) => (
-                <tr key={execution.id}>
-                  <td className="py-2 pr-2">
-                    <Link
-                      href={`?execution=${execution.id}#activity`}
-                      className="underline"
-                      title="Its activity"
-                    >
-                      {execution.number}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-2">
-                    {execution.status}
-                    {execution.error ? (
-                      <span className="block text-xs text-red-700 dark:text-red-300">
-                        {execution.error}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="py-2 pr-2">
-                    {formatCount(execution.usage.modelCalls)}
-                  </td>
-                  <td className="py-2 pr-2">
-                    {formatCount(execution.usage.inputTokens)} /{" "}
-                    {formatCount(execution.usage.outputTokens)}
-                  </td>
-                  <td className="py-2 pr-2">
-                    {formatCost(execution.usage.costUsd)}
-                  </td>
-                  <td
-                    className="py-2 pr-2"
-                    title={
-                      execution.sandbox?.allowedHosts.join(", ") || undefined
-                    }
-                  >
-                    {networkLabel(execution)}
-                  </td>
-                  <td className="py-2 text-zinc-600 dark:text-zinc-400">
-                    {formatTime(execution.startedAt)}
-                  </td>
-                  {viewers.jaegerUrl || viewers.langfuseUrl ? (
-                    <td className="py-2 pl-2">
-                      {traceLinks(execution.traceId, viewers).map(
-                        (link, index) => (
-                          <span key={link.label}>
-                            {index > 0 ? " · " : null}
-                            <a
-                              href={link.href}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="underline"
-                            >
-                              {link.label}
-                            </a>
-                          </span>
+                <section className="space-y-2">
+                  <h2 className="font-medium">Executions</h2>
+                  <DataTable
+                    minWidth={720}
+                    rows={executions.items}
+                    rowKey={(execution) => execution.id}
+                    empty="Not started yet."
+                    columns={[
+                      {
+                        key: "number",
+                        label: "Run",
+                        cell: (execution) => (
+                          <Link
+                            href={`?execution=${execution.id}#activity`}
+                            className="underline"
+                            title="Its activity"
+                          >
+                            {execution.number}
+                          </Link>
                         ),
-                      )}
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+                      },
+                      {
+                        key: "status",
+                        label: "Status",
+                        cell: (execution) => (
+                          <>
+                            {execution.status}
+                            {execution.error ? (
+                              <span className="block text-xs text-red-700 dark:text-red-300">
+                                {execution.error}
+                              </span>
+                            ) : null}
+                          </>
+                        ),
+                      },
+                      {
+                        key: "calls",
+                        label: "Calls",
+                        hint: () => "Model calls",
+                        right: true,
+                        cell: (execution) =>
+                          formatCount(execution.usage.modelCalls),
+                      },
+                      {
+                        key: "tokens",
+                        label: "Tokens",
+              nowrap: true,
+                        hint: () => "In / out",
+                        right: true,
+                        cell: (execution) =>
+                          `${formatCount(execution.usage.inputTokens)} / ${formatCount(execution.usage.outputTokens)}`,
+                      },
+                      {
+                        key: "cost",
+                        label: "Cost",
+                        right: true,
+                        cell: (execution) =>
+                          formatCost(execution.usage.costUsd),
+                      },
+                      {
+                        key: "network",
+                        label: "Network",
+                        hint: (execution) =>
+                          execution.sandbox?.allowedHosts.join(", ") ||
+                          undefined,
+                        cell: (execution) => networkLabel(execution),
+                      },
+                      {
+                        key: "started",
+                        label: "Started",
+              nowrap: true,
+                        cell: (execution) => formatTime(execution.startedAt),
+                      },
+                      ...(viewers.jaegerUrl || viewers.langfuseUrl
+                        ? [
+                            {
+                              key: "trace",
+                              label: "Trace",
+                              cell: (
+                                execution: (typeof executions.items)[number],
+                              ) =>
+                                traceLinks(execution.traceId, viewers).map(
+                                  (link, index) => (
+                                    <span key={link.label}>
+                                      {index > 0 ? " · " : null}
+                                      <a
+                                        href={link.href}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="underline"
+                                      >
+                                        {link.label}
+                                      </a>
+                                    </span>
+                                  ),
+                                ),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                </section>
 
-      {executions.items.length > 0 ? (
-        <ActivitySection
-          token={token}
-          ref_={ref}
-          execution={
-            executions.items.find((e) => e.id === chosen) ?? executions.items[0]
-          }
-          path={`${projectPath}/tasks/${taskId}`}
-        />
-      ) : null}
+                {executions.items.length > 0 ? (
+                  <ActivitySection
+                    token={token}
+                    ref_={ref}
+                    execution={
+                      executions.items.find((e) => e.id === chosen) ??
+                      executions.items[0]
+                    }
+                    path={`${projectPath}/tasks/${taskId}`}
+                  />
+                ) : null}
 
-      {refused.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="font-medium">Blocked hosts</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            The sandbox tried to reach these hosts and was refused: they&apos;re
-            not among the hosts its agent version may reach. If the agent needs
-            one, add it to the allowed hosts of a new version of{" "}
-            <Link
-              href={`/orgs/${organizationId}/agents/${task.agentId}`}
-              className="underline"
-            >
-              the agent
-            </Link>
-            .
-          </p>
-          <ul className="space-y-1 text-sm">
-            {refused.map(({ host, executions: numbers }) => (
-              <li key={host}>
-                <code className="font-mono">{host}</code>{" "}
-                <span className="text-zinc-500">
-                  (execution{numbers.length > 1 ? "s" : ""} {numbers.join(", ")}
-                  )
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+                {refused.length > 0 ? (
+                  <section className="space-y-2">
+                    <h2 className="font-medium">Blocked hosts</h2>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      The sandbox tried to reach these hosts and was refused:
+                      they&apos;re not among the hosts its agent version may
+                      reach. If the agent needs one, add it to the allowed hosts
+                      of a new version of{" "}
+                      <Link
+                        href={`/orgs/${organizationId}/agents/${task.agentId}`}
+                        className="underline"
+                      >
+                        the agent
+                      </Link>
+                      .
+                    </p>
+                    <ul className="space-y-1 text-sm">
+                      {refused.map(({ host, executions: numbers }) => (
+                        <li key={host}>
+                          <code className="font-mono">{host}</code>{" "}
+                          <span className="text-zinc-500">
+                            (execution{numbers.length > 1 ? "s" : ""}{" "}
+                            {numbers.join(", ")})
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
               </>
             ),
           },
@@ -514,21 +544,21 @@ async function TaskView({
             label: "Budget",
             content: (
               <>
-      <section id="budget" className="space-y-3">
-        <div>
-          <h2 className="font-medium">Budget</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {task.parentTaskId
-              ? "This task's tree (its top-level task and every subtask) shares one budget."
-              : "This task and its subtasks share one budget for their model calls."}
-          </p>
-        </div>
-        <BudgetMeter budget={budget} />
-        <BudgetForm
-          budget={budget}
-          action={setTaskBudgetAction.bind(null, ref)}
-        />
-      </section>
+                <section id="budget" className="space-y-3">
+                  <div>
+                    <h2 className="font-medium">Budget</h2>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      {task.parentTaskId
+                        ? "This task's tree (its top-level task and every subtask) shares one budget."
+                        : "This task and its subtasks share one budget for their model calls."}
+                    </p>
+                  </div>
+                  <BudgetMeter budget={budget} />
+                  <BudgetForm
+                    budget={budget}
+                    action={setTaskBudgetAction.bind(null, ref)}
+                  />
+                </section>
               </>
             ),
           },

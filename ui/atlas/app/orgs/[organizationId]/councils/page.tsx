@@ -1,12 +1,15 @@
-import Link from "next/link";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
 import {
   AgentIcon,
   CheckCircleIcon,
   CouncilIcon,
+  largeButtonClass,
+  OverviewSkeleton,
+  PageHeader,
   PlusIcon,
   ShieldCheckIcon,
+  StatTiles,
 } from "@aether-os/harmonia";
 
 import { listAgents, listCouncils, listCouncilVersions } from "@/lib/api/agora";
@@ -26,7 +29,7 @@ type Props = PageProps<"/orgs/[organizationId]/councils">;
  */
 export default function Councils({ params }: Props) {
   return (
-    <Suspense fallback={<Skeleton />}>
+    <Suspense fallback={<OverviewSkeleton label="Loading councils" cards />}>
       <Content params={params} />
     </Suspense>
   );
@@ -45,7 +48,10 @@ async function Content({ params }: Pick<Props, "params">) {
     await Promise.all(
       councils.map(
         async (council) =>
-          [council.id, await listCouncilVersions(token, organizationId, council.id)] as const,
+          [
+            council.id,
+            await listCouncilVersions(token, organizationId, council.id),
+          ] as const,
       ),
     ),
   );
@@ -77,76 +83,30 @@ async function Content({ params }: Pick<Props, "params">) {
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
-        <Link
-          href={orgPath(organizationId, "/agents")}
-          className="hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
-          AI workforce
-        </Link>
-        <span className="text-zinc-300 dark:text-zinc-700">/</span>
-        <span className="text-zinc-900 dark:text-zinc-100">Councils</span>
-      </nav>
-
-      <header className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Councils
-            <span className="text-base font-normal text-zinc-500">{totals.active}</span>
-          </h1>
-          <p className="mt-2 text-zinc-500">
-            Teams of agents (Agora): a facilitator and members who deliberate, plan and delegate
-            together. They&apos;re written and published in Iris.
-          </p>
-        </div>
-        <a
-          href={`${irisCouncils}/new`}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500"
-        >
+      <PageHeader
+        breadcrumbs={[
+          { label: "AI workforce", href: orgPath(organizationId, "/agents") },
+          { label: "Councils" },
+        ]}
+        title="Councils"
+        count={totals.active}
+        description={
+          <>
+            Teams of agents (Agora): a facilitator and members who deliberate,
+            plan and delegate together. They&apos;re written and published in
+            Iris.
+          </>
+        }
+      >
+        <a href={`${irisCouncils}/new`} className={largeButtonClass}>
           <PlusIcon width={18} height={18} />
           Create council
         </a>
-      </header>
+      </PageHeader>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, title, Icon }) => (
-          <div
-            key={label}
-            title={title}
-            className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-panel"
-          >
-            <span className="flex size-11 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800/80 dark:text-zinc-400">
-              <Icon />
-            </span>
-            <div>
-              <p className="text-sm text-zinc-500">{label}</p>
-              <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</p>
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatTiles stats={stats} />
 
       <CouncilsGrid cards={cards} base={path} />
-    </div>
-  );
-}
-
-function Skeleton() {
-  const block = "animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50";
-  return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading councils">
-      <div className={`h-20 w-96 ${block}`} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={`h-20 ${block}`} />
-        ))}
-      </div>
-      <div className={`h-12 ${block}`} />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className={`h-72 ${block}`} />
-        ))}
-      </div>
     </div>
   );
 }

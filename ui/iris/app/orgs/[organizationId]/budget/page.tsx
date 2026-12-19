@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DataTable, NameCell, None } from "@aether-os/harmonia";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { listAgents } from "@/lib/api/agora";
 import {
@@ -139,47 +140,47 @@ function SpendTable({
   rows: { id: string; name: string; href: string; budget: Budget }[];
 }) {
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs text-zinc-500">
-        <tr>
-          <th className="py-1 font-normal">{label}</th>
-          <th className="py-1 font-normal">Spent this month</th>
-          <th className="py-1 font-normal">Limit</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-        {rows.map(({ id, name, href, budget }) => {
-          const summary = budgetSummary(budget);
-          return (
-            <tr key={id}>
-              <td className="py-2 pr-2">
-                <Link href={href} className="font-medium hover:underline">
-                  {name}
-                </Link>
-              </td>
-              <td className="py-2 pr-2">
-                {summary.spent}
-                {summary.percent === null ? null : (
+    <DataTable
+      rows={rows}
+      rowKey={({ id }) => id}
+      empty="None yet."
+      columns={[
+        {
+          key: "name",
+          label,
+          cell: ({ name, href }) => <NameCell name={name} href={href} />,
+        },
+        {
+          key: "spent",
+          label: "Spent this month",
+          cell: ({ budget }) => {
+            const { spent, percent, tone } = budgetSummary(budget);
+            return (
+              <>
+                {spent}
+                {percent === null ? null : (
                   <span
                     className={
-                      summary.tone === "exceeded"
+                      tone === "exceeded"
                         ? "ml-2 text-red-700 dark:text-red-300"
-                        : summary.tone === "warning"
+                        : tone === "warning"
                           ? "ml-2 text-amber-700 dark:text-amber-300"
                           : "ml-2 text-zinc-500"
                     }
                   >
-                    {summary.percent}%
+                    {percent}%
                   </span>
                 )}
-              </td>
-              <td className="py-2 text-zinc-600 dark:text-zinc-400">
-                {summary.limit}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+              </>
+            );
+          },
+        },
+        {
+          key: "limit",
+          label: "Limit",
+          cell: ({ budget }) => budgetSummary(budget).limit ?? <None />,
+        },
+      ]}
+    />
   );
 }

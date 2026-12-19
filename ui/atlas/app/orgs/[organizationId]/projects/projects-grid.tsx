@@ -5,13 +5,20 @@ import { useState } from "react";
 
 import {
   ArrowUpRightIcon,
+  AvatarStack,
   BuildingIcon,
   CalendarIcon,
+  cardLinkClass,
   FilterSelect,
   FolderIcon,
-  initials,
+  IconTile,
+  ListToolbar,
+  NoItems,
+  Pill,
   plural,
+  ProgressBar,
   SearchField,
+  type Tone,
 } from "@aether-os/harmonia";
 
 import {
@@ -22,22 +29,15 @@ import {
   type ProjectCard,
 } from "@/lib/projects";
 
-
 const MAX_AVATARS = 4;
 
-const HEALTH_STYLE: Record<Health, string> = {
-  on_track:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
-  at_risk:
-    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
-  completed:
-    "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300",
-  not_started:
-    "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-300",
-  archived:
-    "border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
-  unknown:
-    "border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-400",
+const HEALTH_TONE: Record<Health, Tone> = {
+  on_track: "good",
+  at_risk: "waiting",
+  completed: "active",
+  not_started: "neutral",
+  archived: "neutral",
+  unknown: "neutral",
 };
 
 const HEALTH_FILTERS: { value: HealthFilter; label: string }[] = [
@@ -77,7 +77,9 @@ export function ProjectsGrid({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <ListToolbar
+        count={`${shown.length} of ${plural(cards.length, "project", "projects")}`}
+      >
         <SearchField
           label="Search projects"
           placeholder="Search projects, people, departments…"
@@ -100,15 +102,14 @@ export function ProjectsGrid({
             { value: "none", label: "No department" },
           ]}
         />
-        <span className="text-sm text-zinc-500">
-          {shown.length} of {plural(cards.length, "project", "projects")}
-        </span>
-      </div>
+      </ListToolbar>
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0 ? "No projects yet. Create one in Iris." : "No projects match."}
-        </p>
+        <NoItems>
+          {cards.length === 0
+            ? "No projects yet. Create one in Iris."
+            : "No projects match."}
+        </NoItems>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {shown.map((card) => (
@@ -124,29 +125,32 @@ export function ProjectsGrid({
 
 function Card({ card, href }: { card: ProjectCard; href: string }) {
   const progress = card.progress;
-  const extra = card.people.length - MAX_AVATARS;
   const archived = card.health === "archived";
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-7 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40 ${
-        archived ? "opacity-70" : ""
-      }`}
+      className={`${cardLinkClass} ${archived ? "opacity-70" : ""}`}
     >
       <div className="flex items-start justify-between">
-        <span className="flex size-12 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-600 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300">
-          <FolderIcon />
-        </span>
-        <span
-          className={`rounded-full border px-3 py-1 text-xs font-medium ${HEALTH_STYLE[card.health]}`}
-          title={card.health === "unknown" ? "Ergon can't be reached" : undefined}
+        <IconTile
+          Icon={FolderIcon}
+          tint="border border-violet-200 bg-violet-50 text-violet-600 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300"
+          large
+        />
+        <Pill
+          tone={HEALTH_TONE[card.health]}
+          hint={
+            card.health === "unknown" ? "Ergon can't be reached" : undefined
+          }
         >
           {HEALTH_LABEL[card.health]}
-        </span>
+        </Pill>
       </div>
 
       <div className="mt-5 flex items-start justify-between gap-4">
-        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
+        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">
+          {card.name}
+        </h2>
         <ArrowUpRightIcon
           width={16}
           height={16}
@@ -159,12 +163,18 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
 
       <p className="mt-auto flex items-center gap-2 pt-6 text-sm text-zinc-500">
         <BuildingIcon width={16} height={16} className="shrink-0" />
-        <span className="truncate">{card.department?.name ?? "No department"}</span>
+        <span className="truncate">
+          {card.department?.name ?? "No department"}
+        </span>
         {progress && progress.total > 0 ? (
           <>
             <span className="text-zinc-300 dark:text-zinc-700">·</span>
             <span className="shrink-0">
-              {plural(progress.total - progress.done, "open item", "open items")}
+              {plural(
+                progress.total - progress.done,
+                "open item",
+                "open items",
+              )}
               {progress.blocked > 0 ? `, ${progress.blocked} blocked` : ""}
             </span>
           </>
@@ -182,45 +192,20 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
                 : `${progress.percent}%`}
           </span>
         </div>
-        <div
-          className="mt-2.5 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
-          role="progressbar"
-          aria-label="Work done"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress?.percent ?? 0}
-        >
-          <div
-            className={`h-full rounded-full ${
-              card.health === "at_risk" ? "bg-amber-400" : "bg-violet-500"
-            }`}
-            style={{ width: `${progress?.percent ?? 0}%` }}
+        <div className="mt-2.5">
+          <ProgressBar
+            percent={progress?.percent ?? 0}
+            label="Work done"
+            tone={card.health === "at_risk" ? "waiting" : "accent"}
           />
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-4">
-          <div className="flex -space-x-2">
-            {card.people.length === 0 ? (
-              <span className="text-sm text-zinc-500">No one has a role yet</span>
-            ) : (
-              <>
-                {card.people.slice(0, MAX_AVATARS).map((person) => (
-                  <span
-                    key={person.id}
-                    title={person.name}
-                    className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-[11px] font-medium text-zinc-700 dark:border-panel dark:bg-zinc-800 dark:text-zinc-200"
-                  >
-                    {initials(person.name)}
-                  </span>
-                ))}
-                {extra > 0 ? (
-                  <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-panel dark:bg-zinc-700 dark:text-zinc-300">
-                    +{extra}
-                  </span>
-                ) : null}
-              </>
-            )}
-          </div>
+          <AvatarStack
+            items={card.people}
+            max={MAX_AVATARS}
+            empty="No one has a role yet"
+          />
           <span className="text-sm text-zinc-500">
             {plural(card.people.length, "person", "people")}
             {card.serviceAccounts > 0
@@ -232,8 +217,13 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
         <p className="mt-4 flex items-center gap-2 text-sm text-zinc-500">
           <CalendarIcon width={16} height={16} />
           {progress?.nextDue ? (
-            <span className={progress.overdue > 0 ? "text-amber-600 dark:text-amber-400" : ""}>
-              {progress.overdue > 0 ? "Overdue since" : "Next due"} {dueDate(progress.nextDue)}
+            <span
+              className={
+                progress.overdue > 0 ? "text-amber-600 dark:text-amber-400" : ""
+              }
+            >
+              {progress.overdue > 0 ? "Overdue since" : "Next due"}{" "}
+              {dueDate(progress.nextDue)}
             </span>
           ) : (
             "No due dates"

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@aether-os/harmonia";
+import { ActionButton, DataTable } from "@aether-os/harmonia";
 import { getAutomation, listAutomationRuns } from "@/lib/api/kairos";
 import { requireOrganization } from "@/lib/auth/current";
 import {
@@ -167,95 +167,85 @@ async function AutomationDetails({ params }: Props) {
 
       <section className="space-y-3">
         <h2 className="font-medium">Runs</h2>
-        {runs.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            It hasn&apos;t fired yet.
-          </p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-zinc-500">
-              <tr>
-                <th className="py-1 font-normal">What</th>
-                <th className="py-1 font-normal">By</th>
-                <th className="py-1 font-normal">Outcome</th>
-                <th className="py-1 font-normal">When</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {runs.items.map((run) => (
-                <tr key={run.id} className="align-top">
-                  {"url" in run.event ? (
-                    <>
-                      <td className="py-2 pr-2">
-                        <a
-                          href={run.event.url}
-                          className="hover:underline"
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          {run.event.repository}#{run.event.issueNumber}
-                        </a>
-                      </td>
-                      <td className="py-2 pr-2">{run.event.author}</td>
-                    </>
-                  ) : "title" in run.event ? (
-                    <>
-                      <td className="py-2 pr-2">{run.event.title}</td>
-                      <td className="py-2 pr-2">The assigned agent</td>
-                    </>
-                  ) : run.event.type === "hephaestus.task" ? (
-                    <>
-                      <td className="py-2 pr-2">
-                        <Link
-                          href={`${projectPath}/tasks/${run.event.sourceTaskId}`}
-                          className="hover:underline"
-                        >
-                          A task {run.event.outcome}
-                          {run.event.failureReason
-                            ? ` (${run.event.failureReason})`
-                            : ""}
-                        </Link>
-                      </td>
-                      <td className="py-2 pr-2">The task&apos;s outcome</td>
-                    </>
-                  ) : run.event.type === "event" ? (
-                    <>
-                      <td className="py-2 pr-2">{run.event.event}</td>
-                      <td className="py-2 pr-2">The event</td>
-                    </>
+        <DataTable
+          minWidth={640}
+          rows={runs.items}
+          rowKey={(run) => run.id}
+          empty="It hasn't fired yet."
+          columns={[
+            {
+              key: "what",
+              label: "What",
+              cell: ({ event }) =>
+                "url" in event ? (
+                  <a
+                    href={event.url}
+                    className="hover:underline"
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {event.repository}#{event.issueNumber}
+                  </a>
+                ) : "title" in event ? (
+                  event.title
+                ) : event.type === "hephaestus.task" ? (
+                  <Link
+                    href={`${projectPath}/tasks/${event.sourceTaskId}`}
+                    className="hover:underline"
+                  >
+                    A task {event.outcome}
+                    {event.failureReason ? ` (${event.failureReason})` : ""}
+                  </Link>
+                ) : event.type === "event" ? (
+                  event.event
+                ) : (
+                  `Due ${formatTime(event.scheduledFor)}`
+                ),
+            },
+            {
+              key: "by",
+              label: "By",
+              cell: ({ event }) =>
+                "url" in event
+                  ? event.author
+                  : "title" in event
+                    ? "The assigned agent"
+                    : event.type === "hephaestus.task"
+                      ? "The task's outcome"
+                      : event.type === "event"
+                        ? "The event"
+                        : "The schedule",
+            },
+            {
+              key: "outcome",
+              label: "Outcome",
+              cell: (run) => (
+                <>
+                  {run.taskId ? (
+                    <Link
+                      href={`${projectPath}/tasks/${run.taskId}`}
+                      className="underline"
+                    >
+                      {runStatusLabel(run.status)}
+                    </Link>
                   ) : (
-                    <>
-                      <td className="py-2 pr-2">
-                        Due {formatTime(run.event.scheduledFor)}
-                      </td>
-                      <td className="py-2 pr-2">The schedule</td>
-                    </>
+                    runStatusLabel(run.status)
                   )}
-                  <td className="py-2 pr-2">
-                    {run.taskId ? (
-                      <Link
-                        href={`${projectPath}/tasks/${run.taskId}`}
-                        className="underline"
-                      >
-                        {runStatusLabel(run.status)}
-                      </Link>
-                    ) : (
-                      runStatusLabel(run.status)
-                    )}
-                    {run.rejection ? (
-                      <p className="text-xs text-red-700 dark:text-red-300">
-                        {run.rejection.message}
-                      </p>
-                    ) : null}
-                  </td>
-                  <td className="py-2 text-zinc-600 dark:text-zinc-400">
-                    {formatTime(run.createdAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+                  {run.rejection ? (
+                    <p className="text-xs text-red-700 dark:text-red-300">
+                      {run.rejection.message}
+                    </p>
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              key: "when",
+              label: "When",
+              cell: (run) => formatTime(run.createdAt),
+            },
+          ]}
+        />
       </section>
 
       {automation.status === "archived" ? null : isApiOnlyTrigger(

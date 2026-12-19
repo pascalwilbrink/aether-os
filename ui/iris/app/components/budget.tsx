@@ -2,7 +2,12 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, FormError, inputClass } from "@aether-os/harmonia";
+import {
+  buttonClass,
+  FormError,
+  inputClass,
+  ProgressBar,
+} from "@aether-os/harmonia";
 import {
   budgetSummary,
   limitField,
@@ -18,11 +23,12 @@ export interface BudgetFormState {
   limit?: string;
 }
 
-const BAR: Record<string, string> = {
-  ok: "bg-emerald-500",
-  warning: "bg-amber-500",
-  exceeded: "bg-red-600",
-};
+const BAR = {
+  none: "accent",
+  ok: "good",
+  warning: "waiting",
+  exceeded: "bad",
+} as const;
 
 /** Spent against the limit, with a bar once there is one. */
 export function BudgetMeter({ budget }: { budget: Budget }) {
@@ -43,17 +49,11 @@ export function BudgetMeter({ budget }: { budget: Budget }) {
         )}
       </p>
       {summary.percent === null ? null : (
-        <div
-          className="h-2 w-full max-w-md overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-          role="meter"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={summary.percent}
-          aria-label="Budget used"
-        >
-          <div
-            className={`h-full ${BAR[summary.tone]}`}
-            style={{ width: `${summary.percent}%` }}
+        <div className="max-w-md">
+          <ProgressBar
+            percent={summary.percent}
+            label="Budget used"
+            tone={BAR[summary.tone]}
           />
         </div>
       )}

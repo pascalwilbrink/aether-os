@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { Suspense, type ComponentType, type ReactNode, type SVGProps } from "react";
+import {
+  Suspense,
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 
 import {
   AgentIcon,
@@ -11,6 +16,7 @@ import {
   CouncilIcon,
   HierarchyIcon,
   IdBadgeIcon,
+  largeButtonClass,
   PlusIcon,
   PulseIcon,
   RocketIcon,
@@ -53,7 +59,9 @@ type IconType = ComponentType<SVGProps<SVGSVGElement>>;
  * structured, what needs an admin, the latest changes and whether the
  * services Atlas calls answer.
  */
-export default function Dashboard({ params }: PageProps<"/orgs/[organizationId]">) {
+export default function Dashboard({
+  params,
+}: PageProps<"/orgs/[organizationId]">) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
       <DashboardContent params={params} />
@@ -77,17 +85,25 @@ async function DashboardContent({
   const { organizationId } = await params;
   const session = await requireAdmin(organizationId, orgPath(organizationId));
   const token = session.accessToken;
-  const [organization, departments, teams, persons, projects, agents, councils, health] =
-    await Promise.all([
-      getOrganization(token, organizationId),
-      listDepartments(token, organizationId),
-      listTeams(token, organizationId),
-      listPersons(token, organizationId),
-      listProjects(token, organizationId),
-      optional(listAgents(token, organizationId)),
-      optional(listCouncils(token, organizationId)),
-      serviceHealth(),
-    ]);
+  const [
+    organization,
+    departments,
+    teams,
+    persons,
+    projects,
+    agents,
+    councils,
+    health,
+  ] = await Promise.all([
+    getOrganization(token, organizationId),
+    listDepartments(token, organizationId),
+    listTeams(token, organizationId),
+    listPersons(token, organizationId),
+    listProjects(token, organizationId),
+    optional(listAgents(token, organizationId)),
+    optional(listCouncils(token, organizationId)),
+    serviceHealth(),
+  ]);
 
   const input = { departments, teams, persons, projects, agents, councils };
   const now = new Date();
@@ -99,7 +115,10 @@ async function DashboardContent({
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-sm text-zinc-500"
+      >
         <span>{organization.name}</span>
         <ChevronRightIcon width={14} height={14} />
         <span className="text-zinc-900 dark:text-zinc-100">Dashboard</span>
@@ -112,10 +131,7 @@ async function DashboardContent({
             Here&apos;s what&apos;s happening across {organization.name} today.
           </p>
         </div>
-        <a
-          href={href("/agents?create=1")}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500"
-        >
+        <a href={href("/agents?create=1")} className={largeButtonClass}>
           <PlusIcon width={18} height={18} />
           Create agent
         </a>
@@ -168,7 +184,9 @@ function Panel({
     <section className="h-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
       <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-6 py-5 dark:border-zinc-800">
         <div>
-          <h2 className="font-medium text-zinc-900 dark:text-zinc-100">{title}</h2>
+          <h2 className="font-medium text-zinc-900 dark:text-zinc-100">
+            {title}
+          </h2>
           <p className="mt-1 text-sm text-zinc-500">{description}</p>
         </div>
         {aside}
@@ -222,7 +240,13 @@ function AnyLink({
 
 // --- Stat cards ---
 
-function StatCards({ numbers, href }: { numbers: Stats; href: (path: string) => string }) {
+function StatCards({
+  numbers,
+  href,
+}: {
+  numbers: Stats;
+  href: (path: string) => string;
+}) {
   const cards: {
     label: string;
     value: number;
@@ -299,7 +323,13 @@ function StatCards({ numbers, href }: { numbers: Stats; href: (path: string) => 
 
 // --- AI workforce ---
 
-function Workforce({ numbers, href }: { numbers: Stats; href: (path: string) => string }) {
+function Workforce({
+  numbers,
+  href,
+}: {
+  numbers: Stats;
+  href: (path: string) => string;
+}) {
   const unavailable = "Agora can't be reached";
   const tiles: {
     label: string;
@@ -312,7 +342,9 @@ function Workforce({ numbers, href }: { numbers: Stats; href: (path: string) => 
     {
       label: "Agents",
       value: numbers.agents ? String(numbers.agents.count) : "—",
-      detail: numbers.agents ? `${numbers.agents.published} published` : unavailable,
+      detail: numbers.agents
+        ? `${numbers.agents.published} published`
+        : unavailable,
       Icon: AgentIcon,
       tint: "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300",
     },
@@ -327,7 +359,9 @@ function Workforce({ numbers, href }: { numbers: Stats; href: (path: string) => 
     {
       label: "Councils",
       value: numbers.councils ? String(numbers.councils.count) : "—",
-      detail: numbers.councils ? `${numbers.councils.published} published` : unavailable,
+      detail: numbers.councils
+        ? `${numbers.councils.published} published`
+        : unavailable,
       Icon: CouncilIcon,
       tint: "bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300",
     },
@@ -359,12 +393,16 @@ function Workforce({ numbers, href }: { numbers: Stats; href: (path: string) => 
             key={label}
             className={`flex items-center gap-4 border-zinc-200 px-6 py-5 dark:border-zinc-800 ${soon ? "opacity-60" : ""}`}
           >
-            <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${tint}`}>
+            <span
+              className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${tint}`}
+            >
               <Icon />
             </span>
             <div className="min-w-0">
               <p className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</span>
+                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                  {value}
+                </span>
                 <span className="text-zinc-500">{label}</span>
                 {soon ? (
                   <span className="rounded border border-zinc-200 px-1 text-[10px] font-medium tracking-wide text-zinc-400 uppercase dark:border-zinc-700">
@@ -401,7 +439,9 @@ function Structure({
     <Panel
       title="Organization structure"
       description="Departments, their people, teams and projects"
-      aside={<PanelLink href={href("/departments")}>Explore structure</PanelLink>}
+      aside={
+        <PanelLink href={href("/departments")}>Explore structure</PanelLink>
+      }
     >
       <div className="p-6">
         <Link
@@ -412,10 +452,14 @@ function Structure({
             <HierarchyIcon />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">{name}</span>
+            <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
+              {name}
+            </span>
             <span className="block text-sm text-zinc-500">
               Organization · {people} {people === 1 ? "person" : "people"}
-              {agents === null ? "" : ` · ${agents} ${agents === 1 ? "agent" : "agents"}`}
+              {agents === null
+                ? ""
+                : ` · ${agents} ${agents === 1 ? "agent" : "agents"}`}
             </span>
           </span>
           <ChevronRightIcon width={16} height={16} className="text-zinc-400" />
@@ -424,7 +468,10 @@ function Structure({
         {shown.length === 0 ? (
           <p className="mt-6 text-center text-sm text-zinc-500">
             No departments yet.{" "}
-            <Link href={href("/departments")} className="text-violet-600 underline dark:text-violet-400">
+            <Link
+              href={href("/departments")}
+              className="text-violet-600 underline dark:text-violet-400"
+            >
               Create one
             </Link>
           </p>
@@ -474,7 +521,8 @@ function Structure({
 
 const TONES: Record<Tone, string> = {
   danger: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400",
-  warning: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+  warning:
+    "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
   info: "bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400",
 };
 
@@ -522,8 +570,14 @@ function Attention({
                     {item.source} · {item.detail}
                   </span>
                 </span>
-                <span className="text-sm text-violet-600 dark:text-violet-400">{item.action}</span>
-                <ChevronRightIcon width={16} height={16} className="text-zinc-400" />
+                <span className="text-sm text-violet-600 dark:text-violet-400">
+                  {item.action}
+                </span>
+                <ChevronRightIcon
+                  width={16}
+                  height={16}
+                  className="text-zinc-400"
+                />
               </AnyLink>
             </li>
           ))}
@@ -559,7 +613,9 @@ function Activity({
       description="The latest changes across the organization and its AI workforce"
     >
       {items.length === 0 ? (
-        <p className="px-6 py-10 text-center text-sm text-zinc-500">No changes yet.</p>
+        <p className="px-6 py-10 text-center text-sm text-zinc-500">
+          No changes yet.
+        </p>
       ) : (
         <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {items.map((item) => {
@@ -583,7 +639,10 @@ function Activity({
                   <span className="min-w-0 flex-1 truncate text-sm text-zinc-900 dark:text-zinc-100">
                     {item.title}
                   </span>
-                  <time dateTime={item.at} className="shrink-0 text-xs text-zinc-500">
+                  <time
+                    dateTime={item.at}
+                    className="shrink-0 text-xs text-zinc-500"
+                  >
                     {timeAgo(item.at, now)}
                   </time>
                 </AnyLink>
@@ -619,7 +678,10 @@ function Pulse({ services }: { services: ServiceHealth[] }) {
     >
       <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
         {services.map((service) => (
-          <li key={service.name} className="flex items-center gap-4 px-6 py-3.5">
+          <li
+            key={service.name}
+            className="flex items-center gap-4 px-6 py-3.5"
+          >
             <span
               className={`size-2.5 shrink-0 rounded-full ${
                 service.up
@@ -631,7 +693,9 @@ function Pulse({ services }: { services: ServiceHealth[] }) {
               <span className="block text-sm font-medium text-zinc-900 dark:text-zinc-100">
                 {service.name}
               </span>
-              <span className="block truncate text-xs text-zinc-500">{service.role}</span>
+              <span className="block truncate text-xs text-zinc-500">
+                {service.role}
+              </span>
             </span>
             <span className="text-xs text-zinc-500">
               {service.up ? `${service.latencyMs} ms` : "No answer"}
@@ -648,7 +712,11 @@ function Pulse({ services }: { services: ServiceHealth[] }) {
 function DashboardSkeleton() {
   const block = "animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50";
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading the dashboard">
+    <div
+      className="space-y-6"
+      aria-busy="true"
+      aria-label="Loading the dashboard"
+    >
       <div className={`h-24 w-80 ${block}`} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (

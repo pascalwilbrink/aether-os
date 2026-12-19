@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { BackLink } from "./detail.js";
-import { cardClass } from "./styles.js";
+import { Breadcrumbs, NoItems } from "./overview.js";
+import { cardClass, cardLinkClass } from "./styles.js";
 
 /** A page's title, with what it's about and its actions beside it. */
 export function PageHeader({
@@ -10,6 +11,7 @@ export function PageHeader({
   count,
   description,
   back,
+  breadcrumbs,
   children,
 }: {
   title: string;
@@ -17,10 +19,13 @@ export function PageHeader({
   count?: number;
   description?: ReactNode;
   back?: { href: string; label: string };
+  /** What's above the page, then the page. */
+  breadcrumbs?: readonly { label: string; href?: string }[];
   children?: ReactNode;
 }) {
   return (
     <div className="space-y-4">
+      {breadcrumbs ? <Breadcrumbs items={breadcrumbs} /> : null}
       {back ? <BackLink {...back} /> : null}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="max-w-3xl min-w-0">
@@ -85,20 +90,13 @@ export function CardGrid({
   empty: ReactNode;
 }) {
   if (items.length === 0) {
-    return (
-      <div className="rounded-2xl border border-dashed border-zinc-300 px-6 py-12 text-center text-sm text-zinc-500 dark:border-zinc-700">
-        {empty}
-      </div>
-    );
+    return <NoItems>{empty}</NoItems>;
   }
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {items.map((item) => (
         <li key={item.key}>
-          <Link
-            href={item.href}
-            className={`${cardClass} flex h-full flex-col gap-3 p-6 hover:border-violet-300 dark:hover:border-violet-500/40`}
-          >
+          <Link href={item.href} className={`${cardLinkClass} gap-3`}>
             <span className="flex items-start justify-between gap-3">
               <span
                 className={`min-w-0 font-medium break-words text-zinc-900 dark:text-zinc-100 ${item.mono ? "font-mono" : ""}`}
@@ -205,7 +203,9 @@ export function LinkList({
           >
             <span className="font-medium">{item.label}</span>
             {item.detail ? (
-              <span className="text-right text-sm text-zinc-500">{item.detail}</span>
+              <span className="text-right text-sm text-zinc-500">
+                {item.detail}
+              </span>
             ) : null}
           </Link>
         </li>

@@ -61,7 +61,9 @@ export function DetailHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-6">
       <div className="flex items-start gap-5">
-        <span className={`flex size-16 shrink-0 items-center justify-center rounded-2xl ${tint}`}>
+        <span
+          className={`flex size-16 shrink-0 items-center justify-center rounded-2xl ${tint}`}
+        >
           <Icon width={28} height={28} />
         </span>
         <div>
@@ -73,7 +75,9 @@ export function DetailHeader({
             {description || <span className="italic">No description</span>}
           </p>
           {meta && meta.length > 0 ? (
-            <p className="mt-2 text-sm text-zinc-400 dark:text-zinc-500">{meta.join(" · ")}</p>
+            <p className="mt-2 text-sm text-zinc-400 dark:text-zinc-500">
+              {meta.join(" · ")}
+            </p>
           ) : null}
         </div>
       </div>
@@ -85,24 +89,42 @@ export function DetailHeader({
 export function StatTiles({
   stats,
 }: {
-  stats: { label: string; value: string; title?: string; Icon?: IconType }[];
+  stats: readonly {
+    label: string;
+    value: string | number;
+    /** A few words beside the value ("2 at risk"). */
+    detail?: string;
+    title?: string;
+    Icon?: IconType;
+    /** The value's colour, when it says something (amber for drafts). */
+    valueClass?: string;
+  }[];
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {stats.map(({ label, value, title, Icon }) => (
+      {stats.map(({ label, value, detail, title, Icon, valueClass }) => (
         <div
           key={label}
           title={title}
-          className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-[#141418]"
+          className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-panel"
         >
           {Icon ? (
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800/80 dark:text-zinc-400">
               <Icon />
             </span>
           ) : null}
-          <div>
+          <div className="min-w-0">
             <p className="text-sm text-zinc-500">{label}</p>
-            <p className="mt-0.5 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{value}</p>
+            <p className="mt-0.5 flex items-baseline gap-2">
+              <span
+                className={`text-2xl font-bold ${valueClass ?? "text-zinc-900 dark:text-zinc-50"}`}
+              >
+                {value}
+              </span>
+              {detail ? (
+                <span className="truncate text-xs text-zinc-500">{detail}</span>
+              ) : null}
+            </p>
           </div>
         </div>
       ))}
@@ -124,10 +146,7 @@ export function Tabs({
   base: string;
 }) {
   return (
-    <nav
-      aria-label={label}
-      className={tabsClass}
-    >
+    <nav aria-label={label} className={tabsClass}>
       {tabs.map((entry, index) =>
         entry.soon ? (
           <span
@@ -168,11 +187,15 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
       <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
         <div>
-          <h2 className="font-medium text-zinc-900 dark:text-zinc-100">{title}</h2>
-          {description ? <p className="mt-1 text-sm text-zinc-500">{description}</p> : null}
+          <h2 className="font-medium text-zinc-900 dark:text-zinc-100">
+            {title}
+          </h2>
+          {description ? (
+            <p className="mt-1 text-sm text-zinc-500">{description}</p>
+          ) : null}
         </div>
         {aside}
       </div>
@@ -182,7 +205,13 @@ export function Panel({
 }
 
 /** A link in a panel's top corner ("View all →"). */
-export function PanelLink({ href, children }: { href: string; children: ReactNode }) {
+export function PanelLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <Link
       href={href}
@@ -240,7 +269,11 @@ export function Rows({ items, empty }: { items: RowItem[]; empty: string }) {
             <span className="flex shrink-0 items-center gap-3 text-sm text-zinc-500">
               {item.aside}
             </span>
-            <ChevronRightIcon width={16} height={16} className="shrink-0 text-zinc-400" />
+            <ChevronRightIcon
+              width={16}
+              height={16}
+              className="shrink-0 text-zinc-400"
+            />
           </Link>
         </li>
       ))}
@@ -248,7 +281,15 @@ export function Rows({ items, empty }: { items: RowItem[]; empty: string }) {
   );
 }
 
-export function RowIcon({ icon, tint, round }: { icon: ReactNode; tint: string; round?: boolean }) {
+export function RowIcon({
+  icon,
+  tint,
+  round,
+}: {
+  icon: ReactNode;
+  tint: string;
+  round?: boolean;
+}) {
   return (
     <span
       className={`flex size-10 shrink-0 items-center justify-center text-xs font-semibold ${
@@ -263,7 +304,9 @@ export function RowIcon({ icon, tint, round }: { icon: ReactNode; tint: string; 
 export function RowText({ title, detail }: { title: string; detail: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">{title}</span>
+      <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
+        {title}
+      </span>
       <span className="block truncate text-sm text-zinc-500">{detail}</span>
     </span>
   );
@@ -274,9 +317,14 @@ export function Facts({ facts }: { facts: [string, ReactNode][] }) {
   return (
     <dl className="divide-y divide-zinc-200 border-t border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
       {facts.map(([label, value]) => (
-        <div key={label} className="flex items-center justify-between gap-4 py-3.5">
+        <div
+          key={label}
+          className="flex items-center justify-between gap-4 py-3.5"
+        >
           <dt className="text-zinc-500">{label}</dt>
-          <dd className="text-right text-zinc-900 dark:text-zinc-100">{value}</dd>
+          <dd className="text-right text-zinc-900 dark:text-zinc-100">
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

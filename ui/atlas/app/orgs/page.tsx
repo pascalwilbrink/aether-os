@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PlusIcon, SignOutButton } from "@aether-os/harmonia";
+import { largeButtonClass, PlusIcon, SignOutButton } from "@aether-os/harmonia";
 
 import { isAdmin } from "@/lib/admin";
 import { myMemberships } from "@/lib/api/polis";
@@ -73,10 +73,7 @@ async function OrganizationList({
           ))}
         </ul>
       )}
-      <Link
-        href="/onboarding"
-        className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500"
-      >
+      <Link href="/onboarding" className={largeButtonClass}>
         <PlusIcon width={18} height={18} />
         Set up a new organization
       </Link>

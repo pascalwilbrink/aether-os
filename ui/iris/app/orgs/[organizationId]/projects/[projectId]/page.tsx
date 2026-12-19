@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonClass, cardClass, FilterChip, PageHeader } from "@aether-os/harmonia";
+import {
+  buttonClass,
+  DataTable,
+  FilterChip,
+  NameCell,
+  PageHeader,
+} from "@aether-os/harmonia";
 
 import { CopilotPageContext } from "@/app/components/page-context";
 import { StatusBadge } from "@/app/components/status-badge";
@@ -31,7 +37,10 @@ async function Tasks({ params, searchParams }: Props) {
   const { status: statusParam } = await searchParams;
   const status = isTaskStatus(statusParam) ? statusParam : undefined;
   const path = `/orgs/${organizationId}/projects/${projectId}`;
-  const { accessToken: token } = await requireOrganization(organizationId, path);
+  const { accessToken: token } = await requireOrganization(
+    organizationId,
+    path,
+  );
   const [project, tasks] = await Promise.all([
     getProject(token, organizationId, projectId),
     listTasks(token, organizationId, projectId, { status }),
@@ -45,7 +54,9 @@ async function Tasks({ params, searchParams }: Props) {
           name: project.name,
           slug: project.slug,
           ...(project.description ? { description: project.description } : {}),
-          tasks: tasks.items.slice(0, 20).map(({ id, title, status }) => ({ id, title, status })),
+          tasks: tasks.items
+            .slice(0, 20)
+            .map(({ id, title, status }) => ({ id, title, status })),
         }}
       />
       <PageHeader title="Tasks">
@@ -81,42 +92,34 @@ async function Tasks({ params, searchParams }: Props) {
               : "No tasks yet."}
           </p>
         ) : (
-          <div className={`${cardClass} overflow-x-auto`}>
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-zinc-500">
-              <tr>
-                <th className="px-6 py-3 font-normal">Title</th>
-                <th className="px-6 py-3 font-normal">Status</th>
-                <th className="px-6 py-3 font-normal">Created</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-              {tasks.items.map((task) => (
-                <tr key={task.id}>
-                  <td className="px-6 py-3.5">
-                    <Link
-                      href={`${path}/tasks/${task.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {task.title}
-                    </Link>
-                    {task.parentTaskId ? (
-                      <span className="ml-2 text-xs text-zinc-500">
-                        subtask
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-6 py-3.5">
-                    <StatusBadge status={task.status} />
-                  </td>
-                  <td className="px-6 py-3.5 text-zinc-600 dark:text-zinc-400">
-                    {formatTime(task.createdAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+          <DataTable
+            rows={tasks.items}
+            rowKey={(task) => task.id}
+            empty="No tasks yet."
+            columns={[
+              {
+                key: "title",
+                label: "Title",
+                cell: (task) => (
+                  <NameCell
+                    name={task.title}
+                    detail={task.parentTaskId ? "Subtask" : undefined}
+                    href={`${path}/tasks/${task.id}`}
+                  />
+                ),
+              },
+              {
+                key: "status",
+                label: "Status",
+                cell: (task) => <StatusBadge status={task.status} />,
+              },
+              {
+                key: "created",
+                label: "Created",
+                cell: (task) => formatTime(task.createdAt),
+              },
+            ]}
+          />
         )}
       </section>
     </div>

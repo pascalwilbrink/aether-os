@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
 import {
@@ -7,6 +6,9 @@ import {
   HierarchyIcon,
   IdBadgeIcon,
   KeyIcon,
+  OverviewSkeleton,
+  PageHeader,
+  StatTiles,
 } from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
@@ -27,7 +29,7 @@ type Props = PageProps<"/orgs/[organizationId]/people">;
  */
 export default function People({ params }: Props) {
   return (
-    <Suspense fallback={<Skeleton />}>
+    <Suspense fallback={<OverviewSkeleton label="Loading people" />}>
       <Content params={params} />
     </Suspense>
   );
@@ -50,11 +52,18 @@ async function Content({ params }: Pick<Props, "params">) {
       .map(async (team) => ({
         id: team.id,
         name: team.name,
-        personIds: (await listTeamMembers(token, organizationId, team.id)).map((m) => m.personId),
+        personIds: (await listTeamMembers(token, organizationId, team.id)).map(
+          (m) => m.personId,
+        ),
       })),
   );
 
-  const rows = personRows(access.persons, departments, activeTeams, access.members);
+  const rows = personRows(
+    access.persons,
+    departments,
+    activeTeams,
+    access.members,
+  );
   const totals = peopleTotals(rows);
   const stats: {
     label: string;
@@ -67,7 +76,9 @@ async function Content({ params }: Pick<Props, "params">) {
       label: "Signed up",
       value: totals.signedUp,
       detail:
-        totals.people > 0 ? `${Math.round((totals.signedUp / totals.people) * 100)}%` : undefined,
+        totals.people > 0
+          ? `${Math.round((totals.signedUp / totals.people) * 100)}%`
+          : undefined,
       Icon: CheckCircleIcon,
     },
     {
@@ -82,30 +93,29 @@ async function Content({ params }: Pick<Props, "params">) {
           .join(" · ") || undefined,
       Icon: KeyIcon,
     },
-    { label: "Without a department", value: totals.withoutDepartment, Icon: HierarchyIcon },
+    {
+      label: "Without a department",
+      value: totals.withoutDepartment,
+      Icon: HierarchyIcon,
+    },
   ];
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
-        <Link href={orgPath(organizationId)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
-          Organization
-        </Link>
-        <span className="text-zinc-300 dark:text-zinc-700">/</span>
-        <span className="text-zinc-900 dark:text-zinc-100">People</span>
-      </nav>
-
-      <header className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            People
-            <span className="text-base font-normal text-zinc-500">{totals.people}</span>
-          </h1>
-          <p className="mt-2 text-zinc-500">
-            Everyone in the organization and its departments. Each is linked to their Aether-os
-            account by email address once they sign up.
-          </p>
-        </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: "Organization", href: orgPath(organizationId) },
+          { label: "People" },
+        ]}
+        title="People"
+        count={totals.people}
+        description={
+          <>
+            Everyone in the organization and its departments. Each is linked to
+            their Aether-os account by email address once they sign up.
+          </>
+        }
+      >
         <CreateDialog
           label="Add person"
           title="Add someone"
@@ -117,27 +127,9 @@ async function Content({ params }: Pick<Props, "params">) {
             submitLabel="Add person"
           />
         </CreateDialog>
-      </header>
+      </PageHeader>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, detail, Icon }) => (
-          <div
-            key={label}
-            className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-panel"
-          >
-            <span className="flex size-11 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800/80 dark:text-zinc-400">
-              <Icon />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm text-zinc-500">{label}</p>
-              <p className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</span>
-                {detail ? <span className="text-xs text-zinc-500">{detail}</span> : null}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatTiles stats={stats} />
 
       <PeopleTable
         rows={rows}
@@ -146,22 +138,6 @@ async function Content({ params }: Pick<Props, "params">) {
           .map((d) => ({ id: d.id, name: d.name }))}
         base={path}
       />
-    </div>
-  );
-}
-
-function Skeleton() {
-  const block = "animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50";
-  return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading people">
-      <div className={`h-20 w-96 ${block}`} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={`h-20 ${block}`} />
-        ))}
-      </div>
-      <div className={`h-12 ${block}`} />
-      <div className={`h-[28rem] ${block}`} />
     </div>
   );
 }
