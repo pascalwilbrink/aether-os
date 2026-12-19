@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ActionButton } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  buttonClass,
+  CardGrid,
+  FormPage,
+  PageHeader,
+} from "@aether-os/harmonia";
 import {
   getWorkQueue,
   listWorkQueueItems,
@@ -80,7 +86,7 @@ export function WorkCrumbs({
   );
 }
 
-/** The queues of a scope (Ergon): named filters over its work, and a form for a new one. */
+/** The queues of a scope (Ergon): named filters over its work. */
 export async function QueueList({
   token,
   scope,
@@ -94,62 +100,69 @@ export async function QueueList({
     orUnavailable(listWorkQueues(token, scope.organizationId, scope.projectId)),
     loadAssignees(token, scope.organizationId),
   ]);
+  return (
+    <div className="space-y-8">
+      <div className="space-y-2">
+        <WorkCrumbs scope={scope} crumbs={crumbs} />
+        <PageHeader
+          title="Queues"
+          description={
+            <>
+              Named views of the work waiting for someone, such as triage or what a
+          team reviews: each is a filter, so work shows up in it by itself.
+            </>
+          }
+        >
+          <Link href={`${queuePath(scope)}/new`} className={buttonClass}>
+            New queue
+          </Link>
+        </PageHeader>
+      </div>
+      {queues.unavailable ? (
+        <p className="text-sm text-amber-700 dark:text-amber-300">
+          Queues can&apos;t be shown right now (Ergon isn&apos;t answering).
+        </p>
+      ) : (
+        <CardGrid
+          empty="No queues yet."
+          items={queues.items.map((queue) => ({
+            key: queue.id,
+            href: queuePath(scope, queue.id),
+            title: queue.name,
+            description: queueSummary(queue.filter, assignees.names),
+            meta: queue.owner
+              ? `Looked after by ${assigneeName(queue.owner, assignees.names)}`
+              : undefined,
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A new queue's form. */
+export async function NewQueue({
+  token,
+  scope,
+}: {
+  token: string;
+  scope: WorkScope;
+}) {
+  const assignees = await loadAssignees(token, scope.organizationId);
   const groups = assigneeGroups(assignees);
   return (
-    <div className="space-y-10">
-      <div>
-        <WorkCrumbs scope={scope} crumbs={crumbs} />
-        <h1 className="text-3xl font-bold tracking-tight">Queues</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Named views of the work waiting for someone, such as triage or what a
-          team reviews: each is a filter, so work shows up in it by itself.
-        </p>
-      </div>
-      <section className="space-y-3">
-        {queues.unavailable ? (
-          <p className="text-sm text-amber-700 dark:text-amber-300">
-            Queues can&apos;t be shown right now (Ergon isn&apos;t answering).
-          </p>
-        ) : queues.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            No queues yet.
-          </p>
-        ) : (
-          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
-            {queues.items.map((queue) => (
-              <li key={queue.id} className="space-y-1 p-3 text-sm">
-                <div className="flex flex-wrap items-center gap-x-3">
-                  <Link
-                    href={queuePath(scope, queue.id)}
-                    className="font-medium hover:underline"
-                  >
-                    {queue.name}
-                  </Link>
-                  {queue.owner ? (
-                    <span className="text-xs text-zinc-500">
-                      looked after by{" "}
-                      {assigneeName(queue.owner, assignees.names)}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                  {queueSummary(queue.filter, assignees.names)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="space-y-3">
-        <h2 className="font-medium">New queue</h2>
-        <QueueForm
-          scope={scope}
-          groups={groups.everyone}
-          owners={groups.owners}
-          teams={teamChoices(assignees)}
-        />
-      </section>
-    </div>
+    <FormPage
+      title="New queue"
+      back={{ href: queuePath(scope), label: "Queues" }}
+      description="A named filter: the work matching it shows up in it by itself."
+    >
+      <QueueForm
+        scope={scope}
+        groups={groups.everyone}
+        owners={groups.owners}
+        teams={teamChoices(assignees)}
+      />
+    </FormPage>
   );
 }
 
@@ -214,7 +227,7 @@ export async function QueueView({
             {items.items.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 py-4 text-sm"
               >
                 <WorkStatusChip status={item.status} />
                 <Link

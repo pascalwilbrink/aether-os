@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ArchivedBadge, buttonClass, CardGrid, PageHeader } from "@aether-os/harmonia";
 import { listSkills } from "@/lib/api/agora";
 import { requireOrganization } from "@/lib/auth/current";
-
-import { createSkillAction } from "./actions";
-import { SkillForm } from "./skill-form";
 
 type Props = PageProps<"/orgs/[organizationId]/skills">;
 
@@ -28,57 +26,39 @@ async function Skills({ params }: Props) {
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          <Link href={`/orgs/${organizationId}/agents`} className="underline">
-            Agents
-          </Link>
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight">Skills</h1>
-        <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-          Know-how agents read when a task calls for it: a SKILL.md with
+      <PageHeader
+        title="Skills"
+        count={skills.items.length}
+        back={{ href: `/orgs/${organizationId}/agents`, label: "Agents" }}
+        description={
+          <>
+            Know-how agents read when a task calls for it: a SKILL.md with
           instructions, and any files it refers to. Choose skills on an
           agent&apos;s version; each version pins the skill version it was made
           with. In a sandbox, a skill&apos;s files are at
           /workspace/skills/&lt;name&gt;, so its scripts can run.
-        </p>
-      </div>
-
-      {skills.items.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No skills yet.
-        </p>
-      ) : (
-        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
-          {skills.items.map((skill) => (
-            <li key={skill.id}>
-              <Link
-                href={`/orgs/${organizationId}/skills/${skill.id}`}
-                className="block px-6 py-4 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
-              >
-                <span className="font-mono font-medium">{skill.name}</span>
-                <span className="ml-2 text-xs text-zinc-500">
-                  version {skill.latestVersion}
-                  {skill.status === "archived" ? " · archived" : ""}
-                </span>
-                <span className="block text-sm text-zinc-600 dark:text-zinc-400">
-                  {skill.description}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <section className="space-y-3">
-        <h2 className="font-medium">New skill</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Write its SKILL.md here, or upload the skill&apos;s folder (or a .zip
-          of it) with its references and scripts: its SKILL.md opens in the
-          editor, to check before it&apos;s saved.
-        </p>
-        <SkillForm action={createSkillAction.bind(null, organizationId)} />
-      </section>
+          </>
+        }
+      >
+        <Link
+          href={`/orgs/${organizationId}/skills/new`}
+          className={buttonClass}
+        >
+          New skill
+        </Link>
+      </PageHeader>
+      <CardGrid
+        empty="No skills yet."
+        items={skills.items.map((skill) => ({
+          key: skill.id,
+          href: `/orgs/${organizationId}/skills/${skill.id}`,
+          title: skill.name,
+          mono: true,
+          description: skill.description,
+          badge: <ArchivedBadge status={skill.status} />,
+          meta: `Version ${skill.latestVersion}`,
+        }))}
+      />
     </div>
   );
 }

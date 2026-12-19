@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ActionButton } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  buttonClass,
+  CardGrid,
+  FormPage,
+  PageHeader,
+} from "@aether-os/harmonia";
 import { getWorkTemplate, listWorkTemplates } from "@/lib/api/ergon";
 import { orUnavailable } from "@/lib/api/http";
 import { listProjects } from "@/lib/api/polis";
@@ -57,14 +63,22 @@ export async function TemplateList({
     <div className="space-y-10">
       <div>
         <WorkCrumbs scope={scope} crumbs={crumbs} />
-        <h1 className="text-3xl font-bold tracking-tight">Templates of work</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Kinds of work made again and again, such as an incident or a release:
+        <PageHeader
+          title="Templates of work"
+          description={
+            <>
+              Kinds of work made again and again, such as an incident or a release:
           the work, its parts, and who is responsible for each, made in one go.
           {scope.projectId
             ? " The organization's templates can be used in every project."
             : " These can be used in every project too."}
-        </p>
+            </>
+          }
+        >
+          <Link href={`${templatePath(scope)}/new`} className={buttonClass}>
+            New template
+          </Link>
+        </PageHeader>
       </div>
       <section className="space-y-3">
         <p className="text-sm">
@@ -83,54 +97,52 @@ export async function TemplateList({
             Templates can&apos;t be shown right now (Ergon isn&apos;t
             answering).
           </p>
-        ) : templates.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {archived ? "None archived." : "No templates yet."}
-          </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
-            {templates.items.map((template) => (
-              <li key={template.id} className="space-y-1 p-3 text-sm">
-                <div className="flex flex-wrap items-center gap-x-3">
-                  <Link
-                    href={templatePath(scope, template.id)}
-                    className="font-medium hover:underline"
-                  >
-                    {template.name}
-                  </Link>
-                  <span className="text-xs text-zinc-500">
-                    {whose(template)} · {workTypeLabel(template.content.type)}
-                    {template.content.parts?.length
-                      ? ` · ${template.content.parts.length} part${template.content.parts.length === 1 ? "" : "s"}`
-                      : ""}
-                    {template.content.responsible
-                      ? ` · ${assigneeName(template.content.responsible, assignees.names)} responsible`
-                      : ""}
-                  </span>
-                </div>
-                {template.description ? (
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                    {template.description}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <CardGrid
+            empty={archived ? "None archived." : "No templates yet."}
+            items={templates.items.map((template) => ({
+              key: template.id,
+              href: templatePath(scope, template.id),
+              title: template.name,
+              description: template.description,
+              meta: `${whose(template)} · ${workTypeLabel(template.content.type)}${
+                template.content.parts?.length
+                  ? ` · ${template.content.parts.length} part${template.content.parts.length === 1 ? "" : "s"}`
+                  : ""
+              }${
+                template.content.responsible
+                  ? ` · ${assigneeName(template.content.responsible, assignees.names)} responsible`
+                  : ""
+              }`,
+            }))}
+          />
         )}
       </section>
-      <section className="space-y-3">
-        <h2 className="font-medium">New template</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {scope.projectId
-            ? "A template of this project, for its work only."
-            : "A template of the organization, for every project and for work outside any."}
-        </p>
-        <TemplateForm
-          scope={scope}
-          groups={assigneeGroups(assignees).everyone}
-        />
-      </section>
     </div>
+  );
+}
+
+/** A new template of work's form. */
+export async function NewWorkTemplate({
+  token,
+  scope,
+}: {
+  token: string;
+  scope: WorkScope;
+}) {
+  const assignees = await loadAssignees(token, scope.organizationId);
+  return (
+    <FormPage
+      title="New template"
+      back={{ href: templatePath(scope), label: "Templates of work" }}
+      description={
+        scope.projectId
+          ? "A template of this project, for its work only."
+          : "A template of the organization, for every project and for work outside any."
+      }
+    >
+      <TemplateForm scope={scope} groups={assigneeGroups(assignees).everyone} />
+    </FormPage>
   );
 }
 

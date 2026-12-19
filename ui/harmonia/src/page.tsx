@@ -1,8 +1,51 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BackLink } from "./detail.js";
+import { cardClass } from "./styles.js";
+
 /** A page's title, with what it's about and its actions beside it. */
 export function PageHeader({
+  title,
+  count,
+  description,
+  back,
+  children,
+}: {
+  title: string;
+  /** How many the page lists. */
+  count?: number;
+  description?: ReactNode;
+  back?: { href: string; label: string };
+  children?: ReactNode;
+}) {
+  return (
+    <div className="space-y-4">
+      {back ? <BackLink {...back} /> : null}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="max-w-3xl min-w-0">
+          <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+            {title}
+            {count === undefined ? null : (
+              <span className="text-base font-normal text-zinc-500">
+                {count}
+              </span>
+            )}
+          </h1>
+          {description ? (
+            <p className="mt-2 text-zinc-500">{description}</p>
+          ) : null}
+        </div>
+        {children ? (
+          <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** A page of its own for adding something: the way back, what it's for, and the form. */
+export function FormPage({
   title,
   description,
   back,
@@ -10,29 +53,100 @@ export function PageHeader({
 }: {
   title: string;
   description?: ReactNode;
-  back?: { href: string; label: string };
-  children?: ReactNode;
+  back: { href: string; label: string };
+  children: ReactNode;
 }) {
   return (
-    <div className="mb-8 space-y-2">
-      {back ? (
-        <Link
-          href={back.href}
-          className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
-          ← {back.label}
-        </Link>
-      ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          {description ? (
-            <p className="mt-1 text-zinc-600 dark:text-zinc-400">{description}</p>
-          ) : null}
-        </div>
-        {children ? <div className="flex gap-2">{children}</div> : null}
-      </div>
+    <div className="max-w-4xl space-y-8">
+      <PageHeader title={title} description={description} back={back} />
+      <div className={`${cardClass} p-6`}>{children}</div>
     </div>
+  );
+}
+
+export interface CardItem {
+  key: string;
+  href: string;
+  title: string;
+  /** The title is a name used in code (a skill's, a tool server's). */
+  mono?: boolean;
+  badge?: ReactNode;
+  description?: ReactNode;
+  /** Small facts at the bottom of the card. */
+  meta?: ReactNode;
+}
+
+/** An overview page's cards, each a link, or what to say when there are none. */
+export function CardGrid({
+  items,
+  empty,
+}: {
+  items: CardItem[];
+  empty: ReactNode;
+}) {
+  if (items.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-zinc-300 px-6 py-12 text-center text-sm text-zinc-500 dark:border-zinc-700">
+        {empty}
+      </div>
+    );
+  }
+  return (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {items.map((item) => (
+        <li key={item.key}>
+          <Link
+            href={item.href}
+            className={`${cardClass} flex h-full flex-col gap-3 p-6 hover:border-violet-300 dark:hover:border-violet-500/40`}
+          >
+            <span className="flex items-start justify-between gap-3">
+              <span
+                className={`min-w-0 font-medium break-words text-zinc-900 dark:text-zinc-100 ${item.mono ? "font-mono" : ""}`}
+              >
+                {item.title}
+              </span>
+              {item.badge}
+            </span>
+            {item.description ? (
+              <span className="line-clamp-3 text-sm text-zinc-500">
+                {item.description}
+              </span>
+            ) : null}
+            {item.meta ? (
+              <span className="mt-auto border-t border-zinc-200 pt-3 text-xs break-words text-zinc-500 dark:border-zinc-800">
+                {item.meta}
+              </span>
+            ) : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One choice of a list's filter, as a link. */
+export function FilterChip({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? "page" : undefined}
+      className={`rounded-full border px-2.5 py-1 text-xs ${
+        active
+          ? "border-violet-600 bg-violet-600 text-white"
+          : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-panel dark:text-zinc-400 dark:hover:border-zinc-700"
+      }`}
+    >
+      {children}
+    </Link>
   );
 }
 

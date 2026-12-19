@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  SectionTabs,
+} from "@aether-os/harmonia";
 import type { CouncilVersion } from "@/lib/api";
 import { getCouncil, listAgents, listCouncilVersions } from "@/lib/api/agora";
 import { requireOrganization } from "@/lib/auth/current";
@@ -87,11 +90,19 @@ async function Council({ params }: Props) {
         ) : null}
       </div>
 
+      <SectionTabs
+        label="Council"
+        tabs={[
+          {
+            key: "versions",
+            label: "Versions",
+            content: (
+              <>
       <section className="space-y-2">
         <h2 className="font-medium">Versions</h2>
         {versions.items.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            No versions yet: write the first one below.
+            No versions yet: write the first one under New version.
           </p>
         ) : (
           <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel text-sm dark:divide-zinc-800 dark:border-zinc-800">
@@ -125,7 +136,14 @@ async function Council({ params }: Props) {
           </ul>
         )}
       </section>
-
+              </>
+            ),
+          },
+          {
+            key: "new-version",
+            label: "New version",
+            content: (
+              <>
       {council.status === "active" ? (
         <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">
@@ -154,6 +172,11 @@ async function Council({ params }: Props) {
           />
         </section>
       ) : null}
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

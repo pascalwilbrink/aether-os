@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 
-import { ActionButton } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  SectionTabs,
+} from "@aether-os/harmonia";
 import { StatusBadge } from "@/app/components/status-badge";
 import {
   getWorkItem,
@@ -354,29 +357,15 @@ export async function WorkItemView({
         </div>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="font-medium">Brief</h2>
-        {item.description ? (
-          <p className="whitespace-pre-wrap text-sm">{item.description}</p>
-        ) : (
-          <p className="text-sm text-zinc-500">No description.</p>
-        )}
-        {item.expectedOutcome ? (
-          <div>
-            <h3 className="text-sm font-medium">Expected outcome</h3>
-            <p className="whitespace-pre-wrap text-sm">
-              {item.expectedOutcome}
-            </p>
-          </div>
-        ) : null}
-        <BriefList title="Requirements" items={item.requirements} />
-        <BriefList title="Constraints" items={item.constraints} />
-        <BriefList
-          title="Acceptance criteria"
-          items={item.acceptanceCriteria}
-        />
-      </section>
-
+      <SectionTabs
+        label="Work item"
+        tabs={[
+          {
+            key: "overview",
+            label: "Overview",
+            anchors: ["assignments", "handoffs"],
+            content: (
+              <>
       <section id="assignments" className="space-y-3">
         <h2 className="font-medium">Assigned</h2>
         {assignments.unavailable ? (
@@ -458,6 +447,29 @@ export async function WorkItemView({
             </ul>
           </details>
         ) : null}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-medium">Brief</h2>
+        {item.description ? (
+          <p className="whitespace-pre-wrap text-sm">{item.description}</p>
+        ) : (
+          <p className="text-sm text-zinc-500">No description.</p>
+        )}
+        {item.expectedOutcome ? (
+          <div>
+            <h3 className="text-sm font-medium">Expected outcome</h3>
+            <p className="whitespace-pre-wrap text-sm">
+              {item.expectedOutcome}
+            </p>
+          </div>
+        ) : null}
+        <BriefList title="Requirements" items={item.requirements} />
+        <BriefList title="Constraints" items={item.constraints} />
+        <BriefList
+          title="Acceptance criteria"
+          items={item.acceptanceCriteria}
+        />
       </section>
 
       <section id="handoffs" className="space-y-3">
@@ -556,7 +568,15 @@ export async function WorkItemView({
           </details>
         ) : null}
       </section>
-
+              </>
+            ),
+          },
+          {
+            key: "parts",
+            label: "Parts and dependencies",
+            anchors: ["children", "dependencies"],
+            content: (
+              <>
       <section id="children" className="space-y-3">
         <h2 className="font-medium">Parts</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -610,6 +630,67 @@ export async function WorkItemView({
           </div>
         )}
         <DependencyForm workItem={ref} candidates={candidates} />
+      </section>
+              </>
+            ),
+          },
+          {
+            key: "results",
+            label: "Tasks and results",
+            anchors: ["tasks", "artifacts"],
+            content: (
+              <>
+      <section id="tasks" className="space-y-3">
+        <h2 className="font-medium">Tasks</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          The tasks agents ran for this work (Hephaestus) and the workflow runs
+          started for it (Kairos), newest first.
+        </p>
+        {executions.unavailable ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Tasks can&apos;t be shown right now.
+          </p>
+        ) : executions.items.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">None yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {executions.items.map((execution) => (
+              <li
+                key={execution.id}
+                className="flex flex-wrap items-center gap-2 text-sm"
+              >
+                {isTaskStatus(execution.status) ? (
+                  <StatusBadge status={execution.status} />
+                ) : (
+                  <span className="text-xs">{execution.status}</span>
+                )}
+                {(() => {
+                  const summary = executionSummary(
+                    execution,
+                    assignees.names,
+                    projectPath,
+                  );
+                  return summary.href ? (
+                    <Link href={summary.href} className="underline">
+                      {summary.label}
+                    </Link>
+                  ) : (
+                    <span>{summary.label}</span>
+                  );
+                })()}
+                <span className="text-xs text-zinc-500">
+                  started {formatTime(execution.startedAt)}
+                  {execution.finishedAt
+                    ? `, finished ${formatTime(execution.finishedAt)}`
+                    : ""}
+                  {execution.failureReason
+                    ? ` · ${execution.failureReason}`
+                    : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section id="artifacts" className="space-y-3">
@@ -689,60 +770,15 @@ export async function WorkItemView({
           </div>
         </details>
       </section>
-
-      <section id="tasks" className="space-y-3">
-        <h2 className="font-medium">Tasks</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          The tasks agents ran for this work (Hephaestus) and the workflow runs
-          started for it (Kairos), newest first.
-        </p>
-        {executions.unavailable ? (
-          <p className="text-sm text-amber-700 dark:text-amber-300">
-            Tasks can&apos;t be shown right now.
-          </p>
-        ) : executions.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">None yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {executions.items.map((execution) => (
-              <li
-                key={execution.id}
-                className="flex flex-wrap items-center gap-2 text-sm"
-              >
-                {isTaskStatus(execution.status) ? (
-                  <StatusBadge status={execution.status} />
-                ) : (
-                  <span className="text-xs">{execution.status}</span>
-                )}
-                {(() => {
-                  const summary = executionSummary(
-                    execution,
-                    assignees.names,
-                    projectPath,
-                  );
-                  return summary.href ? (
-                    <Link href={summary.href} className="underline">
-                      {summary.label}
-                    </Link>
-                  ) : (
-                    <span>{summary.label}</span>
-                  );
-                })()}
-                <span className="text-xs text-zinc-500">
-                  started {formatTime(execution.startedAt)}
-                  {execution.finishedAt
-                    ? `, finished ${formatTime(execution.finishedAt)}`
-                    : ""}
-                  {execution.failureReason
-                    ? ` · ${execution.failureReason}`
-                    : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
+              </>
+            ),
+          },
+          {
+            key: "discussion",
+            label: "Discussion",
+            anchors: ["comments", "activity"],
+            content: (
+              <>
       <section id="comments" className="space-y-3">
         <h2 className="font-medium">Comments</h2>
         {comments.unavailable ? (
@@ -830,6 +866,11 @@ export async function WorkItemView({
           </ol>
         )}
       </section>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

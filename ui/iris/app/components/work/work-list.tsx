@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { buttonClass, FilterChip, secondaryButtonClass } from "@aether-os/harmonia";
 import { listWorkItems } from "@/lib/api/ergon";
 import { orUnavailable } from "@/lib/api/http";
 import { formatTime } from "@/lib/tasks";
@@ -18,12 +19,11 @@ import {
 
 import { loadAssignees } from "./assignees";
 import { WorkStatusChip } from "./status-chip";
-import { NewWorkItemForm } from "./work-forms";
 
 /**
  * The work of a scope (Ergon): a project's, or the organization's outside
  * any project; the first 100, newest first, filtered by status; children
- * under their parent's title; and a form for new work.
+ * under their parent's title.
  */
 export async function WorkList({
   token,
@@ -42,33 +42,22 @@ export async function WorkList({
     loadAssignees(token, scope.organizationId),
   ]);
   const titles = new Map(items.items.map((item) => [item.id, item.title]));
-  const chip = (active: boolean) =>
-    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-violet-600 text-white" : "border border-zinc-300 dark:border-zinc-700"}`;
 
   return (
     <>
       <section className="space-y-3">
-        <p className="text-sm">
-          <Link href={queuePath(scope)} className="underline">
-            Queues
-          </Link>{" "}
-          ·{" "}
-          <Link href={templatePath(scope)} className="underline">
-            Templates
-          </Link>
-        </p>
         <div className="flex flex-wrap gap-2">
-          <Link href={path} className={chip(!status)}>
+          <FilterChip href={path} active={!status}>
             All
-          </Link>
+          </FilterChip>
           {WORK_STATUSES.map((value) => (
-            <Link
+            <FilterChip
               key={value}
               href={`${path}?status=${value}`}
-              className={chip(status === value)}
+              active={status === value}
             >
               {workStatus(value).label}
-            </Link>
+            </FilterChip>
           ))}
         </div>
         {items.unavailable ? (
@@ -84,7 +73,7 @@ export async function WorkList({
             {items.items.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-sm"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 py-4 text-sm"
               >
                 <WorkStatusChip status={item.status} />
                 <Link
@@ -115,18 +104,23 @@ export async function WorkList({
           </ul>
         )}
       </section>
+    </>
+  );
+}
 
-      <section className="space-y-3">
-        <h2 className="font-medium">New work</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Or make it{" "}
-          <Link href={templatePath(scope)} className="underline">
-            from a template
-          </Link>
-          , with its parts and who is responsible.
-        </p>
-        <NewWorkItemForm scope={scope} />
-      </section>
+/** The Work page's actions: its queues and templates, and making new work. */
+export function WorkActions({ scope }: { scope: WorkScope }) {
+  return (
+    <>
+      <Link href={queuePath(scope)} className={secondaryButtonClass}>
+        Queues
+      </Link>
+      <Link href={templatePath(scope)} className={secondaryButtonClass}>
+        Templates
+      </Link>
+      <Link href={`${workPath(scope)}/new`} className={buttonClass}>
+        New work
+      </Link>
     </>
   );
 }

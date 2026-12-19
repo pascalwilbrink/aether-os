@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton, inputClass, secondaryButtonClass } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  buttonClass,
+  FilterChip,
+  inputClass,
+  PageHeader,
+  secondaryButtonClass,
+  Tabs,
+} from "@aether-os/harmonia";
 import { orUnavailable } from "@/lib/api/http";
 import { listRepositoryLinks } from "@/lib/api/proxenos";
 import {
@@ -30,18 +38,14 @@ import {
   deleteKnowledgeRepositoryAction,
   syncKnowledgeRepositoryAction,
 } from "./actions";
-import {
-  NewKnowledgeItemForm,
-  RepositoryPathsForm,
-  UploadDocumentForm,
-} from "./knowledge-forms";
+import { RepositoryPathsForm } from "./knowledge-forms";
 
 /** What a newly linked repository indexes (Seshat's REPOSITORY_DEFAULT_PATHS default). */
 const DEFAULT_PATHS = ["docs/", "specs/", "adr/", "README.md"];
 
 type Props = PageProps<"/orgs/[organizationId]/projects/[projectId]/knowledge">;
 
-/** A project's knowledge (Seshat): search, proposals to review, every item, and adding more. */
+/** A project's knowledge (Seshat): search, every item, proposals to review and repositories, in tabs. */
 export default function KnowledgePage(props: Props) {
   return (
     <Suspense fallback={<p>Loading…</p>}>
@@ -121,19 +125,48 @@ async function Knowledge({ params, searchParams }: Props) {
     const text = search.toString();
     return text ? `${path}?${text}` : path;
   };
-  const chip = (active: boolean) =>
-    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-violet-600 text-white" : "border border-zinc-300 dark:border-zinc-700"}`;
+  const tab =
+    query.tab === "proposals" || query.tab === "repositories"
+      ? query.tab
+      : "items";
+  const tabs = [
+    { key: "items", label: "Everything" },
+    {
+      key: "proposals",
+      label:
+        proposals.items.length > 0
+          ? `To review (${proposals.items.length})`
+          : "To review",
+    },
+    { key: "repositories", label: "From repositories" },
+  ];
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Knowledge</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          What agents know about this project: its decisions, conventions,
+    <div className="space-y-8">
+      <PageHeader
+        title="Knowledge"
+        description={
+          <>
+            What agents know about this project: its decisions, conventions,
           facts, architecture, lessons and documents. Agents search it while
           they work and propose what they learn; a person accepts it.
-        </p>
-      </div>
+          </>
+        }
+      >
+        <Link href={`${path}/upload`} className={secondaryButtonClass}>
+          Add a document
+        </Link>
+        <Link href={`${path}/new`} className={buttonClass}>
+          Write something down
+        </Link>
+      </PageHeader>
+
+      <Tabs
+        label="Knowledge"
+        tabs={tabs}
+        current={tab}
+        base={path}
+      />
 
       {items.unavailable ? (
         <p className="text-sm text-amber-700 dark:text-amber-300">
@@ -141,6 +174,8 @@ async function Knowledge({ params, searchParams }: Props) {
         </p>
       ) : null}
 
+      {tab === "items" ? (
+        <>
       <section className="space-y-3">
         <form action={path} className="flex flex-wrap items-end gap-2">
           <label className="block grow text-sm">
@@ -201,16 +236,84 @@ async function Knowledge({ params, searchParams }: Props) {
         ) : null}
       </section>
 
-      {proposals.items.length > 0 ? (
+      <section className="space-y-3">
+        <div className="flex flex-wrap gap-1">
+          <FilterChip href={filterHref({ type: undefined })} active={!filter.type}>
+            All kinds
+          </FilterChip>
+          {TYPES.map((entry) => (
+            <FilterChip
+              key={entry.value}
+              href={filterHref({ type: entry.value })}
+              active={filter.type === entry.value}
+            >
+              {entry.label}
+            </FilterChip>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <FilterChip
+            href={filterHref({ status: undefined })}
+            active={!filter.status}
+          >
+            Any status
+          </FilterChip>
+          {(["accepted", "proposed", "superseded", "retired", "rejected"] as const).map(
+            (value) => (
+              <FilterChip
+                key={value}
+                href={filterHref({ status: value })}
+                active={filter.status === value}
+              >
+                {knowledgeStatus(value).label}
+              </FilterChip>
+            ),
+          )}
+        </div>
+        {items.items.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {filter.type || filter.status
+              ? "Nothing like that yet."
+              : "No knowledge yet: write down the first decision or convention, or add a document."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
+            {items.items.map((item) => (
+              <li key={item.id} className="px-6 py-4">
+                <Link
+                  href={`${path}/${item.id}`}
+                  className="font-medium hover:underline"
+                >
+                  {item.title}
+                </Link>
+                <StatusChip status={item.status} />
+                <span className="ml-2 text-xs text-zinc-500">
+                  {typeLabel(item.type)} · version {item.version} · updated{" "}
+                  {formatTime(item.updatedAt)}
+                  {item.tags.length > 0 ? ` · ${item.tags.join(", ")}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+        </>
+      ) : null}
+
+      {tab === "proposals" ? (
+        proposals.items.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nothing to review.</p>
+        ) : (
         <section className="space-y-3">
-          <h2 className="font-medium">
-            Proposals to review ({proposals.items.length})
-          </h2>
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+          <p className="text-sm text-zinc-500">
+            What agents and colleagues propose: agents use it once you accept it.
+          </p>
+          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
             {proposals.items.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 px-6 py-4"
               >
                 <div>
                   <Link
@@ -250,73 +353,11 @@ async function Knowledge({ params, searchParams }: Props) {
             ))}
           </ul>
         </section>
+        )
       ) : null}
 
+      {tab === "repositories" ? (
       <section className="space-y-3">
-        <h2 className="font-medium">Everything</h2>
-        <div className="flex flex-wrap gap-1">
-          <Link href={filterHref({ type: undefined })} className={chip(!filter.type)}>
-            All kinds
-          </Link>
-          {TYPES.map((entry) => (
-            <Link
-              key={entry.value}
-              href={filterHref({ type: entry.value })}
-              className={chip(filter.type === entry.value)}
-            >
-              {entry.label}
-            </Link>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1">
-          <Link
-            href={filterHref({ status: undefined })}
-            className={chip(!filter.status)}
-          >
-            Any status
-          </Link>
-          {(["accepted", "proposed", "superseded", "retired", "rejected"] as const).map(
-            (value) => (
-              <Link
-                key={value}
-                href={filterHref({ status: value })}
-                className={chip(filter.status === value)}
-              >
-                {knowledgeStatus(value).label}
-              </Link>
-            ),
-          )}
-        </div>
-        {items.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {filter.type || filter.status
-              ? "Nothing like that yet."
-              : "No knowledge yet: write the first decision or convention below, or upload a document."}
-          </p>
-        ) : (
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
-            {items.items.map((item) => (
-              <li key={item.id} className="py-2">
-                <Link
-                  href={`${path}/${item.id}`}
-                  className="font-medium hover:underline"
-                >
-                  {item.title}
-                </Link>
-                <StatusChip status={item.status} />
-                <span className="ml-2 text-xs text-zinc-500">
-                  {typeLabel(item.type)} · version {item.version} · updated{" "}
-                  {formatTime(item.updatedAt)}
-                  {item.tags.length > 0 ? ` · ${item.tags.join(", ")}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="font-medium">From repositories</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Documents in the project&apos;s linked repositories (Markdown, text,
           HTML, PDF, Word) are indexed at the default branch and again after
@@ -429,22 +470,7 @@ async function Knowledge({ params, searchParams }: Props) {
           </ul>
         )}
       </section>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
-          <h2 className="font-medium">Write something down</h2>
-          <NewKnowledgeItemForm project={ref} />
-        </section>
-        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
-          <h2 className="font-medium">Add a document</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Markdown, text, CSV, JSON, HTML, PDF and Word (.docx) are
-            searchable by their text; other files by their title. Scanned PDFs
-            have no text to read yet.
-          </p>
-          <UploadDocumentForm project={ref} />
-        </section>
-      </div>
+      ) : null}
     </div>
   );
 }

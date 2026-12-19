@@ -2,7 +2,10 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ActionButton } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  SectionTabs,
+} from "@aether-os/harmonia";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { ModelKeyForm } from "@/app/components/model-key-form";
 import type { AgentVersion } from "@/lib/api";
@@ -124,11 +127,19 @@ async function AgentDetails({ params }: Props) {
         {agent.status === "active" ? <ArchiveButton agent={ref} /> : null}
       </div>
 
+      <SectionTabs
+        label="Agent"
+        tabs={[
+          {
+            key: "versions",
+            label: "Versions",
+            content: (
+              <>
       <section className="space-y-3">
         <h2 className="font-medium">Versions</h2>
         {versions.items.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            No versions yet: write the first one below.
+            No versions yet: write the first one under New version.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -145,35 +156,14 @@ async function AgentDetails({ params }: Props) {
           </ul>
         )}
       </section>
-
-      {latest ? (
-        <ModelKeySection
-          organizationId={organizationId}
-          agentId={agentId}
-          provider={(published ?? latest).model.provider}
-          organizationKeys={organizationKeys.items}
-          agentKeys={agentKeys.items}
-        />
-      ) : null}
-
-      <section id="budget" className="space-y-3">
-        <div>
-          <h2 className="font-medium">Budget</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            What this agent&apos;s model calls cost this month, in every
-            project. When its limit is used up, its tasks pause until it&apos;s
-            raised or the next month starts. Owners and admins set it.
-          </p>
-        </div>
-        <BudgetMeter budget={budget} />
-        {agent.status === "active" ? (
-          <BudgetForm
-            budget={budget}
-            action={setAgentBudgetAction.bind(null, ref)}
-          />
-        ) : null}
-      </section>
-
+              </>
+            ),
+          },
+          {
+            key: "new-version",
+            label: "New version",
+            content: (
+              <>
       {agent.status === "active" ? (
         <section className="space-y-3">
           <h2 className="font-medium">
@@ -192,6 +182,53 @@ async function AgentDetails({ params }: Props) {
           />
         </section>
       ) : null}
+              </>
+            ),
+          },
+          {
+            key: "model-key",
+            label: "Model key",
+            content: (
+              <>
+      {latest ? (
+        <ModelKeySection
+          organizationId={organizationId}
+          agentId={agentId}
+          provider={(published ?? latest).model.provider}
+          organizationKeys={organizationKeys.items}
+          agentKeys={agentKeys.items}
+        />
+      ) : null}
+              </>
+            ),
+          },
+          {
+            key: "budget",
+            label: "Budget",
+            content: (
+              <>
+      <section id="budget" className="space-y-3">
+        <div>
+          <h2 className="font-medium">Budget</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            What this agent&apos;s model calls cost this month, in every
+            project. When its limit is used up, its tasks pause until it&apos;s
+            raised or the next month starts. Owners and admins set it.
+          </p>
+        </div>
+        <BudgetMeter budget={budget} />
+        {agent.status === "active" ? (
+          <BudgetForm
+            budget={budget}
+            action={setAgentBudgetAction.bind(null, ref)}
+          />
+        ) : null}
+      </section>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -340,7 +377,7 @@ function ModelKeySection({
               >
                 organization&apos;s
               </Link>
-              , or one for this agent below.
+              , or one for this agent under Model key.
             </span>
           )}
         </p>

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import {
+  buttonClass,
+  CardGrid,
+  PageHeader,
+  secondaryButtonClass,
+} from "@aether-os/harmonia";
 import { PublishedPill } from "@/app/components/published-pill";
 import { listAgents } from "@/lib/api/agora";
 import { requireOrganization } from "@/lib/auth/current";
@@ -26,64 +32,50 @@ async function Agents({ params }: Pick<Props, "params">) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Agents</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <PageHeader
+        title="Agents"
+        count={agents.items.length}
+        description={
+          <>
             What runs tasks: instructions, a model and a runtime, in versions.
             Tasks run the published version.
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Link
-            href={`/orgs/${organizationId}/councils`}
-            className="rounded-lg border border-zinc-300 px-3.5 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Councils
-          </Link>
-          <Link
-            href={`/orgs/${organizationId}/skills`}
-            className="rounded-lg border border-zinc-300 px-3.5 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Skills
-          </Link>
-          <Link
-            href={`/orgs/${organizationId}/agents/new`}
-            className="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-violet-500"
-          >
-            New agent
-          </Link>
-        </div>
-      </div>
-      {agents.items.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No agents yet.
-        </p>
-      ) : (
-        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
-          {agents.items.map((agent) => (
-            <li key={agent.id}>
-              <Link
-                href={`/orgs/${organizationId}/agents/${agent.id}`}
-                className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
-              >
-                <span className="min-w-0">
-                  <span className="block font-medium">{agent.name}</span>
-                  {agent.description ? (
-                    <span className="block truncate text-sm text-zinc-500">
-                      {agent.description}
-                    </span>
-                  ) : null}
-                </span>
-                <PublishedPill
-                  archived={agent.status === "archived"}
-                  published={Boolean(agent.latestVersionId)}
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+          </>
+        }
+      >
+        <Link
+          href={`/orgs/${organizationId}/councils`}
+          className={secondaryButtonClass}
+        >
+          Councils
+        </Link>
+        <Link
+          href={`/orgs/${organizationId}/skills`}
+          className={secondaryButtonClass}
+        >
+          Skills
+        </Link>
+        <Link
+          href={`/orgs/${organizationId}/agents/new`}
+          className={buttonClass}
+        >
+          New agent
+        </Link>
+      </PageHeader>
+      <CardGrid
+        empty="No agents yet."
+        items={agents.items.map((agent) => ({
+          key: agent.id,
+          href: `/orgs/${organizationId}/agents/${agent.id}`,
+          title: agent.name,
+          description: agent.description,
+          badge: (
+            <PublishedPill
+              archived={agent.status === "archived"}
+              published={Boolean(agent.latestVersionId)}
+            />
+          ),
+        }))}
+      />
     </div>
   );
 }

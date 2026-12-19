@@ -13,6 +13,7 @@ export * from "./icons.js";
 export * from "./notice.js";
 export * from "./page.js";
 export * from "./public-shell.js";
+export * from "./section-tabs.js";
 export * from "./sign-out.js";
 export * from "./stored-value.js";
 export * from "./styles.js";

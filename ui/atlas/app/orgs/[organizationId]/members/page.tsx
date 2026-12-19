@@ -22,7 +22,7 @@ type Props = PageProps<"/orgs/[organizationId]/members">;
  */
 export default function Members({ params }: Props) {
   return (
-    <>
+    <div className="space-y-8">
       <PageHeader
         title="Users & accounts"
         description="Who can use the organization, and with which role. Roles in a project are on the project's page."
@@ -30,7 +30,7 @@ export default function Members({ params }: Props) {
       <Suspense fallback={<Loading />}>
         <Content params={params} />
       </Suspense>
-    </>
+    </div>
   );
 }
 

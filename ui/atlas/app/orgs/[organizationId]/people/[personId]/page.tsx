@@ -44,7 +44,7 @@ async function Content({ params }: Pick<Props, "params">) {
   ]);
 
   return (
-    <>
+    <div className="space-y-8">
       <PageHeader
         title={person.name}
         description={
@@ -99,6 +99,6 @@ async function Content({ params }: Pick<Props, "params">) {
         </Section>
         </div>
       </div>
-    </>
+    </div>
   );
 }

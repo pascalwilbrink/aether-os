@@ -16,7 +16,7 @@ type Props = PageProps<"/orgs/[organizationId]/integrations">;
 /** The organization's connections to external systems: GitHub (Proxenos). */
 export default function Integrations({ params, searchParams }: Props) {
   return (
-    <>
+    <div className="space-y-8">
       <PageHeader
         title="Integrations"
         description="The external systems the organization is connected to."
@@ -24,7 +24,7 @@ export default function Integrations({ params, searchParams }: Props) {
       <Suspense fallback={<Loading />}>
         <Content params={params} searchParams={searchParams} />
       </Suspense>
-    </>
+    </div>
   );
 }
 

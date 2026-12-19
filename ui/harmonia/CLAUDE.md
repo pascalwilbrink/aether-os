@@ -12,7 +12,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `stored-value.ts`: `useStoredValue` / `storeValue`, a value remembered in the browser (`localStorage`) as React state that follows other tabs, through `useSyncExternalStore`.
 - `form.tsx`: the form styles (`inputClass`, `buttonClass`, `secondaryButtonClass`, `dangerButtonClass`) and `FormError`; `form-status.tsx`: a form's error, or that it was saved.
 - `styles.ts`: what isn't worth a component: `cardClass`, `pillClass` with `toneClass` (the colours of a status: `neutral`, `active`, `accent`, `waiting`, `good`, `bad`), `tabsClass` and `tabClass`. Violet is the accent; `dark:bg-panel` (`theme.css`) is the surface of cards on a dark page.
-- `page.tsx`: `PageHeader`, `Section`, `Card`, `LinkList`, `ArchivedBadge`, `Loading`; `detail.tsx`: a detail page's parts (`BackLink`, `DetailHeader`, `StatTiles`, `Tabs`, `Panel`, `Rows`, `Facts`, `Empty`, `DetailSkeleton`, …).
+- `section-tabs.tsx`: `SectionTabs`, a long page's sections as tabs, picked by the address's `#` (`tabOfHash`, tested); `Tabs` (`detail.tsx`) is the one for `?tab=`, a page per tab.
+- `page.tsx`: `PageHeader`, `FormPage` (a page of its own for adding something), `CardGrid` (an overview's cards), `FilterChip`, `Section`, `Card`, `LinkList`, `ArchivedBadge`, `Loading`; `detail.tsx`: a detail page's parts (`BackLink`, `DetailHeader`, `StatTiles`, `Tabs`, `Panel`, `Rows`, `Facts`, `Empty`, `DetailSkeleton`, …).
 - `action-button.tsx` (one button for one Server Function, `variant` primary, secondary or danger, with a confirmation), `create-dialog.tsx`, `filters.tsx` (`SearchField`, `FilterSelect`), `use-dismiss.ts`.
 - `public-shell.tsx` (an app's pages outside an organization), `notice.tsx` (the sign-in flow's errors; an app adds its own), `sign-out.tsx`.
 - `icons.tsx`: the line icons (24×24, stroked with the current colour), no icon library.

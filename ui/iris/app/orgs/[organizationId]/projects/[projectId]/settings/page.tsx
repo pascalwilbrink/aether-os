@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  SectionTabs,
+} from "@aether-os/harmonia";
 import { RoleForm } from "@/app/components/action-forms";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { ApiError } from "@/lib/api/http";
@@ -113,6 +116,14 @@ async function Settings({ params }: Props) {
     <div className="space-y-10">
       <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
 
+      <SectionTabs
+        label="Settings"
+        tabs={[
+          {
+            key: "repositories",
+            label: "Repositories",
+            content: (
+              <>
       <section id="repositories" className="space-y-3">
         <div>
           <h2 className="font-medium">Repositories</h2>
@@ -181,7 +192,14 @@ async function Settings({ params }: Props) {
           </>
         )}
       </section>
-
+              </>
+            ),
+          },
+          {
+            key: "access",
+            label: "Access",
+            content: (
+              <>
       <section id="access" className="space-y-3">
         <div>
           <h2 className="font-medium">Access</h2>
@@ -245,7 +263,14 @@ async function Settings({ params }: Props) {
           candidates={candidates}
         />
       </section>
-
+              </>
+            ),
+          },
+          {
+            key: "budget",
+            label: "Budget",
+            content: (
+              <>
       <section id="budget" className="space-y-3">
         <div>
           <h2 className="font-medium">Budget</h2>
@@ -268,6 +293,11 @@ async function Settings({ params }: Props) {
           })}
         />
       </section>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

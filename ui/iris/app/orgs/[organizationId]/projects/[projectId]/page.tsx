@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonClass, cardClass } from "@aether-os/harmonia";
+import { buttonClass, cardClass, FilterChip, PageHeader } from "@aether-os/harmonia";
 
 import { CopilotPageContext } from "@/app/components/page-context";
 import { StatusBadge } from "@/app/components/status-badge";
@@ -48,12 +48,11 @@ async function Tasks({ params, searchParams }: Props) {
           tasks: tasks.items.slice(0, 20).map(({ id, title, status }) => ({ id, title, status })),
         }}
       />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Tasks</h1>
+      <PageHeader title="Tasks">
         <Link href={`${path}/tasks/new`} className={buttonClass}>
           New task
         </Link>
-      </div>
+      </PageHeader>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -61,17 +60,17 @@ async function Tasks({ params, searchParams }: Props) {
             className="flex flex-wrap gap-2 text-xs"
             aria-label="Filter by status"
           >
-            <FilterLink href={path} active={!status}>
+            <FilterChip href={path} active={!status}>
               All
-            </FilterLink>
+            </FilterChip>
             {TASK_STATUSES.map((value) => (
-              <FilterLink
+              <FilterChip
                 key={value}
                 href={`${path}?status=${value}`}
                 active={status === value}
               >
                 {statusLabel(value)}
-              </FilterLink>
+              </FilterChip>
             ))}
           </nav>
         </div>
@@ -121,29 +120,5 @@ async function Tasks({ params, searchParams }: Props) {
         )}
       </section>
     </div>
-  );
-}
-
-function FilterLink({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`rounded-full px-2.5 py-1 ${
-        active
-          ? "bg-violet-600 text-white"
-          : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
-      }`}
-    >
-      {children}
-    </Link>
   );
 }

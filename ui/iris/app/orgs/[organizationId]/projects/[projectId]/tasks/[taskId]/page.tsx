@@ -2,6 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
+import { SectionTabs } from "@aether-os/harmonia";
 import { ArtifactContent } from "@/app/components/artifact-view";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { TaskBrief } from "@/app/components/task-brief";
@@ -92,6 +93,13 @@ async function TaskView({
   const ref = { organizationId, projectId, taskId };
   const groups = artifactsByExecution(executions.items, artifacts.items);
   const waiting = toDecide(artifacts.items);
+  // What the person most likely came for.
+  const openTab =
+    groups.length > 0
+      ? "results"
+      : executions.items.length > 0
+        ? "runs"
+        : "brief";
   const who = (sub: string) => (sub === session.sub ? "you" : sub);
 
   return (
@@ -168,6 +176,15 @@ async function TaskView({
         <TaskActions task={ref} cancel={actions.cancel} retry={actions.retry} />
       </div>
 
+      <SectionTabs
+        label="Task"
+        initial={openTab}
+        tabs={[
+          {
+            key: "brief",
+            label: "Brief",
+            content: (
+              <>
       <section className="space-y-2">
         <h2 className="font-medium">Brief</h2>
         <TaskBrief
@@ -264,7 +281,14 @@ async function TaskView({
           </ul>
         </section>
       ) : null}
-
+              </>
+            ),
+          },
+          {
+            key: "results",
+            label: "Results",
+            content: (
+              <>
       <section className="space-y-4">
         <h2 className="font-medium">Artifacts</h2>
         {task.status === "awaiting_review" && waiting.length > 0 ? (
@@ -345,23 +369,15 @@ async function TaskView({
           ))
         )}
       </section>
-
-      <section id="budget" className="space-y-3">
-        <div>
-          <h2 className="font-medium">Budget</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {task.parentTaskId
-              ? "This task's tree (its top-level task and every subtask) shares one budget."
-              : "This task and its subtasks share one budget for their model calls."}
-          </p>
-        </div>
-        <BudgetMeter budget={budget} />
-        <BudgetForm
-          budget={budget}
-          action={setTaskBudgetAction.bind(null, ref)}
-        />
-      </section>
-
+              </>
+            ),
+          },
+          {
+            key: "runs",
+            label: "Runs",
+            anchors: ["activity"],
+            content: (
+              <>
       <section className="space-y-2">
         <h2 className="font-medium">Executions</h2>
         {executions.items.length === 0 ? (
@@ -490,6 +506,34 @@ async function TaskView({
           </ul>
         </section>
       ) : null}
+              </>
+            ),
+          },
+          {
+            key: "budget",
+            label: "Budget",
+            content: (
+              <>
+      <section id="budget" className="space-y-3">
+        <div>
+          <h2 className="font-medium">Budget</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {task.parentTaskId
+              ? "This task's tree (its top-level task and every subtask) shares one budget."
+              : "This task and its subtasks share one budget for their model calls."}
+          </p>
+        </div>
+        <BudgetMeter budget={budget} />
+        <BudgetForm
+          budget={budget}
+          action={setTaskBudgetAction.bind(null, ref)}
+        />
+      </section>
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

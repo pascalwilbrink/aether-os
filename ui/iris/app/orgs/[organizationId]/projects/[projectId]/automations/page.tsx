@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonClass } from "@aether-os/harmonia";
+import { buttonClass, CardGrid, PageHeader, pillClass } from "@aether-os/harmonia";
 
 import { listAutomations, type Automation } from "@/lib/api/kairos";
 import { listRepositoryLinks, orUnavailable } from "@/lib/api/proxenos";
@@ -34,22 +34,21 @@ async function Automations({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight">Automations</h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+      <PageHeader
+        title="Automations"
+        count={automations.unavailable ? undefined : automations.items.length}
+        description={
+          <>
             Tasks that start themselves: when something happens on GitHub in
             this project&apos;s repositories, or when an agent is made
             responsible for work.
-          </p>
-        </div>
-        <Link
-          href={`${path}/automations/new`}
-          className={`${buttonClass} shrink-0`}
-        >
+          </>
+        }
+      >
+        <Link href={`${path}/automations/new`} className={buttonClass}>
           New automation
         </Link>
-      </div>
+      </PageHeader>
       {missing === "work" && !automations.items.some(startsAgents) ? (
         <p
           role="alert"
@@ -66,38 +65,28 @@ async function Automations({ params, searchParams }: Props) {
             Automations can&apos;t be shown right now (Kairos isn&apos;t
             answering).
           </p>
-        ) : automations.items.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            No automations yet.
-          </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
-            {automations.items.map((automation) => {
+          <CardGrid
+            empty="No automations yet."
+            items={automations.items.map((automation) => {
               const status = automationStatus(automation.status);
               const repository =
                 links.items.find(
                   (link) => link.id === automation.trigger.repositoryLinkId,
                 )?.repository.fullName ?? null;
-              return (
-                <li key={automation.id} className="py-2">
-                  <Link
-                    href={`${path}/automations/${automation.id}`}
-                    className="font-medium hover:underline"
-                  >
-                    {automation.name}
-                  </Link>
-                  <span
-                    className={`ml-2 rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.classes}`}
-                  >
+              return {
+                key: automation.id,
+                href: `${path}/automations/${automation.id}`,
+                title: automation.name,
+                badge: (
+                  <span className={`${pillClass} ${status.classes}`}>
                     {status.label}
                   </span>
-                  <p className="text-zinc-600 dark:text-zinc-400">
-                    {triggerSummary(automation.trigger, repository)}
-                  </p>
-                </li>
-              );
+                ),
+                description: triggerSummary(automation.trigger, repository),
+              };
             })}
-          </ul>
+          />
         )}
       </section>
     </div>

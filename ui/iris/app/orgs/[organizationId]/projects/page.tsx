@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { organizationRoles } from "@aether-os/sign-in";
 
+import { PageHeader } from "@aether-os/harmonia";
 import { listNotifications } from "@/lib/api/kerykes";
 import { listProjects } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
@@ -56,24 +57,21 @@ async function Projects({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Where tasks run: each project has its own tasks, automations,
-            repositories, budget and access.
-          </p>
-        </div>
+      <PageHeader
+        title="Projects"
+        count={shown.length}
+        description="Where tasks run: each project has its own tasks, automations, repositories, budget and access."
+      >
         <NewProjectDialog
           action={createProjectAction.bind(null, organizationId)}
           mayAutomate={organizationRoles(session.accessToken).some(
             (role) => role === "owner" || role === "admin",
           )}
         />
-      </div>
+      </PageHeader>
 
       {shown.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
+        <div className="rounded-2xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
           <p className="font-medium">
             {archived ? "No projects" : "No active projects you can see"}
           </p>
@@ -82,14 +80,14 @@ async function Projects({ params, searchParams }: Props) {
           </p>
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((project) => {
             const count = unreadByProject.get(project.id) ?? 0;
             return (
               <li key={project.id}>
                 <Link
                   href={`${path}/${project.id}`}
-                  className="flex h-full flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4 hover:border-zinc-300 hover:shadow-sm dark:border-zinc-800 dark:bg-zinc-900/40 dark:hover:border-zinc-700"
+                  className="flex h-full flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-6 hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40"
                 >
                   <span className="flex items-center gap-2">
                     <span
