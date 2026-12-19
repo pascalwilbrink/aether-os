@@ -204,6 +204,41 @@ export const removeTeamMember = (
     json("DELETE"),
   );
 
+// --- Agent placements: where Agora's agents sit ---
+
+export type AgentPlacement = PolisSchemas["AgentPlacementResponse"];
+export type AgentPlacementRequest = PolisSchemas["UpdateAgentPlacementRequest"];
+
+const agentPlacement = (organizationId: string, agentId: string) =>
+  `/v1/organizations/${organizationId}/agent-placements/${agentId}`;
+
+/** An agent's department, teams and responsibilities (empty when never placed). */
+export const getAgentPlacement = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+) =>
+  call<AgentPlacement>(
+    config.polisUrl,
+    agentPlacement(organizationId, agentId),
+    token,
+  );
+
+/** Replaces the whole placement, if it's still at `version`. */
+export const updateAgentPlacement = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+  version: number,
+  body: AgentPlacementRequest,
+) =>
+  call<AgentPlacement>(
+    config.polisUrl,
+    agentPlacement(organizationId, agentId),
+    token,
+    { ...json("PUT", body), headers: { "if-match": `"${version}"` } },
+  );
+
 // --- Persons ---
 
 const persons = (organizationId: string) =>

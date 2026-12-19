@@ -24,11 +24,6 @@ const SETTINGS = [
     text: "MCP servers agents take tools from, and their credentials.",
   },
   {
-    path: "github",
-    title: "GitHub",
-    text: "Connecting the GitHub App, and the repositories projects can link.",
-  },
-  {
     path: "members",
     title: "Members",
     text: "People and service accounts, and their roles.",

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Artifact, Execution } from "./api";
 import {
   artifactsByExecution,
+  decidedWith,
+  toDecide,
   blockedHosts,
   drafts,
   failureLabel,
@@ -141,5 +143,37 @@ describe("taskContextOf", () => {
     expect(taskContextOf(many)).toEqual({
       error: "A task pins at most 50 knowledge items; 51 are checked.",
     });
+  });
+});
+
+describe("what a review still needs", () => {
+  const draft = (id: string, extra: Partial<Artifact> = {}) =>
+    ({
+      id,
+      executionId: "e1",
+      kind: "text",
+      status: "draft",
+      primary: false,
+      approvalRequiredBy: [{ source: "task", policyId: null, reason: null }],
+      ...extra,
+    }) as Artifact;
+  const main = draft("main", { kind: "pull_request", primary: true });
+
+  it("leaves out the texts the main result's decision covers", () => {
+    const answer = draft("answer");
+    const file = draft("file", { kind: "file" });
+    const policy = draft("policy", {
+      approvalRequiredBy: [{ source: "policy", policyId: "p", reason: null }],
+    });
+    const all = [main, answer, file, policy];
+    expect(decidedWith(answer, all)?.id).toBe("main");
+    expect(toDecide(all).map(({ id }) => id)).toEqual(["main", "file", "policy"]);
+  });
+
+  it("asks about a text when the main result was decided already, or is the text", () => {
+    const answer = draft("answer");
+    expect(toDecide([{ ...main, status: "final" }, answer])).toEqual([answer]);
+    const only = draft("only", { primary: true });
+    expect(toDecide([only])).toEqual([only]);
   });
 });

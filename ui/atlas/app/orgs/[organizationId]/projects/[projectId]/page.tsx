@@ -27,10 +27,12 @@ import { config } from "@/lib/config";
 import { timeAgo } from "@/lib/dashboard";
 import { plural, tabFrom, tintOf } from "@/lib/lists";
 import {
+  accountsWithoutProjectRole,
   grantableProjectRoles,
   PROJECT_ROLES,
   projectGrants,
   roleLabel,
+  serviceAccountRows,
   withoutProjectRole,
 } from "@/lib/members";
 import { orgPath, orNotFound } from "@/lib/pages";
@@ -218,7 +220,19 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
               grantableProjectRoles(subjectType, roles).includes(role),
             );
           }}
-          candidates={withoutProjectRole(members, grants)}
+          candidates={[
+            ...withoutProjectRole(members, grants).map((member) => ({
+              value: `user:${member.userId}`,
+              label: `${member.name}${member.email ? ` (${member.email})` : ""}`,
+            })),
+            ...accountsWithoutProjectRole(
+              serviceAccountRows(accounts, accountMemberships),
+              grants,
+            ).map((account) => ({
+              value: `service_account:${account.id}`,
+              label: `${account.name} (service account)`,
+            })),
+          ]}
           admins={members
             .filter((m) => m.roles.some((role) => role === "owner" || role === "admin"))
             .map((m) => m.name)}
@@ -410,7 +424,7 @@ function AccessTab({
     subjectType: "user" | "service_account",
     subject: string,
   ) => typeof PROJECT_ROLES;
-  candidates: ReturnType<typeof withoutProjectRole>;
+  candidates: { value: string; label: string }[];
   admins: string[];
 }) {
   return (
@@ -463,22 +477,19 @@ function AccessTab({
       </div>
       <div className="space-y-6 lg:col-span-2">
         {active ? (
-          <Panel title="Give a role" description="To a member without one here.">
+          <Panel title="Give a role" description="To a member or a service account without one here.">
             <div className="px-6 pb-6">
               <GrantForm
                 action={grantProjectRoleAction.bind(null, organizationId, projectId)}
-                candidates={candidates.map((member) => ({
-                  value: member.userId,
-                  label: `${member.name}${member.email ? ` (${member.email})` : ""}`,
-                }))}
+                candidates={candidates}
                 roles={PROJECT_ROLES}
                 defaultRole="editor"
                 submitLabel="Give role"
                 empty="Every member who could have a role here has one."
               />
               <p className="mt-2 text-xs text-zinc-500">
-                Viewers of the organization can only be viewers here; Polis says so if a role is
-                too high.
+                Viewers of the organization can only be viewers here, and service accounts at most
+                editors; Polis says so if a role is too high.
               </p>
             </div>
           </Panel>

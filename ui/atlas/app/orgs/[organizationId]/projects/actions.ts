@@ -27,13 +27,16 @@ export async function grantProjectRoleAction(
 ): Promise<FormState> {
   const path = projectPath(organizationId, projectId);
   const { accessToken } = await requireAdmin(organizationId, path);
-  const subject = textOf(form, "subject");
+  // `<subject type>:<ID>`: a person's user or a service account.
+  const [subjectType, subject] = textOf(form, "subject").split(":");
   const role = textOf(form, "role");
-  if (!subject) return { error: "Choose someone." };
+  if ((subjectType !== "user" && subjectType !== "service_account") || !subject) {
+    return { error: "Choose someone." };
+  }
   if (!isProjectRole(role)) return { error: "Choose a role." };
   try {
     await createProjectMembership(accessToken, organizationId, projectId, {
-      subjectType: "user",
+      subjectType,
       subject,
       role,
     });

@@ -88,7 +88,7 @@ export class InstallationsController {
 export class GitHubController {
   constructor(private readonly connect: ConnectService) {}
 
-  /** The app's setup URL: always a redirect back to Iris. */
+  /** The app's setup URL: always a redirect back to Atlas. */
   @Get('setup')
   @Public()
   async setup(@Query() query: GitHubSetupQuery, @Res() response: Response) {

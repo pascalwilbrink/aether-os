@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Polis events
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Events Polis publishes to the `polis.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -74,6 +74,8 @@ channels:
       teamArchived: { $ref: "#/components/messages/teamArchived" }
       teamMemberAdded: { $ref: "#/components/messages/teamMemberAdded" }
       teamMemberRemoved: { $ref: "#/components/messages/teamMemberRemoved" }
+      agentPlacementChanged:
+        { $ref: "#/components/messages/agentPlacementChanged" }
 
 operations:
   publishPolisEvents:
@@ -108,6 +110,7 @@ operations:
       - $ref: "#/channels/polisEvents/messages/teamArchived"
       - $ref: "#/channels/polisEvents/messages/teamMemberAdded"
       - $ref: "#/channels/polisEvents/messages/teamMemberRemoved"
+      - $ref: "#/channels/polisEvents/messages/agentPlacementChanged"
 
 components:
   messages:
@@ -386,6 +389,16 @@ components:
             properties:
               eventType: { const: team-member.added }
               payload: { $ref: "#/components/schemas/TeamMemberAdded" }
+    agentPlacementChanged:
+      name: agent-placement.changed
+      summary: "An agent's department, teams or responsibilities changed (also when a responsibility's owner was deleted). The agent is the aggregate."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: agent-placement.changed }
+              payload: { $ref: "#/components/schemas/AgentPlacementChanged" }
     teamMemberRemoved:
       name: team-member.removed
       summary: "A person left a team (also when the person was deleted)."
@@ -605,6 +618,19 @@ components:
       properties:
         teamId: { $ref: "#/components/schemas/Uuid" }
         departmentIds:
+          type: array
+          items: { $ref: "#/components/schemas/Uuid" }
+    AgentPlacementChanged:
+      type: object
+      additionalProperties: false
+      required: [agentId, departmentId, teamIds]
+      properties:
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        departmentId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        teamIds:
           type: array
           items: { $ref: "#/components/schemas/Uuid" }
     TeamMemberAdded: { $ref: "#/components/schemas/TeamMemberChanged" }

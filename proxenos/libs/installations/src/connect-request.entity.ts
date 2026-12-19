@@ -16,7 +16,7 @@ export class ConnectRequestEntity {
   @Column({ type: 'text' })
   requestedBy: string;
 
-  /** A path in Iris to come back to. */
+  /** A path in Atlas to come back to. */
   @Column({ type: 'text' })
   returnTo: string;
 

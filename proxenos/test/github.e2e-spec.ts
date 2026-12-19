@@ -78,7 +78,7 @@ describe('GitHub: connecting, links, tokens, webhooks (e2e)', () => {
       code: 'code-77',
     });
     expect(res.headers.location).toBe(
-      `https://iris.test/orgs/${organizationId}?github=connected`,
+      `https://atlas.test/orgs/${organizationId}?github=connected`,
     );
     const owner = await asMember(app, organizationId, ['owner']);
     const repositories = (
@@ -195,7 +195,7 @@ describe('GitHub: connecting, links, tokens, webhooks (e2e)', () => {
     let state = await start(orgId, { returnTo: '/orgs/settings' });
     const res = await setup({ installation_id: '88', code: 'code-77', state });
     expect(res.headers.location).toBe(
-      'https://iris.test/orgs/settings?github=failed&reason=not-allowed',
+      'https://atlas.test/orgs/settings?github=failed&reason=not-allowed',
     );
     // A state works once.
     expect(

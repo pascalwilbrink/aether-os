@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { IsNull, Not, type Repository } from 'typeorm';
 
 import {
   ErgonEvents,
@@ -26,17 +26,24 @@ import { WorkItemsService } from './work-items.service.js';
 const FINISHED = ['succeeded', 'failed', 'cancelled'] as const;
 type Finished = (typeof FINISHED)[number];
 
+/** A task whose result waits for its review, or was approved and is being delivered. */
+const REVIEWED: readonly string[] = ['awaiting_review', 'delivering'];
+
 /**
  * The attempts at work (ergon/CLAUDE.md, WorkExecution): Hephaestus's tasks
  * whose `workContext` names a work item, and Kairos's workflow runs started
  * for one, followed from their owners' events (`hephaestus.events`,
  * `kairos.events`) in their order. The owners stay the source of truth;
  * Ergon never drives a task or a run. When either starts, its work item
- * moves to `in_progress` (from `backlog` or `todo`); when a task succeeds,
- * to `in_review` (from `in_progress`), for a person to decide; a failed or
- * cancelled task, and a workflow run's end, change only the record (a
- * workflow's task steps are tasks of their own, which move the work as any
- * task does). Those moves are Ergon's own (no actor).
+ * moves to `in_progress` (from `backlog` or `todo`). It follows a task's
+ * review: to `in_review` while its result waits for one, back to
+ * `in_progress` when it's sent back (or the task fails or is cancelled
+ * there). When a task succeeds it goes to `in_review`, for a person to
+ * decide, and on to `done` when one approved the task's result already
+ * (`finishReviewed`). A workflow run's end changes only the record (its task
+ * steps are tasks of their own, which move the work as any task does).
+ * Those moves are Ergon's own (no actor), but for that approval, which is
+ * the person's who gave it.
  */
 @Injectable()
 export class WorkExecutionsService {
@@ -249,6 +256,35 @@ export class WorkExecutionsService {
     }
     entity.updatedAt = new Date();
     await this.executions.save(entity);
+    await this.followReview(entity, event.payload);
+  }
+
+  /** The work goes to review with its task's result, and back with it. */
+  private async followReview(
+    entity: WorkExecutionEntity,
+    { from, to, reason }: HephaestusEvents.TaskStatusChanged,
+  ): Promise<void> {
+    if (to === 'awaiting_review') {
+      await this.workItems.advance(
+        entity.organizationId,
+        entity.workItemId,
+        ['submit'],
+        `Its agent's result waits for review (task ${entity.taskId})`,
+      );
+    } else if (
+      REVIEWED.includes(from) &&
+      !REVIEWED.includes(to) &&
+      to !== 'succeeded'
+    ) {
+      await this.workItems.advance(
+        entity.organizationId,
+        entity.workItemId,
+        ['request_changes'],
+        reason === 'changes-requested'
+          ? `Changes were requested on its agent's result (task ${entity.taskId})`
+          : `Its agent's task is ${to.replaceAll('_', ' ')} (task ${entity.taskId})`,
+      );
+    }
   }
 
   @OnDomainEvent('hephaestus.task.succeeded')
@@ -263,6 +299,7 @@ export class WorkExecutionsService {
       {
         primaryArtifactId: event.payload.primaryArtifactId,
       },
+      event.payload.approvedBy ?? null,
     );
   }
 
@@ -297,7 +334,8 @@ export class WorkExecutionsService {
   /**
    * Records how the task or workflow run ended, once per ending (a retried
    * task can end again), and for a task's success moves the work to
-   * `in_review`.
+   * `in_review`, and to `done` when `approvedBy` approved the result and
+   * nothing else is being done for it.
    */
   private async finish(
     entity: WorkExecutionEntity | null,
@@ -306,6 +344,7 @@ export class WorkExecutionsService {
     outcome: Partial<
       Pick<WorkExecutionEntity, 'failureReason' | 'primaryArtifactId'>
     >,
+    approvedBy: string | null = null,
   ): Promise<void> {
     if (!entity || sourceVersion < entity.sourceVersion) return;
     if (entity.finishedAt && entity.status === status) return;
@@ -347,6 +386,19 @@ export class WorkExecutionsService {
         ['submit'],
         `Its agent's task succeeded (task ${entity.taskId}); a person decides whether it's done`,
       );
+      const others = await this.executions.existsBy({
+        workItemId: item.id,
+        id: Not(entity.id),
+        finishedAt: IsNull(),
+      });
+      if (approvedBy && !others) {
+        await this.workItems.finishReviewed(
+          item.organizationId,
+          item.id,
+          approvedBy,
+          `Its agent's result was approved (task ${entity.taskId})`,
+        );
+      }
     }
   }
 

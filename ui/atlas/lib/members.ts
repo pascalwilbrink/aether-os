@@ -177,3 +177,48 @@ export function grantableProjectRoles(
     ? ["editor", "viewer"]
     : ["approver", "editor", "viewer"];
 }
+
+/** The organization roles a service account is given: it never manages the organization. */
+export const SERVICE_ACCOUNT_ROLES = ORGANIZATION_ROLES.filter(
+  ({ role }) => role === "member" || role === "viewer",
+);
+
+export const isServiceAccountRole = (value: unknown): value is OrganizationRole =>
+  SERVICE_ACCOUNT_ROLES.some((entry) => entry.role === value);
+
+/** A service account, with its organization membership if it has one. */
+export interface ServiceAccountRow {
+  account: ServiceAccount;
+  membership: Membership | null;
+}
+
+/** Every service account by name, with its organization role (none until it's given). */
+export function serviceAccountRows(
+  accounts: ServiceAccount[],
+  memberships: Membership[],
+): ServiceAccountRow[] {
+  const bySubject = new Map(
+    memberships
+      .filter((membership) => membership.subjectType === "service_account")
+      .map((membership) => [membership.subject, membership]),
+  );
+  return accounts
+    .map((account) => ({ account, membership: bySubject.get(account.id) ?? null }))
+    .sort((a, b) => a.account.name.localeCompare(b.account.name));
+}
+
+/** Service accounts that can be given a role in a project: active, in the organization, without one there. */
+export function accountsWithoutProjectRole(
+  rows: ServiceAccountRow[],
+  grants: ProjectMembership[],
+): ServiceAccount[] {
+  const granted = new Set(
+    grants.filter((g) => g.subjectType === "service_account").map((g) => g.subject),
+  );
+  return rows
+    .filter(
+      ({ account, membership }) =>
+        membership && account.status === "active" && !granted.has(account.id),
+    )
+    .map(({ account }) => account);
+}

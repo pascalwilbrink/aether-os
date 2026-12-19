@@ -71,6 +71,33 @@ export function drafts(artifacts: Artifact[]): Artifact[] {
   return artifacts.filter((artifact) => artifact.status === "draft");
 }
 
+/**
+ * The main draft whose decision also decides on this one: the agent's own
+ * texts beside it (Hephaestus's rule), unless a policy wants their approval.
+ */
+export function decidedWith(
+  artifact: Artifact,
+  artifacts: Artifact[],
+): Artifact | null {
+  if (
+    artifact.status !== "draft" ||
+    artifact.kind !== "text" ||
+    artifact.primary ||
+    artifact.approvalRequiredBy.some(({ source }) => source === "policy")
+  ) {
+    return null;
+  }
+  return (
+    drafts(artifacts).find(
+      (other) => other.primary && other.executionId === artifact.executionId,
+    ) ?? null
+  );
+}
+
+/** The drafts someone has to decide on before the task goes on. */
+export const toDecide = (artifacts: Artifact[]): Artifact[] =>
+  drafts(artifacts).filter((artifact) => !decidedWith(artifact, artifacts));
+
 /** `1,234` style, for token counts. */
 export function formatCount(value: number): string {
   return new Intl.NumberFormat("en").format(value);

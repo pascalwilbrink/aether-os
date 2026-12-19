@@ -2,23 +2,29 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { loadAccess } from "@/lib/access";
+import { listServiceAccounts } from "@/lib/api/pistis";
+import { listMemberships } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
-import { assignableRoles, withoutAccess } from "@/lib/members";
+import { assignableRoles, serviceAccountRows, withoutAccess } from "@/lib/members";
 import { orgPath } from "@/lib/pages";
 
 import { GrantForm } from "../../../components/role-forms";
 import { Card, Loading, PageHeader, Section } from "../../../components/ui";
 import { grantAccessAction } from "./actions";
 import { MemberControls } from "./member-controls";
+import { ServiceAccounts } from "./service-accounts";
 
 type Props = PageProps<"/orgs/[organizationId]/members">;
 
-/** Who may use the organization, with which role; giving and taking access. */
+/**
+ * Who may use the organization, with which role; giving and taking access;
+ * and its service accounts, which tasks and automations run as.
+ */
 export default function Members({ params }: Props) {
   return (
     <>
       <PageHeader
-        title="Members"
+        title="Users & accounts"
         description="Who can use the organization, and with which role. Roles in a project are on the project's page."
       />
       <Suspense fallback={<Loading />}>
@@ -34,10 +40,12 @@ async function Content({ params }: Pick<Props, "params">) {
     organizationId,
     orgPath(organizationId, "/members"),
   );
-  const { members, memberships, persons, me } = await loadAccess(
-    session,
-    organizationId,
-  );
+  const [{ members, memberships, persons, me }, accounts, accountMemberships] =
+    await Promise.all([
+      loadAccess(session, organizationId),
+      listServiceAccounts(session.accessToken, organizationId),
+      listMemberships(session.accessToken, organizationId, "service_account"),
+    ]);
   const candidates = withoutAccess(persons, memberships);
 
   return (
@@ -90,11 +98,11 @@ async function Content({ params }: Pick<Props, "params">) {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-zinc-500">
-          Service accounts, which tasks and automations run as, are managed in
-          Iris.
-        </p>
       </Section>
+      <ServiceAccounts
+        organizationId={organizationId}
+        rows={serviceAccountRows(accounts, accountMemberships)}
+      />
     </div>
   );
 }

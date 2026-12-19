@@ -63,6 +63,7 @@ Rules:
 | `person.created` / `person.updated` / `person.deleted` | `personId`, and `userId` (the linked Pistis user, or null) and `departmentIds` on created and updated; IDs only, no personal data. `person.updated` is also re-sent for every person, at the same version, by `POST /v1/persons/announce` (the backfill) | Ergon (whom work can be assigned to); later Kerykes, Seshat |
 | `team.created` / `team.updated` / `team.archived` | `teamId`, `departmentIds` | Ergon (`team.archived`: ends the team's assignments); later Kerykes, Iris |
 | `team-member.added` / `team-member.removed` | `teamId`, `personId`; removed also when the person was deleted | later Kerykes, Iris |
+| `agent-placement.changed` | `agentId` (Agora's, the aggregate), `departmentId` (or null), `teamIds`; also when only its responsibilities changed, or their owner was deleted (read them from Polis) | later Iris, Ergon |
 | `project.department-changed` | `projectId`, `from`, `to` (department IDs or null) | Seshat (which department's knowledge a project sees) |
 | `department.created` / `department.updated` / `department.archived` | `departmentId` (and `slug` on `department.created`) | Seshat (planned), Iris |
 | `membership.granted` | `principal`, `scope` (organization or project), `roles` | Pistis, Iris, Kerykes |
@@ -139,10 +140,10 @@ Published so far (`../contracts/hephaestus.asyncapi.yaml`): `task.created` (with
 |---|---|---|
 | `task.created` | `taskId`, `parentTaskId`, `topLevelTaskId`, `automationId`, `agentVersionId`, `taskTemplateVersion`, `idempotencyKey`, `workContext` (the Ergon work item it's done for, or null) | Kairos (correlate its command), Kriterion (an evaluation's result), Iris, Ergon (a task with a `workContext` becomes an execution of its work item) |
 | `task.create-rejected` | `idempotencyKey`, `code`, `message` | Kairos, Kriterion |
-| `task.status-changed` | `taskId`, `from`, `to`, `reason` | Iris, Ergon (its executions' status) |
+| `task.status-changed` | `taskId`, `from`, `to`, `reason` | Iris, Ergon (its executions' status; its work item follows the task's review) |
 | `task.awaiting-review` | `taskId`, `topLevelTaskId`, `requestedBy`, draft artifact IDs, `round` | Kerykes, Iris, Kriterion |
 | `task.verified` | `taskId`, `executionId`, `round`, per-criterion `key` and `outcome` | Kriterion |
-| `task.succeeded` | `taskId`, `requestedBy`, `primaryArtifactId`, `artifactIds`, `costUsd` | Kriterion, Kairos, Iris, Kerykes, Ergon (its work item to `in_review`) |
+| `task.succeeded` | `taskId`, `requestedBy`, `primaryArtifactId`, `artifactIds`, `approvedBy` (who approved the primary artifact, or null), `costUsd` | Kriterion, Kairos, Iris, Kerykes, Ergon (its work item to `in_review`, or `done` when a person approved the result) |
 | `task.failed` | `taskId`, `topLevelTaskId`, `requestedBy`, `automationId`, `failureReason`, `partialArtifactIds` | Kriterion, Kairos, Iris, Kerykes, Ergon |
 | `task.cancelled` | `taskId`, `cancelledBy` | Kairos, Iris, Ergon, Kriterion |
 | `task.paused` / `task.resumed` | `taskId`, `topLevelTaskId`, the budget `scope` that ran out | Kerykes, Kairos, Iris |

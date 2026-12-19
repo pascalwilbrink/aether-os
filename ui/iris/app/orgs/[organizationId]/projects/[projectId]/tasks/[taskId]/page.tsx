@@ -25,6 +25,8 @@ import { originLabel } from "@/lib/plans";
 import { traceLinks } from "@/lib/traces";
 import {
   artifactsByExecution,
+  decidedWith,
+  toDecide,
   blockedHosts,
   failureLabel,
   formatCost,
@@ -76,6 +78,7 @@ async function TaskView({
   const viewers = config.traceViewers;
   const ref = { organizationId, projectId, taskId };
   const groups = artifactsByExecution(executions.items, artifacts.items);
+  const waiting = toDecide(artifacts.items);
   const who = (sub: string) => (sub === session.sub ? "you" : sub);
 
   return (
@@ -137,7 +140,7 @@ async function TaskView({
               <Link
                 href={
                   task.pausedFor === "project"
-                    ? `${projectPath}#budget`
+                    ? `${projectPath}/settings#budget`
                     : task.pausedFor === "agent"
                       ? `/orgs/${organizationId}/agents/${task.agentId}#budget`
                       : `/orgs/${organizationId}/budget`
@@ -251,6 +254,12 @@ async function TaskView({
 
       <section className="space-y-4">
         <h2 className="font-medium">Artifacts</h2>
+        {task.status === "awaiting_review" && waiting.length > 0 ? (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Waiting for your decision on{" "}
+            {waiting.map((artifact) => `“${artifact.title}”`).join(", ")}.
+          </p>
+        ) : null}
         {groups.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Nothing yet.
@@ -299,11 +308,19 @@ async function TaskView({
                         : ""}
                     </p>
                   ) : null}
-                  {artifact.status === "draft" ? (
+                  {artifact.status !== "draft" ? null : decidedWith(
+                      artifact,
+                      artifacts.items,
+                    ) ? (
+                    <p className="text-sm text-amber-700 dark:text-amber-300">
+                      Decided together with “
+                      {decidedWith(artifact, artifacts.items)?.title}”.
+                    </p>
+                  ) : (
                     <ReviewForm
                       artifact={{ ...ref, artifactId: artifact.id }}
                     />
-                  ) : null}
+                  )}
                 </article>
               ))}
             </div>

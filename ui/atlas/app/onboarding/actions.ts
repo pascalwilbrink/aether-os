@@ -1,0 +1,114 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import {
+  completeOnboarding,
+  createOrganization,
+  createProject,
+  createStructure,
+  currentOnboarding,
+  inviteColleagues,
+  setModelKey,
+  skipStep,
+  startOnboarding,
+  type InvitationsRequest,
+  type ModelKeyRequest,
+  type Onboarding,
+  type OrganizationRequest,
+  type ProjectRequest,
+  type SkippableStep,
+  type StructureRequest,
+} from "@/lib/api/initium";
+import { messageOf } from "@/lib/api/messages";
+import { requireSession } from "@/lib/auth/current";
+
+// Each Server Function checks the session itself: it's its own endpoint.
+// Initium validates every request, and Polis and Pylon check the person's
+// permissions, since all of it happens with their own token.
+
+const PATH = "/onboarding";
+
+export interface StepState {
+  error?: string;
+}
+
+/** Runs a step, then shows the next one; a refusal is shown where it happened. */
+async function run(
+  step: (token: string) => Promise<Onboarding>,
+  next: (onboarding: Onboarding) => string = () => PATH,
+): Promise<StepState> {
+  const { accessToken } = await requireSession(PATH);
+  let onboarding: Onboarding;
+  try {
+    onboarding = await step(accessToken);
+  } catch (error) {
+    const message = messageOf(error);
+    // A step can be refused half way: show what it made already.
+    revalidatePath(PATH);
+    return { error: message };
+  }
+  redirect(next(onboarding));
+}
+
+/**
+ * Starts the onboarding (only now, so just looking starts nothing) and
+ * creates the organization; then a sign-in for a token scoped to it, which
+ * every later step needs.
+ */
+export async function organizationAction(
+  body: OrganizationRequest,
+): Promise<StepState> {
+  return run(
+    async (token) => {
+      const { id } =
+        (await currentOnboarding(token)) ?? (await startOnboarding(token));
+      return createOrganization(token, id, body);
+    },
+    ({ organizationId }) =>
+      `/auth/sign-in?organization=${organizationId}&returnTo=${encodeURIComponent(PATH)}`,
+  );
+}
+
+export async function structureAction(
+  id: string,
+  body: StructureRequest,
+): Promise<StepState> {
+  return run((token) => createStructure(token, id, body));
+}
+
+export async function projectAction(
+  id: string,
+  body: ProjectRequest,
+): Promise<StepState> {
+  return run((token) => createProject(token, id, body));
+}
+
+export async function modelKeyAction(
+  id: string,
+  body: ModelKeyRequest,
+): Promise<StepState> {
+  return run((token) => setModelKey(token, id, body));
+}
+
+export async function invitationsAction(
+  id: string,
+  body: InvitationsRequest,
+): Promise<StepState> {
+  return run((token) => inviteColleagues(token, id, body));
+}
+
+export async function skipAction(
+  id: string,
+  step: SkippableStep,
+): Promise<StepState> {
+  return run((token) => skipStep(token, id, step));
+}
+
+export async function completeAction(id: string): Promise<StepState> {
+  return run(
+    (token) => completeOnboarding(token, id),
+    ({ organizationId }) => `/orgs/${organizationId}`,
+  );
+}

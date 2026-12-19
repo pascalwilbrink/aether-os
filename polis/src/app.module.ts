@@ -17,6 +17,7 @@ import {
 import { DepartmentsModule } from '@polis/departments';
 import { MembershipsModule } from '@polis/memberships';
 import { PersonsModule } from '@polis/persons';
+import { AgentPlacementsModule } from '@polis/agent-placements';
 import { TeamsModule } from '@polis/teams';
 import { OrganizationsModule } from '@polis/organizations';
 import { ProjectMembershipsModule } from '@polis/project-memberships';
@@ -90,6 +91,7 @@ export const PISTIS_SUBSCRIPTIONS = USER_EVENTS;
     UsersModule,
     PersonsModule,
     TeamsModule,
+    AgentPlacementsModule,
   ],
 })
 export class AppModule {}

@@ -224,6 +224,20 @@ export class TeamsService {
     });
   }
 
+  /** For what joins a team: it's the organization's (404) and active (`TEAM_ARCHIVED`), and stays so until the transaction ends. */
+  async assertActive(organizationId: string, teamId: string): Promise<void> {
+    const entity = await this.teams.findOne({
+      where: { id: teamId, organizationId },
+      lock: { mode: 'pessimistic_read' },
+    });
+    if (!entity) {
+      throw new NotFoundException(`Team ${teamId} not found`);
+    }
+    if (entity.status !== 'active') {
+      throw new TeamArchivedError(teamId);
+    }
+  }
+
   /** An active team, locked (shared would do for members; one lock mode keeps it simple). */
   private async loadActive(
     organizationId: string,

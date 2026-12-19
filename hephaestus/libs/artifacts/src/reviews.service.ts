@@ -43,6 +43,10 @@ const STATUS: Record<Decision, 'final' | 'rejected' | 'changes_requested'> = {
  *   back, the agent runs again with the comments (`revise`), else it
  *   succeeds with every final artifact and its last round's primary one.
  *
+ * Deciding on the primary draft also decides on the agent's own texts beside
+ * it (its answer, a summary), unless a policy asked for their approval:
+ * they say the same about the same result.
+ *
  * Approving makes a draft `final` at once: delivered, like any final
  * artifact, whatever happens to the task afterwards.
  */
@@ -93,6 +97,9 @@ export class ReviewsService {
       decidedAt: new Date().toISOString(),
     };
     await this.artifactsService.setStatus(artifact, STATUS[decision]);
+    if (artifact.primary && decision !== 'rejected') {
+      await this.settleTexts(artifact);
+    }
 
     if (decision === 'rejected') {
       await this.tasks.transition(organizationId, taskId, 'fail', 'rejected', {
@@ -109,6 +116,29 @@ export class ReviewsService {
     );
   }
 
+  /** The round's other text drafts take the primary one's decision, without its comments. */
+  private async settleTexts(primary: ArtifactEntity): Promise<void> {
+    const review = primary.review!;
+    const texts = await this.artifacts.find({
+      where: {
+        taskId: primary.taskId,
+        executionId: primary.executionId,
+        kind: 'text',
+        primary: false,
+        status: 'draft',
+      },
+      order: { createdAt: 'ASC', id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const text of texts) {
+      if (text.approvalRequiredBy.some(({ source }) => source === 'policy')) {
+        continue;
+      }
+      text.review = { ...review, comments: [] };
+      await this.artifactsService.setStatus(text, STATUS[review.decision]);
+    }
+  }
+
   /** After a decision that didn't end the task: wait, revise or succeed. */
   private async moveOn(
     organizationId: string,
@@ -123,7 +153,7 @@ export class ReviewsService {
     }
     const round = await this.artifacts.find({
       where: { executionId },
-      select: { id: true, status: true, primary: true },
+      select: { id: true, status: true, primary: true, review: true },
     });
     if (round.some((artifact) => artifact.status === 'changes_requested')) {
       await this.tasks.transition(organizationId, taskId, 'revise', null, {
@@ -152,8 +182,14 @@ export class ReviewsService {
       outcome: {
         primaryArtifactId: primary.id,
         artifactIds: await this.artifactsService.finalIds(taskId),
+        approvedBy: this.approverOf(primary),
       },
     });
+  }
+
+  /** Who approved it; null when it needed no approval. */
+  private approverOf({ review }: ArtifactEntity): string | null {
+    return review?.decision === 'approved' ? review.decidedBy : null;
   }
 
   /**

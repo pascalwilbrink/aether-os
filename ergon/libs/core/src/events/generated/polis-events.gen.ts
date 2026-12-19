@@ -2,6 +2,15 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `agent-placement.changed`.
+ */
+export interface AgentPlacementChanged {
+  agentId: string;
+  departmentId: string | null;
+  teamIds: string[];
+}
+
+/**
  * Payload of `department.archived`.
  */
 export interface DepartmentArchived {
@@ -344,6 +353,7 @@ export interface TeamUpdated {
 
 /** Every Polis event type, mapped to its payload. */
 export interface PolisEventPayloads {
+  'agent-placement.changed': AgentPlacementChanged;
   'department.archived': DepartmentArchived;
   'department.created': DepartmentCreated;
   'department.updated': DepartmentUpdated;
@@ -378,6 +388,7 @@ export type PolisEventType = keyof PolisEventPayloads;
 
 /** Every Polis event type in the spec. */
 export const POLIS_EVENT_TYPES = [
+  'agent-placement.changed',
   'department.archived',
   'department.created',
   'department.updated',

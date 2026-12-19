@@ -244,7 +244,7 @@ describe('notification rules', () => {
     const project = budget('project', PROJECT, null);
     expect(project).toMatchObject({
       projectId: PROJECT,
-      link: `/orgs/${ORG}/projects/${PROJECT}#budget`,
+      link: `/orgs/${ORG}/projects/${PROJECT}/settings#budget`,
     });
     expect(project.render('Website').body).toBe(
       '$80.50 of $100.00 of the budget of Website this month is used.',

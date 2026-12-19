@@ -17,7 +17,7 @@ Status: agreed design, being built. Proxenos (`../proxenos`) connects the GitHub
 
 ## Connecting a repository
 
-1. An organization admin (`org:manage`) starts "Connect GitHub" in Iris. Proxenos redirects to the GitHub App's installation page with a **signed, single-use `state`** that names the organization.
+1. An organization admin (`org:manage`) starts "Connect GitHub" in Atlas (Integrations). Proxenos redirects to the GitHub App's installation page with a **signed, single-use `state`** that names the organization.
 2. On the setup callback, Proxenos checks the `state`, and checks with GitHub (using the installing user's OAuth token) that this user can really administer the installation. Without that check, anyone could attach someone else's installation ID to their organization.
 3. Proxenos records the **installation** for the organization: installation ID, account (GitHub organization or user), and the repositories it covers.
 4. A project admin links one or more of those repositories to a project (`project:manage`). A project with a linked repository is "repository-backed" in the sense of `tasks.md` (documents live in the repository).

@@ -31,7 +31,7 @@ export const zEnv = z
     PISTIS_CLIENT_ID: z.string().min(1).default('proxenos'),
     PISTIS_CLIENT_SECRET: z.string().min(16),
     /** Where people are sent back to after connecting GitHub. */
-    IRIS_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+    ATLAS_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3012'),
 
     /**
      * The GitHub App (docs/git.md). Without `GITHUB_APP_ID` GitHub isn't

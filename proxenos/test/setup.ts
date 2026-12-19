@@ -19,7 +19,7 @@ process.env.PISTIS_ISSUER = tokens.issuer;
 process.env.PISTIS_JWKS = JSON.stringify(tokens.jwks);
 process.env.PISTIS_CLIENT_SECRET = 'not-used-polis-is-faked';
 process.env.POLIS_URL = 'http://polis.invalid';
-process.env.IRIS_URL = 'https://iris.test';
+process.env.ATLAS_URL = 'https://atlas.test';
 
 // A GitHub in the test process, for this file's tests.
 process.env.GITHUB_APP_ID = APP_ID;

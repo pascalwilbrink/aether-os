@@ -159,7 +159,7 @@ What people do with it, step by step and service by service, is in [`docs/journe
 |---|---|---|
 | Postgres | 5432 | One database per service (`aether` / `aether`) |
 | RabbitMQ | 5672 (UI 15672) | Events and commands between services (`aether` / `aether`) |
-| OpenBao | 8200 | Secrets: provider keys, credentials (dev mode, token `dev-root-token`) |
+| OpenBao | 8200 | Secrets: provider keys, credentials (token `dev-root-token`) |
 | OPA | 8181 | Policy evaluation |
 | OpenTelemetry Collector | 4317 (gRPC), 4318 (HTTP) | Traces and logs from every service |
 | Jaeger | 16686 | Traces |

@@ -291,6 +291,7 @@ Reviewing a draft has three answers, all requiring `task:approve`:
 | Reject | The draft becomes `rejected`. The task decides what to do next, like any other failure of its work (see Subtask failure). |
 | Request changes | The draft becomes `changes_requested`, with the reviewer's comments attached. Hephaestus resumes the task's agent with the comments, and the agent produces a **new draft** with `revisionOf` pointing at the old one. |
 
+- **One decision per round:** approving the primary draft, or requesting changes on it, also decides on the agent's other `text` drafts of that round (its answer, a summary), unless a policy requires their approval. Other kinds are decided on their own.
 - Artifacts stay immutable: a revision is a new artifact, and the chain of `revisionOf` links is the review history. Iris shows it like the rounds of a PR review.
 - Comments can be general or point into the artifact (a line of a file, a requirement in a spec, an entry in a plan).
 - While waiting for review, and while revising, the task is not finished: it only succeeds once its drafts are `final`.

@@ -48,7 +48,7 @@ export function NewTaskForm({
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         {agents.length === 0
           ? "A task needs an agent with a published version: create one under Agents, on the organization's page."
-          : "A task runs as a service account with a role in this project: give one a role under Access, above."}
+          : "A task runs as a service account with a role in this project: give one a role under Access, on the project's Settings tab. Owners and admins create them in Atlas, under Users & accounts."}
       </p>
     );
   }

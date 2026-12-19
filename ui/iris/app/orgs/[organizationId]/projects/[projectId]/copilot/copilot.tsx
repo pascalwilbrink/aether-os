@@ -268,7 +268,7 @@ const openPageArgs = z.object({
   path: z
     .string()
     .describe(
-      'A page of this project, relative to it: "" for the project, "tasks/{taskId}", "knowledge", "knowledge/{itemId}", "sessions", "automations/{automationId}" or "templates/{templateId}".',
+      'A page of this project, relative to it: "" for the project, "tasks/{taskId}", "knowledge", "knowledge/{itemId}", "sessions", "automations", "automations/{automationId}" or "templates/{templateId}".',
     ),
 });
 

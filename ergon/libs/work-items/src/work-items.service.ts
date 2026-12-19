@@ -357,6 +357,33 @@ export class WorkItemsService {
     }
   }
 
+  /**
+   * Finishes work in review whose result a person approved where it was made
+   * (a task's review in Hephaestus), as that person (`sub`): it isn't asked
+   * twice. It stays in review for someone else when the work has reviewers
+   * and they aren't one, and while a child is open.
+   */
+  async finishReviewed(
+    organizationId: string,
+    workItemId: string,
+    sub: string,
+    reason: string,
+  ): Promise<void> {
+    const entity = await this.items.get(organizationId, workItemId, true);
+    if (!(await this.assignments.mayApprove(entity, sub))) return;
+    const openChildren = await this.items.hasOpenChildren(entity.id);
+    const decision = decideTransition(entity, 'approve', () => openChildren);
+    if ('to' in decision) {
+      await this.apply(entity, 'approve', decision.to, reason, {
+        sub,
+        subType: 'user',
+        agentId: null,
+        agentVersionId: null,
+        taskId: null,
+      });
+    }
+  }
+
   /** Moves the work item, records it and announces it. */
   private async apply(
     entity: WorkItemEntity,

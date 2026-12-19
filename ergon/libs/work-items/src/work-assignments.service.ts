@@ -123,6 +123,24 @@ export class WorkAssignmentsService {
       : Promise.resolve(false);
   }
 
+  /** Whether `sub`'s approval settles the work: it has no reviewers, or they're one. */
+  async mayApprove(item: WorkItemEntity, sub: string): Promise<boolean> {
+    const reviewers = await this.assignments.findBy({
+      workItemId: item.id,
+      role: 'reviewer',
+      status: 'active',
+    });
+    for (const { assigneeKind, assigneeId } of reviewers) {
+      if (
+        assigneeKind === 'person' &&
+        (await this.directory.isPersonOf(item.organizationId, assigneeId, sub))
+      ) {
+        return true;
+      }
+    }
+    return reviewers.length === 0;
+  }
+
   /** The active responsible assignee of a work item, if any. */
   async responsibleOf(workItemId: string): Promise<Assignee | null> {
     return (await this.responsibleFor([workItemId])).get(workItemId) ?? null;

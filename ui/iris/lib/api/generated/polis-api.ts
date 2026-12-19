@@ -364,6 +364,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/agent-placements/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Where an agent sits in the organization: its department, its teams
+         *     and what it's responsible for. An agent that was never placed has an
+         *     empty placement at version 0.
+         */
+        get: operations["getAgentPlacement"];
+        /**
+         * @description Replaces the whole placement. A department or team the agent joins
+         *     must be active (`DEPARTMENT_ARCHIVED`, `TEAM_ARCHIVED`); one it stays
+         *     in may be archived. Owners are persons of the organization; deleting
+         *     a person leaves their responsibilities without an owner. Unchanged →
+         *     no new version and no event. A placement grants nothing.
+         */
+        put: operations["updateAgentPlacement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/teams": {
         parameters: {
             query?: never;
@@ -930,6 +962,34 @@ export interface components {
             description: string;
             /** @default [] */
             departmentIds: components["schemas"]["TeamDepartmentIds"];
+        };
+        AgentResponsibility: {
+            description: string;
+            /**
+             * Format: uuid
+             * @description The person answering for it, if any.
+             */
+            ownerPersonId: string | null;
+        };
+        UpdateAgentPlacementRequest: {
+            /** Format: uuid */
+            departmentId: string | null;
+            teamIds: string[];
+            responsibilities: components["schemas"]["AgentResponsibility"][];
+        };
+        AgentPlacementResponse: {
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            departmentId: string | null;
+            teamIds: string[];
+            responsibilities: components["schemas"]["AgentResponsibility"][];
+            /** @description Null when it was never placed. */
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description 0 when it was never placed; its `ETag`. */
+            version: number;
         };
         UpdateTeamRequest: {
             name: string;
@@ -1997,6 +2057,78 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getAgentPlacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPlacementResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAgentPlacement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentPlacementRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPlacementResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
         };
     };
     listTeams: {

@@ -233,6 +233,7 @@ export class ExecutionsService {
         outcome: {
           primaryArtifactId: outcome.primaryArtifactId,
           artifactIds: await this.artifacts.finalIds(source.taskId),
+          approvedBy: null,
         },
       },
     );
@@ -579,7 +580,11 @@ export class ExecutionsService {
     options: {
       notBefore?: Date;
       failureReason?: TaskFailureReason;
-      outcome?: { primaryArtifactId: string; artifactIds: string[] };
+      outcome?: {
+        primaryArtifactId: string;
+        artifactIds: string[];
+        approvedBy: string | null;
+      };
       draftArtifactIds?: string[];
       pausedFor?: BudgetScope;
     } = {},

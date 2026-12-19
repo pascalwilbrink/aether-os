@@ -17,3 +17,6 @@ next-env.d.ts
 
 # Local SQLite databases
 data/
+
+# Private keys (a GitHub App's): they belong in OpenBao
+*.pem

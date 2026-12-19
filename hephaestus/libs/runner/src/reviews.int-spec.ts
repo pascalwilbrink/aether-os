@@ -317,6 +317,93 @@ describe('Reviews (Postgres)', () => {
     ]);
   });
 
+  /** The data (primary), with the agent's own words beside it. */
+  const dataWithNotes = async ({
+    artifacts: sink,
+    revisions,
+  }: AgentRunInput) => {
+    await sink.submit({
+      kind: 'json',
+      title: 'Data',
+      content: { rows: 2 },
+      primary: true,
+      revisionOf: revisions[0]?.id,
+    });
+    await sink.submit({
+      kind: 'text',
+      format: 'markdown',
+      title: 'Notes',
+      content: 'What I did.',
+    });
+    return { outcome: 'completed' as const, summary: 'Done.' };
+  };
+
+  it("decides on the agent's texts with the main result, and says who approved", async () => {
+    runtime.behaviour = dataWithNotes;
+    const created = await createTask(['*']);
+    await runOnce();
+    const [data, notes] = await artifactsOf(created.id);
+    expect([data.status, notes.status]).toEqual(['draft', 'draft']);
+
+    // Sent back: the agent starts at once, with only what has comments.
+    await decide(created.id, data.id, 'changes_requested');
+    await expect(task(created.id)).resolves.toMatchObject({ status: 'queued' });
+    await runOnce();
+    expect(runtime.runs[1].revisions.map(({ id }) => id)).toEqual([data.id]);
+
+    const [, sentBack, revised] = await artifactsOf(created.id);
+    expect(sentBack).toMatchObject({
+      id: notes.id,
+      status: 'changes_requested',
+      review: { comments: [], decidedBy: 'reviewer-1' },
+    });
+    await decide(created.id, revised.id, 'approved');
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'succeeded',
+      primaryArtifactId: revised.id,
+    });
+    expect((await artifactsOf(created.id)).map((a) => a.status)).toEqual([
+      'changes_requested',
+      'changes_requested',
+      'final',
+      'final',
+    ]);
+    const succeeded = (
+      (await moduleRef
+        .get(DataSource)
+        .query('SELECT message FROM outbox ORDER BY created_at, id')) as {
+        message: { eventType: string; payload: Record<string, unknown> };
+      }[]
+    ).find((row) => row.message.eventType === 'task.succeeded');
+    expect(succeeded?.message.payload).toMatchObject({
+      primaryArtifactId: revised.id,
+      approvedBy: 'reviewer-1',
+    });
+  });
+
+  it('still asks about a text a policy wants approved', async () => {
+    runtime.behaviour = dataWithNotes;
+    const created = await createTask(['*']);
+    await runOnce();
+    const [data, notes] = await artifactsOf(created.id);
+    await moduleRef
+      .get(DataSource)
+      .query(`UPDATE artifacts SET approval_required_by = $2 WHERE id = $1`, [
+        notes.id,
+        JSON.stringify([{ source: 'policy', policyId: 'p', reason: null }]),
+      ]);
+
+    await decide(created.id, data.id, 'approved');
+
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'awaiting_review',
+    });
+    await decide(created.id, notes.id, 'approved');
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'succeeded',
+    });
+  });
+
   it("links an agent's answer to the answer a reviewer sent back", async () => {
     // An agent that only answers (no submit_artifact).
     runtime.behaviour = ({ revisions }) =>

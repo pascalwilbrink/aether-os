@@ -526,17 +526,23 @@ export class ArtifactsService {
   }
 
   /** What a delivered task succeeds with: its latest final primary artifact, and all its final ones. */
-  async outcome(
-    taskId: string,
-  ): Promise<{ primaryArtifactId: string; artifactIds: string[] }> {
+  async outcome(taskId: string): Promise<{
+    primaryArtifactId: string;
+    artifactIds: string[];
+    approvedBy: string | null;
+  }> {
     const primary = await this.artifacts.findOneOrFail({
       where: { taskId, status: 'final', primary: true },
       order: { createdAt: 'DESC', id: 'DESC' },
-      select: { id: true },
+      select: { id: true, review: true },
     });
     return {
       primaryArtifactId: primary.id,
       artifactIds: await this.finalIds(taskId),
+      approvedBy:
+        primary.review?.decision === 'approved'
+          ? primary.review.decidedBy
+          : null,
     };
   }
 
@@ -590,7 +596,8 @@ export class ArtifactsService {
 
   /**
    * What reviewers sent back and the agent hasn't revised yet: the input of
-   * a revision run, with the reviewers' comments (`review`).
+   * a revision run, with the reviewers' comments (`review`). One sent back
+   * along with the main result has none of its own: nothing to revise.
    */
   async revisionRequests(taskId: string): Promise<ArtifactResponse[]> {
     const sentBack = await this.artifacts.find({
@@ -613,7 +620,11 @@ export class ArtifactsService {
       ).map((artifact) => artifact.revisionOf),
     );
     return sentBack
-      .filter((artifact) => !revised.has(artifact.id))
+      .filter(
+        (artifact) =>
+          !revised.has(artifact.id) &&
+          (artifact.review?.comments.length ?? 0) > 0,
+      )
       .map((artifact) => this.mapper.toResponse(artifact));
   }
 

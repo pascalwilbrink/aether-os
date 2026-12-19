@@ -40,8 +40,23 @@ export const AGORA_MESSAGES: Record<string, string> = {
   SKILL_ARCHIVED: "One of the skills is archived.",
 };
 
+/** Messages for Initium's problem codes, and those it passes on from Polis and Pylon (`contracts/initium.openapi.yaml`). */
+export const INITIUM_MESSAGES: Record<string, string> = {
+  ORGANIZATION_SLUG_TAKEN: "Another organization has that slug.",
+  PROJECT_SLUG_TAKEN: "Another project has that slug.",
+  MODEL_KEY_INVALID: "The provider doesn't accept that key.",
+  ONBOARDING_CLOSED: "This onboarding is finished already.",
+  ORGANIZATION_REQUIRED: "Create the organization first.",
+  STEP_DONE: "This step is done already. Reload the page to go on.",
+  STEP_IN_PROGRESS: "A step is half done: finish it first.",
+  STEP_PLAN_CHANGED:
+    "Part of this step exists already and can't be changed here. Reload the page to see what.",
+  ORGANIZATION_TOKEN_REQUIRED:
+    "You're signed in to another organization. Reload the page to go on.",
+};
+
 /**
- * A message for people from an API error: Polis's or Agora's code, then common
+ * A message for people from an API error: Polis's, Agora's or Initium's code, then common
  * statuses. Anything that isn't an API error (a redirect) is thrown on.
  */
 export function messageOf(error: unknown): string {
@@ -53,6 +68,9 @@ export function messageOf(error: unknown): string {
   }
   if (error.code && AGORA_MESSAGES[error.code]) {
     return AGORA_MESSAGES[error.code];
+  }
+  if (error.code && INITIUM_MESSAGES[error.code]) {
+    return INITIUM_MESSAGES[error.code];
   }
   if (error.status === 403) {
     return "You aren't allowed to do that.";

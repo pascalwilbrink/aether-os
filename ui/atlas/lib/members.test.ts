@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { Membership, Person, ProjectMembership } from "./api/polis";
 import {
+  accountsWithoutProjectRole,
   assignableRoles,
   grantableProjectRoles,
   highestRole,
   members,
   projectGrants,
+  serviceAccountRows,
   withoutAccess,
   withoutProjectRole,
 } from "./members";
@@ -121,5 +123,46 @@ describe("members", () => {
       ["Ada", "p@example.com"],
       ["Triage bot", "Service account"],
     ]);
+  });
+});
+
+describe("service accounts", () => {
+  const account = (id: string, status: "active" | "disabled" = "active") => ({
+    id,
+    organizationId: "o",
+    name: id,
+    description: "",
+    status,
+    createdBy: "x",
+    createdAt: "",
+    updatedAt: "",
+  });
+  const inOrganization = (id: string) => ({
+    ...membership(id, ["member"]),
+    subjectType: "service_account" as const,
+  });
+
+  it("lists every one by name, with its membership if it has one", () => {
+    const rows = serviceAccountRows(
+      [account("triage"), account("ci")],
+      [inOrganization("triage"), membership("ci", ["owner"])],
+    );
+    expect(rows.map((row) => [row.account.id, row.membership?.id])).toEqual([
+      ["ci", undefined],
+      ["triage", "m-triage"],
+    ]);
+  });
+
+  it("offers a project those that can use a role there", () => {
+    const rows = serviceAccountRows(
+      [account("free"), account("granted"), account("off", "disabled"), account("outside")],
+      ["free", "granted", "off"].map(inOrganization),
+    );
+    expect(
+      accountsWithoutProjectRole(rows, [
+        { ...grant("granted"), subjectType: "service_account" },
+        grant("free"), // a person who happens to have that ID
+      ]).map(({ id }) => id),
+    ).toEqual(["free"]);
   });
 });

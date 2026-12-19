@@ -129,6 +129,53 @@ describe("draftFromVersion", () => {
   });
 });
 
+describe("the sandbox's settings", () => {
+  const runtime = {
+    executionMode: "coding" as const,
+    sandboxRequired: true,
+    sandboxImage: "aether-os/sandbox-php",
+    sandboxMemoryMb: 4096,
+    sandboxWorkspaceMb: 2048,
+    maxSteps: 80,
+  };
+  const version = {
+    instructions: "Build.",
+    model: { provider: "openai", model: "gpt-5" },
+    capabilities: [],
+    tools: [],
+    skills: [],
+    runtime,
+    policySetVersionId: "pin-1",
+  };
+
+  it("keeps them, the steps and the policy pin in the next version", () => {
+    const result = agentRequest(draftFromVersion({ name: "Dev", description: "" }, version));
+    expect("request" in result && result.request.version).toMatchObject({
+      runtime,
+      policySetVersionId: "pin-1",
+    });
+  });
+  it("leaves them out without a sandbox, and for the defaults", () => {
+    const draft = draftFromVersion({ name: "Dev", description: "" }, version);
+    const without = agentRequest({ ...draft, sandboxRequired: false, maxSteps: "" });
+    expect("request" in without && without.request.version.runtime).toEqual({
+      provider: "mastra",
+      executionMode: "coding",
+      sandboxRequired: false,
+    });
+  });
+  it("checks the numbers", () => {
+    const sandbox = { sandboxRequired: true };
+    expect(stepError(ready({ maxSteps: "201" }), "configuration")).toMatch(/1 to 200/);
+    expect(
+      stepError(ready({ ...sandbox, sandboxMemoryMb: "2 GB" }), "configuration"),
+    ).toMatch(/memory/);
+    expect(
+      stepError(ready({ ...sandbox, sandboxWorkspaceMb: "8" }), "configuration"),
+    ).toMatch(/at least 16/);
+  });
+});
+
 describe("editPlan", () => {
   const current = ready();
   it("renames, writes a version, or publishes the draft as needed", () => {

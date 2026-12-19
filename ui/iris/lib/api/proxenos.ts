@@ -6,7 +6,6 @@ import { call } from "./http";
 
 /** Proxenos types, generated from ../contracts/proxenos.openapi.yaml. */
 export type ProxenosSchemas = components["schemas"];
-export type Installation = ProxenosSchemas["InstallationResponse"];
 export type Repository = ProxenosSchemas["RepositoryResponse"];
 export type RepositoryLink = ProxenosSchemas["RepositoryLinkResponse"];
 
@@ -19,45 +18,6 @@ const proxenos = <T>(
 ) => call<T>(config.proxenosUrl, path, token, init);
 
 const org = (organizationId: string) => `/v1/organizations/${organizationId}`;
-
-// --- Connecting the GitHub App (`org:manage`) and its installations ---
-
-/**
- * Starts connecting the GitHub App: the installation page to send the
- * person to (with a single-use state), and where GitHub's round trip comes
- * back to in Iris (`returnTo`, a path).
- */
-export const connectGitHub = (
-  token: string,
-  organizationId: string,
-  returnTo: string,
-) =>
-  proxenos<ProxenosSchemas["GitHubConnectResponse"]>(
-    `${org(organizationId)}/github/connect`,
-    token,
-    {
-      method: "POST",
-      body: { returnTo },
-    },
-  );
-
-export const listInstallations = (token: string, organizationId: string) =>
-  proxenos<Page<Installation>>(
-    `${org(organizationId)}/installations?limit=100`,
-    token,
-  );
-
-/** Reads an installation from GitHub again (e.g. after a missed webhook). */
-export const syncInstallation = (
-  token: string,
-  organizationId: string,
-  installationId: string,
-) =>
-  proxenos<Installation>(
-    `${org(organizationId)}/installations/${installationId}/sync`,
-    token,
-    { method: "POST" },
-  );
 
 /** The repositories the organization's installations cover (available ones, by full name). */
 export const listRepositories = (token: string, organizationId: string) =>

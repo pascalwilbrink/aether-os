@@ -137,7 +137,11 @@ export function fieldsOf(automation?: Automation): AutomationFields {
     inputs: Object.entries(action.template?.inputs ?? {})
       .map(([name, value]) => `${name}=${value}`)
       .join("\n"),
-    serviceAccountId: action.serviceAccountId ?? "",
+    // Its own can't be swapped for another: left out, Kairos keeps it.
+    serviceAccountId: automation.ownServiceAccount
+      ? ""
+      : (action.serviceAccountId ?? ""),
+    account: automation.ownServiceAccount ? "own" : "named",
     workInRepository: action.workInRepository === false ? "" : "on",
     review: (action.reviewArtifactKinds ?? []).length > 0 ? "all" : "",
     concurrencyKey: action.concurrency?.key ?? "",
@@ -153,8 +157,6 @@ export function requestOf(
   const value = (name: string) => (fields[name] ?? "").trim();
   const on = (name: string) => value(name) === "on";
   if (!value("name")) return { error: "Give the automation a name." };
-  if (!value("serviceAccountId"))
-    return { error: "Choose the service account its tasks run as." };
   if (value("trigger") === "ergon.work-assigned") return workRequestOf(value);
   const event = value("event") as IssueEvent;
   if (!EVENTS.some((entry) => entry.value === event))
@@ -212,7 +214,7 @@ export function requestOf(
       },
       action: {
         ...(task ? { task } : { template }),
-        serviceAccountId: value("serviceAccountId"),
+        ...serviceAccountOf(value),
         workInRepository: on("workInRepository"),
         reviewArtifactKinds: value("review") === "all" ? ["*"] : [],
         concurrency: concurrency.concurrency,
@@ -221,6 +223,15 @@ export function requestOf(
     },
   };
 }
+
+/**
+ * The service account chosen, or none: Kairos then makes the automation its
+ * own when it's created, and keeps the one it has when it's changed.
+ */
+const serviceAccountOf = (value: (name: string) => string) =>
+  value("serviceAccountId")
+    ? { serviceAccountId: value("serviceAccountId") }
+    : {};
 
 /** The concurrency setting from the form's fields, or what's wrong with them. */
 function concurrencyOf(
@@ -267,7 +278,7 @@ function workRequestOf(
         repositoryLinkId: value("repositoryLinkId") || null,
       },
       action: {
-        serviceAccountId: value("serviceAccountId"),
+        ...serviceAccountOf(value),
         reviewArtifactKinds: value("review") === "all" ? ["*"] : [],
         concurrency: concurrency.concurrency,
         context: context.context,

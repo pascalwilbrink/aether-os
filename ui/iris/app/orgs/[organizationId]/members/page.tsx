@@ -1,30 +1,19 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton, RoleForm } from "@/app/components/action-forms";
 import { listOrganizationUsers, listServiceAccounts } from "@/lib/api/pistis";
 import { getOrganization, listMemberships } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
 import { config } from "@/lib/config";
-import {
-  ORGANIZATION_ROLES,
-  people,
-  roleLabel,
-  serviceAccountRows,
-} from "@/lib/members";
+import { people, roleLabel, serviceAccountRows } from "@/lib/members";
 import { formatTime } from "@/lib/tasks";
-
-import {
-  changeRoleAction,
-  grantServiceAccountAction,
-  removeMemberAction,
-  setServiceAccountEnabledAction,
-} from "./actions";
-import { NewServiceAccountForm } from "./new-service-account-form";
 
 type Props = PageProps<"/orgs/[organizationId]/members">;
 
-/** The organization's people and service accounts, and their organization roles. */
+/**
+ * The organization's people and service accounts, and their organization
+ * roles, to look at: both are managed in Atlas.
+ */
 export default function MembersPage(props: Props) {
   return (
     <Suspense fallback={<p>Loading…</p>}>
@@ -32,10 +21,6 @@ export default function MembersPage(props: Props) {
     </Suspense>
   );
 }
-
-const SERVICE_ACCOUNT_ROLES = ORGANIZATION_ROLES.filter(
-  ({ role }) => role === "member" || role === "viewer",
-);
 
 async function Members({ params }: Props) {
   const { organizationId } = await params;
@@ -54,7 +39,15 @@ async function Members({ params }: Props) {
     ]);
   const members = people(userMemberships.items, users.items);
   const rows = serviceAccountRows(accounts.items, accountMemberships.items);
-  const ref = (membershipId: string) => ({ organizationId, membershipId });
+
+  const atlas = (
+    <a
+      href={`${config.atlasUrl}/orgs/${organizationId}/members`}
+      className="underline"
+    >
+      Atlas
+    </a>
+  );
 
   return (
     <div className="space-y-10">
@@ -117,14 +110,8 @@ async function Members({ params }: Props) {
         </table>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Owners and admins give people access and change their roles in{" "}
-          <a
-            href={`${config.atlasUrl}/orgs/${organizationId}/members`}
-            className="underline"
-          >
-            Atlas
-          </a>
-          , where the organization&apos;s people, departments and teams are
-          managed.
+          {atlas}, where the organization&apos;s people, departments and teams
+          are managed.
         </p>
       </section>
 
@@ -145,93 +132,43 @@ async function Members({ params }: Props) {
                 <th className="py-1 font-normal">Name</th>
                 <th className="py-1 font-normal">Status</th>
                 <th className="py-1 font-normal">Role</th>
-                <th className="py-1 font-normal" />
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ account, membership }) => {
-                const accountRef = {
-                  organizationId,
-                  serviceAccountId: account.id,
-                };
-                return (
-                  <tr
-                    key={account.id}
-                    className="border-t border-zinc-200 align-top dark:border-zinc-800"
-                  >
-                    <td className="py-2">
-                      <div>{account.name}</div>
-                      {account.description ? (
-                        <div className="text-xs text-zinc-500">
-                          {account.description}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="py-2">
-                      {account.status === "active" ? "Active" : "Disabled"}
-                    </td>
-                    <td className="py-2">
-                      {membership ? (
-                        <RoleForm
-                          action={changeRoleAction.bind(
-                            null,
-                            ref(membership.id),
-                          )}
-                          roles={SERVICE_ACCOUNT_ROLES}
-                          current={membership.roles[0]}
-                        />
-                      ) : (
-                        <div className="space-y-1">
-                          <p className="text-xs text-amber-700 dark:text-amber-300">
-                            No role: it can&apos;t do anything.
-                          </p>
-                          <RoleForm
-                            action={grantServiceAccountAction.bind(
-                              null,
-                              accountRef,
-                            )}
-                            roles={SERVICE_ACCOUNT_ROLES}
-                            label="Grant"
-                          />
-                        </div>
-                      )}
-                    </td>
-                    <td className="space-x-2 py-2 text-right">
-                      <ActionButton
-                        action={setServiceAccountEnabledAction.bind(null, {
-                          ...accountRef,
-                          enabled: account.status !== "active",
-                        })}
-                        label={
-                          account.status === "active" ? "Disable" : "Enable"
-                        }
-                        pendingLabel="Saving…"
-                        confirmText={
-                          account.status === "active"
-                            ? `Disable ${account.name}? Its API keys and tokens stop working, and tasks can't run as it.`
-                            : undefined
-                        }
-                      />
-                      {membership ? (
-                        <ActionButton
-                          action={removeMemberAction.bind(
-                            null,
-                            ref(membership.id),
-                          )}
-                          label="Remove role"
-                          pendingLabel="Removing…"
-                          confirmText={`Remove ${account.name}'s role? It loses its project roles too.`}
-                        />
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
+              {rows.map(({ account, membership }) => (
+                <tr
+                  key={account.id}
+                  className="border-t border-zinc-200 align-top dark:border-zinc-800"
+                >
+                  <td className="py-2">
+                    <div>{account.name}</div>
+                    {account.description ? (
+                      <div className="text-xs text-zinc-500">
+                        {account.description}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="py-2">
+                    {account.status === "active" ? "Active" : "Disabled"}
+                  </td>
+                  <td className="py-2">
+                    {membership ? (
+                      membership.roles.map(roleLabel).join(", ")
+                    ) : (
+                      <span className="text-xs text-amber-700 dark:text-amber-300">
+                        No role: it can&apos;t do anything.
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
-        <h3 className="pt-2 text-sm font-medium">New service account</h3>
-        <NewServiceAccountForm organizationId={organizationId} />
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Owners and admins create them and change their roles in {atlas}. Their
+          role in a project is given on the project&apos;s page.
+        </p>
       </section>
     </div>
   );

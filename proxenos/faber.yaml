@@ -15,7 +15,7 @@ database: proxenos
 bus: true
 pistisClient: proxenos
 calls:
-  - iris
+  - atlas
   - polis
 route:
   host: proxenos

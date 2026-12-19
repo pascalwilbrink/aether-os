@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Hephaestus events and commands
-  version: 0.13.1
+  version: 0.14.0
   description: |
     Events Hephaestus publishes to the `hephaestus.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -491,6 +491,7 @@ components:
           requestedBy,
           primaryArtifactId,
           artifactIds,
+          approvedBy,
         ]
       properties:
         taskId: { $ref: "#/components/schemas/Uuid" }
@@ -504,6 +505,9 @@ components:
           type: array
           description: Every `final` artifact of the task, the primary one included.
           items: { $ref: "#/components/schemas/Uuid" }
+        approvedBy:
+          type: [string, "null"]
+          description: The person (their Pistis `sub`) who approved the primary artifact; null when it needed no approval.
     TaskVerified:
       type: object
       additionalProperties: false

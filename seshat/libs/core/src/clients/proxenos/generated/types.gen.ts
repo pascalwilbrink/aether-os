@@ -29,7 +29,7 @@ export type PageMeta = {
 
 export type GitHubConnectRequest = {
   /**
-   * A path in Iris to come back to after the installation (default `/orgs/<organizationId>`).
+   * A path in Atlas to come back to after the installation (default `/orgs/<organizationId>`).
    */
   returnTo?: string;
 };

@@ -22,6 +22,7 @@ import { PersonInvitationEntity } from '../../libs/persons/src/person-invitation
 import { TeamEntity } from '../../libs/teams/src/team.entity.js';
 import { TeamDepartmentEntity } from '../../libs/teams/src/team-department.entity.js';
 import { TeamMemberEntity } from '../../libs/teams/src/team-member.entity.js';
+import { AgentPlacementEntity } from '../../libs/agent-placements/src/agent-placement.entity.js';
 import { migrations } from './migrations/index.js';
 
 /**
@@ -60,6 +61,7 @@ export default new DataSource(
       TeamEntity,
       TeamDepartmentEntity,
       TeamMemberEntity,
+      AgentPlacementEntity,
       InboxMessageEntity,
     ],
   }),

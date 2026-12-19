@@ -26,7 +26,7 @@ import {
 /** How long someone has to finish installing on GitHub. */
 const STATE_TTL_MS = 10 * 60_000;
 
-/** Why connecting failed, as Iris shows it (`?github=failed&reason=`). */
+/** Why connecting failed, as Atlas shows it (`?github=failed&reason=`). */
 export type ConnectFailure =
   | 'expired'
   | 'incomplete'
@@ -89,7 +89,7 @@ export class ConnectService {
 
   /**
    * GitHub's setup callback: where to send the browser next. Never throws
-   * for something the person did; the outcome goes back to Iris.
+   * for something the person did; the outcome goes back to Atlas.
    */
   async complete(query: GitHubSetupQuery): Promise<string> {
     // Used up at once, whatever happens next: a state works once.
@@ -190,7 +190,7 @@ export class ConnectService {
   ): string {
     const url = new URL(
       returnTo ?? '/orgs',
-      this.config.get('IRIS_URL', { infer: true }),
+      this.config.get('ATLAS_URL', { infer: true }),
     );
     for (const [key, value] of Object.entries(params)) {
       url.searchParams.set(key, value);
