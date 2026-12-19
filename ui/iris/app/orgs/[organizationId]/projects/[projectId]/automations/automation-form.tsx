@@ -350,6 +350,34 @@ export function AutomationForm({
               "Works in the issue's repository (its commits come back as a pull request)",
             )}
         {checkbox("review", "Everything it produces needs approval", "all")}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            Reviewed by <span className="text-zinc-500">(optional)</span>
+            {select(
+              "reviewAgentId",
+              options_(options.agents),
+              "Nobody before the person",
+            )}
+            <span className="text-xs text-zinc-500">
+              An agent that looks at the result before you do, and sends back
+              what&apos;s wrong. It never approves, and never reviews its own
+              work.
+            </span>
+          </label>
+          <label className="block text-sm">
+            It may send work back
+            {select("reviewMaxRounds", [
+              { value: "1", label: "Once" },
+              { value: "2", label: "Twice" },
+              { value: "3", label: "3 times" },
+              { value: "4", label: "4 times" },
+              { value: "5", label: "5 times" },
+            ])}
+            <span className="text-xs text-zinc-500">
+              After that, you get the result with what&apos;s still open.
+            </span>
+          </label>
+        </div>
         <KnowledgePicker
           knowledge={options.knowledge}
           checked={(values.context ?? "").split(",")}

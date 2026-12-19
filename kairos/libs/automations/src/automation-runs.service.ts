@@ -190,9 +190,7 @@ export class AutomationRunsService {
           ...(trigger.repositoryLinkId
             ? { repository: { linkId: trigger.repositoryLinkId } }
             : {}),
-          ...(action.reviewArtifactKinds.length > 0
-            ? { review: { artifactKinds: action.reviewArtifactKinds } }
-            : {}),
+          ...reviewOf(action, assignee.id),
           ...(action.concurrency
             ? {
                 concurrency: {
@@ -628,9 +626,7 @@ function taskCreate(
   const common = {
     serviceAccountId: action.serviceAccountId,
     ...(linkId ? { repository: { linkId } } : {}),
-    ...(action.reviewArtifactKinds.length > 0
-      ? { review: { artifactKinds: action.reviewArtifactKinds } }
-      : {}),
+    ...reviewOf(action, action.task?.agentId ?? null),
     ...(action.concurrency
       ? {
           concurrency: {
@@ -715,4 +711,30 @@ export class TaskOriginUnknownError extends Error {
       `Task ${taskId} was started by an automation, but no run has it yet; retrying`,
     );
   }
+}
+
+interface ReviewSettings {
+  artifactKinds: string[];
+  agent?: { agentId: string; maxRounds?: number };
+}
+
+/**
+ * A task's review settings from its automation: the kinds a person approves
+ * and the agent that looks first, unless that's the one doing the task (it
+ * can be assigned work too, and never reviews its own).
+ */
+function reviewOf(
+  action: AutomationEntity['action'],
+  agentId: string | null,
+): { review?: ReviewSettings } {
+  const { reviewArtifactKinds, reviewAgent } = action;
+  if (reviewArtifactKinds.length === 0) return {};
+  return {
+    review: {
+      artifactKinds: reviewArtifactKinds,
+      ...(reviewAgent && reviewAgent.agentId !== agentId
+        ? { agent: reviewAgent }
+        : {}),
+    },
+  };
 }

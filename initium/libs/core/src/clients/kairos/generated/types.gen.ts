@@ -258,8 +258,8 @@ export type AutomationTemplateAction = {
  * `workflow` (its runs carry the work item, `../docs/workflows.md`). A `workflow`
  * runs its published version's steps (`../docs/workflows.md`); its
  * tasks run as `serviceAccountId` with `context` and `maxActiveTasks`,
- * and set their own review kinds, so `reviewArtifactKinds` and
- * `concurrency` are refused with it.
+ * and set their own review kinds, so `reviewArtifactKinds`,
+ * `reviewAgent` and `concurrency` are refused with it.
  * `workInRepository` is for `github.issue` only; the other triggers
  * name their repository link themselves.
  *
@@ -317,6 +317,20 @@ export type AutomationAction = {
    * Artifact kinds that need approval before delivery (`*` for all), as a task's `review.artifactKinds`.
    */
   reviewArtifactKinds?: Array<string>;
+  /**
+   * An agent that reviews each task's result before a person does
+   * (`../docs/agent-reviews.md`), as a task's `review.agent`; needs
+   * `reviewArtifactKinds`. Its version is pinned per task. Left out
+   * of a task it would do itself. Null or left out for none.
+   *
+   */
+  reviewAgent?: null | {
+    agentId: string;
+    /**
+     * How often it may send work back (2 when left out).
+     */
+    maxRounds?: number;
+  };
   /**
    * Knowledge pinned on every task it starts (Hephaestus's `context`):
    * accepted items of the project in Seshat, e.g. its conventions.

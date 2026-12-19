@@ -20,6 +20,8 @@ import type { Sandbox } from './sandbox-provisioner.js';
 /** Where the agent finds the repository in its sandbox. */
 export const REPOSITORY_PATH = '/workspace/repo';
 const BUNDLE_IN = '/tmp/aether-in.bundle';
+/** In Hephaestus's clone: the commit a reviewing agent looks at. */
+const REVIEW_REF = 'refs/aether/review';
 const BUNDLE_OUT = '/tmp/aether-out.bundle';
 /** Pushes that lose a race to a sibling are tried this often. */
 const PUSH_ATTEMPTS = 3;
@@ -285,6 +287,57 @@ export class RepositoryCheckouts {
       );
     }
     return { headSha, commits, uncommittedChanges };
+  }
+
+  /**
+   * The repository in a reviewing agent's own sandbox, at the commit the
+   * other agent got to (docs/agent-reviews.md; `collect` fetched it). On the
+   * task's branch, without a remote; nothing comes back out of it.
+   */
+  async checkoutForReview(
+    checkout: Checkout,
+    sandbox: Sandbox,
+    headSha: string,
+  ): Promise<void> {
+    const exec = sandbox.exec;
+    const version = await exec?.(['git', '--version']).catch(() => null);
+    if (!exec || version?.exitCode !== 0) {
+      throw new RunnerFailure(
+        "The reviewing agent's sandbox image has no git: it can't look at the repository",
+        'infrastructure',
+        false,
+      );
+    }
+    const bundle = join(checkout.hostDirectory, '..', 'review.bundle');
+    await this.git.updateRef(checkout.hostDirectory, REVIEW_REF, headSha);
+    await this.git.bundle(checkout.hostDirectory, bundle, [REVIEW_REF]);
+    await this.sandboxStep(
+      exec,
+      ['sh', '-c', 'cat > "$1"', 'sh', BUNDLE_IN],
+      'copying the repository in',
+      await readFile(bundle),
+    );
+    await this.sandboxStep(
+      exec,
+      [
+        'sh',
+        '-c',
+        [
+          'set -e',
+          'git init --quiet "$2"',
+          'cd "$2"',
+          'git fetch --quiet "$1" "$3:refs/heads/$4"',
+          'git checkout --quiet "$4"',
+          'rm -f "$1"',
+        ].join('\n'),
+        'sh',
+        BUNDLE_IN,
+        checkout.path,
+        REVIEW_REF,
+        checkout.branch,
+      ],
+      'checking out the repository',
+    );
   }
 
   /**

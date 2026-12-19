@@ -1641,6 +1641,29 @@ export interface components {
         TaskReviewSettings: {
             /** @description Artifact kinds that need approval; `*` for every kind. Empty for none. */
             artifactKinds: string[];
+            /**
+             * @description An agent that reviews the result before a person does
+             *     (docs/agent-reviews.md): after the task's checks pass and before
+             *     its drafts wait for approval. Needs `artifactKinds`. Null or left
+             *     out for none.
+             */
+            agent?: components["schemas"]["TaskReviewAgent"] | null;
+        };
+        /**
+         * @description The reviewing agent: one of the organization's, never the one that
+         *     does the task (`TASK_FIELDS_INVALID`). It approves nothing: a person
+         *     still does.
+         */
+        TaskReviewAgent: {
+            /** Format: uuid */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description The version that reviews; pinned when the task is created (the published one when left out). Always set in a response.
+             */
+            agentVersionId?: string;
+            /** @description How often it may send work back (2 when left out), counted apart from failed checks. After that the result goes to the person with the open findings. */
+            maxRounds?: number;
         };
         TaskResponse: {
             /** Format: uuid */
@@ -2016,6 +2039,8 @@ export interface components {
             usage: components["schemas"]["ExecutionUsage"];
             repository: components["schemas"]["ExecutionRepository"] | null;
             sandbox: components["schemas"]["ExecutionSandbox"] | null;
+            /** @description What the reviewing agent said, oldest first (docs/agent-reviews.md); empty without one. */
+            agentReviews: components["schemas"]["AgentReview"][];
             /**
              * @description The execution's trace (OpenTelemetry, 32 hex characters): its
              *     agent run, model and tool calls, in Jaeger and Langfuse. Null
@@ -2026,6 +2051,41 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             endedAt: string | null;
+        };
+        /** @description One review of the execution's result by the task's reviewing agent (docs/agent-reviews.md). */
+        AgentReview: {
+            /** @description 1, 2, … within the execution. */
+            round: number;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            agentVersionId: string;
+            /**
+             * @description `not_reviewed`: the agent couldn't answer (`reason`); the result went to the person without a review.
+             * @enum {string}
+             */
+            outcome: "passed" | "changes_requested" | "not_reviewed";
+            /** @description The blocking findings went back to the agent that did the work. False once `maxRounds` is used up; the person then gets them. */
+            sentBack: boolean;
+            summary: string | null;
+            findings: components["schemas"]["AgentReviewFinding"][];
+            /** @description Why there's no review (`not_reviewed`); never contains secrets. */
+            reason: string | null;
+            /** Format: date-time */
+            reviewedAt: string;
+        };
+        AgentReviewFinding: {
+            /**
+             * @description Only `blocking` findings go back to the agent.
+             * @enum {string}
+             */
+            severity: "blocking" | "note";
+            /** @description What's wrong. */
+            problem: string;
+            file: string | null;
+            line: number | null;
+            /** @description How to see it (a command, an input and what happens). */
+            evidence: string | null;
         };
         /**
          * @description The sandbox the execution ran in (its workspace), and what it could

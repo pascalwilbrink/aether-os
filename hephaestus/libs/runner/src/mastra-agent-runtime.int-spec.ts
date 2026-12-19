@@ -142,6 +142,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
       maxSteps?: number;
     } = {},
     work?: { workItemId: string; departmentId?: string | null },
+    reviewAgentId?: string,
   ) {
     const published = await publishedAgent(moduleRef, organizationId, {
       instructions: 'You fix bugs. Answer with what you changed.',
@@ -173,6 +174,14 @@ describe('MastraAgentRuntime (Postgres)', () => {
         instructions: 'Uppercase emails cannot sign in.',
         agentId,
         serviceAccountId: SERVICE_ACCOUNT,
+        ...(reviewAgentId
+          ? {
+              review: {
+                artifactKinds: ['*'],
+                agent: { agentId: reviewAgentId },
+              },
+            }
+          : {}),
         ...(work ? { workContext: { ...work, organizationId, agentId } } : {}),
       },
       `key-${++key}`,
@@ -287,6 +296,92 @@ describe('MastraAgentRuntime (Postgres)', () => {
     expect(prompt).toContain('## The work');
     expect(prompt).toContain(`Work item: ${workItemId}`);
     expect(prompt).toContain(`Department: ${departmentId}`);
+  });
+
+  it("lets a reviewing agent answer with submit_review, and tells the other agent what's wrong", async () => {
+    knowledge.available = true;
+    const reviewer = await publishedAgent(moduleRef, organizationId, {
+      instructions: 'You review.',
+      model: { provider: 'scripted', model: 'reviewing-model' },
+      capabilities: ['chat'],
+      tools: [],
+      skills: [],
+      runtime: {
+        provider: 'mastra',
+        executionMode: 'standard',
+        sandboxRequired: false,
+      },
+    });
+    const review = (outcome: string, severity?: string) => ({
+      toolCall: {
+        tool: 'submit_review',
+        input: {
+          outcome,
+          summary: 'Looked at it.',
+          findings: severity
+            ? [
+                {
+                  severity,
+                  problem: 'UUID keys do not fit',
+                  file: 'a.php',
+                  line: 3,
+                },
+              ]
+            : [],
+        },
+      },
+    });
+    models.replies = [
+      { text: 'First version.' },
+      // Refused: changes need a blocking finding.
+      review('changes_requested', 'note'),
+      review('changes_requested', 'blocking'),
+      { text: 'Sent back.' },
+      { text: 'Second version.' },
+      review('passed'),
+      { text: 'Fine.' },
+    ];
+    const { task: created } = await taskFor({}, undefined, reviewer.agentId);
+
+    await runOnce();
+
+    const prompts = models.calls.map((call) => JSON.stringify(call.prompt));
+    expect(prompts[1]).toContain("Review another agent's work");
+    expect(prompts[1]).toContain('First version.');
+    expect(prompts[2]).toContain('needs at least one blocking finding');
+    expect(prompts[4]).toContain('A reviewing agent sent your work back');
+    expect(prompts[4]).toContain('UUID keys do not fit');
+    expect(prompts[5]).toContain('Findings of earlier reviews');
+    const tools = (call: number) =>
+      (
+        (models.calls[call] as unknown as { tools?: { name: string }[] })
+          .tools ?? []
+      ).map((tool) => tool.name);
+    expect(tools(1)).toContain('submit_review');
+    expect(tools(1)).toContain('search_knowledge');
+    expect(tools(1)).not.toContain('submit_artifact');
+    expect(tools(1)).not.toContain('propose_knowledge');
+    expect(tools(0)).not.toContain('submit_review');
+    expect(tools(0)).toContain('propose_knowledge');
+    expect(models.created.map((model) => model.id)).toEqual([
+      'scripted/scripted-model',
+      'scripted/reviewing-model',
+      'scripted/scripted-model',
+      'scripted/reviewing-model',
+    ]);
+    const [execution] = await executionsOf(created.id);
+    expect(execution.agentReviews).toMatchObject([
+      {
+        round: 1,
+        outcome: 'changes_requested',
+        sentBack: true,
+        findings: [{ severity: 'blocking', file: 'a.php', line: 3 }],
+      },
+      { round: 2, outcome: 'passed', sentBack: false },
+    ]);
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'awaiting_review',
+    });
   });
 
   it('records what the agent submits with submit_artifact', async () => {

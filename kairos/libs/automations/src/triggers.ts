@@ -159,10 +159,31 @@ export function actionProblems(
           "A workflow's task steps say which artifacts need review: leave reviewArtifactKinds out.",
       });
     }
+    if (action.reviewAgent) {
+      problems.push({
+        pointer: '/action/reviewAgent',
+        detail: "A workflow's tasks take no reviewing agent yet: leave it out.",
+      });
+    }
     if (action.concurrency) {
       problems.push({
         pointer: '/action/concurrency',
         detail: "A workflow's tasks take no concurrency key: leave it out.",
+      });
+    }
+  }
+  if (action.reviewAgent && !action.workflow) {
+    if (!action.reviewArtifactKinds?.length) {
+      problems.push({
+        pointer: '/action/reviewAgent',
+        detail:
+          'A reviewing agent looks at results a person approves: name their kinds in reviewArtifactKinds.',
+      });
+    }
+    if (action.reviewAgent.agentId === action.task?.agentId) {
+      problems.push({
+        pointer: '/action/reviewAgent',
+        detail: "An agent can't review its own work: choose another one.",
       });
     }
   }

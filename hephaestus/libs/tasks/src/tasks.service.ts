@@ -62,6 +62,9 @@ import {
  */
 export const MAX_PLAN_REVISIONS = 2;
 
+/** How often a reviewing agent may send work back, unless the task says. */
+const DEFAULT_AGENT_REVIEW_ROUNDS = 2;
+
 /**
  * Tasks and subtasks (docs/tasks.md): created with an idempotency key, the
  * agent version pinned, `dependsOn` within one tree; their lifecycle is
@@ -182,6 +185,7 @@ export class TasksService {
       dto.agentId,
       dto.agentVersionId,
     );
+    const reviewAgent = await this.reviewAgentFor(organizationId, dto);
 
     let topLevelTaskId: string | null = null;
     let repositoryLinkId = dto.repository?.linkId ?? null;
@@ -242,6 +246,7 @@ export class TasksService {
         organizationId,
         projectId,
         agentVersionId,
+        reviewAgent,
         topLevelTaskId,
         requestedBy: this.access.principal().sub,
         idempotencyKey,
@@ -290,6 +295,40 @@ export class TasksService {
     });
 
     return { task: this.mapper.toResponse(entity), created: true };
+  }
+
+  /**
+   * The task's reviewing agent (docs/agent-reviews.md) with its version
+   * pinned, or null: another agent than the task's, and only for results a
+   * person approves.
+   */
+  private async reviewAgentFor(
+    organizationId: string,
+    { agentId, review }: CreateTaskRequest,
+  ): Promise<Required<ApiTypes.TaskReviewAgent> | null> {
+    const agent = review?.agent;
+    if (!agent) {
+      return null;
+    }
+    if (agent.agentId === agentId) {
+      throw new TaskFieldsInvalidError(
+        "An agent can't review its own work: choose another one for review.agent",
+      );
+    }
+    if (review.artifactKinds.length === 0) {
+      throw new TaskFieldsInvalidError(
+        'A reviewing agent looks at results a person approves: name their kinds in review.artifactKinds',
+      );
+    }
+    return {
+      agentId: agent.agentId,
+      agentVersionId: await this.agents.versionToPin(
+        organizationId,
+        agent.agentId,
+        agent.agentVersionId,
+      ),
+      maxRounds: agent.maxRounds ?? DEFAULT_AGENT_REVIEW_ROUNDS,
+    };
   }
 
   /**
@@ -674,6 +713,25 @@ export class TasksService {
     taskId: string,
     verification: Omit<HephaestusEventTypes.TaskVerified, 'taskId'>,
   ): Promise<void> {
+    await this.emitOn(organizationId, taskId, 'task.verified', verification);
+  }
+
+  /** Publishes what the reviewing agent said (`task.agent-reviewed`), likewise. */
+  @Transactional()
+  async recordAgentReview(
+    organizationId: string,
+    taskId: string,
+    review: Omit<HephaestusEventTypes.TaskAgentReviewed, 'taskId'>,
+  ): Promise<void> {
+    await this.emitOn(organizationId, taskId, 'task.agent-reviewed', review);
+  }
+
+  private async emitOn(
+    organizationId: string,
+    taskId: string,
+    eventType: 'task.verified' | 'task.agent-reviewed',
+    payload: object,
+  ): Promise<void> {
     const task = await this.tasks.findOne({
       where: { id: taskId, organizationId },
       lock: { mode: 'pessimistic_write' },
@@ -685,12 +743,14 @@ export class TasksService {
     task.updatedAt = new Date();
     await this.tasks.save(task);
     await this.events.emit({
-      eventType: 'task.verified',
+      eventType,
       aggregateId: task.id,
       aggregateVersion: task.version,
       organizationId,
       projectId: task.projectId,
-      payload: { taskId: task.id, ...verification },
+      payload: { taskId: task.id, ...payload } as
+        | HephaestusEventTypes.TaskVerified
+        | HephaestusEventTypes.TaskAgentReviewed,
     });
   }
 
@@ -774,7 +834,7 @@ export class TasksService {
     agentId: string;
     serviceAccountId: string;
     hasRepository: boolean;
-    reviewArtifactKinds: string[];
+    review: ApiTypes.TaskReviewSettings;
     depth: number;
     treeSize: number;
   }> {
@@ -800,7 +860,10 @@ export class TasksService {
       agentId: task.agentId,
       serviceAccountId: task.serviceAccountId,
       hasRepository: task.repositoryLinkId !== null,
-      reviewArtifactKinds: task.reviewArtifactKinds,
+      review: {
+        artifactKinds: task.reviewArtifactKinds,
+        agent: task.reviewAgent,
+      },
       depth,
       treeSize: tree.length,
     };

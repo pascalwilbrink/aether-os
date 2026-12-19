@@ -225,6 +225,7 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
       repository?: boolean;
       parentTaskId?: string;
       review?: string[];
+      reviewAgentId?: string;
       acceptanceCriteria?: ApiTypes.AcceptanceCriterionRequest[];
     } = {},
   ) {
@@ -251,7 +252,12 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
           agentId,
           serviceAccountId: SERVICE_ACCOUNT,
           parentTaskId: options.parentTaskId,
-          review: { artifactKinds: options.review ?? [] },
+          review: {
+            artifactKinds: options.review ?? [],
+            ...(options.reviewAgentId
+              ? { agent: { agentId: options.reviewAgentId } }
+              : {}),
+          },
           acceptanceCriteria: options.acceptanceCriteria,
           repository:
             options.repository === false ? undefined : { linkId: LINK },
@@ -333,6 +339,102 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
     await expect(task(created.id)).resolves.toMatchObject({
       status: 'delivering',
     });
+  });
+
+  it('gives a reviewing agent the commits in a sandbox of its own, and throws its changes away', async () => {
+    const reviewer = await publishedAgent(moduleRef, organizationId, {
+      instructions: 'Find problems.',
+      model: { provider: 'scripted', model: 'scripted-model' },
+      capabilities: ['code'],
+      tools: [],
+      skills: [],
+      runtime: {
+        provider: 'mastra',
+        executionMode: 'coding',
+        sandboxRequired: true,
+      },
+    });
+    const seen: string[] = [];
+    runtime.behaviour = async (input) => {
+      if (input.review) {
+        seen.push(
+          await shell(
+            input,
+            `cd /workspace/repo && git diff --stat=80 ${input.review.baseSha}..HEAD && cat STATUS.md && git log --format=%B --grep='Aether-Task: ${input.task.id}' && ls /workspace`,
+          ),
+        );
+        await shell(
+          input,
+          'cd /workspace/repo && echo hacked > STATUS.md && git add . && git -c user.name=r -c user.email=r@example.com commit -q -m "Not mine to make"',
+        );
+        const bad = seen.length === 1;
+        input.review.submit({
+          outcome: bad ? 'changes_requested' : 'passed',
+          summary: bad ? 'It says draft.' : 'Good.',
+          findings: bad
+            ? [
+                {
+                  severity: 'blocking',
+                  problem: 'It says draft',
+                  file: 'STATUS.md',
+                  line: 1,
+                  evidence: 'cat STATUS.md',
+                },
+              ]
+            : [],
+        });
+        return { outcome: 'completed', summary: 'Reviewed.' };
+      }
+      const text = input.findings?.length ? 'ready' : 'draft';
+      await shell(
+        input,
+        `cd /workspace/repo && echo ${text} > STATUS.md && git add . && git commit -q -m "Say ${text}"`,
+      );
+      return { outcome: 'completed', summary: text };
+    };
+    const created = await taskFor({
+      review: ['pull_request'],
+      reviewAgentId: reviewer.agentId,
+    });
+
+    await runOnce();
+
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toContain('STATUS.md');
+    expect(seen[0]).toContain('draft');
+    expect(seen[1]).toContain('ready');
+    expect(seen[1]).toContain('Say draft');
+    await expect(task(created.id)).resolves.toMatchObject({
+      status: 'awaiting_review',
+    });
+    // Only the working agent's commits were pushed.
+    const branch = `aether/${created.topLevelTaskId}`;
+    expect(git(origin, 'show', `${branch}:STATUS.md`)).toBe('ready');
+    expect(git(origin, 'log', '--format=%s', branch)).not.toContain('Not mine');
+    const ran = await execution(created.id);
+    expect(ran.agentReviews.map((r) => r.outcome)).toEqual([
+      'changes_requested',
+      'passed',
+    ]);
+    // The execution shows the agent's own sandbox, and nothing is left.
+    const workspaces = (await moduleRef
+      .get(DataSource)
+      .query(
+        'SELECT id, status FROM workspaces WHERE execution_id = $1 ORDER BY created_at',
+        [ran.id],
+      )) as { id: string; status: string }[];
+    expect(workspaces.map((w) => w.status)).toEqual([
+      'destroyed',
+      'destroyed',
+      'destroyed',
+    ]);
+    expect(ran.sandbox?.workspaceId).toBe(workspaces[0].id);
+    expect(
+      await docker.listContainers({
+        all: true,
+        filters: { label: [`aether-os.execution-id=${ran.id}`] },
+      }),
+    ).toEqual([]);
   });
 
   it('checks the repository out in the sandbox, and takes the commits back out', async () => {

@@ -144,6 +144,30 @@ export function artifactsByExecution(
     .filter((group) => group.items.length > 0);
 }
 
+/** What a reviewing agent's review came to, and whether a person should look. */
+export function agentReviewLabel(review: Execution["agentReviews"][number]): {
+  text: string;
+  attention: boolean;
+} {
+  const blocking = review.findings.filter(
+    (finding) => finding.severity === "blocking",
+  ).length;
+  const problems = `${blocking} blocking problem${blocking === 1 ? "" : "s"}`;
+  switch (review.outcome) {
+    case "passed":
+      return { text: "nothing blocking found", attention: false };
+    case "not_reviewed":
+      return {
+        text: `not reviewed. ${review.reason ?? "The agent gave no answer"}.`,
+        attention: true,
+      };
+    case "changes_requested":
+      return review.sentBack
+        ? { text: `${problems}, sent back to the agent`, attention: false }
+        : { text: `${problems} still open: you decide`, attention: true };
+  }
+}
+
 /** What an execution's sandbox could reach, in a word: none without a sandbox. */
 export function networkLabel(execution: Execution): string {
   if (!execution.sandbox) return "No sandbox";

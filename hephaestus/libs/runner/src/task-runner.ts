@@ -26,7 +26,8 @@ import { BudgetExceededError } from '@hephaestus/models';
 
 import { Housekeeping } from './housekeeping.js';
 import { ExecutionPreparer } from './execution-preparer.js';
-import { ExecutionReaper, seconds } from './execution-reaper.js';
+import { AgentReviewer, type ReviewInput } from './agent-reviewer.js';
+import { seconds } from './execution-reaper.js';
 import { ExecutionsService } from './executions.service.js';
 import { executionAttributes, recordedTraceId } from './execution-tracing.js';
 import type { ExecutionActivity } from './execution-activity.js';
@@ -38,6 +39,9 @@ import { Verifier } from './verifier.js';
 
 /** Hephaestus's own spans (no-ops while no OpenTelemetry SDK runs). */
 const tracer = trace.getTracer('hephaestus');
+
+/** Earlier reviews a reviewing agent is told about. */
+const MAX_EARLIER_REVIEWS = 3;
 
 /** Why the runner stops an execution before it ends by itself. */
 type StopReason =
@@ -89,10 +93,10 @@ export class TaskRunner
   constructor(
     @Inject(RUNNER_OPTIONS) private readonly options: RunnerOptions,
     private readonly executions: ExecutionsService,
-    private readonly reaper: ExecutionReaper,
     private readonly preparer: ExecutionPreparer,
     private readonly runtime: AgentRuntime,
     private readonly verifier: Verifier,
+    private readonly reviewer: AgentReviewer,
     private readonly housekeeping: Housekeeping,
   ) {}
 
@@ -161,8 +165,7 @@ export class TaskRunner
   }
 
   private async round(): Promise<void> {
-    await this.reaper.reap();
-    // Outside executions: pull requests to open, branches to delete, paused
+    // Outside executions: stale ones to end, pull requests to open, branches to delete, paused
     // tasks whose budgets have room again.
     await this.housekeeping.run();
     while (!this.stopping && this.running.size < this.options.maxExecutions) {
@@ -351,7 +354,15 @@ export class TaskRunner
         activity,
         signal,
       };
-      await this.runAndVerify(task, source, input, sandbox, checkout, signal);
+      await this.runAndVerify(
+        task,
+        source,
+        input,
+        sandbox,
+        checkout,
+        deadline,
+        signal,
+      );
     } catch (error) {
       await this.failed(executionId, error, activity);
     } finally {
@@ -370,7 +381,9 @@ export class TaskRunner
    * Runs the agent, then checks its work against the task's acceptance
    * criteria (docs/tasks.md, Verification), while its sandbox is still
    * there. Failures go back to the agent, up to `maxVerificationRounds`
-   * runs; then the execution fails `verification_failed`.
+   * runs; then the execution fails `verification_failed`. Then the task's
+   * reviewing agent looks at it, if it has one (docs/agent-reviews.md): its
+   * blocking findings go back too, counted apart (`sentBack`).
    */
   private async runAndVerify(
     task: TaskResponse,
@@ -378,22 +391,28 @@ export class TaskRunner
     input: AgentRunInput,
     sandbox: Sandbox | null,
     checkout: Checkout | null,
+    deadline: Date,
     signal: AbortSignal,
   ): Promise<void> {
     const { executionId } = input;
     const activity = input.activity!;
     let failedChecks: FailedCheck[] = [];
     let conflict: BranchConflict | null = null;
+    let findings: ApiTypes.AgentReviewFinding[] = [];
+    let sentBack = 0;
     for (let round = 1; ; round++) {
       if (round > 1) {
-        activity.log(
-          conflict
-            ? `Running the agent again (round ${round}): its commits conflict with ${conflict.branch}`
-            : `Running the agent again (round ${round}): ${failedChecks.map((check) => check.key).join(', ')} failed`,
-        );
+        const why = conflict
+          ? `its commits conflict with ${conflict.branch}`
+          : failedChecks.length > 0
+            ? `${failedChecks.map((check) => check.key).join(', ')} failed`
+            : 'the reviewing agent sent it back';
+        activity.log(`Running the agent again (round ${round}): ${why}`);
       }
+      const outOfRounds =
+        round - sentBack >= this.options.maxVerificationRounds;
       const result: AgentRunResult = await this.untilStopped(
-        this.runtime.run({ ...input, failedChecks, conflict }),
+        this.runtime.run({ ...input, failedChecks, conflict, findings }),
         signal,
       );
       if (result.outcome === 'failed') {
@@ -409,29 +428,29 @@ export class TaskRunner
         );
       }
 
+      const artifacts = await this.untilStopped(
+        this.executions.artifactsToVerify(task.id, executionId),
+        signal,
+      );
       const results = await this.untilStopped(
-        this.executions
-          .artifactsToVerify(task.id, executionId)
-          .then((artifacts) =>
-            this.verifier.verify({
-              criteria: task.acceptanceCriteria,
-              deliverables: task.deliverables,
-              artifacts,
-              sandbox,
-              repository: checkout && {
-                path: checkout.path,
-                baseSha: checkout.baseSha,
-              },
-              judging: {
-                token: input.token,
-                organizationId: task.organizationId,
-                projectId: task.projectId,
-                executionId,
-                round,
-                signal,
-              },
-            }),
-          ),
+        this.verifier.verify({
+          criteria: task.acceptanceCriteria,
+          deliverables: task.deliverables,
+          artifacts,
+          sandbox,
+          repository: checkout && {
+            path: checkout.path,
+            baseSha: checkout.baseSha,
+          },
+          judging: {
+            token: input.token,
+            organizationId: task.organizationId,
+            projectId: task.projectId,
+            executionId,
+            round,
+            signal,
+          },
+        }),
         signal,
       );
       const failed = results.filter((r) => r.outcome === 'failed');
@@ -441,11 +460,32 @@ export class TaskRunner
           : `Verification round ${round}: ${results.length - failed.length} of ${results.length} passed${failed.length ? ` (failed: ${failed.map((r) => r.key).join(', ')})` : ''}`,
         failed.length ? 'warn' : 'info',
       );
-      const retry =
-        failed.length > 0 && round < this.options.maxVerificationRounds;
+      const retry = failed.length > 0 && !outOfRounds;
       await this.executions.recordVerification(source, round, results, retry);
 
       if (failed.length === 0) {
+        const back = await this.agentReview(
+          {
+            task,
+            run: input,
+            summary: result.summary,
+            artifacts,
+            results,
+            checkout,
+          },
+          source,
+          sandbox,
+          sentBack,
+          deadline,
+          signal,
+        );
+        if (back) {
+          sentBack += 1;
+          findings = back;
+          failedChecks = [];
+          conflict = null;
+          continue;
+        }
         if (checkout && sandbox) {
           try {
             await this.deliverCommits(
@@ -461,7 +501,7 @@ export class TaskRunner
             if (!(error instanceof BranchConflictError)) {
               throw error;
             }
-            if (round >= this.options.maxVerificationRounds) {
+            if (outOfRounds) {
               // Out of rounds: the next execution starts from the branch's head.
               throw new RunnerFailure(
                 `The commits still conflict with ${error.branch} after ${round} rounds; the task runs again from its head`,
@@ -508,6 +548,75 @@ export class TaskRunner
         output: r.output,
       }));
     }
+  }
+
+  /**
+   * The task's reviewing agent on a run whose checks passed
+   * (docs/agent-reviews.md), kept with the execution. Its blocking findings
+   * when they go back to the agent; null when the result goes on (passed,
+   * not reviewed, sent back often enough, or too little of the run's time
+   * left to do it again), or the task has no such agent.
+   */
+  private async agentReview(
+    reviewed: Pick<
+      ReviewInput,
+      'task' | 'run' | 'summary' | 'artifacts' | 'results' | 'checkout'
+    >,
+    source: Parameters<ExecutionsService['complete']>[0],
+    sandbox: Sandbox | null,
+    sentBack: number,
+    deadline: Date,
+    signal: AbortSignal,
+  ): Promise<ApiTypes.AgentReviewFinding[] | null> {
+    const { task, run, checkout, artifacts } = reviewed;
+    const { agent } = task.review;
+    if (!agent?.agentVersionId) {
+      return null;
+    }
+    const collected =
+      checkout && sandbox
+        ? await this.untilStopped(
+            this.preparer.collect(checkout, sandbox),
+            signal,
+          )
+        : null;
+    if (!this.reviewer.applies(task, artifacts, collected?.commits ?? 0)) {
+      return null;
+    }
+    run.activity?.log('The reviewing agent looks at the result');
+    const left = () => deadline.getTime() - Date.now();
+    const answer = await this.untilStopped(
+      this.executions.agentReviewsOf(task.id).then((earlier) =>
+        this.reviewer.review({
+          ...reviewed,
+          collected,
+          earlier: earlier.slice(-MAX_EARLIER_REVIEWS),
+          timeoutMs: Math.max(1, Math.floor(left() / 2)),
+          signal,
+        }),
+      ),
+      signal,
+    );
+    const blocking = answer.findings.filter((f) => f.severity === 'blocking');
+    const goesBack =
+      answer.outcome === 'changes_requested' &&
+      sentBack < (agent.maxRounds ?? 0) &&
+      left() > this.options.runTimeoutMs / 4;
+    run.activity?.log(
+      answer.outcome === 'passed'
+        ? 'The reviewing agent found nothing blocking'
+        : answer.outcome === 'not_reviewed'
+          ? `Not reviewed: ${answer.reason}`
+          : `The reviewing agent found ${blocking.length} blocking problem${blocking.length === 1 ? '' : 's'}: ${goesBack ? 'back to the agent' : 'a person decides'}`,
+      answer.outcome === 'passed' ? 'info' : 'warn',
+    );
+    await this.executions.recordAgentReview(source, {
+      ...answer,
+      agentId: agent.agentId,
+      agentVersionId: agent.agentVersionId,
+      sentBack: goesBack,
+    });
+    return goesBack ? blocking : null;
   }
 
   /**

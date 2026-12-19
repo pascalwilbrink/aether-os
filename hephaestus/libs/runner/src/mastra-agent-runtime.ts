@@ -42,9 +42,15 @@ import {
   AgentRuntime,
   type AgentRunInput,
   type AgentRunResult,
+  type AgentReviewRequest,
   type ArtifactSink,
 } from './agent-runtime.js';
 import { KnowledgeBase, NoKnowledgeBase } from './knowledge-base.js';
+import {
+  reviewPrompt,
+  reviewProblem,
+  withReviewFindings,
+} from './review-prompt.js';
 import { briefOf } from './task-brief.js';
 import { requestContextFor, withWorkContext } from './work-context.js';
 import {
@@ -130,13 +136,15 @@ export class MastraAgentRuntime extends AgentRuntime {
     activity,
     inputFiles,
     context: pinned,
+    findings,
+    review,
   }: AgentRunInput): Promise<AgentRunResult> {
     const context: ModelCallContext = {
       organizationId: task.organizationId,
       projectId: task.projectId,
       taskId: task.id,
       topLevelTaskId: task.topLevelTaskId,
-      agentId: task.agentId,
+      agentId: agentVersion.agentId,
       executionId,
       agentVersionId: agentVersion.id,
     };
@@ -167,6 +175,8 @@ export class MastraAgentRuntime extends AgentRuntime {
           activity,
           inputFiles,
           pinned,
+          findings,
+          review,
         },
         context,
         resolved,
@@ -205,6 +215,8 @@ export class MastraAgentRuntime extends AgentRuntime {
       activity,
       inputFiles,
       pinned,
+      findings,
+      review,
     }: Pick<
       AgentRunInput,
       | 'repository'
@@ -213,6 +225,8 @@ export class MastraAgentRuntime extends AgentRuntime {
       | 'signal'
       | 'activity'
       | 'inputFiles'
+      | 'findings'
+      | 'review'
     > & { pinned: AgentRunInput['context'] },
     context: ModelCallContext,
     resolved: ResolvedModel,
@@ -238,6 +252,49 @@ export class MastraAgentRuntime extends AgentRuntime {
       },
       (record) => activity?.log(policyActivity(record), 'warn'),
     );
+    const { propose_knowledge, ...readKnowledge } = knowledgeTools(
+      this.knowledge,
+      {
+        organizationId: task.organizationId,
+        projectId: task.projectId,
+        token,
+      },
+    );
+    const knowledge = this.knowledge.available
+      ? { ...readKnowledge, ...(review ? {} : { propose_knowledge }) }
+      : {};
+    // What every run's prompt ends with: its files, knowledge, tools, skills.
+    const withEquipment = (prompt: string) =>
+      withKnowledge(
+        withSkills(
+          withTools(
+            withPinnedContext(
+              withInputs(prompt, inputFiles ?? []),
+              pinned ?? [],
+              this.knowledge.available,
+            ),
+            Object.keys(connected.tools),
+          ),
+          skills,
+          Boolean(sandbox?.exec),
+        ),
+        this.knowledge.available,
+        !review,
+      );
+    const prompt = review
+      ? withEquipment(reviewPrompt(task, review, repository, revisions))
+      : withPlanning(
+          withKeeping(
+            withEquipment(
+              withReviewFindings(
+                promptFor(task, revisions, failedChecks, repository, conflict),
+                findings ?? [],
+              ),
+            ),
+            { sandbox: Boolean(sandbox), files: Boolean(files), repository },
+          ),
+          planFailure,
+        );
     const agent = new Agent({
       id: `agent-version-${agentVersion.id}`,
       name: `${agentVersion.agentId} v${agentVersion.version}`,
@@ -248,17 +305,16 @@ export class MastraAgentRuntime extends AgentRuntime {
       // so no server's tool can take its name.
       tools: {
         ...connected.tools,
-        submit_artifact: submitArtifactTool(artifacts),
-        submit_plan: submitPlanTool(artifacts),
-        // The project's knowledge, with the task's own token.
-        ...(this.knowledge.available
-          ? knowledgeTools(this.knowledge, {
-              organizationId: task.organizationId,
-              projectId: task.projectId,
-              token,
-            })
-          : {}),
-        ...(files && sandbox
+        ...(review
+          ? { submit_review: submitReviewTool(review) }
+          : {
+              submit_artifact: submitArtifactTool(artifacts),
+              submit_plan: submitPlanTool(artifacts),
+            }),
+        // The project's knowledge, with the task's own token; a reviewing
+        // agent only reads it.
+        ...knowledge,
+        ...(files && sandbox && !review
           ? {
               submit_file: submitFileTool(artifacts, (submission) =>
                 files.submit(sandbox, task, token, submission),
@@ -288,67 +344,35 @@ export class MastraAgentRuntime extends AgentRuntime {
     });
 
     try {
-      const result = await agent.generate(
-        withPlanning(
-          withKeeping(
-            withKnowledge(
-              withSkills(
-                withTools(
-                  withPinnedContext(
-                    withInputs(
-                      promptFor(
-                        task,
-                        revisions,
-                        failedChecks,
-                        repository,
-                        conflict,
-                      ),
-                      inputFiles ?? [],
-                    ),
-                    pinned ?? [],
-                    this.knowledge.available,
-                  ),
-                  Object.keys(connected.tools),
-                ),
-                skills,
-                Boolean(sandbox?.exec),
-              ),
-              this.knowledge.available,
-            ),
-            { sandbox: Boolean(sandbox), files: Boolean(files), repository },
-          ),
-          planFailure,
-        ),
-        {
-          abortSignal: signal,
-          maxSteps: agentVersion.runtime.maxSteps ?? DEFAULT_MAX_STEPS,
-          ...(policy
-            ? { inputProcessors: [policy], outputProcessors: [policy] }
-            : {}),
-          // The task, and the work it's for, for the tools.
-          requestContext: requestContextFor(task),
-          tracingOptions: {
-            metadata: {
-              organizationId: task.organizationId,
-              projectId: task.projectId,
-              taskId: task.id,
-              agentVersionId: agentVersion.id,
-              executionId: context.executionId,
-            },
-          },
-          modelSettings: {
-            temperature: agentVersion.model.temperature,
-            maxOutputTokens: agentVersion.model.maxTokens,
-            // Pylon retries a call before answering.
-            maxRetries: 0,
-          },
-          onStepFinish: (step) => {
-            if (activity) {
-              recordStep(activity, step as ReportedStep);
-            }
+      const result = await agent.generate(prompt, {
+        abortSignal: signal,
+        maxSteps: agentVersion.runtime.maxSteps ?? DEFAULT_MAX_STEPS,
+        ...(policy
+          ? { inputProcessors: [policy], outputProcessors: [policy] }
+          : {}),
+        // The task, and the work it's for, for the tools.
+        requestContext: requestContextFor(task),
+        tracingOptions: {
+          metadata: {
+            organizationId: task.organizationId,
+            projectId: task.projectId,
+            taskId: task.id,
+            agentVersionId: agentVersion.id,
+            executionId: context.executionId,
           },
         },
-      );
+        modelSettings: {
+          temperature: agentVersion.model.temperature,
+          maxOutputTokens: agentVersion.model.maxTokens,
+          // Pylon retries a call before answering.
+          maxRetries: 0,
+        },
+        onStepFinish: (step) => {
+          if (activity) {
+            recordStep(activity, step as ReportedStep);
+          }
+        },
+      });
       // A tool call a policy refused for good ends the run at the next hook;
       // should Mastra settle that quietly, the processor still knows.
       if (policy?.failure) throw failureOf(policy.failure);
@@ -763,6 +787,64 @@ function submitArtifactTool(artifacts: ArtifactSink) {
         };
       }
       return artifacts.submit(artifact);
+    },
+  });
+}
+
+/**
+ * The tool a reviewing agent answers with (docs/agent-reviews.md). What's
+ * wrong with the answer is a tool error the agent sees.
+ */
+function submitReviewTool(review: AgentReviewRequest) {
+  return createTool({
+    id: 'submit_review',
+    description:
+      "Give your review of the other agent's work: passed, or changes_requested with at least one blocking finding. " +
+      'Call it once, when you are done; the last one counts.',
+    inputSchema: z.object({
+      outcome: z.enum(['passed', 'changes_requested']),
+      summary: z
+        .string()
+        .min(1)
+        .max(4000)
+        .describe('What you checked and what you concluded, for a person'),
+      findings: z
+        .array(
+          z.object({
+            severity: z
+              .enum(['blocking', 'note'])
+              .describe('Only blocking findings send the work back'),
+            problem: z.string().min(1).max(4000).describe("What's wrong"),
+            file: z.string().max(1000).optional(),
+            line: z.number().int().min(1).optional(),
+            evidence: z
+              .string()
+              .max(4000)
+              .optional()
+              .describe(
+                'How to see it: the command or input, and what happens',
+              ),
+          }),
+        )
+        .max(50)
+        .describe('Empty when you found nothing'),
+    }),
+    execute: async (input) => {
+      const submitted = {
+        outcome: input.outcome,
+        summary: input.summary,
+        findings: input.findings.map((finding) => ({
+          severity: finding.severity,
+          problem: finding.problem,
+          file: finding.file ?? null,
+          line: finding.line ?? null,
+          evidence: finding.evidence ?? null,
+        })),
+      };
+      const problem = reviewProblem(submitted);
+      if (problem) throw new Error(problem);
+      review.submit(submitted);
+      return Promise.resolve({ recorded: true });
     },
   });
 }

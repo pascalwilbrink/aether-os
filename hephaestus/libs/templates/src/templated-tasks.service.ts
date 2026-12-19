@@ -115,6 +115,7 @@ export class TemplatedTasksService {
               ...(request.review?.artifactKinds ?? []),
             ]),
           ],
+          agent: request.review?.agent ?? effective.review.agent ?? null,
         },
       },
       idempotencyKey,

@@ -91,12 +91,14 @@ export class ExecutionPreparer {
     executionId: string,
     agentVersion: AgentVersion,
     signal: AbortSignal,
+    purpose?: 'review',
   ): Promise<Sandbox | null> {
     return this.provisioner.provision({
       task,
       executionId,
       agentVersion,
       signal,
+      ...(purpose ? { purpose } : {}),
     });
   }
 
@@ -135,6 +137,15 @@ export class ExecutionPreparer {
   /** What the agent committed, out of the sandbox and into Hephaestus's clone. */
   collect(checkout: Checkout, sandbox: Sandbox): Promise<CollectedCommits> {
     return this.repositories.collect(checkout, sandbox);
+  }
+
+  /** The repository at the agent's commit, in its reviewer's sandbox. */
+  checkoutForReview(
+    checkout: Checkout,
+    sandbox: Sandbox,
+    headSha: string,
+  ): Promise<void> {
+    return this.repositories.checkoutForReview(checkout, sandbox, headSha);
   }
 
   /** Pushes the commits to the task tree's branch; its new head. */

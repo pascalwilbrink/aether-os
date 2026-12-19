@@ -14,6 +14,7 @@ import {
   listExecutionEvents,
   listExecutions,
 } from "@/lib/api/hephaestus";
+import { getAgent } from "@/lib/api/agora";
 import { getFile } from "@/lib/api/loculus";
 import { getProject } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
@@ -40,6 +41,7 @@ import { setTaskBudgetAction } from "../../actions";
 import { ReviewForm } from "../../review-form";
 import { TaskActions } from "../../task-actions";
 import { CopilotPageContext } from "@/app/components/page-context";
+import { AgentReviews } from "./agent-reviews";
 import { ActivityTimeline } from "./activity-timeline";
 
 type Props =
@@ -73,6 +75,17 @@ async function TaskView({
     listArtifacts(token, organizationId, projectId, taskId),
     getTaskTreeBudget(token, organizationId, projectId, taskId),
   ]);
+  const reviewAgentId = task.review.agent?.agentId;
+  // Only its name: the page works without it.
+  const reviewer = reviewAgentId
+    ? await getAgent(token, organizationId, reviewAgentId).then(
+        (agent) => agent.name,
+        (error: unknown) => {
+          unstable_rethrow(error);
+          return null;
+        },
+      )
+    : null;
   const actions = taskActions(task);
   const refused = blockedHosts(executions.items);
   const viewers = config.traceViewers;
@@ -271,6 +284,10 @@ async function TaskView({
                 Execution {execution.number}
                 {execution.attempt > 1 ? ` (attempt ${execution.attempt})` : ""}
               </h3>
+              <AgentReviews
+                reviews={execution.agentReviews}
+                reviewer={reviewer ?? "another agent"}
+              />
               {items.map((artifact) => (
                 <article
                   key={artifact.id}
