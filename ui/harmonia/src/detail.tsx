@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 
-import { ArrowRightIcon, ChevronRightIcon } from "@aether-os/harmonia";
+import { ArrowRightIcon, ChevronRightIcon } from "./icons.js";
+import { tabClass, tabsClass } from "./styles.js";
 
 /**
  * The building blocks of a detail page (a department, a team): the way back,
@@ -125,7 +126,7 @@ export function Tabs({
   return (
     <nav
       aria-label={label}
-      className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800"
+      className={tabsClass}
     >
       {tabs.map((entry, index) =>
         entry.soon ? (
@@ -145,11 +146,7 @@ export function Tabs({
             href={index === 0 ? base : `${base}?tab=${entry.key}`}
             scroll={false}
             aria-current={current === entry.key ? "page" : undefined}
-            className={`-mb-px shrink-0 border-b-2 px-4 py-3 ${
-              current === entry.key
-                ? "border-violet-500 font-medium text-zinc-900 dark:text-zinc-100"
-                : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
-            }`}
+            className={tabClass(current === entry.key)}
           >
             {entry.label}
           </Link>

@@ -6,9 +6,8 @@ import { invitationOffer, outcomeOf } from "@/lib/invitations";
 import { assignableRoles, roleLabel } from "@/lib/members";
 import { orNotFound } from "@/lib/pages";
 
-import { ActionButton } from "../../../../components/action-button";
+import { ActionButton, Card } from "@aether-os/harmonia";
 import { GrantForm } from "../../../../components/role-forms";
-import { Card } from "../../../../components/ui";
 import {
   invitePersonAction,
   revokeInvitationAction,
@@ -131,7 +130,7 @@ async function PendingInvitation({
         label="Revoke invitation"
         pendingLabel="Revoking…"
         confirm={`Revoke ${person.name}'s invitation? They won't get the role when they sign up.`}
-        danger
+        variant="danger"
       />
     </div>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
-import { HierarchyIcon, IdBadgeIcon, UsersIcon } from "@aether-os/harmonia";
+import { CreateDialog, HierarchyIcon, IdBadgeIcon, UsersIcon } from "@aether-os/harmonia";
 
 import {
   listDepartments,
@@ -13,7 +13,6 @@ import { requireAdmin } from "@/lib/auth/current";
 import { orgPath } from "@/lib/pages";
 import { teamCards, teamPeople } from "@/lib/teams";
 
-import { CreateDialog } from "../../../components/create-dialog";
 import { createTeamAction } from "./actions";
 import { TeamForm } from "./team-form";
 import { TeamsGrid } from "./teams-grid";
@@ -111,7 +110,7 @@ async function Content({ params }: Pick<Props, "params">) {
         {totals.map(({ label, value, Icon }) => (
           <div
             key={label}
-            className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-[#141418]"
+            className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-panel"
           >
             <span className="flex size-11 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800/80 dark:text-zinc-400">
               <Icon />

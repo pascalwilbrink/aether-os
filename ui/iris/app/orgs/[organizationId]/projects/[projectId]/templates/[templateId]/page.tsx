@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { TaskBrief } from "@/app/components/task-brief";
 import { TemplateForm } from "@/app/components/template-form";
 import { getTaskTemplate, getTaskTemplateVersion } from "@/lib/api/hephaestus";
@@ -82,7 +82,7 @@ async function Template({ params }: Pick<Props, "params">) {
             {project.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">{template.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{template.name}</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {template.projectId
             ? "This project's template"
@@ -111,7 +111,7 @@ async function Template({ params }: Pick<Props, "params">) {
               action={archiveTemplateAction.bind(null, ref)}
               label="Archive"
               pendingLabel="Archiving…"
-              confirmText={`Archive ${template.name}? No new tasks start from it; tasks that pinned a version keep it.`}
+              confirm={`Archive ${template.name}? No new tasks start from it; tasks that pinned a version keep it.`}
             />
           </div>
         ) : null}
@@ -177,7 +177,7 @@ async function Template({ params }: Pick<Props, "params">) {
           Archived: no new tasks from it.
         </p>
       ) : (
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">New task from this template</h2>
           <TemplateTaskForm
             template={{
@@ -205,7 +205,7 @@ async function Template({ params }: Pick<Props, "params">) {
         </section>
       )}
       {options ? (
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <div>
             <h2 className="font-medium">
               Edit: version {template.latestVersion + 1}

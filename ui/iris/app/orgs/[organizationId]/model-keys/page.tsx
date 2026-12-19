@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { ModelKeyForm } from "@/app/components/model-key-form";
 import {
   listModelKeys,
@@ -44,7 +44,7 @@ async function ModelKeys({ params }: Props) {
             {organization.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">Model keys</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Model keys</h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           Your API keys for model providers. An agent calls its model with the
           organization&apos;s key for that provider, unless the agent has its
@@ -98,7 +98,7 @@ async function ModelKeys({ params }: Props) {
                     action={deleteModelKeyAction.bind(null, ref)}
                     label="Remove"
                     pendingLabel="Removing…"
-                    confirmText={`Remove the organization's ${name} key? Agents without their own key can't call ${name} models until there's a new one.`}
+                    confirm={`Remove the organization's ${name} key? Agents without their own key can't call ${name} models until there's a new one.`}
                   />
                 ) : null}
               </div>

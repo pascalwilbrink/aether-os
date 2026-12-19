@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 
-import { CloseIcon, PlusIcon } from "@aether-os/harmonia";
+import { CloseIcon, PlusIcon } from "./icons.js";
 
 /**
  * A page's button and the form it opens, in a dialog: "primary" for

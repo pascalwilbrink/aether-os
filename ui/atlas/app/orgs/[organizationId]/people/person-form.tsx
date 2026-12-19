@@ -2,13 +2,12 @@
 
 import { useActionState, useState } from "react";
 
-import { buttonClass, inputClass } from "@aether-os/harmonia";
+import { buttonClass, FormStatus, inputClass } from "@aether-os/harmonia";
 
 import type { Department, Person } from "@/lib/api/polis";
 import type { FormState } from "@/lib/forms";
 
 import { DepartmentsField } from "../../../components/departments-field";
-import { FormStatus } from "../../../components/form-status";
 import { InvitationFields } from "../../../components/invitation-fields";
 
 /**

@@ -1,11 +1,21 @@
 /**
- * Aether-os's design system: the shared look of its user interfaces (Iris
- * and Atlas). Form styles, icons, the theme (light, dark, the system's) and the
- * hook that remembers a value in the browser. The theme's CSS is in
+ * Harmonia, Aether-os's design system: the look and the reusable components
+ * of its user interfaces (Iris and Atlas). The theme's CSS is in
  * `@aether-os/harmonia/theme.css`.
  */
+export * from "./action-button.js";
+export * from "./create-dialog.js";
+export * from "./detail.js";
+export * from "./filters.js";
 export * from "./form.js";
+export * from "./form-status.js";
 export * from "./icons.js";
+export * from "./notice.js";
+export * from "./page.js";
+export * from "./public-shell.js";
+export * from "./sign-out.js";
 export * from "./stored-value.js";
+export * from "./styles.js";
 export * from "./theme.js";
 export * from "./theme-switch.js";
+export * from "./use-dismiss.js";

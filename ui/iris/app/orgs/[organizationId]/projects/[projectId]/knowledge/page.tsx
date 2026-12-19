@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
-import { inputClass, secondaryButtonClass } from "@aether-os/harmonia";
+import { ActionButton, inputClass, secondaryButtonClass } from "@aether-os/harmonia";
 import { orUnavailable } from "@/lib/api/http";
 import { listRepositoryLinks } from "@/lib/api/proxenos";
 import {
@@ -55,7 +54,7 @@ function StatusChip({ status }: { status: KnowledgeItem["status"] }) {
   const { label, classes } = knowledgeStatus(status);
   return (
     <span
-      className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${classes}`}
+      className={`ml-2 rounded-full border px-2.5 py-0.5 text-xs font-medium ${classes}`}
     >
       {label}
     </span>
@@ -123,12 +122,12 @@ async function Knowledge({ params, searchParams }: Props) {
     return text ? `${path}?${text}` : path;
   };
   const chip = (active: boolean) =>
-    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-indigo-600 text-white" : "border border-zinc-300 dark:border-zinc-700"}`;
+    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-violet-600 text-white" : "border border-zinc-300 dark:border-zinc-700"}`;
 
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold">Knowledge</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Knowledge</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           What agents know about this project: its decisions, conventions,
           facts, architecture, lessons and documents. Agents search it while
@@ -173,7 +172,7 @@ async function Knowledge({ params, searchParams }: Props) {
               {found.results.map((result) => (
                 <li
                   key={result.item.id}
-                  className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800"
+                  className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel p-3 text-sm dark:border-zinc-800"
                 >
                   <Link
                     href={`${path}/${result.item.id}`}
@@ -234,7 +233,7 @@ async function Knowledge({ params, searchParams }: Props) {
                     })}
                     label="Accept"
                     pendingLabel="Accepting…"
-                    primary
+                    variant="primary"
                   />
                   <ActionButton
                     action={decideKnowledgeItemAction.bind(null, {
@@ -244,7 +243,7 @@ async function Knowledge({ params, searchParams }: Props) {
                     })}
                     label="Reject"
                     pendingLabel="Rejecting…"
-                    confirmText={`Reject “${item.title}”?`}
+                    confirm={`Reject “${item.title}”?`}
                   />
                 </div>
               </li>
@@ -352,7 +351,7 @@ async function Knowledge({ params, searchParams }: Props) {
                       <span className="font-medium">{fullName}</span>
                       {state ? (
                         <span
-                          className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${state.classes}`}
+                          className={`ml-2 rounded-full border px-2.5 py-0.5 text-xs font-medium ${state.classes}`}
                         >
                           {state.label}
                         </span>
@@ -394,7 +393,7 @@ async function Knowledge({ params, searchParams }: Props) {
                           )}
                           label="Stop indexing"
                           pendingLabel="Stopping…"
-                          confirmText={`Stop indexing ${fullName}? Its documents are retired.`}
+                          confirm={`Stop indexing ${fullName}? Its documents are retired.`}
                         />
                       </div>
                     ) : null}
@@ -432,11 +431,11 @@ async function Knowledge({ params, searchParams }: Props) {
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">Write something down</h2>
           <NewKnowledgeItemForm project={ref} />
         </section>
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">Add a document</h2>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Markdown, text, CSV, JSON, HTML, PDF and Word (.docx) are

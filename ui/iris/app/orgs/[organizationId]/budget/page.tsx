@@ -63,7 +63,7 @@ async function Budgets({ params }: Props) {
             {organization.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">Budget</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Budget</h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           What agents&apos; model calls cost, at the prices in force when they
           were made. The organization, each project and each agent can have a

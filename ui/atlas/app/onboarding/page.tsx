@@ -43,7 +43,7 @@ export default function OnboardingPage({
         </span>
         <ThemeSwitch storageKey={THEME_KEY} />
       </header>
-      <main className="rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-900/5 dark:border-zinc-800 dark:bg-[#141418] dark:shadow-black/40">
+      <main className="rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-900/5 dark:border-zinc-800 dark:bg-panel dark:shadow-black/40">
         <Suspense
           fallback={<p className="px-6 py-16 text-center text-zinc-500 sm:px-10">Loading…</p>}
         >

@@ -7,6 +7,11 @@
  */
 @source "./dist";
 
+/* The surface of cards, panels and dialogs on a dark page (`dark:bg-panel`). */
+@theme {
+  --color-panel: #141418;
+}
+
 @custom-variant dark {
   &:where(.dark, .dark *) {
     @slot;

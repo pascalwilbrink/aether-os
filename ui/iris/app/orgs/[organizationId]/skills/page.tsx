@@ -34,7 +34,7 @@ async function Skills({ params }: Props) {
             Agents
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">Skills</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Skills</h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           Know-how agents read when a task calls for it: a SKILL.md with
           instructions, and any files it refers to. Choose skills on an
@@ -49,12 +49,12 @@ async function Skills({ params }: Props) {
           No skills yet.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
           {skills.items.map((skill) => (
             <li key={skill.id}>
               <Link
                 href={`/orgs/${organizationId}/skills/${skill.id}`}
-                className="block px-4 py-3 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="block px-6 py-4 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
               >
                 <span className="font-mono font-medium">{skill.name}</span>
                 <span className="ml-2 text-xs text-zinc-500">

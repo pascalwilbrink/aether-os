@@ -134,7 +134,7 @@ export function Recovering({
           <h1 className="flex items-center gap-3 text-xl font-semibold">
             <span
               aria-hidden
-              className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent"
+              className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-violet-500 border-t-transparent"
             />
             Waiting for Aether-os
           </h1>
@@ -170,7 +170,7 @@ export function Recovering({
             );
             tryAgain();
           }}
-          className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+          className="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-violet-500"
         >
           Try again now
         </button>

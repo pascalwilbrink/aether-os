@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { AgentIcon, ArrowRightIcon, CouncilIcon, IdBadgeIcon } from "@aether-os/harmonia";
+import {
+  AgentIcon,
+  ArrowRightIcon,
+  CouncilIcon,
+  FilterSelect,
+  IdBadgeIcon,
+  SearchField,
+  StatusBadge,
+} from "@aether-os/harmonia";
 
 import {
   filterCouncils,
@@ -13,8 +21,6 @@ import {
 } from "@/lib/councils";
 import { plural, tintOf } from "@/lib/lists";
 
-import { StatusBadge } from "../../../components/detail";
-import { FilterSelect, SearchField } from "../../../components/filters";
 import { PublicationBadge } from "../../../components/publication-badge";
 
 const MAX_AVATARS = 5;
@@ -79,7 +85,7 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-violet-500/40 ${
+      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40 ${
         card.status === "archived" ? "opacity-70" : ""
       }`}
     >
@@ -131,13 +137,13 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
                 <span
                   key={member.id}
                   title={`${member.name} (${member.participation})`}
-                  className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-zinc-600 dark:border-[#141418] dark:bg-zinc-800 dark:text-zinc-300"
+                  className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-zinc-600 dark:border-panel dark:bg-zinc-800 dark:text-zinc-300"
                 >
                   <AgentIcon width={15} height={15} />
                 </span>
               ))}
               {extra > 0 ? (
-                <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-[#141418] dark:bg-zinc-700 dark:text-zinc-300">
+                <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-panel dark:bg-zinc-700 dark:text-zinc-300">
                   +{extra}
                 </span>
               ) : null}

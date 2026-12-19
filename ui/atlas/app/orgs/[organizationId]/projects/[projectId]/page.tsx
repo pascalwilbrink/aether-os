@@ -2,12 +2,26 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  ActionButton,
   AlertIcon,
   ArrowUpRightIcon,
+  BackLink,
+  Badge,
   CalendarIcon,
   CheckCircleIcon,
+  DetailHeader,
+  DetailSkeleton,
+  Empty,
   FolderIcon,
   KeyIcon,
+  Panel,
+  PanelLink,
+  RowIcon,
+  Rows,
+  RowText,
+  shortDate,
+  StatTiles,
+  Tabs,
   TargetIcon,
   UsersIcon,
 } from "@aether-os/harmonia";
@@ -51,22 +65,6 @@ import {
 } from "@/lib/projects";
 import { initials } from "@/lib/sidebar";
 
-import { ActionButton } from "../../../../components/action-button";
-import {
-  BackLink,
-  Badge,
-  DetailHeader,
-  DetailSkeleton,
-  Empty,
-  Panel,
-  PanelLink,
-  RowIcon,
-  Rows,
-  RowText,
-  shortDate,
-  StatTiles,
-  Tabs,
-} from "../../../../components/detail";
 import { GrantForm, RoleForm } from "../../../../components/role-forms";
 import {
   changeProjectRoleAction,

@@ -1,4 +1,4 @@
-/** Signs out of Iris and Pistis (a POST, see app/auth/sign-out). */
+/** Signs out of the app and Pistis (a POST to the app's `/auth/sign-out`). */
 export function SignOutButton() {
   return (
     <form action="/auth/sign-out" method="post">

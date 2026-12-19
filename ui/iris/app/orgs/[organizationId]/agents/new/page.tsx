@@ -35,7 +35,7 @@ async function NewAgent({ params }: Props) {
             {organization.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">New agent</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New agent</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Name it here; its instructions and model are its first version, next.
         </p>

@@ -36,15 +36,16 @@ import {
   RocketIcon,
   ShieldIcon,
   SlidersIcon,
+  storeValue,
   TagIcon,
   ThemeSwitch,
+  useDismiss,
   UserCogIcon,
   UsersIcon,
+  useStoredValue,
   WindowIcon,
   WorkflowIcon,
   ZapIcon,
-  storeValue,
-  useStoredValue,
 } from "@aether-os/harmonia";
 
 import {
@@ -56,7 +57,6 @@ import {
 } from "@/lib/sidebar";
 import { THEME_KEY } from "@/lib/theme";
 
-import { useDismiss } from "../../../components/use-dismiss";
 
 export interface SidebarData {
   organization: { id: string; name: string; slug: string | null };

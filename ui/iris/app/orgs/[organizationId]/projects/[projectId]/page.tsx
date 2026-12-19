@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { buttonClass } from "@aether-os/harmonia";
+import { buttonClass, cardClass } from "@aether-os/harmonia";
 
 import { CopilotPageContext } from "@/app/components/page-context";
 import { StatusBadge } from "@/app/components/status-badge";
@@ -49,7 +49,7 @@ async function Tasks({ params, searchParams }: Props) {
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Tasks</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Tasks</h1>
         <Link href={`${path}/tasks/new`} className={buttonClass}>
           New task
         </Link>
@@ -82,18 +82,19 @@ async function Tasks({ params, searchParams }: Props) {
               : "No tasks yet."}
           </p>
         ) : (
+          <div className={`${cardClass} overflow-x-auto`}>
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-zinc-500">
               <tr>
-                <th className="py-1 font-normal">Title</th>
-                <th className="py-1 font-normal">Status</th>
-                <th className="py-1 font-normal">Created</th>
+                <th className="px-6 py-3 font-normal">Title</th>
+                <th className="px-6 py-3 font-normal">Status</th>
+                <th className="px-6 py-3 font-normal">Created</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <tbody className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {tasks.items.map((task) => (
                 <tr key={task.id}>
-                  <td className="py-2 pr-2">
+                  <td className="px-6 py-3.5">
                     <Link
                       href={`${path}/tasks/${task.id}`}
                       className="font-medium hover:underline"
@@ -106,16 +107,17 @@ async function Tasks({ params, searchParams }: Props) {
                       </span>
                     ) : null}
                   </td>
-                  <td className="py-2 pr-2">
+                  <td className="px-6 py-3.5">
                     <StatusBadge status={task.status} />
                   </td>
-                  <td className="py-2 text-zinc-600 dark:text-zinc-400">
+                  <td className="px-6 py-3.5 text-zinc-600 dark:text-zinc-400">
                     {formatTime(task.createdAt)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>
@@ -135,9 +137,9 @@ function FilterLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-2 py-0.5 ${
+      className={`rounded-full px-2.5 py-1 ${
         active
-          ? "bg-indigo-600 text-white"
+          ? "bg-violet-600 text-white"
           : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
       }`}
     >

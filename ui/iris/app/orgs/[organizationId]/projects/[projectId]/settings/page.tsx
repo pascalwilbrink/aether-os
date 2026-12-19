@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton, RoleForm } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
+import { RoleForm } from "@/app/components/action-forms";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { ApiError } from "@/lib/api/http";
 import { listOrganizationUsers, listServiceAccounts } from "@/lib/api/pistis";
@@ -110,7 +111,7 @@ async function Settings({ params }: Props) {
 
   return (
     <div className="space-y-10">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
 
       <section id="repositories" className="space-y-3">
         <div>
@@ -162,7 +163,7 @@ async function Settings({ params }: Props) {
                       })}
                       label="Unlink"
                       pendingLabel="Unlinking…"
-                      confirmText={`Unlink ${link.repository.fullName} from ${project.name}? New tasks can't use it; tasks already running keep their copy.`}
+                      confirm={`Unlink ${link.repository.fullName} from ${project.name}? New tasks can't use it; tasks already running keep their copy.`}
                     />
                   </li>
                 ))}
@@ -231,7 +232,7 @@ async function Settings({ params }: Props) {
                       )}
                       label="Remove"
                       pendingLabel="Removing…"
-                      confirmText={`Remove ${member?.name ?? "their"} role (${roleLabel(membership.role)}) in ${project.name}?`}
+                      confirm={`Remove ${member?.name ?? "their"} role (${roleLabel(membership.role)}) in ${project.name}?`}
                     />
                   </td>
                 </tr>

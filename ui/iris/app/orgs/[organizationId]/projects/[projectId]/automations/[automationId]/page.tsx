@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { getAutomation, listAutomationRuns } from "@/lib/api/kairos";
 import { requireOrganization } from "@/lib/auth/current";
 import {
@@ -80,10 +80,10 @@ async function AutomationDetails({ params }: Props) {
               Automations
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {automation.name}{" "}
             <span
-              className={`ml-1 rounded-full px-2 py-0.5 align-middle text-xs font-medium ${status.classes}`}
+              className={`ml-1 rounded-full border px-2.5 py-0.5 align-middle text-xs font-medium ${status.classes}`}
             >
               {status.label}
             </span>
@@ -149,7 +149,7 @@ async function AutomationDetails({ params }: Props) {
                 })}
                 label="Resume"
                 pendingLabel="Resuming…"
-                primary
+                variant="primary"
               />
             )}
             <ActionButton
@@ -159,7 +159,7 @@ async function AutomationDetails({ params }: Props) {
               })}
               label="Archive"
               pendingLabel="Archiving…"
-              confirmText={`Archive ${automation.name}? It stops for good; its runs stay.`}
+              confirm={`Archive ${automation.name}? It stops for good; its runs stay.`}
             />
           </div>
         )}
@@ -266,7 +266,7 @@ async function AutomationDetails({ params }: Props) {
           changed through Kairos&apos;s API for now.
         </p>
       ) : (
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">Change it</h2>
           <AutomationForm
             action={updateAutomationAction.bind(null, ref)}

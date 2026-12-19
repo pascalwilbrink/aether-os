@@ -58,7 +58,7 @@ async function Projects({ params, searchParams }: Props) {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Projects</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Where tasks run: each project has its own tasks, automations,
             repositories, budget and access.

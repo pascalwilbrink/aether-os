@@ -9,7 +9,7 @@ import { assignableRoles, serviceAccountRows, withoutAccess } from "@/lib/member
 import { orgPath } from "@/lib/pages";
 
 import { GrantForm } from "../../../components/role-forms";
-import { Card, Loading, PageHeader, Section } from "../../../components/ui";
+import { Card, Loading, PageHeader, Section } from "@aether-os/harmonia";
 import { grantAccessAction } from "./actions";
 import { MemberControls } from "./member-controls";
 import { ServiceAccounts } from "./service-accounts";

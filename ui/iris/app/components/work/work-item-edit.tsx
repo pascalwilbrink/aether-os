@@ -51,7 +51,7 @@ export async function WorkItemEdit({
             {item.title}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">Edit work</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Edit work</h1>
       </div>
       {item.status === "cancelled" ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">

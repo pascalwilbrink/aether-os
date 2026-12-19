@@ -1,6 +1,6 @@
 import { assignableRoles, highestRole, roleLabel, type Member } from "@/lib/members";
 
-import { ActionButton } from "../../../components/action-button";
+import { ActionButton } from "@aether-os/harmonia";
 import { RoleForm } from "../../../components/role-forms";
 import { changeRoleAction, removeAccessAction } from "./actions";
 
@@ -44,7 +44,7 @@ export function MemberControls({
         label="Remove access"
         pendingLabel="Removing…"
         confirm={`Take ${member.name}'s access away? They lose every role in the organization's projects too.`}
-        danger
+        variant="danger"
       />
     </div>
   );

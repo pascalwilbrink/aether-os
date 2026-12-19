@@ -57,7 +57,7 @@ async function Members({ params }: Props) {
             {organization.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">Members</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Members</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Organization roles. Roles in a project are on the project&apos;s page.
         </p>

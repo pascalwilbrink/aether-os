@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { PublishedPill } from "@/app/components/published-pill";
 import { listCouncils } from "@/lib/api/agora";
 import { requireOrganization } from "@/lib/auth/current";
 
@@ -32,7 +33,7 @@ async function Councils({ params }: Pick<Props, "params">) {
               Agents
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">Councils</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Councils</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Teams of agents: a facilitator and members who discuss, plan and
             delegate work together, with people overseeing them. Sessions with a
@@ -41,7 +42,7 @@ async function Councils({ params }: Pick<Props, "params">) {
         </div>
         <Link
           href={`/orgs/${organizationId}/councils/new`}
-          className="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          className="shrink-0 rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-violet-500"
         >
           New council
         </Link>
@@ -51,12 +52,12 @@ async function Councils({ params }: Pick<Props, "params">) {
           No councils yet.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
           {councils.items.map((council) => (
             <li key={council.id}>
               <Link
                 href={`/orgs/${organizationId}/councils/${council.id}`}
-                className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
               >
                 <span className="min-w-0">
                   <span className="block font-medium">
@@ -71,13 +72,10 @@ async function Councils({ params }: Pick<Props, "params">) {
                     </span>
                   ) : null}
                 </span>
-                <span className="shrink-0 text-sm text-zinc-500">
-                  {council.status === "archived"
-                    ? "Archived"
-                    : council.latestVersionId
-                      ? "Published"
-                      : "No published version"}
-                </span>
+                <PublishedPill
+                  archived={council.status === "archived"}
+                  published={Boolean(council.latestVersionId)}
+                />
               </Link>
             </li>
           ))}

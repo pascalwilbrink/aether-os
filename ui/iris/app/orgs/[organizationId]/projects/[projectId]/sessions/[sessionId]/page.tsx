@@ -2,7 +2,8 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ActionButton, RoleForm } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
+import { RoleForm } from "@/app/components/action-forms";
 import { getAgent, getCouncil, listCouncilVersions } from "@/lib/api/agora";
 import type { CouncilPlan, Task } from "@/lib/api";
 import {
@@ -118,10 +119,10 @@ async function Session({ params }: Props) {
               Sessions
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {session.title ?? `With ${council?.name ?? agentName}`}
             <span
-              className={`ml-3 align-middle rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}
+              className={`ml-3 align-middle rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.classes}`}
             >
               {status.label}
             </span>
@@ -143,7 +144,7 @@ async function Session({ params }: Props) {
             })}
             label="End session"
             pendingLabel="Ending…"
-            confirmText="End this session? Its conversation stays, but it can't carry on."
+            confirm="End this session? Its conversation stays, but it can't carry on."
           />
         )}
       </div>
@@ -214,7 +215,7 @@ async function Session({ params }: Props) {
                 </p>
                 <p className="mt-1">{round.question}</p>
                 {round.conclusion && (
-                  <p className="mt-2 whitespace-pre-wrap border-l-4 border-indigo-300 pl-2 text-zinc-700 dark:border-indigo-700 dark:text-zinc-300">
+                  <p className="mt-2 whitespace-pre-wrap border-l-4 border-violet-300 pl-2 text-zinc-700 dark:border-violet-700 dark:text-zinc-300">
                     {round.conclusion}
                   </p>
                 )}
@@ -248,7 +249,7 @@ async function Session({ params }: Props) {
                       {item.title}
                     </Link>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.classes}`}
                     >
                       {status.label}
                     </span>

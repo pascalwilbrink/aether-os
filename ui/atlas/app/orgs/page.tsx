@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { PlusIcon } from "@aether-os/harmonia";
+import { PlusIcon, SignOutButton } from "@aether-os/harmonia";
 
 import { isAdmin } from "@/lib/admin";
 import { myMemberships } from "@/lib/api/polis";
@@ -9,7 +9,6 @@ import { requireSession } from "@/lib/auth/current";
 
 import { Notice } from "../components/notice";
 import { PublicShell } from "../components/public-shell";
-import { SignOutButton } from "../components/sign-out";
 
 /**
  * Choosing an organization to manage: only those the person owns or

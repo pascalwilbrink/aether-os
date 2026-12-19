@@ -10,10 +10,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `theme.ts`: `Theme`, `themeOf` (a stored value, or `system`) and `themeScript(storageKey)`, the script an app puts in its `<head>` so the stored theme is on `<html>` before the first paint.
 - `theme-switch.tsx`: `ThemeSwitch` (light, dark or the system's, remembered under the app's `storageKey`).
 - `stored-value.ts`: `useStoredValue` / `storeValue`, a value remembered in the browser (`localStorage`) as React state that follows other tabs, through `useSyncExternalStore`.
-- `form.tsx`: the form styles (`inputClass`, `buttonClass`, `secondaryButtonClass`) and `FormError`.
+- `form.tsx`: the form styles (`inputClass`, `buttonClass`, `secondaryButtonClass`, `dangerButtonClass`) and `FormError`; `form-status.tsx`: a form's error, or that it was saved.
+- `styles.ts`: what isn't worth a component: `cardClass`, `pillClass` with `toneClass` (the colours of a status: `neutral`, `active`, `accent`, `waiting`, `good`, `bad`), `tabsClass` and `tabClass`. Violet is the accent; `dark:bg-panel` (`theme.css`) is the surface of cards on a dark page.
+- `page.tsx`: `PageHeader`, `Section`, `Card`, `LinkList`, `ArchivedBadge`, `Loading`; `detail.tsx`: a detail page's parts (`BackLink`, `DetailHeader`, `StatTiles`, `Tabs`, `Panel`, `Rows`, `Facts`, `Empty`, `DetailSkeleton`, …).
+- `action-button.tsx` (one button for one Server Function, `variant` primary, secondary or danger, with a confirmation), `create-dialog.tsx`, `filters.tsx` (`SearchField`, `FilterSelect`), `use-dismiss.ts`.
+- `public-shell.tsx` (an app's pages outside an organization), `notice.tsx` (the sign-in flow's errors; an app adds its own), `sign-out.tsx`.
 - `icons.tsx`: the line icons (24×24, stroked with the current colour), no icon library.
 
-Iris's own components (task briefs, plan cards, editors, status badges for its statuses, the public shell) stay in Iris: what knows about a service's data or an app's pages doesn't belong here.
+A component that knows what a task, an agent or a department is stays in its app, as do calls to services and permission checks. Signing in is `../sign-in`.
+
+Next is a peer dependency (the components link with `next/link`). Keep the development dependencies that pick its copy (`next`, `react-dom`, `@types/node`) the same as the apps': a different set gives Harmonia a second copy of Next, and its links then miss the app's router. `realpath ui/*/node_modules/next` must print one path.
 
 ## Commands
 

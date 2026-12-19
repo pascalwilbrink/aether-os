@@ -95,7 +95,7 @@ export function Tour({ base }: { base: string }) {
       ) : (
         // A spotlight: everything dimmed but the element the step is about.
         <div
-          className="pointer-events-none absolute rounded-lg ring-2 ring-indigo-500 transition-all duration-200"
+          className="pointer-events-none absolute rounded-lg ring-2 ring-violet-500 transition-all duration-200"
           style={{
             top: target.top - 4,
             left: target.left - 4,
@@ -123,7 +123,7 @@ export function Tour({ base }: { base: string }) {
             : { top: position.top, left: position.left }),
         }}
       >
-        <p className="text-xs font-medium tracking-wide text-indigo-600 dark:text-indigo-400">
+        <p className="text-xs font-medium tracking-wide text-violet-600 dark:text-violet-400">
           {index + 1} of {TOUR_STEPS.length}
         </p>
         <h2 id="tour-title" className="mt-1 text-lg font-semibold">
@@ -160,7 +160,7 @@ export function Tour({ base }: { base: string }) {
               <button
                 type="button"
                 onClick={() => setIndex(index - 1)}
-                className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                className="rounded-lg border border-zinc-300 px-3.5 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
               >
                 Back
               </button>
@@ -168,7 +168,7 @@ export function Tour({ base }: { base: string }) {
             <button
               type="button"
               onClick={() => (last ? finish() : setIndex(index + 1))}
-              className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+              className="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-violet-500"
             >
               {last ? "Done" : index === 0 ? "Show me around" : "Next"}
             </button>

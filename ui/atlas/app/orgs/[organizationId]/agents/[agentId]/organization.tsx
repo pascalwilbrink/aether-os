@@ -5,7 +5,7 @@ import {
   listTeams,
 } from "@/lib/api/polis";
 
-import { Panel } from "../../../../components/detail";
+import { Panel } from "@aether-os/harmonia";
 import { placeAgentAction } from "../actions";
 import { PlacementForm } from "./placement-form";
 import { Responsibilities } from "./responsibilities";

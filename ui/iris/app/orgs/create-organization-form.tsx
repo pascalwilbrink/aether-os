@@ -16,7 +16,7 @@ export function CreateOrganizationForm() {
   return (
     <form
       action={action}
-      className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
+      className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel"
     >
       <h2 className="font-medium">Create an organization</h2>
       {state.error ? (
@@ -45,7 +45,7 @@ export function CreateOrganizationForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        className="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-violet-500 disabled:opacity-50"
       >
         {pending ? "Creating…" : "Create"}
       </button>

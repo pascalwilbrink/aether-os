@@ -40,7 +40,7 @@ async function NewTemplate({ params }: Pick<Props, "params">) {
             Templates
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">New organization template</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New organization template</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Every project can start tasks from it, and a project&apos;s own
           template can extend it. Knowledge belongs to a project, so a

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { ModelKeyForm } from "@/app/components/model-key-form";
 import type { ToolSummary } from "@/lib/api";
 import { getToolServer, listToolServerTools } from "@/lib/api/hephaestus";
@@ -52,7 +52,7 @@ async function ToolServerDetails({ params }: Props) {
             Tool servers
           </Link>
         </p>
-        <h1 className="font-mono text-2xl font-semibold">{server.name}</h1>
+        <h1 className="font-mono text-3xl font-bold tracking-tight">{server.name}</h1>
         {server.description ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {server.description}
@@ -97,7 +97,7 @@ async function ToolServerDetails({ params }: Props) {
                 action={deleteCredentialAction.bind(null, ref)}
                 label="Remove"
                 pendingLabel="Removing…"
-                confirmText={`Remove ${server.name}'s credential? Tasks that use it fail until there's a new one.`}
+                confirm={`Remove ${server.name}'s credential? Tasks that use it fail until there's a new one.`}
               />
             ) : null}
           </div>
@@ -130,7 +130,7 @@ async function ToolServerDetails({ params }: Props) {
               action={deleteToolServerAction.bind(null, ref)}
               label="Remove tool server"
               pendingLabel="Removing…"
-              confirmText={`Remove ${server.name} and its credential?`}
+              confirm={`Remove ${server.name} and its credential?`}
             />
           </section>
         </>
@@ -170,7 +170,7 @@ async function Tools({
     );
   }
   return (
-    <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+    <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel text-sm dark:divide-zinc-800 dark:border-zinc-800">
       {tools.map((tool) => (
         <li key={tool.name} className="px-4 py-2">
           <span className="font-mono">

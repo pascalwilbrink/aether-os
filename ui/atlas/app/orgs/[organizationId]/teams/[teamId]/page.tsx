@@ -3,9 +3,23 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  ActionButton,
+  BackLink,
+  Badge,
   BriefcaseIcon,
   CheckCircleIcon,
+  CreateDialog,
+  DetailHeader,
+  DetailSkeleton,
+  Empty,
   HierarchyIcon,
+  Panel,
+  PanelLink,
+  RowIcon,
+  Rows,
+  RowText,
+  StatTiles,
+  Tabs,
   UsersIcon,
 } from "@aether-os/harmonia";
 
@@ -24,22 +38,6 @@ import { orgPath, orNotFound } from "@/lib/pages";
 import { initials } from "@/lib/sidebar";
 import { TEAM_TABS, teamProjects, type TeamProject } from "@/lib/teams";
 
-import { ActionButton } from "../../../../components/action-button";
-import { CreateDialog } from "../../../../components/create-dialog";
-import {
-  BackLink,
-  Badge,
-  DetailHeader,
-  DetailSkeleton,
-  Empty,
-  Panel,
-  PanelLink,
-  RowIcon,
-  Rows,
-  RowText,
-  StatTiles,
-  Tabs,
-} from "../../../../components/detail";
 import {
   addTeamMemberAction,
   archiveTeamAction,
@@ -172,7 +170,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                   label="Archive team"
                   pendingLabel="Archiving…"
                   confirm={`Archive ${team.name}? It keeps its members but takes no changes afterwards, and can't be undone.`}
-                  danger
+                  variant="danger"
                 />
               </div>
             </CreateDialog>

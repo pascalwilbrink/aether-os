@@ -43,7 +43,7 @@ export async function WorkList({
   ]);
   const titles = new Map(items.items.map((item) => [item.id, item.title]));
   const chip = (active: boolean) =>
-    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-indigo-600 text-white" : "border border-zinc-300 dark:border-zinc-700"}`;
+    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-violet-600 text-white" : "border border-zinc-300 dark:border-zinc-700"}`;
 
   return (
     <>
@@ -80,7 +80,7 @@ export async function WorkList({
             {status ? "No work with this status." : "No work yet."}
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
             {items.items.map((item) => (
               <li
                 key={item.id}

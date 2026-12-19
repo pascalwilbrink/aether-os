@@ -2,13 +2,12 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, inputClass } from "@aether-os/harmonia";
+import { buttonClass, FormStatus, inputClass } from "@aether-os/harmonia";
 
 import type { Department } from "@/lib/api/polis";
 import type { FormState } from "@/lib/forms";
 
 import { DepartmentsField } from "../../../components/departments-field";
-import { FormStatus } from "../../../components/form-status";
 
 /** A new team (with its slug), or a team's name, description and departments. */
 export function TeamForm({

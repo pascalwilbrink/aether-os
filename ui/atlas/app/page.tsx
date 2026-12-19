@@ -36,7 +36,7 @@ async function Landing({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       </p>
       <a
         href="/auth/sign-in?returnTo=/orgs"
-        className="inline-block rounded-md bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
+        className="inline-block rounded-md bg-violet-600 px-4 py-2 font-medium text-white hover:bg-violet-500"
       >
         Sign in
       </a>

@@ -4,15 +4,15 @@ import { getPerson, listDepartments, listTeams } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { orgPath, orNotFound } from "@/lib/pages";
 
-import { ActionButton } from "../../../../components/action-button";
 import {
+  ActionButton,
   ArchivedBadge,
   Card,
   LinkList,
   Loading,
   PageHeader,
   Section,
-} from "../../../../components/ui";
+} from "@aether-os/harmonia";
 import { deletePersonAction, updatePersonAction } from "../actions";
 import { PersonAccess } from "./access";
 import { PersonForm } from "../person-form";
@@ -64,7 +64,7 @@ async function Content({ params }: Pick<Props, "params">) {
           label="Delete"
           pendingLabel="Deleting…"
           confirm={`Delete ${person.name}? They leave every department and team. Their user and memberships stay.`}
-          danger
+          variant="danger"
         />
       </PageHeader>
       <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">

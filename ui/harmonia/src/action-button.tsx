@@ -2,15 +2,19 @@
 
 import { useActionState } from "react";
 
-import { FormError, secondaryButtonClass } from "@aether-os/harmonia";
+import {
+  buttonClass,
+  dangerButtonClass,
+  FormError,
+  secondaryButtonClass,
+} from "./form.js";
 
-import type { FormState } from "@/lib/forms";
-
-const dangerClass =
-  "rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950";
+interface ActionState {
+  error?: string;
+}
 
 /**
- * One button that runs a Server Function (archive, delete, remove), after
+ * One button that runs a Server Function (archive, publish, remove), after
  * `confirm` if given, and shows its error.
  */
 export function ActionButton({
@@ -18,18 +22,15 @@ export function ActionButton({
   label,
   pendingLabel,
   confirm,
-  danger = false,
+  variant = "secondary",
 }: {
-  action: () => Promise<FormState>;
+  action: (state: ActionState, form: FormData) => Promise<ActionState>;
   label: string;
   pendingLabel?: string;
   confirm?: string;
-  danger?: boolean;
+  variant?: "primary" | "secondary" | "danger";
 }) {
-  const [state, run, pending] = useActionState<FormState, FormData>(
-    () => action(),
-    {},
-  );
+  const [state, run, pending] = useActionState(action, {});
   return (
     <form
       action={run}
@@ -41,7 +42,13 @@ export function ActionButton({
       <button
         type="submit"
         disabled={pending}
-        className={danger ? dangerClass : secondaryButtonClass}
+        className={
+          variant === "primary"
+            ? buttonClass
+            : variant === "danger"
+              ? dangerButtonClass
+              : secondaryButtonClass
+        }
       >
         {pending ? (pendingLabel ?? `${label}…`) : label}
       </button>

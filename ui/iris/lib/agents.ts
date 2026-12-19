@@ -106,17 +106,17 @@ const VERSION_STATUS: Record<
 > = {
   draft: {
     label: "Draft",
-    classes: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    classes: "bg-zinc-100 text-zinc-600 border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
   },
   published: {
     label: "Published",
     classes:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
   },
   deprecated: {
     label: "Deprecated",
     classes:
-      "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+      "bg-amber-50 text-amber-700 border-amber-200 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
   },
 };
 

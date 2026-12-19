@@ -28,7 +28,7 @@ async function Work({ params, searchParams }: Props) {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold">Work</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Work</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           The organization&apos;s work outside any project, such as a
           department&apos;s or a team&apos;s. Each project&apos;s work is on its

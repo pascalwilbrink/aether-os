@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { TaskBrief } from "@/app/components/task-brief";
 import { TemplateForm } from "@/app/components/template-form";
 import { getTaskTemplate, getTaskTemplateVersion } from "@/lib/api/hephaestus";
@@ -57,7 +57,7 @@ async function OrganizationTemplate({ params }: Pick<Props, "params">) {
               Templates
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {template.name}{" "}
             {template.status === "archived" ? (
               <span className="align-middle text-sm font-normal text-zinc-500">
@@ -77,7 +77,7 @@ async function OrganizationTemplate({ params }: Pick<Props, "params">) {
             action={archiveTemplateAction.bind(null, ref)}
             label="Archive"
             pendingLabel="Archiving…"
-            confirmText={`Archive ${template.name}? No new tasks start from it; tasks and project templates that pinned a version keep it.`}
+            confirm={`Archive ${template.name}? No new tasks start from it; tasks and project templates that pinned a version keep it.`}
           />
         ) : null}
       </div>
@@ -116,7 +116,7 @@ async function OrganizationTemplate({ params }: Pick<Props, "params">) {
       </section>
 
       {template.status === "active" ? (
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <div>
             <h2 className="font-medium">
               Edit: version {template.latestVersion + 1}

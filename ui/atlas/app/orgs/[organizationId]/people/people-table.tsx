@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "@aether-os/harmonia";
+import { ChevronLeftIcon, ChevronRightIcon, FilterSelect, SearchField } from "@aether-os/harmonia";
 
 import { pageOf, plural, tintOf } from "@/lib/lists";
 import { roleLabel } from "@/lib/members";
 import { filterPeople, type AccessFilter, type AccessState, type PersonRow } from "@/lib/people";
 import { initials } from "@/lib/sidebar";
 
-import { FilterSelect, SearchField } from "../../../components/filters";
 
 const PAGE_SIZE = 20;
 const MAX_DEPARTMENTS = 2;
@@ -79,7 +78,7 @@ export function PeopleTable({
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">
             <thead>

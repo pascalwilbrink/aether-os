@@ -118,7 +118,7 @@ async function TaskView({
           ) : null}
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{task.title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{task.title}</h1>
           <StatusBadge status={task.status} />
         </div>
         {task.origin ? (
@@ -285,13 +285,14 @@ async function TaskView({
                 {execution.attempt > 1 ? ` (attempt ${execution.attempt})` : ""}
               </h3>
               <AgentReviews
-                reviews={execution.agentReviews}
+                // A Hephaestus from before agent reviews doesn't send them.
+                reviews={execution.agentReviews ?? []}
                 reviewer={reviewer ?? "another agent"}
               />
               {items.map((artifact) => (
                 <article
                   key={artifact.id}
-                  className={`space-y-2 rounded-lg border p-4 ${
+                  className={`space-y-3 rounded-2xl border bg-white p-6 dark:bg-panel ${
                     artifact.status === "draft"
                       ? "border-amber-300 dark:border-amber-700"
                       : "border-zinc-200 dark:border-zinc-800"

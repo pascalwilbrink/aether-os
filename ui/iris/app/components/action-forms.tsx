@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, FormError, secondaryButtonClass } from "@aether-os/harmonia";
+import { FormError, secondaryButtonClass } from "@aether-os/harmonia";
 
 /** What these forms' Server Functions return. */
 export interface ActionState {
@@ -10,41 +10,6 @@ export interface ActionState {
 }
 
 type Action = (state: ActionState, form: FormData) => Promise<ActionState>;
-
-/** One button for one Server Function (bound to what it acts on), optionally after a confirmation. */
-export function ActionButton({
-  action,
-  label,
-  pendingLabel,
-  confirmText,
-  primary = false,
-}: {
-  action: Action;
-  label: string;
-  pendingLabel: string;
-  confirmText?: string;
-  primary?: boolean;
-}) {
-  const [state, formAction, pending] = useActionState(action, {});
-  return (
-    <form
-      action={formAction}
-      onSubmit={(event) => {
-        if (confirmText && !confirm(confirmText)) event.preventDefault();
-      }}
-      className="inline-block"
-    >
-      <button
-        type="submit"
-        disabled={pending}
-        className={primary ? buttonClass : secondaryButtonClass}
-      >
-        {pending ? pendingLabel : label}
-      </button>
-      <FormError error={state.error} />
-    </form>
-  );
-}
 
 /** A role picker (or another one-of choice) with a Save button; submits `role`. */
 export function RoleForm({

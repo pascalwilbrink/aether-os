@@ -42,7 +42,7 @@ async function Sessions({ params }: Props) {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold">Sessions</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Sessions</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           Talk to an agent, or to a council of agents, about this project. They
           can read what you can, and change nothing themselves. Only you see
@@ -71,7 +71,7 @@ async function Sessions({ params }: Props) {
                   <span className="text-sm text-zinc-600 dark:text-zinc-400">
                     {item.councilId ? "Council: " : ""}
                     {subject} · {formatTime(item.lastActivityAt)}
-                    <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}>
+                    <span className={`ml-2 rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.classes}`}>
                       {status.label}
                     </span>
                   </span>

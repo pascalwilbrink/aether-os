@@ -139,7 +139,7 @@ export function AgentFactory({
           setIsOpen(false);
           reset();
         }}
-        className="m-auto w-full max-w-4xl rounded-3xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-[#141418] dark:text-zinc-100"
+        className="m-auto w-full max-w-4xl rounded-3xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm dark:border-zinc-800 dark:bg-panel dark:text-zinc-100"
       >
         <form
           action={submit}

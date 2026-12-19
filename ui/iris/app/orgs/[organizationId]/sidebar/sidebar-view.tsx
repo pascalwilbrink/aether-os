@@ -153,7 +153,7 @@ function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <LogoIcon
-        className="shrink-0 text-indigo-500 dark:text-indigo-400"
+        className="shrink-0 text-violet-500 dark:text-violet-400"
         width={28}
         height={28}
       />
@@ -292,7 +292,7 @@ function Panel({
                 <div
                   className={`flex items-center rounded-lg ${
                     pathname === `${base}/projects`
-                      ? "bg-indigo-100/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
+                      ? "bg-violet-100/70 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"
                       : section === "projects"
                         ? "text-zinc-900 dark:text-zinc-100"
                         : ""
@@ -464,7 +464,7 @@ function NavItem({
         collapsed ? "justify-center" : ""
       } ${
         active
-          ? "bg-indigo-100/70 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
+          ? "bg-violet-100/70 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"
           : "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
       }`}
     >
@@ -472,7 +472,7 @@ function NavItem({
         <Icon />
         {badge && collapsed ? (
           <span
-            className="absolute -top-2 -right-2.5 rounded-md bg-indigo-600 px-1 text-[10px] leading-4 font-semibold text-white"
+            className="absolute -top-2 -right-2.5 rounded-md bg-violet-600 px-1 text-[10px] leading-4 font-semibold text-white"
             aria-label={`${badge} unread`}
           >
             {badge}
@@ -486,7 +486,7 @@ function NavItem({
       )}
       {badge && !collapsed ? (
         <span
-          className="rounded-md bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300"
+          className="rounded-md bg-violet-100 px-1.5 py-0.5 text-xs font-semibold text-violet-600 dark:bg-violet-500/20 dark:text-violet-300"
           aria-label={`${badge} unread`}
         >
           {badge}
@@ -615,7 +615,7 @@ function UserMenu({
           collapsed ? "justify-center" : ""
         }`}
       >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-violet-100 text-sm font-semibold text-violet-600 dark:bg-violet-500/20 dark:text-violet-300">
           {initials(data.user.name)}
         </span>
         {collapsed ? null : (

@@ -5,9 +5,8 @@ import {
   type ServiceAccountRow,
 } from "@/lib/members";
 
-import { ActionButton } from "../../../components/action-button";
+import { ActionButton, Card, Section } from "@aether-os/harmonia";
 import { GrantForm, RoleForm } from "../../../components/role-forms";
-import { Card, Section } from "../../../components/ui";
 import {
   changeRoleAction,
   createServiceAccountAction,
@@ -105,7 +104,7 @@ function Controls({
           label="Remove role"
           pendingLabel="Removing…"
           confirm={`Remove ${account.name}'s role? It loses its roles in projects too.`}
-          danger
+          variant="danger"
         />
       ) : null}
       <ActionButton
@@ -122,7 +121,7 @@ function Controls({
             ? `Disable ${account.name}? Its tokens and API keys stop working, and tasks can't run as it.`
             : undefined
         }
-        danger={active}
+        variant={active ? "danger" : "secondary"}
       />
     </div>
   );

@@ -13,7 +13,7 @@ import { requireAdmin } from "@/lib/auth/current";
 import { departmentRows } from "@/lib/departments";
 import { orgPath } from "@/lib/pages";
 
-import { CreateDialog } from "../../../components/create-dialog";
+import { CreateDialog } from "@aether-os/harmonia";
 import { createDepartmentAction } from "./actions";
 import { DepartmentForm } from "./department-form";
 import { DepartmentsTable } from "./departments-table";
@@ -103,7 +103,7 @@ async function Content({ params }: Pick<Props, "params">) {
         {totals.map((total) => (
           <div
             key={total.label}
-            className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-[#141418]"
+            className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-panel"
           >
             <p className="text-sm text-zinc-500">{total.label}</p>
             <p

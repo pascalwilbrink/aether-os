@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { ChevronLeftIcon, ChevronRightIcon, ChipIcon } from "@aether-os/harmonia";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChipIcon,
+  FilterSelect,
+  SearchField,
+} from "@aether-os/harmonia";
 
 import { pageOf, plural } from "@/lib/lists";
 import {
@@ -17,7 +23,6 @@ import {
   type ModelStatusFilter,
 } from "@/lib/models";
 
-import { FilterSelect, SearchField } from "../../../components/filters";
 
 const PAGE_SIZE = 15;
 
@@ -103,7 +108,7 @@ export function ModelsTable({ rows, agentsBase }: { rows: ModelRow[]; agentsBase
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-sm">
             <thead>

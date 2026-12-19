@@ -417,12 +417,12 @@ const STATUS: Record<Automation["status"], { label: string; classes: string }> =
     active: {
       label: "Active",
       classes:
-        "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+        "bg-emerald-50 text-emerald-700 border-emerald-200 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
     },
     paused: {
       label: "Paused",
       classes:
-        "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+        "bg-amber-50 text-amber-700 border-amber-200 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
     },
     archived: {
       label: "Archived",

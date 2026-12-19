@@ -25,7 +25,7 @@ async function Work({ params, searchParams }: Props) {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold">Work</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Work</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           What the project has to do, and who does it: a person or an agent is
           responsible for each item. An agent made responsible starts on it when

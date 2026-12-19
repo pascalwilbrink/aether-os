@@ -1,12 +1,25 @@
 import { Suspense, type ReactNode } from "react";
 
 import {
+  ActionButton,
   AgentIcon,
   ArrowUpRightIcon,
+  BackLink,
+  Badge,
   BranchIcon,
+  DetailHeader,
+  DetailSkeleton,
+  Empty,
+  Facts,
   HierarchyIcon,
+  Panel,
+  PanelLink,
   PulseIcon,
   PuzzleIcon,
+  shortDate,
+  StatTiles,
+  StatusBadge,
+  Tabs,
 } from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
@@ -20,21 +33,6 @@ import { timeAgo } from "@/lib/dashboard";
 import { plural, tabFrom, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
 
-import {
-  BackLink,
-  Badge,
-  DetailHeader,
-  DetailSkeleton,
-  Empty,
-  Facts,
-  Panel,
-  PanelLink,
-  shortDate,
-  StatTiles,
-  StatusBadge,
-  Tabs,
-} from "../../../../components/detail";
-import { ActionButton } from "../../../../components/action-button";
 import { EventList } from "../../../../components/event-list";
 import { PublicationBadge } from "../../../../components/publication-badge";
 import { archiveAgentAction, publishVersionAction, saveAgentAction } from "../actions";

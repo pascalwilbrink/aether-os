@@ -2,11 +2,10 @@
 
 import { useActionState } from "react";
 
-import { buttonClass, inputClass } from "@aether-os/harmonia";
+import { buttonClass, FormStatus, inputClass } from "@aether-os/harmonia";
 
 import type { FormState } from "@/lib/forms";
 
-import { FormStatus } from "../../../components/form-status";
 
 /** A new department (with its slug), or a department's name and description. */
 export function DepartmentForm({

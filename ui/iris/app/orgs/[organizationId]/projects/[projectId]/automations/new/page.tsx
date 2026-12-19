@@ -38,7 +38,7 @@ async function NewAutomation({ params }: Props) {
             Automations
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">New automation</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New automation</h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           When something happens on GitHub, start a task: e.g. an agent that
           fixes every issue labelled “aether” and opens a pull request. Issues

@@ -8,8 +8,7 @@ import { config } from "@/lib/config";
 import { connectResult, coverageLabel, installationStatusLabel } from "@/lib/github";
 import { orgPath } from "@/lib/pages";
 
-import { ActionButton } from "../../../components/action-button";
-import { Card, Loading, PageHeader, Section } from "../../../components/ui";
+import { ActionButton, Card, Loading, PageHeader, Section } from "@aether-os/harmonia";
 import { connectGitHubAction, syncInstallationAction } from "./actions";
 
 type Props = PageProps<"/orgs/[organizationId]/integrations">;

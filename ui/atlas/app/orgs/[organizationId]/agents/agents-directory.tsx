@@ -6,9 +6,11 @@ import { useState } from "react";
 import {
   AgentIcon,
   ArrowRightIcon,
+  FilterSelect,
   GridIcon,
   ListIcon,
   PulseIcon,
+  SearchField,
   storeValue,
   useStoredValue,
 } from "@aether-os/harmonia";
@@ -23,7 +25,6 @@ import {
 import { timeAgo } from "@/lib/dashboard";
 import { plural, tintOf } from "@/lib/lists";
 
-import { FilterSelect, SearchField } from "../../../components/filters";
 import { PublicationBadge } from "../../../components/publication-badge";
 
 const MAX_CHIPS = 4;
@@ -77,7 +78,7 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
         <div
           role="radiogroup"
           aria-label="View"
-          className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#141418]"
+          className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-panel"
         >
           {(
             [
@@ -121,7 +122,7 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
           ))}
         </ul>
       ) : (
-        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#141418]">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-panel">
           {shown.map((card) => (
             <li key={card.id}>
               <Link
@@ -165,7 +166,7 @@ function Card({ card, href, now }: { card: AgentCard; href: string; now: Date })
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-7 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-violet-500/40 ${
+      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-7 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40 ${
         card.status === "archived" ? "opacity-70" : ""
       }`}
     >

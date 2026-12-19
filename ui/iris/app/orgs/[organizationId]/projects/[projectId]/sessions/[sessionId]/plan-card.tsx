@@ -160,7 +160,7 @@ export function PlanCard({
         <h3 className="font-medium">
           Plan {plan.number}: {plan.title}
         </h3>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.classes}`}>
+        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.classes}`}>
           {status.label}
         </span>
         {planTask && (
@@ -173,7 +173,7 @@ export function PlanCard({
         )}
       </div>
       {plan.review?.comment && (
-        <p className="border-l-4 border-indigo-300 pl-2 text-zinc-700 dark:border-indigo-700 dark:text-zinc-300">
+        <p className="border-l-4 border-violet-300 pl-2 text-zinc-700 dark:border-violet-700 dark:text-zinc-300">
           You said: {plan.review.comment}
         </p>
       )}

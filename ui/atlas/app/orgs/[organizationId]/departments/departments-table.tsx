@@ -61,7 +61,7 @@ export function DepartmentsTable({
               setPage(0);
             }}
             placeholder="Search departments…"
-            className="w-full rounded-xl border border-zinc-200 bg-white py-3 pr-4 pl-11 text-sm outline-none placeholder:text-zinc-400 focus:border-violet-400 dark:border-zinc-800 dark:bg-[#141418] dark:focus:border-violet-500/60"
+            className="w-full rounded-xl border border-zinc-200 bg-white py-3 pr-4 pl-11 text-sm outline-none placeholder:text-zinc-400 focus:border-violet-400 dark:border-zinc-800 dark:bg-panel dark:focus:border-violet-500/60"
           />
         </label>
         <div className="relative">
@@ -69,7 +69,7 @@ export function DepartmentsTable({
             type="button"
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-zinc-700"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm hover:border-zinc-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-zinc-700"
           >
             <FilterIcon width={18} height={18} />
             Filters
@@ -114,7 +114,7 @@ export function DepartmentsTable({
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>

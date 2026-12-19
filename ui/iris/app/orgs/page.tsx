@@ -3,9 +3,8 @@ import { Suspense } from "react";
 import { myMemberships } from "@/lib/api/polis";
 import { requireSession } from "@/lib/auth/current";
 
-import { Notice } from "../components/notice";
+import { Notice, SignOutButton } from "@aether-os/harmonia";
 import { PublicShell } from "../components/public-shell";
-import { SignOutButton } from "../components/sign-out";
 import { CreateOrganizationForm } from "./create-organization-form";
 
 /** Choosing an organization: each is a sign-in for a token scoped to it. */
@@ -13,7 +12,7 @@ export default function Organizations({ searchParams }: PageProps<"/orgs">) {
   return (
     <PublicShell>
       <section className="space-y-6">
-        <h1 className="text-2xl font-semibold">Your organizations</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Your organizations</h1>
         <Suspense fallback={<p>Loading your organizations…</p>}>
           <OrganizationList searchParams={searchParams} />
         </Suspense>
@@ -43,12 +42,12 @@ async function OrganizationList({
           You&apos;re not in an organization yet.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
           {memberships.items.map((membership) => (
             <li key={membership.id}>
               <a
                 href={`/auth/sign-in?organization=${membership.organizationId}`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="flex items-center justify-between px-6 py-4 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
               >
                 <span>
                   <span className="font-medium">

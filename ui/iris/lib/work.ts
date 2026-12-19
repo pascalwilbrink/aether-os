@@ -60,26 +60,26 @@ export const priorityLabel = (priority: WorkItemPriority) =>
 const STATUS: Record<WorkItemStatus, { label: string; classes: string }> = {
   backlog: {
     label: "Backlog",
-    classes: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    classes: "bg-zinc-100 text-zinc-600 border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
   },
   todo: {
     label: "To do",
-    classes: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+    classes: "bg-sky-50 text-sky-700 border-sky-200 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300",
   },
   in_progress: {
     label: "In progress",
     classes:
-      "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
+      "bg-violet-50 text-violet-700 border-violet-200 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300",
   },
   in_review: {
     label: "In review",
     classes:
-      "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+      "bg-amber-50 text-amber-700 border-amber-200 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
   },
   done: {
     label: "Done",
     classes:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
   },
   cancelled: {
     label: "Cancelled",

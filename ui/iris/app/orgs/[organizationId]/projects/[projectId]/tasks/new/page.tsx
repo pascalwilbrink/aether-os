@@ -72,7 +72,7 @@ async function NewTask({ params, searchParams }: Props) {
             Tasks
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">New task</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New task</h1>
       </div>
 
       <section className="space-y-3">

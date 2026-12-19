@@ -2,7 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ArrowUpRightIcon, KeyIcon } from "@aether-os/harmonia";
+import { ArrowUpRightIcon, KeyIcon, shortDate } from "@aether-os/harmonia";
 
 import { listAgents, listAgentVersions } from "@/lib/api/agora";
 import { listModelKeys, listModels, usageByModel } from "@/lib/api/pylon";
@@ -17,7 +17,6 @@ import {
   type ProviderRow,
 } from "@/lib/models";
 import { orgPath } from "@/lib/pages";
-import { shortDate } from "../../../components/detail";
 
 import { ModelsTable } from "./models-table";
 
@@ -125,7 +124,7 @@ async function Content({ params }: Pick<Props, "params">) {
           <div
             key={stat.label}
             title={stat.title}
-            className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-[#141418]"
+            className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-panel"
           >
             <p className="text-sm text-zinc-500">{stat.label}</p>
             <p className="mt-2 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -163,7 +162,7 @@ async function Content({ params }: Pick<Props, "params">) {
 function ProviderCard({ provider }: { provider: ProviderRow }) {
   const own = provider.key.kind === "organization" ? provider.key : null;
   return (
-    <li className="rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-[#141418]">
+    <li className="rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-panel">
       <div className="flex items-center justify-between gap-3">
         <p className="font-medium text-zinc-900 dark:text-zinc-100">
           {providerLabel(provider.provider)}

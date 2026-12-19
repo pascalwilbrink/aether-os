@@ -30,7 +30,7 @@ async function NewCouncil({ params }: Props) {
             Councils
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">New council</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New council</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Name it here; its facilitator and members are its first version, next.
         </p>

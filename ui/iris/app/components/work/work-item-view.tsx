@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { StatusBadge } from "@/app/components/status-badge";
 import {
   getWorkItem,
@@ -270,7 +270,7 @@ export async function WorkItemView({
                 })}
                 label="Remove"
                 pendingLabel="Removing…"
-                confirmText="Remove this dependency?"
+                confirm="Remove this dependency?"
               />
             </li>
           ))}
@@ -303,7 +303,7 @@ export async function WorkItemView({
             </>
           ) : null}
         </p>
-        <h1 className="text-2xl font-semibold">{item.title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{item.title}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <WorkStatusChip status={item.status} />
           {item.blocked ? (
@@ -337,18 +337,16 @@ export async function WorkItemView({
               })}
               label={actionLabel(action)}
               pendingLabel="Saving…"
-              confirmText={
+              confirm={
                 action === "cancel" ? "Cancel this work?" : undefined
               }
-              primary={
-                action !== "cancel" && action !== "defer" && action !== "stop"
-              }
+              variant={(action !== "cancel" && action !== "defer" && action !== "stop") ? "primary" : "secondary"}
             />
           ))}
           {item.status !== "cancelled" ? (
             <Link
               href={`${path}/edit`}
-              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+              className="rounded-lg border border-zinc-300 px-3.5 py-2 text-sm dark:border-zinc-700"
             >
               Edit
             </Link>
@@ -409,7 +407,7 @@ export async function WorkItemView({
                   })}
                   label="End"
                   pendingLabel="Ending…"
-                  confirmText="End this assignment?"
+                  confirm="End this assignment?"
                 />
               </li>
             ))}
@@ -489,7 +487,7 @@ export async function WorkItemView({
                 })}
                 label="Accept"
                 pendingLabel="Accepting…"
-                primary
+                variant="primary"
               />
               <ActionButton
                 action={decideWorkHandoffAction.bind(null, {
@@ -508,7 +506,7 @@ export async function WorkItemView({
                 })}
                 label="Withdraw"
                 pendingLabel="Withdrawing…"
-                confirmText="Withdraw this request?"
+                confirm="Withdraw this request?"
               />
             </div>
           </div>
@@ -526,7 +524,7 @@ export async function WorkItemView({
                 })}
                 label="Take it over myself"
                 pendingLabel="Taking over…"
-                confirmText="Become responsible for this work?"
+                confirm="Become responsible for this work?"
               />
             ) : null}
             <HandoffForm workItem={ref} groups={askable} />
@@ -669,7 +667,7 @@ export async function WorkItemView({
                     })}
                     label="Unlink"
                     pendingLabel="Unlinking…"
-                    confirmText="Unlink this from the work? The thing itself stays where it is."
+                    confirm="Unlink this from the work? The thing itself stays where it is."
                   />
                 </li>
               );
@@ -801,7 +799,7 @@ export async function WorkItemView({
                         })}
                         label="Delete"
                         pendingLabel="Deleting…"
-                        confirmText="Delete this comment? Its text and earlier versions are erased."
+                        confirm="Delete this comment? Its text and earlier versions are erased."
                       />
                     </div>
                   </>

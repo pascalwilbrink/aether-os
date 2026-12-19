@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDownIcon, SearchIcon } from "@aether-os/harmonia";
+import { ChevronDownIcon, SearchIcon } from "./icons.js";
 
 const FIELD =
   "rounded-xl border border-zinc-200 bg-white text-sm outline-none focus:border-violet-400 dark:border-zinc-800 dark:bg-[#141418] dark:focus:border-violet-500/60";

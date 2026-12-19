@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import type { CouncilVersion } from "@/lib/api";
 import { getCouncil, listAgents, listCouncilVersions } from "@/lib/api/agora";
 import { requireOrganization } from "@/lib/auth/current";
@@ -58,7 +58,7 @@ async function Council({ params }: Props) {
               Councils
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {council.name}{" "}
             <span className="font-mono text-sm text-zinc-500">
               {council.key}
@@ -82,7 +82,7 @@ async function Council({ params }: Props) {
             action={archiveCouncilAction.bind(null, ref)}
             label="Archive"
             pendingLabel="Archiving…"
-            confirmText={`Archive ${council.name}? It gets no new versions or sessions.`}
+            confirm={`Archive ${council.name}? It gets no new versions or sessions.`}
           />
         ) : null}
       </div>
@@ -94,7 +94,7 @@ async function Council({ params }: Props) {
             No versions yet: write the first one below.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel text-sm dark:divide-zinc-800 dark:border-zinc-800">
             {versions.items.map((version) => (
               <li key={version.id} className="px-4 py-3">
                 <details open={version.id === open?.id}>
@@ -115,7 +115,7 @@ async function Council({ params }: Props) {
                         })}
                         label="Publish"
                         pendingLabel="Publishing…"
-                        primary
+                        variant="primary"
                       />
                     </div>
                   ) : null}
@@ -127,7 +127,7 @@ async function Council({ params }: Props) {
       </section>
 
       {council.status === "active" ? (
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">
             {latest ? `Version ${latest.version + 1}` : "First version"}
           </h2>

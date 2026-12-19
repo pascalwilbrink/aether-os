@@ -1,7 +1,29 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { AgentIcon, BookIcon, BriefcaseIcon, BuildingIcon, UsersIcon } from "@aether-os/harmonia";
+import {
+  ActionButton,
+  AgentIcon,
+  BackLink,
+  Badge,
+  BookIcon,
+  BriefcaseIcon,
+  BuildingIcon,
+  CreateDialog,
+  DetailHeader,
+  DetailSkeleton,
+  Empty,
+  Facts,
+  Panel,
+  PanelLink,
+  RowIcon,
+  Rows,
+  RowText,
+  shortDate,
+  StatTiles,
+  Tabs,
+  UsersIcon,
+} from "@aether-os/harmonia";
 
 import { listAgents } from "@/lib/api/agora";
 import { listOrganizationWorkItems, listProjectWorkItems } from "@/lib/api/ergon";
@@ -30,24 +52,6 @@ import { plural, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
 import { initials } from "@/lib/sidebar";
 
-import { ActionButton } from "../../../../components/action-button";
-import { CreateDialog } from "../../../../components/create-dialog";
-import {
-  BackLink,
-  Badge,
-  DetailHeader,
-  DetailSkeleton,
-  Empty,
-  Facts,
-  Panel,
-  PanelLink,
-  RowIcon,
-  Rows,
-  RowText,
-  shortDate,
-  StatTiles,
-  Tabs,
-} from "../../../../components/detail";
 import { archiveDepartmentAction, updateDepartmentAction } from "../actions";
 import { DepartmentForm } from "../department-form";
 
@@ -184,7 +188,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                   label="Archive department"
                   pendingLabel="Archiving…"
                   confirm={`Archive ${department.name}? It takes no new projects, people or teams afterwards, and can't be undone.`}
-                  danger
+                  variant="danger"
                 />
               </div>
             </CreateDialog>

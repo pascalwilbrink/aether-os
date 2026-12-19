@@ -7,7 +7,9 @@ import {
   ArrowUpRightIcon,
   BuildingIcon,
   CalendarIcon,
+  FilterSelect,
   FolderIcon,
+  SearchField,
 } from "@aether-os/harmonia";
 
 import { plural } from "@/lib/lists";
@@ -20,7 +22,6 @@ import {
 } from "@/lib/projects";
 import { initials } from "@/lib/sidebar";
 
-import { FilterSelect, SearchField } from "../../../components/filters";
 
 const MAX_AVATARS = 4;
 
@@ -128,7 +129,7 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
   return (
     <Link
       href={href}
-      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-7 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-violet-500/40 ${
+      className={`group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-7 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40 ${
         archived ? "opacity-70" : ""
       }`}
     >
@@ -207,13 +208,13 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
                   <span
                     key={person.id}
                     title={person.name}
-                    className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-[11px] font-medium text-zinc-700 dark:border-[#141418] dark:bg-zinc-800 dark:text-zinc-200"
+                    className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-100 text-[11px] font-medium text-zinc-700 dark:border-panel dark:bg-zinc-800 dark:text-zinc-200"
                   >
                     {initials(person.name)}
                   </span>
                 ))}
                 {extra > 0 ? (
-                  <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-[#141418] dark:bg-zinc-700 dark:text-zinc-300">
+                  <span className="flex size-9 items-center justify-center rounded-full border-2 border-white bg-zinc-200 text-[11px] font-medium text-zinc-600 dark:border-panel dark:bg-zinc-700 dark:text-zinc-300">
                     +{extra}
                   </span>
                 ) : null}

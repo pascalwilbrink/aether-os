@@ -47,7 +47,7 @@ async function Settings({ params }: Pick<Props, "params">) {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           The organization&apos;s budget, keys and connections.
         </p>
@@ -74,7 +74,7 @@ async function Settings({ params }: Pick<Props, "params">) {
           Whether each Aether-os service answers Iris right now. A page that
           needs one that doesn&apos;t says so.
         </p>
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel text-sm dark:divide-zinc-800 dark:border-zinc-800">
           {statuses.map((status) => (
             <li
               key={status.name}

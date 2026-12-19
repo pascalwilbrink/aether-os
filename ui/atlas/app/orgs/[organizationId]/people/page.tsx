@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
-import { CheckCircleIcon, HierarchyIcon, IdBadgeIcon, KeyIcon } from "@aether-os/harmonia";
+import {
+  CheckCircleIcon,
+  CreateDialog,
+  HierarchyIcon,
+  IdBadgeIcon,
+  KeyIcon,
+} from "@aether-os/harmonia";
 
 import { loadAccess } from "@/lib/access";
 import { listDepartments, listTeamMembers, listTeams } from "@/lib/api/polis";
@@ -9,7 +15,6 @@ import { requireAdmin } from "@/lib/auth/current";
 import { orgPath } from "@/lib/pages";
 import { peopleTotals, personRows } from "@/lib/people";
 
-import { CreateDialog } from "../../../components/create-dialog";
 import { createPersonAction } from "./actions";
 import { PeopleTable } from "./people-table";
 import { PersonForm } from "./person-form";
@@ -118,7 +123,7 @@ async function Content({ params }: Pick<Props, "params">) {
         {stats.map(({ label, value, detail, Icon }) => (
           <div
             key={label}
-            className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-[#141418]"
+            className="flex items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-panel"
           >
             <span className="flex size-11 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800/80 dark:text-zinc-400">
               <Icon />

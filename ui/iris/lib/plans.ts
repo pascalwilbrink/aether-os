@@ -13,25 +13,25 @@ const STATUS: Record<PlanStatus, { label: string; classes: string }> = {
   proposed: {
     label: "Waiting for your review",
     classes:
-      "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
+      "bg-amber-50 text-amber-700 border-amber-200 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
   },
   approved: {
     label: "Approved",
     classes:
-      "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200",
+      "bg-green-50 text-green-700 border-green-200 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-300",
   },
   changes_requested: {
     label: "Changes requested",
     classes:
-      "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200",
+      "bg-violet-50 text-violet-700 border-violet-200 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300",
   },
   rejected: {
     label: "Rejected",
-    classes: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+    classes: "bg-red-50 text-red-700 border-red-200 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300",
   },
   superseded: {
     label: "Replaced by a newer plan",
-    classes: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    classes: "bg-zinc-100 text-zinc-600 border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
   },
 };
 

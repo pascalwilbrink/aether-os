@@ -27,12 +27,12 @@ export function statusLabel(status: TaskStatus): string {
 /** Tailwind classes for a status badge. */
 export function statusClasses(status: TaskStatus): string {
   return {
-    neutral: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-    active: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+    neutral: "bg-zinc-100 text-zinc-600 border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
+    active: "bg-sky-50 text-sky-700 border-sky-200 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300",
     waiting:
-      "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-    good: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-    bad: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+      "bg-amber-50 text-amber-700 border-amber-200 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
+    good: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
+    bad: "bg-red-50 text-red-700 border-red-200 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300",
   }[STATUS[status].tone];
 }
 

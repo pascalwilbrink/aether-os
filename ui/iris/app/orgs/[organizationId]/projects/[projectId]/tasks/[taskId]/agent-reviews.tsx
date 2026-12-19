@@ -19,7 +19,7 @@ export function AgentReviews({
   if (!last) return null;
   const earlier = reviews.slice(0, -1);
   return (
-    <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
       <h4 className="font-medium">Reviewed by {reviewer}</h4>
       <ReviewView review={last} />
       {earlier.length > 0 ? (
@@ -61,10 +61,10 @@ function ReviewView({ review }: { review: Review }) {
           {review.findings.map((finding, index) => (
             <li key={index}>
               <span
-                className={`mr-2 rounded-full px-2 py-0.5 text-xs font-medium ${
+                className={`mr-2 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                   finding.severity === "blocking"
-                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"
-                    : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                    ? "bg-amber-50 text-amber-700 border-amber-200 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                    : "bg-zinc-100 text-zinc-600 border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
                 }`}
               >
                 {finding.severity === "blocking" ? "Blocking" : "Note"}

@@ -287,12 +287,12 @@ export function sessionStatus(session: Pick<AgentSession, "status" | "endedReaso
   if (session.status === "ended") {
     return {
       label: session.endedReason === "idle" ? "Ended (idle)" : "Ended",
-      classes: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+      classes: "bg-zinc-100 text-zinc-600 border-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
     };
   }
   return session.running
-    ? { label: "Answering", classes: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" }
-    : { label: "Active", classes: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200" };
+    ? { label: "Answering", classes: "bg-violet-50 text-violet-700 border-violet-200 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300" }
+    : { label: "Active", classes: "bg-green-50 text-green-700 border-green-200 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-300" };
 }
 
 /** How a council session can work, in words (docs/councils.md, Collaboration modes). */

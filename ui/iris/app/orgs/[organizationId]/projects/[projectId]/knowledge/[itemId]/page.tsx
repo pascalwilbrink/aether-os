@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { getProject } from "@/lib/api/polis";
 import {
   getKnowledgeItem,
@@ -88,10 +88,10 @@ async function KnowledgeItemDetails({ params }: Props) {
               Knowledge
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {item.title}{" "}
             <span
-              className={`ml-1 rounded-full px-2 py-0.5 align-middle text-xs font-medium ${status.classes}`}
+              className={`ml-1 rounded-full border px-2.5 py-0.5 align-middle text-xs font-medium ${status.classes}`}
             >
               {status.label}
             </span>
@@ -162,8 +162,8 @@ async function KnowledgeItemDetails({ params }: Props) {
               })}
               label={DECISIONS[decision].label}
               pendingLabel={DECISIONS[decision].pending}
-              primary={DECISIONS[decision].primary}
-              confirmText={
+              variant={(DECISIONS[decision].primary) ? "primary" : "secondary"}
+              confirm={
                 decision === "accept"
                   ? undefined
                   : `${DECISIONS[decision].label} “${item.title}”?`
@@ -291,7 +291,7 @@ async function KnowledgeItemDetails({ params }: Props) {
       </section>
 
       {editable ? (
-        <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-panel">
           <h2 className="font-medium">Change it</h2>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Every change is a new version; earlier ones stay above. For a

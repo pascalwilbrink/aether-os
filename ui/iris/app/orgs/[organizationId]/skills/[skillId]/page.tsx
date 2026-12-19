@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { getSkill, getSkillVersion, listSkillVersions } from "@/lib/api/agora";
 import { requireOrganization } from "@/lib/auth/current";
 import { formatBytes } from "@/lib/skills";
@@ -56,7 +56,7 @@ async function SkillDetails({ params, searchParams }: Props) {
               Skills
             </Link>
           </p>
-          <h1 className="font-mono text-2xl font-semibold">
+          <h1 className="font-mono text-3xl font-bold tracking-tight">
             {skill.name}{" "}
             {skill.status === "archived" ? (
               <span className="align-middle font-sans text-sm font-normal text-zinc-500">
@@ -73,14 +73,14 @@ async function SkillDetails({ params, searchParams }: Props) {
             action={archiveSkillAction.bind(null, ref)}
             label="Archive"
             pendingLabel="Archiving…"
-            confirmText={`Archive ${skill.name}? New agent versions can't choose it; versions that use it keep it.`}
+            confirm={`Archive ${skill.name}? New agent versions can't choose it; versions that use it keep it.`}
           />
         ) : null}
       </div>
 
       <section className="space-y-2">
         <h2 className="font-medium">Versions</h2>
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel text-sm dark:divide-zinc-800 dark:border-zinc-800">
           {versions.items.map((item) => (
             <li key={item.id}>
               <Link
@@ -105,7 +105,7 @@ async function SkillDetails({ params, searchParams }: Props) {
           <details
             key={file.path}
             open={file.path === "SKILL.md"}
-            className="rounded-lg border border-zinc-200 dark:border-zinc-800"
+            className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:border-zinc-800"
           >
             <summary className="cursor-pointer px-4 py-2 font-mono text-sm">
               {file.path}

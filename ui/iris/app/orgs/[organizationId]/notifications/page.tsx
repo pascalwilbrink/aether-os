@@ -2,8 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
-import { secondaryButtonClass } from "@aether-os/harmonia";
+import { ActionButton, secondaryButtonClass } from "@aether-os/harmonia";
 import { listNotifications, type Notification } from "@/lib/api/kerykes";
 import { requireOrganization } from "@/lib/auth/current";
 import { inboxFilter, NOTIFICATION_TYPE_LABELS } from "@/lib/notifications";
@@ -65,7 +64,7 @@ async function Inbox({ params, searchParams }: Props) {
             ← Organization
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">Inbox</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Inbox</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           What needs you in this organization: drafts to review, tasks of yours
           that failed or finished, paused work and budgets. Important ones are

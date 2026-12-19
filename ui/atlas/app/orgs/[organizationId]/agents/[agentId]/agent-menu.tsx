@@ -2,12 +2,11 @@
 
 import { useActionState, useState } from "react";
 
-import { ArrowUpRightIcon, MoreIcon } from "@aether-os/harmonia";
+import { ArrowUpRightIcon, MoreIcon, useDismiss } from "@aether-os/harmonia";
 
 import type { AgentDraft } from "@/lib/agent-draft";
 import type { FormState } from "@/lib/forms";
 
-import { useDismiss } from "../../../../components/use-dismiss";
 import type { CreateAgentState } from "../actions";
 import { AgentFactory, type FactoryOptions } from "../agent-factory";
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { getWorkTemplate, listWorkTemplates } from "@/lib/api/ergon";
 import { orUnavailable } from "@/lib/api/http";
 import { listProjects } from "@/lib/api/polis";
@@ -57,7 +57,7 @@ export async function TemplateList({
     <div className="space-y-10">
       <div>
         <WorkCrumbs scope={scope} crumbs={crumbs} />
-        <h1 className="text-2xl font-semibold">Templates of work</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Templates of work</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           Kinds of work made again and again, such as an incident or a release:
           the work, its parts, and who is responsible for each, made in one go.
@@ -88,7 +88,7 @@ export async function TemplateList({
             {archived ? "None archived." : "No templates yet."}
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
             {templates.items.map((template) => (
               <li key={template.id} className="space-y-1 p-3 text-sm">
                 <div className="flex flex-wrap items-center gap-x-3">
@@ -180,7 +180,7 @@ export async function TemplateView({
           crumbs={crumbs}
           extra={[{ href: templatePath(scope), label: "Templates" }]}
         />
-        <h1 className="text-2xl font-semibold">{template.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{template.name}</h1>
         <p className="text-xs text-zinc-500">
           {whose(template)} template
           {active ? "" : " · archived"} · changed {template.version - 1} time
@@ -292,7 +292,7 @@ export async function TemplateView({
             })}
             label="Archive"
             pendingLabel="Archiving…"
-            confirmText="Archive this template? No more work can be made from it."
+            confirm="Archive this template? No more work can be made from it."
           />
         </section>
       ) : null}

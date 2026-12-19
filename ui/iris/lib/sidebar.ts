@@ -13,7 +13,7 @@ export function initials(name: string): string {
 
 /** A project's dot colour: stable per project, from a small palette. */
 const PROJECT_COLORS = [
-  "bg-indigo-500",
+  "bg-violet-500",
   "bg-emerald-500",
   "bg-sky-500",
   "bg-rose-500",

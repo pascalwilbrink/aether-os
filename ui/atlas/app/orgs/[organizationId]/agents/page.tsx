@@ -101,7 +101,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           <div
             key={stat.label}
             title={stat.title}
-            className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-[#141418]"
+            className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-panel"
           >
             <p className="text-sm text-zinc-500">{stat.label}</p>
             <p className={`mt-2 text-3xl font-bold tracking-tight ${stat.tone}`}>{stat.value}</p>

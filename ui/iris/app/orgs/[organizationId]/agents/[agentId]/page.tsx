@@ -2,7 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { ModelKeyForm } from "@/app/components/model-key-form";
 import type { AgentVersion } from "@/lib/api";
@@ -102,7 +102,7 @@ async function AgentDetails({ params }: Props) {
               {organization.name}
             </Link>
           </p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-3xl font-bold tracking-tight">
             {agent.name}{" "}
             {agent.status === "archived" ? (
               <span className="align-middle text-sm font-normal text-zinc-500">
@@ -218,12 +218,12 @@ function VersionDetails({
   return (
     <details
       open={open}
-      className="rounded-lg border border-zinc-200 dark:border-zinc-800"
+      className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:border-zinc-800"
     >
       <summary className="flex cursor-pointer flex-wrap items-center gap-3 px-4 py-2 text-sm">
         <span className="font-medium">Version {version.version}</span>
         <span
-          className={`rounded-full px-2 py-0.5 text-xs font-medium ${versionStatusClasses(version.status)}`}
+          className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${versionStatusClasses(version.status)}`}
         >
           {versionStatusLabel(version.status)}
         </span>
@@ -366,7 +366,7 @@ function ModelKeySection({
           action={deleteModelKeyAction.bind(null, ref)}
           label="Use the organization's key"
           pendingLabel="Removing…"
-          confirmText={`Remove this agent's own ${name} key? It uses the organization's again.`}
+          confirm={`Remove this agent's own ${name} key? It uses the organization's again.`}
         />
       ) : null}
     </section>

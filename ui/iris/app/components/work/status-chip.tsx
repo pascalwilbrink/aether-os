@@ -4,7 +4,7 @@ import { workStatus, type WorkItemStatus } from "@/lib/work";
 export function WorkStatusChip({ status }: { status: WorkItemStatus }) {
   const { label, classes } = workStatus(status);
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${classes}`}>
+    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${classes}`}>
       {label}
     </span>
   );

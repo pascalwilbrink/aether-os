@@ -12,7 +12,7 @@ import {
 import { roleLabel } from "@/lib/members";
 import { orgPath } from "@/lib/pages";
 
-import { ActionButton } from "../../../components/action-button";
+import { ActionButton } from "@aether-os/harmonia";
 import { revokeInvitationAction } from "./actions";
 
 type Props = PageProps<"/orgs/[organizationId]/invitations">;
@@ -104,7 +104,7 @@ async function Content({
         ))}
       </nav>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
@@ -179,7 +179,7 @@ async function Content({
                           label="Revoke"
                           pendingLabel="Revoking…"
                           confirm={`Revoke ${row.person ? `${row.person.name}'s` : "this"} invitation? They won't get the role when they sign up.`}
-                          danger
+                          variant="danger"
                         />
                       ) : null}
                     </td>

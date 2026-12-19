@@ -4,10 +4,24 @@ import { Suspense } from "react";
 import {
   AgentIcon,
   ArrowUpRightIcon,
+  BackLink,
+  Badge,
   ChevronRightIcon,
   CouncilIcon,
+  DetailHeader,
+  DetailSkeleton,
+  Empty,
+  Facts,
   IdBadgeIcon,
+  Panel,
+  PanelLink,
+  RowIcon,
+  RowText,
   ShieldCheckIcon,
+  shortDate,
+  StatTiles,
+  StatusBadge,
+  Tabs,
   TargetIcon,
 } from "@aether-os/harmonia";
 
@@ -26,22 +40,6 @@ import {
 import { plural, tabFrom, tintOf } from "@/lib/lists";
 import { orgPath, orNotFound } from "@/lib/pages";
 
-import {
-  BackLink,
-  Badge,
-  DetailHeader,
-  DetailSkeleton,
-  Empty,
-  Facts,
-  Panel,
-  PanelLink,
-  RowIcon,
-  RowText,
-  shortDate,
-  StatTiles,
-  StatusBadge,
-  Tabs,
-} from "../../../../components/detail";
 import { EventList } from "../../../../components/event-list";
 import { PublicationBadge } from "../../../../components/publication-badge";
 

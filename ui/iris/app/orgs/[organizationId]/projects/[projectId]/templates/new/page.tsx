@@ -39,7 +39,7 @@ async function NewProjectTemplate({ params }: Pick<Props, "params">) {
             {project.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-semibold">New template</h1>
+        <h1 className="text-3xl font-bold tracking-tight">New template</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Only this project starts tasks from it.
         </p>

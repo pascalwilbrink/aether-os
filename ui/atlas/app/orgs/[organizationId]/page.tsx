@@ -165,7 +165,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="h-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141418]">
+    <section className="h-full overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-panel">
       <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-6 py-5 dark:border-zinc-800">
         <div>
           <h2 className="font-medium text-zinc-900 dark:text-zinc-100">{title}</h2>
@@ -279,7 +279,7 @@ function StatCards({ numbers, href }: { numbers: Stats; href: (path: string) => 
         <Link
           key={label}
           href={href(path)}
-          className="group rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-violet-500/40"
+          className="group rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-panel dark:hover:border-violet-500/40"
         >
           <div className="flex items-start justify-between">
             <span className="text-sm text-zinc-500">{label}</span>

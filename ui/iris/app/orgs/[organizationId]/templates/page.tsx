@@ -33,7 +33,7 @@ async function Templates({ params }: Pick<Props, "params">) {
     <div className="space-y-6">
       <div>
         <div className="flex items-baseline justify-between gap-4">
-          <h1 className="text-2xl font-semibold">Templates</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Templates</h1>
           <Link
             href={`/orgs/${organizationId}/templates/new`}
             className="text-sm underline"
@@ -52,7 +52,7 @@ async function Templates({ params }: Pick<Props, "params">) {
           No organization-wide templates yet.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
           {active.map((template) => (
             <li
               key={template.id}

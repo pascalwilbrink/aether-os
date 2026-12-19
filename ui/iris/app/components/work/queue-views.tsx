@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ActionButton } from "@/app/components/action-forms";
+import { ActionButton } from "@aether-os/harmonia";
 import {
   getWorkQueue,
   listWorkQueueItems,
@@ -99,7 +99,7 @@ export async function QueueList({
     <div className="space-y-10">
       <div>
         <WorkCrumbs scope={scope} crumbs={crumbs} />
-        <h1 className="text-2xl font-semibold">Queues</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Queues</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           Named views of the work waiting for someone, such as triage or what a
           team reviews: each is a filter, so work shows up in it by itself.
@@ -115,7 +115,7 @@ export async function QueueList({
             No queues yet.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
             {queues.items.map((queue) => (
               <li key={queue.id} className="space-y-1 p-3 text-sm">
                 <div className="flex flex-wrap items-center gap-x-3">
@@ -186,7 +186,7 @@ export async function QueueView({
           crumbs={crumbs}
           extra={[{ href: queuePath(scope), label: "Queues" }]}
         />
-        <h1 className="text-2xl font-semibold">{queue.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{queue.name}</h1>
         <p className="text-sm">
           {queueSummary(queue.filter, assignees.names)}
           {queue.owner
@@ -210,7 +210,7 @@ export async function QueueView({
             Nothing: no work matches it now.
           </p>
         ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:bg-panel dark:divide-zinc-800 dark:border-zinc-800">
             {items.items.map((item) => (
               <li
                 key={item.id}
@@ -266,7 +266,7 @@ export async function QueueView({
           action={deleteWorkQueueAction.bind(null, { ...scope, queueId })}
           label="Delete the queue"
           pendingLabel="Deleting…"
-          confirmText="Delete this queue? Its work stays as it is."
+          confirm="Delete this queue? Its work stays as it is."
         />
       </section>
     </div>

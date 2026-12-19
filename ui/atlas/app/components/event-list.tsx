@@ -1,7 +1,7 @@
 import type { AgentEvent } from "@/lib/agents";
 import { timeAgo } from "@/lib/dashboard";
 
-import { Empty } from "./detail";
+import { Empty } from "@aether-os/harmonia";
 
 const DOT: Record<AgentEvent["kind"], string> = {
   created: "bg-violet-500",
