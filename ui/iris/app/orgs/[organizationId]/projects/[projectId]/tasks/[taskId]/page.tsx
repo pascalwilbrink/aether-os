@@ -137,7 +137,7 @@ async function TaskView({
               <Link
                 href={
                   task.pausedFor === "project"
-                    ? `${projectPath}#budget`
+                    ? `${projectPath}/settings#budget`
                     : task.pausedFor === "agent"
                       ? `/orgs/${organizationId}/agents/${task.agentId}#budget`
                       : `/orgs/${organizationId}/budget`

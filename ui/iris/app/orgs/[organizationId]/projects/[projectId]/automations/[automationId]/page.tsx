@@ -3,7 +3,6 @@ import { Suspense } from "react";
 
 import { ActionButton } from "@/app/components/action-forms";
 import { getAutomation, listAutomationRuns } from "@/lib/api/kairos";
-import { getProject } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
 import {
   automationStatus,
@@ -42,8 +41,7 @@ async function AutomationDetails({ params }: Props) {
     `${projectPath}/automations/${automationId}`,
   );
   const token = session.accessToken;
-  const [project, automation, runs, options] = await Promise.all([
-    getProject(token, organizationId, projectId),
+  const [automation, runs, options] = await Promise.all([
     getAutomation(token, organizationId, projectId, automationId),
     listAutomationRuns(token, organizationId, projectId, automationId),
     automationOptions(token, organizationId, projectId),
@@ -75,8 +73,8 @@ async function AutomationDetails({ params }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            <Link href={`${projectPath}#automations`} className="underline">
-              {project.name}
+            <Link href={`${projectPath}/automations`} className="underline">
+              Automations
             </Link>
           </p>
           <h1 className="text-2xl font-semibold">

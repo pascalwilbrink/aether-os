@@ -361,7 +361,7 @@ function budgetThreshold(
       : payload.scope === 'agent'
         ? `/orgs/${organizationId}/agents/${payload.scopeId}#budget`
         : payload.scope === 'project'
-          ? `/orgs/${organizationId}/projects/${payload.scopeId}#budget`
+          ? `/orgs/${organizationId}/projects/${payload.scopeId}/settings#budget`
           : `${taskLink(organizationId, projectId!, payload.scopeId)}#budget`;
   return {
     type: 'budget_threshold',

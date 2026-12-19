@@ -51,7 +51,7 @@ const PAGES: Record<string, "list" | "item" | "both"> = {
   tasks: "item",
   knowledge: "both",
   sessions: "both",
-  automations: "item",
+  automations: "both",
   templates: "item",
 };
 
@@ -79,7 +79,7 @@ export function copilotHref(
   return valid
     ? { href: `${base}/${relative}` }
     : {
-        error: `"${path}" isn't a page of this project. Use "" for the project, or tasks/{id}, knowledge, knowledge/{id}, sessions, sessions/{id}, automations/{id} or templates/{id}.`,
+        error: `"${path}" isn't a page of this project. Use "" for the project, or tasks/{id}, knowledge, knowledge/{id}, sessions, sessions/{id}, automations, automations/{id} or templates/{id}.`,
       };
 }
 
@@ -116,11 +116,11 @@ export function taskDraftValues(draft: unknown): Record<string, string> | null {
   };
 }
 
-/** The project page with the new-task form filled in from a draft. */
+/** The new-task page, its form filled in from a draft. */
 export function taskDraftHref(project: ProjectRef, draft: TaskDraft): string {
   const values = taskDraftValues(draft) ?? { title: "" };
   const kept = Object.fromEntries(Object.entries(values).filter(([, entry]) => entry));
-  return `/orgs/${project.organizationId}/projects/${project.projectId}?draft=${encodeURIComponent(JSON.stringify(kept))}#new-task`;
+  return `/orgs/${project.organizationId}/projects/${project.projectId}/tasks/new?draft=${encodeURIComponent(JSON.stringify(kept))}`;
 }
 
 /** The form's values from the `draft` search parameter, or nothing. */

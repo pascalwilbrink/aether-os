@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { getProject } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
 import { fieldsOf } from "@/lib/automations";
 
@@ -29,17 +28,14 @@ async function NewAutomation({ params }: Props) {
     `${projectPath}/automations/new`,
   );
   const token = session.accessToken;
-  const [project, options] = await Promise.all([
-    getProject(token, organizationId, projectId),
-    automationOptions(token, organizationId, projectId),
-  ]);
+  const options = await automationOptions(token, organizationId, projectId);
 
   return (
     <div className="space-y-6">
       <div>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          <Link href={`${projectPath}#automations`} className="underline">
-            {project.name}
+          <Link href={`${projectPath}/automations`} className="underline">
+            Automations
           </Link>
         </p>
         <h1 className="text-2xl font-semibold">New automation</h1>

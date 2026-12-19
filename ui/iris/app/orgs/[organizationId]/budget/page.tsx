@@ -94,7 +94,7 @@ async function Budgets({ params }: Props) {
             rows={projectBudgets.map(({ project, budget: projectBudget }) => ({
               id: project.id,
               name: project.name,
-              href: `/orgs/${organizationId}/projects/${project.id}#budget`,
+              href: `/orgs/${organizationId}/projects/${project.id}/settings#budget`,
               budget: projectBudget,
             }))}
           />

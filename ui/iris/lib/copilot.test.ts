@@ -69,9 +69,8 @@ describe("a drafted task", () => {
       description: "It fails on Safari.",
       requirements: ["REQ-1: works on Safari", " "],
     });
-    expect(href.startsWith(`${base}?draft=`)).toBe(true);
-    expect(href.endsWith("#new-task")).toBe(true);
-    const param = decodeURIComponent(href.slice(href.indexOf("=") + 1, href.indexOf("#")));
+    expect(href.startsWith(`${base}/tasks/new?draft=`)).toBe(true);
+    const param = decodeURIComponent(href.slice(href.indexOf("=") + 1));
     expect(taskDraftParam(param)).toEqual({
       title: "Fix the login",
       description: "It fails on Safari.",

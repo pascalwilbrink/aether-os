@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { ActionButton } from "@/app/components/action-forms";
 import { inputClass, secondaryButtonClass } from "@aether-os/design";
 import { orUnavailable } from "@/lib/api/http";
-import { getProject } from "@/lib/api/polis";
 import { listRepositoryLinks } from "@/lib/api/proxenos";
 import {
   listKnowledgeItems,
@@ -77,8 +76,7 @@ async function Knowledge({ params, searchParams }: Props) {
     type: isKnowledgeItemType(type) ? type : undefined,
     status: isKnowledgeItemStatus(status) ? status : undefined,
   };
-  const [project, items, proposals, found, links, indexed] = await Promise.all([
-    getProject(token, organizationId, projectId),
+  const [items, proposals, found, links, indexed] = await Promise.all([
     orUnavailable(listKnowledgeItems(token, organizationId, projectId, filter)),
     orUnavailable(
       listKnowledgeItems(token, organizationId, projectId, {
@@ -130,11 +128,6 @@ async function Knowledge({ params, searchParams }: Props) {
   return (
     <div className="space-y-10">
       <div>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          <Link href={projectPath} className="underline">
-            {project.name}
-          </Link>
-        </p>
         <h1 className="text-2xl font-semibold">Knowledge</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           What agents know about this project: its decisions, conventions,
