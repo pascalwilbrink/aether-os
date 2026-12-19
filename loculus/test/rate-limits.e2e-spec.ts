@@ -11,8 +11,9 @@ import { asTask, createApp } from './app.js';
 // the app's configuration is read when its module is first imported, and
 // each test file has its own modules.
 vi.hoisted(() => {
+  // A day: windows start on the clock, so a minute could end mid-test.
   process.env.RATE_LIMITS =
-    'files.create=2/60,files.create.organization=3/60,default=off';
+    'files.create=2/86400,files.create.organization=3/86400,default=off';
 });
 
 const BYTES = Buffer.from('Hello, World!');
