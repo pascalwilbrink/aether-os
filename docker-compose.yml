@@ -4,8 +4,8 @@
 #   docker compose down -v      # stop and wipe all data
 #
 # Every credential below is a fixed, local-only development value. Never
-# reuse them anywhere else. OpenBao runs in dev mode: in-memory and unsealed,
-# so its secrets are lost on restart.
+# reuse them anywhere else. OpenBao unseals itself when it starts
+# (infra/openbao/start.sh) and keeps its secrets in a volume.
 #
 # Host ports
 #   Postgres      5432                     RabbitMQ   5672 (AMQP), 15672 (UI)
@@ -59,8 +59,13 @@ services:
 
   openbao:
     image: openbao/openbao:2.2.0
-    command: server -dev -dev-root-token-id=dev-root-token -dev-listen-address=0.0.0.0:8200
+    # Like its dev mode (root token `dev-root-token`, KV v2 at `secret/`),
+    # but its data, and the key that unseals it, stay in the volume.
+    entrypoint: ['/bin/sh', '/openbao-local/start.sh']
     cap_add: [IPC_LOCK]
+    volumes:
+      - openbao-data:/openbao/file
+      - ./infra/openbao:/openbao-local:ro
     ports: ['8200:8200']
 
   # Policy decisions for APS (docs/policies.md): Hephaestus asks
@@ -283,6 +288,7 @@ volumes:
   opa-data:
   opa-token:
   loki-data:
+  openbao-data:
   postgres-data:
   rabbitmq-data:
   clickhouse-data:
