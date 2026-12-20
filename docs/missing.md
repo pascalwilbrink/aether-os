@@ -53,7 +53,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Templates (suggested structure, a starter agent); what happens to abandoned organizations (open questions 3 and 4).
 
 **Hephaestus**
-- Claude Code routines (`routines.md`, Not yet): Iris's pages, policy checks on what's sent and received, automations' tasks, `command` checks, integration tests and a live run. A person's own tasks running on their routine (their Claude subscription) are built (2026-12-20).
+- Claude Code routines (`routines.md`, Not yet): "runs in Claude Code" on Iris's task page, policy checks on what's sent and received, automations' tasks, `command` checks, integration tests and a live run. A person's own tasks running on their routine (their Claude subscription) are built (2026-12-20), with Iris's agent version form, token form and the session linked in the task's activity.
 - Policy checks: changing a task's output, adding messages to the input (`policies.md`, Next steps 2). `redact` and `transform` on the input and tool calls, denied tool calls returned to the agent, and decisions on the run's trace in Jaeger and Langfuse are built (2026-12-05).
 - Task plans' nesting (`parentKey`), inputs, templates and milestones on entries; a failed subtask's partial artifacts passed to the planning agent (`tasks.md`, Task plans and Subtask failure). Agents submitting a `task_plan` that becomes subtasks is built (2026-12-11), and a failed subtask going back to the planning agent to revise the plan or give up (2026-12-17).
 - Typed template inputs, expected artifacts, templates in plans and automations, criteria from spec requirements, sandboxes across long waits (`tasks.md`, Not yet).

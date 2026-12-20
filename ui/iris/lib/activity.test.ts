@@ -8,6 +8,7 @@ import {
   hasDetails,
   isActive,
   mergeEvents,
+  messageParts,
 } from "./activity";
 
 const event = (
@@ -51,5 +52,25 @@ describe("activity", () => {
     expect(eventTime("2026-11-20T09:15:42.123Z")).toBe("09:15:42");
     expect(hasDetails(event(1))).toBe(false);
     expect(hasDetails(event(1, { output: "ok" }))).toBe(true);
+  });
+});
+
+describe("messageParts", () => {
+  it("links a Claude Code session and nothing else", () => {
+    expect(
+      messageParts(
+        "Claude Code routine started (round 1): https://claude.ai/code/session_01Ab",
+      ),
+    ).toEqual([
+      { text: "Claude Code routine started (round 1): " },
+      {
+        text: "https://claude.ai/code/session_01Ab",
+        href: "https://claude.ai/code/session_01Ab",
+      },
+    ]);
+    expect(messageParts("see https://evil.test/x")).toEqual([
+      { text: "see https://evil.test/x" },
+    ]);
+    expect(messageParts("")).toEqual([]);
   });
 });

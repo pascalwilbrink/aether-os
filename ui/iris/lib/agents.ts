@@ -100,6 +100,19 @@ const HOST =
 /** The runtime new versions get; Hephaestus runs every version with its configured runtime. */
 export const DEFAULT_RUNTIME_PROVIDER = "mastra";
 
+/** A Claude Code routine's ID (the API's `RoutineId`), as claude.ai shows it. */
+const ROUTINE_ID = /^trig_[A-Za-z0-9]{1,100}$/;
+
+/** Whether a version runs on its owner's Claude Code routine (`docs/routines.md`). */
+export const isRoutine = (version: Pick<AgentVersion, "runtime"> | undefined) =>
+  version?.runtime.engine === "routine";
+
+/** The ID a routine's API trigger URL or ID names, when it names one. */
+export function routineIdOf(text: string): string | null {
+  const match = /(trig_[A-Za-z0-9]{1,100})/.exec(text.trim());
+  return match && ROUTINE_ID.test(match[1]) ? match[1] : null;
+}
+
 const VERSION_STATUS: Record<
   AgentVersionStatus,
   { label: string; classes: string }
@@ -147,6 +160,8 @@ export function fieldsOf(
     networkAccess: version?.runtime.networkAccess ?? "none",
     allowedHosts: (version?.runtime.allowedHosts ?? []).join("\n"),
     runtimeProvider: version?.runtime.provider ?? DEFAULT_RUNTIME_PROVIDER,
+    engine: isRoutine(version) ? "routine" : "mastra",
+    routineId: version?.runtime.routine?.routineId ?? "",
     ...toolFieldsOf(version?.tools ?? []),
     ...skillFieldsOf(version?.skills ?? []),
   };
@@ -158,10 +173,13 @@ export type FormFields = Record<string, string | undefined>;
 /**
  * The request for a new version from the form's fields, or what's wrong
  * with them. Tools are the checked tool servers (`toolsFromForm`), skills
- * the checked skills at their chosen versions (`skillsFromForm`).
+ * the checked skills at their chosen versions (`skillsFromForm`). A routine
+ * version (`engine: routine`) is the signed-in person's own (`ownerUserId`,
+ * their Pistis `sub`): no tools, skills, sandbox or network.
  */
 export function versionFromForm(
   fields: FormFields,
+  ownerUserId?: string,
 ): { body: NewAgentVersion } | { error: string } {
   const value = (name: string) => (fields[name] ?? "").trim();
   const instructions = value("instructions");
@@ -193,6 +211,21 @@ export function versionFromForm(
     },
   };
 
+  if (value("engine") === "routine") {
+    const routineId = routineIdOf(value("routineId"));
+    if (!routineId)
+      return {
+        error:
+          "Give the routine's ID (trig_…), from its API trigger in claude.ai.",
+      };
+    if (!ownerUserId)
+      return { error: "Only a person can write a routine version." };
+    body.runtime.engine = "routine";
+    body.runtime.routine = { routineId, ownerUserId };
+    body.runtime.sandboxRequired = false;
+    return addModelSettings(fields, body);
+  }
+
   if (value("networkAccess") === "restricted") {
     const hosts = [
       ...new Set(
@@ -211,6 +244,25 @@ export function versionFromForm(
     body.runtime.allowedHosts = hosts;
   }
 
+  const settled = addModelSettings(fields, body);
+  if ("error" in settled) return settled;
+
+  const tools = toolsFromForm(fields);
+  if ("error" in tools) return tools;
+  body.tools = tools.tools;
+
+  const skills = skillsFromForm(fields);
+  if ("error" in skills) return skills;
+  body.skills = skills.skills;
+  return { body };
+}
+
+/** The model's temperature and max tokens from the form, onto `body`. */
+function addModelSettings(
+  fields: FormFields,
+  body: NewAgentVersion,
+): { body: NewAgentVersion } | { error: string } {
+  const value = (name: string) => (fields[name] ?? "").trim();
   const temperature = value("temperature");
   if (temperature) {
     const number = Number(temperature);
@@ -227,13 +279,5 @@ export function versionFromForm(
     }
     body.model.maxTokens = number;
   }
-
-  const tools = toolsFromForm(fields);
-  if ("error" in tools) return tools;
-  body.tools = tools.tools;
-
-  const skills = skillsFromForm(fields);
-  if ("error" in skills) return skills;
-  body.skills = skills.skills;
   return { body };
 }

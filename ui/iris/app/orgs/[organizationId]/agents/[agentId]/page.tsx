@@ -8,11 +8,16 @@ import { ModelKeyForm } from "@/app/components/model-key-form";
 import type { AgentVersion } from "@/lib/api";
 import {
   canPublish,
+  isRoutine,
   versionStatusClasses,
   versionStatusLabel,
 } from "@/lib/agents";
 import { getAgent, listAgentVersions, listSkills } from "@/lib/api/agora";
-import { listToolServers } from "@/lib/api/hephaestus";
+import {
+  getRoutineCredential,
+  listToolServers,
+  type RoutineCredential,
+} from "@/lib/api/hephaestus";
 import {
   getAgentBudget,
   listActiveModels,
@@ -30,6 +35,7 @@ import {
 import { formatTime } from "@/lib/tasks";
 
 import { ArchiveButton, PublishButton, VersionForm } from "../agent-forms";
+import { deleteRoutineTokenAction, setRoutineTokenAction } from "../actions";
 import { setAgentBudgetAction } from "../../budget/actions";
 import {
   deleteModelKeyAction,
@@ -92,6 +98,7 @@ async function AgentDetails({ params }: Props) {
   const published = versions.items.find(
     (version) => version.status === "published",
   );
+  const current = published ?? latest;
 
   return (
     <div className="space-y-10">
@@ -146,7 +153,16 @@ async function AgentDetails({ params }: Props) {
         )}
       </section>
 
-      {latest ? (
+      {current?.runtime.routine ? (
+        <RoutineSection
+          agent={ref}
+          routineId={current.runtime.routine.routineId}
+          mine={current.runtime.routine.ownerUserId === session.sub}
+          token={token}
+        />
+      ) : null}
+
+      {latest && !isRoutine(current) ? (
         <ModelKeySection
           organizationId={organizationId}
           agentId={agentId}
@@ -208,13 +224,17 @@ function VersionDetails({
   agent: { organizationId: string; agentId: string };
 }) {
   const { model, runtime } = version;
-  const settings = [
-    `${model.provider} / ${model.model}`,
-    model.temperature === undefined ? null : `temperature ${model.temperature}`,
-    model.maxTokens === undefined ? null : `max ${model.maxTokens} tokens`,
-    runtime.executionMode,
-    runtime.sandboxRequired ? "sandbox" : "no sandbox",
-  ].filter(Boolean);
+  const settings = runtime.routine
+    ? [`Claude Code routine ${runtime.routine.routineId}`]
+    : [
+        `${model.provider} / ${model.model}`,
+        model.temperature === undefined
+          ? null
+          : `temperature ${model.temperature}`,
+        model.maxTokens === undefined ? null : `max ${model.maxTokens} tokens`,
+        runtime.executionMode,
+        runtime.sandboxRequired ? "sandbox" : "no sandbox",
+      ].filter(Boolean);
   return (
     <details
       open={open}
@@ -369,6 +389,113 @@ function ModelKeySection({
           confirmText={`Remove this agent's own ${name} key? It uses the organization's again.`}
         />
       ) : null}
+    </section>
+  );
+}
+
+/** The routine's own prompt, which the person writes once in claude.ai (`docs/routines.md`). */
+const ROUTINE_PROMPT = `You run tasks from my Aether-os. The routine-fire-payload is the task: do it in the named repository, commit to the named branch and push. When you're done, report as the payload says (the callback, or .aether/result.json as the last commit). Never push to another branch.`;
+
+/**
+ * A routine version's routine: for its owner, their token (stored in
+ * Hephaestus, write-only) and the prompt to give the routine; for anyone
+ * else, whose it is.
+ */
+async function RoutineSection({
+  agent,
+  routineId,
+  mine,
+  token,
+}: {
+  agent: { organizationId: string; agentId: string };
+  routineId: string;
+  mine: boolean;
+  token: string;
+}) {
+  if (!mine) {
+    return (
+      <section className="space-y-2">
+        <h2 className="font-medium">Claude Code routine</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          This agent runs on another person&apos;s routine (
+          <span className="font-mono">{routineId}</span>), on their Claude
+          subscription: only work they start can use it.
+        </p>
+      </section>
+    );
+  }
+  const credential: RoutineCredential | null = await getRoutineCredential(
+    token,
+    agent.organizationId,
+    routineId,
+  ).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
+  const ref = { ...agent, routineId };
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="font-medium">Claude Code routine</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Its tasks start your routine{" "}
+          <span className="font-mono">{routineId}</span> in claude.ai, on your
+          Claude subscription (its usage, not Aether-os&apos;s budgets). Only
+          work you start can use it. Each task&apos;s session is linked in its
+          activity.
+        </p>
+      </div>
+      <p className="text-sm">
+        {credential === null ? (
+          <span className="text-amber-700 dark:text-amber-300">
+            Hephaestus didn&apos;t say whether your token is stored: try again
+            in a moment.
+          </span>
+        ) : credential.configured ? (
+          <>
+            Your token <span className="font-mono">{credential.hint}</span> is
+            stored
+            {credential.updatedAt
+              ? ` (since ${formatTime(credential.updatedAt)})`
+              : ""}
+            .
+          </>
+        ) : (
+          <span className="text-amber-700 dark:text-amber-300">
+            No token yet: its tasks fail until you store the routine&apos;s
+            token (claude.ai, the routine&apos;s API trigger, Generate token).
+          </span>
+        )}
+      </p>
+      <ModelKeyForm
+        action={setRoutineTokenAction.bind(null, ref)}
+        label="The routine's token"
+        replacing={credential?.configured ?? false}
+      />
+      {credential?.configured ? (
+        <ActionButton
+          action={deleteRoutineTokenAction.bind(null, ref)}
+          label="Remove the token"
+          pendingLabel="Removing…"
+          confirmText="Remove your routine's token? This agent's tasks fail until you store one again."
+        />
+      ) : null}
+      <div className="space-y-1 text-sm">
+        <p>
+          The routine&apos;s own prompt (write it once in claude.ai; each task
+          arrives as its payload):
+        </p>
+        <pre className="whitespace-pre-wrap rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
+          {ROUTINE_PROMPT}
+        </pre>
+        <p className="text-zinc-600 dark:text-zinc-400">
+          Give the routine the repositories its tasks work in. When Hephaestus
+          can be reached from the internet (its callback URL), allow its host in
+          the routine&apos;s environment; otherwise the routine reports through{" "}
+          <span className="font-mono">.aether/result.json</span> on the
+          task&apos;s branch.
+        </p>
+      </div>
     </section>
   );
 }

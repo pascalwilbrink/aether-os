@@ -43,3 +43,25 @@ export function eventTime(createdAt: string): string {
 export function hasDetails(event: ExecutionEvent): boolean {
   return Boolean(event.input || event.output || event.text);
 }
+
+/** A Claude Code session's address, as a routine's run logs it (`docs/routines.md`). */
+const CLAUDE_CODE_SESSION = /https:\/\/claude\.ai\/code\/[A-Za-z0-9_\-/?=&.]+/g;
+
+/**
+ * A log message as text and links: only Claude Code sessions' addresses
+ * become links (the rest is shown as written, never as a link).
+ */
+export function messageParts(
+  message: string,
+): { text: string; href?: string }[] {
+  const parts: { text: string; href?: string }[] = [];
+  let last = 0;
+  for (const match of message.matchAll(CLAUDE_CODE_SESSION)) {
+    const start = match.index;
+    if (start > last) parts.push({ text: message.slice(last, start) });
+    parts.push({ text: match[0], href: match[0] });
+    last = start + match[0].length;
+  }
+  if (last < message.length) parts.push({ text: message.slice(last) });
+  return parts;
+}

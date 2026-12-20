@@ -2,7 +2,7 @@
 
 A person runs their own tasks with Claude Code on their own Claude subscription (Pro, Max, …): Hephaestus hands the task to one of the person's **routines** (Claude Code's cloud scheduled tasks, started over HTTP) instead of running Mastra, and takes the result back into the task as usual: checks, reviews, delivery, Iris.
 
-Status: **built** (first form, 2026-12-20): Agora's routine versions, Hephaestus's routine runtime, tokens and reports, with unit tests against fakes; not tried against a live routine, no integration tests yet, and Iris's pages to come (Not yet, below). Routines are a research preview at Anthropic: their API, limits and behaviour may change.
+Status: **built** (first form, 2026-12-20): Agora's routine versions, Hephaestus's routine runtime, tokens and reports, with unit tests against fakes, and Iris's pages (the engine on the agent version form, the owner's token and the routine's prompt on the agent's page, the session linked in the task's activity); not tried against a live routine, no integration tests yet (Not yet, below). Routines are a research preview at Anthropic: their API, limits and behaviour may change.
 
 ## Why
 
@@ -54,13 +54,13 @@ Hephaestus                         Anthropic (the person's routine)       GitHub
 
 ### What the routine's own prompt says
 
-The person writes it once in claude.ai; Iris shows a template:
+The person writes it once in claude.ai; Iris shows it on the agent's page:
 
 > You run tasks from my Aether-os. The `routine-fire-payload` is the task: do it in the named repository, commit to the named branch and push. When you're done, report as the payload says (the callback, or `.aether/result.json` as the last commit). Never push to another branch.
 
 ## Not yet
 
-- **Iris:** the engine on the agent version form, the token form, the routine prompt template, and a link to the session on the task page (it's in the activity log meanwhile).
+- **Iris:** "runs in Claude Code" and the session as a link of its own at the top of the task page (it's linked in the activity meanwhile), and the cost note on the task.
 - **Policies:** APS on the text sent and the report received, and `aether.runtime.engine` in OPA's input so an organization can forbid routine agents.
 - **Automations:** Kairos's tasks for a routine agent the owner made the automation for (the automation's creator isn't known to Hephaestus).
 - **`command` checks:** run in a sandbox of Hephaestus's on the pushed commits.
@@ -74,7 +74,7 @@ The person writes it once in claude.ai; Iris shows a template:
 | `contracts/` | Agora and Hephaestus: the engine and routine fields on agent versions (and Agora's event); Hephaestus: the routine credentials, the report endpoint and `RoutineReport`, the error codes `AGENT_ROUTINE_NOT_OWNER`, `AGENT_ROUTINE_UNSUPPORTED` and `ROUTINE_RUN_CLOSED`. |
 | **Agora** | The fields and their checks; events carry them to Hephaestus's copy. |
 | **Hephaestus** | `RoutineCredentials` (OpenBao), the ownership rule at task creation, `RoutineAgentRuntime` beside Mastra's (`EngineAgentRuntime` chooses by the version's engine), `RoutineApi` (`HttpRoutineApi`, `ROUTINES_API_URL`), `routine_runs` (`RoutineRunsService`), the report endpoint, `GitHubBranches`, the `429` and the hourly limit. Tests: `routine-agent-runtime.spec.ts` (the runtime against fakes, the payload, Anthropic's API at a local server). |
-| **Iris** | The engine on the agent version form, the token form, the prompt template, the session link and "runs in Claude Code" on the task page. |
+| **Iris** | Built: the engine and the routine's ID on the agent version form (`versionFromForm`, the signed-in person as `ownerUserId`; tools, skills, sandbox and network hidden), on the agent's page the owner's token (`RoutineSection`, Hephaestus's routine credentials, write-only) and the routine's prompt, the session linked in the task's activity (`messageParts`, only `claude.ai/code` addresses). To come: "runs in Claude Code" on the task page. |
 | **Themis** | Later: `aether.runtime.engine` in the input documented, so an organization can forbid it. |
 
 ## Open questions
