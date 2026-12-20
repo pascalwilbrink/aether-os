@@ -46,6 +46,8 @@ describe('zEnv', () => {
       SANDBOX_MEMORY_MB: 2048,
       SANDBOX_PIDS_LIMIT: 256,
       SANDBOX_WORKSPACE_MB: 1024,
+      DOCKER_SANDBOXES_URL: 'https://public-api.docker.com',
+      DOCKER_SANDBOXES_MAX_LIFETIME_S: 21600,
       SANDBOX_ALLOWED_HOSTS: expect.arrayContaining([
         'registry.npmjs.org',
         'pypi.org',

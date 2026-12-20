@@ -28,6 +28,8 @@ import { ExecutionsController } from './executions.controller.js';
 import { ExecutionHistory } from './execution-history.js';
 import { ExecutionsService } from './executions.service.js';
 import { DockerSandboxDriver } from './docker-sandbox-driver.js';
+import { DockerSandboxesClient } from './docker-sandboxes-client.js';
+import { DockerSandboxesDriver } from './docker-sandboxes-driver.js';
 import { NoSandboxProvisioner } from './no-sandbox-provisioner.js';
 import { Deliveries } from './deliveries.js';
 import { Housekeeping } from './housekeeping.js';
@@ -147,16 +149,20 @@ import {
           config.get('RUNNER_RUN_TIMEOUT_MS', { infer: true }),
       }),
     },
-    // Connects to Docker only when used.
+    // Connects to Docker (or Docker Sandboxes) only when used.
     {
       provide: SandboxDriver,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) =>
-        new DockerSandboxDriver(new Docker(), {
-          proxyImage: config.get('SANDBOX_PROXY_IMAGE', { infer: true }),
-          egressNetwork: config.get('SANDBOX_EGRESS_NETWORK', { infer: true }),
-          blockPrivateAddresses: true,
-        }),
+        config.get('SANDBOX_DRIVER', { infer: true }) === 'docker-sandboxes'
+          ? dockerSandboxesDriver(config)
+          : new DockerSandboxDriver(new Docker(), {
+              proxyImage: config.get('SANDBOX_PROXY_IMAGE', { infer: true }),
+              egressNetwork: config.get('SANDBOX_EGRESS_NETWORK', {
+                infer: true,
+              }),
+              blockPrivateAddresses: true,
+            }),
     },
     {
       provide: SandboxProvisioner,
@@ -172,7 +178,7 @@ import {
         driver: SandboxDriver,
         options: SandboxOptions,
       ) =>
-        config.get('SANDBOX_DRIVER', { infer: true }) === 'docker'
+        config.get('SANDBOX_DRIVER', { infer: true }) !== 'none'
           ? new WorkspaceSandboxProvisioner(workspaces, driver, options)
           : new NoSandboxProvisioner(),
     },
@@ -271,5 +277,53 @@ export class RunnerModule {
         check: () => driver.ping(),
       });
     }
+    if (driver instanceof DockerSandboxesDriver) {
+      health?.register({
+        name: 'docker-sandboxes',
+        required: false,
+        check: () => driver.ping(),
+      });
+    }
   }
+}
+
+/**
+ * Docker Sandboxes' microVMs: the local `sbx` daemon with
+ * `DOCKER_SANDBOXES_SOCKET`, else Docker Cloud Sandboxes, which needs the
+ * account and its access token.
+ */
+function dockerSandboxesDriver(
+  config: ConfigService<Env, true>,
+): DockerSandboxesDriver {
+  const socketPath = config.get('DOCKER_SANDBOXES_SOCKET', { infer: true });
+  const username = config.get('DOCKER_SANDBOXES_USERNAME', { infer: true });
+  const accessToken = config.get('DOCKER_SANDBOXES_ACCESS_TOKEN', {
+    infer: true,
+  });
+  if (!socketPath && !(username && accessToken)) {
+    throw new Error(
+      'SANDBOX_DRIVER=docker-sandboxes needs DOCKER_SANDBOXES_SOCKET, or DOCKER_SANDBOXES_USERNAME and DOCKER_SANDBOXES_ACCESS_TOKEN for Docker Cloud Sandboxes',
+    );
+  }
+  return new DockerSandboxesDriver(
+    new DockerSandboxesClient({
+      baseUrl: socketPath
+        ? 'http://localhost'
+        : config.get('DOCKER_SANDBOXES_URL', { infer: true }),
+      socketPath,
+      credentials:
+        !socketPath && username && accessToken
+          ? { username, accessToken }
+          : undefined,
+    }),
+    {
+      maxLifetimeSeconds: config.get('DOCKER_SANDBOXES_MAX_LIFETIME_S', {
+        infer: true,
+      }),
+      createTimeoutMs: config.get('RUNNER_PROVISIONING_TIMEOUT_MS', {
+        infer: true,
+      }),
+      user: config.get('SANDBOX_USER', { infer: true }),
+    },
+  );
 }

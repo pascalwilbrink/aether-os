@@ -11,6 +11,12 @@
 # DOCKER_HOST, or mount the socket and run with its group. Repository
 # checkouts go to the temporary directory, so keep /tmp writable with a
 # read-only root filesystem.
+# Production sandboxes: SANDBOX_DRIVER=docker-sandboxes (Docker Cloud
+# Sandboxes' microVMs, no Docker engine needed) with
+# DOCKER_SANDBOXES_USERNAME in config and DOCKER_SANDBOXES_ACCESS_TOKEN as a
+# secret (a personal access token with sandbox:use), on a Docker account
+# whose network policy denies by default (sbx --cloud policy init deny-all);
+# SANDBOX_IMAGE and SANDBOX_IMAGES then name workload kits.
 # Written by `faber image hephaestus` from hephaestus/faber.yaml
 # (../faber/CLAUDE.md): don't edit it here. Change the descriptor's build,
 # or the template every service shares (../faber/src/image.ts), then run it
