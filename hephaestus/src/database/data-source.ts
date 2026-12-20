@@ -24,6 +24,7 @@ import { SkillEntity } from '../../libs/skills/src/skill.entity.js';
 import { ToolServerEntity } from '../../libs/tools/src/tool-server.entity.js';
 import { ExecutionEntity } from '../../libs/runner/src/execution.entity.js';
 import { ExecutionEventEntity } from '../../libs/runner/src/execution-event.entity.js';
+import { RoutineRunEntity } from '../../libs/runner/src/routine-run.entity.js';
 import { SessionMessageEntity } from '../../libs/sessions/src/session-message.entity.js';
 import { DeliberationRoundEntity } from '../../libs/sessions/src/deliberation-round.entity.js';
 import { CouncilPlanEntity } from '../../libs/sessions/src/council-plan.entity.js';
@@ -68,6 +69,7 @@ export default new DataSource(
       TaskEntity,
       ExecutionEntity,
       ExecutionEventEntity,
+      RoutineRunEntity,
       ToolServerEntity,
       SkillEntity,
       SkillVersionEntity,

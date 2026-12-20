@@ -2,7 +2,7 @@
 
 A person runs their own tasks with Claude Code on their own Claude subscription (Pro, Max, …): Hephaestus hands the task to one of the person's **routines** (Claude Code's cloud scheduled tasks, started over HTTP) instead of running Mastra, and takes the result back into the task as usual: checks, reviews, delivery, Iris.
 
-Status: **proposal** (2026-12-20). Nothing built. Routines are a research preview at Anthropic: their API, limits and behaviour may change.
+Status: **built** (first form, 2026-12-20): Agora's routine versions, Hephaestus's routine runtime, tokens and reports, with unit tests against fakes; not tried against a live routine, no integration tests yet, and Iris's pages to come (Not yet, below). Routines are a research preview at Anthropic: their API, limits and behaviour may change.
 
 ## Why
 
@@ -37,20 +37,20 @@ Hephaestus                         Anthropic (the person's routine)       GitHub
 
 | Topic | Decision |
 |---|---|
-| **The agent version** | `runtime.engine: mastra \| routine` (default `mastra`), and for `routine`, `runtime.routine: { routineId, credentialPath, ownerUserId }`. No model, tools or skills: Agora refuses them on a routine version and skips their checks. The rest (instructions, step limits) doesn't apply either; the routine's own prompt and environment are the person's, in claude.ai. |
-| **The token** | In OpenBao under `users/{sub}/claude-routines/{routineId}`, put there through Hephaestus (a form in Iris, like provider keys); never in the agent version or a database. A `401` fails the task `routine_unauthorized`, never retried: the token was revoked or replaced. |
-| **Who may use it** | Only its owner's work: a task created by `ownerUserId`, or by an automation or workflow that person created, or a subtask of such a task. Hephaestus refuses any other task when it's created (`AGENT_ROUTINE_NOT_OWNER`). Ergon's assignments to the agent go through the same rule (Kairos creates the task). |
-| **Starting it once** | Before firing, the execution writes a `routine_runs` row (execution, session, status, a hashed one-time report token) in its own transaction. An execution whose row already has a session never fires again; a firing whose answer was lost (timeout after sending) fails the execution `routine_unknown` instead of firing twice. |
-| **What it sends** | The brief, the acceptance criteria, pinned knowledge, the repository and the task tree's branch (`docs/git.md`), the earlier failed checks or review findings on a follow-up, and how to report. The text goes through APS input checks first (`docs/policies.md`), like a model's input; too long for 65,536 characters fails the task `routine_input_too_long`. |
-| **While it runs** | The session's URL goes on the execution and the activity log, so Iris's task page links the live session. The execution waits by polling its own row (any Hephaestus instance can receive the report), with heartbeats, until a report or the version's timeout (`runtime.timeoutMinutes`, default 60). |
+| **The agent version** | `runtime.engine: mastra \| routine` (default `mastra`), and for `routine`, `runtime.routine: { routineId, ownerUserId }` (`routineProblems` in Agora, `AGENT_RUNTIME_INVALID`). Only its owner creates one: `ownerUserId` must be the author, a user. No enabled tools or skills, no sandbox, no policy pin; Agora asks neither Pylon nor Hephaestus about it, so its `model` is neither checked nor used. Its instructions and step limits don't apply either: the routine's own prompt and environment are the person's, in claude.ai. |
+| **The token** | In OpenBao under `users/{sub}/claude-routines/{routineId}` (`{ value, hint, updatedAt }`), through `GET`, `PUT` and `DELETE /v1/organizations/{organizationId}/routine-credentials/{routineId}` in Hephaestus (`RoutineCredentials`: `org:read` and a user's own token, never a session's; only the last four characters come back); never in the agent version or a database. No token, or Anthropic's `401` or `403`, fails the task `access_denied`, never retried: the token was revoked or replaced. |
+| **Who may use it** | Only its owner's work: a task its owner asked for (`requestedBy`), or a task in a tree whose top-level task its owner asked for (a plan's subtasks). Hephaestus refuses any other task when it's created (`AGENT_ROUTINE_NOT_OWNER`, `TasksService.assertRoutineOwner`); a routine agent can't be a task's reviewing agent or hold a session (`AGENT_ROUTINE_UNSUPPORTED`). Automations' tasks (Kairos, Ergon's assignments) are refused for now: they're asked for by the automation's account (Not yet). |
+| **Starting it once** | Before firing, the execution writes a `routine_runs` row (execution, `round` within it, routine, status `starting` → `running` → `reported`, or `failed` / `cancelled`, the session, the branch's head, a SHA-256 of the one-time report token, the report; migration `RoutineRuns`). A start whose answer was lost (no answer, a timeout after sending) fails the execution without retrying (`infrastructure`, "it may be running: see claude.ai/code") instead of starting it twice. |
+| **What it sends** | `routineText` (`routine-prompt.ts`): the brief (`briefOf`, with the acceptance criteria), pinned knowledge, the earlier failed checks, review findings and reviewers' comments on a follow-up, the repository and the task tree's branch (`docs/git.md`), and how to report. Over 65,536 characters, the knowledge is left out first, then the feedback; a brief too long by itself fails the execution without retrying. |
+| **While it runs** | The session's URL goes in the execution's activity log ("Claude Code routine started"), which Iris's task page shows live. The execution waits by reading its own row every 5 seconds (any Hephaestus instance can receive the report), with heartbeats, until a report or the run's deadline (`RUNNER_RUN_TIMEOUT_MS`). |
 | **Cancelling** | Anthropic can't stop the session. The row is marked cancelled, a late report is ignored, and the task page says the session may still be running. |
-| **Reporting: callback** | When Aether-os is reachable from the internet: the run posts `{ outcome, summary, artifacts }` to `POST /v1/routine-runs/{id}/report` with its one-time token (refused after the first use, after the timeout, or once cancelled). Artifacts go through the execution's `ArtifactSink` (text and json, within its limits) and APS output checks. The person allows Aether-os's host in the routine's cloud environment. |
-| **Reporting: the branch** | Works on localhost: the run's last commit on the branch adds `.aether/result.json` (the same shape). Hephaestus asks Proxenos for the branch's head every 30 seconds (outbound only, no webhooks needed), reads the file, and removes it with a commit of its own before delivery. Used when there's no callback, or as a fallback. |
-| **Code** | However it reports, Hephaestus fetches the branch through Proxenos with its task-scoped token and treats the new commits like a sandbox's: checks, review, then delivery opens or updates the pull request as today. The routine only pushes; it never opens the pull request itself. |
-| **Checks and reviews** | As for any task (`docs/tasks.md`, `docs/agent-reviews.md`): `command` checks in Hephaestus's own sandbox on the fetched commits. What fails goes back as a follow-up run of the routine, counted against the same limits as a Mastra run's. |
-| **Limits** | A routine agent's `concurrencyLimit` defaults to 1. Hephaestus starts a routine at most 30 times an hour; a `429` waits `Retry-After` and doesn't count as a failed attempt. |
+| **Reporting: callback** | With `ROUTINES_CALLBACK_URL` (Hephaestus's public URL): the run posts `{ outcome, summary, artifacts }` (`RoutineReport`) to `POST /v1/routine-runs/{id}/report` with its one-time token as a bearer token (no Pistis token; a wrong token or unknown run is `401`, refused ones limited per address; after the first report, the run's end or its cancellation `ROUTINE_RUN_CLOSED`). Its artifacts go through the execution's `ArtifactSink` (text and JSON, within its limits). The person allows Hephaestus's host in the routine's cloud environment. |
+| **Reporting: the branch** | Works on localhost: the run's last commit on the branch adds `.aether/result.json` (the same shape). Every `ROUTINES_BRANCH_POLL_MS` (30 s) Hephaestus reads it through GitHub's API with a write token from Proxenos (`GitHubBranches`; outbound only, no webhooks needed) and removes it with a commit before delivery. A file that isn't a report is a failed report. Always looked for, with or without a callback. |
+| **Code** | However it reports, when the branch's head moved during the run, the runtime returns the commits as `pushed` and the runner records them like a sandbox's (`TaskRunner.recordPushed`: the execution's repository, the `pull_request` artifact), then review and delivery open or update the pull request as today. The routine only pushes; it never opens the pull request itself. |
+| **Checks and reviews** | As for any task (`docs/tasks.md`, `docs/agent-reviews.md`): `artifact`, deliverable, `judge` and `manual` checks, and a reviewing agent (a Mastra one). What fails goes back as a follow-up run of the routine (a new round, a new session), counted against the same limits as a Mastra run's. `command` checks need a sandbox the version doesn't have, so its tasks fail before starting it (Not yet). |
+| **Limits** | Hephaestus starts a routine at most `ROUTINES_MAX_STARTS_PER_HOUR` (30) times an hour, counted in `routine_runs`, waiting while it's reached; a `429` waits `Retry-After` and starts it again (nothing was started). Tasks' `concurrencyLimit` caps how many run at once. |
 | **Costs** | Nothing goes through Pylon, so no metering and no budgets: the subscription's limits replace them. Iris says so on the agent and the task. |
-| **Policies** | APS checks the input Hephaestus sends and the artifacts that come back. Tool calls inside the session aren't checked (they're Claude Code's, under the routine's permissions): Iris says so on the agent's page, and an organization's policy can forbid routine agents (`aether.runtime.engine` in OPA's input). |
+| **Policies** | Nothing yet (Not yet): neither what Hephaestus sends nor what comes back goes through APS, and tool calls inside the session are Claude Code's, under the routine's own permissions. Approvals (`review.artifactKinds`, approval policies) apply to its artifacts as to any. |
 
 ### What the routine's own prompt says
 
@@ -58,15 +58,24 @@ The person writes it once in claude.ai; Iris shows a template:
 
 > You run tasks from my Aether-os. The `routine-fire-payload` is the task: do it in the named repository, commit to the named branch and push. When you're done, report as the payload says (the callback, or `.aether/result.json` as the last commit). Never push to another branch.
 
+## Not yet
+
+- **Iris:** the engine on the agent version form, the token form, the routine prompt template, and a link to the session on the task page (it's in the activity log meanwhile).
+- **Policies:** APS on the text sent and the report received, and `aether.runtime.engine` in OPA's input so an organization can forbid routine agents.
+- **Automations:** Kairos's tasks for a routine agent the owner made the automation for (the automation's creator isn't known to Hephaestus).
+- **`command` checks:** run in a sandbox of Hephaestus's on the pushed commits.
+- **Integration tests** (`test/`, against Postgres): the report endpoint, the ownership rule, a run through the runner.
+- **A live run** against a real routine.
+
 ## What changes where
 
 | Where | Change |
 |---|---|
-| `contracts/` | Agora and Hephaestus: the engine and routine fields on agent versions; Hephaestus: the routine credential and the report endpoint; the new failure reasons and error code. |
+| `contracts/` | Agora and Hephaestus: the engine and routine fields on agent versions (and Agora's event); Hephaestus: the routine credentials, the report endpoint and `RoutineReport`, the error codes `AGENT_ROUTINE_NOT_OWNER`, `AGENT_ROUTINE_UNSUPPORTED` and `ROUTINE_RUN_CLOSED`. |
 | **Agora** | The fields and their checks; events carry them to Hephaestus's copy. |
-| **Hephaestus** | The credential (OpenBao), the ownership rule at task creation, `RoutineAgentRuntime` beside Mastra's (chosen per version), `routine_runs`, the report endpoint, the branch path, the `429` and hourly limit. Tested against a fake routine API, like the Docker Sandboxes driver. |
+| **Hephaestus** | `RoutineCredentials` (OpenBao), the ownership rule at task creation, `RoutineAgentRuntime` beside Mastra's (`EngineAgentRuntime` chooses by the version's engine), `RoutineApi` (`HttpRoutineApi`, `ROUTINES_API_URL`), `routine_runs` (`RoutineRunsService`), the report endpoint, `GitHubBranches`, the `429` and the hourly limit. Tests: `routine-agent-runtime.spec.ts` (the runtime against fakes, the payload, Anthropic's API at a local server). |
 | **Iris** | The engine on the agent version form, the token form, the prompt template, the session link and "runs in Claude Code" on the task page. |
-| **Themis** | `aether.runtime.engine` in the input documented, so an organization can forbid it. |
+| **Themis** | Later: `aether.runtime.engine` in the input documented, so an organization can forbid it. |
 
 ## Open questions
 

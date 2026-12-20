@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION';
+export type DomainErrorCode = 'AGENT_ARCHIVED' | 'AGENT_NOT_PUBLISHED' | 'AGENT_VERSION_INVALID' | 'ARTIFACT_NOT_DRAFT' | 'TASK_BUDGET_INVALID' | 'TASK_CONCURRENCY_INVALID' | 'TASK_CONCURRENCY_SKIPPED' | 'TASK_CONTEXT_INVALID' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'TASK_CRITERIA_INVALID' | 'TASK_FIELDS_INVALID' | 'TASK_DEPENDENCY_INVALID' | 'TASK_INVALID_TRANSITION' | 'TASK_PARENT_FINISHED' | 'TASK_REVIEW_ROUNDS_EXHAUSTED' | 'TASK_TEMPLATE_ARCHIVED' | 'TASK_TEMPLATE_INPUTS_INVALID' | 'TASK_TEMPLATE_INVALID' | 'TOOL_SERVER_ALREADY_EXISTS' | 'TOOL_SERVER_INVALID' | 'AGENT_RUNTIME_INVALID' | 'SESSION_BUSY' | 'SESSION_ENDED' | 'SESSION_MEMBER_INVALID' | 'SESSION_MODE_INVALID' | 'PLAN_NOT_PROPOSED' | 'PLAN_ASSIGNMENT_INVALID' | 'COUNCIL_UNAVAILABLE' | 'WORKSPACE_INVALID_EXPIRY' | 'WORKSPACE_INVALID_TRANSITION' | 'AGENT_ROUTINE_NOT_OWNER' | 'AGENT_ROUTINE_UNSUPPORTED' | 'ROUTINE_RUN_CLOSED';
 
 /**
  * Problem details for a business-rule violation.
@@ -41,10 +41,72 @@ export type AgentToolConfiguration = {
 
 export type AgentExecutionMode = 'standard' | 'coding';
 
+export type SetRoutineCredentialRequest = {
+    token: string;
+};
+
+export type RoutineCredentialResponse = {
+    routineId: RoutineId;
+    configured: boolean;
+    /**
+     * `…` and the token's last four characters; null without one.
+     */
+    hint: string | null;
+    updatedAt: string | null;
+};
+
+/**
+ * What a routine's run did (also the shape of `.aether/result.json` on
+ * the task's branch): `completed` with its answer, or `failed` with why.
+ * Its commits are on the task's branch already; `artifacts` are text
+ * and JSON results besides them.
+ *
+ */
+export type RoutineReport = {
+    outcome: 'completed' | 'failed';
+    summary: string;
+    artifacts?: Array<RoutineReportArtifact>;
+};
+
+export type RoutineReportArtifact = {
+    kind: 'text' | 'json';
+    title: string;
+    content: string;
+    format?: string;
+    primary?: boolean;
+};
+
+/**
+ * A Claude Code routine (../docs/routines.md): its ID in claude.ai
+ * (`trig_…`) and the person whose routine and subscription it is. Its
+ * token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+ * in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+ * must be that person.
+ *
+ */
+export type AgentRoutineConfiguration = {
+    routineId: RoutineId;
+    ownerUserId: string;
+};
+
+export type RoutineId = string;
+
 export type AgentRuntimeConfiguration = {
     provider: string;
     executionMode: AgentExecutionMode;
     sandboxRequired: boolean;
+    /**
+     * What runs the version's tasks: `mastra` (the default), Hephaestus's
+     * own runtime, or `routine`, the owner's Claude Code routine on their
+     * own Claude subscription (../docs/routines.md): only the owner's
+     * tasks, no tools, skills or sandbox.
+     *
+     */
+    engine?: 'mastra' | 'routine';
+    /**
+     * With `engine: routine`, and only then.
+     */
+    routine?: AgentRoutineConfiguration;
     /**
      * The sandbox's network (../CLAUDE.md, sandboxes): `none` (the
      * default) or `restricted`, where it reaches only allowed hosts
@@ -4414,6 +4476,198 @@ export type ListToolServerToolsResponses = {
 };
 
 export type ListToolServerToolsResponse = ListToolServerToolsResponses[keyof ListToolServerToolsResponses];
+
+export type DeleteRoutineCredentialData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        routineId: RoutineId;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/routine-credentials/{routineId}';
+};
+
+export type DeleteRoutineCredentialErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type DeleteRoutineCredentialError = DeleteRoutineCredentialErrors[keyof DeleteRoutineCredentialErrors];
+
+export type DeleteRoutineCredentialResponses = {
+    /**
+     * Removed (also when there was none)
+     */
+    204: void;
+};
+
+export type DeleteRoutineCredentialResponse = DeleteRoutineCredentialResponses[keyof DeleteRoutineCredentialResponses];
+
+export type GetRoutineCredentialData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        routineId: RoutineId;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/routine-credentials/{routineId}';
+};
+
+export type GetRoutineCredentialErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type GetRoutineCredentialError = GetRoutineCredentialErrors[keyof GetRoutineCredentialErrors];
+
+export type GetRoutineCredentialResponses = {
+    /**
+     * OK
+     */
+    200: RoutineCredentialResponse;
+};
+
+export type GetRoutineCredentialResponse = GetRoutineCredentialResponses[keyof GetRoutineCredentialResponses];
+
+export type SetRoutineCredentialData = {
+    body: SetRoutineCredentialRequest;
+    path: {
+        organizationId: string;
+        routineId: RoutineId;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/routine-credentials/{routineId}';
+};
+
+export type SetRoutineCredentialErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type SetRoutineCredentialError = SetRoutineCredentialErrors[keyof SetRoutineCredentialErrors];
+
+export type SetRoutineCredentialResponses = {
+    /**
+     * OK
+     */
+    200: RoutineCredentialResponse;
+};
+
+export type SetRoutineCredentialResponse = SetRoutineCredentialResponses[keyof SetRoutineCredentialResponses];
+
+export type ReportRoutineRunData = {
+    body: RoutineReport;
+    path: {
+        routineRunId: string;
+    };
+    query?: never;
+    url: '/v1/routine-runs/{routineRunId}/report';
+};
+
+export type ReportRoutineRunErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+};
+
+export type ReportRoutineRunError = ReportRoutineRunErrors[keyof ReportRoutineRunErrors];
+
+export type ReportRoutineRunResponses = {
+    /**
+     * Recorded
+     */
+    204: void;
+};
+
+export type ReportRoutineRunResponse = ReportRoutineRunResponses[keyof ReportRoutineRunResponses];
 
 export type ListSessionsData = {
     body?: never;

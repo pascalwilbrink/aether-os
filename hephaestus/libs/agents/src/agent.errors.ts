@@ -38,3 +38,26 @@ export class AgentRuntimeInvalidError extends DomainError {
     super(problems.join(' '), 'AGENT_RUNTIME_INVALID');
   }
 }
+
+/**
+ * A task for a routine agent that isn't its owner's work (../docs/routines.md):
+ * a routine runs on its owner's Claude subscription.
+ */
+export class AgentRoutineNotOwnerError extends DomainError {
+  constructor(agentId: string) {
+    super(
+      `Agent ${agentId} runs on its owner's Claude Code routine: only its owner's tasks (and their subtasks) use it.`,
+      'AGENT_ROUTINE_NOT_OWNER',
+    );
+  }
+}
+
+/** A routine agent asked to do what only Hephaestus's own runtime does. */
+export class AgentRoutineUnsupportedError extends DomainError {
+  constructor(agentId: string, what: string) {
+    super(
+      `Agent ${agentId} runs on a Claude Code routine, which doesn't ${what}.`,
+      'AGENT_ROUTINE_UNSUPPORTED',
+    );
+  }
+}

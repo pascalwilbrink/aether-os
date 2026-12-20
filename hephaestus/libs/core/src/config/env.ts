@@ -213,6 +213,19 @@ export const zEnv = z.object({
     .min(60)
     .default(6 * 60 * 60),
   /**
+   * Claude Code routines (../docs/routines.md): Anthropic's API that starts
+   * them, where they report to (Hephaestus's public URL; without it they
+   * report only through the task's branch), how often the branch is looked
+   * at, and how many times a routine may be started an hour (Anthropic's
+   * limit is 30).
+   */
+  ROUTINES_API_URL: z
+    .url({ protocol: /^https?$/ })
+    .default('https://api.anthropic.com'),
+  ROUTINES_CALLBACK_URL: z.url({ protocol: /^https?$/ }).optional(),
+  ROUTINES_BRANCH_POLL_MS: z.coerce.number().int().min(1000).default(30_000),
+  ROUTINES_MAX_STARTS_PER_HOUR: z.coerce.number().int().min(1).default(30),
+  /**
    * Proxenos's API (docs/git.md): repository tokens for tasks that work in
    * a repository. Without it such tasks fail.
    */

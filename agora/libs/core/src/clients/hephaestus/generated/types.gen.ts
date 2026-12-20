@@ -72,10 +72,37 @@ export type AgentToolConfiguration = {
 
 export type AgentExecutionMode = 'standard' | 'coding';
 
+/**
+ * A Claude Code routine (../docs/routines.md): its ID in claude.ai
+ * (`trig_…`) and the person whose routine and subscription it is. Its
+ * token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+ * in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+ * must be that person.
+ *
+ */
+export type AgentRoutineConfiguration = {
+  routineId: RoutineId;
+  ownerUserId: string;
+};
+
+export type RoutineId = string;
+
 export type AgentRuntimeConfiguration = {
   provider: string;
   executionMode: AgentExecutionMode;
   sandboxRequired: boolean;
+  /**
+   * What runs the version's tasks: `mastra` (the default), Hephaestus's
+   * own runtime, or `routine`, the owner's Claude Code routine on their
+   * own Claude subscription (../docs/routines.md): only the owner's
+   * tasks, no tools, skills or sandbox.
+   *
+   */
+  engine?: 'mastra' | 'routine';
+  /**
+   * With `engine: routine`, and only then.
+   */
+  routine?: AgentRoutineConfiguration;
   /**
    * The sandbox's network (../CLAUDE.md, sandboxes): `none` (the
    * default) or `restricted`, where it reaches only allowed hosts

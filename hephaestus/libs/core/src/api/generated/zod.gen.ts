@@ -33,7 +33,10 @@ export const zDomainErrorCode = z.enum([
     'PLAN_ASSIGNMENT_INVALID',
     'COUNCIL_UNAVAILABLE',
     'WORKSPACE_INVALID_EXPIRY',
-    'WORKSPACE_INVALID_TRANSITION'
+    'WORKSPACE_INVALID_TRANSITION',
+    'AGENT_ROUTINE_NOT_OWNER',
+    'AGENT_ROUTINE_UNSUPPORTED',
+    'ROUTINE_RUN_CLOSED'
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -47,12 +50,61 @@ export const zAgentModelConfiguration = z.object({
 
 export const zAgentExecutionMode = z.enum(['standard', 'coding']);
 
+export const zSetRoutineCredentialRequest = z.object({
+    token: z.string().min(8).max(1000)
+});
+
+export const zRoutineReportArtifact = z.object({
+    kind: z.enum(['text', 'json']),
+    title: z.string().min(1).max(200),
+    content: z.string().max(262144),
+    format: z.string().max(50).optional(),
+    primary: z.boolean().optional()
+});
+
+/**
+ * What a routine's run did (also the shape of `.aether/result.json` on
+ * the task's branch): `completed` with its answer, or `failed` with why.
+ * Its commits are on the task's branch already; `artifacts` are text
+ * and JSON results besides them.
+ *
+ */
+export const zRoutineReport = z.object({
+    outcome: z.enum(['completed', 'failed']),
+    summary: z.string().min(1).max(65536),
+    artifacts: z.array(zRoutineReportArtifact).max(20).optional()
+});
+
+export const zRoutineId = z.string().regex(/^trig_[A-Za-z0-9]{1,100}$/);
+
+export const zRoutineCredentialResponse = z.object({
+    routineId: zRoutineId,
+    configured: z.boolean(),
+    hint: z.string().nullable(),
+    updatedAt: z.iso.datetime().nullable()
+});
+
+/**
+ * A Claude Code routine (../docs/routines.md): its ID in claude.ai
+ * (`trig_…`) and the person whose routine and subscription it is. Its
+ * token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+ * in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+ * must be that person.
+ *
+ */
+export const zAgentRoutineConfiguration = z.object({
+    routineId: zRoutineId,
+    ownerUserId: z.string().min(1).max(255)
+});
+
 export const zHostPattern = z.string().max(253).regex(/^(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/);
 
 export const zAgentRuntimeConfiguration = z.object({
     provider: z.string().min(1),
     executionMode: zAgentExecutionMode,
     sandboxRequired: z.boolean(),
+    engine: z.enum(['mastra', 'routine']).optional(),
+    routine: zAgentRoutineConfiguration.optional(),
     networkAccess: z.enum(['none', 'restricted']).optional(),
     allowedHosts: z.array(zHostPattern).max(50).optional(),
     maxSteps: z.int().gte(1).lte(200).optional(),
@@ -1949,6 +2001,49 @@ export const zListToolServerToolsPath = z.object({
  * By name
  */
 export const zListToolServerToolsResponse = zToolList;
+
+export const zDeleteRoutineCredentialPath = z.object({
+    organizationId: z.uuid(),
+    routineId: zRoutineId
+});
+
+/**
+ * Removed (also when there was none)
+ */
+export const zDeleteRoutineCredentialResponse = z.void();
+
+export const zGetRoutineCredentialPath = z.object({
+    organizationId: z.uuid(),
+    routineId: zRoutineId
+});
+
+/**
+ * OK
+ */
+export const zGetRoutineCredentialResponse = zRoutineCredentialResponse;
+
+export const zSetRoutineCredentialBody = zSetRoutineCredentialRequest;
+
+export const zSetRoutineCredentialPath = z.object({
+    organizationId: z.uuid(),
+    routineId: zRoutineId
+});
+
+/**
+ * OK
+ */
+export const zSetRoutineCredentialResponse = zRoutineCredentialResponse;
+
+export const zReportRoutineRunBody = zRoutineReport;
+
+export const zReportRoutineRunPath = z.object({
+    routineRunId: z.uuid()
+});
+
+/**
+ * Recorded
+ */
+export const zReportRoutineRunResponse = z.void();
 
 export const zListSessionsPath = z.object({
     organizationId: z.uuid(),

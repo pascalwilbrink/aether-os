@@ -166,12 +166,32 @@ export interface ArtifactSink {
   submit(artifact: NewArtifact): Promise<{ artifactId: string }>;
 }
 
+/** Commits a run pushed from outside Hephaestus, on the task's branch. */
+export interface PushedCommits {
+  /** `owner/name`. */
+  fullName: string;
+  branch: string;
+  baseBranch: string;
+  /** The branch's head before the run, null when it had none yet. */
+  baseSha: string | null;
+  headSha: string;
+}
+
 export type AgentRunResult =
   /**
    * The agent finished, with its final answer (the primary artifact unless
    * it recorded one).
    */
-  | { outcome: 'completed'; summary: string }
+  | {
+      outcome: 'completed';
+      summary: string;
+      /**
+       * Commits the run pushed to the task tree's branch itself (a Claude
+       * Code routine, ../docs/routines.md): the runner records them as the
+       * task's `pull_request` artifact, as it does a sandbox's.
+       */
+      pushed?: PushedCommits;
+    }
   /** The agent gave up (not an infrastructure problem: not retried). */
   | { outcome: 'failed'; error: string };
 

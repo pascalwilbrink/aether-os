@@ -19,7 +19,9 @@ import { AgentVersionChecker } from './agent-version-checker.js';
 import { nextAgentVersionStatus } from './agent-transitions.js';
 import { AgentVersionEntity } from './agent-version.entity.js';
 import { AgentVersionMapper } from './agent-version.mapper.js';
+import { routineProblems } from './agent-routine.js';
 import {
+  AgentVersionChoiceError,
   AgentVersionConflictError,
   InvalidAgentVersionTransitionError,
 } from './agent.errors.js';
@@ -56,17 +58,29 @@ export class AgentVersionsService {
       agentId,
     );
     assertIfMatch(agent.version, `Agent ${agentId}`);
-    // Its skills are Agora's own; its model Pylon's, its tools Hephaestus's
-    // and its policy pin Themis's.
-    await this.skills.assertChoosable(organizationId, dto.skills);
-    await this.checker.assertChoosable(organizationId, { ...dto, agentId });
+    const principal = this.access.principal();
+    const problems = routineProblems(dto, principal);
+    if (problems.length > 0) {
+      throw new AgentVersionChoiceError(
+        problems.join(' '),
+        'AGENT_RUNTIME_INVALID',
+      );
+    }
+    // A routine runs none of what the others check (docs/routines.md):
+    // its model is the routine's own, and it has no tools, skills or pin.
+    if (dto.runtime.engine !== 'routine') {
+      // Its skills are Agora's own; its model Pylon's, its tools
+      // Hephaestus's and its policy pin Themis's.
+      await this.skills.assertChoosable(organizationId, dto.skills);
+      await this.checker.assertChoosable(organizationId, { ...dto, agentId });
+    }
 
     const current = await this.versions.maximum('version', { agentId });
     const entity = this.mapper.toEntity(
       dto,
       { organizationId, agentId },
       (current ?? 0) + 1,
-      this.access.principal().sub,
+      principal.sub,
       new Date(),
     );
     try {

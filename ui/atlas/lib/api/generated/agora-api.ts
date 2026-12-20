@@ -560,10 +560,32 @@ export interface components {
         };
         /** @enum {string} */
         AgentExecutionMode: "standard" | "coding";
+        /**
+         * @description A Claude Code routine (../docs/routines.md): its ID in claude.ai
+         *     (`trig_…`) and the person whose routine and subscription it is. Its
+         *     token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+         *     in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+         *     must be that person.
+         */
+        AgentRoutineConfiguration: {
+            routineId: components["schemas"]["RoutineId"];
+            ownerUserId: string;
+        };
+        RoutineId: string;
         AgentRuntimeConfiguration: {
             provider: string;
             executionMode: components["schemas"]["AgentExecutionMode"];
             sandboxRequired: boolean;
+            /**
+             * @description What runs the version's tasks: `mastra` (the default), Hephaestus's
+             *     own runtime, or `routine`, the owner's Claude Code routine on their
+             *     own Claude subscription (../docs/routines.md): only the owner's
+             *     tasks, no tools, skills or sandbox.
+             * @enum {string}
+             */
+            engine?: "mastra" | "routine";
+            /** @description With `engine: routine`, and only then. */
+            routine?: components["schemas"]["AgentRoutineConfiguration"];
             /**
              * @description The sandbox's network (../CLAUDE.md, sandboxes): `none` (the
              *     default) or `restricted`, where it reaches only allowed hosts

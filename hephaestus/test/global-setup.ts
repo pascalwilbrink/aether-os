@@ -24,6 +24,7 @@ import { SkillEntity } from '../libs/skills/src/skill.entity.js';
 import { ToolServerEntity } from '../libs/tools/src/tool-server.entity.js';
 import { ExecutionEntity } from '../libs/runner/src/execution.entity.js';
 import { ExecutionEventEntity } from '../libs/runner/src/execution-event.entity.js';
+import { RoutineRunEntity } from '../libs/runner/src/routine-run.entity.js';
 import { CouncilVersionEntity } from '../libs/councils/src/council-version.entity.js';
 import { CouncilEntity } from '../libs/councils/src/council.entity.js';
 import { SessionMessageEntity } from '../libs/sessions/src/session-message.entity.js';
@@ -67,6 +68,7 @@ export default async function setup(project: TestProject) {
         TaskEntity,
         ExecutionEntity,
         ExecutionEventEntity,
+        RoutineRunEntity,
         ToolServerEntity,
         SkillEntity,
         SkillVersionEntity,

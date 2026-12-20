@@ -15,7 +15,11 @@ import {
   type Page,
   assertIfMatch,
 } from '@hephaestus/core';
-import { AgentsService } from '@hephaestus/agents';
+import {
+  AgentRoutineNotOwnerError,
+  AgentRoutineUnsupportedError,
+  AgentsService,
+} from '@hephaestus/agents';
 import type { BudgetScope } from '@hephaestus/models';
 import { OrganizationsService, ProjectsService } from '@hephaestus/tenancy';
 
@@ -202,6 +206,12 @@ export class TasksService {
       // The tree shares a branch (docs/git.md), so a repository too.
       repositoryLinkId ??= parent.repositoryLinkId;
     }
+    await this.assertRoutineOwner(
+      organizationId,
+      dto.agentId,
+      agentVersionId,
+      topLevelTaskId,
+    );
     const criteria = [
       ...(template?.acceptanceCriteria ?? []),
       ...(dto.acceptanceCriteria ?? []),
@@ -298,6 +308,36 @@ export class TasksService {
   }
 
   /**
+   * A routine agent runs on its owner's Claude subscription
+   * (docs/routines.md): only tasks its owner asked for, or subtasks of a
+   * tree its owner started (a plan's), may use it.
+   */
+  private async assertRoutineOwner(
+    organizationId: string,
+    agentId: string,
+    agentVersionId: string,
+    topLevelTaskId: string | null,
+  ): Promise<void> {
+    const routine = await this.agents.routineOf(
+      organizationId,
+      agentId,
+      agentVersionId,
+    );
+    if (!routine || this.access.principal().sub === routine.ownerUserId) {
+      return;
+    }
+    const top = topLevelTaskId
+      ? await this.tasks.findOne({
+          where: { organizationId, id: topLevelTaskId },
+          select: { id: true, requestedBy: true },
+        })
+      : null;
+    if (top?.requestedBy !== routine.ownerUserId) {
+      throw new AgentRoutineNotOwnerError(agentId);
+    }
+  }
+
+  /**
    * The task's reviewing agent (docs/agent-reviews.md) with its version
    * pinned, or null: another agent than the task's, and only for results a
    * person approves.
@@ -320,13 +360,22 @@ export class TasksService {
         'A reviewing agent looks at results a person approves: name their kinds in review.artifactKinds',
       );
     }
+    const agentVersionId = await this.agents.versionToPin(
+      organizationId,
+      agent.agentId,
+      agent.agentVersionId,
+    );
+    if (
+      await this.agents.routineOf(organizationId, agent.agentId, agentVersionId)
+    ) {
+      throw new AgentRoutineUnsupportedError(
+        agent.agentId,
+        "review other agents' work",
+      );
+    }
     return {
       agentId: agent.agentId,
-      agentVersionId: await this.agents.versionToPin(
-        organizationId,
-        agent.agentId,
-        agent.agentVersionId,
-      ),
+      agentVersionId,
       maxRounds: agent.maxRounds ?? DEFAULT_AGENT_REVIEW_ROUNDS,
     };
   }

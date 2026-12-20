@@ -4,6 +4,7 @@ import { In, type Repository } from 'typeorm';
 
 import {
   type AgoraEvents,
+  type ApiTypes,
   type DomainEvent,
   OnDomainEvent,
   Transactional,
@@ -105,6 +106,25 @@ export class AgentsService {
       throw new AgentVersionInvalidError(agentId, versionId);
     }
     return versionId;
+  }
+
+  /**
+   * The Claude Code routine a version runs on (../docs/routines.md), with
+   * its owner; null for a version of Hephaestus's own runtime.
+   */
+  async routineOf(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<ApiTypes.AgentRoutineConfiguration | null> {
+    const version = await this.versions.findById(
+      organizationId,
+      agentId,
+      versionId,
+    );
+    return version.runtime.engine === 'routine'
+      ? (version.runtime.routine ?? null)
+      : null;
   }
 
   @OnDomainEvent('agora.agent.created')
