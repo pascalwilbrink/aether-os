@@ -49,6 +49,9 @@ import type {
   CreateWorkspaceData,
   CreateWorkspaceErrors,
   CreateWorkspaceResponses,
+  DeleteRoutineCredentialData,
+  DeleteRoutineCredentialErrors,
+  DeleteRoutineCredentialResponses,
   DeleteToolServerCredentialData,
   DeleteToolServerCredentialErrors,
   DeleteToolServerCredentialResponses,
@@ -61,6 +64,9 @@ import type {
   EndSessionData,
   EndSessionErrors,
   EndSessionResponses,
+  GetRoutineCredentialData,
+  GetRoutineCredentialErrors,
+  GetRoutineCredentialResponses,
   GetSessionData,
   GetSessionErrors,
   GetSessionResponses,
@@ -136,6 +142,9 @@ import type {
   ReleaseWorkspaceData,
   ReleaseWorkspaceErrors,
   ReleaseWorkspaceResponses,
+  ReportRoutineRunData,
+  ReportRoutineRunErrors,
+  ReportRoutineRunResponses,
   RequestArtifactChangesData,
   RequestArtifactChangesErrors,
   RequestArtifactChangesResponses,
@@ -152,6 +161,9 @@ import type {
   RunSessionErrors,
   RunSessionResponse,
   RunSessionResponses,
+  SetRoutineCredentialData,
+  SetRoutineCredentialErrors,
+  SetRoutineCredentialResponses,
   SetSessionModeData,
   SetSessionModeErrors,
   SetSessionModeResponses,
@@ -1005,6 +1017,103 @@ export const listToolServerTools = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/tool-servers/{toolServerId}/tools',
     ...options,
+  });
+
+export const deleteRoutineCredential = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteRoutineCredentialData, ThrowOnError>,
+): RequestResult<
+  DeleteRoutineCredentialResponses,
+  DeleteRoutineCredentialErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteRoutineCredentialResponses,
+    DeleteRoutineCredentialErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/routine-credentials/{routineId}',
+    ...options,
+  });
+
+/**
+ * Whether the caller has given Hephaestus the token of one of their
+ * Claude Code routines (../docs/routines.md). Tokens are a person's
+ * own: nobody else sees or uses them.
+ *
+ */
+export const getRoutineCredential = <ThrowOnError extends boolean = false>(
+  options: Options<GetRoutineCredentialData, ThrowOnError>,
+): RequestResult<
+  GetRoutineCredentialResponses,
+  GetRoutineCredentialErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetRoutineCredentialResponses,
+    GetRoutineCredentialErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/routine-credentials/{routineId}',
+    ...options,
+  });
+
+/**
+ * Keeps the caller's token for their routine (made at
+ * claude.ai/code/routines, `sk-ant-oat01-…`) in OpenBao, at
+ * `users/{sub}/claude-routines/{routineId}`; never returned, only its
+ * last four characters. A new token in claude.ai revokes the old one:
+ * set it here again.
+ *
+ */
+export const setRoutineCredential = <ThrowOnError extends boolean = false>(
+  options: Options<SetRoutineCredentialData, ThrowOnError>,
+): RequestResult<
+  SetRoutineCredentialResponses,
+  SetRoutineCredentialErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetRoutineCredentialResponses,
+    SetRoutineCredentialErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/routine-credentials/{routineId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A routine's run reports its result (../docs/routines.md, Reporting:
+ * callback). The token came in the run's payload and works once: after
+ * a report, the run's end, or its cancellation it's refused
+ * (`ROUTINE_RUN_CLOSED`). Its artifacts are recorded on the execution
+ * like an agent's.
+ *
+ */
+export const reportRoutineRun = <ThrowOnError extends boolean = false>(
+  options: Options<ReportRoutineRunData, ThrowOnError>,
+): RequestResult<
+  ReportRoutineRunResponses,
+  ReportRoutineRunErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ReportRoutineRunResponses,
+    ReportRoutineRunErrors,
+    ThrowOnError
+  >({
+    url: '/v1/routine-runs/{routineRunId}/report',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**
