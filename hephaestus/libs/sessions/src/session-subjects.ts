@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
 import { ValidationProblemException } from '@hephaestus/core';
-import { AgentsService } from '@hephaestus/agents';
+import {
+  AgentRoutineUnsupportedError,
+  AgentsService,
+} from '@hephaestus/agents';
 import { CouncilsService } from '@hephaestus/councils';
 
 import { initialMode, modeProblem, type SessionMode } from './modes.js';
@@ -45,6 +48,25 @@ export class SessionSubjects {
     return modeProblem(mode, version.settings);
   }
 
+  /**
+   * The agent's published version for a session: not a routine's
+   * (docs/routines.md), which runs tasks in Anthropic's cloud and can't
+   * hold a conversation here.
+   */
+  private async sessionVersion(
+    organizationId: string,
+    agentId: string,
+  ): Promise<string> {
+    const versionId = await this.agents.publishedVersion(
+      organizationId,
+      agentId,
+    );
+    if (await this.agents.routineOf(organizationId, agentId, versionId)) {
+      throw new AgentRoutineUnsupportedError(agentId, 'hold sessions');
+    }
+    return versionId;
+  }
+
   async pin(
     organizationId: string,
     request: { agentId?: string; councilId?: string },
@@ -62,7 +84,7 @@ export class SessionSubjects {
     if (request.agentId) {
       return {
         agentId: request.agentId,
-        agentVersionId: await this.agents.publishedVersion(
+        agentVersionId: await this.sessionVersion(
           organizationId,
           request.agentId,
         ),
@@ -77,7 +99,7 @@ export class SessionSubjects {
       request.councilId as string,
     );
     const facilitatorId = council.facilitator.agentId;
-    const facilitatorVersionId = await this.agents.publishedVersion(
+    const facilitatorVersionId = await this.sessionVersion(
       organizationId,
       facilitatorId,
     );
@@ -89,7 +111,7 @@ export class SessionSubjects {
     for (const member of council.members) {
       members.push({
         agentId: member.agentId,
-        agentVersionId: await this.agents.publishedVersion(
+        agentVersionId: await this.sessionVersion(
           organizationId,
           member.agentId,
         ),

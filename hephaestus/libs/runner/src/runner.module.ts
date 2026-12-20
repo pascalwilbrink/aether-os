@@ -3,7 +3,12 @@ import { Module, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { HealthRegistry, sandboxLimitsOf, type Env } from '@hephaestus/core';
+import {
+  HealthRegistry,
+  SecretsModule,
+  sandboxLimitsOf,
+  type Env,
+} from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { ArtifactsModule } from '@hephaestus/artifacts';
 import { ModelGateway, ModelsModule } from '@hephaestus/models';
@@ -15,6 +20,17 @@ import { TasksModule, TasksService } from '@hephaestus/tasks';
 
 import { AgentRuntime } from './agent-runtime.js';
 import { EchoAgentRuntime, NoAgentRuntime } from './echo-agent-runtime.js';
+import { EngineAgentRuntime } from './engine-agent-runtime.js';
+import { GitHubBranches } from './github-branches.js';
+import { RoutineAgentRuntime } from './routine-agent-runtime.js';
+import { HttpRoutineApi, RoutineApi } from './routine-api.js';
+import { RoutineCredentials } from './routine-credentials.js';
+import { RoutineRunEntity } from './routine-run.entity.js';
+import { RoutineRunsService } from './routine-runs.service.js';
+import {
+  RoutineCredentialsController,
+  RoutineRunsController,
+} from './routines.controller.js';
 import { ExecutionEntity } from './execution.entity.js';
 import { ExecutionEventEntity } from './execution-event.entity.js';
 import { ExecutionEventsService } from './execution-events.service.js';
@@ -28,6 +44,8 @@ import { ExecutionsController } from './executions.controller.js';
 import { ExecutionHistory } from './execution-history.js';
 import { ExecutionsService } from './executions.service.js';
 import { DockerSandboxDriver } from './docker-sandbox-driver.js';
+import { DockerSandboxesClient } from './docker-sandboxes-client.js';
+import { DockerSandboxesDriver } from './docker-sandboxes-driver.js';
 import { NoSandboxProvisioner } from './no-sandbox-provisioner.js';
 import { Deliveries } from './deliveries.js';
 import { Housekeeping } from './housekeeping.js';
@@ -70,7 +88,12 @@ import {
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ExecutionEntity, ExecutionEventEntity]),
+    TypeOrmModule.forFeature([
+      ExecutionEntity,
+      ExecutionEventEntity,
+      RoutineRunEntity,
+    ]),
+    SecretsModule,
     TasksModule,
     AgentsModule,
     ModelsModule,
@@ -80,7 +103,11 @@ import {
     WorkspacesModule,
     ArtifactsModule,
   ],
-  controllers: [ExecutionsController],
+  controllers: [
+    ExecutionsController,
+    RoutineCredentialsController,
+    RoutineRunsController,
+  ],
   providers: [
     {
       provide: RUNNER_OPTIONS,
@@ -98,6 +125,7 @@ import {
         FileStore,
         KnowledgeBase,
         PolicyChecks,
+        RoutineAgentRuntime,
       ],
       useFactory: (
         config: ConfigService<Env, true>,
@@ -107,28 +135,66 @@ import {
         files: FileStore,
         knowledge: KnowledgeBase,
         policies: PolicyChecks,
-      ) => {
-        switch (config.get('AGENT_RUNTIME', { infer: true })) {
-          case 'mastra':
-            return new MastraAgentRuntime(
-              gateway,
-              toolServers,
-              skills,
-              // Mastra's spans, when Hephaestus traces (main.ts started an SDK).
-              agentTracing(process.env),
-              new SandboxFiles(
-                files,
-                config.get('TASK_FILE_MAX_BYTES', { infer: true }),
-              ),
-              knowledge,
-              policies,
-            );
-          case 'echo':
-            return new EchoAgentRuntime();
-          default:
-            return new NoAgentRuntime();
-        }
-      },
+        routine: RoutineAgentRuntime,
+      ) =>
+        // Routine versions run on their owner's routine (docs/routines.md).
+        new EngineAgentRuntime(
+          standardRuntime(config, {
+            gateway,
+            toolServers,
+            skills,
+            files,
+            knowledge,
+            policies,
+          }),
+          routine,
+        ),
+    },
+    {
+      provide: RoutineApi,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new HttpRoutineApi(config.get('ROUTINES_API_URL', { infer: true })),
+    },
+    { provide: GitHubBranches, useFactory: () => new GitHubBranches() },
+    RoutineRunsService,
+    RoutineCredentials,
+    {
+      provide: RoutineAgentRuntime,
+      inject: [
+        ConfigService,
+        RoutineRunsService,
+        RoutineCredentials,
+        RoutineApi,
+        RepositoryTokens,
+        GitHubBranches,
+      ],
+      useFactory: (
+        config: ConfigService<Env, true>,
+        runs: RoutineRunsService,
+        credentials: RoutineCredentials,
+        api: RoutineApi,
+        repositoryTokens: RepositoryTokens,
+        branches: GitHubBranches,
+      ) =>
+        new RoutineAgentRuntime(
+          runs,
+          credentials,
+          api,
+          repositoryTokens,
+          branches,
+          {
+            callbackUrl:
+              config.get('ROUTINES_CALLBACK_URL', { infer: true }) ?? null,
+            branchPollMs: config.get('ROUTINES_BRANCH_POLL_MS', {
+              infer: true,
+            }),
+            statePollMs: 5000,
+            maxStartsPerHour: config.get('ROUTINES_MAX_STARTS_PER_HOUR', {
+              infer: true,
+            }),
+          },
+        ),
     },
     {
       provide: SANDBOX_OPTIONS,
@@ -147,16 +213,20 @@ import {
           config.get('RUNNER_RUN_TIMEOUT_MS', { infer: true }),
       }),
     },
-    // Connects to Docker only when used.
+    // Connects to Docker (or Docker Sandboxes) only when used.
     {
       provide: SandboxDriver,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) =>
-        new DockerSandboxDriver(new Docker(), {
-          proxyImage: config.get('SANDBOX_PROXY_IMAGE', { infer: true }),
-          egressNetwork: config.get('SANDBOX_EGRESS_NETWORK', { infer: true }),
-          blockPrivateAddresses: true,
-        }),
+        config.get('SANDBOX_DRIVER', { infer: true }) === 'docker-sandboxes'
+          ? dockerSandboxesDriver(config)
+          : new DockerSandboxDriver(new Docker(), {
+              proxyImage: config.get('SANDBOX_PROXY_IMAGE', { infer: true }),
+              egressNetwork: config.get('SANDBOX_EGRESS_NETWORK', {
+                infer: true,
+              }),
+              blockPrivateAddresses: true,
+            }),
     },
     {
       provide: SandboxProvisioner,
@@ -172,7 +242,7 @@ import {
         driver: SandboxDriver,
         options: SandboxOptions,
       ) =>
-        config.get('SANDBOX_DRIVER', { infer: true }) === 'docker'
+        config.get('SANDBOX_DRIVER', { infer: true }) !== 'none'
           ? new WorkspaceSandboxProvisioner(workspaces, driver, options)
           : new NoSandboxProvisioner(),
     },
@@ -271,5 +341,94 @@ export class RunnerModule {
         check: () => driver.ping(),
       });
     }
+    if (driver instanceof DockerSandboxesDriver) {
+      health?.register({
+        name: 'docker-sandboxes',
+        required: false,
+        check: () => driver.ping(),
+      });
+    }
+  }
+}
+
+/**
+ * Docker Sandboxes' microVMs: the local `sbx` daemon with
+ * `DOCKER_SANDBOXES_SOCKET`, else Docker Cloud Sandboxes, which needs the
+ * account and its access token.
+ */
+function dockerSandboxesDriver(
+  config: ConfigService<Env, true>,
+): DockerSandboxesDriver {
+  const socketPath = config.get('DOCKER_SANDBOXES_SOCKET', { infer: true });
+  const username = config.get('DOCKER_SANDBOXES_USERNAME', { infer: true });
+  const accessToken = config.get('DOCKER_SANDBOXES_ACCESS_TOKEN', {
+    infer: true,
+  });
+  if (!socketPath && !(username && accessToken)) {
+    throw new Error(
+      'SANDBOX_DRIVER=docker-sandboxes needs DOCKER_SANDBOXES_SOCKET, or DOCKER_SANDBOXES_USERNAME and DOCKER_SANDBOXES_ACCESS_TOKEN for Docker Cloud Sandboxes',
+    );
+  }
+  return new DockerSandboxesDriver(
+    new DockerSandboxesClient({
+      baseUrl: socketPath
+        ? 'http://localhost'
+        : config.get('DOCKER_SANDBOXES_URL', { infer: true }),
+      socketPath,
+      credentials:
+        !socketPath && username && accessToken
+          ? { username, accessToken }
+          : undefined,
+    }),
+    {
+      maxLifetimeSeconds: config.get('DOCKER_SANDBOXES_MAX_LIFETIME_S', {
+        infer: true,
+      }),
+      createTimeoutMs: config.get('RUNNER_PROVISIONING_TIMEOUT_MS', {
+        infer: true,
+      }),
+      user: config.get('SANDBOX_USER', { infer: true }),
+    },
+  );
+}
+
+/** `AGENT_RUNTIME`'s runtime, for every version that isn't a routine's. */
+function standardRuntime(
+  config: ConfigService<Env, true>,
+  {
+    gateway,
+    toolServers,
+    skills,
+    files,
+    knowledge,
+    policies,
+  }: {
+    gateway: ModelGateway;
+    toolServers: ToolServersService;
+    skills: SkillsService;
+    files: FileStore;
+    knowledge: KnowledgeBase;
+    policies: PolicyChecks;
+  },
+): AgentRuntime {
+  switch (config.get('AGENT_RUNTIME', { infer: true })) {
+    case 'mastra':
+      return new MastraAgentRuntime(
+        gateway,
+        toolServers,
+        skills,
+        // Mastra's spans, when Hephaestus traces (main.ts started an SDK).
+        agentTracing(process.env),
+        new SandboxFiles(
+          files,
+          config.get('TASK_FILE_MAX_BYTES', { infer: true }),
+        ),
+        knowledge,
+        policies,
+      );
+    case 'echo':
+      return new EchoAgentRuntime();
+    default:
+      return new NoAgentRuntime();
   }
 }

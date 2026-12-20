@@ -38,6 +38,7 @@ secrets:
 build:
   notes:
     - "Sandboxes (SANDBOX_DRIVER=docker) need a Docker engine: give it DOCKER_HOST, or mount the socket and run with its group. Repository checkouts go to the temporary directory, so keep /tmp writable with a read-only root filesystem."
+    - "Production sandboxes: SANDBOX_DRIVER=docker-sandboxes (Docker Cloud Sandboxes' microVMs, no Docker engine needed) with DOCKER_SANDBOXES_USERNAME in config and DOCKER_SANDBOXES_ACCESS_TOKEN as a secret (a personal access token with sandbox:use), on a Docker account whose network policy denies by default (sbx --cloud policy init deny-all); SANDBOX_IMAGE and SANDBOX_IMAGES then name workload kits."
   packages:
     ca-certificates: git's HTTPS to the repositories' hosts.
     git: Hephaestus clones task repositories and moves commits in and out of the sandboxes as bundles (libs/runner).

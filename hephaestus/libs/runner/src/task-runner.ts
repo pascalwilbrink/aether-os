@@ -21,6 +21,7 @@ import {
   type AgentRunResult,
   type BranchConflict,
   type FailedCheck,
+  type PushedCommits,
 } from './agent-runtime.js';
 import { BudgetExceededError } from '@hephaestus/models';
 
@@ -282,10 +283,14 @@ export class TaskRunner
           ? 'Sandbox ready'
           : 'No sandbox: this agent version runs without one',
       );
-      checkout = await this.untilStopped(
-        this.preparer.checkout(task, token, sandbox),
-        signal,
-      );
+      // A routine works in the repository itself (docs/routines.md).
+      checkout =
+        agentVersion.runtime.engine === 'routine'
+          ? null
+          : await this.untilStopped(
+              this.preparer.checkout(task, token, sandbox),
+              signal,
+            );
       const inputFiles = await this.untilStopped(
         this.preparer.inputFiles(task, token, sandbox),
         signal,
@@ -486,7 +491,15 @@ export class TaskRunner
           conflict = null;
           continue;
         }
-        if (checkout && sandbox) {
+        if (result.pushed) {
+          await this.recordPushed(
+            task,
+            source,
+            input,
+            result.pushed,
+            result.summary,
+          );
+        } else if (checkout && sandbox) {
           try {
             await this.deliverCommits(
               task,
@@ -674,6 +687,52 @@ export class TaskRunner
       });
     }
     await this.executions.recordRepository(source.executionId, repository);
+  }
+
+  /**
+   * Commits a run pushed to the task tree's branch itself (a Claude Code
+   * routine, docs/routines.md): its `pull_request` artifact, as
+   * `deliverCommits` makes for a sandbox's.
+   */
+  private async recordPushed(
+    task: TaskResponse,
+    source: Parameters<ExecutionsService['complete']>[0],
+    input: AgentRunInput,
+    pushed: PushedCommits,
+    summary: string,
+  ): Promise<void> {
+    const linkId = task.repository?.linkId;
+    if (!linkId) {
+      return;
+    }
+    input.activity?.log(`The routine pushed to ${pushed.branch}`);
+    await this.executions.recordRepository(source.executionId, {
+      linkId,
+      fullName: pushed.fullName,
+      branch: pushed.branch,
+      baseSha: pushed.baseSha ?? pushed.headSha,
+      headSha: pushed.headSha,
+      commits: null,
+      uncommittedChanges: null,
+      pushedSha: pushed.headSha,
+    });
+    await this.executions.recordPullRequest(source, {
+      kind: 'pull_request',
+      title: task.title,
+      primary: true,
+      revisionOf: input.revisions.find(
+        (artifact) => artifact.kind === 'pull_request',
+      )?.id,
+      deliverableKey: task.deliverables.find(
+        (deliverable) => deliverable.kind === 'pull_request',
+      )?.key,
+      linkId,
+      repository: pushed.fullName,
+      branch: pushed.branch,
+      baseBranch: pushed.baseBranch,
+      headSha: pushed.headSha,
+      description: `${summary.trim()}\n\n---\nAether-Task: ${task.id}`,
+    });
   }
 
   /** Records why an execution ended early. */

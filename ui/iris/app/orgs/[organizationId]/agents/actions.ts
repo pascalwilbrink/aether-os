@@ -10,6 +10,10 @@ import {
   createAgentVersion,
   publishAgentVersion,
 } from "@/lib/api/agora";
+import {
+  deleteRoutineCredential,
+  setRoutineCredential,
+} from "@/lib/api/hephaestus";
 import { messageOf as baseMessageOf } from "@/lib/api/messages";
 import { requireOrganization } from "@/lib/auth/current";
 import { valuesOf } from "@/lib/forms";
@@ -42,6 +46,14 @@ const messageOf = (error: unknown) =>
     AGENT_VERSION_INVALID_TRANSITION: "Only a draft can be published.",
     AGENT_VERSION_CONFLICT:
       "Someone changed this agent at the same time. Try again.",
+  });
+
+const routineMessageOf = (error: unknown) =>
+  baseMessageOf(error, {
+    FORBIDDEN:
+      "Only you can store your routine's token, signed in as yourself.",
+    SERVICE_UNAVAILABLE:
+      "Hephaestus or its secret store isn't answering: try again in a moment.",
   });
 
 /** Creates an agent (`agent:write`), then opens it to write its first version. */
@@ -83,7 +95,7 @@ export async function createVersionAction(
 ): Promise<FormState> {
   const session = await requireOrganization(ref.organizationId, agentPath(ref));
   const fields = valuesOf(form);
-  const result = versionFromForm(fields);
+  const result = versionFromForm(fields, session.sub);
   if ("error" in result) {
     return { error: result.error, values: fields };
   }
@@ -149,6 +161,52 @@ export async function archiveAgentAction(ref: AgentRef): Promise<FormState> {
     await archiveAgent(session.accessToken, ref.organizationId, ref.agentId);
   } catch (error) {
     return { error: messageOf(error) };
+  }
+  refresh();
+  return {};
+}
+
+/** Where a routine's token goes: the signed-in person's own (`docs/routines.md`). */
+export interface RoutineRef extends AgentRef {
+  routineId: string;
+}
+
+/** Stores the person's token for their routine in Hephaestus (OpenBao): write-only. */
+export async function setRoutineTokenAction(
+  ref: RoutineRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(ref.organizationId, agentPath(ref));
+  const value = text(form, "apiKey");
+  if (!value) return { error: "Paste the routine's token." };
+  try {
+    await setRoutineCredential(
+      session.accessToken,
+      ref.organizationId,
+      ref.routineId,
+      value,
+    );
+  } catch (error) {
+    return { error: routineMessageOf(error) };
+  }
+  refresh();
+  return { notice: "Token saved." };
+}
+
+/** Removes the person's token: the routine's tasks fail until one is stored again. */
+export async function deleteRoutineTokenAction(
+  ref: RoutineRef,
+): Promise<FormState> {
+  const session = await requireOrganization(ref.organizationId, agentPath(ref));
+  try {
+    await deleteRoutineCredential(
+      session.accessToken,
+      ref.organizationId,
+      ref.routineId,
+    );
+  } catch (error) {
+    return { error: routineMessageOf(error) };
   }
   refresh();
   return {};

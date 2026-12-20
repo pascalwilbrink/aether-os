@@ -530,3 +530,43 @@ export const sessionRunsUrl = (
     `${sessionsOf(organizationId, projectId)}/${sessionId}/runs`,
     config.hephaestusUrl,
   );
+
+// --- Claude Code routines (`docs/routines.md`) ---
+
+export type RoutineCredential = ApiSchema<"RoutineCredentialResponse">;
+
+const routineCredentialOf = (organizationId: string, routineId: string) =>
+  `/v1/organizations/${organizationId}/routine-credentials/${encodeURIComponent(routineId)}`;
+
+/** Whether the signed-in person has stored the routine's token (never the token). */
+export const getRoutineCredential = (
+  token: string,
+  organizationId: string,
+  routineId: string,
+) =>
+  hephaestus<RoutineCredential>(
+    routineCredentialOf(organizationId, routineId),
+    token,
+  );
+
+/** Stores the person's own token for their routine (kept in OpenBao). */
+export const setRoutineCredential = (
+  token: string,
+  organizationId: string,
+  routineId: string,
+  value: string,
+) =>
+  hephaestus<RoutineCredential>(
+    routineCredentialOf(organizationId, routineId),
+    token,
+    { method: "PUT", body: { token: value } },
+  );
+
+export const deleteRoutineCredential = (
+  token: string,
+  organizationId: string,
+  routineId: string,
+) =>
+  hephaestus<void>(routineCredentialOf(organizationId, routineId), token, {
+    method: "DELETE",
+  });

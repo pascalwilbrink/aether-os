@@ -117,9 +117,13 @@ export const zEnv = z.object({
   /**
    * Sandboxes for agent versions that need one (`runtime.sandboxRequired`):
    * `none` (the default) fails such tasks; `docker` runs hardened containers
-   * on the local Docker engine (`DOCKER_HOST`, else its socket).
+   * on the local Docker engine (`DOCKER_HOST`, else its socket);
+   * `docker-sandboxes` runs microVMs in Docker Sandboxes (`DOCKER_SANDBOXES_*`,
+   * the images then being workload kits).
    */
-  SANDBOX_DRIVER: z.enum(['none', 'docker']).default('none'),
+  SANDBOX_DRIVER: z
+    .enum(['none', 'docker', 'docker-sandboxes'])
+    .default('none'),
   /** The image sandboxes run; it needs a shell (`sh`). */
   SANDBOX_IMAGE: z.string().min(1).default('node:22-slim'),
   /**
@@ -192,6 +196,35 @@ export const zEnv = z.object({
   /** The Docker network the proxy reaches the internet on. */
   SANDBOX_EGRESS_NETWORK: z.string().min(1).default('bridge'),
   SANDBOX_WORKSPACE_MB: z.coerce.number().int().min(16).default(1024),
+  /**
+   * Docker Sandboxes' API (`SANDBOX_DRIVER=docker-sandboxes`): Docker Cloud
+   * Sandboxes by default, or the local `sbx` daemon with
+   * `DOCKER_SANDBOXES_SOCKET` (`sbx daemon status --json`).
+   */
+  DOCKER_SANDBOXES_URL: z.url().default('https://public-api.docker.com'),
+  DOCKER_SANDBOXES_SOCKET: z.string().min(1).optional(),
+  /** For Cloud: the Docker account and its personal access token (`sandbox:use`). */
+  DOCKER_SANDBOXES_USERNAME: z.string().min(1).optional(),
+  DOCKER_SANDBOXES_ACCESS_TOKEN: z.string().min(1).optional(),
+  /** The most a sandbox lives, in case it's never removed (deleted after). */
+  DOCKER_SANDBOXES_MAX_LIFETIME_S: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .default(6 * 60 * 60),
+  /**
+   * Claude Code routines (../docs/routines.md): Anthropic's API that starts
+   * them, where they report to (Hephaestus's public URL; without it they
+   * report only through the task's branch), how often the branch is looked
+   * at, and how many times a routine may be started an hour (Anthropic's
+   * limit is 30).
+   */
+  ROUTINES_API_URL: z
+    .url({ protocol: /^https?$/ })
+    .default('https://api.anthropic.com'),
+  ROUTINES_CALLBACK_URL: z.url({ protocol: /^https?$/ }).optional(),
+  ROUTINES_BRANCH_POLL_MS: z.coerce.number().int().min(1000).default(30_000),
+  ROUTINES_MAX_STARTS_PER_HOUR: z.coerce.number().int().min(1).default(30),
   /**
    * Proxenos's API (docs/git.md): repository tokens for tasks that work in
    * a repository. Without it such tasks fail.

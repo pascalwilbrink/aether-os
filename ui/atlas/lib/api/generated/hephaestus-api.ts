@@ -702,6 +702,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/routine-credentials/{routineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                routineId: components["schemas"]["RoutineId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Whether the caller has given Hephaestus the token of one of their
+         *     Claude Code routines (../docs/routines.md). Tokens are a person's
+         *     own: nobody else sees or uses them.
+         */
+        get: operations["getRoutineCredential"];
+        /**
+         * @description Keeps the caller's token for their routine (made at
+         *     claude.ai/code/routines, `sk-ant-oat01-…`) in OpenBao, at
+         *     `users/{sub}/claude-routines/{routineId}`; never returned, only its
+         *     last four characters. A new token in claude.ai revokes the old one:
+         *     set it here again.
+         */
+        put: operations["setRoutineCredential"];
+        post?: never;
+        delete: operations["deleteRoutineCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routine-runs/{routineRunId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routineRunId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description A routine's run reports its result (../docs/routines.md, Reporting:
+         *     callback). The token came in the run's payload and works once: after
+         *     a report, the run's end, or its cancellation it's refused
+         *     (`ROUTINE_RUN_CLOSED`). Its artifacts are recorded on the execution
+         *     like an agent's.
+         */
+        post: operations["reportRoutineRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/sessions": {
         parameters: {
             query?: never;
@@ -1043,7 +1099,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1069,10 +1125,63 @@ export interface components {
         };
         /** @enum {string} */
         AgentExecutionMode: "standard" | "coding";
+        SetRoutineCredentialRequest: {
+            token: string;
+        };
+        RoutineCredentialResponse: {
+            routineId: components["schemas"]["RoutineId"];
+            configured: boolean;
+            /** @description `…` and the token's last four characters; null without one. */
+            hint: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        /**
+         * @description What a routine's run did (also the shape of `.aether/result.json` on
+         *     the task's branch): `completed` with its answer, or `failed` with why.
+         *     Its commits are on the task's branch already; `artifacts` are text
+         *     and JSON results besides them.
+         */
+        RoutineReport: {
+            /** @enum {string} */
+            outcome: "completed" | "failed";
+            summary: string;
+            artifacts?: components["schemas"]["RoutineReportArtifact"][];
+        };
+        RoutineReportArtifact: {
+            /** @enum {string} */
+            kind: "text" | "json";
+            title: string;
+            content: string;
+            format?: string;
+            primary?: boolean;
+        };
+        /**
+         * @description A Claude Code routine (../docs/routines.md): its ID in claude.ai
+         *     (`trig_…`) and the person whose routine and subscription it is. Its
+         *     token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+         *     in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+         *     must be that person.
+         */
+        AgentRoutineConfiguration: {
+            routineId: components["schemas"]["RoutineId"];
+            ownerUserId: string;
+        };
+        RoutineId: string;
         AgentRuntimeConfiguration: {
             provider: string;
             executionMode: components["schemas"]["AgentExecutionMode"];
             sandboxRequired: boolean;
+            /**
+             * @description What runs the version's tasks: `mastra` (the default), Hephaestus's
+             *     own runtime, or `routine`, the owner's Claude Code routine on their
+             *     own Claude subscription (../docs/routines.md): only the owner's
+             *     tasks, no tools, skills or sandbox.
+             * @enum {string}
+             */
+            engine?: "mastra" | "routine";
+            /** @description With `engine: routine`, and only then. */
+            routine?: components["schemas"]["AgentRoutineConfiguration"];
             /**
              * @description The sandbox's network (../CLAUDE.md, sandboxes): `none` (the
              *     default) or `restricted`, where it reaches only allowed hosts
@@ -4122,6 +4231,116 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getRoutineCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                routineId: components["schemas"]["RoutineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineCredentialResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setRoutineCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                routineId: components["schemas"]["RoutineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRoutineCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineCredentialResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteRoutineCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                routineId: components["schemas"]["RoutineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (also when there was none) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    reportRoutineRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routineRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineReport"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["DomainError"];
         };
     };
     listSessions: {

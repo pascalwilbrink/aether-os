@@ -30,4 +30,14 @@ export const RATE_LIMITS = {
       per: 'organization',
     },
   ],
+  /** Reports from routines' runs refused (no run, a wrong token), per address. */
+  routineReportsRefused: [
+    {
+      name: 'routine-runs.report.refused',
+      limit: 60,
+      windowSeconds: 60,
+      per: 'address',
+      failuresOnly: true,
+    },
+  ],
 } satisfies Record<string, RateLimitRule[]>;

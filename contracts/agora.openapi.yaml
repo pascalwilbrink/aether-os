@@ -913,6 +913,22 @@ components:
     AgentExecutionMode:
       type: string
       enum: [standard, coding]
+    AgentRoutineConfiguration:
+      type: object
+      additionalProperties: false
+      required: [routineId, ownerUserId]
+      description: |
+        A Claude Code routine (../docs/routines.md): its ID in claude.ai
+        (`trig_…`) and the person whose routine and subscription it is. Its
+        token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+        in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+        must be that person.
+      properties:
+        routineId: { $ref: "#/components/schemas/RoutineId" }
+        ownerUserId: { type: string, minLength: 1, maxLength: 255 }
+    RoutineId:
+      type: string
+      pattern: '^trig_[A-Za-z0-9]{1,100}$'
     AgentRuntimeConfiguration:
       type: object
       additionalProperties: false
@@ -921,6 +937,17 @@ components:
         provider: { type: string, minLength: 1 }
         executionMode: { $ref: "#/components/schemas/AgentExecutionMode" }
         sandboxRequired: { type: boolean }
+        engine:
+          description: |
+            What runs the version's tasks: `mastra` (the default), Hephaestus's
+            own runtime, or `routine`, the owner's Claude Code routine on their
+            own Claude subscription (../docs/routines.md): only the owner's
+            tasks, no tools, skills or sandbox.
+          type: string
+          enum: [mastra, routine]
+        routine:
+          description: "With `engine: routine`, and only then."
+          $ref: "#/components/schemas/AgentRoutineConfiguration"
         networkAccess:
           description: |
             The sandbox's network (../CLAUDE.md, sandboxes): `none` (the

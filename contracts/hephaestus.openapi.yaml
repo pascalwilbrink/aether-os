@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.38.0
+  version: 0.39.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -42,6 +42,7 @@ tags:
   - name: budgets
   - name: tool-servers
   - name: sessions
+  - name: routines
 
 paths:
   /v1/organizations/{organizationId}/agent-version-checks:
@@ -1130,6 +1131,95 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
 
+  /v1/organizations/{organizationId}/routine-credentials/{routineId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: routineId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/RoutineId" }
+    get:
+      tags: [routines]
+      operationId: getRoutineCredential
+      x-permission: "`org:read`, a user's own token"
+      description: |
+        Whether the caller has given Hephaestus the token of one of their
+        Claude Code routines (../docs/routines.md). Tokens are a person's
+        own: nobody else sees or uses them.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoutineCredentialResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    put:
+      tags: [routines]
+      operationId: setRoutineCredential
+      x-permission: "`org:read`, a user's own token"
+      description: |
+        Keeps the caller's token for their routine (made at
+        claude.ai/code/routines, `sk-ant-oat01-…`) in OpenBao, at
+        `users/{sub}/claude-routines/{routineId}`; never returned, only its
+        last four characters. A new token in claude.ai revokes the old one:
+        set it here again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetRoutineCredentialRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoutineCredentialResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [routines]
+      operationId: deleteRoutineCredential
+      x-permission: "`org:read`, a user's own token"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Removed (also when there was none) }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/routine-runs/{routineRunId}/report:
+    parameters:
+      - name: routineRunId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [routines]
+      operationId: reportRoutineRun
+      security: []
+      x-permission: "none: the run's one-time report token as `Authorization: Bearer`"
+      description: |
+        A routine's run reports its result (../docs/routines.md, Reporting:
+        callback). The token came in the run's payload and works once: after
+        a report, the run's end, or its cancellation it's refused
+        (`ROUTINE_RUN_CLOSED`). Its artifacts are recorded on the execution
+        like an agent's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoutineReport" }
+      responses:
+        "204": { description: Recorded }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
   /v1/organizations/{organizationId}/projects/{projectId}/sessions:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1640,6 +1730,9 @@ components:
         - COUNCIL_UNAVAILABLE
         - WORKSPACE_INVALID_EXPIRY
         - WORKSPACE_INVALID_TRANSITION
+        - AGENT_ROUTINE_NOT_OWNER
+        - AGENT_ROUTINE_UNSUPPORTED
+        - ROUTINE_RUN_CLOSED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1684,6 +1777,66 @@ components:
     AgentExecutionMode:
       type: string
       enum: [standard, coding]
+    SetRoutineCredentialRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token: { type: string, minLength: 8, maxLength: 1000 }
+    RoutineCredentialResponse:
+      type: object
+      required: [routineId, configured, hint, updatedAt]
+      properties:
+        routineId: { $ref: "#/components/schemas/RoutineId" }
+        configured: { type: boolean }
+        hint:
+          description: "`…` and the token's last four characters; null without one."
+          type: [string, "null"]
+        updatedAt:
+          type: [string, "null"]
+          format: date-time
+    RoutineReport:
+      type: object
+      additionalProperties: false
+      required: [outcome, summary]
+      description: |
+        What a routine's run did (also the shape of `.aether/result.json` on
+        the task's branch): `completed` with its answer, or `failed` with why.
+        Its commits are on the task's branch already; `artifacts` are text
+        and JSON results besides them.
+      properties:
+        outcome: { type: string, enum: [completed, failed] }
+        summary: { type: string, minLength: 1, maxLength: 65536 }
+        artifacts:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/RoutineReportArtifact" }
+    RoutineReportArtifact:
+      type: object
+      additionalProperties: false
+      required: [kind, title, content]
+      properties:
+        kind: { type: string, enum: [text, json] }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        content: { type: string, maxLength: 262144 }
+        format: { type: string, maxLength: 50 }
+        primary: { type: boolean }
+    AgentRoutineConfiguration:
+      type: object
+      additionalProperties: false
+      required: [routineId, ownerUserId]
+      description: |
+        A Claude Code routine (../docs/routines.md): its ID in claude.ai
+        (`trig_…`) and the person whose routine and subscription it is. Its
+        token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+        in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+        must be that person.
+      properties:
+        routineId: { $ref: "#/components/schemas/RoutineId" }
+        ownerUserId: { type: string, minLength: 1, maxLength: 255 }
+    RoutineId:
+      type: string
+      pattern: '^trig_[A-Za-z0-9]{1,100}$'
     AgentRuntimeConfiguration:
       type: object
       additionalProperties: false
@@ -1692,6 +1845,17 @@ components:
         provider: { type: string, minLength: 1 }
         executionMode: { $ref: "#/components/schemas/AgentExecutionMode" }
         sandboxRequired: { type: boolean }
+        engine:
+          description: |
+            What runs the version's tasks: `mastra` (the default), Hephaestus's
+            own runtime, or `routine`, the owner's Claude Code routine on their
+            own Claude subscription (../docs/routines.md): only the owner's
+            tasks, no tools, skills or sandbox.
+          type: string
+          enum: [mastra, routine]
+        routine:
+          description: "With `engine: routine`, and only then."
+          $ref: "#/components/schemas/AgentRoutineConfiguration"
         networkAccess:
           description: |
             The sandbox's network (../CLAUDE.md, sandboxes): `none` (the

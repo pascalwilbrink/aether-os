@@ -455,6 +455,13 @@ components:
             executionMode: { enum: [standard, coding] }
             sandboxRequired: { type: boolean }
             networkAccess: { enum: [none, restricted] }
+            engine: { enum: [mastra, routine] }
+            routine:
+              type: object
+              required: [routineId, ownerUserId]
+              properties:
+                routineId: { type: string }
+                ownerUserId: { type: string }
             allowedHosts:
               type: array
               items: { type: string }

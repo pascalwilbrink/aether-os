@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import {
   buttonClass,
@@ -88,6 +88,9 @@ export function VersionForm({
   // A refused submit starts from what was sent; otherwise from `from`.
   const start = state.values ?? fieldsOf(from);
   const choices = modelChoices(models, start.model ?? "", ollamaModels);
+  // Which engine the form is for: a routine takes no tools, skills or sandbox.
+  const [engine, setEngine] = useState(start.engine ?? "mastra");
+  const routine = engine === "routine";
   return (
     <form action={action} className="space-y-3">
       <FormError error={state.error} />
@@ -97,6 +100,51 @@ export function VersionForm({
           className="text-sm text-emerald-700 dark:text-emerald-300"
         >
           {state.notice}
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          Runs on
+          <select
+            name="engine"
+            value={engine}
+            onChange={(event) => setEngine(event.target.value)}
+            className={inputClass}
+          >
+            <option value="mastra">
+              Aether-os (its model, tools and skills)
+            </option>
+            <option value="routine">
+              My Claude Code routine (my Claude subscription)
+            </option>
+          </select>
+        </label>
+        {routine ? (
+          <label className="block text-sm">
+            Routine ID{" "}
+            <span className="text-zinc-500">
+              (trig_…, or its API trigger&apos;s URL)
+            </span>
+            <input
+              name="routineId"
+              required
+              defaultValue={start.routineId}
+              placeholder="trig_01…"
+              className={`${inputClass} font-mono`}
+            />
+          </label>
+        ) : (
+          <input type="hidden" name="routineId" value={start.routineId ?? ""} />
+        )}
+      </div>
+      {routine ? (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Its tasks run as a Claude Code session in Anthropic&apos;s cloud, on
+          your own Claude subscription: only work you start can use it, and
+          nothing goes through Aether-os&apos;s budgets. The routine&apos;s own
+          prompt and environment (in claude.ai) decide how it works; the
+          instructions and model below are kept with the version but not used.
+          No tools, skills or sandbox.
         </p>
       ) : null}
       <label className="block text-sm">
@@ -192,53 +240,55 @@ export function VersionForm({
           />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="sandboxRequired"
-          defaultChecked={start.sandboxRequired === "on"}
-        />{" "}
-        Runs in a sandbox (a shell of its own; needed for command checks)
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          Network (in its sandbox)
-          <select
-            key={start.networkAccess}
-            name="networkAccess"
-            defaultValue={start.networkAccess}
-            className={inputClass}
-          >
-            <option value="none">None</option>
-            <option value="restricted">
-              Package registries and the hosts below
-            </option>
-          </select>
+      <div hidden={routine} className="space-y-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="sandboxRequired"
+            defaultChecked={start.sandboxRequired === "on"}
+          />{" "}
+          Runs in a sandbox (a shell of its own; needed for command checks)
         </label>
-        <label className="block text-sm">
-          Also allowed{" "}
-          <span className="text-zinc-500">
-            (one host per line; *.example.com for subdomains)
-          </span>
-          <textarea
-            name="allowedHosts"
-            rows={2}
-            defaultValue={start.allowedHosts}
-            placeholder="api.example.com"
-            className={`${inputClass} font-mono`}
-          />
-        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            Network (in its sandbox)
+            <select
+              key={start.networkAccess}
+              name="networkAccess"
+              defaultValue={start.networkAccess}
+              className={inputClass}
+            >
+              <option value="none">None</option>
+              <option value="restricted">
+                Package registries and the hosts below
+              </option>
+            </select>
+          </label>
+          <label className="block text-sm">
+            Also allowed{" "}
+            <span className="text-zinc-500">
+              (one host per line; *.example.com for subdomains)
+            </span>
+            <textarea
+              name="allowedHosts"
+              rows={2}
+              defaultValue={start.allowedHosts}
+              placeholder="api.example.com"
+              className={`${inputClass} font-mono`}
+            />
+          </label>
+        </div>
+        <ToolChoices
+          organizationId={agent.organizationId}
+          toolServers={toolServers}
+          start={start}
+        />
+        <SkillChoices
+          organizationId={agent.organizationId}
+          skills={skills}
+          start={start}
+        />
       </div>
-      <ToolChoices
-        organizationId={agent.organizationId}
-        toolServers={toolServers}
-        start={start}
-      />
-      <SkillChoices
-        organizationId={agent.organizationId}
-        skills={skills}
-        start={start}
-      />
       <input
         type="hidden"
         name="runtimeProvider"

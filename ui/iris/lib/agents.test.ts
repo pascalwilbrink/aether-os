@@ -5,7 +5,9 @@ import {
   canPublish,
   fieldsOf,
   formatPrice,
+  isRoutine,
   modelChoices,
+  routineIdOf,
   versionFromForm,
   versionStatusLabel,
 } from "./agents";
@@ -167,6 +169,74 @@ describe("fieldsOf", () => {
       error:
         '"not" isn\'t a host name (e.g. api.example.com, or *.example.com).',
     });
+  });
+});
+
+describe("routine versions", () => {
+  const owner = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  const routine = {
+    ...base,
+    engine: "routine",
+    routineId:
+      "https://api.anthropic.com/v1/claude_code/routines/trig_01Abc/fire",
+    temperature: "0.2",
+    // Left over from a version that had them: a routine takes none.
+    "tool:docs": "on",
+    sandboxRequired: "on",
+    networkAccess: "restricted",
+    allowedHosts: "not a host",
+  };
+
+  it("runs on the signed-in person's routine, without tools, skills or a sandbox", () => {
+    expect(versionFromForm(routine, owner)).toEqual({
+      body: {
+        instructions: "Fix bugs.",
+        model: {
+          provider: "anthropic",
+          model: "claude-sonnet-5-5",
+          temperature: 0.2,
+        },
+        capabilities: [],
+        tools: [],
+        skills: [],
+        runtime: {
+          provider: "mastra",
+          executionMode: "standard",
+          sandboxRequired: false,
+          engine: "routine",
+          routine: { routineId: "trig_01Abc", ownerUserId: owner },
+        },
+      },
+    });
+  });
+
+  it("needs the routine's ID and a person", () => {
+    expect(versionFromForm({ ...routine, routineId: "nope" }, owner)).toEqual({
+      error:
+        "Give the routine's ID (trig_…), from its API trigger in claude.ai.",
+    });
+    expect(versionFromForm(routine)).toEqual({
+      error: "Only a person can write a routine version.",
+    });
+  });
+
+  it("round-trips through the form", () => {
+    const result = versionFromForm(routine, owner);
+    if ("error" in result) throw new Error(result.error);
+    const version = result.body as never;
+    expect(isRoutine(version)).toBe(true);
+    expect(fieldsOf(version)).toMatchObject({
+      engine: "routine",
+      routineId: "trig_01Abc",
+    });
+    expect(versionFromForm(fieldsOf(version), owner)).toEqual(result);
+    expect(isRoutine(undefined)).toBe(false);
+  });
+
+  it("finds the ID in a trigger URL or on its own", () => {
+    expect(routineIdOf(" trig_XYZ9 ")).toBe("trig_XYZ9");
+    expect(routineIdOf("…/routines/trig_a1/fire")).toBe("trig_a1");
+    expect(routineIdOf("trig_")).toBeNull();
   });
 });
 

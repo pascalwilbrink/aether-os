@@ -10,6 +10,7 @@ import {
   hasDetails,
   isActive,
   mergeEvents,
+  messageParts,
 } from "@/lib/activity";
 import type { ExecutionEventPage } from "@/lib/api";
 
@@ -133,7 +134,21 @@ function EventLine({ event }: { event: ExecutionEventPage["items"][number] }) {
       <span className="inline-block w-14 text-zinc-500">
         {eventKind(event)}
       </span>{" "}
-      {event.message}
+      {messageParts(event.message).map((part, index) =>
+        part.href ? (
+          <a
+            key={index}
+            href={part.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {part.text}
+          </a>
+        ) : (
+          <span key={index}>{part.text}</span>
+        ),
+      )}
     </>
   );
 }

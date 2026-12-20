@@ -95,6 +95,21 @@ export const zAgentSkillConfiguration = z.object({
 
 export const zAgentExecutionMode = z.enum(['standard', 'coding']);
 
+export const zRoutineId = z.string().regex(/^trig_[A-Za-z0-9]{1,100}$/);
+
+/**
+ * A Claude Code routine (../docs/routines.md): its ID in claude.ai
+ * (`trig_…`) and the person whose routine and subscription it is. Its
+ * token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+ * in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+ * must be that person.
+ *
+ */
+export const zAgentRoutineConfiguration = z.object({
+  routineId: zRoutineId,
+  ownerUserId: z.string().min(1).max(255),
+});
+
 export const zHostPattern = z
   .string()
   .max(253)
@@ -106,6 +121,8 @@ export const zAgentRuntimeConfiguration = z.object({
   provider: z.string().min(1),
   executionMode: zAgentExecutionMode,
   sandboxRequired: z.boolean(),
+  engine: z.enum(['mastra', 'routine']).optional(),
+  routine: zAgentRoutineConfiguration.optional(),
   networkAccess: z.enum(['none', 'restricted']).optional(),
   allowedHosts: z.array(zHostPattern).max(50).optional(),
   maxSteps: z.int().gte(1).lte(200).optional(),

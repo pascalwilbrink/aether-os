@@ -55,6 +55,11 @@ export interface AgentVersionPublished {
       executionMode: 'standard' | 'coding';
       sandboxRequired: boolean;
       networkAccess?: 'none' | 'restricted';
+      engine?: 'mastra' | 'routine';
+      routine?: {
+        routineId: string;
+        ownerUserId: string;
+      };
       allowedHosts?: string[];
       maxSteps?: number;
       sandboxImage?: string;
