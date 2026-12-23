@@ -167,6 +167,16 @@ export const listTeams = (token: string, organizationId: string) =>
     token,
   );
 
+export type Department = PolisSchemas["DepartmentResponse"];
+
+/** The organization's departments (the first 100; archived ones too, to name an owner). */
+export const listDepartments = (token: string, organizationId: string) =>
+  call<Page<Department>>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/departments?limit=100`,
+    token,
+  );
+
 export const listPersons = (token: string, organizationId: string) =>
   call<Page<Person>>(
     config.polisUrl,

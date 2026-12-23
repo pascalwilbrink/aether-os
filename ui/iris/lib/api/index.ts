@@ -1,6 +1,9 @@
 import type { components as AgoraComponents } from "./generated/agora-api";
 import type { components, operations, paths } from "./generated/hephaestus-api";
+import type { components as EpistemeComponents } from "./generated/episteme-api";
+import type { components as KriterionComponents } from "./generated/kriterion-api";
 import type { components as PylonComponents } from "./generated/pylon-api";
+import type { components as ThemisComponents } from "./generated/themis-api";
 
 /**
  * Hephaestus API types, generated from ../contracts/hephaestus.openapi.yaml.
@@ -54,3 +57,33 @@ export type SkillVersion = AgoraSchema<"SkillVersionResponse">;
 export type Problem = ApiSchema<"Problem">;
 /** Problem details for a business-rule violation, with a typed `code`. */
 export type DomainProblem = ApiSchema<"DomainProblem">;
+
+/** Themis's types (policy sets and their versions), from ../contracts/themis.openapi.yaml. */
+export type ThemisSchemas = ThemisComponents["schemas"];
+export type ThemisSchema<K extends keyof ThemisSchemas> = ThemisSchemas[K];
+export type PolicySet = ThemisSchema<"PolicySetResponse">;
+export type PolicySetVersion = ThemisSchema<"PolicySetVersionResponse">;
+export type PolicyCheck = ThemisSchema<"PolicyCheckResponse">;
+
+/** Kriterion's types (evaluators, suites, evaluations), from ../contracts/kriterion.openapi.yaml. */
+export type KriterionSchemas = KriterionComponents["schemas"];
+export type KriterionSchema<K extends keyof KriterionSchemas> =
+  KriterionSchemas[K];
+export type Evaluator = KriterionSchema<"EvaluatorResponse">;
+export type EvaluatorVersion = KriterionSchema<"EvaluatorVersionResponse">;
+export type Suite = KriterionSchema<"SuiteResponse">;
+export type SuiteVersion = KriterionSchema<"SuiteVersionResponse">;
+export type SuiteCase = KriterionSchema<"SuiteCase">;
+export type Evaluation = KriterionSchema<"EvaluationResponse">;
+export type EvaluationResult = KriterionSchema<"EvaluationResultResponse">;
+export type EvaluationUsage = KriterionSchema<"EvaluationUsageResponse">;
+
+/** Episteme's types (governed knowledge), from ../contracts/episteme.openapi.yaml. */
+export type EpistemeSchemas = EpistemeComponents["schemas"];
+export type EpistemeSchema<K extends keyof EpistemeSchemas> =
+  EpistemeSchemas[K];
+export type KnowledgeResource = EpistemeSchema<"KnowledgeResourceResponse">;
+export type KnowledgeVersionSummary = EpistemeSchema<"KnowledgeVersionSummary">;
+export type KnowledgeVersion = EpistemeSchema<"KnowledgeVersionResponse">;
+export type KnowledgeReview = EpistemeSchema<"KnowledgeReviewResponse">;
+export type KnowledgeAuditEntry = EpistemeSchema<"KnowledgeAuditEntry">;

@@ -35,6 +35,7 @@ describe("sidebar helpers", () => {
     const base = `/orgs/${ORG}`;
     expect(sectionOf(base, ORG)).toBe("home");
     expect(sectionOf(`${base}/notifications`, ORG)).toBe("inbox");
+    expect(sectionOf(`${base}/knowledge/x/versions/y`, ORG)).toBe("knowledge");
     expect(sectionOf(`${base}/projects/${PROJECT}/tasks/x`, ORG)).toBe(
       "projects",
     );
@@ -44,6 +45,8 @@ describe("sidebar helpers", () => {
     expect(sectionOf(`${base}/agents/new`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/skills/x`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/councils/x`, ORG)).toBe("agents");
+    expect(sectionOf(`${base}/evaluators/x`, ORG)).toBe("agents");
+    expect(sectionOf(`${base}/suites`, ORG)).toBe("agents");
     expect(sectionOf(`${base}/members`, ORG)).toBe("members");
     expect(sectionOf(`${base}/work/x/edit`, ORG)).toBe("work");
     for (const page of [
@@ -51,6 +54,7 @@ describe("sidebar helpers", () => {
       "budget",
       "model-keys",
       "tool-servers",
+      "policies",
       "github",
     ]) {
       expect(sectionOf(`${base}/${page}`, ORG)).toBe("settings");

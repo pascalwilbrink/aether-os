@@ -160,6 +160,12 @@ describe("fieldsOf", () => {
     expect(versionFromForm(fieldsOf(restricted as never))).toEqual({
       body: restricted,
     });
+
+    // So does a policy pin (Themis); a routine version takes none.
+    const pinned = { ...version, policySetVersionId: "pin-1" };
+    expect(versionFromForm(fieldsOf(pinned as never))).toEqual({
+      body: pinned,
+    });
     expect(
       versionFromForm({
         ...fieldsOf(restricted as never),
@@ -188,7 +194,9 @@ describe("routine versions", () => {
   };
 
   it("runs on the signed-in person's routine, without tools, skills or a sandbox", () => {
-    expect(versionFromForm(routine, owner)).toEqual({
+    expect(
+      versionFromForm({ ...routine, policySetVersionId: "pin-1" }, owner),
+    ).toEqual({
       body: {
         instructions: "Fix bugs.",
         model: {

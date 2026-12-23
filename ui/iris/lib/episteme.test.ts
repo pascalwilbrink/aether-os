@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  auditSentence,
+  diffLines,
+  ownerFilter,
+  ownerOf,
+  ownerValue,
+  parseOwner,
+  resourceFromForm,
+  scopeFieldsOf,
+  scopesFromForm,
+  stewardsFromForm,
+  tagsFromText,
+  versionActions,
+} from "./episteme";
+
+const PERSON = "0193a1b2-c3d4-7e5f-8a9b-000000000001";
+const PROJECT = "0193a1b2-c3d4-7e5f-8a9b-000000000003";
+const TEAM = "0193a1b2-c3d4-7e5f-8a9b-000000000004";
+
+describe("owners", () => {
+  it("reads and writes an owner", () => {
+    expect(ownerOf({ projectId: PROJECT, departmentId: null })).toEqual({
+      kind: "project",
+      id: PROJECT,
+    });
+    expect(ownerOf({ projectId: null, departmentId: null })).toEqual({
+      kind: "organization",
+    });
+    expect(ownerValue({ kind: "department", id: TEAM })).toBe(
+      `department:${TEAM}`,
+    );
+    expect(parseOwner(`project:${PROJECT}`)).toEqual({
+      kind: "project",
+      id: PROJECT,
+    });
+    expect(parseOwner("team:x")).toBeNull();
+  });
+
+  it("filters the list by owner", () => {
+    expect(ownerFilter("organization")).toEqual({ owner: "organization" });
+    expect(ownerFilter(`project:${PROJECT}`)).toEqual({ projectId: PROJECT });
+    expect(ownerFilter(`department:${TEAM}`)).toEqual({ departmentId: TEAM });
+    expect(ownerFilter(undefined)).toEqual({});
+  });
+});
+
+describe("forms", () => {
+  it("reads tags", () => {
+    expect(tagsFromText("Security, incident-response security")).toEqual({
+      tags: ["security", "incident-response"],
+    });
+    expect(tagsFromText("not_ok")).toMatchObject({
+      error: expect.stringMatching(/isn't a tag/),
+    });
+  });
+
+  it("reads stewards, needing an owner", () => {
+    const stewards = (rows: unknown) =>
+      stewardsFromForm({ stewards: JSON.stringify(rows) });
+    expect(
+      stewards([
+        { personId: PERSON, role: "owner" },
+        { personId: PERSON, role: "owner" },
+        { personId: PERSON, role: "approver" },
+        { personId: "", role: "maintainer" },
+      ]),
+    ).toEqual({
+      stewards: [
+        { personId: PERSON, role: "owner" },
+        { personId: PERSON, role: "approver" },
+      ],
+    });
+    expect(stewards([{ personId: PERSON, role: "maintainer" }])).toMatchObject({
+      error: expect.stringMatching(/at least one owner/),
+    });
+    expect(stewards([{ personId: PERSON, role: "boss" }])).toEqual({
+      error: "Choose a role for every steward.",
+    });
+  });
+
+  it("reads scopes from checkboxes and back", () => {
+    const scopes = [
+      { type: "project" as const, id: PROJECT },
+      { type: "team" as const, id: TEAM },
+    ];
+    expect(scopesFromForm({ ...scopeFieldsOf(scopes), title: "x" })).toEqual(
+      scopes,
+    );
+    expect(scopesFromForm({ "scope:org:x": "on" })).toEqual([]);
+  });
+
+  it("builds a new resource", () => {
+    const fields = {
+      knowledgeType: "runbook",
+      title: " Restarting the queue ",
+      owner: `project:${PROJECT}`,
+      tags: "ops",
+      stewards: JSON.stringify([{ personId: PERSON, role: "owner" }]),
+      [`scope:team:${TEAM}`]: "on",
+      content: "# Steps\n",
+      description: "",
+      changeSummary: "",
+    };
+    expect(resourceFromForm(fields)).toEqual({
+      request: {
+        knowledgeType: "runbook",
+        title: "Restarting the queue",
+        description: null,
+        tags: ["ops"],
+        scopes: [{ type: "team", id: TEAM }],
+        stewards: [{ personId: PERSON, role: "owner" }],
+        content: "# Steps\n",
+        changeSummary: null,
+        projectId: PROJECT,
+      },
+    });
+    expect(resourceFromForm({ ...fields, owner: "organization" })).toEqual({
+      request: expect.not.objectContaining({ projectId: expect.anything() }),
+    });
+    expect(resourceFromForm({ ...fields, knowledgeType: "poem" })).toEqual({
+      error: "Choose what kind of knowledge it is.",
+    });
+    expect(resourceFromForm({ ...fields, content: " " })).toEqual({
+      error: "Write its content (Markdown).",
+    });
+  });
+});
+
+describe("versionActions", () => {
+  const open = { status: "active" as const, openVersion: null };
+  it("offers what each state allows", () => {
+    expect(versionActions("draft", open)).toEqual(["edit", "submit"]);
+    expect(versionActions("in_review", open)).toEqual(["decide", "withdraw"]);
+    expect(versionActions("approved", open)).toEqual(["publish"]);
+    expect(versionActions("published", open)).toEqual(["restore"]);
+    expect(
+      versionActions("superseded", {
+        ...open,
+        openVersion: { id: "v" } as never,
+      }),
+    ).toEqual([]);
+    expect(
+      versionActions("draft", { status: "archived", openVersion: null }),
+    ).toEqual([]);
+  });
+});
+
+describe("the record", () => {
+  it("says who did what to which version", () => {
+    const names = (sub: string) => (sub === "u1" ? "Ada" : undefined);
+    const numbers = (id: string) => (id === "v2" ? 2 : undefined);
+    const actor = {
+      sub: "u1",
+      subType: "user" as const,
+      agentId: null,
+      agentVersionId: null,
+      taskId: null,
+    };
+    expect(
+      auditSentence(
+        { action: "version_published", actor, versionId: "v2" },
+        names,
+        numbers,
+      ),
+    ).toBe("Ada published version 2.");
+    expect(
+      auditSentence(
+        {
+          action: "version_edited",
+          actor: {
+            ...actor,
+            sub: "x",
+            subType: "service_account",
+            agentId: "a",
+          },
+          versionId: "v2",
+        },
+        names,
+        numbers,
+      ),
+    ).toBe("An agent edited version 2.");
+    expect(
+      auditSentence(
+        { action: "resource_created", actor: null, versionId: null },
+        names,
+        numbers,
+      ),
+    ).toBe("Episteme created it.");
+  });
+
+  it("splits a diff into lines to show", () => {
+    expect(
+      diffLines("--- a\n+++ b\n@@ -1 +1 @@\n-old\n+new\n same").map(
+        (line) => line.kind,
+      ),
+    ).toEqual(["hunk", "removed", "added", "context"]);
+  });
+});

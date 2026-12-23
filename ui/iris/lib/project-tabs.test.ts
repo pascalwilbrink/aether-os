@@ -10,7 +10,12 @@ describe("projectTabOf", () => {
     expect(projectTabOf(`${project}/templates/t1`, project)).toBe("tasks");
     expect(projectTabOf(`${project}/work`, project)).toBe("work");
     expect(projectTabOf(`${project}/work/queues/q1`, project)).toBe("work");
-    expect(projectTabOf(`${project}/automations/new`, project)).toBe("automations");
+    expect(projectTabOf(`${project}/automations/new`, project)).toBe(
+      "automations",
+    );
+    expect(projectTabOf(`${project}/evaluations/e1`, project)).toBe(
+      "evaluations",
+    );
     expect(projectTabOf(`${project}/settings`, project)).toBe("settings");
   });
 });

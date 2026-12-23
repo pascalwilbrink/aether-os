@@ -1,0 +1,393 @@
+import type { components } from "./api/generated/episteme-api";
+
+type Schemas = components["schemas"];
+export type KnowledgeType = Schemas["KnowledgeType"];
+export type ResourceStatus = Schemas["KnowledgeResourceStatus"];
+export type VersionState = Schemas["KnowledgeVersionState"];
+export type StewardRole = Schemas["KnowledgeStewardRole"];
+export type Steward = Schemas["KnowledgeSteward"];
+export type Scope = Schemas["KnowledgeScope"];
+export type ScopeType = Schemas["KnowledgeScopeType"];
+export type CreateResourceRequest = Schemas["KnowledgeResourceCreateRequest"];
+export type AuditEntry = Schemas["KnowledgeAuditEntry"];
+export type ReviewState = Schemas["KnowledgeReviewState"];
+type Resource = Schemas["KnowledgeResourceResponse"];
+
+/** A form's fields, as text (`valuesOf`). */
+export type Fields = Record<string, string | undefined>;
+
+const value = (fields: Fields, name: string) => (fields[name] ?? "").trim();
+
+export const KNOWLEDGE_TYPES: { value: KnowledgeType; label: string }[] = [
+  { value: "policy", label: "Policy" },
+  { value: "procedure", label: "Procedure" },
+  {
+    value: "standard_operating_procedure",
+    label: "Standard operating procedure",
+  },
+  { value: "guideline", label: "Guideline" },
+  { value: "handbook", label: "Handbook" },
+  { value: "runbook", label: "Runbook" },
+  { value: "technical_documentation", label: "Technical documentation" },
+  { value: "architecture_decision", label: "Architecture decision" },
+  { value: "onboarding", label: "Onboarding" },
+  { value: "business_rule", label: "Business rule" },
+  { value: "faq", label: "FAQ" },
+  { value: "research", label: "Research" },
+  { value: "principle", label: "Principle" },
+  { value: "reference", label: "Reference" },
+];
+
+export const knowledgeTypeLabel = (type: KnowledgeType) =>
+  KNOWLEDGE_TYPES.find((entry) => entry.value === type)?.label ?? type;
+
+const NEUTRAL = "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+const GREEN =
+  "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
+const AMBER =
+  "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+const BLUE = "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300";
+const RED = "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300";
+
+export const RESOURCE_STATUSES: {
+  value: ResourceStatus;
+  label: string;
+  classes: string;
+}[] = [
+  { value: "draft", label: "Not published yet", classes: NEUTRAL },
+  { value: "active", label: "Published", classes: GREEN },
+  { value: "under_review", label: "Review due", classes: AMBER },
+  { value: "expired", label: "Expired", classes: RED },
+  { value: "superseded", label: "Superseded", classes: NEUTRAL },
+  { value: "archived", label: "Archived", classes: NEUTRAL },
+];
+
+const statusOf = (status: ResourceStatus) =>
+  RESOURCE_STATUSES.find((entry) => entry.value === status) ?? {
+    label: status,
+    classes: NEUTRAL,
+  };
+export const resourceStatusLabel = (status: ResourceStatus) =>
+  statusOf(status).label;
+export const resourceStatusClasses = (status: ResourceStatus) =>
+  statusOf(status).classes;
+
+const VERSION_STATES: Record<VersionState, { label: string; classes: string }> =
+  {
+    draft: { label: "Draft", classes: NEUTRAL },
+    in_review: { label: "In review", classes: BLUE },
+    approved: { label: "Approved", classes: AMBER },
+    rejected: { label: "Rejected", classes: RED },
+    published: { label: "Published", classes: GREEN },
+    superseded: { label: "Superseded", classes: NEUTRAL },
+  };
+
+export const versionStateLabel = (state: VersionState) =>
+  VERSION_STATES[state].label;
+export const versionStateClasses = (state: VersionState) =>
+  VERSION_STATES[state].classes;
+
+export const STEWARD_ROLES: {
+  value: StewardRole;
+  label: string;
+  hint: string;
+}[] = [
+  { value: "owner", label: "Owner", hint: "accountable; at least one" },
+  { value: "maintainer", label: "Maintainer", hint: "edits drafts" },
+  { value: "reviewer", label: "Reviewer", hint: "asked to review" },
+  { value: "approver", label: "Approver", hint: "approves versions" },
+];
+
+export const stewardRoleLabel = (role: StewardRole) =>
+  STEWARD_ROLES.find((entry) => entry.value === role)?.label ?? role;
+
+const REVIEW_STATES: Record<ReviewState, string> = {
+  open: "Waiting for a decision",
+  approved: "Approved",
+  rejected: "Rejected",
+  changes_requested: "Changes requested",
+  withdrawn: "Withdrawn",
+};
+export const reviewStateLabel = (state: ReviewState) => REVIEW_STATES[state];
+
+// --- Owners and the list's filter ---
+
+/** Who owns a resource: the organization, or one of its projects or departments. */
+export type Owner =
+  | { kind: "organization" }
+  | { kind: "project"; id: string }
+  | { kind: "department"; id: string };
+
+export const ownerOf = (
+  resource: Pick<Resource, "projectId" | "departmentId">,
+): Owner =>
+  resource.projectId
+    ? { kind: "project", id: resource.projectId }
+    : resource.departmentId
+      ? { kind: "department", id: resource.departmentId }
+      : { kind: "organization" };
+
+/** An owner as a form or URL value: `organization`, `project:<id>`, `department:<id>`. */
+export const ownerValue = (owner: Owner) =>
+  owner.kind === "organization" ? "organization" : `${owner.kind}:${owner.id}`;
+
+/** An owner from its value; null for anything else. */
+export function parseOwner(text: string | undefined): Owner | null {
+  if (text === "organization") return { kind: "organization" };
+  const match = (text ?? "").match(/^(project|department):([0-9a-f-]{36})$/i);
+  if (!match) return null;
+  return { kind: match[1] as "project" | "department", id: match[2] };
+}
+
+/** The list's query for an owner chosen as `?owner=` (`organization`, `project:<id>`, `department:<id>`). */
+export function ownerFilter(text: string | undefined): {
+  owner?: "organization";
+  projectId?: string;
+  departmentId?: string;
+} {
+  const owner = parseOwner(text);
+  if (!owner) return {};
+  if (owner.kind === "organization") return { owner: "organization" };
+  return owner.kind === "project"
+    ? { projectId: owner.id }
+    : { departmentId: owner.id };
+}
+
+// --- Forms ---
+
+const TAG = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/;
+
+/** Tags from a comma- or space-separated line: lowercased, without repeats, at most 20. */
+export function tagsFromText(
+  text: string | undefined,
+): { tags: string[] } | { error: string } {
+  const tags = [
+    ...new Set(
+      (text ?? "")
+        .split(/[\s,]+/)
+        .map((tag) => tag.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  const invalid = tags.find((tag) => !TAG.test(tag) || tag.length > 50);
+  if (invalid)
+    return {
+      error: `"${invalid}" isn't a tag: letters, digits and hyphens (e.g. incident-response).`,
+    };
+  if (tags.length > 20) return { error: "At most 20 tags." };
+  return { tags };
+}
+
+/** The stewards editor's rows from its hidden field (`stewards`, JSON), each person once per role. */
+export function stewardsFromForm(
+  fields: Fields,
+): { stewards: Steward[] } | { error: string } {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(value(fields, "stewards") || "[]");
+  } catch {
+    return { error: "The stewards couldn't be read. Try again." };
+  }
+  if (!Array.isArray(rows)) return { error: "The stewards couldn't be read." };
+  const seen = new Set<string>();
+  const stewards: Steward[] = [];
+  for (const row of rows as Partial<Steward>[]) {
+    const personId = (row?.personId ?? "").trim();
+    const role = row?.role;
+    if (!personId) continue;
+    if (!STEWARD_ROLES.some((entry) => entry.value === role))
+      return { error: "Choose a role for every steward." };
+    const key = `${role}:${personId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    stewards.push({ personId, role: role as StewardRole });
+  }
+  if (!stewards.some((steward) => steward.role === "owner"))
+    return { error: "Name at least one owner: the person accountable for it." };
+  if (stewards.length > 100) return { error: "At most 100 stewards." };
+  return { stewards };
+}
+
+/** The checked scopes (`scope:<type>:<id>` checkboxes); none means the whole organization. */
+export function scopesFromForm(fields: Fields): Scope[] {
+  return Object.entries(fields)
+    .filter(([name, checked]) => name.startsWith("scope:") && checked === "on")
+    .map(([name]) => {
+      const [, type, id] = name.split(":");
+      return { type: type as ScopeType, id };
+    })
+    .filter(
+      (scope) =>
+        ["department", "team", "project"].includes(scope.type) && scope.id,
+    );
+}
+
+/** The scopes as the form's checkboxes. */
+export const scopeFieldsOf = (scopes: Scope[]): Record<string, string> =>
+  Object.fromEntries(
+    scopes.map((scope) => [`scope:${scope.type}:${scope.id}`, "on"]),
+  );
+
+/** A new resource's request from its form, or what's wrong. */
+export function resourceFromForm(
+  fields: Fields,
+): { request: CreateResourceRequest } | { error: string } {
+  const knowledgeType = value(fields, "knowledgeType") as KnowledgeType;
+  if (!KNOWLEDGE_TYPES.some((entry) => entry.value === knowledgeType))
+    return { error: "Choose what kind of knowledge it is." };
+  const title = value(fields, "title");
+  if (!title) return { error: "Give it a title." };
+  if (title.length > 200)
+    return { error: "The title is at most 200 characters." };
+  const owner = parseOwner(value(fields, "owner") || "organization");
+  if (!owner) return { error: "Choose who owns it." };
+  const tags = tagsFromText(fields.tags);
+  if ("error" in tags) return tags;
+  const stewards = stewardsFromForm(fields);
+  if ("error" in stewards) return stewards;
+  const content = fields.content ?? "";
+  if (!content.trim()) return { error: "Write its content (Markdown)." };
+  const description = value(fields, "description");
+  const changeSummary = value(fields, "changeSummary");
+  return {
+    request: {
+      knowledgeType,
+      title,
+      description: description || null,
+      tags: tags.tags,
+      scopes: scopesFromForm(fields),
+      stewards: stewards.stewards,
+      content,
+      changeSummary: changeSummary || null,
+      ...(owner.kind === "project" ? { projectId: owner.id } : {}),
+      ...(owner.kind === "department" ? { departmentId: owner.id } : {}),
+    },
+  };
+}
+
+// --- What a version allows ---
+
+export type VersionAction =
+  | "edit"
+  | "submit"
+  | "withdraw"
+  | "decide"
+  | "publish"
+  | "restore";
+
+/**
+ * What can be done with a version in its state (Episteme decides who may):
+ * a draft is edited and submitted, one in review decided or withdrawn, an
+ * approved one published; any other becomes a new draft (restored) when the
+ * resource has no open version and isn't archived.
+ */
+export function versionActions(
+  state: VersionState,
+  resource: Pick<Resource, "status" | "openVersion">,
+): VersionAction[] {
+  if (resource.status === "archived") return [];
+  switch (state) {
+    case "draft":
+      return ["edit", "submit"];
+    case "in_review":
+      return ["decide", "withdraw"];
+    case "approved":
+      return ["publish"];
+    default:
+      return resource.openVersion ? [] : ["restore"];
+  }
+}
+
+// --- The record ---
+
+const AUDIT_SENTENCES: Record<AuditEntry["action"], string> = {
+  resource_created: "created it",
+  resource_updated: "changed its title, description or tags",
+  scopes_changed: "changed where it applies",
+  stewards_changed: "changed its stewards",
+  resource_archived: "archived it",
+  resource_deleted: "deleted it",
+  version_created: "started a version",
+  version_edited: "edited a draft",
+  version_submitted: "submitted a version for review",
+  version_withdrawn: "withdrew a version from review",
+  version_approved: "approved a version",
+  version_rejected: "rejected a version",
+  changes_requested: "asked for changes to a version",
+  version_published: "published a version",
+  version_superseded: "superseded a version",
+};
+
+/** An audit entry as a sentence: who did what (with the version's number when known). */
+export function auditSentence(
+  entry: Pick<AuditEntry, "action" | "actor" | "versionId">,
+  actorName: (sub: string) => string | undefined,
+  versionNumber: (versionId: string) => number | undefined,
+): string {
+  const who = entry.actor
+    ? (actorName(entry.actor.sub) ??
+      (entry.actor.subType === "user"
+        ? "Someone"
+        : entry.actor.agentId
+          ? "An agent"
+          : "A service"))
+    : "Episteme";
+  const number = entry.versionId ? versionNumber(entry.versionId) : undefined;
+  const what = AUDIT_SENTENCES[entry.action] ?? entry.action;
+  return `${who} ${number ? what.replace("a version", `version ${number}`).replace("a draft", `version ${number}`) : what}.`;
+}
+
+/** Who wrote something, from its actor: a person's name, an agent, a service. */
+export function actorLabel(
+  actor: { sub: string; subType: string; agentId: string | null } | null,
+  actorName: (sub: string) => string | undefined,
+): string {
+  if (!actor) return "Episteme";
+  return (
+    actorName(actor.sub) ??
+    (actor.subType === "user"
+      ? "Someone"
+      : actor.agentId
+        ? "An agent"
+        : "A service")
+  );
+}
+
+/** A unified diff's lines, each with how to show it. */
+export function diffLines(
+  diff: string,
+): { text: string; kind: "added" | "removed" | "hunk" | "context" }[] {
+  return diff
+    .split("\n")
+    .filter(
+      (line) =>
+        !line.startsWith("--- ") &&
+        !line.startsWith("+++ ") &&
+        !line.startsWith("Index: ") &&
+        !/^=+$/.test(line),
+    )
+    .map((text) => ({
+      text,
+      kind: text.startsWith("@@")
+        ? ("hunk" as const)
+        : text.startsWith("+")
+          ? ("added" as const)
+          : text.startsWith("-")
+            ? ("removed" as const)
+            : ("context" as const),
+    }));
+}
+
+/** What a new resource's first draft starts from. */
+export const STARTER_CONTENT = `# Purpose
+
+What this is for, and who it applies to.
+
+# Rules
+
+1. …
+
+# Exceptions
+
+When it doesn't apply, and who decides.
+`;

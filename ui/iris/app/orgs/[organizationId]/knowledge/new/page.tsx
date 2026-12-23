@@ -1,0 +1,61 @@
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { requireOrganization } from "@/lib/auth/current";
+import { STARTER_CONTENT, parseOwner, ownerValue } from "@/lib/episteme";
+
+import { loadDirectory } from "../directory";
+import { NewResourceForm } from "../knowledge-forms";
+
+type Props = PageProps<"/orgs/[organizationId]/knowledge/new">;
+
+/** A new resource and its first draft (`?owner=` preselects who owns it). */
+export default function NewKnowledgePage(props: Props) {
+  return (
+    <Suspense fallback={<p>Loading…</p>}>
+      <NewKnowledge {...props} />
+    </Suspense>
+  );
+}
+
+async function NewKnowledge({ params, searchParams }: Props) {
+  const { organizationId } = await params;
+  const { owner } = await searchParams;
+  const base = `/orgs/${organizationId}/knowledge`;
+  const session = await requireOrganization(organizationId, `${base}/new`);
+  const directory = await loadDirectory(session.accessToken, organizationId);
+  const me = directory.personOfUser(session.sub);
+  const chosen = parseOwner(typeof owner === "string" ? owner : undefined);
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <Link href={base} className="underline">
+            Knowledge
+          </Link>
+        </p>
+        <h1 className="text-2xl font-semibold">New knowledge</h1>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          It starts as a draft. Submit it for review when it&apos;s ready; once
+          an approver approves it, it can be published.
+          {me
+            ? ""
+            : " You aren't linked to a person of the organization, so you aren't offered as its owner."}
+        </p>
+      </div>
+      <NewResourceForm
+        organizationId={organizationId}
+        persons={directory.persons}
+        departments={directory.departments}
+        teams={directory.teams}
+        projects={directory.projects}
+        start={{
+          owner: chosen ? ownerValue(chosen) : "organization",
+          content: STARTER_CONTENT,
+        }}
+        initialStewards={me ? [{ personId: me, role: "owner" }] : []}
+      />
+    </div>
+  );
+}

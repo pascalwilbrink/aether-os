@@ -38,8 +38,8 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Service | Where it's designed | What waits for it |
 |---|---|---|
-| **Themis**: pages (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version; pruning versions nothing pins. |
-| **Kriterion**: offline evaluations (evaluators, their versions and `judge` checks are built: `../kriterion/`) | `../kriterion/CLAUDE.md`, `skills.md`, `learning.md` | First slice done (2026-12-09): suites in versions (cases with acceptance criteria, judges pinned), evaluations of an exact agent version (one Hephaestus task per case and repetition, through `task.create`; Hephaestus's tasks take `agentVersionId`), followed from Hephaestus's events and summarized. Cancelling an evaluation (its tasks through Hephaestus's `task.cancel`), its cost from Pylon (`GET …/usage`, `costUsd` kept current) and a cost limit (`maxCostUsd`, checked every minute) done (2026-12-10). Left: Iris's Evaluators and Suites pages; skill versions' evaluations; skill evolution (phase 4); a hard per-task cap for evaluations (**Proposal**). |
+| **Themis** (policy sets, their checks, the platform's bundle and agent versions' pins are built: `../themis/`) | `policies.md` (Next steps), `../themis/CLAUDE.md` | Iris's Policies pages and choosing a pin on an agent version built (2026-12-23). Left: pruning versions nothing pins. |
+| **Kriterion**: offline evaluations (evaluators, their versions and `judge` checks are built: `../kriterion/`) | `../kriterion/CLAUDE.md`, `skills.md`, `learning.md` | First slice done (2026-12-09): suites in versions (cases with acceptance criteria, judges pinned), evaluations of an exact agent version (one Hephaestus task per case and repetition, through `task.create`; Hephaestus's tasks take `agentVersionId`), followed from Hephaestus's events and summarized. Cancelling an evaluation (its tasks through Hephaestus's `task.cancel`), its cost from Pylon (`GET …/usage`, `costUsd` kept current) and a cost limit (`maxCostUsd`, checked every minute) done (2026-12-10). Iris's Evaluators and Suites pages and a project's Evaluations tab built (2026-12-23). Left: skill versions' evaluations; skill evolution (phase 4); a hard per-task cap for evaluations (**Proposal**). |
 | **Echo**: voice (scaffolded: `../echo/`, health only; started by `pnpm start:dev`, checked in CI) | `interaction.md`, `../echo/CLAUDE.md` | Talking to sessions over WebRTC. |
 | **The meeting agent** (Recall.ai through Proxenos) | `interaction.md` | Meetings into proposed knowledge. |
 
@@ -98,8 +98,8 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | Missing | Notes |
 |---|---|
 | ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Assigning teams and councils, comments, artifacts, handoffs, queues and templates built (2026-12-17). |
-| **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
-| **Onboarding (Initium) screens** | API only; a new person has no guided way in. |
+| ~~**Knowledge governance (Episteme) in Iris**~~ | Built (2026-12-23): the organization's Knowledge pages: resources with filters, a new one with its first draft, a resource's published content, drafts, review and publication, versions with diffs and reviews, stewards, scopes, archiving and the record. Governance in Atlas (`../episteme/CLAUDE.md`) to come. |
+| ~~**Onboarding (Initium) screens**~~ | Built in Atlas (`/onboarding`, `../ui/atlas/`): a signed-in person sets up an organization step by step through Initium. |
 | **Invitations setting in Atlas** | The organization's `requireVerifiedEmail` setting (owners only); the Invitations page and inviting from the People pages are built. |
 | **Copilot actions** | Approving drafts, cancelling and retrying tasks from the copilot; the copilot outside projects (`interaction.md`). |
 | **Knowledge an execution used** | On the task page; it's only in the activity log for now (`knowledge.md`). |
@@ -119,5 +119,5 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis (invitations in Polis and Initium's switch to them are built, 2026-12-18): password users' invitations wait for a verified address, or an owner turns `requireVerifiedEmail` off.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
-4. Episteme's pages in Iris, Initium's screens (Ergon's pages are built): the services exist but nobody can use them.
-5. Themis's and Kriterion's pages in Iris (both services' first slices are built, and Kriterion's offline evaluations' backend).
+4. ~~Episteme's pages in Iris~~: built (2026-12-23): resources, drafts, review, publication, versions and diffs, stewards and scopes, the record.
+5. ~~Themis's and Kriterion's pages in Iris~~: built (2026-12-23): Policies (sets, versions with a Rego editor, OPA's checks, publish, deprecate), the pin on an agent version, Evaluators, Suites, and a project's Evaluations tab.

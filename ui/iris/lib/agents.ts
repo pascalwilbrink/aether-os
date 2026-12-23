@@ -162,6 +162,7 @@ export function fieldsOf(
     runtimeProvider: version?.runtime.provider ?? DEFAULT_RUNTIME_PROVIDER,
     engine: isRoutine(version) ? "routine" : "mastra",
     routineId: version?.runtime.routine?.routineId ?? "",
+    policySetVersionId: version?.policySetVersionId ?? "",
     ...toolFieldsOf(version?.tools ?? []),
     ...skillFieldsOf(version?.skills ?? []),
   };
@@ -246,6 +247,10 @@ export function versionFromForm(
 
   const settled = addModelSettings(fields, body);
   if ("error" in settled) return settled;
+
+  // An agent policy set's published version (Themis), checked by Agora.
+  const pin = value("policySetVersionId");
+  if (pin) body.policySetVersionId = pin;
 
   const tools = toolsFromForm(fields);
   if ("error" in tools) return tools;
