@@ -20,6 +20,7 @@ export const SERVICES = (): Service[] => [
   { name: "Ergon", url: config.ergonUrl },
   { name: "Themis", url: config.themisUrl },
   { name: "Kriterion", url: config.kriterionUrl },
+  { name: "Episteme", url: config.epistemeUrl },
 ];
 
 /** The name of the service at `url` (by origin), for messages. */

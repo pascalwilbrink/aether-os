@@ -50,6 +50,7 @@ export type SidebarSection =
   | "home"
   | "inbox"
   | "work"
+  | "knowledge"
   | "projects"
   | "agents"
   | "templates"
@@ -71,6 +72,8 @@ export function sectionOf(
       return "inbox";
     case "work":
       return "work";
+    case "knowledge":
+      return "knowledge";
     case "projects":
       return rest.includes("/templates/") ? "templates" : "projects";
     case "agents":

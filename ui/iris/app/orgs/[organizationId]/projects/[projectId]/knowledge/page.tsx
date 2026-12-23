@@ -132,7 +132,23 @@ async function Knowledge({ params, searchParams }: Props) {
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           What agents know about this project: its decisions, conventions,
           facts, architecture, lessons and documents. Agents search it while
-          they work and propose what they learn; a person accepts it.
+          they work and propose what they learn; a person accepts it. The
+          organization&apos;s governed policies, procedures and runbooks are
+          found here too once published;{" "}
+          <Link
+            href={`/orgs/${organizationId}/knowledge?owner=project:${projectId}`}
+            className="underline"
+          >
+            this project&apos;s own
+          </Link>{" "}
+          are written and reviewed under{" "}
+          <Link
+            href={`/orgs/${organizationId}/knowledge`}
+            className="underline"
+          >
+            Knowledge
+          </Link>
+          .
         </p>
       </div>
 
@@ -193,8 +209,7 @@ async function Knowledge({ params, searchParams }: Props) {
               ))}
               {found.semantic ? null : (
                 <li className="text-xs text-zinc-500">
-                  Matched by words only: meaning isn&apos;t available right
-                  now.
+                  Matched by words only: meaning isn&apos;t available right now.
                 </li>
               )}
             </ul>
@@ -256,7 +271,10 @@ async function Knowledge({ params, searchParams }: Props) {
       <section className="space-y-3">
         <h2 className="font-medium">Everything</h2>
         <div className="flex flex-wrap gap-1">
-          <Link href={filterHref({ type: undefined })} className={chip(!filter.type)}>
+          <Link
+            href={filterHref({ type: undefined })}
+            className={chip(!filter.type)}
+          >
             All kinds
           </Link>
           {TYPES.map((entry) => (
@@ -276,17 +294,23 @@ async function Knowledge({ params, searchParams }: Props) {
           >
             Any status
           </Link>
-          {(["accepted", "proposed", "superseded", "retired", "rejected"] as const).map(
-            (value) => (
-              <Link
-                key={value}
-                href={filterHref({ status: value })}
-                className={chip(filter.status === value)}
-              >
-                {knowledgeStatus(value).label}
-              </Link>
-            ),
-          )}
+          {(
+            [
+              "accepted",
+              "proposed",
+              "superseded",
+              "retired",
+              "rejected",
+            ] as const
+          ).map((value) => (
+            <Link
+              key={value}
+              href={filterHref({ status: value })}
+              className={chip(filter.status === value)}
+            >
+              {knowledgeStatus(value).label}
+            </Link>
+          ))}
         </div>
         {items.items.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -439,9 +463,9 @@ async function Knowledge({ params, searchParams }: Props) {
         <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
           <h2 className="font-medium">Add a document</h2>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Markdown, text, CSV, JSON, HTML, PDF and Word (.docx) are
-            searchable by their text; other files by their title. Scanned PDFs
-            have no text to read yet.
+            Markdown, text, CSV, JSON, HTML, PDF and Word (.docx) are searchable
+            by their text; other files by their title. Scanned PDFs have no text
+            to read yet.
           </p>
           <UploadDocumentForm project={ref} />
         </section>

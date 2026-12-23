@@ -86,6 +86,10 @@ export const config = {
   get kriterionUrl() {
     return value("KRITERION_URL", "http://localhost:3018");
   },
+  /** Knowledge governance: the organization's policies, procedures, runbooks and the like. */
+  get epistemeUrl() {
+    return value("EPISTEME_URL", "http://localhost:3014");
+  },
   /** Notifications: each user's inbox. */
   get kerykesUrl() {
     return value("KERYKES_URL", "http://localhost:3006");

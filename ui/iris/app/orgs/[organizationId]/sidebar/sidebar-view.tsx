@@ -14,6 +14,7 @@ import {
 import {
   AgentIcon,
   ArrowUpRightIcon,
+  BookIcon,
   BriefcaseIcon,
   ChevronDownIcon,
   FolderIcon,
@@ -203,6 +204,12 @@ function Panel({
       badge,
     },
     { key: "work", label: "Work", href: `${base}/work`, Icon: BriefcaseIcon },
+    {
+      key: "knowledge",
+      label: "Knowledge",
+      href: `${base}/knowledge`,
+      Icon: BookIcon,
+    },
   ];
   const rest: {
     key: SidebarSection;

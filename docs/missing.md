@@ -98,7 +98,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | Missing | Notes |
 |---|---|
 | ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Assigning teams and councils, comments, artifacts, handoffs, queues and templates built (2026-12-17). |
-| **Knowledge governance (Episteme) in Iris** | No pages; Episteme is API only. |
+| ~~**Knowledge governance (Episteme) in Iris**~~ | Built (2026-12-23): the organization's Knowledge pages: resources with filters, a new one with its first draft, a resource's published content, drafts, review and publication, versions with diffs and reviews, stewards, scopes, archiving and the record. Governance in Atlas (`../episteme/CLAUDE.md`) to come. |
 | ~~**Onboarding (Initium) screens**~~ | Built in Atlas (`/onboarding`, `../ui/atlas/`): a signed-in person sets up an organization step by step through Initium. |
 | **Invitations setting in Atlas** | The organization's `requireVerifiedEmail` setting (owners only); the Invitations page and inviting from the People pages are built. |
 | **Copilot actions** | Approving drafts, cancelling and retrying tasks from the copilot; the copilot outside projects (`interaction.md`). |
@@ -119,5 +119,5 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
 2. Password reset and email verification in Pistis (invitations in Polis and Initium's switch to them are built, 2026-12-18): password users' invitations wait for a verified address, or an owner turns `requireVerifiedEmail` off.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
-4. Episteme's pages in Iris (Ergon's, Themis's and Kriterion's pages are built, and Initium's screens in Atlas): the service exists but nobody can use it.
+4. ~~Episteme's pages in Iris~~: built (2026-12-23): resources, drafts, review, publication, versions and diffs, stewards and scopes, the record.
 5. ~~Themis's and Kriterion's pages in Iris~~: built (2026-12-23): Policies (sets, versions with a Rego editor, OPA's checks, publish, deprecate), the pin on an agent version, Evaluators, Suites, and a project's Evaluations tab.

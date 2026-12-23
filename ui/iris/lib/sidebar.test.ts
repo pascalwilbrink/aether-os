@@ -35,6 +35,7 @@ describe("sidebar helpers", () => {
     const base = `/orgs/${ORG}`;
     expect(sectionOf(base, ORG)).toBe("home");
     expect(sectionOf(`${base}/notifications`, ORG)).toBe("inbox");
+    expect(sectionOf(`${base}/knowledge/x/versions/y`, ORG)).toBe("knowledge");
     expect(sectionOf(`${base}/projects/${PROJECT}/tasks/x`, ORG)).toBe(
       "projects",
     );

@@ -1,5 +1,6 @@
 import type { components as AgoraComponents } from "./generated/agora-api";
 import type { components, operations, paths } from "./generated/hephaestus-api";
+import type { components as EpistemeComponents } from "./generated/episteme-api";
 import type { components as KriterionComponents } from "./generated/kriterion-api";
 import type { components as PylonComponents } from "./generated/pylon-api";
 import type { components as ThemisComponents } from "./generated/themis-api";
@@ -76,3 +77,13 @@ export type SuiteCase = KriterionSchema<"SuiteCase">;
 export type Evaluation = KriterionSchema<"EvaluationResponse">;
 export type EvaluationResult = KriterionSchema<"EvaluationResultResponse">;
 export type EvaluationUsage = KriterionSchema<"EvaluationUsageResponse">;
+
+/** Episteme's types (governed knowledge), from ../contracts/episteme.openapi.yaml. */
+export type EpistemeSchemas = EpistemeComponents["schemas"];
+export type EpistemeSchema<K extends keyof EpistemeSchemas> =
+  EpistemeSchemas[K];
+export type KnowledgeResource = EpistemeSchema<"KnowledgeResourceResponse">;
+export type KnowledgeVersionSummary = EpistemeSchema<"KnowledgeVersionSummary">;
+export type KnowledgeVersion = EpistemeSchema<"KnowledgeVersionResponse">;
+export type KnowledgeReview = EpistemeSchema<"KnowledgeReviewResponse">;
+export type KnowledgeAuditEntry = EpistemeSchema<"KnowledgeAuditEntry">;
