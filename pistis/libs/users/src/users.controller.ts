@@ -13,6 +13,7 @@ import {
 
 import { PlatformAccess, Created, ZodSerializerDto, ETag } from '@pistis/core';
 
+import { AccountEmailsService } from './account-emails.service.js';
 import { AccountsService } from './accounts.service.js';
 import { ChangePasswordRequest } from './dto/change-password.request.js';
 import { PasswordIdentityRequest } from './dto/password-identity.request.js';
@@ -39,6 +40,7 @@ export class UsersController {
   constructor(
     private readonly users: UsersService,
     private readonly accounts: AccountsService,
+    private readonly emails: AccountEmailsService,
   ) {}
 
   @Post()
@@ -76,8 +78,18 @@ export class UsersController {
   @Put(':userId')
   @ZodSerializerDto(UserResponse)
   @ETag()
-  update(@Param() { userId }: UserParams, @Body() body: UpdateUserRequest) {
-    return this.users.update(userId, body);
+  async update(
+    @Param() { userId }: UserParams,
+    @Body() body: UpdateUserRequest,
+  ) {
+    const before = await this.users.findById(userId);
+    const user = await this.users.update(userId, body);
+    // A password user's new address gets a link to verify it.
+    if (user.email && user.email !== before.email) {
+      // Sends nothing when it's verified already (by an identity).
+      await this.emails.requestVerification(userId);
+    }
+    return user;
   }
 
   @Post(':userId/disable')

@@ -2,7 +2,7 @@
 
 How a person who hasn't signed up yet gets access to an organization: an owner or admin **invites** them with a role, and **Polis grants it** when the person signs up and is linked to their Pistis user. Initium's onboarding is the first caller (`../initium/CLAUDE.md`); Atlas is the other (`../ui/atlas/CLAUDE.md`).
 
-Status: **built** (2026-12-18) in Pistis (`emailVerified`), Polis (invitations, the setting, expiry), Kerykes (the emails, the inviter's notifications) and Initium (the colleagues step); Atlas's pages (the Invitations page, inviting from the People pages) since 2026-12-18. Not built: the `requireVerifiedEmail` setting in Atlas. Open questions are at the end.
+Status: **built** (2026-12-18) in Pistis (`emailVerified`), Polis (invitations, the setting, expiry), Kerykes (the emails, the inviter's notifications) and Initium (the colleagues step); Atlas's pages (the Invitations page, inviting from the People pages) since 2026-12-18. Atlas's `requireVerifiedEmail` setting and Pistis's verification of password users' addresses since 2026-12-23. Open questions are at the end.
 
 ## The problem
 
@@ -67,7 +67,7 @@ Two other answers were considered and rejected:
 
 ## In Pistis
 
-`emailVerified` on `UserCreated` / `UserUpdated` / `UserDisabled` / `UserEnabled` (`../contracts/pistis.asyncapi.yaml`): true when one of the user's linked identities last reported `email_verified: true` for the user's current `email` (`user_providers.email`, `emailVerified`, which Pistis already keeps). A change in it bumps the user's `version` and publishes `user.updated`. Password users stay unverified until Pistis can verify an address itself (sending a link through Kerykes), which is open question 1. The address is still never used to sign anyone in or to join identities.
+`emailVerified` on `UserCreated` / `UserUpdated` / `UserDisabled` / `UserEnabled` (`../contracts/pistis.asyncapi.yaml`): true when one of the user's linked identities last reported `email_verified: true` for the user's current `email` (`user_providers.email`, `emailVerified`, which Pistis already keeps). A change in it bumps the user's `version` and publishes `user.updated`. Password users verify their address with a link Pistis emails them itself (`../pistis/CLAUDE.md`, Verifying addresses and resetting passwords; not through Kerykes, so the link never sits in an event): opening it records the address as verified on their password identity, which counts like any identity's. The address is still never used to sign anyone in or to join identities.
 
 ## In Initium
 
@@ -81,7 +81,7 @@ Each colleague's record keeps the `invitationId` (and the `membershipId` when it
 
 ## In Atlas and Kerykes
 
-- **Atlas (built):** an **Invitations** page (`/invitations`): the organization's invitations by status (pending, accepted, revoked, expired), newest first, a page at a time, with the person, role, inviter and what came of it (when it expires, or when and why it was decided); a pending one is revoked there (`If-Match` its version). On the **People** pages: an Access column showing who's invited (and whose last invitation expired or was revoked), an optional invite when adding someone (role, 1 to 90 days, 30 by default), and a person's Access panel: Invite someone who hasn't signed up, their pending invitation to revoke, Invite again after one expired or was revoked. Not built: the `requireVerifiedEmail` setting (owners only).
+- **Atlas (built):** an **Invitations** page (`/invitations`): the organization's invitations by status (pending, accepted, revoked, expired), newest first, a page at a time, with the person, role, inviter and what came of it (when it expires, or when and why it was decided); a pending one is revoked there (`If-Match` its version). On the **People** pages: an Access column showing who's invited (and whose last invitation expired or was revoked), an optional invite when adding someone (role, 1 to 90 days, 30 by default), and a person's Access panel: Invite someone who hasn't signed up, their pending invitation to revoke, Invite again after one expired or was revoked. The `requireVerifiedEmail` setting is on the Invitations page: owners turn it on or off (turning it off asks first), admins see it.
 - **Kerykes:** an email to the invited address on `person-invitation.created` ("sign up with this address to join"; `invitation_emails`, one per invitation, sent by the email dispatcher only while Polis still says the invitation is the person's current one, pending and unexpired), and inbox notifications (emailed too) to the inviter on `.accepted` and `.expired` (`invitation_accepted`, `invitation_expired`), only while the inviter holds `member:manage`. Kerykes reads the address and the organization's name from Polis with its own token (events carry none). Without an email service, Kerykes's default `EMAIL_DRIVER=log` writes each email to its log instead (`../kerykes/CLAUDE.md`).
 
 ## Security notes
@@ -94,7 +94,7 @@ Each colleague's record keeps the `invitationId` (and the `membershipId` when it
 
 ## Open questions
 
-1. **Verifying password users' addresses.** Pistis can't yet verify an address for password sign-ups, so with `requireVerifiedEmail` on they wait for an admin (or an owner turns the setting off). Add an email-verification flow to Pistis (a signed link, sent through Kerykes)? With it, the setting would rarely need to be off.
+1. ~~**Verifying password users' addresses.**~~ Built (2026-12-23): Pistis emails a single-use link itself (Kerykes would have had the link in an event), for now to its log only.
 5. **A platform default.** Should platform operators be able to force the setting on for every organization (for a hosted offering), above the owners' choice?
 2. **Explicit acceptance.** Apply on sign-up (proposed), or show the person their pending invitations after sign-in (Iris) and apply when they accept? The second is friendlier for people in several organizations, and needs a "my invitations" read keyed on the verified address.
 3. **Project roles.** Invite into projects too (`projectRoles` on the invitation, applied as project memberships), so onboarding's colleagues land in the first project?

@@ -29,6 +29,8 @@ function page(title: string, body: string): string {
   .error { color: #b3261e; margin: 0 0 1rem; }
   .providers { display: grid; gap: .5rem; }
   .provider { display: block; padding: .6rem; text-align: center; border: 1px solid #c8c8d0; border-radius: 6px; color: inherit; text-decoration: none; }
+  .links { margin: 1rem 0 0; font-size: .9rem; text-align: center; }
+  .links a, p a { color: inherit; }
   .or { text-align: center; color: #888; margin: 1rem 0; font-size: .9rem; }
   @media (prefers-color-scheme: dark) { body { background: #16161a; color: #ececf1; } main { background: #222228; } input { background: #16161a; color: inherit; border-color: #444; } }
 </style>
@@ -64,7 +66,8 @@ ${providers ? `<nav class="providers">${providers}</nav><p class="or">or</p>` : 
   <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
   <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <button type="submit">Sign in</button>
-</form>`,
+</form>
+<p class="links"><a href="/account/forgot-password?return=${encodeURIComponent(`/interaction/${uid}`)}">Forgot your password?</a> · <a href="/account/verify-email?return=${encodeURIComponent(`/interaction/${uid}`)}">Verify your email address</a></p>`,
   );
 }
 
@@ -164,5 +167,138 @@ export function setupClosedPage(message: string): string {
     'Set up',
     `<h1>Set up Aether-os</h1>
 <p>${escape(message)}</p>`,
+  );
+}
+
+/**
+ * Where an account page may send people back to: only the sign-in page of
+ * an interaction (`/interaction/<uid>`), never anywhere else (no open
+ * redirects). Null otherwise.
+ */
+export function safeReturnPath(value: unknown): string | null {
+  return typeof value === 'string' &&
+    /^\/interaction\/[A-Za-z0-9_-]{1,128}$/.test(value)
+    ? value
+    : null;
+}
+
+function returnField(returnTo: string | null): string {
+  return returnTo
+    ? `<input type="hidden" name="return" value="${escape(returnTo)}">`
+    : '';
+}
+
+function backLink(returnTo: string | null, label = 'Back to sign-in'): string {
+  return returnTo
+    ? `<p class="links"><a href="${escape(returnTo)}">${escape(label)}</a></p>`
+    : '';
+}
+
+function errorLine(error?: string): string {
+  return error ? `<p class="error" role="alert">${escape(error)}</p>` : '';
+}
+
+/** Asks for a login to email a password reset link for. */
+export function forgotPasswordPage(options: {
+  error?: string;
+  login?: string;
+  returnTo: string | null;
+}): string {
+  return page(
+    'Reset your password',
+    `<h1>Reset your password</h1>
+${errorLine(options.error)}
+<p>Enter your login. If it has an account with an email address, we&apos;ll email you a link to choose a new password.</p>
+<form method="post" action="/account/forgot-password">
+  ${returnField(options.returnTo)}
+  <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
+  <button type="submit">Email me a link</button>
+</form>
+${backLink(options.returnTo)}`,
+  );
+}
+
+/** Asks for a login to email a link verifying its account's address to. */
+export function verifyEmailRequestPage(options: {
+  error?: string;
+  login?: string;
+  returnTo: string | null;
+}): string {
+  return page(
+    'Verify your email address',
+    `<h1>Verify your email address</h1>
+${errorLine(options.error)}
+<p>Enter your login. If its account&apos;s email address isn&apos;t verified yet, we&apos;ll email it a link. Invitations to organizations wait until it is.</p>
+<form method="post" action="/account/verify-email">
+  ${returnField(options.returnTo)}
+  <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
+  <button type="submit">Email me a link</button>
+</form>
+${backLink(options.returnTo)}`,
+  );
+}
+
+/** What a request for a link says, whether or not the login exists. */
+export function emailRequestedPage(
+  what: 'reset' | 'verify',
+  returnTo: string | null,
+): string {
+  return page(
+    'Check your email',
+    `<h1>Check your email</h1>
+<p>${
+      what === 'reset'
+        ? 'If that login has an account with an email address, a link to reset its password is on its way. It works once, for a short while.'
+        : "If that login has an account whose email address isn't verified yet, a link to verify it is on its way."
+    }</p>
+${backLink(returnTo)}`,
+  );
+}
+
+/** Chooses a new password with a reset link (its token in a hidden field). */
+export function resetPasswordPage(options: {
+  token: string;
+  error?: string;
+}): string {
+  return page(
+    'Choose a new password',
+    `<h1>Choose a new password</h1>
+${errorLine(options.error)}
+<form method="post" action="/account/reset-password">
+  <input type="hidden" name="token" value="${escape(options.token)}">
+  <label>New password <small>(at least 12 characters)</small><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+  <label>The same again<input name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+  <button type="submit">Set the password</button>
+</form>`,
+  );
+}
+
+/**
+ * Confirms verifying an address: opening the link only shows this page,
+ * the button does it (mail scanners open links on their own).
+ */
+export function verifyEmailConfirmPage(token: string): string {
+  return page(
+    'Verify your email address',
+    `<h1>Verify your email address</h1>
+<p>Confirm that this email address is yours.</p>
+<form method="post" action="/account/verify-email/confirm">
+  <input type="hidden" name="token" value="${escape(token)}">
+  <button type="submit">Verify it</button>
+</form>`,
+  );
+}
+
+/** A plain page with a title and a sentence (done, or the link didn't work). */
+export function accountMessagePage(
+  title: string,
+  message: string,
+  link?: { href: string; label: string },
+): string {
+  return page(
+    title,
+    `<h1>${escape(title)}</h1>
+<p>${escape(message)}</p>
+${link ? `<p class="links"><a href="${escape(link.href)}">${escape(link.label)}</a></p>` : ''}`,
   );
 }

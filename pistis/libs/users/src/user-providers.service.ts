@@ -125,6 +125,29 @@ export class UserProvidersService {
     return entity ? this.mapper.toResponse(entity) : null;
   }
 
+  /**
+   * Records that an identity's person proved they receive mail at `email`
+   * (a link Pistis emailed to it was opened: `AccountEmailsService`), so
+   * `VerifiedEmails` finds the address verified. Only for Pistis's own
+   * `password` identities, whose email no provider reports; a sign-in keeps
+   * it (`AccountsService.signInWithPassword` records it as it is).
+   */
+  @Transactional()
+  async recordVerifiedEmail(
+    userProviderId: string,
+    email: string,
+  ): Promise<void> {
+    const entity = await this.providers.findOneBy({ id: userProviderId });
+    if (!entity) {
+      return;
+    }
+    await this.providers.update(
+      { id: userProviderId },
+      { email: email.trim().toLowerCase(), emailVerified: true },
+    );
+    await this.users.refreshEmailVerified(entity.userId);
+  }
+
   /** Records a sign-in through an identity, with the email the provider reports now. */
   @Transactional()
   async recordSignIn(

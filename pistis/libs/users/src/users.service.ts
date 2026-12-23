@@ -33,6 +33,9 @@ const ANNOUNCE_BATCH = 500;
  * user's state (`user.created`, `.updated`, `.disabled`, `.enabled`) to the
  * outbox in the same transaction.
  */
+/** A user as the API answers, with whether their address is verified. */
+export type VerifiedUser = UserResponse & { emailVerified: boolean };
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -84,6 +87,14 @@ export class UsersService {
 
   async findById(userId: string): Promise<UserResponse> {
     return this.mapper.toResponse(await this.load(userId));
+  }
+
+  /** A user with whether their address is verified (not in the API's answer). */
+  async findWithVerification(userId: string): Promise<VerifiedUser> {
+    const entity = await this.load(userId);
+    return Object.assign(this.mapper.toResponse(entity), {
+      emailVerified: entity.emailVerified,
+    });
   }
 
   @Transactional()

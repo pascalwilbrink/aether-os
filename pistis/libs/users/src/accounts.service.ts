@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { Transactional, ValidationProblemException } from '@pistis/core';
 
 import type { CreateUserRequest } from './dto/create-user.request.js';
 import type { UserResponse } from './dto/user.response.js';
+import { AccountEmailsService } from './account-emails.service.js';
 import { PasswordsService } from './passwords.service.js';
 import { UserProvidersService } from './user-providers.service.js';
 import {
@@ -36,10 +37,13 @@ export interface SignInResult {
  */
 @Injectable()
 export class AccountsService {
+  private readonly logger = new Logger(AccountsService.name);
+
   constructor(
     private readonly users: UsersService,
     private readonly providers: UserProvidersService,
     private readonly passwords: PasswordsService,
+    private readonly emails: AccountEmailsService,
   ) {}
 
   /**
@@ -68,6 +72,15 @@ export class AccountsService {
     });
     if (dto.password) {
       await this.passwords.setUp(user.id, dto.password);
+      // Their address is theirs to verify: a link to it now. A sender that
+      // fails doesn't undo the account: they can ask for another link.
+      await this.emails
+        .requestVerification(user.id)
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `Couldn't send user ${user.id} a verification link: ${String(error)}`,
+          ),
+        );
     } else if (dto.provider) {
       await this.providers.link(user.id, dto.provider);
     }

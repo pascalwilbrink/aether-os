@@ -337,6 +337,35 @@ export const zEnv = z
       .default('root'),
     /** The root account's password: a secret, from OpenBao in a deployment. */
     ROOT_ACCOUNT_PASSWORD: z.string().min(16).max(256).optional(),
+    /**
+     * How Pistis sends its emails (verifying an address, resetting a
+     * password): `log` writes them to the log instead (a mock, for
+     * development; no real sender yet).
+     */
+    EMAIL_DRIVER: z.enum(['log']).default('log'),
+    /** Who Pistis's emails are from. */
+    EMAIL_FROM: z
+      .string()
+      .min(3)
+      .default('Aether-os <no-reply@aether-os.local>'),
+    /** How long a link to verify an email address works (a day). */
+    EMAIL_VERIFICATION_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(600)
+      .max(604_800)
+      .default(86_400),
+    /** How long a link to reset a password works (30 minutes). */
+    PASSWORD_RESET_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(300)
+      .max(86_400)
+      .default(1800),
+    /** Requests for those emails allowed per client address and hour. */
+    ACCOUNT_EMAILS_PER_IP: z.coerce.number().int().min(1).default(20),
+    /** Requests for those emails allowed per login and hour. */
+    ACCOUNT_EMAILS_PER_LOGIN: z.coerce.number().int().min(1).default(3),
     /** Polis's API: memberships and organization status for organization tokens. */
     POLIS_URL: z.url({ protocol: /^https?$/ }),
     /**

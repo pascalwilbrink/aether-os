@@ -45,6 +45,8 @@ export class RateLimits {
   private readonly perLogin: number;
   private readonly windowMs: number;
   private readonly tokenLimit: number;
+  private readonly emailsPerAddress: number;
+  private readonly emailsPerLogin: number;
 
   constructor(
     config: ConfigService<Env, true>,
@@ -55,6 +57,12 @@ export class RateLimits {
     this.perAddress = config.get('SIGN_IN_FAILURES_PER_IP', { infer: true });
     this.perLogin = config.get('SIGN_IN_FAILURES_PER_LOGIN', { infer: true });
     this.tokenLimit = config.get('TOKEN_REQUESTS_PER_IP_PER_MINUTE', {
+      infer: true,
+    });
+    this.emailsPerAddress = config.get('ACCOUNT_EMAILS_PER_IP', {
+      infer: true,
+    });
+    this.emailsPerLogin = config.get('ACCOUNT_EMAILS_PER_LOGIN', {
       infer: true,
     });
   }
@@ -93,6 +101,44 @@ export class RateLimits {
 
   async signInSucceeded(login: string): Promise<void> {
     await this.store.reset(this.byLogin(login).key);
+  }
+
+  /**
+   * Counts one request for an emailed link (a password reset or an
+   * address's verification) from `address` for `login`, per hour: every
+   * request counts, whether or not the login exists, so the answer says
+   * nothing about which do. Both are looked at before either counts.
+   */
+  async accountEmailRequest(
+    address: string,
+    login: string,
+  ): Promise<RateLimitResult> {
+    const counts: RateLimitCount[] = [
+      {
+        key: `account-emails:address:${address}`,
+        limit: this.emailsPerAddress,
+        windowMs: 3_600_000,
+      },
+      {
+        key: `account-emails:login:${loginKey(login)}`,
+        limit: this.emailsPerLogin,
+        windowMs: 3_600_000,
+      },
+    ];
+    const peeked = await Promise.all(counts.map((c) => this.store.peek(c)));
+    const refused = peeked.filter((result) => !result.allowed);
+    if (refused.length) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(
+          ...refused.map((result) =>
+            result.allowed ? 0 : result.retryAfterSeconds,
+          ),
+        ),
+      };
+    }
+    const taken = await Promise.all(counts.map((c) => this.store.take(c)));
+    return taken.find((result) => !result.allowed) ?? taken[0];
   }
 
   /** Counts one request to the token endpoint from `address`. */

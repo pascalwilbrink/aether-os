@@ -1,3 +1,4 @@
+import { AccountController } from './account.controller.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -37,6 +38,7 @@ import { UpstreamSignInService } from './upstream/upstream-sign-in.service.js';
     ServiceAccountsModule,
   ],
   controllers: [
+    AccountController,
     InteractionsController,
     JwksController,
     OrganizationUsersController,
