@@ -24,6 +24,11 @@ const SETTINGS = [
     text: "MCP servers agents take tools from, and their credentials.",
   },
   {
+    path: "policies",
+    title: "Policies",
+    text: "Rego policy sets that check agents' runs, the organization's, a project's and the agent sets versions pin.",
+  },
+  {
     path: "members",
     title: "Members",
     text: "People and service accounts, and their roles.",

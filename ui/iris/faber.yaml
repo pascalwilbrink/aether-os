@@ -20,12 +20,14 @@ calls:
   - hephaestus
   - kairos
   - kerykes
+  - kriterion
   - loculus
   - pistis
   - polis
   - proxenos
   - pylon
   - seshat
+  - themis
 route:
   host: app
   path: /

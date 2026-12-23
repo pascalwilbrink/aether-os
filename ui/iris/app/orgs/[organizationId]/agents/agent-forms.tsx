@@ -69,6 +69,7 @@ export function VersionForm({
   toolServers,
   skills,
   ollamaModels = [],
+  pins = null,
 }: {
   agent: AgentRef;
   from: AgentVersion | undefined;
@@ -80,6 +81,8 @@ export function VersionForm({
   skills: Skill[];
   /** What the organization's Ollama server has (not in the catalogue). */
   ollamaModels?: string[];
+  /** The agent policy sets' published versions it may pin (Themis); null when Themis doesn't answer. */
+  pins?: { value: string; label: string }[] | null;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     createVersionAction.bind(null, agent),
@@ -288,6 +291,54 @@ export function VersionForm({
           skills={skills}
           start={start}
         />
+        <label className="block text-sm">
+          Policy set{" "}
+          <span className="text-zinc-500">
+            (an agent policy set&apos;s published version, checked on its runs
+            on top of the organization&apos;s and the project&apos;s)
+          </span>
+          {pins === null ? (
+            <>
+              <input
+                type="hidden"
+                name="policySetVersionId"
+                value={start.policySetVersionId}
+              />
+              <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">
+                Policies are unavailable right now
+                {start.policySetVersionId
+                  ? ": the version keeps its current pin."
+                  : "."}
+              </span>
+            </>
+          ) : (
+            <select
+              key={start.policySetVersionId}
+              name="policySetVersionId"
+              defaultValue={start.policySetVersionId}
+              className={inputClass}
+            >
+              <option value="">None</option>
+              {pins.map((pin) => (
+                <option key={pin.value} value={pin.value}>
+                  {pin.label}
+                </option>
+              ))}
+            </select>
+          )}
+          {pins !== null && pins.length === 0 ? (
+            <span className="mt-1 block text-xs text-zinc-500">
+              The organization has no agent policy set with a published version:{" "}
+              <a
+                href={`/orgs/${agent.organizationId}/policies`}
+                className="underline"
+              >
+                write one
+              </a>
+              .
+            </span>
+          ) : null}
+        </label>
       </div>
       <input
         type="hidden"

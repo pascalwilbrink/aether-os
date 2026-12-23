@@ -18,6 +18,8 @@ export const SERVICES = (): Service[] => [
   { name: "Pylon", url: config.pylonUrl },
   { name: "Seshat", url: config.seshatUrl },
   { name: "Ergon", url: config.ergonUrl },
+  { name: "Themis", url: config.themisUrl },
+  { name: "Kriterion", url: config.kriterionUrl },
 ];
 
 /** The name of the service at `url` (by origin), for messages. */

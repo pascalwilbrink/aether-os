@@ -100,7 +100,7 @@ Not yet: the automation's own setting (Kairos; `review.artifactKinds` on the `ta
 
 ## Next steps
 
-1. ~~**Pins**~~: built. An agent version pins an agent-scoped set's version (`policySetVersionId`, checked with Themis when it's created, on `agent-version.published`), and Hephaestus passes it as `policy_set_version_id`. Next: Iris's Policies pages (Themis's API) and choosing a pin on an agent version.
+1. ~~**Pins**~~: built. An agent version pins an agent-scoped set's version (`policySetVersionId`, checked with Themis when it's created, on `agent-version.published`), and Hephaestus passes it as `policy_set_version_id`. Iris's Policies pages and choosing a pin on an agent version built (2026-12-23).
 2. ~~**`redact` and `transform`**~~: applied to the input and to tool calls' arguments (Decisions, above). Not the output, which may have streamed already: still denied. Open: changing the output of tasks (not streamed) before it's kept; adding a message (a guardrail) to the input rather than appending to one.
 3. ~~**A denied tool call back to the agent**~~: built, with `halt` for "never" and a limit per run (both **Proposal**). Open: whether the base policies' denials (`denied_tools`, a private key in the arguments) should halt.
 4. **Policy beyond runs:** ~~the models an organization or project may use, in Pylon~~ (built: Models, above; open: Agora checking a version's model against policy, and versions Pylon hasn't seen); ~~approvals that policy requires~~ (built: Approvals, above; open: the artifact's content in the input).

@@ -267,6 +267,21 @@ async function Settings({ params }: Props) {
           })}
         />
       </section>
+
+      <section id="policies" className="space-y-1">
+        <h2 className="font-medium">Policies</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Every run in this project is checked by the organization&apos;s policy
+          sets and{" "}
+          <Link
+            href={`/orgs/${organizationId}/policies?project=${projectId}`}
+            className="underline"
+          >
+            this project&apos;s
+          </Link>
+          .
+        </p>
+      </section>
     </div>
   );
 }

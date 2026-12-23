@@ -41,6 +41,18 @@ async function Agents({ params }: Pick<Props, "params">) {
             Councils
           </Link>
           <Link
+            href={`/orgs/${organizationId}/evaluators`}
+            className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            Evaluators
+          </Link>
+          <Link
+            href={`/orgs/${organizationId}/suites`}
+            className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            Suites
+          </Link>
+          <Link
             href={`/orgs/${organizationId}/skills`}
             className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
           >

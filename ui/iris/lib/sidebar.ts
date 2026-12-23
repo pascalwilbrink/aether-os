@@ -76,6 +76,8 @@ export function sectionOf(
     case "agents":
     case "skills":
     case "councils":
+    case "evaluators":
+    case "suites":
       return "agents";
     case "templates":
       return "templates";
@@ -85,6 +87,7 @@ export function sectionOf(
     case "budget":
     case "model-keys":
     case "tool-servers":
+    case "policies":
     case "github":
       return "settings";
     default:

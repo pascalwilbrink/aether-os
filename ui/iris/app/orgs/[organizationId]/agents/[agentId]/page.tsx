@@ -25,6 +25,7 @@ import {
   listOllamaModels,
 } from "@/lib/api/pylon";
 import { getOrganization } from "@/lib/api/polis";
+import { listPolicySets } from "@/lib/api/themis";
 import { requireOrganization } from "@/lib/auth/current";
 import {
   isSelfHosted,
@@ -32,6 +33,7 @@ import {
   providerName,
   type ModelKey,
 } from "@/lib/model-keys";
+import { pinChoices } from "@/lib/policies";
 import { formatTime } from "@/lib/tasks";
 
 import { ArchiveButton, PublishButton, VersionForm } from "../agent-forms";
@@ -70,6 +72,7 @@ async function AgentDetails({ params }: Props) {
     budget,
     toolServers,
     skills,
+    policySets,
   ] = await Promise.all([
     getOrganization(token, organizationId),
     getAgent(token, organizationId, agentId),
@@ -80,6 +83,10 @@ async function AgentDetails({ params }: Props) {
     getAgentBudget(token, organizationId, agentId),
     listToolServers(token, organizationId),
     listSkills(token, organizationId),
+    listPolicySets(token, organizationId).catch((error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    }),
   ]);
   const ref = { organizationId, agentId };
   const [latest] = versions.items;
@@ -95,6 +102,18 @@ async function AgentDetails({ params }: Props) {
           return [];
         })
     : [];
+  // What its next version may pin (Themis); the form keeps the current pin
+  // when Themis doesn't answer.
+  const pinNames = new Map(
+    (policySets?.items ?? []).flatMap((set) =>
+      set.publishedVersionId
+        ? [[set.publishedVersionId, set.name] as const]
+        : [],
+    ),
+  );
+  const pins = policySets
+    ? pinChoices(policySets.items, latest?.policySetVersionId)
+    : null;
   const published = versions.items.find(
     (version) => version.status === "published",
   );
@@ -146,6 +165,7 @@ async function AgentDetails({ params }: Props) {
                   open={version.id === (published ?? latest).id}
                   publish={agent.status === "active" && canPublish(version)}
                   agent={ref}
+                  pinName={pinNames.get(version.policySetVersionId ?? "")}
                 />
               </li>
             ))}
@@ -205,6 +225,7 @@ async function AgentDetails({ params }: Props) {
             toolServers={toolServers.items}
             skills={skills.items}
             ollamaModels={ollamaModels}
+            pins={pins}
           />
         </section>
       ) : null}
@@ -217,11 +238,14 @@ function VersionDetails({
   open,
   publish,
   agent,
+  pinName,
 }: {
   version: AgentVersion;
   open: boolean;
   publish: boolean;
   agent: { organizationId: string; agentId: string };
+  /** The pinned version's set, when it's still its set's published one. */
+  pinName?: string;
 }) {
   const { model, runtime } = version;
   const settings = runtime.routine
@@ -272,6 +296,18 @@ function VersionDetails({
               .filter((skill) => skill.enabled)
               .map((skill) => `${skill.name} v${skill.version}`)
               .join(", ") || "none"}
+          </Fact>
+          <Fact label="Policy set">
+            {version.policySetVersionId ? (
+              <Link
+                href={`/orgs/${agent.organizationId}/policies`}
+                className="underline"
+              >
+                {pinName ?? "a pinned version"}
+              </Link>
+            ) : (
+              "none"
+            )}
           </Fact>
           <Fact label="Created">{formatTime(version.createdAt)}</Fact>
           <Fact label="Published">

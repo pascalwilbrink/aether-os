@@ -78,6 +78,14 @@ export const config = {
   get ergonUrl() {
     return value("ERGON_URL", "http://localhost:3013");
   },
+  /** Policies: the organization's and projects' policy sets and their versions. */
+  get themisUrl() {
+    return value("THEMIS_URL", "http://localhost:3016");
+  },
+  /** Evaluation: evaluators, suites and evaluations of agent versions. */
+  get kriterionUrl() {
+    return value("KRITERION_URL", "http://localhost:3018");
+  },
   /** Notifications: each user's inbox. */
   get kerykesUrl() {
     return value("KERYKES_URL", "http://localhost:3006");
