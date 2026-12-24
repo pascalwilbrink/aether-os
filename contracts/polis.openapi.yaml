@@ -37,6 +37,7 @@ tags:
   - name: projects
   - name: memberships
   - name: project-memberships
+  - name: roles
 
 paths:
   /v1/organizations:
@@ -193,7 +194,8 @@ paths:
             ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrganizationSettingsResponse" }
+              schema:
+                { $ref: "#/components/schemas/OrganizationSettingsResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -228,7 +230,8 @@ paths:
             ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrganizationSettingsResponse" }
+              schema:
+                { $ref: "#/components/schemas/OrganizationSettingsResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
@@ -1195,6 +1198,24 @@ paths:
             $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
           }
 
+  /v1/roles:
+    get:
+      tags: [roles]
+      operationId: listRoles
+      x-permission: "any valid token"
+      description: |
+        The platform's fixed roles and what each may do: Krepis's one role →
+        permission table (`../docs/identity.md`, Permissions), the same for
+        every organization. Read only: roles can't be changed or added.
+        Atlas shows it on its Roles & permissions page.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: The roles, the project role each organization role allows at most, and every permission
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RolesResponse" }
+
   /v1/memberships:
     get:
       tags: [memberships]
@@ -1438,6 +1459,67 @@ components:
           schema: { $ref: "#/components/schemas/DomainProblem" }
 
   schemas:
+    # ---------- roles ----------
+    RoleDescription:
+      type: object
+      additionalProperties: false
+      required: [role, description]
+      properties:
+        role: { type: string }
+        description: { type: string }
+    ProjectRoleCap:
+      type: object
+      additionalProperties: false
+      required: [organizationRole, highestProjectRole]
+      properties:
+        organizationRole: { $ref: "#/components/schemas/OrganizationRole" }
+        highestProjectRole:
+          description: |
+            The highest project role it allows: owners and admins are admins
+            of every project; a member's grant counts up to `approver`, a
+            viewer's up to `viewer`.
+          type: string
+          enum: [admin, approver, editor, viewer]
+    PermissionDescription:
+      type: object
+      additionalProperties: false
+      required: [name, scope, description, roles, peopleOnly, inSessions]
+      properties:
+        name: { type: string, examples: ["task:approve"] }
+        scope:
+          description: Checked in the organization, or in a project with the project role.
+          type: string
+          enum: [organization, project]
+        description: { type: string }
+        roles:
+          description: The roles that grant it (organization roles, or project roles for `project`).
+          type: array
+          items: { type: string }
+        peopleOnly:
+          description: Never held by a service account, whatever its roles.
+          type: boolean
+        inSessions:
+          description: Also held by a session's agent, as far as the person's roles allow.
+          type: boolean
+    RolesResponse:
+      type: object
+      additionalProperties: false
+      required: [organizationRoles, projectRoles, projectRoleCaps, permissions]
+      properties:
+        organizationRoles:
+          type: array
+          items: { $ref: "#/components/schemas/RoleDescription" }
+        projectRoles:
+          description: Every project role, `admin` included (it only comes from the organization role).
+          type: array
+          items: { $ref: "#/components/schemas/RoleDescription" }
+        projectRoleCaps:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectRoleCap" }
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/PermissionDescription" }
+
     # ---------- errors ----------
     Problem: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
     DomainErrorCode:

@@ -4,6 +4,53 @@ export type ClientOptions = {
   baseUrl: `${string}://node_modules` | (string & {});
 };
 
+export type RoleDescription = {
+  role: string;
+  description: string;
+};
+
+export type ProjectRoleCap = {
+  organizationRole: OrganizationRole;
+  /**
+   * The highest project role it allows: owners and admins are admins
+   * of every project; a member's grant counts up to `approver`, a
+   * viewer's up to `viewer`.
+   *
+   */
+  highestProjectRole: 'admin' | 'approver' | 'editor' | 'viewer';
+};
+
+export type PermissionDescription = {
+  name: string;
+  /**
+   * Checked in the organization, or in a project with the project role.
+   */
+  scope: 'organization' | 'project';
+  description: string;
+  /**
+   * The roles that grant it (organization roles, or project roles for `project`).
+   */
+  roles: Array<string>;
+  /**
+   * Never held by a service account, whatever its roles.
+   */
+  peopleOnly: boolean;
+  /**
+   * Also held by a session's agent, as far as the person's roles allow.
+   */
+  inSessions: boolean;
+};
+
+export type RolesResponse = {
+  organizationRoles: Array<RoleDescription>;
+  /**
+   * Every project role, `admin` included (it only comes from the organization role).
+   */
+  projectRoles: Array<RoleDescription>;
+  projectRoleCaps: Array<ProjectRoleCap>;
+  permissions: Array<PermissionDescription>;
+};
+
 export type Problem = CommonOpenapiProblem;
 
 export type DomainErrorCode =
@@ -3175,6 +3222,33 @@ export type UpdateMembershipResponses = {
 
 export type UpdateMembershipResponse =
   UpdateMembershipResponses[keyof UpdateMembershipResponses];
+
+export type ListRolesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/v1/roles';
+};
+
+export type ListRolesErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+};
+
+export type ListRolesError = ListRolesErrors[keyof ListRolesErrors];
+
+export type ListRolesResponses = {
+  /**
+   * The roles, the project role each organization role allows at most, and every permission
+   */
+  200: RolesResponse;
+};
+
+export type ListRolesResponse = ListRolesResponses[keyof ListRolesResponses];
 
 export type ListMembershipsOfSubjectData = {
   body?: never;

@@ -107,6 +107,8 @@ Consequence: everything that needs project `admin` (managing automations, projec
 
 Named `resource:action`. Organization-scoped permissions are checked against `org_roles` (granted if any of the roles has the permission); project-scoped permissions against the effective project role.
 
+The table lives in Krepis (`permissions.ts`), with a sentence for each role and permission (`ORGANIZATION_ROLE_DESCRIPTIONS`, `PROJECT_ROLE_DESCRIPTIONS`, `PERMISSION_DESCRIPTIONS`, typed over every permission so a new one doesn't compile without its sentence). Polis reads it out to anyone signed in (`GET /v1/roles`: the roles, the project role each organization role allows at most, every permission with its roles, whether it's for people only and whether a session's agent holds it), and Atlas shows it on its Roles & permissions page. Roles can't be changed or added per organization.
+
 | Permission | Scope | owner | admin | member | viewer |
 |---|---|:-:|:-:|:-:|:-:|
 | `org:read` | org | ✓ | ✓ | ✓ | ✓ |

@@ -63,9 +63,13 @@ export const SESSION_ORGANIZATION_PERMISSIONS: readonly OrganizationPermission[]
     'org:knowledge:draft',
   ];
 
-/** Organization permissions only people hold, whatever a service account's roles. */
-const PEOPLE_ONLY_ORGANIZATION_PERMISSIONS: readonly OrganizationPermission[] =
+/** Permissions only people (`sub_type: user`) hold, never a service account, whatever its roles. */
+export const PEOPLE_ONLY_ORGANIZATION_PERMISSIONS: readonly OrganizationPermission[] =
   ['org:knowledge:review', 'org:knowledge:publish'];
+export const PEOPLE_ONLY_PROJECT_PERMISSIONS: readonly ProjectPermission[] = [
+  'task:approve',
+  'knowledge:approve',
+];
 export const SESSION_PROJECT_PERMISSIONS: readonly ProjectPermission[] = [
   'project:read',
   'task:read',
@@ -110,7 +114,7 @@ export class FixedPermissionEvaluator extends PermissionEvaluator {
     // Only people approve, work or knowledge: never a service account,
     // whatever its roles.
     if (
-      (permission === 'task:approve' || permission === 'knowledge:approve') &&
+      PEOPLE_ONLY_PROJECT_PERMISSIONS.includes(permission) &&
       principal.subType !== 'user'
     ) {
       return false;

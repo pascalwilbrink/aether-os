@@ -80,6 +80,10 @@ export const config = {
   get themisUrl() {
     return value("THEMIS_URL", "http://localhost:3016");
   },
+  /** Workflows and their runs, overseen on the Workflows page (read only). */
+  get kairosUrl() {
+    return value("KAIROS_URL", "http://localhost:3005");
+  },
   /** Evaluators, suites and evaluations, overseen on the Evaluations page. */
   get kriterionUrl() {
     return value("KRITERION_URL", "http://localhost:3018");

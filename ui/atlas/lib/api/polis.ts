@@ -557,3 +557,12 @@ export const deleteProjectMembership = (
     token,
     json("DELETE"),
   );
+
+// --- Roles ---
+
+export type Roles = PolisSchemas["RolesResponse"];
+export type PermissionDescription = PolisSchemas["PermissionDescription"];
+
+/** The platform's fixed roles and what each may do (any token). */
+export const listRoles = (token: string) =>
+  call<Roles>(config.polisUrl, "/v1/roles", token);

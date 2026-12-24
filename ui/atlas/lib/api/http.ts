@@ -100,6 +100,7 @@ function serviceName(base: string): string {
   if (base === config.themisUrl) return "Themis";
   if (base === config.kriterionUrl) return "Kriterion";
   if (base === config.mnemonUrl) return "Mnemon";
+  if (base === config.kairosUrl) return "Kairos";
   return "A service";
 }
 

@@ -120,6 +120,9 @@ import type {
   ListProjectsData,
   ListProjectsErrors,
   ListProjectsResponses,
+  ListRolesData,
+  ListRolesErrors,
+  ListRolesResponses,
   ListTeamMembersData,
   ListTeamMembersErrors,
   ListTeamMembersResponses,
@@ -1049,6 +1052,26 @@ export const updateMembership = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * The platform's fixed roles and what each may do: Krepis's one role →
+ * permission table (`../docs/identity.md`, Permissions), the same for
+ * every organization. Read only: roles can't be changed or added.
+ * Atlas shows it on its Roles & permissions page.
+ *
+ */
+export const listRoles = <ThrowOnError extends boolean = false>(
+  options?: Options<ListRolesData, ThrowOnError>,
+): RequestResult<ListRolesResponses, ListRolesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListRolesResponses,
+    ListRolesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/roles',
+    ...options,
   });
 
 /**

@@ -178,3 +178,105 @@ export function effectiveProjectRole(
     ? granted
     : cap;
 }
+
+/**
+ * The table as data, for reading it out (Polis's `GET /v1/roles`, shown in
+ * Atlas's Roles & permissions page): which roles grant each permission.
+ */
+export const ORGANIZATION_PERMISSION_ROLES: Readonly<
+  Record<OrganizationPermission, readonly OrganizationRole[]>
+> = ORGANIZATION_PERMISSIONS;
+export const PROJECT_PERMISSION_ROLES: Readonly<
+  Record<ProjectPermission, readonly ProjectRole[]>
+> = PROJECT_PERMISSIONS;
+
+/** What each role is for, in a sentence. */
+export const ORGANIZATION_ROLE_DESCRIPTIONS: Readonly<
+  Record<OrganizationRole, string>
+> = {
+  owner:
+    'Everything an admin can do, and the organization’s sign-in settings; only owners make other owners. An organization always keeps one.',
+  admin:
+    'Manages the organization: its people, teams, departments, access, service accounts, policies, secrets and governed knowledge. Admin of every project.',
+  member:
+    'Works in the organization: creates projects and agents, writes work and knowledge drafts. In a project, at most an approver.',
+  viewer: 'Reads the organization and, in a project, at most reads it.',
+};
+
+export const PROJECT_ROLE_DESCRIPTIONS: Readonly<Record<ProjectRole, string>> =
+  {
+    admin:
+      'Manages the project, who works in it, its automations, policies, secrets and templates. Only organization owners and admins hold it.',
+    approver:
+      'An editor who also approves tasks’ results and accepts proposed knowledge.',
+    editor:
+      'Creates and cancels tasks, works on work items, writes knowledge and files, uses sessions.',
+    viewer: 'Reads the project and uses sessions with its agents.',
+  };
+
+/**
+ * What each permission allows, in a sentence. Typed over every permission,
+ * so a permission added to the table without one doesn't compile.
+ */
+export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
+  'org:read': 'Read the organization and its projects.',
+  'org:manage':
+    'Change the organization, its departments, teams and agent placements.',
+  'idp:manage': 'Change how the organization signs in (identity providers).',
+  'member:read': 'See who is in the organization and with which role.',
+  'member:manage':
+    'Add people, invite them, change and remove their organization roles.',
+  'service-account:manage':
+    'Create, disable and give roles to service accounts, and manage their API keys.',
+  'project:create': 'Create projects.',
+  'agent:read': 'Read agents, their versions and skills.',
+  'agent:write': 'Create agents and skills and write their draft versions.',
+  'agent:publish': 'Publish, deprecate and archive agent versions and skills.',
+  'council:read': 'Read councils and their versions.',
+  'council:write': 'Create councils and write their draft versions.',
+  'council:publish': 'Publish and archive council versions.',
+  'org:task-template:manage': 'Manage organization-wide task templates.',
+  'org:policy:write':
+    'Write, check and publish organization and agent policy sets.',
+  'org:evaluator:write': 'Write, publish and archive evaluators.',
+  'org:secret:write': 'Set organization-wide secrets, such as model keys.',
+  'org:knowledge:write': 'Write organization-wide project knowledge.',
+  'org:work:read': 'Read work outside any project.',
+  'org:work:write': 'Create, change, assign and move work outside any project.',
+  'org:knowledge:read': 'Read the organization’s governed knowledge.',
+  'org:knowledge:draft': 'Draft and submit versions of governed knowledge.',
+  'org:knowledge:review':
+    'Decide reviews of governed knowledge (its approvers).',
+  'org:knowledge:publish': 'Publish and archive governed knowledge.',
+  'org:knowledge:govern':
+    'Manage governed knowledge’s stewards, scopes and metadata.',
+  'org:audit:read': 'Read the organization’s audit log.',
+  'project:read': 'Read the project.',
+  'project:manage': 'Change and archive the project.',
+  'project-member:manage': 'Give, change and remove roles in the project.',
+  'automation:read': 'Read the project’s automations and workflows.',
+  'automation:manage':
+    'Create, change and archive automations and workflows, and publish workflow versions.',
+  'policy:write': 'Write, check and publish the project’s policy sets.',
+  'secret:write': 'Set the project’s secrets.',
+  'task-template:manage': 'Manage the project’s task templates.',
+  'task:read': 'Read tasks, their activity and artifacts.',
+  'task:create': 'Create and retry tasks, and start evaluations.',
+  'task:cancel': 'Cancel tasks.',
+  'task:approve':
+    'Approve, reject or send back tasks’ results and workflow approvals.',
+  'workspace:read': 'Read tasks’ sandboxes.',
+  'workspace:manage': 'Manage tasks’ sandboxes.',
+  'file:read': 'Read and download the project’s files.',
+  'file:write': 'Upload and delete the project’s files.',
+  'knowledge:read': 'Read and search the project’s knowledge.',
+  'knowledge:write': 'Write knowledge items and upload documents.',
+  'knowledge:propose': 'Propose knowledge for someone to accept.',
+  'knowledge:approve': 'Accept or reject proposed knowledge.',
+  'model:invoke': 'Call models and embeddings through Pylon (tasks’ tokens).',
+  'repository:token':
+    'Get a short-lived token for a linked repository (tasks’ tokens only).',
+  'session:use': 'Start and use sessions with agents and councils.',
+  'work:read': 'Read the project’s work items.',
+  'work:write': 'Create, change, assign and move the project’s work items.',
+};

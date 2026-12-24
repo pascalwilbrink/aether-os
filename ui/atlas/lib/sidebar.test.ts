@@ -44,12 +44,16 @@ describe("SIDEBAR", () => {
       "/evaluations",
       "/knowledge",
       "/reviews",
+      "/workflows",
+      "/triggers",
+      "/executions",
       "/integrations",
       "/models",
       "/policies",
       "/audit",
       "/members",
       "/invitations",
+      "/roles",
     ]);
   });
 });
