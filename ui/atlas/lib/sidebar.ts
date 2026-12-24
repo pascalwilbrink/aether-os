@@ -101,7 +101,7 @@ export const SIDEBAR: SidebarGroup[] = [
       // Who's been invited, with which role, and what came of it.
       { label: "Invitations", icon: "inbox", path: "/invitations" },
       { label: "Roles & permissions", icon: "key", path: "/roles" },
-      { label: "Settings", icon: "sliders" },
+      { label: "Settings", icon: "sliders", path: "/settings" },
     ],
   },
 ];

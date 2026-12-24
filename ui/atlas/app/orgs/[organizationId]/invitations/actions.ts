@@ -74,7 +74,7 @@ export async function setRequireVerifiedEmailAction(
   requireVerifiedEmail: boolean,
   version: number,
 ): Promise<FormState> {
-  const path = orgPath(organizationId, "/invitations");
+  const path = orgPath(organizationId, "/settings");
   const { accessToken } = await requireAdmin(organizationId, path);
   try {
     await setRequireVerifiedEmail(
@@ -87,5 +87,6 @@ export async function setRequireVerifiedEmailAction(
     return { error: messageOf(error) };
   }
   revalidatePath(path);
+  revalidatePath(orgPath(organizationId, "/invitations"));
   return {};
 }
