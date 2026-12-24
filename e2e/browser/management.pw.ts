@@ -1,0 +1,230 @@
+/**
+ * Atlas and Iris in a browser, against a running Aether-os (`../CLAUDE.md`,
+ * Browser): a person signs in to Atlas through Pistis, sets up an
+ * organization with a project, manages it in Atlas (a department, members,
+ * the budget, a tool server, the settings), then works in Iris, whose
+ * organization pages send them back to Atlas where Atlas owns them.
+ *
+ * The tests run in order on one page, each going on from where the one
+ * before left off. Each run makes its own person and organization.
+ */
+import { randomUUID } from 'node:crypto';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { call } from '../src/http.ts';
+import { clientToken } from '../src/sign-in.ts';
+import { browserConfig as config } from './config.ts';
+
+test.describe.configure({ mode: 'serial' });
+
+const run = randomUUID().slice(0, 8);
+const person = {
+  name: `Browser ${run}`,
+  login: `browser-${run}@example.com`,
+  password: `browser-password-${randomUUID()}`,
+};
+const organization = { name: `Browser org ${run}`, slug: `browser-${run}` };
+const project = { name: `Portal ${run}`, slug: `portal-${run}` };
+
+let page: Page;
+/** The organization's ID, from Atlas's address once it's made. */
+let organizationId = '';
+
+test.beforeAll(async ({ browser }) => {
+  const operator = await clientToken(
+    config.pistis,
+    config.operatorClientId,
+    config.operatorClientSecret,
+    'platform:read platform:manage',
+  );
+  await call('POST', `${config.pistis}/v1/users`, {
+    token: operator,
+    body: {
+      displayName: person.name,
+      email: person.login,
+      password: { login: person.login, password: person.password },
+    },
+  });
+  page = await browser.newPage();
+});
+
+test.afterAll(async () => {
+  await page?.close();
+});
+
+/** Pistis's sign-in form, as the person fills it in. */
+async function signInAtPistis() {
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to Aether-os' }),
+  ).toBeVisible();
+  await page.getByLabel('Email or login').fill(person.login);
+  await page.getByLabel('Password').fill(person.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+const atlas = (path = '') => `${config.atlas}/orgs/${organizationId}${path}`;
+const iris = (path = '') => `${config.iris}/orgs/${organizationId}${path}`;
+
+test('signs in to Atlas through Pistis', async () => {
+  await page.goto(config.atlas);
+  await page.getByRole('link', { name: 'Sign in' }).first().click();
+  await signInAtPistis();
+  await expect(page).toHaveURL(`${config.atlas}/orgs`);
+  await expect(page.getByText(`Signed in as ${person.name}`)).toBeVisible();
+});
+
+test('sets up an organization with a project (Atlas onboarding)', async () => {
+  await page.getByRole('link', { name: 'Set up a new organization' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Create your organization' }),
+  ).toBeVisible();
+  await page.getByLabel('Organization name').fill(organization.name);
+  await page.getByLabel('Slug').fill(organization.slug);
+  await page.getByRole('button', { name: 'Create organization' }).click();
+
+  // A token for the new organization, then the steps that follow.
+  await page.getByRole('button', { name: 'Skip' }).click(); // structure
+  await page.getByLabel('Project name').fill(project.name);
+  await page.getByLabel('Slug').fill(project.slug);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click(); // models
+  await page.getByRole('button', { name: 'Skip' }).click(); // people
+  await page.getByRole('button', { name: 'Finish and open Atlas' }).click();
+
+  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}$/);
+  organizationId = new URL(page.url()).pathname.split('/')[2];
+});
+
+test('adds a department', async () => {
+  const name = `Engineering ${run}`;
+  await page.goto(atlas('/departments'));
+  await page.getByRole('button', { name: 'New department' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill(name);
+  await dialog.getByLabel('Slug').fill(`engineering-${run}`);
+  await dialog.getByRole('button', { name: 'Create department' }).click();
+  await page.goto(atlas('/departments'));
+  await expect(page.getByRole('link', { name })).toBeVisible();
+});
+
+test('lists them as the owner (Members)', async () => {
+  await page.goto(atlas('/members'));
+  const entry = page.getByRole('listitem').filter({ hasText: person.login });
+  await expect(entry).toContainText('Owner (you)');
+});
+
+test('sets the monthly budget (Models & providers)', async () => {
+  await page.goto(atlas('/models'));
+  await page.getByLabel('Monthly limit (US dollars)').fill('250');
+  await page.getByRole('button', { name: 'Save' }).first().click();
+  await expect(page.getByText('$250.00').first()).toBeVisible();
+});
+
+test('adds a tool server and removes it (Capabilities)', async () => {
+  await page.goto(atlas('/capabilities'));
+  await page.getByRole('button', { name: 'Add tool server' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/^Name/).fill('docs');
+  await dialog.getByLabel('MCP endpoint').fill('http://127.0.0.1:9/mcp');
+  await dialog.getByRole('button', { name: 'Add tool server' }).click();
+
+  await expect(page).toHaveURL(/\/capabilities\/tool-servers\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { name: 'docs' })).toBeVisible();
+  // Nothing answers there: the page says so instead of failing.
+  await expect(page.getByText('Tools it offers')).toBeVisible();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Remove tool server' }).click();
+  await expect(page).toHaveURL(atlas('/capabilities'));
+  await expect(page.getByRole('link', { name: 'docs' })).toHaveCount(0);
+});
+
+test('turns the verified email requirement off and on (Settings)', async () => {
+  await page.goto(atlas('/settings'));
+  const main = page.getByRole('main');
+  await expect(main.getByText(organization.slug)).toBeVisible();
+  await expect(main.getByText(organizationId)).toBeVisible();
+  await expect(
+    page.getByText('Verified email address required: on'),
+  ).toBeVisible();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await expect(
+    page.getByText('Verified email address required: off'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(
+    page.getByText('Verified email address required: on'),
+  ).toBeVisible();
+
+  await page.goto(atlas('/invitations'));
+  await expect(
+    page.getByRole('link', { name: 'Change it in Settings' }),
+  ).toBeVisible();
+});
+
+test('signs in to Iris and opens the organization', async () => {
+  await page.goto(config.iris);
+  await page.getByRole('link', { name: 'Sign in' }).first().click();
+  // Pistis may remember the person from Atlas's sign-in: then no form.
+  const back = (url: URL) =>
+    url.origin === config.iris && !url.pathname.startsWith('/auth/');
+  await page.waitForURL(
+    (url) => back(url) || url.pathname.startsWith('/interaction/'),
+  );
+  if (!back(new URL(page.url()))) await signInAtPistis();
+  await page.waitForURL(back);
+
+  await page.goto(`${config.iris}/orgs`);
+  await expect(
+    page.getByRole('link', { name: 'Set up a new organization' }),
+  ).toHaveAttribute('href', `${config.atlas}/onboarding`);
+  await page.getByRole('link', { name: new RegExp(organization.name) }).click();
+  await expect(page).toHaveURL(iris());
+
+  // The tour opens on a first visit; the person skips it.
+  const tour = page.getByRole('dialog');
+  await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: 'Skip the tour' }).click();
+  await expect(tour).toBeHidden();
+});
+
+test("shows the onboarding's project, its budget and where its roles are", async () => {
+  await page.goto(iris('/projects'));
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(project.name) })
+    .click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+  const projectId = new URL(page.url()).pathname.split('/')[4];
+
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Settings' })
+    .click();
+  await expect(page).toHaveURL(iris(`/projects/${projectId}/settings`));
+  await expect(
+    page.getByRole('link', { name: 'Roles in this project' }),
+  ).toHaveAttribute('href', atlas(`/projects/${projectId}`));
+  await expect(page.getByRole('link', { name: 'a budget' })).toHaveAttribute(
+    'href',
+    atlas('/models'),
+  );
+});
+
+test('sends the pages Atlas owns to Atlas', async () => {
+  for (const [from, to] of [
+    ['/members', '/members'],
+    ['/budget', '/models'],
+    ['/model-keys', '/models#providers'],
+    ['/tool-servers', '/capabilities'],
+  ]) {
+    await page.goto(iris(from));
+    await expect(page).toHaveURL(atlas(to));
+  }
+  await expect(
+    page.getByRole('heading', { name: 'Capabilities' }),
+  ).toBeVisible();
+});

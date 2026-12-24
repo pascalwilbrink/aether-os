@@ -32,8 +32,8 @@ export function ServiceAccounts({
     <Section title={`Service accounts (${rows.length})`}>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         What tasks and automations run as: never a person. To run tasks in a
-        project, a service account also needs a role there, on the
-        project&apos;s Access tab. Open one for its API keys.
+        project, a service account also needs a role there, given on
+        the project&apos;s page (Projects). Open one for its API keys.
       </p>
       {rows.length > 0 ? (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">

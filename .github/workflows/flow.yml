@@ -3,7 +3,8 @@
 # infrastructure of docker-compose.yml, configured from .env.example as
 # locally. A user signs in, creates an organization, a project, an agent and
 # a service account, and the agent (Hephaestus's echo runtime, no model key)
-# completes a task.
+# completes a task. Then the browser suite (e2e/CLAUDE.md, Browser): Atlas
+# and Iris in Chromium, signing in, onboarding, managing the organization.
 #
 # Apart from ci.yml, so pull requests stay as fast: on pushes to main,
 # nightly, by hand, and on pull requests that change the flow itself.
@@ -19,6 +20,9 @@ on:
     paths:
       - .github/workflows/flow.yml
       - e2e/**
+      - ui/atlas/**
+      - ui/iris/**
+      - ui/sign-in/**
       - infra/docker/all-in-one/**
       - Dockerfile
 
@@ -30,8 +34,8 @@ permissions:
   contents: read
 
 env:
-  # What the flow needs (e2e/CLAUDE.md, Running it).
-  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon
+  # What the flow and the browser suite need (e2e/CLAUDE.md).
+  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,iris,atlas
 
 jobs:
   flow:
@@ -60,14 +64,17 @@ jobs:
       # On the host's network, so the services find the infrastructure at
       # localhost as .env.example says, and OPA (in Docker) finds Themis at
       # host.docker.internal.
+      # Iris on 3010, where .env.example's IRIS_URL (its sign-in callback)
+      # says it is; the image's default is 3000.
       - name: Start the services
         run: |
           docker run -d --name aether --network host \
             --env-file .env.example \
             -e AETHER_SERVICES="$SERVICES" \
             -e LOG_FORMAT=json \
+            -e IRIS__PORT=3010 \
             aether-os/all-in-one:flow
-          ports="3001 3003 3008 3011 3002 3016 3005 3013"
+          ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3010 3012"
           for i in $(seq 1 90); do
             down=""
             for port in $ports; do
@@ -100,14 +107,37 @@ jobs:
           echo "::error::OPA has no bundle after 5 minutes."
           exit 1
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
 
       # Plain TypeScript with no runtime dependencies (e2e/CLAUDE.md, Code).
       - name: Run the flow
         working-directory: e2e
         run: node src/flow.ts
+
+      # Playwright and Chromium for the browser suite, only e2e's packages.
+      - name: Install the browser suite
+        run: |
+          pnpm install --frozen-lockfile --filter @aether-os/e2e
+          pnpm --filter @aether-os/e2e exec playwright install --with-deps chromium
+
+      - name: Run the browser suite
+        working-directory: e2e
+        env:
+          CI: "true"
+        run: pnpm browser
+
+      - name: Browser suite's screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: e2e/test-results
+          if-no-files-found: ignore
 
       - name: Logs
         if: failure()
