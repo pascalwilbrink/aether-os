@@ -1,19 +1,21 @@
 {
   "name": "@aether-os/e2e",
   "version": "0.0.1",
-  "description": "The whole flow against a running Aether-os: an organization and its structure, an agent, a task the agent completes",
+  "description": "The whole flow against a running Aether-os: an organization and its structure, an agent, a task the agent completes; and Atlas and Iris in a browser",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "flow": "node src/flow.ts",
+    "browser": "playwright test",
     "build": "tsc -p tsconfig.json",
-    "lint": "oxlint --type-aware src/",
-    "format": "prettier --write \"src/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\"",
+    "lint": "oxlint --type-aware src/ browser/",
+    "format": "prettier --write \"src/**/*.ts\" \"browser/**/*.ts\" playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.ts\" \"browser/**/*.ts\" playwright.config.ts",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^24.19.2",
     "oxlint": "^1.93.0",
     "oxlint-tsgolint": "^7.0.2007",

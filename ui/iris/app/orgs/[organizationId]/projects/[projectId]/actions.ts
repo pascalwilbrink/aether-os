@@ -14,23 +14,15 @@ import {
   setTaskTreeBudget,
   type ReviewDecision,
 } from "@/lib/api/hephaestus";
-import {
-  setProjectBudget,
-} from "@/lib/api/pylon";
+import { setProjectBudget } from "@/lib/api/pylon";
 import { ApiError } from "@/lib/api/http";
 import { uploadFile } from "@/lib/api/loculus";
 import { messageOf as baseMessageOf } from "@/lib/api/messages";
-import {
-  createProjectMembership,
-  deleteProjectMembership,
-  updateProjectMembership,
-} from "@/lib/api/polis";
 import { linkRepository, unlinkRepository } from "@/lib/api/proxenos";
 import { requireOrganization } from "@/lib/auth/current";
 import { parseLimit } from "@/lib/budgets";
 import { contentTypeFor, inputFilesProblem, pickedFiles } from "@/lib/files";
 import { valuesOf } from "@/lib/forms";
-import { isProjectRole } from "@/lib/members";
 import { briefFromForm } from "@/lib/task-brief";
 import { taskContextOf } from "@/lib/tasks";
 
@@ -250,110 +242,6 @@ export async function reviewAction(
       }),
       values: valuesOf(form),
     };
-  }
-  refresh();
-  return {};
-}
-
-// --- Who has a role in the project (`project-member:manage`: organization owners and admins) ---
-
-const accessMessageOf = (error: unknown) =>
-  messageOf(error, {
-    FORBIDDEN:
-      "Only the organization's owners and admins manage who works in a project.",
-    PROJECT_MEMBERSHIP_EXISTS: "They already have a role here.",
-    PROJECT_MEMBER_NOT_IN_ORGANIZATION:
-      "They aren't a member of the organization any more.",
-    PROJECT_ROLE_EXCEEDS_CAP:
-      "Their organization role doesn't allow that (viewers only view; service accounts never approve).",
-    PROJECT_ARCHIVED: "The project is archived.",
-  });
-
-/** Gives a member (`member` = `<subjectType>:<subject>`) a role in the project. */
-export async function grantProjectRoleAction(
-  ref: ProjectRef,
-  _state: FormState,
-  form: FormData,
-): Promise<FormState> {
-  const session = await requireOrganization(
-    ref.organizationId,
-    projectPath(ref),
-  );
-  const member = text(form, "member");
-  const subjectType = member.slice(0, member.indexOf(":"));
-  const subject = member.slice(member.indexOf(":") + 1);
-  const role = form.get("role");
-  if (
-    (subjectType !== "user" && subjectType !== "service_account") ||
-    !subject
-  ) {
-    return { error: "Choose who.", values: valuesOf(form) };
-  }
-  if (!isProjectRole(role)) {
-    return { error: "Choose a role.", values: valuesOf(form) };
-  }
-  try {
-    await createProjectMembership(
-      session.accessToken,
-      ref.organizationId,
-      ref.projectId,
-      {
-        subjectType,
-        subject,
-        role,
-      },
-    );
-  } catch (error) {
-    return { error: accessMessageOf(error), values: valuesOf(form) };
-  }
-  refresh();
-  return {};
-}
-
-export async function changeProjectRoleAction(
-  ref: ProjectRef & { membershipId: string },
-  _state: FormState,
-  form: FormData,
-): Promise<FormState> {
-  const session = await requireOrganization(
-    ref.organizationId,
-    projectPath(ref),
-  );
-  const role = form.get("role");
-  if (!isProjectRole(role)) {
-    return { error: "Choose a role." };
-  }
-  try {
-    await updateProjectMembership(
-      session.accessToken,
-      ref.organizationId,
-      ref.projectId,
-      ref.membershipId,
-      role,
-    );
-  } catch (error) {
-    return { error: accessMessageOf(error) };
-  }
-  refresh();
-  return {};
-}
-
-export async function removeProjectRoleAction(
-  ref: ProjectRef & { membershipId: string },
-): Promise<FormState> {
-  const session = await requireOrganization(
-    ref.organizationId,
-    projectPath(ref),
-  );
-  try {
-    await deleteProjectMembership(
-      session.accessToken,
-      ref.organizationId,
-      ref.projectId,
-      ref.membershipId,
-    );
-  } catch (error) {
-    return { error: accessMessageOf(error) };
   }
   refresh();
   return {};

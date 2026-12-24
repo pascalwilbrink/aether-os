@@ -2,11 +2,11 @@ import { Suspense } from "react";
 
 import { myMemberships } from "@/lib/api/polis";
 import { requireSession } from "@/lib/auth/current";
+import { config } from "@/lib/config";
 
 import { Notice } from "../components/notice";
 import { PublicShell } from "../components/public-shell";
 import { SignOutButton } from "../components/sign-out";
-import { CreateOrganizationForm } from "./create-organization-form";
 
 /** Choosing an organization: each is a sign-in for a token scoped to it. */
 export default function Organizations({ searchParams }: PageProps<"/orgs">) {
@@ -66,7 +66,20 @@ async function OrganizationList({
           ))}
         </ul>
       )}
-      <CreateOrganizationForm />
+      <section className="space-y-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <h2 className="font-medium">A new organization</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Organizations are set up in Atlas, step by step: the organization (you
+          become its owner), its departments and teams, a first project, a key
+          for your model provider and the colleagues you invite.
+        </p>
+        <a
+          href={`${config.atlasUrl}/onboarding`}
+          className="inline-block text-sm font-medium underline"
+        >
+          Set up a new organization
+        </a>
+      </section>
     </>
   );
 }

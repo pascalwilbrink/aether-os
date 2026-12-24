@@ -44,7 +44,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: "projects",
     target: "projects",
     title: "Projects",
-    body: "Where tasks run. Each project has its own tasks, automations, linked repositories, budget and access. Open Projects to see them all or create one; the dots mark unread notifications.",
+    body: "Where tasks run. Each project has its own tasks, automations, linked repositories and budget. Open Projects to see them all or create one; the dots mark unread notifications.",
   },
   {
     id: "agents",
@@ -59,16 +59,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
     body: "Tasks you start often, with inputs and a definition of done that is checked before a task can succeed.",
   },
   {
-    id: "members",
-    target: "members",
-    title: "Members",
-    body: "People and service accounts, and their roles. Tasks never run as a person: they run as a service account, which needs a role in the task's project.",
-  },
-  {
     id: "settings",
     target: "settings",
     title: "Settings",
-    body: "Policies, links to Atlas for the organization's monthly budget, its keys for model providers and its tool servers, and whether every Aether-os service is answering.",
+    body: "Policies, and links to Atlas, where owners and admins manage the organization: its people and service accounts, the monthly budget, keys for model providers and tool servers. Also whether every Aether-os service is answering.",
   },
   {
     id: "you",
@@ -85,7 +79,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
       { label: "Add a key for your model provider", path: "/model-keys" },
       { label: "Create an agent and publish a version", path: "/agents/new" },
       {
-        label: "Create a service account and give it a role in a project",
+        label:
+          "Create a service account and give it a role in a project (in Atlas: tasks never run as a person)",
         path: "/members",
       },
       { label: "Open the project and start a task", path: "/projects" },

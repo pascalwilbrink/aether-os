@@ -54,6 +54,7 @@ describe("SIDEBAR", () => {
       "/members",
       "/invitations",
       "/roles",
+      "/settings",
     ]);
   });
 });

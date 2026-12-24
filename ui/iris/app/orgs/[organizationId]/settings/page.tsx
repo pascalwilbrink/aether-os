@@ -36,9 +36,15 @@ const SETTINGS = [
   },
   {
     path: "members",
-    atlas: false,
+    atlas: true,
     title: "Members",
-    text: "People and service accounts, and their roles.",
+    text: "People and service accounts, their roles in the organization and in its projects (in Atlas).",
+  },
+  {
+    path: "settings",
+    atlas: true,
+    title: "Organization",
+    text: "Its name and identifiers, and whether invitations need a verified email address (in Atlas).",
   },
 ] as const;
 
@@ -61,7 +67,8 @@ async function Settings({ params }: Pick<Props, "params">) {
       <div>
         <h1 className="text-2xl font-semibold">Settings</h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          The organization&apos;s budget, keys and connections.
+          The organization&apos;s budget, keys, people and connections. Most are
+          managed in Atlas by its owners and admins.
         </p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">

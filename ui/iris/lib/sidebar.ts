@@ -54,7 +54,6 @@ export type SidebarSection =
   | "projects"
   | "agents"
   | "templates"
-  | "members"
   | "settings";
 
 /** Which item a page belongs to, from its path. */
@@ -84,8 +83,6 @@ export function sectionOf(
       return "agents";
     case "templates":
       return "templates";
-    case "members":
-      return "members";
     case "settings":
     case "budget":
     case "model-keys":

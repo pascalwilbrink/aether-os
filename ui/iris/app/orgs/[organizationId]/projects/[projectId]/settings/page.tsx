@@ -1,15 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton, RoleForm } from "@/app/components/action-forms";
+import { ActionButton } from "@/app/components/action-forms";
 import { BudgetForm, BudgetMeter } from "@/app/components/budget";
-import { ApiError } from "@/lib/api/http";
-import { listOrganizationUsers, listServiceAccounts } from "@/lib/api/pistis";
-import {
-  getProject,
-  listMemberships,
-  listProjectMemberships,
-} from "@/lib/api/polis";
+import { getProject } from "@/lib/api/polis";
 import {
   listRepositories,
   listRepositoryLinks,
@@ -19,28 +13,12 @@ import { getProjectBudget } from "@/lib/api/pylon";
 import { requireOrganization } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import { linkableRepositories } from "@/lib/github";
-import {
-  people,
-  PROJECT_ROLES,
-  projectAccess,
-  roleLabel,
-  serviceAccountMembers,
-  serviceAccountRows,
-  withoutProjectRole,
-} from "@/lib/members";
-
-import { GrantAccessForm } from "../access-form";
-import {
-  changeProjectRoleAction,
-  removeProjectRoleAction,
-  setProjectBudgetAction,
-  unlinkRepositoryAction,
-} from "../actions";
+import { setProjectBudgetAction, unlinkRepositoryAction } from "../actions";
 import { LinkRepositoryForm } from "../link-repository-form";
 
 type Props = PageProps<"/orgs/[organizationId]/projects/[projectId]/settings">;
 
-/** A project's settings: its repositories, who has a role in it, and its budget. */
+/** A project's settings: its repositories, its budget, and where its roles and policies are. */
 export default function ProjectSettingsPage(props: Props) {
   return (
     <Suspense fallback={<p>Loading…</p>}>
@@ -48,16 +26,6 @@ export default function ProjectSettingsPage(props: Props) {
     </Suspense>
   );
 }
-
-/** Reading members needs `member:read` (every organization role has it); without it, less to show. */
-const orEmpty = <T,>(
-  promise: Promise<{ items: T[]; nextCursor: string | null }>,
-) =>
-  promise.catch((error: unknown) => {
-    if (error instanceof ApiError && error.status === 403)
-      return { items: [] as T[], nextCursor: null };
-    throw error;
-  });
 
 async function Settings({ params }: Props) {
   const { organizationId, projectId } = await params;
@@ -67,45 +35,12 @@ async function Settings({ params }: Props) {
   );
   // Where GitHub is connected: Atlas, by owners and admins.
   const integrationsUrl = `${config.atlasUrl}/orgs/${organizationId}/integrations`;
-  const [
-    project,
-    serviceAccounts,
-    grants,
-    userMemberships,
-    accountMemberships,
-    users,
-    links,
-    repositories,
-    budget,
-  ] = await Promise.all([
+  const [project, links, repositories, budget] = await Promise.all([
     getProject(token, organizationId, projectId),
-    orEmpty(listServiceAccounts(token, organizationId)),
-    listProjectMemberships(token, organizationId, projectId),
-    orEmpty(listMemberships(token, organizationId, "user")),
-    orEmpty(listMemberships(token, organizationId, "service_account")),
-    orEmpty(listOrganizationUsers(token, organizationId)),
     orUnavailable(listRepositoryLinks(token, organizationId, projectId)),
     orUnavailable(listRepositories(token, organizationId)),
     getProjectBudget(token, organizationId, projectId),
   ]);
-  const members = [
-    ...people(userMemberships.items, users.items),
-    ...serviceAccountMembers(
-      serviceAccountRows(serviceAccounts.items, accountMemberships.items),
-    ),
-  ];
-  const access = projectAccess(grants.items, members);
-  const candidates = withoutProjectRole(members, grants.items).map(
-    (member) => ({
-      value: `${member.subjectType}:${member.subject}`,
-      label: `${member.name}${member.subjectType === "service_account" ? " (service account)" : ""}`,
-    }),
-  );
-  const accessRef = (membershipId: string) => ({
-    organizationId,
-    projectId,
-    membershipId,
-  });
   const linkable = linkableRepositories(repositories.items, links.items);
 
   return (
@@ -181,68 +116,19 @@ async function Settings({ params }: Props) {
         )}
       </section>
 
-      <section id="access" className="space-y-3">
-        <div>
-          <h2 className="font-medium">Access</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Roles in this project. The organization&apos;s owners and admins are
-            admins here already; a task runs as a service account with a role
-            here.{" "}
-            <Link
-              href={`/orgs/${organizationId}/members`}
-              className="underline"
-            >
-              Members
-            </Link>
-          </p>
-        </div>
-        {access.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Nobody has a role here yet.
-          </p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {access.map(({ membership, member }) => (
-                <tr key={membership.id} className="align-top">
-                  <td className="py-2 pr-2">
-                    {member?.name ?? `${membership.subject.slice(0, 8)}…`}
-                    {membership.subjectType === "service_account" ? (
-                      <span className="ml-2 text-xs text-zinc-500">
-                        service account
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="py-2 pr-2">
-                    <RoleForm
-                      action={changeProjectRoleAction.bind(
-                        null,
-                        accessRef(membership.id),
-                      )}
-                      roles={PROJECT_ROLES}
-                      current={membership.role}
-                    />
-                  </td>
-                  <td className="py-2 text-right">
-                    <ActionButton
-                      action={removeProjectRoleAction.bind(
-                        null,
-                        accessRef(membership.id),
-                      )}
-                      label="Remove"
-                      pendingLabel="Removing…"
-                      confirmText={`Remove ${member?.name ?? "their"} role (${roleLabel(membership.role)}) in ${project.name}?`}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <GrantAccessForm
-          project={{ organizationId, projectId }}
-          candidates={candidates}
-        />
+      <section id="access" className="space-y-1">
+        <h2 className="font-medium">Access</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Who has a role in this project is managed in Atlas by the
+          organization&apos;s owners and admins (who are admins here already). A
+          task runs as a service account with a role here.{" "}
+          <a
+            href={`${config.atlasUrl}/orgs/${organizationId}/projects/${projectId}`}
+            className="underline"
+          >
+            Roles in this project
+          </a>
+        </p>
       </section>
 
       <section id="budget" className="space-y-3">

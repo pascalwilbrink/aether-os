@@ -26,7 +26,6 @@ import {
   MenuIcon,
   PanelIcon,
   SettingsIcon,
-  UsersIcon,
   storeValue,
   useStoredValue,
   ThemeSwitch,
@@ -223,12 +222,6 @@ function Panel({
       label: "Templates",
       href: `${base}/templates`,
       Icon: LayersIcon,
-    },
-    {
-      key: "members",
-      label: "Members",
-      href: `${base}/members`,
-      Icon: UsersIcon,
     },
     {
       key: "settings",
