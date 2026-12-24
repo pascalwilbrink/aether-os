@@ -214,7 +214,7 @@ components:
         runId: { $ref: "#/components/schemas/Uuid" }
         workflowId: { $ref: "#/components/schemas/Uuid" }
         automationId:
-          description: The automation that started the run (Kerykes links its page); null for a start by hand.
+          description: The automation that started the run; null for a start by hand.
           oneOf:
             - $ref: "#/components/schemas/Uuid"
             - type: "null"

@@ -25,7 +25,7 @@ export interface WorkflowRunApprovalRequested {
   runId: string;
   workflowId: string;
   /**
-   * The automation that started the run (Kerykes links its page); null for a start by hand.
+   * The automation that started the run; null for a start by hand.
    */
   automationId: string | null;
   stepRunId: string;

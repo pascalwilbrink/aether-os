@@ -13,6 +13,9 @@ describe("projectTabOf", () => {
     expect(projectTabOf(`${project}/automations/new`, project)).toBe(
       "automations",
     );
+    expect(projectTabOf(`${project}/workflows/w1/runs/r1`, project)).toBe(
+      "workflows",
+    );
     expect(projectTabOf(`${project}/evaluations/e1`, project)).toBe(
       "evaluations",
     );

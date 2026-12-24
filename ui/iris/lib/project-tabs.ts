@@ -5,6 +5,7 @@ export const PROJECT_TABS = [
   { key: "sessions", label: "Sessions", path: "/sessions" },
   { key: "knowledge", label: "Knowledge", path: "/knowledge" },
   { key: "automations", label: "Automations", path: "/automations" },
+  { key: "workflows", label: "Workflows", path: "/workflows" },
   { key: "evaluations", label: "Evaluations", path: "/evaluations" },
   { key: "settings", label: "Settings", path: "/settings" },
 ] as const;

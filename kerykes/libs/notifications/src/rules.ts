@@ -168,8 +168,7 @@ export function planFor(
  * A workflow run waiting at an approval step (docs/workflows.md), for the
  * project's approvers, once per step run. Never the step's title: it is
  * filled in from the trigger (an issue's author, a label). The link is the
- * automation that started the run (the project's page for a run
- * started by hand), until Iris has workflow pages.
+ * run's page in Iris, where it's decided.
  */
 function workflowApprovalRequested(
   event: DomainEvent<Kairos['workflow-run.approval-requested']>,
@@ -183,8 +182,7 @@ function workflowApprovalRequested(
     taskId: null,
     audience: { kind: 'approvers', projectId },
     requires: { project: 'task:approve' },
-    // A run started by hand has no automation: the project's page.
-    link: `/orgs/${organizationId}/projects/${projectId}${payload.automationId ? `/automations/${payload.automationId}` : ''}`,
+    link: `/orgs/${organizationId}/projects/${projectId}/workflows/${payload.workflowId}/runs/${payload.runId}`,
     groupKey: `workflow-approval:${payload.stepRunId}`,
     email: true,
     render: (projectName) => ({

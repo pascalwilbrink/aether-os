@@ -21,9 +21,19 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string | undefined,
     detail: string,
+    /** A `400`'s problems, one per invalid field (`pointer` into the body, or `parameter`). */
+    readonly errors: ProblemFieldError[] = [],
   ) {
     super(detail);
   }
+}
+
+/** One invalid input of a `400` (`ProblemFieldError` in the specs). */
+export interface ProblemFieldError {
+  pointer: string | null;
+  parameter: string | null;
+  code: string;
+  detail: string;
 }
 
 /** The problem code of a service that can't be reached or answers 502–504. */
@@ -106,6 +116,7 @@ export async function call<T>(
     const problem = (await response.json().catch(() => ({}))) as {
       code?: string;
       detail?: string;
+      errors?: ProblemFieldError[];
     };
     if (UNAVAILABLE_STATUSES.has(response.status)) {
       // Its own words when it gave some (e.g. "Polis can't be reached").
@@ -119,6 +130,7 @@ export async function call<T>(
       response.status,
       problem.code,
       problem.detail ?? `${response.status} ${response.statusText}`,
+      Array.isArray(problem.errors) ? problem.errors : [],
     );
   }
   return response.status === 204

@@ -79,7 +79,7 @@ describe('notification rules', () => {
       taskId: null,
       audience: { kind: 'approvers', projectId: PROJECT },
       requires: { project: 'task:approve' },
-      link: `/orgs/${ORG}/projects/${PROJECT}/automations/${automationId}`,
+      link: `/orgs/${ORG}/projects/${PROJECT}/workflows/${SUBTASK}/runs/${TASK}`,
       groupKey: 'workflow-approval:0193a1b2-c3d4-7e5f-8a9b-000000000006',
       email: true,
     });
@@ -90,7 +90,7 @@ describe('notification rules', () => {
     expect(approval(null).render(null).body).toBe(
       'A workflow run in a project is waiting at its step review for an approval.',
     );
-    // Started by hand: no automation, the project's page instead.
+    // Started by hand: the run's page all the same.
     expect(
       planFor(
         event('workflow-run.approval-requested', {
@@ -104,7 +104,9 @@ describe('notification rules', () => {
         }),
         'kairos',
       )?.link,
-    ).toBe(`/orgs/${ORG}/projects/${PROJECT}`);
+    ).toBe(
+      `/orgs/${ORG}/projects/${PROJECT}/workflows/${SUBTASK}/runs/${TASK}`,
+    );
     // Only Kairos's event counts.
     expect(
       planFor(event('workflow-run.approval-requested', {}), 'hephaestus'),
