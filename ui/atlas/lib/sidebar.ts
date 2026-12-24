@@ -92,7 +92,7 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Integrations", icon: "plug", path: "/integrations" },
       { label: "Models & providers", icon: "chip", path: "/models" },
       { label: "Policies", icon: "shield", path: "/policies" },
-      { label: "Audit log", icon: "filter" },
+      { label: "Audit log", icon: "filter", path: "/audit" },
     ],
   },
   {

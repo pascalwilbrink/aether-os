@@ -16,6 +16,7 @@ export const { platform } = deployPlatform({
     'kerykes',
     'kriterion',
     'loculus',
+    'mnemon',
     'pistis',
     'polis',
     'proxenos',

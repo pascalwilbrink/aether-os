@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: Mnemon API
+  version: 0.1.0
+  description: |
+    The audit log (`../docs/audit.md`, `../mnemon/CLAUDE.md`): every event
+    an organization's changes published, from every service but Pistis,
+    kept as an entry: who did it and on whose behalf, which service, what
+    changed, in which project, when, and the event's payload (capped).
+
+    Entries come only from the services' events: there are no writes.
+    Reading needs `org:audit:read` (owners and admins); another
+    organization's `{organizationId}` is 404.
+
+    Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
+    lists paginated with `limit` / `cursor` → `items` / `nextCursor`, UUIDs.
+
+security:
+  - pistis: []
+
+tags:
+  - name: audit
+
+paths:
+  /v1/organizations/{organizationId}/audit-entries:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [audit]
+      operationId: listAuditEntries
+      x-permission: "`org:audit:read`"
+      description: |
+        The organization's entries, newest first (by `occurredAt`, then
+        ID), filtered: every filter given must match.
+      parameters:
+        - name: projectId
+          in: query
+          required: false
+          description: Entries of this project.
+          schema: { type: string, format: uuid }
+        - name: service
+          in: query
+          required: false
+          description: The service that published the event.
+          schema: { $ref: "#/components/schemas/AuditService" }
+        - name: eventType
+          in: query
+          required: false
+          description: |
+            An event type (`task.succeeded`), or a prefix ending in `.`
+            (`task.`) for every type starting with it.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: actor
+          in: query
+          required: false
+          description: |
+            A principal's `sub`: entries it did, or that were done on its
+            behalf (`act`).
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: aggregateId
+          in: query
+          required: false
+          description: Entries about this resource (the event's aggregate).
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: from
+          in: query
+          required: false
+          description: Entries that occurred at or after this time.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+        - name: to
+          in: query
+          required: false
+          description: Entries that occurred before this time.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditEntryPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/audit-entries/{entryId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: entryId
+        in: path
+        required: true
+        description: The entry's ID, which is its event's `eventId`.
+        schema: { type: string, format: uuid }
+    get:
+      tags: [audit]
+      operationId: getAuditEntry
+      x-permission: "`org:audit:read`"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditEntry" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
+    Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
+
+  securitySchemes:
+    pistis:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A Pistis access token (`../docs/identity.md`).
+
+  responses:
+    Unauthorized:
+      { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
+    ValidationError:
+      { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }
+    NotFound: { $ref: "./common.openapi.yaml#/components/responses/NotFound" }
+    Unavailable:
+      { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
+
+  schemas:
+    Timestamp:
+      type: string
+      format: date-time
+
+    AuditService:
+      description: The services whose events Mnemon records.
+      type: string
+      enum:
+        - agora
+        - episteme
+        - ergon
+        - hephaestus
+        - initium
+        - kairos
+        - kriterion
+        - polis
+        - proxenos
+        - pylon
+        - seshat
+        - themis
+
+    AuditActor:
+      description: |
+        Who did it, as the event's `actor`: a user, a service account (an
+        automation's, a task's) or a platform service, and `actedFor`, the
+        principal it acted for (`act.sub`: Kairos for an automation's
+        account), or null.
+      type: object
+      additionalProperties: false
+      required: [sub, type, actedFor]
+      properties:
+        sub: { type: string }
+        type:
+          type: string
+          enum: [user, service_account, service]
+        actedFor: { type: [string, "null"] }
+
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organizationId
+        - projectId
+        - service
+        - eventType
+        - schemaVersion
+        - aggregateId
+        - aggregateVersion
+        - actor
+        - occurredAt
+        - recordedAt
+        - payload
+        - payloadTruncated
+      properties:
+        id:
+          description: The event's `eventId`.
+          type: string
+          format: uuid
+        organizationId: { type: string, format: uuid }
+        projectId: { type: [string, "null"], format: uuid }
+        service: { $ref: "#/components/schemas/AuditService" }
+        eventType: { type: string }
+        schemaVersion: { type: integer, minimum: 1 }
+        aggregateId: { type: string }
+        aggregateVersion: { type: integer, minimum: 1 }
+        actor:
+          description: Null for a change no principal made (a webhook from GitHub, a timer).
+          oneOf:
+            - $ref: "#/components/schemas/AuditActor"
+            - type: "null"
+        occurredAt:
+          description: When the change happened (the producing service's clock).
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
+        recordedAt:
+          description: When Mnemon recorded it.
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
+        payload:
+          description: |
+            The event's payload: IDs and states, never secrets. Over 16 KiB
+            only its short top-level fields are kept (`payloadTruncated`).
+          type: object
+          additionalProperties: true
+        payloadTruncated: { type: boolean }
+
+    AuditEntryPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEntry" }
+        nextCursor:
+          { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }

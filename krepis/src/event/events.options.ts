@@ -18,6 +18,9 @@ export interface EventsOptions {
    * durable queue, `<service>.<producer>-events`, bound to those routing
    * keys; every event is deduplicated through the `inbox` table and emitted
    * locally as `<producer>.<eventType>` (handle it with `@OnDomainEvent`).
+   * `['#']` (the topic exchange's wildcard) takes every event the producer
+   * publishes, new types included; handle them all with
+   * `@OnDomainEvent(EVENT_RECEIVED)`.
    */
   subscribe?: Readonly<Record<string, readonly string[]>>;
   /**

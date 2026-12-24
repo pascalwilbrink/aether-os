@@ -123,6 +123,7 @@ Named `resource:action`. Organization-scoped permissions are checked against `or
 | `org:task-template:manage` (organization-wide task templates) | org | ✓ | ✓ | | |
 | `org:policy:write` (organization-wide policies) | org | ✓ | ✓ | | |
 | `org:evaluator:write` (Kriterion's evaluators and their versions, `../kriterion/CLAUDE.md`) | org | ✓ | ✓ | | |
+| `org:audit:read` (the organization's audit log in Mnemon, `audit.md`) | org | ✓ | ✓ | | |
 | `org:secret:write` (organization-wide secrets) | org | ✓ | ✓ | | |
 | `org:knowledge:write` (organization-wide knowledge items, `knowledge.md`; Proposal) | org | ✓ | ✓ | | |
 | `org:work:read` / `org:work:write` (Ergon's work outside any project: reading it; creating, changing, assigning and moving it, `../ergon/CLAUDE.md`) | org | ✓ / ✓ | ✓ / ✓ | ✓ / ✓ | ✓ / |

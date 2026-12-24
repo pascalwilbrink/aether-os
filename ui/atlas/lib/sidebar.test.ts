@@ -47,6 +47,7 @@ describe("SIDEBAR", () => {
       "/integrations",
       "/models",
       "/policies",
+      "/audit",
       "/members",
       "/invitations",
     ]);

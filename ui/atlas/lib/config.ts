@@ -84,6 +84,10 @@ export const config = {
   get kriterionUrl() {
     return value("KRITERION_URL", "http://localhost:3018");
   },
+  /** The organization's audit log, on the Audit log page. */
+  get mnemonUrl() {
+    return value("MNEMON_URL", "http://localhost:3019");
+  },
   /** Onboarding: creating an organization and setting it up, step by step. */
   get initiumUrl() {
     return value("INITIUM_URL", "http://localhost:3015");

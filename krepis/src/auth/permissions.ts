@@ -57,6 +57,8 @@ const ORGANIZATION_PERMISSIONS = {
   'org:knowledge:review': ['owner', 'admin', 'member'],
   'org:knowledge:publish': ['owner', 'admin'],
   'org:knowledge:govern': ['owner', 'admin'],
+  // The organization's audit log in Mnemon (docs/audit.md): reading it.
+  'org:audit:read': ['owner', 'admin'],
 } as const satisfies Record<string, readonly OrganizationRole[]>;
 
 const PROJECT_PERMISSIONS = {
