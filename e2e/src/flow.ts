@@ -4,7 +4,11 @@
  *   a user (Pistis) → an organization, a department, a person, a team and a
  *   project in it (Polis) → an agent with a published version (Agora, its
  *   model from Pylon's catalogue) → a service account with a role in the
- *   project (Pistis, Polis) → a task (Hephaestus) the agent completes.
+ *   project (Pistis, Polis) → a task (Hephaestus) the agent completes →
+ *   an automation starting the agent on work assigned to it (Kairos) → a
+ *   work item (Ergon) the agent is made responsible for → the task Kairos
+ *   starts for it, finished (Hephaestus) → the work waiting for review,
+ *   approved by the person, done (Ergon).
  *
  * Every call goes to a service's public API with the token a person or
  * client would have, so what fails here fails for people too. Each run makes
@@ -49,6 +53,21 @@ interface Artifact {
   status: string;
   primary: boolean;
   title: string;
+}
+
+interface WorkItem {
+  id: string;
+  status: string;
+  version: number;
+}
+interface WorkExecution {
+  taskId: string | null;
+  status: string;
+}
+interface AutomationRun {
+  status: string;
+  taskId: string | null;
+  rejection: { code: string; message: string } | null;
 }
 
 const FINISHED = new Set(['succeeded', 'failed', 'cancelled']);
@@ -348,40 +367,198 @@ export async function runFlow(config: FlowConfig): Promise<void> {
       ),
   );
 
-  const finished = await step(
-    'The agent picks the task up and finishes it (Hephaestus)',
-    () =>
-      eventually(
-        'the task to finish',
-        async () => {
-          const task = await call<Task>('GET', `${tasks}/${created.id}`, {
-            token,
-          });
-          if (FINISHED.has(task.status) || STUCK.has(task.status)) {
-            return task;
-          }
-          return undefined;
-        },
-        { timeoutMs: config.taskTimeoutMs, everyMs: 2000 },
-      ),
+  await step('The agent picks the task up and finishes it (Hephaestus)', () =>
+    finishedTask(config, token, tasks, created.id),
   );
-
-  const executions = await call<Page<Execution>>(
-    'GET',
-    `${tasks}/${created.id}/executions`,
-    { token },
-  );
-  const artifacts = await call<Page<Artifact>>(
-    'GET',
-    `${tasks}/${created.id}/artifacts?limit=50`,
-    { token },
-  );
-  console.log('');
   console.log(
     `  user ${userId}, organization ${organizationId}, project ${projectId}`,
   );
   console.log(
     `  agent ${agentId}, service account ${serviceAccountId}, task ${created.id}`,
+  );
+
+  // The core promise: work assigned to an agent gets done by it.
+  const kairos = `${config.kairos}/v1/organizations/${organizationId}/projects/${projectId}/automations`;
+  const automationId = await step(
+    'Create an automation that starts agents on work they’re made responsible for (Kairos)',
+    async () =>
+      (
+        await call<Created>('POST', kairos, {
+          token,
+          body: {
+            name: `Work for ${run}`,
+            description: 'Made by the end-to-end flow.',
+            trigger: { type: 'ergon.work-assigned', agentId },
+            action: { serviceAccountId },
+          },
+        })
+      ).id,
+  );
+
+  const ergon = `${config.ergon}/v1/organizations/${organizationId}/work-items`;
+  const workItemId = await step(
+    'Create a work item in the project (Ergon)',
+    async () =>
+      (
+        await call<Created>('POST', ergon, {
+          token,
+          body: {
+            projectId,
+            type: 'task',
+            status: 'todo',
+            title: 'Welcome the new team',
+            description:
+              'Write one sentence welcoming the Platform team to Aether-os.',
+            expectedOutcome: 'A one-sentence welcome.',
+            needsReview: false,
+          },
+        })
+      ).id,
+  );
+
+  await step(
+    'Make the agent responsible for it (Ergon, once its copy of the agent is in)',
+    () =>
+      // Ergon copies Agora's agents from its events, as Hephaestus does.
+      eventually(
+        'Ergon to take the assignment',
+        async () => {
+          try {
+            return await call<Created>(
+              'POST',
+              `${ergon}/${workItemId}/assignments`,
+              {
+                token,
+                body: {
+                  assignee: { kind: 'agent', id: agentId },
+                  role: 'responsible',
+                  reason: 'The end-to-end flow.',
+                },
+              },
+            );
+          } catch (error) {
+            if (
+              error instanceof ApiError &&
+              error.code === 'UNKNOWN_ASSIGNEE'
+            ) {
+              return undefined;
+            }
+            throw error;
+          }
+        },
+        { timeoutMs: 30_000 },
+      ),
+  );
+
+  const workTaskId = await step(
+    'Kairos starts the agent on the work (its automation run, a task in Hephaestus)',
+    () =>
+      eventually(
+        'the automation to start a task',
+        async () => {
+          const runs = await call<Page<AutomationRun>>(
+            'GET',
+            `${kairos}/${automationId}/runs`,
+            { token },
+          );
+          const latest = runs.items[0];
+          if (
+            latest &&
+            (latest.status === 'rejected' || latest.status === 'skipped')
+          ) {
+            // Thrown on every try, so it's the reason given at the end.
+            throw new Error(
+              `The automation's run was ${latest.status}${latest.rejection ? `: ${latest.rejection.code} ${latest.rejection.message}` : ''}`,
+            );
+          }
+          return latest?.taskId ?? undefined;
+        },
+        { timeoutMs: 60_000 },
+      ),
+  );
+  console.log(
+    `  automation ${automationId}, work item ${workItemId}, task ${workTaskId}`,
+  );
+
+  await step('The agent finishes the work’s task (Hephaestus)', () =>
+    finishedTask(config, token, tasks, workTaskId),
+  );
+
+  const inReview = await step(
+    'Ergon follows the task: the work waits for a person’s review',
+    () =>
+      eventually(
+        'the work item to be in review',
+        async () => {
+          const executions = await call<Page<WorkExecution>>(
+            'GET',
+            `${ergon}/${workItemId}/executions`,
+            { token },
+          );
+          if (!executions.items.some((item) => item.taskId === workTaskId)) {
+            throw new Error('Ergon has no execution for the task yet');
+          }
+          const item = await call<WorkItem>('GET', `${ergon}/${workItemId}`, {
+            token,
+          });
+          if (item.status === 'done' || item.status === 'cancelled') {
+            throw new Error(`The work item is ${item.status}, not in review`);
+          }
+          return item.status === 'in_review' ? item : undefined;
+        },
+        { timeoutMs: 60_000 },
+      ),
+  );
+
+  await step('The person approves it: the work is done (Ergon)', async () => {
+    const done = await call<WorkItem>(
+      'POST',
+      `${ergon}/${workItemId}/transitions`,
+      {
+        token,
+        headers: { 'if-match': `"${inReview.version}"` },
+        body: { action: 'approve', reason: 'The agent’s answer is fine.' },
+      },
+    );
+    if (done.status !== 'done') {
+      throw new Error(`The work item is ${done.status} after approving it`);
+    }
+  });
+
+  console.log('\nThe agent completed the task, and the work assigned to it.');
+}
+
+/**
+ * Follows a task until it ends or waits for a person, prints its
+ * executions and artifacts, and fails unless it succeeded with a primary
+ * artifact.
+ */
+async function finishedTask(
+  config: FlowConfig,
+  token: string,
+  tasks: string,
+  taskId: string,
+): Promise<Task> {
+  const finished = await eventually(
+    'the task to finish',
+    async () => {
+      const task = await call<Task>('GET', `${tasks}/${taskId}`, { token });
+      if (FINISHED.has(task.status) || STUCK.has(task.status)) {
+        return task;
+      }
+      return undefined;
+    },
+    { timeoutMs: config.taskTimeoutMs, everyMs: 2000 },
+  );
+  const executions = await call<Page<Execution>>(
+    'GET',
+    `${tasks}/${taskId}/executions`,
+    { token },
+  );
+  const artifacts = await call<Page<Artifact>>(
+    'GET',
+    `${tasks}/${taskId}/artifacts?limit=50`,
+    { token },
   );
   for (const execution of executions.items) {
     console.log(
@@ -396,13 +573,12 @@ export async function runFlow(config: FlowConfig): Promise<void> {
       `  artifact ${artifact.kind} "${artifact.title}": ${artifact.status}${artifact.primary ? ', primary' : ''}`,
     );
   }
-
   if (finished.status !== 'succeeded' || !finished.primaryArtifactId) {
     throw new Error(
       `The task ended ${finished.status}${finished.failureReason ? ` (${finished.failureReason})` : ''}${finished.pausedFor ? `, paused for ${JSON.stringify(finished.pausedFor)}` : ''}, not succeeded with a primary artifact`,
     );
   }
-  console.log('\nThe agent completed the task.');
+  return finished;
 }
 
 const isMain =

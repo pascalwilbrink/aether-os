@@ -31,7 +31,7 @@ permissions:
 
 env:
   # What the flow needs (e2e/CLAUDE.md, Running it).
-  SERVICES: polis,pistis,agora,pylon,hephaestus,themis
+  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon
 
 jobs:
   flow:
@@ -67,7 +67,7 @@ jobs:
             -e AETHER_SERVICES="$SERVICES" \
             -e LOG_FORMAT=json \
             aether-os/all-in-one:flow
-          ports="3001 3003 3008 3011 3002 3016"
+          ports="3001 3003 3008 3011 3002 3016 3005 3013"
           for i in $(seq 1 90); do
             down=""
             for port in $ports; do
@@ -112,5 +112,5 @@ jobs:
       - name: Logs
         if: failure()
         run: |
-          docker logs aether 2>&1 | tail -n 600
+          docker logs aether 2>&1 | tail -n 1500
           docker compose logs --tail 100 opa opa-token
