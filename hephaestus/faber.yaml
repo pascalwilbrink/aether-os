@@ -21,6 +21,7 @@ pistisClient:
     - task-token
     - session-token
 calls:
+  - episteme
   - kriterion
   - loculus
   - polis

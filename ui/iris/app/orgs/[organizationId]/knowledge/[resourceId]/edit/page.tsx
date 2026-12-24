@@ -2,9 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { getKnowledgeResource, getKnowledgeVersion } from "@/lib/api/episteme";
+import {
+  getKnowledgeResource,
+  getKnowledgeVersion,
+  listConcepts,
+} from "@/lib/api/episteme";
 import { requireOrganization } from "@/lib/auth/current";
-import { STARTER_CONTENT } from "@/lib/episteme";
+import { STARTER_CONTENT, conceptFormValues } from "@/lib/episteme";
 
 import { DraftForm } from "../../knowledge-forms";
 
@@ -42,6 +46,21 @@ async function Edit({ params }: Props) {
     ? await getKnowledgeVersion(token, organizationId, resourceId, from.id)
     : null;
   const draft = resource.openVersion;
+  const isConcept = resource.knowledgeType === "concept";
+  // The published concepts it may name (not itself); none when Episteme can't list them.
+  const concepts = isConcept
+    ? await listConcepts(token, organizationId).then(
+        (page) =>
+          page.items
+            .filter((item) => item.resourceId !== resourceId)
+            .map((item) => ({
+              id: item.resourceId,
+              label: item.prefLabel,
+              definition: item.definition,
+            })),
+        () => [],
+      )
+    : undefined;
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -72,11 +91,13 @@ async function Edit({ params }: Props) {
           revision: draft?.revision,
         }}
         start={{
-          content: version?.content ?? STARTER_CONTENT,
+          content: version?.content ?? (isConcept ? "" : STARTER_CONTENT),
+          ...conceptFormValues(version?.fields),
           changeSummary: draft?.changeSummary ?? "",
           ...(draft || !version ? {} : { basedOnVersionId: version.id }),
         }}
         submitLabel={draft ? "Save the draft" : "Save as a draft"}
+        concepts={concepts}
       />
     </div>
   );

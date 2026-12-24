@@ -56,11 +56,7 @@ import { TaskRepositoryAccess } from './task-repository-access.js';
 import { PistisTaskTokens } from './pistis-task-tokens.js';
 import { FileStore, LoculusFileStore, NoFileStore } from './file-store.js';
 import { Judges, KriterionJudges, NoJudges } from './judges.js';
-import {
-  HttpKnowledgeBase,
-  KnowledgeBase,
-  NoKnowledgeBase,
-} from './knowledge-base.js';
+import { HttpKnowledgeBase, KnowledgeBase } from './knowledge-base.js';
 import { RepositoryCheckouts } from './repository-checkouts.js';
 import { SandboxFiles } from './sandbox-files.js';
 import { TaskInputs } from './task-inputs.js';
@@ -265,12 +261,15 @@ import {
       },
     },
     {
-      // The agents' knowledge tools, with SESHAT_URL.
+      // The agents' knowledge tools, with SESHAT_URL; the
+      // organization's concepts with EPISTEME_URL.
       provide: KnowledgeBase,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
-        const url = config.get('SESHAT_URL', { infer: true });
-        return url ? new HttpKnowledgeBase(url) : new NoKnowledgeBase();
+        return HttpKnowledgeBase.from({
+          seshat: config.get('SESHAT_URL', { infer: true }),
+          episteme: config.get('EPISTEME_URL', { infer: true }),
+        });
       },
     },
     {

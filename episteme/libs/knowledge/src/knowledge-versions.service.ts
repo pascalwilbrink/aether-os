@@ -11,7 +11,8 @@ import {
   type PageRequest,
 } from '@episteme/core';
 
-import { checksumOf, unifiedDiff } from './domain/index.js';
+import { canonicalJson, checksumOf, unifiedDiff } from './domain/index.js';
+import { storedFields } from './concept-fields.js';
 import type { KnowledgeVersionEntity } from './entities/index.js';
 import { NOT_INDEXED } from './entities/index.js';
 import { assertMatches, KnowledgeAccess } from './knowledge-access.service.js';
@@ -91,6 +92,7 @@ export class KnowledgeVersionsService {
     await this.access.assertWritable(resource);
     if (resource.openVersionId) throw draftExists();
     let content = request.content ?? null;
+    let requestedFields = request.fields;
     const basedOnVersionId = request.basedOnVersionId ?? null;
     if (basedOnVersionId) {
       const basedOn = await this.store.findVersion(
@@ -99,6 +101,7 @@ export class KnowledgeVersionsService {
       );
       if (!basedOn) throw unknownVersion(basedOnVersionId);
       content ??= basedOn.content;
+      if (requestedFields === undefined) requestedFields = basedOn.fields;
     }
     if (content === null) {
       throw new ValidationProblemException([
@@ -113,6 +116,11 @@ export class KnowledgeVersionsService {
     const actor = this.access.actor();
     const now = new Date();
     const stored = storedContent(content);
+    const fields = storedFields(
+      resourceId,
+      resource.knowledgeType,
+      requestedFields,
+    );
     const version: KnowledgeVersionEntity = {
       id: uuidv7(),
       organizationId,
@@ -120,7 +128,8 @@ export class KnowledgeVersionsService {
       number: resource.latestVersionNumber + 1,
       state: 'draft',
       content: stored,
-      checksum: checksumOf(stored),
+      ...fields,
+      checksum: checksumOf(stored, fields.fields),
       changeSummary: request.changeSummary ?? null,
       basedOnVersionId,
       authoredBy: actor,
@@ -184,15 +193,23 @@ export class KnowledgeVersionsService {
     if (version.state !== 'draft') throw notADraft();
     const content = storedContent(request.content);
     const changeSummary = request.changeSummary ?? null;
+    const fields = storedFields(
+      resourceId,
+      resource.knowledgeType,
+      request.fields === undefined ? version.fields : request.fields,
+    );
     if (
       content === version.content &&
-      changeSummary === version.changeSummary
+      changeSummary === version.changeSummary &&
+      canonicalJson(fields.fields) === canonicalJson(version.fields)
     ) {
       return this.mapper.toVersionResponse(version);
     }
     const now = new Date();
     version.content = content;
-    version.checksum = checksumOf(content);
+    version.fields = fields.fields;
+    version.labels = fields.labels;
+    version.checksum = checksumOf(content, fields.fields);
     version.changeSummary = changeSummary;
     version.revision += 1;
     version.updatedAt = now;

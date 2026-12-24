@@ -7,6 +7,7 @@ import { secondaryButtonClass } from "@aether-os/design";
 import { ActionButton } from "@/app/components/action-forms";
 import { ApiError } from "@/lib/api/http";
 import {
+  getConcept,
   getKnowledgeResource,
   getKnowledgeVersion,
   listKnowledgeReviews,
@@ -33,6 +34,7 @@ import {
   SubmitForm,
   WithdrawForm,
 } from "../knowledge-forms";
+import { ConceptView } from "./concept-view";
 import { Reviews } from "./reviews";
 
 type Props = PageProps<"/orgs/[organizationId]/knowledge/[resourceId]">;
@@ -59,34 +61,40 @@ async function Resource({ params }: Props) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const [directory, versions, published, open, reviews] = await Promise.all([
-    loadDirectory(token, organizationId),
-    listKnowledgeVersions(token, organizationId, resourceId),
-    resource.publishedVersion
-      ? getKnowledgeVersion(
-          token,
-          organizationId,
-          resourceId,
-          resource.publishedVersion.id,
-        )
-      : null,
-    resource.openVersion
-      ? getKnowledgeVersion(
-          token,
-          organizationId,
-          resourceId,
-          resource.openVersion.id,
-        )
-      : null,
-    resource.openVersion
-      ? listKnowledgeReviews(
-          token,
-          organizationId,
-          resourceId,
-          resource.openVersion.id,
-        )
-      : null,
-  ]);
+  const isConcept = resource.knowledgeType === "concept";
+  const [directory, versions, published, open, reviews, concept] =
+    await Promise.all([
+      loadDirectory(token, organizationId),
+      listKnowledgeVersions(token, organizationId, resourceId),
+      resource.publishedVersion
+        ? getKnowledgeVersion(
+            token,
+            organizationId,
+            resourceId,
+            resource.publishedVersion.id,
+          )
+        : null,
+      resource.openVersion
+        ? getKnowledgeVersion(
+            token,
+            organizationId,
+            resourceId,
+            resource.openVersion.id,
+          )
+        : null,
+      resource.openVersion
+        ? listKnowledgeReviews(
+            token,
+            organizationId,
+            resourceId,
+            resource.openVersion.id,
+          )
+        : null,
+      // A published concept's neighbours; without them when Episteme can't say.
+      isConcept && resource.publishedVersion
+        ? getConcept(token, organizationId, resourceId).catch(() => null)
+        : null,
+    ]);
   const ref = (versionId: string, revision?: number) => ({
     organizationId,
     resourceId,
@@ -206,6 +214,9 @@ async function Resource({ params }: Props) {
           {open.changeSummary ? (
             <p className="text-sm">{open.changeSummary}</p>
           ) : null}
+          {open.fields ? (
+            <ConceptView fields={open.fields} base={base} />
+          ) : null}
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {open.state === "draft"
               ? "A draft: its author or the stewards (owners, maintainers) edit it and submit it for review."
@@ -272,9 +283,18 @@ async function Resource({ params }: Props) {
                     : "Being indexed in Seshat."
                 : ""}
             </p>
-            <article className="whitespace-pre-wrap rounded-md border border-zinc-200 p-4 text-sm leading-relaxed dark:border-zinc-800">
-              {published.content}
-            </article>
+            {published.fields ? (
+              <ConceptView
+                fields={published.fields}
+                neighbours={concept}
+                base={base}
+              />
+            ) : null}
+            {published.content.trim() || !published.fields ? (
+              <article className="whitespace-pre-wrap rounded-md border border-zinc-200 p-4 text-sm leading-relaxed dark:border-zinc-800">
+                {published.content}
+              </article>
+            ) : null}
           </>
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">

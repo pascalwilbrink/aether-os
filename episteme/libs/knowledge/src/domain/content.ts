@@ -10,24 +10,64 @@ export function canonicalContent(content: string): string {
   return content.replace(/\r\n?/g, '\n');
 }
 
-/** SHA-256 of the canonical content, hex: what approvals and indexing are keyed by. */
-export function checksumOf(content: string): string {
-  return createHash('sha256').update(canonicalContent(content)).digest('hex');
+/**
+ * SHA-256 of the canonical content, hex: what approvals and indexing are
+ * keyed by. A version with fields (a concept's) covers their canonical JSON
+ * too, before the Markdown; without fields it's the Markdown's alone, as it
+ * always was.
+ */
+export function checksumOf(content: string, fields: unknown = null): string {
+  const hash = createHash('sha256');
+  if (fields !== null && fields !== undefined) {
+    hash.update(canonicalJson(fields)).update('\n\u0000\n');
+  }
+  return hash.update(canonicalContent(content)).digest('hex');
 }
 
-/** A unified diff from one version's Markdown to another's; empty when they're the same. */
-export function unifiedDiff(
-  from: { number: number; content: string },
-  to: { number: number; content: string },
-): string {
-  if (from.content === to.content) {
+/** JSON with object keys sorted, so equal values always serialize alike. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item as Record<string, unknown>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : item,
+  );
+}
+
+interface Diffable {
+  number: number;
+  content: string;
+  fields?: unknown;
+}
+
+/** What a version's diff compares: its fields (as indented JSON) above its Markdown. */
+function diffText(version: Diffable): string {
+  if (version.fields === null || version.fields === undefined) {
+    return version.content;
+  }
+  const fields = JSON.stringify(
+    JSON.parse(canonicalJson(version.fields)),
+    null,
+    2,
+  );
+  return `${fields}\n---\n${version.content}`;
+}
+
+/** A unified diff from one version's Markdown (and fields) to another's; empty when they're the same. */
+export function unifiedDiff(from: Diffable, to: Diffable): string {
+  const before = diffText(from);
+  const after = diffText(to);
+  if (before === after) {
     return '';
   }
   return createTwoFilesPatch(
     `version ${from.number}`,
     `version ${to.number}`,
-    from.content,
-    to.content,
+    before,
+    after,
     undefined,
     undefined,
     { context: 3 },

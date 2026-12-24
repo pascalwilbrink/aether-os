@@ -23,3 +23,23 @@ describe('content', () => {
     ).toBe('');
   });
 });
+
+describe('content with fields', () => {
+  it('keeps the Markdown-only checksum and covers fields in key order', () => {
+    expect(checksumOf('x', null)).toBe(checksumOf('x'));
+    expect(checksumOf('x', { a: 1, b: 2 })).toBe(
+      checksumOf('x', { b: 2, a: 1 }),
+    );
+    expect(checksumOf('x', { a: 1 })).not.toBe(checksumOf('x'));
+    expect(checksumOf('x', { a: 1 })).not.toBe(checksumOf('x', { a: 2 }));
+  });
+
+  it('diffs fields above the Markdown', () => {
+    const diff = unifiedDiff(
+      { number: 1, content: 'same', fields: { definition: 'Old.' } },
+      { number: 2, content: 'same', fields: { definition: 'New.' } },
+    );
+    expect(diff).toContain('-  "definition": "Old."');
+    expect(diff).toContain('+  "definition": "New."');
+  });
+});

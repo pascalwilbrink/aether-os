@@ -9,6 +9,8 @@ import {
 import {
   KnowledgeBase,
   KnowledgeError,
+  type Concept,
+  type ConceptMatches,
   type KnowledgeItem,
   type KnowledgePassages,
   type KnowledgeProposal,
@@ -53,6 +55,9 @@ export function knowledgeItem(
  */
 export class FakeKnowledgeBase extends KnowledgeBase {
   available = false;
+  /** Episteme's concepts: off unless set. */
+  vocabulary = false;
+  readonly concepts = new Map<string, Concept>();
   readonly items = new Map<string, KnowledgeItem>();
   results: KnowledgeSearchResults = { results: [], semantic: true };
   passagesOf = new Map<string, KnowledgePassages['items']>();
@@ -89,6 +94,54 @@ export class FakeKnowledgeBase extends KnowledgeBase {
       items: all.slice(from, next),
       nextCursor: next < all.length ? String(next) : null,
     });
+  }
+
+  /** The concepts whose labels are the term, as Episteme's lookup would find them. */
+  defineTerm(scope: KnowledgeScope, term: string): Promise<ConceptMatches> {
+    this.calls.push({ method: 'defineTerm', scope, input: term });
+    const key = term.toLowerCase();
+    const items = [...this.concepts.values()]
+      .filter((concept) =>
+        [concept.prefLabel, ...concept.altLabels].some(
+          (label) => label.toLowerCase() === key,
+        ),
+      )
+      .map(
+        ({
+          resourceId,
+          versionId,
+          versionNumber,
+          projectId,
+          departmentId,
+          scopes,
+          prefLabel,
+          altLabels,
+          definition,
+        }) => ({
+          resourceId,
+          versionId,
+          versionNumber,
+          projectId,
+          departmentId,
+          scopes,
+          prefLabel,
+          altLabels,
+          definition,
+          match: (prefLabel.toLowerCase() === key
+            ? 'prefLabel'
+            : 'altLabel') as 'prefLabel' | 'altLabel',
+          appliesHere: true,
+        }),
+      );
+    return Promise.resolve({ items, nextCursor: null });
+  }
+
+  concept(scope: KnowledgeScope, conceptId: string): Promise<Concept> {
+    this.calls.push({ method: 'concept', scope, input: conceptId });
+    const concept = this.concepts.get(conceptId);
+    return concept
+      ? Promise.resolve(concept)
+      : Promise.reject(new KnowledgeError('Episteme answered 404'));
   }
 
   propose(

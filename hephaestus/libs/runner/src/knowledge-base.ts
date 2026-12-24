@@ -1,13 +1,19 @@
 import {
+  createEpistemeHttpClient,
   createSeshatHttpClient,
+  EpistemeApi,
   fetchFailure,
   SeshatApi,
 } from '@hephaestus/core';
 
-/** Where a task's knowledge is: its project, read with its own token. */
+/**
+ * Where a task's knowledge is: its project, read with its own token; the
+ * work's department, when it has one, ranks the organization's concepts.
+ */
 export interface KnowledgeScope {
   organizationId: string;
   projectId: string;
+  departmentId?: string | null;
   token: string;
 }
 
@@ -16,6 +22,8 @@ export type KnowledgeSearchResults = SeshatApi.KnowledgeSearchResponse;
 export type KnowledgeItem = SeshatApi.KnowledgeItemResponse;
 export type KnowledgePassages = SeshatApi.KnowledgePassagePage;
 export type KnowledgeProposal = SeshatApi.CreateKnowledgeItemRequest;
+export type ConceptMatches = EpistemeApi.ConceptPage;
+export type Concept = EpistemeApi.ConceptResponse;
 
 /** What Seshat answered instead: the agent sees it as its tool's error. */
 export class KnowledgeError extends Error {
@@ -32,9 +40,23 @@ export class KnowledgeError extends Error {
  * (`knowledge:read`; `knowledge:write` to propose, which a task's service
  * account can only do as a proposal). `NoKnowledgeBase` without
  * `SESHAT_URL`: the agent gets no knowledge tools.
+ *
+ * With `EPISTEME_URL`, also the organization's vocabulary (`vocabulary`:
+ * Episteme's published concepts, episteme/CLAUDE.md, Concepts), read with
+ * the same token: what a term means here, and a concept's neighbours.
  */
 export abstract class KnowledgeBase {
+  /** Seshat's knowledge: search, read, propose. */
   abstract readonly available: boolean;
+  /** Episteme's concepts: define a term, a concept's neighbours. */
+  abstract readonly vocabulary: boolean;
+
+  abstract defineTerm(
+    scope: KnowledgeScope,
+    term: string,
+  ): Promise<ConceptMatches>;
+
+  abstract concept(scope: KnowledgeScope, conceptId: string): Promise<Concept>;
 
   abstract search(
     scope: KnowledgeScope,
@@ -55,9 +77,10 @@ export abstract class KnowledgeBase {
   ): Promise<KnowledgeItem>;
 }
 
-/** No Seshat: no knowledge tools. */
+/** No Seshat and no Episteme: no knowledge tools. */
 export class NoKnowledgeBase extends KnowledgeBase {
   readonly available = false;
+  readonly vocabulary = false;
 
   private none(): Promise<never> {
     return Promise.reject(new KnowledgeError('No Seshat is configured'));
@@ -67,17 +90,70 @@ export class NoKnowledgeBase extends KnowledgeBase {
   get = () => this.none();
   passages = () => this.none();
   propose = () => this.none();
+  defineTerm = () => this.none();
+  concept = () => this.none();
 }
 
-/** Seshat's API, with the generated client. */
+/** Seshat's API (and Episteme's, for concepts), with the generated clients. */
 export class HttpKnowledgeBase extends KnowledgeBase {
-  readonly available = true;
+  readonly available: boolean;
+  readonly vocabulary: boolean;
 
   constructor(
-    private readonly baseUrl: string,
+    private readonly baseUrl: string | undefined,
     private readonly timeoutMs = 15_000,
+    private readonly epistemeUrl?: string,
   ) {
     super();
+    this.available = Boolean(baseUrl);
+    this.vocabulary = Boolean(epistemeUrl);
+  }
+
+  /** Configured from `SESHAT_URL` and `EPISTEME_URL`: none without either. */
+  static from(urls: { seshat?: string; episteme?: string }): KnowledgeBase {
+    return urls.seshat || urls.episteme
+      ? new HttpKnowledgeBase(urls.seshat, undefined, urls.episteme)
+      : new NoKnowledgeBase();
+  }
+
+  /** The concepts a term names, the ones applying in the task's project (or the work's department) first. */
+  async defineTerm(
+    scope: KnowledgeScope,
+    term: string,
+  ): Promise<ConceptMatches> {
+    return this.ask('Episteme', this.episteme(scope), (client) =>
+      EpistemeApi.listConcepts({
+        client,
+        path: { organizationId: scope.organizationId },
+        query: {
+          label: term,
+          projectId: scope.projectId,
+          ...(scope.departmentId ? { departmentId: scope.departmentId } : {}),
+          limit: 10,
+        },
+      }),
+    );
+  }
+
+  async concept(scope: KnowledgeScope, conceptId: string): Promise<Concept> {
+    return this.ask('Episteme', this.episteme(scope), (client) =>
+      EpistemeApi.getConcept({
+        client,
+        path: { organizationId: scope.organizationId, resourceId: conceptId },
+      }),
+    );
+  }
+
+  private episteme(scope: KnowledgeScope) {
+    if (!this.epistemeUrl) {
+      throw new KnowledgeError('No Episteme is configured');
+    }
+    return createEpistemeHttpClient({
+      baseUrl: this.epistemeUrl,
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: AbortSignal.timeout(this.timeoutMs) }),
+      auth: () => scope.token,
+    });
   }
 
   search(
@@ -118,34 +194,48 @@ export class HttpKnowledgeBase extends KnowledgeBase {
     );
   }
 
-  private async call<T>(
+  private call<T>(
     scope: KnowledgeScope,
     request: (
       client: ReturnType<typeof createSeshatHttpClient>,
       path: { organizationId: string; projectId: string },
-    ) => Promise<{ data?: T; error?: unknown; response?: Response }>,
+    ) => Promise<Answer<T>>,
   ): Promise<T> {
+    if (!this.baseUrl) {
+      return Promise.reject(new KnowledgeError('No Seshat is configured'));
+    }
     const client = createSeshatHttpClient({
       baseUrl: this.baseUrl,
       fetch: (input, init) =>
         fetch(input, { ...init, signal: AbortSignal.timeout(this.timeoutMs) }),
       auth: () => scope.token,
     });
-    let result: Awaited<ReturnType<typeof request>>;
-    try {
-      result = await request(client, {
+    return this.ask('Seshat', client, (c) =>
+      request(c, {
         organizationId: scope.organizationId,
         projectId: scope.projectId,
-      });
+      }),
+    );
+  }
+
+  /** The answer's body, or what the service answered instead as a `KnowledgeError`. */
+  private async ask<C, T>(
+    service: string,
+    client: C,
+    request: (client: C) => Promise<Answer<T>>,
+  ): Promise<T> {
+    let result: Answer<T>;
+    try {
+      result = await request(client);
     } catch (error) {
       throw new KnowledgeError(
-        `Seshat could not be reached: ${fetchFailure(error)}`,
+        `${service} could not be reached: ${fetchFailure(error)}`,
       );
     }
     const { data, error, response } = result;
     if (!response) {
       throw new KnowledgeError(
-        `Seshat could not be reached: ${fetchFailure(error)}`,
+        `${service} could not be reached: ${fetchFailure(error)}`,
       );
     }
     if (response.ok && data !== undefined) {
@@ -153,7 +243,9 @@ export class HttpKnowledgeBase extends KnowledgeBase {
     }
     const problem = (error ?? {}) as { code?: string; detail?: string };
     throw new KnowledgeError(
-      `Seshat answered ${response.status}${problem.code ? ` ${problem.code}` : ''}${problem.detail ? `: ${problem.detail}` : ''}`,
+      `${service} answered ${response.status}${problem.code ? ` ${problem.code}` : ''}${problem.detail ? `: ${problem.detail}` : ''}`,
     );
   }
 }
+
+type Answer<T> = { data?: T; error?: unknown; response?: Response };

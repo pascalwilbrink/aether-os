@@ -30,10 +30,12 @@ import type {
   KnowledgeVersionEntity,
 } from './entities/index.js';
 import { NOT_INDEXED } from './entities/index.js';
+import { storedFields } from './concept-fields.js';
 import { assertMatches, KnowledgeAccess } from './knowledge-access.service.js';
 import { KnowledgeAudit } from './knowledge-audit.service.js';
 import { resourceEvent } from './knowledge-events.js';
 import {
+  conceptInUse,
   invalidTransition,
   ownerRequired,
   resourcePublished,
@@ -93,8 +95,14 @@ export class KnowledgeResourcesService {
     const actor = this.access.actor();
     const now = new Date();
     const content = storedContent(request.content);
+    const resourceId = uuidv7();
+    const fields = storedFields(
+      resourceId,
+      request.knowledgeType,
+      request.fields,
+    );
     const resource: KnowledgeResourceEntity = {
-      id: uuidv7(),
+      id: resourceId,
       organizationId,
       ...owner,
       knowledgeType: request.knowledgeType,
@@ -121,7 +129,8 @@ export class KnowledgeResourcesService {
       number: 1,
       state: 'draft',
       content,
-      checksum: checksumOf(content),
+      ...fields,
+      checksum: checksumOf(content, fields.fields),
       changeSummary: request.changeSummary ?? null,
       basedOnVersionId: null,
       authoredBy: actor,
@@ -359,6 +368,16 @@ export class KnowledgeResourcesService {
     const status = nextResourceStatus(resource.status, 'archive');
     if (!status)
       throw invalidTransition('Archiving the resource', resource.status);
+    if (resource.knowledgeType === 'concept') {
+      const naming = await this.store.conceptsNaming(
+        organizationId,
+        resourceId,
+        'broader',
+      );
+      if (naming.length > 0) {
+        throw conceptInUse(naming.map(({ resource }) => resource.id));
+      }
+    }
     const actor = this.access.actor();
     const now = this.touch(resource);
     const withdrawnVersionId = resource.publishedVersionId;

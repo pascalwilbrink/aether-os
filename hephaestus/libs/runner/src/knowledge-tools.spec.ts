@@ -1,6 +1,11 @@
 import type { PinnedKnowledge } from '@hephaestus/tasks';
 
-import { withPinnedContext } from './knowledge-tools.js';
+import type { Concept, KnowledgeBase } from './knowledge-base.js';
+import {
+  conceptTools,
+  withPinnedContext,
+  withVocabulary,
+} from './knowledge-tools.js';
 
 const pinned = (overrides: Partial<PinnedKnowledge>): PinnedKnowledge => ({
   kind: 'knowledge',
@@ -60,5 +65,139 @@ describe('withPinnedContext', () => {
         false,
       ),
     ).toContain("Documents (their text isn't available in this run):");
+  });
+});
+
+describe('conceptTools', () => {
+  const concept = (
+    overrides: Partial<Concept> & Pick<Concept, 'resourceId' | 'prefLabel'>,
+  ): Concept => ({
+    versionId: 'v-1',
+    versionNumber: 1,
+    projectId: null,
+    departmentId: null,
+    scopes: [],
+    altLabels: [],
+    definition: 'Defined.',
+    match: null,
+    appliesHere: null,
+    hiddenLabels: [],
+    examples: [],
+    exactMatch: [],
+    closeMatch: [],
+    schemaRef: null,
+    broader: [],
+    narrower: [],
+    related: [],
+    ...overrides,
+  });
+
+  const scope = {
+    organizationId: 'org',
+    projectId: 'project',
+    departmentId: 'department',
+    token: 'task-token',
+  };
+
+  const base = (concepts: Concept[]) => {
+    const byId = new Map(concepts.map((c) => [c.resourceId, c]));
+    const calls: unknown[] = [];
+    const knowledge = {
+      available: false,
+      vocabulary: true,
+      defineTerm: (s: unknown, term: string) => {
+        calls.push(['defineTerm', s, term]);
+        return Promise.resolve({
+          items: concepts
+            .filter((c) => [c.prefLabel, ...c.altLabels].includes(term))
+            .map((c) => ({
+              ...c,
+              match: 'altLabel' as const,
+              appliesHere: true,
+            })),
+          nextCursor: null,
+        });
+      },
+      concept: (s: unknown, id: string) => {
+        calls.push(['concept', s, id]);
+        return Promise.resolve(byId.get(id)!);
+      },
+    } as unknown as KnowledgeBase;
+    return { knowledge, calls };
+  };
+
+  it('defines a term with its examples and counterexamples, in the task’s context', async () => {
+    const { knowledge, calls } = base([
+      concept({
+        resourceId: 'p1',
+        prefLabel: 'P1 incident',
+        altLabels: ['P1'],
+        definition: 'Stops customers working.',
+        broader: [{ resourceId: 'i', prefLabel: 'Incident', definition: 'x' }],
+        examples: [
+          { text: 'Checkout is down.', counterexample: false },
+          { text: 'A typo.', counterexample: true },
+        ],
+      }),
+    ]);
+    const tools = conceptTools(knowledge, scope);
+    const answer = await tools.define_term.execute!(
+      { term: 'P1' },
+      {} as never,
+    );
+    expect(answer).toEqual({
+      term: 'P1',
+      ambiguous: false,
+      concepts: [
+        {
+          conceptId: 'p1',
+          version: 1,
+          label: 'P1 incident',
+          otherLabels: ['P1'],
+          definition: 'Stops customers working.',
+          broader: ['Incident'],
+          examples: ['Checkout is down.'],
+          counterexamples: ['A typo.'],
+          matchedBy: 'altLabel',
+          appliesHere: true,
+        },
+      ],
+    });
+    expect(calls[0]).toEqual(['defineTerm', scope, 'P1']);
+  });
+
+  it('says a term is ambiguous, and gives a concept’s neighbours', async () => {
+    const { knowledge } = base([
+      concept({ resourceId: 'a', prefLabel: 'Customer' }),
+      concept({
+        resourceId: '00000000-0000-7000-8000-0000000000b0',
+        prefLabel: 'Customer',
+        narrower: [
+          { resourceId: 'c', prefLabel: 'Key account', definition: 'Big.' },
+        ],
+      }),
+    ]);
+    const tools = conceptTools(knowledge, scope);
+    const answer = (await tools.define_term.execute!(
+      { term: 'Customer' },
+      {} as never,
+    )) as { ambiguous: boolean; concepts: unknown[] };
+    expect(answer.ambiguous).toBe(true);
+    expect(answer.concepts).toHaveLength(2);
+    const related = await tools.related_concepts.execute!(
+      { conceptId: '00000000-0000-7000-8000-0000000000b0' },
+      {} as never,
+    );
+    expect(related).toMatchObject({
+      conceptId: '00000000-0000-7000-8000-0000000000b0',
+      narrower: [{ resourceId: 'c', prefLabel: 'Key account' }],
+      broader: [],
+      related: [],
+    });
+  });
+
+  it('adds the vocabulary to the prompt only when it is there', () => {
+    expect(withVocabulary('Do it.', false)).toBe('Do it.');
+    expect(withVocabulary('Do it.', true)).toContain('define_term');
   });
 });

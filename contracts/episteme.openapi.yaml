@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Episteme API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Knowledge governance (`../episteme/CLAUDE.md`): the organization's
     authoritative knowledge as **resources** (a policy, a procedure, a
@@ -48,6 +48,13 @@ info:
     returns each passage with its resource and version, which callers can
     check here.
 
+    **Concepts** (`../episteme/CLAUDE.md`, Concepts): the organization's
+    vocabulary, resources of type `concept` whose versions carry `fields`
+    (labels, a definition, examples, broader and related concepts) beside
+    the Markdown. They're written and reviewed like any resource; the
+    `concepts` paths read their published versions: lookup by label, one
+    concept with its broader, narrower and related ones.
+
     Content is untrusted input: stored and served as data, redacted of
     secrets before it is stored, never instructions.
 
@@ -66,6 +73,7 @@ tags:
   - name: reviews
   - name: stewardship
   - name: audit
+  - name: concepts
 
 paths:
   /v1/organizations/{organizationId}/knowledge/resources:
@@ -644,6 +652,71 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/concepts:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [concepts]
+      operationId: listConcepts
+      x-permission: "`org:knowledge:read` (a project's concepts: the project's `knowledge:read`)"
+      description: |
+        Published concepts the caller may read. With `label`, those whose
+        preferred, alternative or hidden labels are that label (case and
+        accents ignored), at most 50, no further page: with `projectId` or
+        `departmentId`, the ones that apply there first (owned there, scoped
+        there, or the organization's without scopes), then the rest, marked
+        (`appliesHere`). Without `label`, every concept, a page at a time,
+        by preferred label.
+      parameters:
+        - name: label
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: projectId
+          in: query
+          required: false
+          description: The caller's context, for ranking (not a filter).
+          schema: { type: string, format: uuid }
+        - name: departmentId
+          in: query
+          required: false
+          description: The caller's context, for ranking (not a filter).
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The concepts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConceptPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/concepts/{resourceId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [concepts]
+      operationId: getConcept
+      x-permission: "`org:knowledge:read` (or the project's equivalent)"
+      description: |
+        A concept's published version: its fields, and its broader,
+        narrower (the published concepts naming it as broader) and related
+        concepts, each with its label and definition, as far as the caller
+        may read them. 404 for a resource that isn't a published concept.
+      responses:
+        "200":
+          description: The concept
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConceptResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
 components:
   parameters:
     OrganizationId:
@@ -716,7 +789,13 @@ components:
         `RESOURCE_ARCHIVED`; `RESOURCE_PUBLISHED` (deleting one that was
         published); `OWNER_REQUIRED`; `UNKNOWN_PERSON` (not an active person
         of the organization); `UNKNOWN_VERSION` (`basedOnVersionId` or
-        `against` isn't a version of this resource).
+        `against` isn't a version of this resource); for concepts, on
+        submit: `UNKNOWN_CONCEPT` (a concept named in `broader` or
+        `related` isn't a published concept the owner can see),
+        `CONCEPT_CYCLE` (`broader` would lead back to it),
+        `CONCEPT_LABEL_TAKEN` (a concept of the same owner, applying where
+        it does, has the same preferred label), and on archive
+        `CONCEPT_IN_USE` (published concepts name it as broader).
       enum:
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
@@ -731,6 +810,10 @@ components:
         - OWNER_REQUIRED
         - UNKNOWN_PERSON
         - UNKNOWN_VERSION
+        - UNKNOWN_CONCEPT
+        - CONCEPT_CYCLE
+        - CONCEPT_LABEL_TAKEN
+        - CONCEPT_IN_USE
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -791,6 +874,7 @@ components:
         - research
         - principle
         - reference
+        - concept
     KnowledgeResourceStatus:
       type: string
       description: |
@@ -876,6 +960,7 @@ components:
           maxItems: 100
           items: { $ref: "#/components/schemas/KnowledgeSteward" }
         content: { $ref: "#/components/schemas/MarkdownContent" }
+        fields: { $ref: "#/components/schemas/VersionFields" }
         changeSummary: { type: [string, "null"], maxLength: 500 }
     KnowledgeResourceUpdateRequest:
       type: object
@@ -1009,7 +1094,7 @@ components:
         state: { $ref: "#/components/schemas/KnowledgeVersionState" }
         checksum:
           type: string
-          description: SHA-256 of the content (hex), what an approval is recorded against and Seshat indexes by.
+          description: SHA-256 of the content (hex), and of the `fields` for a type that has them, what an approval is recorded against and Seshat indexes by.
           pattern: "^[0-9a-f]{64}$"
         changeSummary: { type: [string, "null"] }
         basedOnVersionId:
@@ -1063,9 +1148,10 @@ components:
       allOf:
         - $ref: "#/components/schemas/KnowledgeVersionSummary"
         - type: object
-          required: [content]
+          required: [content, fields]
           properties:
             content: { $ref: "#/components/schemas/MarkdownContent" }
+            fields: { $ref: "#/components/schemas/VersionFields" }
     KnowledgeVersionPage:
       type: object
       required: [items, nextCursor]
@@ -1087,6 +1173,10 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/MarkdownContent"
+        fields:
+          description: For a type with fields; copied from `basedOnVersionId` when left out with `content`.
+          allOf:
+            - $ref: "#/components/schemas/VersionFields"
         changeSummary: { type: [string, "null"], maxLength: 500 }
     KnowledgeVersionUpdateRequest:
       type: object
@@ -1094,6 +1184,10 @@ components:
       required: [content]
       properties:
         content: { $ref: "#/components/schemas/MarkdownContent" }
+        fields:
+          description: For a type with fields (required for a concept); left out, they stay as they are.
+          allOf:
+            - $ref: "#/components/schemas/VersionFields"
         changeSummary: { type: [string, "null"], maxLength: 500 }
     KnowledgeVersionDiff:
       type: object
@@ -1233,3 +1327,176 @@ components:
           type: array
           items: { $ref: "#/components/schemas/KnowledgeAuditEntry" }
         nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
+    # ---------- concepts ----------
+    VersionFields:
+      description: |
+        A version's structured fields, for a knowledge type that has them
+        (only `concept` so far, required there), versioned and checksummed
+        with the Markdown; null for every other type (`400` when given).
+      oneOf:
+        - type: "null"
+        - $ref: "#/components/schemas/ConceptFields"
+    ConceptLabel:
+      type: string
+      minLength: 1
+      maxLength: 200
+    ConceptExample:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
+        counterexample:
+          type: boolean
+          description: An example of what it is not.
+          default: false
+    ConceptFields:
+      type: object
+      description: A concept's meaning, in SKOS's terms (`../episteme/CLAUDE.md`, Concepts). The resource's `title` follows `prefLabel` when a version is published.
+      additionalProperties: false
+      required: [prefLabel, definition]
+      properties:
+        prefLabel: { $ref: "#/components/schemas/ConceptLabel" }
+        altLabels:
+          type: array
+          maxItems: 30
+          description: Synonyms, abbreviations, old names.
+          items: { $ref: "#/components/schemas/ConceptLabel" }
+        hiddenLabels:
+          type: array
+          maxItems: 30
+          description: Misspellings and forms only lookup matches; never shown.
+          items: { $ref: "#/components/schemas/ConceptLabel" }
+        definition:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: One to three sentences, plain text.
+        examples:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/ConceptExample" }
+        broader:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Concepts (resource IDs) it is a kind or part of.
+          items: { type: string, format: uuid }
+        related:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: Concepts (resource IDs) worth reading with it.
+          items: { type: string, format: uuid }
+        exactMatch:
+          type: array
+          maxItems: 10
+          description: The same concept in an external vocabulary (IRIs).
+          items: { type: string, format: uri, maxLength: 500 }
+        closeMatch:
+          type: array
+          maxItems: 10
+          description: A near concept in an external vocabulary (IRIs).
+          items: { type: string, format: uri, maxLength: 500 }
+        schemaRef:
+          type: [string, "null"]
+          maxLength: 500
+          description: The JSON Schema of the data it names (a URL or a contracts reference).
+    ConceptMatch:
+      type: string
+      description: Which of its labels matched `label`.
+      enum: [prefLabel, altLabel, hiddenLabel]
+    ConceptSummary:
+      type: object
+      required:
+        [
+          resourceId,
+          versionId,
+          versionNumber,
+          projectId,
+          departmentId,
+          scopes,
+          prefLabel,
+          altLabels,
+          definition,
+          match,
+          appliesHere,
+        ]
+      properties:
+        resourceId: { type: string, format: uuid }
+        versionId: { type: string, format: uuid, description: Its published version. }
+        versionNumber: { type: integer, minimum: 1 }
+        projectId: { type: [string, "null"], format: uuid }
+        departmentId: { type: [string, "null"], format: uuid }
+        scopes:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeScope" }
+        prefLabel: { type: string }
+        altLabels:
+          type: array
+          items: { type: string }
+        definition: { type: string }
+        match:
+          description: How it matched `label`; null without one.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ConceptMatch"
+        appliesHere:
+          type: [boolean, "null"]
+          description: Whether it applies in the `projectId` or `departmentId` given; null without either.
+    ConceptPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ConceptSummary" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+    ConceptRef:
+      type: object
+      description: A neighbouring concept, as far as the caller may read it.
+      required: [resourceId, prefLabel, definition]
+      properties:
+        resourceId: { type: string, format: uuid }
+        prefLabel: { type: string }
+        definition: { type: string }
+    ConceptResponse:
+      allOf:
+        - $ref: "#/components/schemas/ConceptSummary"
+        - type: object
+          required:
+            [
+              hiddenLabels,
+              examples,
+              exactMatch,
+              closeMatch,
+              schemaRef,
+              broader,
+              narrower,
+              related,
+            ]
+          properties:
+            hiddenLabels:
+              type: array
+              items: { type: string }
+            examples:
+              type: array
+              items: { $ref: "#/components/schemas/ConceptExample" }
+            exactMatch:
+              type: array
+              items: { type: string }
+            closeMatch:
+              type: array
+              items: { type: string }
+            schemaRef: { type: [string, "null"] }
+            broader:
+              type: array
+              items: { $ref: "#/components/schemas/ConceptRef" }
+            narrower:
+              type: array
+              description: The published concepts naming it as broader.
+              items: { $ref: "#/components/schemas/ConceptRef" }
+            related:
+              type: array
+              items: { $ref: "#/components/schemas/ConceptRef" }

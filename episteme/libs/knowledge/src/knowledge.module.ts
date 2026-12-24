@@ -12,6 +12,8 @@ import {
 } from './entities/index.js';
 import { KnowledgeAccess } from './knowledge-access.service.js';
 import { KnowledgeAudit } from './knowledge-audit.service.js';
+import { KnowledgeConceptsController } from './knowledge-concepts.controller.js';
+import { KnowledgeConceptsService } from './knowledge-concepts.service.js';
 import { KnowledgeResourcesController } from './knowledge-resources.controller.js';
 import { KnowledgeResourcesService } from './knowledge-resources.service.js';
 import { KnowledgeReviewsService } from './knowledge-reviews.service.js';
@@ -21,7 +23,7 @@ import { KnowledgeMapper } from './knowledge.mapper.js';
 import { KnowledgeIndexingListener } from './knowledge-indexing.listener.js';
 import { KnowledgeStore } from './knowledge.store.js';
 
-/** Knowledge resources, their versions, review, publication and audit. */
+/** Knowledge resources, their versions, review, publication and audit; concepts. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -33,7 +35,11 @@ import { KnowledgeStore } from './knowledge.store.js';
     PersonsModule,
     TenancyModule,
   ],
-  controllers: [KnowledgeResourcesController, KnowledgeVersionsController],
+  controllers: [
+    KnowledgeResourcesController,
+    KnowledgeVersionsController,
+    KnowledgeConceptsController,
+  ],
   providers: [
     KnowledgeStore,
     KnowledgeAudit,
@@ -42,6 +48,7 @@ import { KnowledgeStore } from './knowledge.store.js';
     KnowledgeResourcesService,
     KnowledgeVersionsService,
     KnowledgeReviewsService,
+    KnowledgeConceptsService,
     KnowledgeIndexingListener,
   ],
 })

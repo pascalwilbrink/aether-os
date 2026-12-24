@@ -14,7 +14,13 @@ export type Problem = CommonOpenapiProblem;
  * `RESOURCE_ARCHIVED`; `RESOURCE_PUBLISHED` (deleting one that was
  * published); `OWNER_REQUIRED`; `UNKNOWN_PERSON` (not an active person
  * of the organization); `UNKNOWN_VERSION` (`basedOnVersionId` or
- * `against` isn't a version of this resource).
+ * `against` isn't a version of this resource); for concepts, on
+ * submit: `UNKNOWN_CONCEPT` (a concept named in `broader` or
+ * `related` isn't a published concept the owner can see),
+ * `CONCEPT_CYCLE` (`broader` would lead back to it),
+ * `CONCEPT_LABEL_TAKEN` (a concept of the same owner, applying where
+ * it does, has the same preferred label), and on archive
+ * `CONCEPT_IN_USE` (published concepts name it as broader).
  *
  */
 export type DomainErrorCode =
@@ -30,7 +36,11 @@ export type DomainErrorCode =
   | 'RESOURCE_PUBLISHED'
   | 'OWNER_REQUIRED'
   | 'UNKNOWN_PERSON'
-  | 'UNKNOWN_VERSION';
+  | 'UNKNOWN_VERSION'
+  | 'UNKNOWN_CONCEPT'
+  | 'CONCEPT_CYCLE'
+  | 'CONCEPT_LABEL_TAKEN'
+  | 'CONCEPT_IN_USE';
 
 /**
  * Problem details for a business-rule violation.
@@ -85,7 +95,8 @@ export type KnowledgeType =
   | 'faq'
   | 'research'
   | 'principle'
-  | 'reference';
+  | 'reference'
+  | 'concept';
 
 /**
  * `draft` (never published), `active` (has a published, authoritative
@@ -154,6 +165,7 @@ export type KnowledgeResourceCreateRequest = {
   scopes?: Array<KnowledgeScope>;
   stewards: Array<KnowledgeSteward>;
   content: MarkdownContent;
+  fields?: VersionFields;
   changeSummary?: string | null;
 };
 
@@ -230,7 +242,7 @@ export type KnowledgeVersionSummary = {
   number: number;
   state: KnowledgeVersionState;
   /**
-   * SHA-256 of the content (hex), what an approval is recorded against and Seshat indexes by.
+   * SHA-256 of the content (hex), and of the `fields` for a type that has them, what an approval is recorded against and Seshat indexes by.
    */
   checksum: string;
   changeSummary: string | null;
@@ -281,6 +293,7 @@ export type KnowledgeVersionIndexing = {
 
 export type KnowledgeVersionResponse = KnowledgeVersionSummary & {
   content: MarkdownContent;
+  fields: VersionFields;
 };
 
 export type KnowledgeVersionPage = {
@@ -297,11 +310,19 @@ export type KnowledgeVersionCreateRequest = {
    * Required without `basedOnVersionId`.
    */
   content?: null | MarkdownContent;
+  /**
+   * For a type with fields; copied from `basedOnVersionId` when left out with `content`.
+   */
+  fields?: VersionFields;
   changeSummary?: string | null;
 };
 
 export type KnowledgeVersionUpdateRequest = {
   content: MarkdownContent;
+  /**
+   * For a type with fields (required for a concept); left out, they stay as they are.
+   */
+  fields?: VersionFields;
   changeSummary?: string | null;
 };
 
@@ -413,6 +434,120 @@ export type KnowledgeAuditEntry = {
 export type KnowledgeAuditPage = {
   items: Array<KnowledgeAuditEntry>;
   nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * A version's structured fields, for a knowledge type that has them
+ * (only `concept` so far, required there), versioned and checksummed
+ * with the Markdown; null for every other type (`400` when given).
+ *
+ */
+export type VersionFields = null | ConceptFields;
+
+export type ConceptLabel = string;
+
+export type ConceptExample = {
+  text: string;
+  /**
+   * An example of what it is not.
+   */
+  counterexample?: boolean;
+};
+
+/**
+ * A concept's meaning, in SKOS's terms (`../episteme/CLAUDE.md`, Concepts). The resource's `title` follows `prefLabel` when a version is published.
+ */
+export type ConceptFields = {
+  prefLabel: ConceptLabel;
+  /**
+   * Synonyms, abbreviations, old names.
+   */
+  altLabels?: Array<ConceptLabel>;
+  /**
+   * Misspellings and forms only lookup matches; never shown.
+   */
+  hiddenLabels?: Array<ConceptLabel>;
+  /**
+   * One to three sentences, plain text.
+   */
+  definition: string;
+  examples?: Array<ConceptExample>;
+  /**
+   * Concepts (resource IDs) it is a kind or part of.
+   */
+  broader?: Array<string>;
+  /**
+   * Concepts (resource IDs) worth reading with it.
+   */
+  related?: Array<string>;
+  /**
+   * The same concept in an external vocabulary (IRIs).
+   */
+  exactMatch?: Array<string>;
+  /**
+   * A near concept in an external vocabulary (IRIs).
+   */
+  closeMatch?: Array<string>;
+  /**
+   * The JSON Schema of the data it names (a URL or a contracts reference).
+   */
+  schemaRef?: string | null;
+};
+
+/**
+ * Which of its labels matched `label`.
+ */
+export type ConceptMatch = 'prefLabel' | 'altLabel' | 'hiddenLabel';
+
+export type ConceptSummary = {
+  resourceId: string;
+  /**
+   * Its published version.
+   */
+  versionId: string;
+  versionNumber: number;
+  projectId: string | null;
+  departmentId: string | null;
+  scopes: Array<KnowledgeScope>;
+  prefLabel: string;
+  altLabels: Array<string>;
+  definition: string;
+  /**
+   * How it matched `label`; null without one.
+   */
+  match: null | ConceptMatch;
+  /**
+   * Whether it applies in the `projectId` or `departmentId` given; null without either.
+   */
+  appliesHere: boolean | null;
+};
+
+export type ConceptPage = {
+  items: Array<ConceptSummary>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+/**
+ * A neighbouring concept, as far as the caller may read it.
+ */
+export type ConceptRef = {
+  resourceId: string;
+  prefLabel: string;
+  definition: string;
+};
+
+export type ConceptResponse = ConceptSummary & {
+  hiddenLabels: Array<string>;
+  examples: Array<ConceptExample>;
+  exactMatch: Array<string>;
+  closeMatch: Array<string>;
+  schemaRef: string | null;
+  broader: Array<ConceptRef>;
+  /**
+   * The published concepts naming it as broader.
+   */
+  narrower: Array<ConceptRef>;
+  related: Array<ConceptRef>;
 };
 
 /**
@@ -1696,3 +1831,112 @@ export type ListKnowledgeAuditResponses = {
 
 export type ListKnowledgeAuditResponse =
   ListKnowledgeAuditResponses[keyof ListKnowledgeAuditResponses];
+
+export type ListConceptsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    label?: string;
+    /**
+     * The caller's context, for ranking (not a filter).
+     */
+    projectId?: string;
+    /**
+     * The caller's context, for ranking (not a filter).
+     */
+    departmentId?: string;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/concepts';
+};
+
+export type ListConceptsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListConceptsError = ListConceptsErrors[keyof ListConceptsErrors];
+
+export type ListConceptsResponses = {
+  /**
+   * The concepts
+   */
+  200: ConceptPage;
+};
+
+export type ListConceptsResponse =
+  ListConceptsResponses[keyof ListConceptsResponses];
+
+export type GetConceptData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    resourceId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/concepts/{resourceId}';
+};
+
+export type GetConceptErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetConceptError = GetConceptErrors[keyof GetConceptErrors];
+
+export type GetConceptResponses = {
+  /**
+   * The concept
+   */
+  200: ConceptResponse;
+};
+
+export type GetConceptResponse = GetConceptResponses[keyof GetConceptResponses];

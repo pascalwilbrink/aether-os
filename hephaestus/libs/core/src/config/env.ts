@@ -242,6 +242,12 @@ export const zEnv = z.object({
    */
   SESHAT_URL: z.url({ protocol: /^https?$/ }).optional(),
   /**
+   * Episteme's API (episteme/CLAUDE.md, Concepts): the agents' define_term
+   * and related_concepts tools (the organization's published concepts,
+   * with the task's or session's token). Without it agents have neither.
+   */
+  EPISTEME_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
    * Kriterion's API (kriterion/CLAUDE.md): `judge` acceptance criteria pin
    * an evaluator version when a task is created (Hephaestus's own token)
    * and are judged after every run (the task's). Without it, a task with a

@@ -85,9 +85,17 @@ async function Knowledge({ params, searchParams }: Props) {
             facts, documents) is on its Knowledge tab.
           </p>
         </div>
-        <Link href={`${base}/new`} className={secondaryButtonClass}>
-          New
-        </Link>
+        <div className="flex gap-2">
+          <Link href={`${base}/new`} className={secondaryButtonClass}>
+            New
+          </Link>
+          <Link
+            href={`${base}/new?kind=concept`}
+            className={secondaryButtonClass}
+          >
+            New concept
+          </Link>
+        </div>
       </div>
 
       <form className="flex flex-wrap items-end gap-2 text-sm" role="search">

@@ -2,6 +2,8 @@ import "server-only";
 
 import { config } from "../config";
 import type {
+  Concept,
+  ConceptSummary,
   EpistemeSchema,
   KnowledgeAuditEntry,
   KnowledgeResource,
@@ -283,3 +285,36 @@ export const publishKnowledgeVersion = (
     token,
     { method: "POST", body: { comment } },
   );
+
+// --- Concepts (published only) ---
+
+const conceptsOf = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/concepts`;
+
+/** The organization's published concepts the person can read, by preferred label (one page of 100). */
+export function listConcepts(
+  token: string,
+  organizationId: string,
+  filter: { label?: string; projectId?: string; departmentId?: string } = {},
+) {
+  const query = new URLSearchParams({ limit: "100" });
+  for (const [name, value] of Object.entries(filter)) {
+    if (value) query.set(name, value);
+  }
+  return episteme<Page<ConceptSummary>>(
+    `${conceptsOf(organizationId)}?${query}`,
+    token,
+  );
+}
+
+/** A published concept with its broader, narrower and related concepts. */
+export function getConcept(
+  token: string,
+  organizationId: string,
+  resourceId: string,
+) {
+  return episteme<Concept>(
+    `${conceptsOf(organizationId)}/${resourceId}`,
+    token,
+  );
+}

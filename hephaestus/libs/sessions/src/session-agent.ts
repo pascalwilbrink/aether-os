@@ -17,6 +17,7 @@ import {
   InMemorySkillSource,
   KnowledgeBase,
   KnowledgeError,
+  conceptTools,
   knowledgeTools,
   SKILLS_ROOT,
 } from '@hephaestus/runner';
@@ -860,15 +861,19 @@ export class SessionAgent {
       speaker.roundId ?? null,
     );
     try {
-      const knowledge = this.knowledge.available
-        ? readOnly(
-            knowledgeTools(this.knowledge, {
-              organizationId: turn.organizationId,
-              projectId: turn.projectId,
-              token,
-            }),
-          )
-        : {};
+      const knowledgeScope = {
+        organizationId: turn.organizationId,
+        projectId: turn.projectId,
+        token,
+      };
+      const knowledge = {
+        ...(this.knowledge.available
+          ? readOnly(knowledgeTools(this.knowledge, knowledgeScope))
+          : {}),
+        ...(this.knowledge.vocabulary
+          ? conceptTools(this.knowledge, knowledgeScope)
+          : {}),
+      };
       const agent = new Agent({
         id: `session-${turn.sessionId}-${version.agentId}`,
         name: `${version.agentId} v${version.version}`,
