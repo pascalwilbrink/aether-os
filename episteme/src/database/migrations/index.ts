@@ -5,6 +5,7 @@ import { VersionIndexing1795832000000 } from './1795832000000-VersionIndexing.js
 import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { ConceptFields1797100000000 } from './1797100000000-ConceptFields.js';
+import { ConceptLookupMisses1797200000000 } from './1797200000000-ConceptLookupMisses.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -15,4 +16,5 @@ export const migrations = [
   AccessChanges1796500000000,
   RateLimitWindows1797000000000,
   ConceptFields1797100000000,
+  ConceptLookupMisses1797200000000,
 ];

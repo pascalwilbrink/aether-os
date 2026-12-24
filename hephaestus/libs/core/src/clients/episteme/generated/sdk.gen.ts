@@ -27,8 +27,14 @@ import type {
   DiffKnowledgeVersionsData,
   DiffKnowledgeVersionsErrors,
   DiffKnowledgeVersionsResponses,
+  ExportConceptsData,
+  ExportConceptsErrors,
+  ExportConceptsResponses,
   GetConceptData,
   GetConceptErrors,
+  GetConceptGraphData,
+  GetConceptGraphErrors,
+  GetConceptGraphResponses,
   GetConceptResponses,
   GetKnowledgeResourceData,
   GetKnowledgeResourceErrors,
@@ -36,6 +42,12 @@ import type {
   GetKnowledgeVersionData,
   GetKnowledgeVersionErrors,
   GetKnowledgeVersionResponses,
+  ImportConceptsData,
+  ImportConceptsErrors,
+  ImportConceptsResponses,
+  ListConceptMissesData,
+  ListConceptMissesErrors,
+  ListConceptMissesResponses,
   ListConceptsData,
   ListConceptsErrors,
   ListConceptsResponses,
@@ -588,5 +600,115 @@ export const getConcept = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/concepts/{resourceId}',
+    ...options,
+  });
+
+/**
+ * The published concepts the caller may read, in SKOS: JSON-LD
+ * (`format=jsonld`, the default, `application/ld+json`) or Turtle
+ * written from the same graph (`format=turtle`, `text/turtle`). One
+ * `skos:ConceptScheme` per owner (the organization, each project and
+ * department); each concept is
+ * `urn:aether-os:org:{organizationId}:concept:{resourceId}`, with its
+ * labels, definition, examples (counterexamples as
+ * `aether:counterexample`, `urn:aether-os:vocab#`), broader, narrower
+ * (derived), related, matches, the schema of its data and its version
+ * (`owl:versionInfo`). Links to concepts not exported are left out. At
+ * most 5,000 concepts.
+ *
+ */
+export const exportConcepts = <ThrowOnError extends boolean = false>(
+  options: Options<ExportConceptsData, ThrowOnError>,
+): RequestResult<ExportConceptsResponses, ExportConceptsErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ExportConceptsResponses,
+    ExportConceptsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/concepts/export',
+    ...options,
+  });
+
+/**
+ * Makes a draft concept for each concept of a glossary: a CSV file
+ * (`format: csv`, a header with `label` and `definition`, optional
+ * `synonyms`, `broader` and `examples`, lists separated by `;` or
+ * `|`, `Not:` before a counterexample) or SKOS in JSON-LD
+ * (`format: jsonld`, as the export writes it: `skos:` terms or full
+ * IRIs, no remote contexts). Every draft gets the owner, scopes,
+ * stewards and tags given, plus the tag `imported`, and goes through
+ * review like any other. A broader concept is a published concept the
+ * owner may name with that label, or another concept of the import
+ * (made first); one that is neither is left out and reported. A
+ * concept whose label a published concept of the owner already has is
+ * skipped, as is one named twice. All drafts or none: at most 200 a
+ * time; `400` when nothing in the file can be imported.
+ *
+ */
+export const importConcepts = <ThrowOnError extends boolean = false>(
+  options: Options<ImportConceptsData, ThrowOnError>,
+): RequestResult<ImportConceptsResponses, ImportConceptsErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    ImportConceptsResponses,
+    ImportConceptsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/concepts/imports',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Terms agents looked up (`GET …/concepts?label=` with a task's or
+ * session's token) that matched no concept, the most asked first: the
+ * vocabulary's to-do list. Per label (normalized) and project, with
+ * how often and when; a label that matches a published concept now is
+ * left out. Seen in the last 90 days, at most 100.
+ *
+ */
+export const listConceptMisses = <ThrowOnError extends boolean = false>(
+  options: Options<ListConceptMissesData, ThrowOnError>,
+): RequestResult<
+  ListConceptMissesResponses,
+  ListConceptMissesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListConceptMissesResponses,
+    ListConceptMissesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/concepts/misses',
+    ...options,
+  });
+
+/**
+ * A published concept's neighbourhood: the concepts reached through
+ * broader, narrower (derived) and related links, `depth` steps (1 to
+ * 3) in any direction, as nodes and edges, through concepts the
+ * caller may read; at most 100 nodes (`truncated`). 404 for a
+ * resource that isn't a published concept the caller may read.
+ *
+ */
+export const getConceptGraph = <ThrowOnError extends boolean = false>(
+  options: Options<GetConceptGraphData, ThrowOnError>,
+): RequestResult<
+  GetConceptGraphResponses,
+  GetConceptGraphErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetConceptGraphResponses,
+    GetConceptGraphErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/concepts/{resourceId}/related',
     ...options,
   });

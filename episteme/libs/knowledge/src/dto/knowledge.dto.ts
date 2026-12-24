@@ -1,8 +1,15 @@
 import {
   createZodDto,
   zCommentRequest,
+  zConceptGraph,
+  zConceptImportRequest,
+  zConceptImportResponse,
+  zConceptMissList,
   zConceptPage,
   zConceptResponse,
+  zExportConceptsQuery,
+  zGetConceptGraphQuery,
+  zListConceptMissesQuery,
   zGetConceptPath,
   zListConceptsQuery,
   zDiffKnowledgeVersionsQuery,
@@ -71,3 +78,12 @@ export class ListConceptsQuery extends createZodDto(zListConceptsQuery) {}
 export class ConceptParams extends createZodDto(zGetConceptPath) {}
 export class ConceptPage extends createZodDto(zConceptPage) {}
 export class ConceptResponse extends createZodDto(zConceptResponse) {}
+export class ConceptGraphQuery extends createZodDto(zGetConceptGraphQuery) {}
+export class ConceptGraph extends createZodDto(zConceptGraph) {}
+export class ExportConceptsQuery extends createZodDto(zExportConceptsQuery) {}
+export class ConceptImportRequest extends createZodDto(zConceptImportRequest) {}
+export class ConceptImportResponse extends createZodDto(
+  zConceptImportResponse,
+) {}
+export class ConceptMissesQuery extends createZodDto(zListConceptMissesQuery) {}
+export class ConceptMissList extends createZodDto(zConceptMissList) {}

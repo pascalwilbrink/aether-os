@@ -5,6 +5,7 @@ import { PersonsModule } from '@episteme/persons';
 import { TenancyModule } from '@episteme/tenancy';
 
 import {
+  ConceptLookupMissEntity,
   KnowledgeAuditEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
@@ -12,6 +13,7 @@ import {
 } from './entities/index.js';
 import { KnowledgeAccess } from './knowledge-access.service.js';
 import { KnowledgeAudit } from './knowledge-audit.service.js';
+import { KnowledgeConceptImportsService } from './knowledge-concept-imports.service.js';
 import { KnowledgeConceptsController } from './knowledge-concepts.controller.js';
 import { KnowledgeConceptsService } from './knowledge-concepts.service.js';
 import { KnowledgeResourcesController } from './knowledge-resources.controller.js';
@@ -31,6 +33,7 @@ import { KnowledgeStore } from './knowledge.store.js';
       KnowledgeVersionEntity,
       KnowledgeReviewEntity,
       KnowledgeAuditEntity,
+      ConceptLookupMissEntity,
     ]),
     PersonsModule,
     TenancyModule,
@@ -49,6 +52,7 @@ import { KnowledgeStore } from './knowledge.store.js';
     KnowledgeVersionsService,
     KnowledgeReviewsService,
     KnowledgeConceptsService,
+    KnowledgeConceptImportsService,
     KnowledgeIndexingListener,
   ],
 })

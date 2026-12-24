@@ -395,6 +395,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/concepts/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The published concepts the caller may read, in SKOS: JSON-LD
+         *     (`format=jsonld`, the default, `application/ld+json`) or Turtle
+         *     written from the same graph (`format=turtle`, `text/turtle`). One
+         *     `skos:ConceptScheme` per owner (the organization, each project and
+         *     department); each concept is
+         *     `urn:aether-os:org:{organizationId}:concept:{resourceId}`, with its
+         *     labels, definition, examples (counterexamples as
+         *     `aether:counterexample`, `urn:aether-os:vocab#`), broader, narrower
+         *     (derived), related, matches, the schema of its data and its version
+         *     (`owl:versionInfo`). Links to concepts not exported are left out. At
+         *     most 5,000 concepts.
+         */
+        get: operations["exportConcepts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/concepts/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Makes a draft concept for each concept of a glossary: a CSV file
+         *     (`format: csv`, a header with `label` and `definition`, optional
+         *     `synonyms`, `broader` and `examples`, lists separated by `;` or
+         *     `|`, `Not:` before a counterexample) or SKOS in JSON-LD
+         *     (`format: jsonld`, as the export writes it: `skos:` terms or full
+         *     IRIs, no remote contexts). Every draft gets the owner, scopes,
+         *     stewards and tags given, plus the tag `imported`, and goes through
+         *     review like any other. A broader concept is a published concept the
+         *     owner may name with that label, or another concept of the import
+         *     (made first); one that is neither is left out and reported. A
+         *     concept whose label a published concept of the owner already has is
+         *     skipped, as is one named twice. All drafts or none: at most 200 a
+         *     time; `400` when nothing in the file can be imported.
+         */
+        post: operations["importConcepts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/concepts/misses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Terms agents looked up (`GET …/concepts?label=` with a task's or
+         *     session's token) that matched no concept, the most asked first: the
+         *     vocabulary's to-do list. Per label (normalized) and project, with
+         *     how often and when; a label that matches a published concept now is
+         *     left out. Seen in the last 90 days, at most 100.
+         */
+        get: operations["listConceptMisses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/concepts/{resourceId}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A published concept's neighbourhood: the concepts reached through
+         *     broader, narrower (derived) and related links, `depth` steps (1 to
+         *     3) in any direction, as nodes and edges, through concepts the
+         *     caller may read; at most 100 nodes (`truncated`). 404 for a
+         *     resource that isn't a published concept the caller may read.
+         */
+        get: operations["getConceptGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -806,6 +921,80 @@ export interface components {
             closeMatch?: string[];
             /** @description The JSON Schema of the data it names (a URL or a contracts reference). */
             schemaRef?: string | null;
+        };
+        ConceptGraph: {
+            /** Format: uuid */
+            rootId: string;
+            nodes: {
+                /** Format: uuid */
+                resourceId: string;
+                prefLabel: string;
+                definition: string;
+                /** @description Steps from the root. */
+                depth: number;
+            }[];
+            edges: {
+                /** Format: uuid */
+                from: string;
+                /** Format: uuid */
+                to: string;
+                /**
+                 * @description `from` names `to` as broader (`to` is the wider one) or as related.
+                 * @enum {string}
+                 */
+                kind: "broader" | "related";
+            }[];
+            /** @description Whether the 100 nodes stopped it before the depth was reached. */
+            truncated: boolean;
+        };
+        ConceptImportRequest: {
+            /** @enum {string} */
+            format: "csv" | "jsonld";
+            content: string;
+            /**
+             * Format: uuid
+             * @description The project that owns the drafts; not with `departmentId`.
+             */
+            projectId?: string | null;
+            /**
+             * Format: uuid
+             * @description The department that owns the drafts.
+             */
+            departmentId?: string | null;
+            scopes?: components["schemas"]["KnowledgeScope"][];
+            stewards: components["schemas"]["KnowledgeSteward"][];
+            tags?: components["schemas"]["Tag"][];
+        };
+        ConceptImportResponse: {
+            created: {
+                /** Format: uuid */
+                resourceId: string;
+                prefLabel: string;
+                /** @description The CSV's line or the JSON-LD node's `@id`. */
+                source: string;
+                /** @description Broader concepts named that were left out (no such published concept or import entry). */
+                unresolved?: string[];
+            }[];
+            skipped: {
+                source: string;
+                detail: string;
+            }[];
+        };
+        ConceptMiss: {
+            /** @description The term normalized */
+            label: string;
+            /** @description The term as last asked. */
+            term: string;
+            /** Format: uuid */
+            projectId: string | null;
+            count: number;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
+        ConceptMissList: {
+            items: components["schemas"]["ConceptMiss"][];
         };
         /**
          * @description Which of its labels matched `label`.
@@ -1724,6 +1913,122 @@ export interface operations {
                     "application/json": components["schemas"]["ConceptResponse"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportConcepts: {
+        parameters: {
+            query?: {
+                format?: "jsonld" | "turtle";
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The concepts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/ld+json": {
+                        [key: string]: unknown;
+                    };
+                    "text/turtle": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    importConcepts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConceptImportRequest"];
+            };
+        };
+        responses: {
+            /** @description The drafts made, and what was skipped */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptImportResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    listConceptMisses: {
+        parameters: {
+            query?: {
+                projectId?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptMissList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getConceptGraph: {
+        parameters: {
+            query?: {
+                depth?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The neighbourhood */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptGraph"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

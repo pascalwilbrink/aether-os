@@ -6,6 +6,7 @@ import {
 } from '@aether-os/krepis';
 
 import {
+  ConceptLookupMissEntity,
   KnowledgeAuditEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
@@ -19,6 +20,7 @@ export const entities = [
   KnowledgeVersionEntity,
   KnowledgeReviewEntity,
   KnowledgeAuditEntity,
+  ConceptLookupMissEntity,
   PersonEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
