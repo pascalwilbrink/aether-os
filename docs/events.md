@@ -11,6 +11,7 @@ Status: agreed conventions and envelope, documentation only. Sections marked **P
 | Events | Facts that happened, in the past tense or as a state: `task.succeeded`, `membership.revoked`. Published to the producer's topic exchange `<service>.events`; the routing key is the event type. |
 | Commands | Requests to a specific service: `task.create`, `task.cancel`, `work-item.create`, `work-item.transition`. Sent to `<service>.commands`, a direct exchange owned by the receiver; routing key is the command name. The outcome comes back as events, never as a reply. |
 | Queues | Each consumer owns a durable queue per purpose (`<consumer>.<producer>-events`, e.g. `hephaestus.polis-events`), bound to the routing keys it needs. |
+| Audit | **Mnemon** binds `#` on every producer's exchange but Pistis's and records each event with an organization in the audit log (`audit.md`), so it isn't listed among each event's consumers below. An event is therefore what an audit entry says: keep its `actor` the principal who made the change and its payload free of secrets. |
 | Delivery | At least once. Producers use the transactional outbox; consumers deduplicate on `eventId`. |
 | In code | Services only emit and handle **local events**; Krepis's messaging module bridges them to and from RabbitMQ (see `engineering.md`, Events in code). |
 | Ordering | Not guaranteed. Per aggregate, `aggregateVersion` increases; a consumer ignores an event older than the version it already applied. |

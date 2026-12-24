@@ -72,6 +72,7 @@ Aether OS is a set of independently deployable services, each owning its own dom
 | <a href="themis/README.md"><img src="themis/assets/logo.webp" width="48" alt="Themis" /></a> | [**Themis**](themis/README.md) | 3016 | Policies: versioned Rego policy sets per organization and project, served to OPA, enforced with the Agent Policy Specification | Active (first slice) |
 | <a href="echo/README.md"><img src="echo/assets/logo.webp" width="48" alt="Echo" /></a> | [**Echo**](echo/README.md) | 3017 | Voice: talking to agents over WebRTC, in the same session as the chat (Python) | Scaffold |
 | <a href="kriterion/README.md"><img src="kriterion/assets/logo.webp" width="48" alt="Kriterion" /></a> | [**Kriterion**](kriterion/README.md) | 3018 | Evaluation of agent quality: versioned LLM-judge evaluators per organization, judging tasks' `judge` acceptance criteria through Pylon | Active (first slice) |
+|  | [**Mnemon**](mnemon/README.md) | 3019 | The audit log: every organization's changes, recorded from every service's events, read in Atlas | Active (first form) |
 
 The API of each service is specified in [`contracts/`](contracts/) (OpenAPI and AsyncAPI). Every service serves `/health/live` and `/health`.
 

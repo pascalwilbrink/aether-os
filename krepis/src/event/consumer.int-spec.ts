@@ -29,6 +29,7 @@ import { createTransactionalDataSource } from '../database/transactional.js';
 import { currentTraceContext } from '../telemetry/trace-context.js';
 import type { DomainEvent } from './domain-event.js';
 import { EventConsumer } from './event-consumer.js';
+import { EVENT_RECEIVED, type ReceivedEvent } from './event-inbox.js';
 import { EventsModule } from './events.module.js';
 import { InboxMessageEntity } from './inbox-message.entity.js';
 import { InboxPruner } from './inbox-pruner.js';
@@ -45,6 +46,17 @@ class SeenThingEntity {
 }
 
 const failures = { remaining: 0 };
+
+/** Every consumed event, whatever its type (the `'#'` subscription's handler). */
+@Injectable()
+class EveryEventHandler {
+  readonly received: string[] = [];
+
+  @OnDomainEvent(EVENT_RECEIVED)
+  onReceived({ source, event }: ReceivedEvent): void {
+    this.received.push(`${source}:${event.eventType}`);
+  }
+}
 
 @Injectable()
 class ThingHandlers {
@@ -116,7 +128,7 @@ describe('Event consumer (Postgres + RabbitMQ)', () => {
         EventsModule.forRoot({
           service,
           publish: [],
-          subscribe: { producer: ['thing.created'] },
+          subscribe: { producer: ['thing.created'], everything: ['#'] },
           commands: ['thing.do'],
           rabbitmq: {
             useFactory: () => ({
@@ -128,7 +140,7 @@ describe('Event consumer (Postgres + RabbitMQ)', () => {
           },
         }),
       ],
-      providers: [ThingHandlers],
+      providers: [ThingHandlers, EveryEventHandler],
     }).compile();
     app = await moduleRef.init();
     handlers = app.get(ThingHandlers);
@@ -222,6 +234,34 @@ describe('Event consumer (Postgres + RabbitMQ)', () => {
       .query('SELECT name FROM seen_things');
     expect(rows).toEqual([{ name: 'command:one' }]);
     expect(app.get(EventConsumer).commandQueue()).toBe(`${service}.commands`);
+  });
+
+  it("takes every event of a producer subscribed to '#', and emits each consumed event once more for handlers of every event", async () => {
+    for (const type of ['anything.happened', 'something.else']) {
+      channel.publish(
+        'everything.events',
+        type,
+        Buffer.from(JSON.stringify({ ...event(), eventType: type })),
+        { persistent: true, contentType: 'application/json' },
+      );
+    }
+    publish(event());
+    channel.publish(
+      `${service}.commands`,
+      'thing.do',
+      Buffer.from(JSON.stringify({ ...event(), eventType: 'thing.do' })),
+      { persistent: true, contentType: 'application/json' },
+    );
+
+    const every = app.get(EveryEventHandler);
+    await waitFor(
+      async () => every.received.length === 3 && handlers.commands === 1,
+    );
+    expect(every.received.sort()).toEqual([
+      'everything:anything.happened',
+      'everything:something.else',
+      'producer:thing.created',
+    ]);
   });
 
   it('restores the trace context for the handlers', async () => {

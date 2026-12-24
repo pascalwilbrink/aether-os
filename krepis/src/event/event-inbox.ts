@@ -9,6 +9,21 @@ import { COMMANDS_SOURCE } from './events.options.js';
 import { InboxMessageEntity } from './inbox-message.entity.js';
 
 /**
+ * The local event every consumed event is also emitted as, after its own
+ * `<source>.<eventType>`, with `{ source, event }`: for a service that
+ * records every event it receives whatever its type (Mnemon's audit log,
+ * subscribed to `'#'`). Emitted only when something listens, in the same
+ * transaction; never for commands.
+ */
+export const EVENT_RECEIVED = 'krepis.event-received';
+
+/** What `EVENT_RECEIVED` handlers get: the producing service and the event. */
+export interface ReceivedEvent {
+  source: string;
+  event: DomainEvent;
+}
+
+/**
  * Receives an event from another service, exactly once per `eventId`: in
  * one transaction it records the event in the inbox and emits it locally as
  * `<source>.<eventType>`, awaiting the handlers. A redelivered event is
@@ -49,6 +64,13 @@ export class EventInbox {
     }
 
     await this.emitter.emitAsync(`${source}.${event.eventType}`, event);
+    if (
+      source !== COMMANDS_SOURCE &&
+      this.emitter.hasListeners(EVENT_RECEIVED)
+    ) {
+      const received: ReceivedEvent = { source, event };
+      await this.emitter.emitAsync(EVENT_RECEIVED, received);
+    }
 
     return !seen;
   }

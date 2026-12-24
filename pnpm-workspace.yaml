@@ -16,6 +16,7 @@ packages:
   - initium
   - themis
   - kriterion
+  - mnemon
   - faber
   - deploy
   - e2e
