@@ -64,15 +64,12 @@ jobs:
       # On the host's network, so the services find the infrastructure at
       # localhost as .env.example says, and OPA (in Docker) finds Themis at
       # host.docker.internal.
-      # Iris on 3010, where .env.example's IRIS_URL (its sign-in callback)
-      # says it is; the image's default is 3000.
       - name: Start the services
         run: |
           docker run -d --name aether --network host \
             --env-file .env.example \
             -e AETHER_SERVICES="$SERVICES" \
             -e LOG_FORMAT=json \
-            -e IRIS__PORT=3010 \
             aether-os/all-in-one:flow
           ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3010 3012"
           for i in $(seq 1 90); do

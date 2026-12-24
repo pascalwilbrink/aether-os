@@ -187,7 +187,7 @@ docker compose down -v     # stop and wipe all data
 
 | What | Where |
 |---|---|
-| Iris / Polis / Hephaestus / Pistis / Proxenos / Kairos / Kerykes / Loculus / Agora / Seshat / Pylon / Atlas / Ergon / Episteme / Initium / Themis / Echo / Kriterion / Mnemon | `localhost:3000` / `3001` / `3002` / `3003` / `3004` / `3005` / `3006` / `3007` / `3008` / `3009` / `3011` / `3012` / `3013` / `3014` / `3015` / `3016` / `3017` / `3018` / `3019` (each app's default `PORT`; Echo starts only where `uv` is installed) |
+| Iris / Polis / Hephaestus / Pistis / Proxenos / Kairos / Kerykes / Loculus / Agora / Seshat / Pylon / Atlas / Ergon / Episteme / Initium / Themis / Echo / Kriterion / Mnemon | `localhost:3010` / `3001` / `3002` / `3003` / `3004` / `3005` / `3006` / `3007` / `3008` / `3009` / `3011` / `3012` / `3013` / `3014` / `3015` / `3016` / `3017` / `3018` / `3019` (each app's default `PORT`; Echo starts only where `uv` is installed) |
 | Postgres | `localhost:5432`, user `aether` / `aether`, one database per service (`infra/postgres/init/`); the pgvector image (Postgres 17): a volume made by the earlier `postgres:17.5-alpine` needs `pnpm infra:reindex` once (glibc sorts text unlike musl) |
 | RabbitMQ | AMQP `localhost:5672`, UI `localhost:15672`, `aether` / `aether` |
 | OpenBao | `localhost:8200`, root token `dev-root-token`; unseals itself and keeps its secrets in a volume (`infra/openbao/start.sh`), until `docker compose down -v` |

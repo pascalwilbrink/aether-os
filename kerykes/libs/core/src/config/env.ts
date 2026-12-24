@@ -34,7 +34,7 @@ export const zEnv = z
     PISTIS_CLIENT_ID: z.string().min(1).default('kerykes'),
     PISTIS_CLIENT_SECRET: z.string().min(16),
     /** Iris, which emails link to. */
-    IRIS_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+    IRIS_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3010'),
     /**
      * `log` (the default): each email written to Kerykes's log instead of
      * sent, for development and until there's an email service (the log

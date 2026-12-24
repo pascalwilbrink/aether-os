@@ -34,7 +34,7 @@ Iris has a sidebar and light and dark themes from the design system ([`@aether-o
 pnpm install          # at the workspace root
 pnpm env:sync         # at the root, after `cp .env.example .env` there
 pnpm start:dev        # here: the dev server on port 3010, as the root's `pnpm start:dev` runs it (IRIS_PORT)
-pnpm dev              # or Next.js's default, on port 3000
+pnpm dev              # on port 3010
 ```
 
 Iris needs Pistis, Polis, Hephaestus, Agora and Pylon running. Proxenos (GitHub), Kairos (automations), Kerykes (the inbox), Seshat (knowledge) and Ergon (work) are optional. To sign in locally, create a user with Pistis's `operator` client (see [Pistis's `CLAUDE.md`](../../pistis/CLAUDE.md)).

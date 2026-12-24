@@ -3,7 +3,7 @@
 # No secret values here: secrets are OpenBao paths.
 service: iris
 kind: next-app
-port: 3000
+port: 3010
 image: aether-os/iris
 replicas:
   min: 2

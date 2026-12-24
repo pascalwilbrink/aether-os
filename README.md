@@ -51,7 +51,7 @@ Aether OS is a set of independently deployable services, each owning its own dom
 
 |  | Service | Port | Responsibility | Status |
 |---|---|---|---|---|
-| <a href="ui/iris/README.md"><img src="ui/iris/assets/logo.webp" width="48" alt="Iris" /></a> | [**Iris**](ui/iris/README.md) | 3000 (3010 with `pnpm start:dev`) | The web interface for operating Aether OS (Next.js): agents, tasks, reviews, knowledge, connections, budgets, automations, the inbox | Active |
+| <a href="ui/iris/README.md"><img src="ui/iris/assets/logo.webp" width="48" alt="Iris" /></a> | [**Iris**](ui/iris/README.md) | 3010 | The web interface for operating Aether OS (Next.js): agents, tasks, reviews, knowledge, connections, budgets, automations, the inbox | Active |
 | <a href="ui/atlas/README.md"><img src="ui/atlas/assets/logo.webp" width="48" alt="Atlas" /></a> | [**Atlas**](ui/atlas/README.md) | 3012 | The management interface (Next.js), for an organization's owners and admins: its departments, teams and people | Active |
 | <a href="polis/README.md"><img src="polis/assets/logo.webp" width="48" alt="Polis" /></a> | [**Polis**](polis/README.md) | 3001 | Tenancy: organizations, projects, and memberships (who belongs where, with what role) | Active |
 | <a href="hephaestus/README.md"><img src="hephaestus/assets/logo.webp" width="48" alt="Hephaestus" /></a> | [**Hephaestus**](hephaestus/README.md) | 3002 | Runs agents: tasks and subtasks, executions in sandboxes, artifacts, reviews, verification, task templates, tool servers (MCP), and sessions with agents and councils | Active |

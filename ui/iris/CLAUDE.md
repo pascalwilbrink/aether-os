@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Iris is the web frontend for Aether-os (see `../../CLAUDE.md`), in `ui/` beside the design system it's built with (`../design`, `@aether-os/design`): a Next.js 16 app (App Router, React 19, TypeScript, Tailwind CSS v4, ESLint, Cache Components on) in the pnpm workspace (run `pnpm install` from `../../`). Read `AGENTS.md` first: this Next.js differs from older versions (e.g. `proxy.ts` replaces middleware), and its guides are in `node_modules/next/dist/docs/`.
 
 ```bash
-pnpm dev            # dev server (Turbopack) on :3000
+pnpm dev            # dev server (Turbopack) on :3010 (the root's `pnpm start:dev` too, or IRIS_PORT)
 pnpm build          # also checks prerendering (session reads must sit behind <Suspense>)
 pnpm lint
 pnpm test           # vitest: lib/**/*.test.ts
