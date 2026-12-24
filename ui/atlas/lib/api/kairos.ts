@@ -62,3 +62,37 @@ export const listRecentWorkflowRuns = async (
     )
   ).items;
 };
+
+export type Automation = components["schemas"]["AutomationResponse"];
+export type AutomationRun = components["schemas"]["AutomationRunResponse"];
+
+const automations = (organizationId: string, projectId: string) =>
+  `/v1/organizations/${organizationId}/projects/${projectId}/automations`;
+
+/** Every automation of a project, archived ones too (`automation:read`). */
+export const listAutomations = (token: string, organizationId: string, projectId: string) =>
+  all((cursor) => {
+    const search = new URLSearchParams({ limit: "100" });
+    if (cursor) search.set("cursor", cursor);
+    return call<Page<Automation>>(
+      config.kairosUrl,
+      `${automations(organizationId, projectId)}?${search}`,
+      token,
+    );
+  });
+
+/** An automation's newest runs (one page, newest first). */
+export const listRecentAutomationRuns = async (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  automationId: string,
+  limit = 20,
+) =>
+  (
+    await call<Page<AutomationRun>>(
+      config.kairosUrl,
+      `${automations(organizationId, projectId)}/${automationId}/runs?limit=${limit}`,
+      token,
+    )
+  ).items;

@@ -80,8 +80,8 @@ export const SIDEBAR: SidebarGroup[] = [
     title: "Automation",
     items: [
       { label: "Workflows", icon: "workflow", path: "/workflows" },
-      { label: "Triggers", icon: "zap" },
-      { label: "Executions", icon: "pulse" },
+      { label: "Triggers", icon: "zap", path: "/triggers" },
+      { label: "Executions", icon: "pulse", path: "/executions" },
     ],
   },
   {
