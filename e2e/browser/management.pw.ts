@@ -125,15 +125,19 @@ test('creates a project in the department, moves it out and archives it (Project
   // Its automation for assigned work made too: no `?automation=missing`.
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  await expect(page.getByLabel('Department')).toHaveValue(/[0-9a-f-]{36}/);
+  // Next keeps the Projects page (its dialog and filter) in the page, hidden.
+  const placement = page.getByLabel('Department').filter({ visible: true });
+  await expect(placement).toHaveValue(/[0-9a-f-]{36}/);
 
-  await page.getByLabel('Department').selectOption({ label: 'None' });
+  await placement.selectOption({ label: 'None' });
   await page.getByRole('button', { name: 'Move project' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 
   page.once('dialog', (confirm) => confirm.accept());
   await page.getByRole('button', { name: 'Archive project' }).click();
-  await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Archived', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Archive project' }),
   ).toHaveCount(0);
