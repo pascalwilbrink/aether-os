@@ -63,8 +63,8 @@ export const SIDEBAR: SidebarGroup[] = [
     items: [
       { label: "Agents", icon: "agent", path: "/agents" },
       { label: "Councils", icon: "council", path: "/councils" },
-      { label: "Capabilities", icon: "puzzle" },
-      { label: "Evaluations", icon: "flask" },
+      { label: "Capabilities", icon: "puzzle", path: "/capabilities" },
+      { label: "Evaluations", icon: "flask", path: "/evaluations" },
       { label: "Deployments", icon: "rocket" },
     ],
   },
@@ -91,7 +91,7 @@ export const SIDEBAR: SidebarGroup[] = [
     items: [
       { label: "Integrations", icon: "plug", path: "/integrations" },
       { label: "Models & providers", icon: "chip", path: "/models" },
-      { label: "Policies", icon: "shield" },
+      { label: "Policies", icon: "shield", path: "/policies" },
       { label: "Audit log", icon: "filter" },
     ],
   },

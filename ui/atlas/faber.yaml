@@ -20,11 +20,13 @@ calls:
   - hephaestus
   - initium
   - iris
+  - kriterion
   - pistis
   - polis
   - proxenos
   - pylon
   - seshat
+  - themis
 route:
   host: admin
   path: /
