@@ -27,6 +27,11 @@ import { PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
 import { organizationOf, requestedResources } from './resources.js';
 import {
+  SIGN_IN_SUBMISSION,
+  SignInAudit,
+  type SignInSubmission,
+} from './sign-in-audit.js';
+import {
   UpstreamSignInError,
   UpstreamSignInService,
 } from './upstream/upstream-sign-in.service.js';
@@ -44,6 +49,9 @@ const OIDC_SCOPES = ['openid', 'offline_access', 'profile', 'email'];
  * - `consent`: no page. Pistis grants the requested scopes, and an
  *   organization resource only to a member of an active organization;
  *   anything else ends the request with `access_denied`.
+ *
+ * Signing in to an organization, and failing to as one of its members, is
+ * recorded for its audit log (`SignInAudit`).
  */
 @Controller('interaction')
 @UseFilters(InteractionErrorFilter)
@@ -56,6 +64,7 @@ export class InteractionsController {
     private readonly directory: PolisDirectory,
     private readonly upstream: UpstreamSignInService,
     private readonly limits: RateLimits,
+    private readonly audit: SignInAudit,
   ) {}
 
   @Get(':uid')
@@ -79,7 +88,7 @@ export class InteractionsController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    await this.oidc.provider.interactionDetails(req, res);
+    const details = await this.oidc.provider.interactionDetails(req, res);
     const address = clientAddress(req);
     const allowed = await this.limits.signInAllowed(address, form.login);
     if (!allowed.allowed) {
@@ -104,7 +113,7 @@ export class InteractionsController {
       await this.oidc.provider.interactionFinished(
         req,
         res,
-        { login: { accountId: user.id } },
+        signedIn(user.id, { method: 'password', provider: null }),
         {
           mergeWithLastSubmission: false,
         },
@@ -117,6 +126,15 @@ export class InteractionsController {
         if (error instanceof InvalidCredentialsError) {
           await this.limits.signInFailed(address, form.login);
         }
+        this.audit.failedInBackground({
+          ...(error instanceof UserDisabledError
+            ? { userId: error.userId, reason: 'user_disabled' as const }
+            : { login: form.login, reason: 'invalid_credentials' as const }),
+          method: 'password',
+          provider: null,
+          clientId: String(details.params.client_id),
+          resource: details.params.resource,
+        });
         res
           .status(401)
           .type('html')
@@ -184,7 +202,7 @@ export class InteractionsController {
     @Res() res: Response,
   ): Promise<void> {
     // Throws unless this browser holds interaction `uid`.
-    await this.oidc.provider.interactionDetails(req, res);
+    const details = await this.oidc.provider.interactionDetails(req, res);
     try {
       const identity = await this.upstream.complete(
         uid,
@@ -195,10 +213,20 @@ export class InteractionsController {
       await this.oidc.provider.interactionFinished(
         req,
         res,
-        { login: { accountId: user.id } },
+        signedIn(user.id, { method: 'external', provider }),
         { mergeWithLastSubmission: false },
       );
     } catch (error) {
+      if (error instanceof UserDisabledError) {
+        this.audit.failedInBackground({
+          userId: error.userId,
+          reason: 'user_disabled',
+          method: 'external',
+          provider,
+          clientId: String(details.params.client_id),
+          resource: details.params.resource,
+        });
+      }
       this.signInFailed(uid, error, res);
     }
   }
@@ -275,6 +303,12 @@ export class InteractionsController {
       grant.addResourceScope(resource, 'api');
     }
     const grantId = await grant.save();
+    await this.audit.succeeded({
+      userId: accountId,
+      clientId,
+      resources,
+      submission: submissionOf(details.lastSubmission),
+    });
 
     const result: InteractionResults = { consent: { grantId } };
     await provider.interactionFinished(req, res, result, {
@@ -290,6 +324,29 @@ export class InteractionsController {
       { mergeWithLastSubmission: false },
     );
   }
+}
+
+/** A login's result, with how the person signed in (for consent's record). */
+function signedIn(
+  accountId: string,
+  submission: SignInSubmission,
+): InteractionResults {
+  return { login: { accountId }, [SIGN_IN_SUBMISSION]: submission };
+}
+
+/** How the person signed in this time; undefined when no credentials were asked. */
+function submissionOf(
+  lastSubmission: InteractionResults | undefined,
+): SignInSubmission | undefined {
+  const value = lastSubmission?.[SIGN_IN_SUBMISSION] as
+    Partial<SignInSubmission> | undefined;
+  if (value?.method !== 'password' && value?.method !== 'external') {
+    return undefined;
+  }
+  return {
+    method: value.method,
+    provider: typeof value.provider === 'string' ? value.provider : null,
+  };
 }
 
 /** The client's address, through the proxies Pistis trusts (`TRUST_PROXY`). */

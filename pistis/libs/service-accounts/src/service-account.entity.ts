@@ -30,6 +30,10 @@ export class ServiceAccountEntity {
   @Column({ type: 'text' })
   status: ServiceAccountStatus;
 
+  /** 1 when created, one more per status change: its events' order. */
+  @Column({ type: 'integer', default: 1 })
+  version: number;
+
   @Column({ type: 'text' })
   createdBy: string;
 

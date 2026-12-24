@@ -14,6 +14,7 @@ export const AUDIT_SERVICES: { service: AuditServiceName; label: string }[] = [
   { service: "seshat", label: "Seshat: project knowledge" },
   { service: "proxenos", label: "Proxenos: GitHub" },
   { service: "initium", label: "Initium: onboarding" },
+  { service: "pistis", label: "Pistis: sign-ins, service accounts, API keys" },
 ];
 
 const SERVICE_NAMES = new Set<string>(AUDIT_SERVICES.map((s) => s.service));
@@ -98,8 +99,18 @@ export function auditHref(path: string, filters: AuditFilters, cursor?: string |
   return text ? `${path}?${text}` : path;
 }
 
+/** Where splitting the event type reads badly. */
+const EVENT_LABELS: Record<string, string> = {
+  "api-key.created": "API key created",
+  "api-key.revoked": "API key revoked",
+  "sign-in.succeeded": "Signed in",
+  "sign-in.failed": "Sign-in failed",
+};
+
 /** `task.succeeded` → "Task succeeded", `work-item.transitioned` → "Work item transitioned". */
 export function eventLabel(eventType: string): string {
+  const fixed = EVENT_LABELS[eventType];
+  if (fixed) return fixed;
   const words = eventType.split(/[.\-_]/).filter(Boolean).join(" ");
   return words ? words[0].toUpperCase() + words.slice(1) : eventType;
 }
@@ -130,6 +141,45 @@ export function actorLabel(actor: AuditEntry["actor"], names: Names): {
   };
 }
 
+const SIGN_IN_METHODS: Record<string, string> = {
+  password: "with a password",
+  external: "through an external provider",
+  session: "on an earlier sign-in",
+};
+
+const SIGN_IN_FAILURES: Record<string, string> = {
+  invalid_credentials: "a wrong password",
+  user_disabled: "the account is disabled",
+};
+
+/**
+ * Pistis's sign-ins in words. A failed one has no actor (whoever tried is
+ * unknown), so it names the account tried instead of "Aether-os".
+ */
+function signInDetails(
+  entry: AuditEntry,
+  names: Names,
+): { who?: string; kind?: string; what: string } | null {
+  if (entry.service !== "pistis" || !entry.eventType.startsWith("sign-in.")) return null;
+  const payload = entry.payload as Record<string, unknown>;
+  const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : null);
+  const client = text("clientId");
+  const app = client ? ` to ${capitalize(client)}` : "";
+  if (entry.eventType === "sign-in.failed") {
+    const userId = text("userId");
+    const account = userId ? (names.get(userId)?.name ?? `${userId.slice(0, 8)}…`) : "an account";
+    const reason = SIGN_IN_FAILURES[text("reason") ?? ""];
+    return {
+      who: "Someone",
+      kind: "unknown",
+      what: `Sign-in failed as ${account}${app}${reason ? `: ${reason}` : ""}`,
+    };
+  }
+  const method = text("method");
+  const how = method === "external" && text("provider") ? `through ${text("provider")}` : SIGN_IN_METHODS[method ?? ""];
+  return { what: `Signed in${app}${how ? ` ${how}` : ""}` };
+}
+
 export interface AuditRow {
   id: string;
   occurredAt: string;
@@ -155,12 +205,14 @@ export function auditRows(
 ): AuditRow[] {
   return entries.map((entry) => {
     const actor = actorLabel(entry.actor, names);
+    const signIn = signInDetails(entry, names);
     return {
       id: entry.id,
       occurredAt: entry.occurredAt,
       ...actor,
+      ...(signIn?.who ? { who: signIn.who, kind: signIn.kind ?? actor.kind } : {}),
       actorSub: entry.actor?.sub ?? null,
-      what: eventLabel(entry.eventType),
+      what: signIn?.what ?? eventLabel(entry.eventType),
       eventType: entry.eventType,
       service: capitalize(entry.service),
       project: entry.projectId ? (projects.get(entry.projectId) ?? "A project") : null,

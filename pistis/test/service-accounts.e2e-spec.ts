@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { decodeJwt } from 'jose';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 
 import { TokenVerifier } from '@pistis/core';
 
@@ -98,6 +99,69 @@ describe('Service accounts and token exchange (e2e)', () => {
       .get(`/v1/organizations/${OTHER_ORG}/service-accounts/${account.id}`)
       .expect(404);
     await other.get(`${base}/${account.id}`).expect(404);
+  });
+
+  /** The organization events in the outbox, oldest first. */
+  const organizationEvents = async () =>
+    (
+      await app.get(DataSource).query<
+        {
+          message: {
+            eventType: string;
+            aggregateId: string;
+            aggregateVersion: number;
+            organizationId: string | null;
+            actor: { sub: string } | null;
+            payload: Record<string, unknown>;
+          };
+        }[]
+      >(`SELECT message FROM outbox WHERE message->>'organizationId' IS NOT NULL ORDER BY created_at, id`)
+    ).map(({ message }) => message);
+
+  it('publishes service accounts and API keys changing, for the audit log', async () => {
+    const account = await createAccount();
+    await admin.post(`${base}/${account.id}/disable`).expect(200);
+    await admin.post(`${base}/${account.id}/disable`).expect(200);
+    await admin.post(`${base}/${account.id}/enable`).expect(200);
+    const key = await createKey(account.id, {
+      name: 'CI',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+    });
+    await admin.delete(`${base}/${account.id}/api-keys/${key.id}`).expect(204);
+    await admin.delete(`${base}/${account.id}/api-keys/${key.id}`).expect(404);
+
+    const events = await organizationEvents();
+    expect(
+      events.map((event) => [
+        event.eventType,
+        event.aggregateId,
+        event.aggregateVersion,
+      ]),
+    ).toEqual([
+      ['service-account.created', account.id, 1],
+      ['service-account.disabled', account.id, 2],
+      ['service-account.enabled', account.id, 3],
+      ['api-key.created', key.id, 1],
+      ['api-key.revoked', key.id, 2],
+    ]);
+    for (const event of events) {
+      expect(event.organizationId).toBe(ORG);
+      expect(event.actor?.sub).toBe('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a00');
+    }
+    expect(events[1].payload).toEqual({
+      serviceAccountId: account.id,
+      name: 'Deploy bot',
+      status: 'disabled',
+    });
+    expect(events[4].payload).toEqual({
+      apiKeyId: key.id,
+      serviceAccountId: account.id,
+      name: 'CI',
+      prefix: key.prefix,
+      expiresAt: '2099-01-01T00:00:00.000Z',
+    });
+    // Never the key itself.
+    expect(JSON.stringify(events)).not.toContain(key.key);
   });
 
   it('shows an API key once and keeps only its hash', async () => {

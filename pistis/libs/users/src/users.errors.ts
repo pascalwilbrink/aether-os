@@ -45,7 +45,7 @@ export class InvalidCredentialsError extends DomainError {
 
 /** Sign-in by a disabled user (internal: the sign-in flow turns it into its own answer). */
 export class UserDisabledError extends DomainError {
-  constructor(userId: string) {
+  constructor(readonly userId: string) {
     super(`User ${userId} is disabled.`, 'USER_DISABLED');
   }
 }

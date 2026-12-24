@@ -56,7 +56,7 @@ describe("auditFiltersFrom", () => {
       },
       cursor: "abc",
     });
-    expect(auditFiltersFrom({ service: "pistis", projectId: "nope" })).toEqual({
+    expect(auditFiltersFrom({ service: "zeus", projectId: "nope" })).toEqual({
       filters: {},
       cursor: null,
     });
@@ -84,6 +84,7 @@ describe("eventLabel", () => {
     expect(eventLabel("task.succeeded")).toBe("Task succeeded");
     expect(eventLabel("work-item.transitioned")).toBe("Work item transitioned");
     expect(eventLabel("git.pull-request.updated")).toBe("Git pull request updated");
+    expect(eventLabel("api-key.revoked")).toBe("API key revoked");
   });
 });
 
@@ -122,5 +123,39 @@ describe("auditRows", () => {
       payload: JSON.stringify({ taskId: "t1" }, null, 2),
     });
     expect(auditRows([entry({ projectId: null })], names, new Map())[0].project).toBeNull();
+  });
+
+  it("words Pistis's sign-ins, naming the account a failed one tried", () => {
+    const [signedIn, failed] = auditRows(
+      [
+        entry({
+          service: "pistis",
+          eventType: "sign-in.succeeded",
+          projectId: null,
+          payload: { userId: "user-1", clientId: "atlas", method: "external", provider: "entra" },
+        }),
+        entry({
+          service: "pistis",
+          eventType: "sign-in.failed",
+          projectId: null,
+          actor: null,
+          payload: {
+            userId: "user-1",
+            clientId: "iris",
+            method: "password",
+            provider: null,
+            reason: "invalid_credentials",
+          },
+        }),
+      ],
+      names,
+      new Map(),
+    );
+    expect(signedIn).toMatchObject({ who: "Ada Lovelace", what: "Signed in to Atlas through entra" });
+    expect(failed).toMatchObject({
+      who: "Someone",
+      kind: "unknown",
+      what: "Sign-in failed as Ada Lovelace to Iris: a wrong password",
+    });
   });
 });

@@ -7,6 +7,7 @@ import {
   type ApiTypes,
   findPage,
   mapPage,
+  PistisEvents,
   Transactional,
   type Page,
   type PageRequest,
@@ -44,6 +45,7 @@ export class ServiceAccountsService {
     private readonly keys: Repository<ApiKeyEntity>,
     private readonly mapper: ServiceAccountMapper,
     private readonly access: AccessControl,
+    private readonly events: PistisEvents,
   ) {}
 
   @Transactional()
@@ -58,6 +60,7 @@ export class ServiceAccountsService {
       new Date(),
     );
     await this.accounts.insert(entity);
+    await this.emitAccount('service-account.created', entity);
     return this.mapper.toResponse(entity);
   }
 
@@ -116,6 +119,7 @@ export class ServiceAccountsService {
       new Date(),
     );
     await this.keys.insert(entity);
+    await this.emitApiKey('api-key.created', organizationId, entity, 1);
     const response: ApiTypes.ApiKeyResponse =
       this.mapper.apiKeyToResponse(entity);
     return { ...response, key };
@@ -142,10 +146,14 @@ export class ServiceAccountsService {
     apiKeyId: string,
   ): Promise<void> {
     await this.load(organizationId, serviceAccountId);
-    const result = await this.keys.delete({ id: apiKeyId, serviceAccountId });
-    if (!result.affected) {
+    const key = await this.keys.findOneBy({ id: apiKeyId, serviceAccountId });
+    const result = key
+      ? await this.keys.delete({ id: apiKeyId, serviceAccountId })
+      : undefined;
+    if (!key || !result?.affected) {
       throw new NotFoundException(`API key ${apiKeyId} not found`);
     }
+    await this.emitApiKey('api-key.revoked', organizationId, key, 2);
   }
 
   /**
@@ -198,10 +206,60 @@ export class ServiceAccountsService {
     const entity = await this.load(organizationId, serviceAccountId, true);
     if (entity.status !== status) {
       entity.status = status;
+      entity.version += 1;
       entity.updatedAt = new Date();
       await this.accounts.save(entity);
+      await this.emitAccount(
+        status === 'disabled'
+          ? 'service-account.disabled'
+          : 'service-account.enabled',
+        entity,
+      );
     }
     return this.mapper.toResponse(entity);
+  }
+
+  /** For the organization's audit log, in the change's transaction. */
+  private async emitAccount(
+    eventType:
+      | 'service-account.created'
+      | 'service-account.disabled'
+      | 'service-account.enabled',
+    entity: ServiceAccountEntity,
+  ): Promise<void> {
+    await this.events.emit({
+      eventType,
+      aggregateId: entity.id,
+      aggregateVersion: entity.version,
+      organizationId: entity.organizationId,
+      payload: {
+        serviceAccountId: entity.id,
+        name: entity.name,
+        status: entity.status,
+      },
+    });
+  }
+
+  /** Never the key or its hash: its ID, name and prefix. */
+  private async emitApiKey(
+    eventType: 'api-key.created' | 'api-key.revoked',
+    organizationId: string,
+    key: ApiKeyEntity,
+    aggregateVersion: 1 | 2,
+  ): Promise<void> {
+    await this.events.emit({
+      eventType,
+      aggregateId: key.id,
+      aggregateVersion,
+      organizationId,
+      payload: {
+        apiKeyId: key.id,
+        serviceAccountId: key.serviceAccountId,
+        name: key.name,
+        prefix: key.prefix,
+        expiresAt: key.expiresAt?.toISOString() ?? null,
+      },
+    });
   }
 
   private async load(

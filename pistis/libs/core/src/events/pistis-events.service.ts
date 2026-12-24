@@ -1,15 +1,27 @@
 import { Injectable } from '@nestjs/common';
 
-import { DomainEvents, type DomainEvent } from '@aether-os/krepis';
+import {
+  DomainEvents,
+  type DomainEvent,
+  type EventActor,
+} from '@aether-os/krepis';
 
 import type { PistisEventPayloads, PistisEventType } from './pistis-events.js';
 
-/** Pistis's events concern no organization: users are platform-wide. */
+/**
+ * A Pistis event. User events concern no organization (users are
+ * platform-wide); organization events (service accounts, API keys,
+ * sign-ins) carry theirs, for its audit log (../docs/audit.md).
+ */
 export interface PistisEvent<T extends PistisEventType> {
   eventType: T;
   aggregateId: string;
   aggregateVersion: number;
   payload: PistisEventPayloads[T];
+  /** The organization, for organization events; null otherwise. */
+  organizationId?: string | null;
+  /** Who did it, when it isn't the request's principal (a sign-in). */
+  actor?: EventActor | null;
 }
 
 /**
@@ -24,7 +36,8 @@ export class PistisEvents {
   emit<T extends PistisEventType>(
     event: PistisEvent<T>,
   ): Promise<DomainEvent<PistisEventPayloads[T]>> {
-    // organizationId and projectId stay null (Krepis's defaults).
+    // projectId stays null (Krepis's default), organizationId too unless set,
+    // and the actor is the request's principal unless set.
     return this.events.emit(event);
   }
 }

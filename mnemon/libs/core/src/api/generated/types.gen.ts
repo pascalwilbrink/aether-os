@@ -17,6 +17,7 @@ export type AuditService =
   | 'initium'
   | 'kairos'
   | 'kriterion'
+  | 'pistis'
   | 'polis'
   | 'proxenos'
   | 'pylon'

@@ -12,15 +12,19 @@ import {
   serviceCheck,
   type Env,
 } from '@mnemon/core';
-import { AUDITED_SERVICES, AuditModule } from '@mnemon/audit';
+import {
+  AUDITED_SERVICES,
+  AuditModule,
+  auditedRoutingKeys,
+} from '@mnemon/audit';
 
 /**
- * Every event of every audited service (`'#'`), each through the inbox:
- * the recorder keeps it (`EVENT_RECEIVED`), and Polis's access changes are
- * among them (`AccessChangesModule`).
+ * Every event of every audited service (`'#'`; Pistis's organization events
+ * only), each through the inbox: the recorder keeps it (`EVENT_RECEIVED`),
+ * and Polis's access changes are among them (`AccessChangesModule`).
  */
 const subscribe = Object.fromEntries(
-  AUDITED_SERVICES.map((service) => [service, ['#']]),
+  AUDITED_SERVICES.map((service) => [service, auditedRoutingKeys(service)]),
 );
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (server.ts).
