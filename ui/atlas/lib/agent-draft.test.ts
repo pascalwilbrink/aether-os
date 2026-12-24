@@ -137,6 +137,7 @@ describe("the sandbox's settings", () => {
     sandboxMemoryMb: 4096,
     sandboxWorkspaceMb: 2048,
     maxSteps: 80,
+    vocabulary: "brief" as const,
   };
   const version = {
     instructions: "Build.",
@@ -148,7 +149,7 @@ describe("the sandbox's settings", () => {
     policySetVersionId: "pin-1",
   };
 
-  it("keeps them, the steps and the policy pin in the next version", () => {
+  it("keeps them, the steps, the vocabulary and the policy pin in the next version", () => {
     const result = agentRequest(draftFromVersion({ name: "Dev", description: "" }, version));
     expect("request" in result && result.request.version).toMatchObject({
       runtime,
@@ -157,7 +158,12 @@ describe("the sandbox's settings", () => {
   });
   it("leaves them out without a sandbox, and for the defaults", () => {
     const draft = draftFromVersion({ name: "Dev", description: "" }, version);
-    const without = agentRequest({ ...draft, sandboxRequired: false, maxSteps: "" });
+    const without = agentRequest({
+      ...draft,
+      sandboxRequired: false,
+      maxSteps: "",
+      vocabulary: "tools",
+    });
     expect("request" in without && without.request.version.runtime).toEqual({
       provider: "mastra",
       executionMode: "coding",

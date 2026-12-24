@@ -140,6 +140,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
       model?: { provider: string; model: string };
       skills?: { name: string; version: string; enabled: boolean }[];
       maxSteps?: number;
+      vocabulary?: 'none' | 'tools' | 'brief' | 'glossary';
     } = {},
     work?: { workItemId: string; departmentId?: string | null },
     reviewAgentId?: string,
@@ -162,6 +163,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
         executionMode: 'standard',
         sandboxRequired: false,
         ...(version.maxSteps ? { maxSteps: version.maxSteps } : {}),
+        ...(version.vocabulary ? { vocabulary: version.vocabulary } : {}),
       },
     });
     const agentId = published.agentId;
@@ -609,6 +611,79 @@ describe('MastraAgentRuntime (Postgres)', () => {
     expect(JSON.stringify(models.calls[2].prompt.at(-1))).toContain(
       'Lowercase emails.',
     );
+  });
+
+  describe("the version's vocabulary setting", () => {
+    const concept = (
+      n: number,
+      prefLabel: string,
+      altLabels: string[] = [],
+    ) => ({
+      resourceId: `0193a1b2-c3d4-7e5f-8a9b-00000000c0${n}0`,
+      versionId: `0193a1b2-c3d4-7e5f-8a9b-00000000c0${n}1`,
+      versionNumber: 3,
+      projectId: null,
+      departmentId: null,
+      scopes: [],
+      prefLabel,
+      altLabels,
+      hiddenLabels: [],
+      definition: `What we call ${prefLabel}.`,
+      examples: [],
+      exactMatch: [],
+      closeMatch: [],
+      schemaRef: null,
+      broader: [],
+      narrower: [],
+      related: [],
+      match: null,
+      appliesHere: null,
+    });
+    beforeEach(() => {
+      knowledge.vocabulary = true;
+      for (const c of [
+        concept(1, 'Login', ['Sign-in']),
+        concept(2, 'Customer'),
+      ]) {
+        knowledge.concepts.set(c.resourceId, c);
+      }
+    });
+    const offered = () =>
+      (models.calls[0].tools ?? []).map((tool) => tool.name);
+    const firstPrompt = () => JSON.stringify(models.calls[0].prompt);
+
+    it('gives the concept tools by default, and none with none', async () => {
+      await taskFor();
+      await runOnce();
+      expect(offered()).toEqual(
+        expect.arrayContaining(['define_term', 'related_concepts']),
+      );
+      expect(firstPrompt()).not.toContain('as the organization defines them');
+
+      models.calls.length = 0;
+      await taskFor({ vocabulary: 'none' });
+      await runOnce();
+      expect(offered()).not.toContain('define_term');
+      expect(firstPrompt()).not.toContain("organization's vocabulary");
+    });
+
+    it('adds the concepts the brief names with brief, and the whole glossary with glossary', async () => {
+      const { task: briefed } = await taskFor({ vocabulary: 'brief' });
+      await runOnce();
+      expect(offered()).toContain('define_term');
+      expect(firstPrompt()).toContain('as the organization defines them');
+      expect(firstPrompt()).toContain('What we call Login.');
+      expect(firstPrompt()).not.toContain('What we call Customer.');
+      const [execution] = await executionsOf(briefed.id);
+      expect(execution).toBeDefined();
+
+      models.calls.length = 0;
+      await taskFor({ vocabulary: 'glossary' });
+      await runOnce();
+      expect(offered()).not.toContain('define_term');
+      expect(firstPrompt()).toContain("The organization's glossary");
+      expect(firstPrompt()).toContain('What we call Customer.');
+    });
   });
 
   it('gives no knowledge tools without Seshat', async () => {

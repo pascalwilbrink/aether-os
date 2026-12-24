@@ -97,6 +97,19 @@ export class FakeKnowledgeBase extends KnowledgeBase {
   }
 
   /** The concepts whose labels are the term, as Episteme's lookup would find them. */
+  glossary(
+    scope: KnowledgeScope,
+    limit: number,
+  ): Promise<ConceptMatches['items']> {
+    this.calls.push({ method: 'glossary', scope, input: limit });
+    return Promise.resolve(
+      [...this.concepts.values()]
+        .sort((a, b) => a.prefLabel.localeCompare(b.prefLabel))
+        .slice(0, limit)
+        .map((concept) => ({ ...concept, match: null, appliesHere: null })),
+    );
+  }
+
   defineTerm(scope: KnowledgeScope, term: string): Promise<ConceptMatches> {
     this.calls.push({ method: 'defineTerm', scope, input: term });
     const key = term.toLowerCase();

@@ -26,5 +26,6 @@ export * from './pull-requests.js';
 export * from './deliveries.js';
 export * from './knowledge-base.js';
 export * from './knowledge-tools.js';
+export * from './vocabulary.js';
 export * from './skill-files-source.js';
 export * from './agent-tracing.js';

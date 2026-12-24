@@ -10,7 +10,7 @@ import {
 } from "@aether-os/design";
 
 import { loadAccess } from "@/lib/access";
-import { draftFromVersion } from "@/lib/agent-draft";
+import { draftFromVersion, VOCABULARY_LABELS } from "@/lib/agent-draft";
 import { AGENT_TABS, agentActivity, versionChanges, type Publication } from "@/lib/agents";
 import { getAgent, listAgentVersions, type AgentVersion } from "@/lib/api/agora";
 import { getOrganization } from "@/lib/api/polis";
@@ -400,6 +400,7 @@ function Configuration({
                   ] as [string, ReactNode][])
                 : []),
               ["Steps per task", runtime.maxSteps ?? "20 (default)"],
+              ["Vocabulary", VOCABULARY_LABELS[runtime.vocabulary ?? "tools"].title],
               ["Network", runtime.networkAccess ?? "none"],
               [
                 "Allowed hosts",

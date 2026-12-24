@@ -58,6 +58,12 @@ export abstract class KnowledgeBase {
 
   abstract concept(scope: KnowledgeScope, conceptId: string): Promise<Concept>;
 
+  /** The published concepts the token may read, by term, at most `limit`. */
+  abstract glossary(
+    scope: KnowledgeScope,
+    limit: number,
+  ): Promise<ConceptMatches['items']>;
+
   abstract search(
     scope: KnowledgeScope,
     request: KnowledgeSearch,
@@ -92,6 +98,7 @@ export class NoKnowledgeBase extends KnowledgeBase {
   propose = () => this.none();
   defineTerm = () => this.none();
   concept = () => this.none();
+  glossary = () => this.none();
 }
 
 /** Seshat's API (and Episteme's, for concepts), with the generated clients. */
@@ -142,6 +149,30 @@ export class HttpKnowledgeBase extends KnowledgeBase {
         path: { organizationId: scope.organizationId, resourceId: conceptId },
       }),
     );
+  }
+
+  async glossary(
+    scope: KnowledgeScope,
+    limit: number,
+  ): Promise<ConceptMatches['items']> {
+    const items: ConceptMatches['items'] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.ask('Episteme', this.episteme(scope), (client) =>
+        EpistemeApi.listConcepts({
+          client,
+          path: { organizationId: scope.organizationId },
+          query: {
+            projectId: scope.projectId,
+            limit: Math.min(100, limit - items.length),
+            ...(cursor ? { cursor } : {}),
+          },
+        }),
+      );
+      items.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor && items.length < limit);
+    return items.slice(0, limit);
   }
 
   private episteme(scope: KnowledgeScope) {

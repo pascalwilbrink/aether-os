@@ -16,8 +16,10 @@ import {
   defaultInstructions,
   emptyDraft,
   stepError,
+  VOCABULARY_LABELS,
   type AgentDraft,
   type AgentStep,
+  type Vocabulary,
 } from "@/lib/agent-draft";
 
 import type { CreateAgentState } from "./actions";
@@ -448,6 +450,20 @@ function Configuration({
             className={FIELD}
           />
         </label>
+        <label className={LABEL}>
+          The organization&apos;s vocabulary
+          <select
+            value={draft.vocabulary}
+            onChange={(event) => update({ vocabulary: event.target.value as Vocabulary })}
+            className={FIELD}
+          >
+            {(Object.keys(VOCABULARY_LABELS) as Vocabulary[]).map((mode) => (
+              <option key={mode} value={mode}>
+                {VOCABULARY_LABELS[mode].title}: {VOCABULARY_LABELS[mode].detail}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex items-center gap-3 text-sm">
           <input
             type="checkbox"
@@ -839,6 +855,7 @@ function Review({
             ] as [string, ReactNode][])
           : []),
         ["Steps per task", draft.maxSteps.trim() || "20 (the default)"],
+        ["Vocabulary", VOCABULARY_LABELS[draft.vocabulary].title],
         [
           "Instructions",
           <span key="i" className="line-clamp-3 font-mono text-xs whitespace-pre-wrap">
