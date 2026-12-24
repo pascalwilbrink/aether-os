@@ -1,16 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect, unstable_rethrow } from "next/navigation";
 
+import { createAutomation } from "@/lib/api/kairos";
 import { messageOf } from "@/lib/api/messages";
 import {
+  archiveProject,
+  createProject,
   createProjectMembership,
   deleteProjectMembership,
+  setProjectDepartment,
   updateProjectMembership,
 } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
-import { textOf, type FormState } from "@/lib/forms";
+import { textOf, valuesOf, type FormState } from "@/lib/forms";
 import { isProjectRole } from "@/lib/members";
+import { NEW_PROJECT_AUTOMATION, newProjectFrom } from "@/lib/new-project";
 import { orgPath } from "@/lib/pages";
 
 // Each Server Function checks the person itself: it's its own endpoint.
@@ -18,6 +24,90 @@ import { orgPath } from "@/lib/pages";
 
 const projectPath = (organizationId: string, projectId: string) =>
   orgPath(organizationId, `/projects/${projectId}`);
+
+/**
+ * Creates a project (Polis, `project:create`), in the department chosen,
+ * and, when asked, the automation that starts agents on the work they're
+ * made responsible for (Kairos). Then opens the project's page; one whose
+ * automation Kairos refused says so there (`?automation=missing`).
+ */
+export async function createProjectAction(
+  organizationId: string,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const path = orgPath(organizationId, "/projects");
+  const { accessToken } = await requireAdmin(organizationId, path);
+  const checked = newProjectFrom({
+    name: textOf(form, "name"),
+    slug: textOf(form, "slug"),
+    description: textOf(form, "description"),
+    departmentId: textOf(form, "departmentId"),
+  });
+  if ("error" in checked) return { error: checked.error, values: valuesOf(form) };
+  let projectId: string;
+  try {
+    projectId = (await createProject(accessToken, organizationId, checked.project)).id;
+  } catch (error) {
+    return { error: messageOf(error), values: valuesOf(form) };
+  }
+  let automated = true;
+  if (form.get("automate") === "on") {
+    try {
+      await createAutomation(accessToken, organizationId, projectId, NEW_PROJECT_AUTOMATION);
+    } catch (error) {
+      unstable_rethrow(error);
+      // The project is there: its page says the automation isn't.
+      automated = false;
+    }
+  }
+  const created = projectPath(organizationId, projectId);
+  redirect(automated ? created : `${created}?automation=missing`);
+}
+
+/** Moves a project into the department chosen, or out of any ("" in the form). */
+export async function setProjectDepartmentAction(
+  organizationId: string,
+  projectId: string,
+  version: number,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const path = projectPath(organizationId, projectId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await setProjectDepartment(
+      accessToken,
+      organizationId,
+      projectId,
+      textOf(form, "departmentId") || null,
+      version,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  revalidatePath(orgPath(organizationId, "/projects"));
+  return { saved: true };
+}
+
+/** Archives a project: it takes no new work, and its roles stop changing. */
+export async function archiveProjectAction(
+  organizationId: string,
+  projectId: string,
+  version: number,
+): Promise<FormState> {
+  const path = projectPath(organizationId, projectId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await archiveProject(accessToken, organizationId, projectId, version);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  revalidatePath(orgPath(organizationId, "/projects"));
+  return {};
+}
 
 export async function grantProjectRoleAction(
   organizationId: string,

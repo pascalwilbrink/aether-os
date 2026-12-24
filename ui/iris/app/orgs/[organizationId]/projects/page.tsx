@@ -1,21 +1,25 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { buttonClass } from "@aether-os/design";
 import { organizationRoles } from "@aether-os/sign-in";
 
 import { listNotifications } from "@/lib/api/kerykes";
 import { listProjects } from "@/lib/api/polis";
 import { requireOrganization } from "@/lib/auth/current";
+import { config } from "@/lib/config";
 import { showArchived } from "@/lib/projects";
 import { projectColor } from "@/lib/sidebar";
 import { formatTime } from "@/lib/tasks";
 
-import { createProjectAction } from "./actions";
-import { NewProjectDialog } from "./new-project-dialog";
 
 type Props = PageProps<"/orgs/[organizationId]/projects">;
 
-/** The organization's projects the person can read (Polis), and a new one (a dialog). */
+/**
+ * The organization's projects the person can read (Polis). Projects are
+ * created and archived in Atlas, by the organization's owners and admins:
+ * they get a link there, everyone else is told whom to ask.
+ */
 export default function ProjectsPage(props: Props) {
   return (
     <Suspense fallback={<p>Loading…</p>}>
@@ -30,6 +34,9 @@ async function Projects({ params, searchParams }: Props) {
   const path = `/orgs/${organizationId}/projects`;
   const session = await requireOrganization(organizationId, path);
   const archived = showArchived(show);
+  const manages = organizationRoles(session.accessToken).some(
+    (role) => role === "owner" || role === "admin",
+  );
   const [projects, unread] = await Promise.all([
     listProjects(session.accessToken, organizationId),
     // Unread notifications per project, for a count on each card; none if Kerykes is down.
@@ -64,12 +71,14 @@ async function Projects({ params, searchParams }: Props) {
             repositories, budget and access.
           </p>
         </div>
-        <NewProjectDialog
-          action={createProjectAction.bind(null, organizationId)}
-          mayAutomate={organizationRoles(session.accessToken).some(
-            (role) => role === "owner" || role === "admin",
-          )}
-        />
+        {manages ? (
+          <a
+            href={`${config.atlasUrl}/orgs/${organizationId}/projects`}
+            className={`${buttonClass} shrink-0`}
+          >
+            New project in Atlas
+          </a>
+        ) : null}
       </div>
 
       {shown.length === 0 ? (
@@ -78,7 +87,9 @@ async function Projects({ params, searchParams }: Props) {
             {archived ? "No projects" : "No active projects you can see"}
           </p>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Create one to start running tasks.
+            {manages
+              ? "Create one in Atlas to start running tasks."
+              : "The organization's owners and admins create projects; ask one of them for a role in one."}
           </p>
         </div>
       ) : (

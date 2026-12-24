@@ -6,7 +6,8 @@ import { all, call, type Page } from "./http";
 
 /**
  * Kairos's workflows, their versions and runs, read for the Workflows page
- * (written, published, started and decided in Iris). Types generated from
+ * (written, published, started and decided in Iris), and the automation a new
+ * project starts with. Types generated from
  * contracts/kairos.openapi.yaml (`pnpm generate:api`).
  */
 export type Workflow = components["schemas"]["WorkflowResponse"];
@@ -79,6 +80,20 @@ export const listAutomations = (token: string, organizationId: string, projectId
       `${automations(organizationId, projectId)}?${search}`,
       token,
     );
+  });
+
+export type AutomationRequest = components["schemas"]["AutomationRequest"];
+
+/** A new automation in a project (`automation:manage`). */
+export const createAutomation = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  body: AutomationRequest,
+) =>
+  call<Automation>(config.kairosUrl, automations(organizationId, projectId), token, {
+    method: "POST",
+    body,
   });
 
 /** An automation's newest runs (one page, newest first). */

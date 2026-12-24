@@ -16,8 +16,8 @@ import { loadAccess } from "@/lib/access";
 import { listProjectWorkItems } from "@/lib/api/ergon";
 import { listServiceAccounts } from "@/lib/api/pistis";
 import {
-  getDepartment,
   getProject,
+  listDepartments,
   listMemberships,
   listProjectMemberships,
   listTeams,
@@ -69,10 +69,13 @@ import {
 } from "../../../../components/detail";
 import { GrantForm, RoleForm } from "../../../../components/role-forms";
 import {
+  archiveProjectAction,
   changeProjectRoleAction,
   grantProjectRoleAction,
   removeProjectRoleAction,
+  setProjectDepartmentAction,
 } from "../actions";
+import { ProjectDepartmentForm } from "./department-form";
 
 type Props = PageProps<"/orgs/[organizationId]/projects/[projectId]">;
 
@@ -95,9 +98,10 @@ const VIOLET = "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-vi
 
 /**
  * A project: its progress and health from its work in Ergon, then tabs
- * (`?tab=`): an overview, who has a role in it (give, change, remove), the
- * teams its work is assigned to and its latest changes. The project itself
- * is changed in Iris ("Project settings").
+ * (`?tab=`): an overview (with its department, to move it), who has a role
+ * in it (give, change, remove), the teams its work is assigned to and its
+ * latest changes; archiving it in the header. What happens in it (tasks,
+ * work, repositories, its budget) is in Iris ("Open in Iris").
  */
 export default function ProjectPage({ params, searchParams }: Props) {
   return (
@@ -109,21 +113,22 @@ export default function ProjectPage({ params, searchParams }: Props) {
 
 async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { organizationId, projectId } = await params;
-  const tab = tabFrom(PROJECT_TABS, (await searchParams).tab);
+  const query = await searchParams;
+  const tab = tabFrom(PROJECT_TABS, query.tab);
+  // Set by creating the project when Kairos refused its automation.
+  const automationMissing = query.automation === "missing";
   const base = orgPath(organizationId, `/projects/${projectId}`);
   const session = await requireAdmin(organizationId, base);
   const token = session.accessToken;
   const project = await orNotFound(getProject(token, organizationId, projectId));
-  const [{ members }, grants, accounts, accountMemberships, teams, department, work] =
+  const [{ members }, grants, accounts, accountMemberships, teams, departments, work] =
     await Promise.all([
       loadAccess(session, organizationId),
       listProjectMemberships(token, organizationId, projectId),
       listServiceAccounts(token, organizationId),
       listMemberships(token, organizationId, "service_account"),
       listTeams(token, organizationId),
-      project.departmentId
-        ? getDepartment(token, organizationId, project.departmentId)
-        : Promise.resolve(null),
+      listDepartments(token, organizationId),
       // Ergon only adds the progress: the page works without it.
       listProjectWorkItems(token, organizationId, projectId).catch((error: unknown) => {
         unstable_rethrow(error);
@@ -132,6 +137,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
     ]);
 
   const active = project.status === "active";
+  const department = departments.find((d) => d.id === project.departmentId) ?? null;
   const progress = work === null ? null : progressOf(work, new Date());
   const health = healthOf(project.status, progress);
   const byTeam = work === null ? null : workByTeam(work, teams);
@@ -190,16 +196,43 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           "Managed by Polis",
         ].filter((fact): fact is string => fact !== null)}
         action={
-          // The project itself (name, description, department) is changed in Iris.
-          <a
-            href={`${config.irisUrl}/orgs/${organizationId}/projects/${projectId}`}
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 font-medium text-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:border-zinc-500"
-          >
-            Project settings
-            <ArrowUpRightIcon width={16} height={16} />
-          </a>
+          <div className="flex flex-wrap items-start gap-3">
+            {active ? (
+              <ActionButton
+                action={archiveProjectAction.bind(null, organizationId, projectId, project.version)}
+                label="Archive project"
+                pendingLabel="Archiving…"
+                confirm={`Archive ${project.name}? It takes no new tasks or work, its roles stop changing, and it can't be undone.`}
+                danger
+              />
+            ) : null}
+            {/* What happens in the project (tasks, work, repositories, its budget) is Iris's. */}
+            <a
+              href={`${config.irisUrl}/orgs/${organizationId}/projects/${projectId}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 font-medium text-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:border-zinc-500"
+            >
+              Open in Iris
+              <ArrowUpRightIcon width={16} height={16} />
+            </a>
+          </div>
         }
       />
+      {automationMissing ? (
+        <p
+          role="alert"
+          className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+        >
+          The project is created, but Kairos couldn&apos;t make its automation for assigned work.
+          Add it on the project&apos;s{" "}
+          <a
+            href={`${config.irisUrl}/orgs/${organizationId}/projects/${projectId}/automations?missing=work`}
+            className="underline"
+          >
+            Automations tab in Iris
+          </a>
+          .
+        </p>
+      ) : null}
       <StatTiles stats={stats} />
 
       <Tabs label="Project sections" tabs={PROJECT_TABS} current={tab} base={base} />
@@ -343,7 +376,34 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
               </div>
             </Panel>
           </div>
-          <div className="lg:col-span-2">
+          <div className="space-y-6 lg:col-span-2">
+            <Panel
+              title="Department"
+              description={
+                active
+                  ? "The department it belongs to; its people see its work there."
+                  : "An archived project stays where it was."
+              }
+            >
+              <div className="px-6 pb-6">
+                {active ? (
+                  <ProjectDepartmentForm
+                    action={setProjectDepartmentAction.bind(
+                      null,
+                      organizationId,
+                      projectId,
+                      project.version,
+                    )}
+                    departments={departments
+                      .filter((d) => d.status === "active" || d.id === project.departmentId)
+                      .map((d) => ({ id: d.id, name: d.name, archived: d.status !== "active" }))}
+                    current={project.departmentId}
+                  />
+                ) : (
+                  <p className="text-sm text-zinc-500">{department?.name ?? "No department"}</p>
+                )}
+              </div>
+            </Panel>
             <Panel
               title="Project team"
               description="Who has a role in this project."

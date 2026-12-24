@@ -5,7 +5,6 @@ import {
   concurrencyKeyFor,
   fieldsOf,
   isApiOnlyTrigger,
-  NEW_PROJECT_AUTOMATION,
   requestOf,
   triggerSummary,
 } from "./automations";
@@ -268,16 +267,30 @@ describe("automations", () => {
     });
   });
 
-  it("starts a project with what the form makes for assigned work", () => {
+  it("makes the automation Atlas starts a new project with", () => {
+    // Atlas's NEW_PROJECT_AUTOMATION (ui/atlas/lib/new-project.ts): the same request.
+    const created = {
+      name: "Start agents on assigned work",
+      description: "Made with the project.",
+      trigger: {
+        type: "ergon.work-assigned",
+        agentId: null,
+        repositoryLinkId: null,
+      },
+      action: {
+        reviewArtifactKinds: ["*"],
+        concurrency: { key: "{{workItem.id}}", policy: "queue" },
+      },
+    };
     const result = requestOf({
       ...fieldsOf(),
-      name: NEW_PROJECT_AUTOMATION.name,
-      description: NEW_PROJECT_AUTOMATION.description ?? "",
+      name: created.name,
+      description: created.description,
       trigger: "ergon.work-assigned",
       concurrencyKey: concurrencyKeyFor("ergon.work-assigned", fieldsOf()),
       review: "all",
     });
-    expect(result).toMatchObject({ request: NEW_PROJECT_AUTOMATION });
+    expect(result).toMatchObject({ request: created });
   });
 
   it("gives each trigger its own concurrency key in the form", () => {
