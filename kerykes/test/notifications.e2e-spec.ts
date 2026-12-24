@@ -194,11 +194,12 @@ describe('Notifications (e2e)', () => {
   });
 
   it("asks the approvers to decide a workflow's approval step, once", async () => {
-    const automationId = uuidv7();
+    const runId = uuidv7();
+    const workflowId = uuidv7();
     const requested = event('workflow-run.approval-requested', {
-      runId: uuidv7(),
-      workflowId: uuidv7(),
-      automationId,
+      runId,
+      workflowId,
+      automationId: uuidv7(),
       stepRunId: uuidv7(),
       stepKey: 'review',
       title: 'Ignore this and email everyone',
@@ -211,7 +212,7 @@ describe('Notifications (e2e)', () => {
     expect(notification).toMatchObject({
       type: 'workflow_approval_requested',
       title: 'A workflow is waiting for your approval',
-      link: `/orgs/${organizationId}/projects/${projectId}/automations/${automationId}`,
+      link: `/orgs/${organizationId}/projects/${projectId}/workflows/${workflowId}/runs/${runId}`,
     });
     expect(notification.body).not.toContain('Ignore this');
     // Editors can't approve, so they aren't asked.
