@@ -9,6 +9,8 @@ export interface FlowConfig {
   agora: string;
   pylon: string;
   hephaestus: string;
+  kairos: string;
+  ergon: string;
   /** The `operator` development client, which creates the flow's user. */
   operatorClientId: string;
   operatorClientSecret: string;
@@ -43,6 +45,8 @@ export function configFrom(env: Env): FlowConfig {
     agora: url(env, 'AGORA_URL', 'http://localhost:3008'),
     pylon: url(env, 'PYLON_URL', 'http://localhost:3011'),
     hephaestus: url(env, 'HEPHAESTUS_URL', 'http://localhost:3002'),
+    kairos: url(env, 'KAIROS_URL', 'http://localhost:3005'),
+    ergon: url(env, 'ERGON_URL', 'http://localhost:3013'),
     operatorClientId: env.E2E_OPERATOR_CLIENT_ID ?? 'operator',
     operatorClientSecret:
       env.E2E_OPERATOR_CLIENT_SECRET ?? 'operator-dev-secret',

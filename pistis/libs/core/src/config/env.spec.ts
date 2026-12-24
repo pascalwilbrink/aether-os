@@ -120,6 +120,32 @@ describe('zEnv', () => {
     ).toBe(true);
   });
 
+  it('logs emails by default, and needs an SMTP server to send them', () => {
+    expect(zEnv.parse(base).EMAIL_DRIVER).toBe('log');
+    expect(
+      zEnv.safeParse({ ...base, EMAIL_DRIVER: 'smtp' }).error?.issues,
+    ).toEqual([
+      expect.objectContaining({
+        path: ['SMTP_URL'],
+        message: 'is required with EMAIL_DRIVER=smtp',
+      }),
+    ]);
+    expect(
+      zEnv.parse({
+        ...base,
+        EMAIL_DRIVER: 'smtp',
+        SMTP_URL: 'smtps://user:secret@smtp.example.com:465',
+      }).SMTP_URL,
+    ).toBe('smtps://user:secret@smtp.example.com:465');
+    expect(
+      zEnv.safeParse({
+        ...base,
+        EMAIL_DRIVER: 'smtp',
+        SMTP_URL: 'https://smtp.example.com',
+      }).success,
+    ).toBe(false);
+  });
+
   it('requires keys and clients in production', () => {
     const result = zEnv.safeParse({ ...base, NODE_ENV: 'production' });
 

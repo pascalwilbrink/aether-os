@@ -1,9 +1,12 @@
+import Link from "next/link";
+
 import {
   highestRole,
   ORGANIZATION_ROLES,
   SERVICE_ACCOUNT_ROLES,
   type ServiceAccountRow,
 } from "@/lib/members";
+import { orgPath } from "@/lib/pages";
 
 import { ActionButton } from "../../../components/action-button";
 import { GrantForm, RoleForm } from "../../../components/role-forms";
@@ -30,7 +33,7 @@ export function ServiceAccounts({
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         What tasks and automations run as: never a person. To run tasks in a
         project, a service account also needs a role there, on the
-        project&apos;s Access tab.
+        project&apos;s Access tab. Open one for its API keys.
       </p>
       {rows.length > 0 ? (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
@@ -40,7 +43,15 @@ export function ServiceAccounts({
               className="flex flex-wrap items-center justify-between gap-4 px-4 py-3"
             >
               <div className="min-w-0">
-                <span className="font-medium">{row.account.name}</span>
+                <Link
+                  href={orgPath(
+                    organizationId,
+                    `/members/service-accounts/${row.account.id}`,
+                  )}
+                  className="font-medium hover:underline"
+                >
+                  {row.account.name}
+                </Link>
                 {row.account.status === "disabled" ? (
                   <span className="text-sm text-zinc-500"> (disabled)</span>
                 ) : null}

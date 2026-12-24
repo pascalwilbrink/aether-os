@@ -1,8 +1,14 @@
-import { Logger, Module } from '@nestjs/common';
+import { Logger, Module, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { EmailSender, type Env, LogEmailSender } from '@pistis/core';
+import {
+  EmailSender,
+  type Env,
+  HealthRegistry,
+  LogEmailSender,
+  SmtpEmailSender,
+} from '@pistis/core';
 
 import {
   ACCOUNT_EMAILS_OPTIONS,
@@ -79,13 +85,17 @@ import { VerifiedEmails } from './verified-emails.js';
       provide: EmailSender,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): EmailSender => {
-        // EMAIL_DRIVER=log is the only driver for now: the mock.
+        const from = config.get('EMAIL_FROM', { infer: true });
+        const url = config.get('SMTP_URL', { infer: true });
+        if (config.get('EMAIL_DRIVER', { infer: true }) === 'smtp' && url) {
+          return new SmtpEmailSender(url, from);
+        }
         if (config.get('NODE_ENV', { infer: true }) === 'production') {
           new Logger('Email').warn(
             'EMAIL_DRIVER=log: verification and password reset links are written to the log, not emailed',
           );
         }
-        return new LogEmailSender(config.get('EMAIL_FROM', { infer: true }));
+        return new LogEmailSender(from);
       },
     },
     RootAccountService,
@@ -108,4 +118,17 @@ import { VerifiedEmails } from './verified-emails.js';
     AccountEmailsService,
   ],
 })
-export class UsersModule {}
+export class UsersModule {
+  constructor(sender: EmailSender, @Optional() health?: HealthRegistry) {
+    // The SMTP server, on /health (Krepis's HealthModule). Not required:
+    // only emailed links need it, and they're tried again (and asked for
+    // again) while it's down.
+    if (sender instanceof SmtpEmailSender) {
+      health?.register({
+        name: 'smtp',
+        required: false,
+        check: () => sender.verify(),
+      });
+    }
+  }
+}

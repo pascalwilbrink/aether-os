@@ -1,0 +1,116 @@
+# The whole flow (e2e/CLAUDE.md) against a running Aether-os: the all-in-one
+# image (the root Dockerfile) with the services the flow uses, on the
+# infrastructure of docker-compose.yml, configured from .env.example as
+# locally. A user signs in, creates an organization, a project, an agent and
+# a service account, and the agent (Hephaestus's echo runtime, no model key)
+# completes a task.
+#
+# Apart from ci.yml, so pull requests stay as fast: on pushes to main,
+# nightly, by hand, and on pull requests that change the flow itself.
+name: Flow
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/flow.yml
+      - e2e/**
+      - infra/docker/all-in-one/**
+      - Dockerfile
+
+concurrency:
+  group: flow-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # What the flow needs (e2e/CLAUDE.md, Running it).
+  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon
+
+jobs:
+  flow:
+    name: Whole flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # The cache ci.yml's image job fills for the all-in-one (its scope), so
+      # an unchanged workspace builds in minutes.
+      - name: Build the all-in-one image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          tags: aether-os/all-in-one:flow
+          cache-from: type=gha,scope=all-in-one
+
+      - name: Start the infrastructure
+        run: docker compose up -d --wait postgres rabbitmq openbao
+
+      # On the host's network, so the services find the infrastructure at
+      # localhost as .env.example says, and OPA (in Docker) finds Themis at
+      # host.docker.internal.
+      - name: Start the services
+        run: |
+          docker run -d --name aether --network host \
+            --env-file .env.example \
+            -e AETHER_SERVICES="$SERVICES" \
+            -e LOG_FORMAT=json \
+            aether-os/all-in-one:flow
+          ports="3001 3003 3008 3011 3002 3016 3005 3013"
+          for i in $(seq 1 90); do
+            down=""
+            for port in $ports; do
+              curl -sf "http://localhost:$port/health/live" > /dev/null || down="$down $port"
+            done
+            if [ -z "$down" ]; then
+              echo "Every service answers."
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' aether)" != true ]; then
+              echo "::error::The all-in-one container stopped."
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "::error::Not answering after 7.5 minutes:$down"
+          exit 1
+
+      # OPA pulls Themis's bundle with a token from Pistis, so both must be up.
+      - name: Start OPA
+        run: |
+          docker compose up -d opa opa-token
+          for i in $(seq 1 60); do
+            if curl -sf 'http://localhost:8181/health?bundles' > /dev/null; then
+              echo "OPA has Themis's bundle."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::OPA has no bundle after 5 minutes."
+          exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Plain TypeScript with no runtime dependencies (e2e/CLAUDE.md, Code).
+      - name: Run the flow
+        working-directory: e2e
+        run: node src/flow.ts
+
+      - name: Logs
+        if: failure()
+        run: |
+          docker logs aether 2>&1 | tail -n 1500
+          docker compose logs --tail 100 opa opa-token

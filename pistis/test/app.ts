@@ -135,8 +135,15 @@ export function testRateLimits(
 /** An email sender that keeps what it was asked to send, for tests. */
 export class CapturedEmails extends EmailSender {
   readonly sent: EmailMessage[] = [];
+  /** Tries refused while `failing` (as an SMTP server that's down). */
+  failing = false;
+  attempts = 0;
 
   send(message: EmailMessage): Promise<void> {
+    this.attempts += 1;
+    if (this.failing) {
+      return Promise.reject(new Error('SMTP server unavailable'));
+    }
     this.sent.push(message);
     return Promise.resolve();
   }

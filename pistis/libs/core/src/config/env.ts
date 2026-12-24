@@ -339,10 +339,13 @@ export const zEnv = z
     ROOT_ACCOUNT_PASSWORD: z.string().min(16).max(256).optional(),
     /**
      * How Pistis sends its emails (verifying an address, resetting a
-     * password): `log` writes them to the log instead (a mock, for
-     * development; no real sender yet).
+     * password): `smtp` through `SMTP_URL` (Mailpit locally; Resend and SES
+     * accept SMTP too), `log` writes them to the log instead (development
+     * only: the links are in the log).
      */
-    EMAIL_DRIVER: z.enum(['log']).default('log'),
+    EMAIL_DRIVER: z.enum(['log', 'smtp']).default('log'),
+    /** The SMTP server, `smtp://` or `smtps://`, with its login (a secret). */
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     /** Who Pistis's emails are from. */
     EMAIL_FROM: z
       .string()
@@ -412,6 +415,13 @@ export const zEnv = z
         code: 'custom',
         path: ['ROOT_ACCOUNT_PASSWORD'],
         message: 'is required with ROOT_ACCOUNT_ENABLED=true',
+      });
+    }
+    if (env.EMAIL_DRIVER === 'smtp' && !env.SMTP_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_URL'],
+        message: 'is required with EMAIL_DRIVER=smtp',
       });
     }
     if (env.NODE_ENV !== 'production') {

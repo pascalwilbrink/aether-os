@@ -64,6 +64,10 @@ export const config = {
   get seshatUrl() {
     return value("SESHAT_URL", "http://localhost:3009");
   },
+  /** Governed knowledge: resources, their stewards, scopes, versions and record. */
+  get epistemeUrl() {
+    return value("EPISTEME_URL", "http://localhost:3014");
+  },
   /** The model catalogue, provider keys and usage (read only). */
   get pylonUrl() {
     return value("PYLON_URL", "http://localhost:3011");

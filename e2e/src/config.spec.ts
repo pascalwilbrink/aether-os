@@ -10,6 +10,8 @@ describe('configFrom', () => {
       agora: 'http://localhost:3008',
       pylon: 'http://localhost:3011',
       hephaestus: 'http://localhost:3002',
+      kairos: 'http://localhost:3005',
+      ergon: 'http://localhost:3013',
       operatorClientId: 'operator',
       clientId: 'iris',
       modelProvider: '',

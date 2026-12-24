@@ -92,6 +92,7 @@ function serviceName(base: string): string {
   if (base === config.agoraUrl) return "Agora";
   if (base === config.ergonUrl) return "Ergon";
   if (base === config.seshatUrl) return "Seshat";
+  if (base === config.epistemeUrl) return "Episteme";
   if (base === config.pylonUrl) return "Pylon";
   if (base === config.hephaestusUrl) return "Hephaestus";
   if (base === config.initiumUrl) return "Initium";

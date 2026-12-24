@@ -2,7 +2,7 @@
 
 How Kairos runs work in steps: tasks one after another, waits, approvals by people, and branches that choose what comes next. Ergon (`../ergon/CLAUDE.md`) and Episteme (`../episteme/CLAUDE.md`) both leave configurable processes to Kairos.
 
-Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), cancelling a run. Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
+Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), cancelling a run; Iris's pages (2026-12-24). Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
 
 ## Decisions
 
@@ -128,7 +128,7 @@ A work step creates or moves Ergon's work (`../ergon/CLAUDE.md`, Commands): exac
 
 ### Starting by hand
 
-`POST …/workflows/{workflowId}/runs` (`automation:manage`) starts the published version with `inputs` (at most 20, `trigger.input.<name>`), an optional repository link of the project, and the service account its tasks run as: one named (it needs a role in the project), or **the workflow's own**. The first start that needs it makes it, as an automation's is made (`automations.md`, Its own service account): in Pistis, with organization `member` and project `editor` in Polis, all with the caller's token, outside a transaction (two starts racing keep the first). Archiving the workflow disables it. The run has no automation (`automationId` null), records who started it (`startedBy`), and answers with its detail once every step that didn't have to wait has run. `409` when nothing is published (`WORKFLOW_NOT_PUBLISHED`) or the workflow is archived (`WORKFLOW_ARCHIVED`), and when the project doesn't accept writes. Its approvals notify the project's approvers like any other, linking to the project until Iris has workflow pages.
+`POST …/workflows/{workflowId}/runs` (`automation:manage`) starts the published version with `inputs` (at most 20, `trigger.input.<name>`), an optional repository link of the project, and the service account its tasks run as: one named (it needs a role in the project), or **the workflow's own**. The first start that needs it makes it, as an automation's is made (`automations.md`, Its own service account): in Pistis, with organization `member` and project `editor` in Polis, all with the caller's token, outside a transaction (two starts racing keep the first). Archiving the workflow disables it. The run has no automation (`automationId` null), records who started it (`startedBy`), and answers with its detail once every step that didn't have to wait has run. `409` when nothing is published (`WORKFLOW_NOT_PUBLISHED`) or the workflow is archived (`WORKFLOW_ARCHIVED`), and when the project doesn't accept writes. Its approvals notify the project's approvers like any other, linking to the run's page in Iris.
 
 ## API
 
@@ -149,7 +149,7 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 
 ## Not yet
 
-- **Iris's pages** (workflows, their versions in an editor, runs and approvals, starting a run). Until then, an approval's notification links to the automation that started the run (the project, for a run started by hand).
+- A form for each step in Iris: its pages (2026-12-24: the project's Workflows tab) edit a version's definition as JSON, with buttons adding a step of each type and the steps read back as sentences.
 - Waiting for any of several events in one step, and for events outside the catalogue. Running steps in parallel, a task step that takes the work item's own brief.
 - Work steps that assign work, comment on it or link artifacts to it (Ergon has commands for creating and moving work only).
 - Events for the definitions (`workflow.*`), as Agora's.
