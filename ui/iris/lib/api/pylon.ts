@@ -35,19 +35,6 @@ const budgetOf = (organizationId: string, projectId?: string) =>
     ? `/v1/organizations/${organizationId}/projects/${projectId}/budget`
     : `/v1/organizations/${organizationId}/budget`;
 
-export const getOrganizationBudget = (token: string, organizationId: string) =>
-  pylon<Budget>(budgetOf(organizationId), token);
-
-export const setOrganizationBudget = (
-  token: string,
-  organizationId: string,
-  limitUsd: string | null,
-) =>
-  pylon<Budget>(budgetOf(organizationId), token, {
-    method: "PUT",
-    body: { limitUsd },
-  });
-
 export const getAgentBudget = (
   token: string,
   organizationId: string,

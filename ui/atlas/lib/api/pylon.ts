@@ -5,13 +5,16 @@ import type { components } from "./generated/pylon-api";
 import { all, call, type Page } from "./http";
 
 /**
- * Pylon, the model gateway, read for the Models & providers page (Atlas
- * changes nothing there: keys and budgets are managed in Iris). Types
+ * Pylon, the model gateway, for the Models & providers page: the catalogue
+ * and usage, the organization's provider keys and its monthly budget (with
+ * each project's and agent's spend; their limits are set in Iris). Types
  * generated from contracts/pylon.openapi.yaml (`pnpm generate:api`).
  */
 export type Model = components["schemas"]["ModelResponse"];
 export type ModelKey = components["schemas"]["ModelKeyResponse"];
 export type UsageItem = components["schemas"]["UsageItem"];
+export type Budget = components["schemas"]["BudgetResponse"];
+export type SetModelKeyRequest = components["schemas"]["SetModelKeyRequest"];
 
 /** The platform's model catalogue (any valid token), every status. */
 export const listModels = (token: string) =>
@@ -39,3 +42,39 @@ export const usageByModel = (token: string, organizationId: string, from: Date) 
     })}`,
     token,
   ).then((usage) => usage.items);
+
+const organizationPath = (organizationId: string) => `/v1/organizations/${organizationId}`;
+
+/** Stores (or replaces) the organization's key for a provider (`org:secret:write`); never returned. */
+export const setModelKey = (
+  token: string,
+  organizationId: string,
+  provider: string,
+  body: SetModelKeyRequest,
+) =>
+  call<ModelKey>(config.pylonUrl, `${organizationPath(organizationId)}/model-keys/${provider}`, token, {
+    method: "PUT",
+    body,
+  });
+
+export const deleteModelKey = (token: string, organizationId: string, provider: string) =>
+  call<void>(config.pylonUrl, `${organizationPath(organizationId)}/model-keys/${provider}`, token, {
+    method: "DELETE",
+  });
+
+/** The organization's budget this month: spent and its limit. */
+export const getOrganizationBudget = (token: string, organizationId: string) =>
+  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/budget`, token);
+
+/** Sets the organization's monthly limit, or removes it with null (`org:manage`). */
+export const setOrganizationBudget = (token: string, organizationId: string, limitUsd: string | null) =>
+  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/budget`, token, {
+    method: "PUT",
+    body: { limitUsd },
+  });
+
+export const getProjectBudget = (token: string, organizationId: string, projectId: string) =>
+  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/projects/${projectId}/budget`, token);
+
+export const getAgentBudget = (token: string, organizationId: string, agentId: string) =>
+  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/agents/${agentId}/budget`, token);

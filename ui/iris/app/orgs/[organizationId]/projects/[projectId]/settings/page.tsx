@@ -252,9 +252,12 @@ async function Settings({ params }: Props) {
             What this project&apos;s model calls cost this month; at its limit,
             its tasks pause until it&apos;s raised or the next month starts. The
             organization has{" "}
-            <Link href={`/orgs/${organizationId}/budget`} className="underline">
+            <a
+              href={`${config.atlasUrl}/orgs/${organizationId}/models`}
+              className="underline"
+            >
               a budget
-            </Link>{" "}
+            </a>{" "}
             too.
           </p>
         </div>

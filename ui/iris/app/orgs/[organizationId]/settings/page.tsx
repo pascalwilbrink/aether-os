@@ -2,34 +2,41 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { requireOrganization } from "@/lib/auth/current";
+import { config } from "@/lib/config";
 
 import { serviceStatuses } from "../sidebar/services";
 
 type Props = PageProps<"/orgs/[organizationId]/settings">;
 
+/** `atlas`: a page in Atlas, where owners and admins manage the organization. */
 const SETTINGS = [
   {
-    path: "budget",
+    path: "models",
+    atlas: true,
     title: "Budget",
-    text: "What model calls cost this month, and the organization's monthly limit.",
+    text: "What model calls cost this month, and the organization's monthly limit (in Atlas).",
   },
   {
-    path: "model-keys",
+    path: "models#providers",
+    atlas: true,
     title: "Model keys",
-    text: "The organization's keys for model providers (write-only).",
+    text: "The organization's keys for model providers, write-only (in Atlas).",
   },
   {
-    path: "tool-servers",
+    path: "capabilities",
+    atlas: true,
     title: "Tool servers",
-    text: "MCP servers agents take tools from, and their credentials.",
+    text: "MCP servers agents take tools from, and their credentials (in Atlas).",
   },
   {
     path: "policies",
+    atlas: false,
     title: "Policies",
     text: "Rego policy sets that check agents' runs, the organization's, a project's and the agent sets versions pin.",
   },
   {
     path: "members",
+    atlas: false,
     title: "Members",
     text: "People and service accounts, and their roles.",
   },
@@ -61,7 +68,7 @@ async function Settings({ params }: Pick<Props, "params">) {
         {SETTINGS.map((setting) => (
           <li key={setting.path}>
             <Link
-              href={`/orgs/${organizationId}/${setting.path}`}
+              href={`${setting.atlas ? config.atlasUrl : ""}/orgs/${organizationId}/${setting.path}`}
               className="block h-full rounded-lg border border-zinc-200 p-4 hover:border-zinc-300 hover:bg-zinc-100 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
             >
               <span className="block font-medium">{setting.title}</span>

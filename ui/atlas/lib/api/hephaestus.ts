@@ -5,16 +5,70 @@ import type { components } from "./generated/hephaestus-api";
 import { call } from "./http";
 
 /**
- * Hephaestus, read for the organization's tool servers (MCP), which agent
- * versions take tools from. Types generated from
- * contracts/hephaestus.openapi.yaml (`pnpm generate:api`).
+ * Hephaestus: the organization's tool servers (MCP), which agent versions
+ * take tools from, managed here (owners and admins, `org:manage`; their
+ * credentials `org:secret:write`), and its tasks, read for the Executions
+ * page. Types generated from contracts/hephaestus.openapi.yaml
+ * (`pnpm generate:api`).
  */
 export type ToolServer = components["schemas"]["ToolServerResponse"];
+export type ToolSummary = components["schemas"]["ToolDescription"];
+
+const toolServersOf = (organizationId: string) => `/v1/organizations/${organizationId}/tool-servers`;
 
 export const listToolServers = (token: string, organizationId: string) =>
-  call<{ items: ToolServer[] }>(
+  call<{ items: ToolServer[] }>(config.hephaestusUrl, toolServersOf(organizationId), token).then(
+    (list) => list.items,
+  );
+
+export const getToolServer = (token: string, organizationId: string, toolServerId: string) =>
+  call<ToolServer>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}`, token);
+
+export const createToolServer = (
+  token: string,
+  organizationId: string,
+  body: components["schemas"]["CreateToolServerRequest"],
+) => call<ToolServer>(config.hephaestusUrl, toolServersOf(organizationId), token, { method: "POST", body });
+
+/** Its description, URL and authentication (the name stays); a new URL or authentication drops its credential. */
+export const updateToolServer = (
+  token: string,
+  organizationId: string,
+  toolServerId: string,
+  body: components["schemas"]["UpdateToolServerRequest"],
+) =>
+  call<ToolServer>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}`, token, {
+    method: "PUT",
+    body,
+  });
+
+export const deleteToolServer = (token: string, organizationId: string, toolServerId: string) =>
+  call<void>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}`, token, {
+    method: "DELETE",
+  });
+
+/** Stored in OpenBao; never returned. */
+export const setToolServerCredential = (
+  token: string,
+  organizationId: string,
+  toolServerId: string,
+  value: string,
+) =>
+  call<ToolServer>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}/credential`, token, {
+    method: "PUT",
+    body: { value },
+  });
+
+export const deleteToolServerCredential = (token: string, organizationId: string, toolServerId: string) =>
+  call<void>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}/credential`, token, {
+    method: "DELETE",
+  });
+
+/** What the server offers now (Hephaestus connects to it, so it can be slow or fail). */
+export const listToolServerTools = (token: string, organizationId: string, toolServerId: string) =>
+  call<{ items: ToolSummary[] }>(
     config.hephaestusUrl,
-    `/v1/organizations/${organizationId}/tool-servers`,
+    `${toolServersOf(organizationId)}/${toolServerId}/tools`,
     token,
   ).then((list) => list.items);
 
