@@ -56,7 +56,7 @@ export interface components {
          * @description The services whose events Mnemon records.
          * @enum {string}
          */
-        AuditService: "agora" | "episteme" | "ergon" | "hephaestus" | "initium" | "kairos" | "kriterion" | "polis" | "proxenos" | "pylon" | "seshat" | "themis";
+        AuditService: "agora" | "episteme" | "ergon" | "hephaestus" | "initium" | "kairos" | "kriterion" | "pistis" | "polis" | "proxenos" | "pylon" | "seshat" | "themis";
         /**
          * @description Who did it, as the event's `actor`: a user, a service account (an
          *     automation's, a task's) or a platform service, and `actedFor`, the

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Mnemon
 
-Mnemon is the Aether-os service for the **audit log** (see `../CLAUDE.md` and `../docs/audit.md`). The name comes from the *mnēmōn*, the official who kept the record of a Greek city's transactions. It records every event an organization's changes published, from every service but Pistis, as an append-only entry. Owners and admins read the entries through its API, and Atlas shows them on its Audit log page. Nothing writes entries but the events; nothing deletes them but the retention.
+Mnemon is the Aether-os service for the **audit log** (see `../CLAUDE.md` and `../docs/audit.md`). The name comes from the *mnēmōn*, the official who kept the record of a Greek city's transactions. It records every event an organization's changes published, from every service (from Pistis, only its service accounts, API keys and sign-ins), as an append-only entry. Owners and admins read the entries through its API, and Atlas shows them on its Audit log page. Nothing writes entries but the events; nothing deletes them but the retention.
 
 It follows `../docs/engineering.md` like the other services: NestJS 12 (ESM, TypeScript 6), controller → service → TypeORM repository with a mapper, Zod DTOs generated from the spec (`../contracts/mnemon.openapi.yaml`), Postgres with migrations, and tests against Postgres and RabbitMQ in containers. It publishes nothing and calls no other service.
 
@@ -41,7 +41,7 @@ Validated at startup (`libs/core/src/config/env.ts`, `mnemonConfigModule()`); lo
 
 - **`core`:** configuration, the database, Krepis re-exported, and Mnemon's API types and Zod schemas.
 - **`audit`:**
-  - `AUDITED_SERVICES` (`audit-services.ts`): the producers whose events are recorded. `src/app.module.ts` subscribes to each with `'#'` (queues `mnemon.<service>-events`). A new service that publishes events is added here and to the spec's `AuditService` enum.
+  - `AUDITED_SERVICES` (`audit-services.ts`): the producers whose events are recorded. `src/app.module.ts` subscribes to each with `auditedRoutingKeys(service)` (queues `mnemon.<service>-events`): `'#'`, but for Pistis only `service-account.*`, `api-key.*` and `sign-in.*`, never its user events (names and email addresses; tested in `audit-services.spec.ts`). A new service that publishes events is added here and to the spec's `AuditService` enum.
   - `AuditRecorder`: handles Krepis's `EVENT_RECEIVED` (every consumed event, in the inbox's transaction, so a failure retries the message) and records events from the audited services.
   - `AuditService.record`: skips an event without `organizationId`, and caps the payload (`capPayload`, `payload.ts`: kept whole up to 16 KiB, else only top-level strings up to 256 characters, numbers, booleans and nulls, marked `payloadTruncated`). It inserts with `ON CONFLICT DO NOTHING` on the event's ID.
   - `AuditService.list`: newest first by `occurredAt`, then ID. It is keyset-paginated with Krepis's cursors, each bound to its filters. The filters are project, service, event type (exact, or a prefix ending in `.`, matched with an escaped `LIKE`), actor (the `sub` or the one it acted for), aggregate, and `from` / `to`. `get` looks an entry up within the organization.
@@ -55,7 +55,7 @@ Validated at startup (`libs/core/src/config/env.ts`, `mnemonConfigModule()`); lo
 
 `test/global-setup.ts` starts Postgres and RabbitMQ, applies the migrations and fails if the entities differ from them. `test/audit.e2e-spec.ts` covers:
 
-- an event published to a service's exchange, recorded;
+- an event published to a service's exchange, recorded; Pistis's sign-in recorded and its user event not (never bound);
 - events given to the inbox: recorded once, none without an organization, large payloads capped;
 - every filter, paging and a cursor's filters;
 - permissions: owners and admins only, another organization's entries not found;

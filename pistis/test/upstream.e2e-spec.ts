@@ -4,9 +4,13 @@ import type { INestApplication } from '@nestjs/common';
 import { decodeJwt } from 'jose';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 
 import { createApp, operatorAgent } from './app.js';
+import { FakePolisDirectory } from './fake-polis-directory.js';
 import { upstream } from './fake-upstream.js';
+
+const ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
 const REDIRECT_URI = 'http://localhost:3000/auth/callback';
 
@@ -19,10 +23,12 @@ type Agent = ReturnType<typeof request.agent>;
 
 describe('Signing in with an external OpenID Connect provider (e2e)', () => {
   let app: INestApplication<App>;
+  let polis: FakePolisDirectory;
 
   beforeEach(async () => {
     upstream.reset();
-    app = await createApp();
+    polis = new FakePolisDirectory().addOrganization(ORG);
+    app = await createApp(polis);
   });
 
   afterEach(async () => {
@@ -32,7 +38,7 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
   const http = () => request(app.getHttpServer());
 
   /** Starts Iris's authorization request: the browser and the sign-in page's URL. */
-  async function begin() {
+  async function begin(resource?: string) {
     const agent = request.agent(app.getHttpServer());
     const verifier = randomBytes(32).toString('base64url');
     const params = new URLSearchParams({
@@ -43,6 +49,7 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
       state: 'iris-state',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256',
+      ...(resource ? { resource } : {}),
     });
     const res = await agent.get(`/oidc/auth?${params}`).expect(303);
     return { agent, verifier, interaction: path(res.headers.location) };
@@ -240,5 +247,68 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
     const { res } = await follow(agent, await viaUpstream(agent, interaction));
     expect(res.status).toBe(401);
     expect(res.text).toContain('This account is disabled.');
+  });
+
+  it('records signing in to an organization through the provider, and a disabled account trying, for its audit log', async () => {
+    const userId = await signIn();
+    polis.addMember(userId, ORG, ['member']);
+    const resource = `urn:aether-os:org:${ORG}`;
+
+    const first = await begin(resource);
+    const { callback } = await follow(
+      first.agent,
+      await viaUpstream(first.agent, first.interaction),
+    );
+    expect(callback?.searchParams.get('code')).toBeTruthy();
+
+    await (
+      await operatorAgent(app)
+    )
+      .post(`/v1/users/${userId}/disable`)
+      .expect(200);
+    const second = await begin(resource);
+    const { res } = await follow(
+      second.agent,
+      await viaUpstream(second.agent, second.interaction),
+    );
+    expect(res.status).toBe(401);
+
+    // The failure is recorded in the background.
+    const events = async () =>
+      (
+        await app.get(DataSource).query<
+          {
+            message: { eventType: string; actor: unknown; payload: object };
+          }[]
+        >(`SELECT message FROM outbox WHERE message->>'eventType' LIKE 'sign-in.%' ORDER BY created_at, id`)
+      ).map(({ message }) => message);
+    let recorded = await events();
+    for (let attempt = 0; attempt < 50 && recorded.length < 2; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      recorded = await events();
+    }
+    expect(recorded).toEqual([
+      expect.objectContaining({
+        eventType: 'sign-in.succeeded',
+        actor: { sub: userId, sub_type: 'user' },
+        payload: {
+          userId,
+          clientId: 'iris',
+          method: 'external',
+          provider: 'acme',
+        },
+      }),
+      expect.objectContaining({
+        eventType: 'sign-in.failed',
+        actor: null,
+        payload: {
+          userId,
+          clientId: 'iris',
+          method: 'external',
+          provider: 'acme',
+          reason: 'user_disabled',
+        },
+      }),
+    ]);
   });
 });

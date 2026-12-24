@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Pistis events
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Events Pistis publishes to the `pistis.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -9,11 +9,22 @@ info:
     the event ID as AMQP `messageId` and the event type as `type`.
 
     Delivery is at least once (transactional outbox and relay): deduplicate
-    on `eventId`. Users belong to no organization, so `organizationId` and
-    `projectId` are null.
+    on `eventId`. `projectId` is always null.
 
-    Payloads carry personal data (a person's name and email address): keep
-    them out of logs and traces. Every event carries the user's whole
+    Two kinds of events share the exchange:
+
+    - **User events** (`user.*`): users belong to no organization, so
+      `organizationId` is null. Their payloads carry personal data (a
+      person's name and email address): keep them out of logs and traces;
+      only Polis binds them.
+    - **Organization events** (`service-account.*`, `api-key.*`,
+      `sign-in.*`): what happened to an organization's service accounts and
+      API keys, and people signing in to it, for its audit log (Mnemon,
+      `../docs/audit.md`). Their `organizationId` is the organization's;
+      their payloads carry IDs and names of service accounts and keys, never
+      a person's name, email address, login, IP address or a key itself.
+
+    Every user event carries the user's whole
     current state (a snapshot) and `aggregateVersion`, the user's `version`
     in Pistis: a consumer keeps the newest it has seen and ignores older
     ones, whatever order they arrive in. `user.updated` is also sent again,
@@ -44,6 +55,16 @@ channels:
       userUpdated: { $ref: "#/components/messages/userUpdated" }
       userDisabled: { $ref: "#/components/messages/userDisabled" }
       userEnabled: { $ref: "#/components/messages/userEnabled" }
+      serviceAccountCreated:
+        { $ref: "#/components/messages/serviceAccountCreated" }
+      serviceAccountDisabled:
+        { $ref: "#/components/messages/serviceAccountDisabled" }
+      serviceAccountEnabled:
+        { $ref: "#/components/messages/serviceAccountEnabled" }
+      apiKeyCreated: { $ref: "#/components/messages/apiKeyCreated" }
+      apiKeyRevoked: { $ref: "#/components/messages/apiKeyRevoked" }
+      signInSucceeded: { $ref: "#/components/messages/signInSucceeded" }
+      signInFailed: { $ref: "#/components/messages/signInFailed" }
 
 operations:
   publishPistisEvents:
@@ -54,6 +75,13 @@ operations:
       - $ref: "#/channels/pistisEvents/messages/userUpdated"
       - $ref: "#/channels/pistisEvents/messages/userDisabled"
       - $ref: "#/channels/pistisEvents/messages/userEnabled"
+      - $ref: "#/channels/pistisEvents/messages/serviceAccountCreated"
+      - $ref: "#/channels/pistisEvents/messages/serviceAccountDisabled"
+      - $ref: "#/channels/pistisEvents/messages/serviceAccountEnabled"
+      - $ref: "#/channels/pistisEvents/messages/apiKeyCreated"
+      - $ref: "#/channels/pistisEvents/messages/apiKeyRevoked"
+      - $ref: "#/channels/pistisEvents/messages/signInSucceeded"
+      - $ref: "#/channels/pistisEvents/messages/signInFailed"
 
 components:
   messages:
@@ -99,6 +127,77 @@ components:
               eventType: { const: user.enabled }
               payload: { $ref: "#/components/schemas/UserEnabled" }
 
+    serviceAccountCreated:
+      name: service-account.created
+      summary: "A service account was created; `aggregateId` is the service account, at version 1."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: service-account.created }
+              payload: { $ref: "#/components/schemas/ServiceAccountChanged" }
+    serviceAccountDisabled:
+      name: service-account.disabled
+      summary: "A service account was disabled: its API keys stop working and it gets no tokens. Not sent when it already was."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: service-account.disabled }
+              payload: { $ref: "#/components/schemas/ServiceAccountChanged" }
+    serviceAccountEnabled:
+      name: service-account.enabled
+      summary: "A disabled service account was enabled again."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: service-account.enabled }
+              payload: { $ref: "#/components/schemas/ServiceAccountChanged" }
+    apiKeyCreated:
+      name: api-key.created
+      summary: "An API key was created for a service account; `aggregateId` is the key, at version 1."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: api-key.created }
+              payload: { $ref: "#/components/schemas/ApiKeyChanged" }
+    apiKeyRevoked:
+      name: api-key.revoked
+      summary: "An API key was revoked (deleted); `aggregateId` is the key, at version 2."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: api-key.revoked }
+              payload: { $ref: "#/components/schemas/ApiKeyChanged" }
+    signInSucceeded:
+      name: sign-in.succeeded
+      summary: "A person signed in to the organization (an app asked Pistis for the organization and was granted it); the actor is the person. `aggregateId` is the sign-in, at version 1."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: sign-in.succeeded }
+              payload: { $ref: "#/components/schemas/SignInSucceeded" }
+    signInFailed:
+      name: sign-in.failed
+      summary: "Signing in as one of the organization's members failed (a wrong password, or a disabled account), for an app that asked for this organization. Recorded only for a login that belongs to a member, so nobody can fill an organization's log by guessing; the actor is null, since who tried is unknown. `aggregateId` is the attempt, at version 1."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/OrganizationEnvelope"
+          - type: object
+            properties:
+              eventType: { const: sign-in.failed }
+              payload: { $ref: "#/components/schemas/SignInFailed" }
+
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
@@ -126,18 +225,25 @@ components:
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
         aggregateId:
-          { $ref: "#/components/schemas/Uuid", description: The user's ID. }
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "The user's ID (user events); see `OrganizationEnvelope` for the others.",
+          }
         aggregateVersion:
           {
             type: integer,
             minimum: 1,
-            description: "The user's version in Pistis: 1 when created, one more with every change.",
+            description: "The user's version in Pistis: 1 when created, one more with every change (user events).",
           }
         occurredAt: { type: string, format: date-time }
-        organizationId: { type: "null" }
+        organizationId:
+          description: Null for user events; the organization for organization events.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Uuid"
         projectId: { type: "null" }
         actor:
-          description: The caller who created or changed the user (a platform service or operator); null when the user was created at their first sign-in.
+          description: The caller who made the change (a platform service, operator or organization member); null when a user was created at their first sign-in, and for a failed sign-in.
           oneOf:
             - type: "null"
             - type: object
@@ -146,6 +252,25 @@ components:
                 sub: { type: string }
                 sub_type: { enum: [user, service_account, service] }
         payload: { type: object }
+    OrganizationEnvelope:
+      description: Krepis's `DomainEvent` for an organization event.
+      allOf:
+        - $ref: "#/components/schemas/Envelope"
+        - type: object
+          required: [organizationId]
+          properties:
+            organizationId:
+              $ref: "#/components/schemas/Uuid"
+              description: The organization the service account, the key or the sign-in belongs to.
+            aggregateId:
+              $ref: "#/components/schemas/Uuid"
+              description: The service account, the API key, or the sign-in (attempt).
+            aggregateVersion:
+              type: integer
+              minimum: 1
+              description: "A service account's version (1 when created, one more per status change); a key's 1 when created and 2 when revoked; always 1 for a sign-in."
+            actor:
+              description: Who did it (the token's principal); for a sign-in, the person signing in; null for a failed sign-in.
     # ---------- event payloads (the envelope's `payload`) ----------
     UserCreated:
       type: object
@@ -222,3 +347,68 @@ components:
         emailVerified:
           type: boolean
           description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+    ServiceAccountChanged:
+      type: object
+      additionalProperties: false
+      description: The service account as it is now.
+      required: [serviceAccountId, name, status]
+      properties:
+        serviceAccountId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+        status: { enum: [active, disabled] }
+    ApiKeyChanged:
+      type: object
+      additionalProperties: false
+      description: The key (never the key itself, nor its hash).
+      required: [apiKeyId, serviceAccountId, name, prefix, expiresAt]
+      properties:
+        apiKeyId: { $ref: "#/components/schemas/Uuid" }
+        serviceAccountId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+        prefix:
+          type: string
+          description: The key's first characters, to recognise it.
+        expiresAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: "null"
+    SignInMethod:
+      description: "`password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization)."
+      enum: [password, external, session]
+    SignInSucceeded:
+      type: object
+      additionalProperties: false
+      required: [userId, clientId, method, provider]
+      properties:
+        userId:
+          $ref: "#/components/schemas/Uuid"
+          description: The person, their `sub`.
+        clientId:
+          type: string
+          description: The app signed in to (an OIDC client, e.g. `iris`, `atlas`).
+        method: { $ref: "#/components/schemas/SignInMethod" }
+        provider:
+          description: The external provider's id in Pistis, for `external`; else null.
+          oneOf:
+            - type: string
+            - type: "null"
+    SignInFailed:
+      type: object
+      additionalProperties: false
+      required: [userId, clientId, method, provider, reason]
+      properties:
+        userId:
+          $ref: "#/components/schemas/Uuid"
+          description: The account someone tried to sign in as.
+        clientId: { type: string }
+        method:
+          description: How they tried (never `session`).
+          enum: [password, external]
+        provider:
+          oneOf:
+            - type: string
+            - type: "null"
+        reason:
+          description: "`invalid_credentials`: a wrong password; `user_disabled`: the account is disabled."
+          enum: [invalid_credentials, user_disabled]

@@ -9,6 +9,7 @@ import {
 } from 'jose';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 
 import { TokenVerifier } from '@pistis/core';
 
@@ -18,6 +19,7 @@ import { FakePolisDirectory } from './fake-polis-directory.js';
 const ISSUER = 'http://127.0.0.1/oidc';
 const REDIRECT_URI = 'http://localhost:3000/auth/callback';
 const ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+const OTHER_ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e';
 const PROJECT = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 const PASSWORD = 'a long enough password';
 
@@ -58,10 +60,13 @@ describe('Signing in and issuing tokens (e2e)', () => {
    */
   async function authorize(options: {
     resource?: string;
+    login?: string;
     password?: string;
     scope?: string;
+    /** A browser that may already have Pistis's session. */
+    agent?: ReturnType<typeof request.agent>;
   }) {
-    const agent = request.agent(app.getHttpServer());
+    const agent = options.agent ?? request.agent(app.getHttpServer());
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const params = new URLSearchParams({
@@ -80,18 +85,22 @@ describe('Signing in and issuing tokens (e2e)', () => {
     const interaction = path(res.headers.location);
     expect(interaction).toMatch(/^\/interaction\/[\w-]+$/);
 
-    const page = await agent.get(interaction).expect(200);
-    expect(page.text).toContain('<form method="post"');
-
-    res = await agent
-      .post(`${interaction}/login`)
-      .type('form')
-      .send({
-        login: 'Ada@Example.com',
-        password: options.password ?? PASSWORD,
-      });
-    if (res.status !== 303) {
-      return { res, verifier, callback: null, agent };
+    const page = await agent.get(interaction);
+    if (page.status === 303) {
+      // Pistis's session signed them in: straight on to consent.
+      res = page;
+    } else {
+      expect(page.text).toContain('<form method="post"');
+      res = await agent
+        .post(`${interaction}/login`)
+        .type('form')
+        .send({
+          login: options.login ?? 'Ada@Example.com',
+          password: options.password ?? PASSWORD,
+        });
+      if (res.status !== 303) {
+        return { res, verifier, callback: null, agent };
+      }
     }
 
     // Back to oidc-provider, which asks for consent, which Pistis decides.
@@ -275,6 +284,108 @@ describe('Signing in and issuing tokens (e2e)', () => {
     const res = await exchange(callback!.searchParams.get('code')!, verifier);
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({ error: 'invalid_grant' });
+  });
+
+  /** The sign-in events in the outbox, oldest first. */
+  const signInEvents = async () =>
+    (
+      await app.get(DataSource).query<
+        {
+          message: {
+            eventType: string;
+            aggregateVersion: number;
+            organizationId: string | null;
+            actor: { sub: string; sub_type: string } | null;
+            payload: Record<string, unknown>;
+          };
+        }[]
+      >(`SELECT message FROM outbox WHERE message->>'eventType' LIKE 'sign-in.%' ORDER BY created_at, id`)
+    ).map(({ message }) => message);
+
+  /** Failures are recorded in the background: wait for `count` events. */
+  const eventually = async (count: number) => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const events = await signInEvents();
+      if (events.length >= count) {
+        return events;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return signInEvents();
+  };
+
+  it('records signing in to an organization, and failing to as a member, for its audit log', async () => {
+    polis.addMember(userId, ORG, ['member']).addOrganization(OTHER_ORG);
+
+    // With a password, then again on Pistis's own session (a switch).
+    const first = await authorize({ resource: `urn:aether-os:org:${ORG}` });
+    expect(first.callback?.searchParams.get('code')).toBeTruthy();
+    const again = await authorize({
+      resource: `urn:aether-os:org:${ORG}`,
+      agent: first.agent,
+    });
+    expect(again.callback?.searchParams.get('code')).toBeTruthy();
+    // The platform resource names no organization: nothing recorded.
+    await authorize({});
+
+    let events = await signInEvents();
+    expect(events).toEqual([
+      expect.objectContaining({
+        eventType: 'sign-in.succeeded',
+        aggregateVersion: 1,
+        organizationId: ORG,
+        actor: { sub: userId, sub_type: 'user' },
+        payload: {
+          userId,
+          clientId: 'iris',
+          method: 'password',
+          provider: null,
+        },
+      }),
+      expect.objectContaining({
+        eventType: 'sign-in.succeeded',
+        organizationId: ORG,
+        payload: expect.objectContaining({ method: 'session' }),
+      }),
+    ]);
+
+    // Not recorded: an unknown login, an organization the account isn't a
+    // member of, and the platform resource.
+    await authorize({
+      resource: `urn:aether-os:org:${ORG}`,
+      login: 'nobody@example.com',
+      password: 'not the password',
+    });
+    await authorize({
+      resource: `urn:aether-os:org:${OTHER_ORG}`,
+      password: 'not the password',
+    });
+    await authorize({ password: 'not the password' });
+    // Recorded: a wrong password for a member of the organization asked for.
+    const failed = await authorize({
+      resource: `urn:aether-os:org:${ORG}`,
+      password: 'not the password',
+    });
+    expect(failed.res.status).toBe(401);
+
+    await eventually(3);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    events = await signInEvents();
+    expect(events).toHaveLength(3);
+    expect(events[2]).toMatchObject({
+      eventType: 'sign-in.failed',
+      organizationId: ORG,
+      actor: null,
+      payload: {
+        userId,
+        clientId: 'iris',
+        method: 'password',
+        provider: null,
+        reason: 'invalid_credentials',
+      },
+    });
+    // IDs only: never the login or the email address.
+    expect(JSON.stringify(events)).not.toMatch(/ada@example\.com/i);
   });
 
   it('requires PKCE', async () => {

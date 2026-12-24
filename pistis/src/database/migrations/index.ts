@@ -8,6 +8,7 @@ import { AccessChangesAndInbox1796500000000 } from './1796500000000-AccessChange
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { UserEmailVerified1797600000000 } from './1797600000000-UserEmailVerified.js';
 import { EmailTokens1798200000000 } from './1798200000000-EmailTokens.js';
+import { ServiceAccountVersions1798800000000 } from './1798800000000-ServiceAccountVersions.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -26,4 +27,5 @@ export const migrations = [
   RateLimitWindows1797000000000,
   UserEmailVerified1797600000000,
   EmailTokens1798200000000,
+  ServiceAccountVersions1798800000000,
 ];

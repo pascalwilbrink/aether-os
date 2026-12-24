@@ -2,12 +2,12 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { ArrowUpRightIcon, KeyIcon } from "@aether-os/design";
+import { KeyIcon } from "@aether-os/design";
 
 import { listAgents, listAgentVersions } from "@/lib/api/agora";
 import { listModelKeys, listModels, usageByModel } from "@/lib/api/pylon";
 import { requireAdmin } from "@/lib/auth/current";
-import { config } from "@/lib/config";
+import { isSelfHosted } from "@/lib/model-keys";
 import {
   modelRows,
   modelTotals,
@@ -17,17 +17,22 @@ import {
   type ProviderRow,
 } from "@/lib/models";
 import { orgPath } from "@/lib/pages";
+import { ActionButton } from "../../../components/action-button";
 import { shortDate } from "../../../components/detail";
 
+import { deleteModelKeyAction, setModelKeyAction } from "./actions";
+import { BudgetPanel } from "./budget-panel";
+import { KeyForm } from "./forms";
 import { ModelsTable } from "./models-table";
 
 type Props = PageProps<"/orgs/[organizationId]/models">;
 
 /**
  * Pylon's model catalogue with prices, what the organization spent on each
- * model today and this month, and which agents use it (Agora); then the
- * providers and the key their calls use. Read only: keys and budgets are
- * managed in Iris.
+ * model today and this month, and which agents use it (Agora); the
+ * organization's budget (its monthly limit set here, each project's and
+ * agent's spend); then the providers, with the organization's keys set,
+ * replaced and removed here (an agent's own key stays on its page in Iris).
  */
 export default function Models({ params }: Props) {
   return (
@@ -79,7 +84,6 @@ async function Content({ params }: Pick<Props, "params">) {
   const rows = modelRows(models, usageToday, usageMonth, agents ?? []);
   const providers = providerRows(keys, models);
   const totals = modelTotals(rows, providers);
-  const irisKeys = `${config.irisUrl}/orgs/${organizationId}/model-keys`;
 
   const stats = [
     { label: "Available models", value: String(totals.active) },
@@ -112,11 +116,11 @@ async function Content({ params }: Pick<Props, "params">) {
           </p>
         </div>
         <a
-          href={irisKeys}
+          href="#providers"
           className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 font-medium text-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:border-zinc-500"
         >
-          Manage keys
-          <ArrowUpRightIcon width={16} height={16} />
+          <KeyIcon width={16} height={16} />
+          Provider keys
         </a>
       </header>
 
@@ -142,17 +146,22 @@ async function Content({ params }: Pick<Props, "params">) {
         </p>
       ) : null}
 
-      <section className="space-y-3">
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50" />}>
+        <BudgetPanel token={token} organizationId={organizationId} />
+      </Suspense>
+
+      <section id="providers" className="scroll-mt-6 space-y-3">
         <div>
           <h2 className="font-medium text-zinc-900 dark:text-zinc-100">Providers</h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Every model call goes through Pylon with a key: the organization&apos;s own, else the
-            platform&apos;s. An agent can have its own key too.
+            Every model call goes through Pylon with a key: the agent&apos;s own (set on its page in Iris),
+            else the organization&apos;s, else the platform&apos;s. Keys are stored in OpenBao and never shown
+            again: only their last characters, to tell them apart.
           </p>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {providers.map((provider) => (
-            <ProviderCard key={provider.provider} provider={provider} />
+            <ProviderCard key={provider.provider} organizationId={organizationId} provider={provider} />
           ))}
         </ul>
       </section>
@@ -160,38 +169,63 @@ async function Content({ params }: Pick<Props, "params">) {
   );
 }
 
-function ProviderCard({ provider }: { provider: ProviderRow }) {
+function ProviderCard({ organizationId, provider }: { organizationId: string; provider: ProviderRow }) {
   const own = provider.key.kind === "organization" ? provider.key : null;
+  const name = providerLabel(provider.provider);
+  const selfHosted = isSelfHosted(provider.provider);
   return (
-    <li className="rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-[#141418]">
-      <div className="flex items-center justify-between gap-3">
-        <p className="font-medium text-zinc-900 dark:text-zinc-100">
-          {providerLabel(provider.provider)}
+    <li className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-[#141418]">
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-medium text-zinc-900 dark:text-zinc-100">
+            {providerLabel(provider.provider)}
+          </p>
+          <KeyIcon
+            width={16}
+            height={16}
+            className={own ? "text-emerald-500" : "text-zinc-400 dark:text-zinc-600"}
+          />
+        </div>
+        <p className="mt-2 text-sm text-zinc-500">
+          {own
+            ? provider.provider === "ollama"
+              ? `Server ${own.baseUrl ?? ""}`
+              : `Your key ${own.hint ?? ""}`
+            : provider.provider === "ollama"
+              ? "No server set"
+              : "The platform's key"}
         </p>
-        <KeyIcon
-          width={16}
-          height={16}
-          className={own ? "text-emerald-500" : "text-zinc-400 dark:text-zinc-600"}
-        />
+        <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
+          {provider.provider === "ollama"
+            ? "Any model the server has"
+            : `${provider.models} available ${provider.models === 1 ? "model" : "models"}`}
+          {own ? ` · set ${shortDate(own.updatedAt)}` : ""}
+          {provider.agentKeys > 0
+            ? ` · ${provider.agentKeys} agent ${provider.agentKeys === 1 ? "key" : "keys"}`
+            : ""}
+        </p>
       </div>
-      <p className="mt-2 text-sm text-zinc-500">
-        {own
-          ? provider.provider === "ollama"
-            ? `Server ${own.baseUrl ?? ""}`
-            : `Your key ${own.hint ?? ""}`
-          : provider.provider === "ollama"
-            ? "No server set"
-            : "The platform's key"}
-      </p>
-      <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
-        {provider.provider === "ollama"
-          ? "Any model the server has"
-          : `${provider.models} available ${provider.models === 1 ? "model" : "models"}`}
-        {own ? ` · set ${shortDate(own.updatedAt)}` : ""}
-        {provider.agentKeys > 0
-          ? ` · ${provider.agentKeys} agent ${provider.agentKeys === 1 ? "key" : "keys"}`
-          : ""}
-      </p>
+      <div className="mt-auto space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <KeyForm
+          action={setModelKeyAction.bind(null, organizationId, provider.provider)}
+          label={selfHosted ? `${name} API key (optional)` : `${name} API key`}
+          replacing={own !== null}
+          baseUrl={selfHosted ? (own?.baseUrl ?? "") : undefined}
+        />
+        {own ? (
+          <ActionButton
+            action={deleteModelKeyAction.bind(null, organizationId, provider.provider)}
+            label={selfHosted ? "Remove server" : "Remove key"}
+            pendingLabel="Removing…"
+            danger
+            confirm={
+              selfHosted
+                ? `Remove the organization's ${name} server? Agents can't call its models until there's a new one.`
+                : `Remove the organization's ${name} key? Agents without their own key then use the platform's, if there is one.`
+            }
+          />
+        ) : null}
+      </div>
     </li>
   );
 }

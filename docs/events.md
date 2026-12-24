@@ -11,7 +11,7 @@ Status: agreed conventions and envelope, documentation only. Sections marked **P
 | Events | Facts that happened, in the past tense or as a state: `task.succeeded`, `membership.revoked`. Published to the producer's topic exchange `<service>.events`; the routing key is the event type. |
 | Commands | Requests to a specific service: `task.create`, `task.cancel`, `work-item.create`, `work-item.transition`. Sent to `<service>.commands`, a direct exchange owned by the receiver; routing key is the command name. The outcome comes back as events, never as a reply. |
 | Queues | Each consumer owns a durable queue per purpose (`<consumer>.<producer>-events`, e.g. `hephaestus.polis-events`), bound to the routing keys it needs. |
-| Audit | **Mnemon** binds `#` on every producer's exchange but Pistis's and records each event with an organization in the audit log (`audit.md`), so it isn't listed among each event's consumers below. An event is therefore what an audit entry says: keep its `actor` the principal who made the change and its payload free of secrets. |
+| Audit | **Mnemon** binds `#` on every producer's exchange (on Pistis's only its organization events: `service-account.*`, `api-key.*`, `sign-in.*`) and records each event with an organization in the audit log (`audit.md`), so it isn't listed among each event's consumers below. An event is therefore what an audit entry says: keep its `actor` the principal who made the change and its payload free of secrets. |
 | Delivery | At least once. Producers use the transactional outbox; consumers deduplicate on `eventId`. |
 | In code | Services only emit and handle **local events**; Krepis's messaging module bridges them to and from RabbitMQ (see `engineering.md`, Events in code). |
 | Ordering | Not guaranteed. Per aggregate, `aggregateVersion` increases; a consumer ignores an event older than the version it already applied. |
@@ -39,7 +39,7 @@ Every event and command uses the Krepis `DomainEvent` shape. **`DomainEvent` in 
 
 Rules:
 
-- **Thin, not secret.** Payloads carry IDs, states and the few fields consumers need to act without calling back. Never secrets, prompts, artifact content or personal data beyond IDs; consumers fetch details through the API with their own permissions. **The one exception is Pistis's user events**, which carry a user's display name and email address: Polis links persons to users by email address and must keep its copy current without calling Pistis for every change. They go only to `pistis.events`, are consumed only by Polis, and stay out of logs and traces.
+- **Thin, not secret.** Payloads carry IDs, states and the few fields consumers need to act without calling back. Never secrets, prompts, artifact content or personal data beyond IDs; consumers fetch details through the API with their own permissions. **The one exception is Pistis's user events**, which carry a user's display name and email address: Polis links persons to users by email address and must keep its copy current without calling Pistis for every change. They go only to `pistis.events`, are consumed only by Polis, and stay out of logs and traces. Pistis's organization events on the same exchange (service accounts, API keys, sign-ins) carry IDs only, and Mnemon binds just their routing keys.
 - **Tenancy is in the envelope**, so consumers can route, filter and check tenancy without parsing the payload. A consumer must never act on a resource in an organization other than the one in the envelope.
 - **Versioning:** within a `schemaVersion` only additive, optional changes. A breaking change is a new `schemaVersion`; the producer publishes both versions until every consumer has moved.
 
@@ -50,6 +50,10 @@ Rules:
 | Event | Payload | Consumers |
 |---|---|---|
 | `user.created` / `user.updated` / `user.disabled` / `user.enabled` | The user as they are now (a snapshot): `userId`, `displayName`, `email`, `status`; `aggregateVersion` is the user's version (1 when created, one more per change), so consumers keep the newest; `organizationId` and `projectId` null (users are platform-wide). `user.updated` is also re-sent for every user, at the same version, by `POST /v1/users/announce` (the backfill) | Polis (its copy of users, and persons' links) |
+| `service-account.created` / `service-account.disabled` / `service-account.enabled` | `serviceAccountId`, `name`, `status`, at the account's `version`; its organization | Mnemon (`audit.md`) |
+| `api-key.created` / `api-key.revoked` | `apiKeyId`, `serviceAccountId`, `name`, `prefix`, `expiresAt` (never the key or its hash); the key is the aggregate (1 created, 2 revoked) | Mnemon |
+| `sign-in.succeeded` | `userId`, `clientId`, `method` (`password`, `external`, `session`), `provider`; the organization an app was granted at consent; the actor is the person | Mnemon |
+| `sign-in.failed` | `userId`, `clientId`, `method`, `provider`, `reason` (`invalid_credentials`, `user_disabled`); only for a member of the organization asked for; actor null | Mnemon |
 
 ### Polis (`polis.events`)
 

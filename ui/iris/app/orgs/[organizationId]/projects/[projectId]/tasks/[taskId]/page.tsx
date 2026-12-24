@@ -156,7 +156,7 @@ async function TaskView({
                     ? `${projectPath}/settings#budget`
                     : task.pausedFor === "agent"
                       ? `/orgs/${organizationId}/agents/${task.agentId}#budget`
-                      : `/orgs/${organizationId}/budget`
+                      : `${config.atlasUrl}/orgs/${organizationId}/models`
                 }
                 className="underline"
               >

@@ -68,7 +68,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     id: "settings",
     target: "settings",
     title: "Settings",
-    body: "The organization's monthly budget, its keys for model providers, connecting GitHub, and whether every Aether-os service is answering.",
+    body: "Policies, links to Atlas for the organization's monthly budget, its keys for model providers and its tool servers, and whether every Aether-os service is answering.",
   },
   {
     id: "you",

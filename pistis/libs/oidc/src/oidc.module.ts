@@ -20,6 +20,7 @@ import { OrganizationUsersController } from './organization-users.controller.js'
 import { OrganizationUsersService } from './organization-users.service.js';
 import { PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
+import { SignInAudit } from './sign-in-audit.js';
 import { SetupController } from './setup.controller.js';
 import { SetupSessions } from './setup-sessions.js';
 import { signingKeys } from './signing-keys.js';
@@ -48,6 +49,7 @@ import { UpstreamSignInService } from './upstream/upstream-sign-in.service.js';
     OidcProviderService,
     UpstreamSignInService,
     RateLimits,
+    SignInAudit,
     SetupSessions,
     OrganizationUsersService,
     {

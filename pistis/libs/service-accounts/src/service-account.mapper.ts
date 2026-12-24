@@ -22,6 +22,7 @@ export class ServiceAccountMapper {
       name: dto.name,
       description: dto.description,
       status: 'active',
+      version: 1,
       createdBy,
       createdAt: now,
       updatedAt: now,

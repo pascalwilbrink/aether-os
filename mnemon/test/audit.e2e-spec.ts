@@ -93,6 +93,54 @@ describe('The audit log (e2e)', () => {
     }
   });
 
+  it("records Pistis's organization events, never its user events", async () => {
+    const connection = await amqp.connect(inject('rabbitmqUrl'));
+    try {
+      const channel = await connection.createChannel();
+      const publish = (e: DomainEvent) =>
+        channel.publish(
+          'pistis.events',
+          e.eventType,
+          Buffer.from(JSON.stringify(e)),
+          { messageId: e.eventId, contentType: 'application/json' },
+        );
+      // A user event is never bound, even one that named an organization.
+      publish(
+        event({
+          eventType: 'user.updated',
+          payload: { userId: 'user-1', email: 'ada@example.com' },
+        }),
+      );
+      const signIn = event({
+        eventType: 'sign-in.succeeded',
+        projectId: null,
+        payload: { userId: 'user-1', clientId: 'iris', method: 'password' },
+      });
+      publish(signIn);
+      const owner = await asMember(app, ORG, 'owner');
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        const { body } = await owner.get(entries).expect(200);
+        if (body.items.length > 0) {
+          expect(body.items).toEqual([
+            expect.objectContaining({
+              id: signIn.eventId,
+              service: 'pistis',
+              eventType: 'sign-in.succeeded',
+            }),
+          ]);
+          break;
+        }
+        if (Date.now() > deadline) {
+          throw new Error('The sign-in was never recorded');
+        }
+        await pause(50);
+      }
+    } finally {
+      await connection.close();
+    }
+  });
+
   it('records an event once, and none without an organization', async () => {
     const e = event();
     await receive('hephaestus', e);

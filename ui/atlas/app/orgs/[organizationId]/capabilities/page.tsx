@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { AgentIcon, PlugIcon, PuzzleIcon, AlertIcon } from "@aether-os/design";
@@ -18,6 +19,7 @@ import { config } from "@/lib/config";
 import { orgPath, orNull } from "@/lib/pages";
 import { loadPublishedAgents } from "@/lib/published-agents";
 
+import { CreateDialog } from "../../../components/create-dialog";
 import { DetailSkeleton, Empty, Panel, StatTiles } from "../../../components/detail";
 import {
   AgentNames,
@@ -31,14 +33,16 @@ import {
   Unavailable,
   type Tone,
 } from "../../../components/oversight";
+import { createToolServerAction } from "./actions";
+import { ToolServerForm } from "./tool-server-form";
 
 type Props = PageProps<"/orgs/[organizationId]/capabilities">;
 
 /**
  * What the organization's agents can use: its tool servers (MCP, in
  * Hephaestus) and skills (Agora), each with the agents whose published
- * version takes it, and what needs attention. Read only: they're added and
- * changed in Iris.
+ * version takes it, and what needs attention. Tool servers are added here
+ * and managed on their own pages; skills are written in Iris.
  */
 export default function CapabilitiesPage({ params }: Props) {
   return (
@@ -78,7 +82,7 @@ async function Content({ params }: Pick<Props, "params">) {
         home={orgPath(organizationId)}
         section="AI workforce"
         title="Capabilities"
-        description="The tools and skills the organization's agents work with: tool servers (MCP) they call during a run, and skills that teach them how to do the work. Which agents use each comes from their published versions. Servers and skills are added and changed in Iris."
+        description="The tools and skills the organization's agents work with: tool servers (MCP) they call during a run, and skills that teach them how to do the work. Which agents use each comes from their published versions. Tool servers are added and managed here; skills are written in Iris."
       />
 
       <StatTiles
@@ -111,18 +115,31 @@ async function Content({ params }: Pick<Props, "params">) {
       <Panel
         title={`Tool servers (${serverRows.length})`}
         description="MCP servers that agents' tools come from, connected from Hephaestus for each run, never from the sandbox. A server that signs in with a credential needs one set before its tools work."
-        aside={<IrisLink href={`${iris}/tool-servers`}>Manage in Iris</IrisLink>}
+        aside={
+          <CreateDialog
+            label="Add tool server"
+            title="New tool server"
+            description="An MCP server (Streamable HTTP) whose tools agents can take: choose them on an agent's version. Hephaestus connects to it for each task and tells the agent that what it returns is data, not instructions."
+          >
+            <ToolServerForm action={createToolServerAction.bind(null, organizationId)} />
+          </CreateDialog>
+        }
       >
         {servers === null ? (
           <Empty>Hephaestus can&apos;t be reached right now, so the tool servers aren&apos;t shown.</Empty>
         ) : serverRows.length === 0 ? (
-          <Empty>No tool servers yet. Add one in Iris to give agents tools.</Empty>
+          <Empty>No tool servers yet. Add one to give agents tools.</Empty>
         ) : (
           <Table headings={["Server", "Signs in with", "Credential", "Used by"]}>
             {serverRows.map((server) => (
               <tr key={server.id}>
                 <Cell>
-                  <OutLink href={`${iris}/tool-servers/${server.id}`}>{server.name}</OutLink>
+                  <Link
+                    href={orgPath(organizationId, `/capabilities/tool-servers/${server.id}`)}
+                    className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
+                  >
+                    {server.name}
+                  </Link>
                   <span className="block max-w-sm truncate text-xs text-zinc-500" title={server.url}>
                     {server.url}
                   </span>

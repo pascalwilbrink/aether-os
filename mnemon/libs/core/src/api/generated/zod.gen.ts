@@ -15,6 +15,7 @@ export const zAuditService = z.enum([
   'initium',
   'kairos',
   'kriterion',
+  'pistis',
   'polis',
   'proxenos',
   'pylon',

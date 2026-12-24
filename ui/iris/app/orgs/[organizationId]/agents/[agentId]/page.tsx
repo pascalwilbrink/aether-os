@@ -34,15 +34,16 @@ import {
   type ModelKey,
 } from "@/lib/model-keys";
 import { pinChoices } from "@/lib/policies";
+import { config } from "@/lib/config";
 import { formatTime } from "@/lib/tasks";
 
 import { ArchiveButton, PublishButton, VersionForm } from "../agent-forms";
 import { deleteRoutineTokenAction, setRoutineTokenAction } from "../actions";
-import { setAgentBudgetAction } from "../../budget/actions";
 import {
-  deleteModelKeyAction,
-  setModelKeyAction,
-} from "../../model-keys/actions";
+  deleteAgentModelKeyAction,
+  setAgentBudgetAction,
+  setAgentModelKeyAction,
+} from "./model-actions";
 
 type Props = PageProps<"/orgs/[organizationId]/agents/[agentId]">;
 
@@ -376,12 +377,12 @@ function ModelKeySection({
           ) : inUse.source === "organization" ? (
             <>
               Calls {name} with the{" "}
-              <Link
-                href={`/orgs/${organizationId}/model-keys`}
+              <a
+                href={`${config.atlasUrl}/orgs/${organizationId}/models#providers`}
                 className="underline"
               >
                 organization&apos;s {inUse.baseUrl ? "server" : "key"}
-              </Link>{" "}
+              </a>{" "}
               <span className="font-mono">{inUse.baseUrl ?? inUse.hint}</span>.{" "}
               {inUse.baseUrl
                 ? "Give it its own to use another server."
@@ -390,19 +391,19 @@ function ModelKeySection({
           ) : (
             <span className="text-amber-700 dark:text-amber-300">
               No {name} key: its tasks can&apos;t call the model. Set the{" "}
-              <Link
-                href={`/orgs/${organizationId}/model-keys`}
+              <a
+                href={`${config.atlasUrl}/orgs/${organizationId}/models#providers`}
                 className="underline"
               >
                 organization&apos;s
-              </Link>
+              </a>
               , or one for this agent below.
             </span>
           )}
         </p>
       </div>
       <ModelKeyForm
-        action={setModelKeyAction.bind(null, ref)}
+        action={setAgentModelKeyAction.bind(null, ref)}
         label={
           isSelfHosted(provider)
             ? `This agent's ${name} API key (optional)`
@@ -419,7 +420,7 @@ function ModelKeySection({
       />
       {inUse.source === "agent" ? (
         <ActionButton
-          action={deleteModelKeyAction.bind(null, ref)}
+          action={deleteAgentModelKeyAction.bind(null, ref)}
           label="Use the organization's key"
           pendingLabel="Removing…"
           confirmText={`Remove this agent's own ${name} key? It uses the organization's again.`}

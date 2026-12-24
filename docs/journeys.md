@@ -317,10 +317,10 @@ sequenceDiagram
 
 What happens when an organization, a project, an agent or a task tree has spent its limit (`models.md`, `pylon.md`, `notifications.md`).
 
-1. **Limits.** Owners and admins set monthly limits for the organization, each project and each agent in Iris. Anyone who can create tasks can give a task tree its own limit.
+1. **Limits.** Owners and admins set the organization's monthly limit in Atlas (Models & providers, with each project's and agent's spend), and each project's and agent's in Iris. Anyone who can create tasks can give a task tree its own limit.
 2. **A warning first.** At 80% of a limit, Pylon publishes `budget.threshold-reached`, and Kerykes tells the owners and admins, once per budget and month.
 3. **The limit.** When a budget has run out, Pylon refuses the next model call with `402 BUDGET_EXHAUSTED`, naming that budget (the narrowest first: task tree, agent, project, organization). Hephaestus pauses the task; nothing fails. Kerykes tells the owners and admins.
-4. **Resuming.** An admin raises the limit in Iris, or a new month starts. On its next round, the runner puts the paused tasks whose budgets have room back in the queue.
+4. **Resuming.** An admin raises the limit (the organization's in Atlas, a project's or an agent's in Iris), or a new month starts. On its next round, the runner puts the paused tasks whose budgets have room back in the queue.
 
 ```mermaid
 sequenceDiagram
@@ -328,7 +328,7 @@ sequenceDiagram
     participant Pylon
     participant Kerykes
     actor O as Owner or admin
-    participant Iris
+    participant UI as Atlas or Iris
 
     Heph->>Pylon: model call
     Pylon-->>Kerykes: budget.threshold-reached at 80 percent
@@ -338,8 +338,8 @@ sequenceDiagram
     Heph->>Heph: task paused
     Heph-->>Kerykes: task.paused
     Kerykes-->>O: tasks paused, link to the budget
-    O->>Iris: raise the limit
-    Iris->>Pylon: set budget
+    O->>UI: raise the limit
+    UI->>Pylon: set budget
     Heph->>Heph: next round, paused tasks with room go back to the queue
 ```
 
