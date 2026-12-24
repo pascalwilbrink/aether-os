@@ -1,6 +1,6 @@
 import "server-only";
 
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 
 import { ApiError } from "./api/http";
 
@@ -22,3 +22,18 @@ export const orgPath = (organizationId: string, path = "") =>
 export const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 /** "1 team", "3 teams". */
 export const teamCount = (n: number) => `${n} team${n === 1 ? "" : "s"}`;
+
+/**
+ * What the promise gives, or null when its service doesn't answer or
+ * refuses: for a page that shows the rest and says what's missing. A
+ * redirect (an expired session) still goes through.
+ */
+export async function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.warn("A part of the page isn't shown", error);
+    return null;
+  }
+}

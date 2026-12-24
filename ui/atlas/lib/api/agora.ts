@@ -81,6 +81,16 @@ export const listActiveSkills = (token: string, organizationId: string) =>
     );
   });
 
+/** Every skill of the organization, archived ones too. */
+export const listSkills = (token: string, organizationId: string) =>
+  all((cursor) =>
+    call<Page<Skill>>(
+      config.agoraUrl,
+      `/v1/organizations/${organizationId}/skills?${listQuery(cursor)}`,
+      token,
+    ),
+  );
+
 /** A new agent (`agent:write`), without a version yet. */
 export const createAgent = (
   token: string,

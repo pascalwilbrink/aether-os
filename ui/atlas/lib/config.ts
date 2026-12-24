@@ -76,6 +76,14 @@ export const config = {
   get hephaestusUrl() {
     return value("HEPHAESTUS_URL", "http://localhost:3002");
   },
+  /** Policy sets, overseen on the Policies page (read only: written in Iris). */
+  get themisUrl() {
+    return value("THEMIS_URL", "http://localhost:3016");
+  },
+  /** Evaluators, suites and evaluations, overseen on the Evaluations page. */
+  get kriterionUrl() {
+    return value("KRITERION_URL", "http://localhost:3018");
+  },
   /** Onboarding: creating an organization and setting it up, step by step. */
   get initiumUrl() {
     return value("INITIUM_URL", "http://localhost:3015");
