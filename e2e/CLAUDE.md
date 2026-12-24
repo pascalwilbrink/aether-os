@@ -49,4 +49,4 @@ Plain TypeScript run by Node's type stripping (`node src/flow.ts`; Node 22.18 or
 pnpm build | lint | test | format    # unit tests: configuration, the cookie jar, errors and waiting
 ```
 
-`pnpm flow` isn't `test:e2e`, so CI doesn't run it: CI has no running Aether-os.
+`pnpm flow` isn't `test:e2e`, so `ci.yml` doesn't run it. **The Flow workflow** (`../.github/workflows/flow.yml`) does, on every push to `main`, nightly, by hand (`workflow_dispatch`) and on pull requests that change the flow (`e2e/`, the all-in-one image, the workflow): it builds the all-in-one image (the root `Dockerfile`, with the build cache `ci.yml`'s image job fills), starts Postgres, RabbitMQ and OpenBao from `docker-compose.yml`, runs the image on the host's network with `.env.example` as its environment and only the services the flow needs (`AETHER_SERVICES`), waits for each one's `/health/live`, starts OPA once Pistis and Themis are up and waits for its bundle, then runs `node src/flow.ts` with Hephaestus's echo runtime (no model key). On a failure it prints the services' and OPA's logs.
