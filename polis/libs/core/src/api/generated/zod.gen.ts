@@ -2,6 +2,20 @@
 
 import * as z from 'zod';
 
+export const zRoleDescription = z.object({
+    role: z.string(),
+    description: z.string()
+});
+
+export const zPermissionDescription = z.object({
+    name: z.string(),
+    scope: z.enum(['organization', 'project']),
+    description: z.string(),
+    roles: z.array(z.string()),
+    peopleOnly: z.boolean(),
+    inSessions: z.boolean()
+});
+
 export const zDomainErrorCode = z.enum([
     'ORGANIZATION_SLUG_TAKEN',
     'ORGANIZATION_SUSPENDED',
@@ -286,6 +300,23 @@ export const zOrganizationRole = z.enum([
     'member',
     'viewer'
 ]);
+
+export const zProjectRoleCap = z.object({
+    organizationRole: zOrganizationRole,
+    highestProjectRole: z.enum([
+        'admin',
+        'approver',
+        'editor',
+        'viewer'
+    ])
+});
+
+export const zRolesResponse = z.object({
+    organizationRoles: z.array(zRoleDescription),
+    projectRoles: z.array(zRoleDescription),
+    projectRoleCaps: z.array(zProjectRoleCap),
+    permissions: z.array(zPermissionDescription)
+});
 
 /**
  * One or more roles. Duplicates are ignored; responses list each role
@@ -1031,6 +1062,11 @@ export const zUpdateMembershipPath = z.object({
  * Updated
  */
 export const zUpdateMembershipResponse = zMembershipResponse;
+
+/**
+ * The roles, the project role each organization role allows at most, and every permission
+ */
+export const zListRolesResponse = zRolesResponse;
 
 export const zListMembershipsOfSubjectQuery = z.object({
     subjectType: zSubjectType,

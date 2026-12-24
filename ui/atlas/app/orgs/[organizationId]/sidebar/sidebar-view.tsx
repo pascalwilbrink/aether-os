@@ -13,7 +13,6 @@ import {
   AgentIcon,
   BookIcon,
   BriefcaseIcon,
-  BuildingIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChipIcon,
@@ -73,7 +72,6 @@ type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
 const ICONS: Record<SidebarIconName, IconType> = {
   dashboard: DashboardIcon,
-  building: BuildingIcon,
   hierarchy: HierarchyIcon,
   users: UsersIcon,
   "id-badge": IdBadgeIcon,

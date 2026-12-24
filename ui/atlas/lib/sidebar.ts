@@ -4,7 +4,6 @@
  */
 export type SidebarIconName =
   | "dashboard"
-  | "building"
   | "hierarchy"
   | "users"
   | "id-badge"
@@ -50,7 +49,6 @@ export const SIDEBAR: SidebarGroup[] = [
   {
     title: "Organization",
     items: [
-      { label: "Organization profile", icon: "building" },
       { label: "Departments", icon: "hierarchy", path: "/departments" },
       { label: "Teams", icon: "users", path: "/teams" },
       { label: "People", icon: "id-badge", path: "/people" },
@@ -81,7 +79,7 @@ export const SIDEBAR: SidebarGroup[] = [
   {
     title: "Automation",
     items: [
-      { label: "Workflows", icon: "workflow" },
+      { label: "Workflows", icon: "workflow", path: "/workflows" },
       { label: "Triggers", icon: "zap" },
       { label: "Executions", icon: "pulse" },
     ],
@@ -102,7 +100,7 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Users & accounts", icon: "user-cog", path: "/members" },
       // Who's been invited, with which role, and what came of it.
       { label: "Invitations", icon: "inbox", path: "/invitations" },
-      { label: "Roles & permissions", icon: "key" },
+      { label: "Roles & permissions", icon: "key", path: "/roles" },
       { label: "Settings", icon: "sliders" },
     ],
   },
