@@ -8,6 +8,8 @@ import { all, call, type Page } from "./http";
 export type OrganizationUser =
   components["schemas"]["OrganizationUserResponse"];
 export type ServiceAccount = components["schemas"]["ServiceAccountResponse"];
+export type ApiKey = components["schemas"]["ApiKeyResponse"];
+export type CreatedApiKey = components["schemas"]["CreatedApiKeyResponse"];
 
 /** The organization's users (its members) with their profiles (`member:read`). */
 export const listOrganizationUsers = (token: string, organizationId: string) =>
@@ -54,4 +56,64 @@ export const setServiceAccountEnabled = (
     `/v1/organizations/${organizationId}/service-accounts/${serviceAccountId}/${enabled ? "enable" : "disable"}`,
     token,
     { method: "POST" },
+  );
+
+/** One service account (`member:read`). */
+export const getServiceAccount = (
+  token: string,
+  organizationId: string,
+  serviceAccountId: string,
+) =>
+  call<ServiceAccount>(
+    config.pistisUrl,
+    `/v1/organizations/${organizationId}/service-accounts/${serviceAccountId}`,
+    token,
+  );
+
+const apiKeysPath = (organizationId: string, serviceAccountId: string) =>
+  `/v1/organizations/${organizationId}/service-accounts/${serviceAccountId}/api-keys`;
+
+/** A service account's API keys, working and expired (`member:read`); never the keys themselves. */
+export const listApiKeys = (
+  token: string,
+  organizationId: string,
+  serviceAccountId: string,
+) =>
+  all((cursor) =>
+    call<Page<ApiKey>>(
+      config.pistisUrl,
+      `${apiKeysPath(organizationId, serviceAccountId)}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      token,
+    ),
+  );
+
+/** A new API key (`service-account:manage`): the key itself is in this answer only. */
+export const createApiKey = (
+  token: string,
+  organizationId: string,
+  serviceAccountId: string,
+  body: components["schemas"]["CreateApiKeyRequest"],
+) =>
+  call<CreatedApiKey>(
+    config.pistisUrl,
+    apiKeysPath(organizationId, serviceAccountId),
+    token,
+    {
+      method: "POST",
+      body,
+    },
+  );
+
+/** Revokes a key (`service-account:manage`): it stops working at once. */
+export const revokeApiKey = (
+  token: string,
+  organizationId: string,
+  serviceAccountId: string,
+  apiKeyId: string,
+) =>
+  call<void>(
+    config.pistisUrl,
+    `${apiKeysPath(organizationId, serviceAccountId)}/${apiKeyId}`,
+    token,
+    { method: "DELETE" },
   );
