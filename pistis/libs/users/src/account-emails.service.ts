@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
-import { EmailSender, Transactional } from '@pistis/core';
+import { EmailSender, type EmailMessage, Transactional } from '@pistis/core';
 
 import type { UserResponse } from './dto/user.response.js';
 import {
@@ -26,6 +26,10 @@ import {
 import { UserProvidersService } from './user-providers.service.js';
 import { EmailLinkInvalidError } from './users.errors.js';
 import { UsersService, type VerifiedUser } from './users.service.js';
+
+/** How often an email is tried, and how long to wait between tries (times the try). */
+const SEND_ATTEMPTS = 3;
+const SEND_RETRY_DELAY_MS = 2000;
 
 export const ACCOUNT_EMAILS_OPTIONS = Symbol('ACCOUNT_EMAILS_OPTIONS');
 
@@ -92,7 +96,7 @@ export class AccountEmailsService {
       link: this.link('/account/verify-email/confirm', token),
       hours: Math.round(this.options.verificationTtlSeconds / 3600),
     });
-    await this.sender.send({ to: user.email, ...message });
+    this.deliver(user.id, { to: user.email, ...message });
     return 'sent';
   }
 
@@ -134,7 +138,7 @@ export class AccountEmailsService {
       link: this.link('/account/reset-password', token),
       minutes: Math.round(this.options.resetTtlSeconds / 60),
     });
-    await this.sender.send({ to: user.email, ...message });
+    this.deliver(user.id, { to: user.email, ...message });
     return 'sent';
   }
 
@@ -171,6 +175,34 @@ export class AccountEmailsService {
     } catch (error) {
       if (error instanceof EmailLinkInvalidError) return false;
       throw error;
+    }
+  }
+
+  /**
+   * Sends an email in the background, retrying a few times: the page
+   * answers at once, so a login that exists doesn't take longer to answer
+   * than one that doesn't, and an SMTP server that's down never shows. A
+   * send that still fails is logged; the person can ask for another link.
+   */
+  private deliver(userId: string, message: EmailMessage): void {
+    void this.sendWithRetries(message).catch((error: unknown) =>
+      this.logger.error(
+        `Couldn't send user ${userId} an email: ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    );
+  }
+
+  private async sendWithRetries(message: EmailMessage): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.sender.send(message);
+        return;
+      } catch (error) {
+        if (attempt >= SEND_ATTEMPTS) throw error;
+        await new Promise((resolve) =>
+          setTimeout(resolve, SEND_RETRY_DELAY_MS * attempt),
+        );
+      }
     }
   }
 

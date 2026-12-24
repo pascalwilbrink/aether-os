@@ -204,6 +204,22 @@ describe('verifying addresses and resetting passwords', () => {
     expect(refused.headers['retry-after']).toBeDefined();
   });
 
+  it('answers the same when the email server is down, and tries again', async () => {
+    emails.failing = true;
+    const page = await request(app.getHttpServer())
+      .post('/account/forgot-password')
+      .type('form')
+      .send({ login: 'ada' })
+      .expect(200);
+    expect(page.text).toContain('Check your email');
+    expect(emails.attempts).toBe(2); // the sign-up's link, then this one's first try
+    // The server is back before the next try (2 s later).
+    emails.failing = false;
+    await expect
+      .poll(() => emails.sent.at(-1)?.subject, { timeout: 4000 })
+      .toBe('Reset your Aether-os password');
+  }, 15_000);
+
   it("refuses links that aren't ours, and only returns to sign-in pages", async () => {
     await request(app.getHttpServer())
       .get('/account/reset-password?token=nope')
