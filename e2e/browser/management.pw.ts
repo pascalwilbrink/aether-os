@@ -2,7 +2,8 @@
  * Atlas and Iris in a browser, against a running Aether-os (`../CLAUDE.md`,
  * Browser): a person signs in to Atlas through Pistis, sets up an
  * organization with a project, manages it in Atlas (a department, members,
- * the budget, a tool server, the settings), then works in Iris, whose
+ * the budget, a tool server, a council of two agents, the settings), then
+ * works in Iris, whose
  * organization pages send them back to Atlas where Atlas owns them.
  *
  * The tests run in order on one page, each going on from where the one
@@ -13,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 import { call } from '../src/http.ts';
-import { clientToken } from '../src/sign-in.ts';
+import { clientToken, signIn } from '../src/sign-in.ts';
 import { browserConfig as config } from './config.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -138,6 +139,97 @@ test('adds a tool server and removes it (Capabilities)', async () => {
   await page.getByRole('button', { name: 'Remove tool server' }).click();
   await expect(page).toHaveURL(atlas('/capabilities'));
   await expect(page.getByRole('link', { name: 'docs' })).toHaveCount(0);
+});
+
+test('puts together a council of two agents and archives it (Councils)', async () => {
+  // The agents come from Agora's API (Atlas's agent wizard is a page of its
+  // own): published, as a council's agents have to be.
+  const token = await signIn({
+    pistis: config.pistis,
+    clientId: 'iris',
+    redirectUri: `${config.iris}/auth/callback`,
+    login: person.login,
+    password: person.password,
+    organizationId,
+  });
+  const models = await call<{ items: { provider: string; model: string }[] }>(
+    'GET',
+    `${config.pylon}/v1/models?status=active&kind=chat&limit=1`,
+    { token },
+  );
+  const model = models.items[0];
+  if (!model) throw new Error("Pylon's catalogue has no active chat model");
+  const agents = `${config.agora}/v1/organizations/${organizationId}/agents`;
+  for (const name of [`Chair ${run}`, `Critic ${run}`]) {
+    const agent = await call<{ id: string }>('POST', agents, {
+      token,
+      body: { name, description: 'Takes part in a council.' },
+    });
+    const version = await call<{ id: string }>(
+      'POST',
+      `${agents}/${agent.id}/versions`,
+      {
+        token,
+        body: {
+          instructions: 'You take part in a council.',
+          model: {
+            provider: model.provider,
+            model: model.model,
+            maxTokens: 512,
+          },
+          capabilities: [],
+          tools: [],
+          skills: [],
+          runtime: {
+            provider: 'mastra',
+            executionMode: 'standard',
+            sandboxRequired: false,
+          },
+        },
+      },
+    );
+    await call('POST', `${agents}/${agent.id}/versions/${version.id}/publish`, {
+      token,
+    });
+  }
+
+  await page.goto(atlas('/councils'));
+  await page.getByRole('button', { name: 'New council' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New council' });
+  await dialog.getByLabel('Name').fill(`Review board ${run}`);
+  await expect(dialog.getByLabel('Key')).toHaveValue(`review-board-${run}`);
+  await dialog.getByLabel("What it's for").fill('Reviews designs.');
+  await dialog.getByRole('button', { name: 'Create council' }).click();
+  await expect(page).toHaveURL(/\/councils\/[0-9a-f-]{36}\?tab=versions$/);
+
+  await page.getByLabel(/^Facilitator/).selectOption({ label: `Chair ${run}` });
+  await page
+    .getByLabel('Member 1', { exact: true })
+    .selectOption({ label: `Critic ${run}` });
+  await page.getByLabel("Member 1's role here").fill('Challenges assumptions');
+  await page.getByLabel('Publish it: new sessions use it').check();
+  await page.getByRole('button', { name: 'Save version 1' }).click();
+  await expect(page.getByRole('status')).toHaveText(
+    'Version 1 is published: new sessions use it.',
+  );
+  await expect(page.getByText('Live', { exact: true })).toBeVisible();
+
+  await page
+    .getByRole('navigation', { name: 'Council sections' })
+    .getByRole('link', { name: 'Members' })
+    .click();
+  const members = page.getByRole('main');
+  await expect(members.getByText(`Chair ${run}`).first()).toBeVisible();
+  await expect(members.getByText('Challenges assumptions')).toBeVisible();
+
+  page.once('dialog', (confirm) => confirm.accept());
+  await page.getByRole('button', { name: 'Archive council' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Archive council' }),
+  ).toBeHidden();
+  await expect(
+    page.getByText('Archived', { exact: true }).first(),
+  ).toBeVisible();
 });
 
 test('turns the verified email requirement off and on (Settings)', async () => {

@@ -106,7 +106,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Atlas's other "Soon" pages** | Settings (the API exists); Applications (Pistis has no API for its clients), Taxonomy (Episteme has none) and Deployments (not designed). The Audit log page is built (2026-12-24, Mnemon, `audit.md`), with Pistis's service accounts, API keys and sign-ins since the same day; it doesn't see files yet, which publish no events. Roles & permissions (Polis's `GET /v1/roles`), Workflows, Triggers and Executions (Kairos and Hephaestus, every active project's) built (2026-12-24); the Organization profile entry was dropped. |
 | **Copilot actions** | Approving drafts, cancelling and retrying tasks from the copilot; the copilot outside projects (`interaction.md`). |
 | **Knowledge an execution used** | On the task page; it's only in the activity log for now (`knowledge.md`). |
-| ~~**End-to-end tests of the UIs**~~ | Built (2026-12-24): the browser suite (`e2e/browser`, Playwright, run by the Flow workflow): signing in, Atlas's onboarding and its Members, Models & providers, Capabilities and Settings pages, Iris's organization and project pages and its redirects to Atlas. Most pages (Iris's tasks, work, knowledge, sessions; Atlas's people, teams, knowledge) aren't driven yet. |
+| ~~**End-to-end tests of the UIs**~~ | Built (2026-12-24): the browser suite (`e2e/browser`, Playwright, run by the Flow workflow): signing in, Atlas's onboarding and its Members, Models & providers, Capabilities, Councils and Settings pages, Iris's organization and project pages and its redirects to Atlas. Most pages (Iris's tasks, work, knowledge, sessions; Atlas's people, teams, knowledge) aren't driven yet. |
 
 ## 6. Documents that no longer matched the code
 

@@ -187,6 +187,8 @@ Refusals are explained to the facilitator (a mode that isn't allowed, a member t
 
 ## In Iris
 
+Atlas manages councils too (`../ui/atlas/CLAUDE.md`, Councils): creating them, writing and publishing their versions, archiving them. Sessions are Iris's.
+
 - **Councils** (organization): list, create and edit versions (facilitator, members with participation and role, settings), publish, archive; next to Agents.
 - **A session** (project): the conversation with authors (the person, the facilitator, each member), rounds shown as threads with their conclusion, the current mode, who's taking part and why, proposed plans to review (milestones and entries, with assignments that can be changed), the tasks they became and their progress, decisions to accept, and the synthesis. Live, like the copilot (AG-UI over the session's endpoint, `interaction.md`).
 - **Starting one** from a project: choose a council and a service account for delegated work, and a first message.
