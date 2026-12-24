@@ -5,6 +5,7 @@ import type { App } from 'supertest/types.js';
 import request from 'supertest';
 
 import { EventConsumer, RateLimitStore } from '@aether-os/krepis';
+import { EmailSender, type EmailMessage } from '@pistis/core';
 import {
   configurePistisApp,
   PolisDirectory,
@@ -19,11 +20,12 @@ import { FakePolisDirectory } from './fake-polis-directory.js';
 /**
  * The whole Pistis app, configured as in main.ts, on an empty database, with
  * Polis replaced by `polis` (memberships and organizations set by the test),
- * and the rate limits by `rateLimits` when given (`testRateLimits`).
+ * the rate limits by `rateLimits` when given (`testRateLimits`), and the
+ * email sender by `emails` (`CapturedEmails`).
  */
 export async function createApp(
   polis = new FakePolisDirectory(),
-  options: { rateLimits?: RateLimitSettings } = {},
+  options: { rateLimits?: RateLimitSettings; emails?: EmailSender } = {},
 ): Promise<INestApplication<App>> {
   let builder = Test.createTestingModule({
     imports: [AppModule],
@@ -36,6 +38,9 @@ export async function createApp(
       inject: [RateLimitStore],
       factory: (store: RateLimitStore) => testRateLimits(settings, store),
     });
+  }
+  if (options.emails) {
+    builder = builder.overrideProvider(EmailSender).useValue(options.emails);
   }
   const moduleRef = await builder.compile();
   const app = configurePistisApp(
@@ -125,4 +130,23 @@ export function testRateLimits(
     } as unknown as ConstructorParameters<typeof RateLimits>[0],
     store,
   );
+}
+
+/** An email sender that keeps what it was asked to send, for tests. */
+export class CapturedEmails extends EmailSender {
+  readonly sent: EmailMessage[] = [];
+
+  send(message: EmailMessage): Promise<void> {
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+
+  /** The token in the last email's link. */
+  lastToken(): string {
+    const match = /token=([A-Za-z0-9_-]{43})/.exec(
+      this.sent.at(-1)?.text ?? '',
+    );
+    if (!match) throw new Error('No link in the last email');
+    return match[1];
+  }
 }

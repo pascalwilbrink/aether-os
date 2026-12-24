@@ -14,6 +14,7 @@ import {
 
 import { OidcPayloadEntity } from '../../libs/oidc/src/oidc-payload.entity.js';
 import { PasswordCredentialEntity } from '../../libs/users/src/password-credential.entity.js';
+import { EmailTokenEntity } from '../../libs/users/src/email-token.entity.js';
 import { RootAccountEntity } from '../../libs/users/src/root-account.entity.js';
 import { UserProviderEntity } from '../../libs/users/src/user-provider.entity.js';
 import { UserEntity } from '../../libs/users/src/user.entity.js';
@@ -44,6 +45,7 @@ export default new DataSource(
       UserProviderEntity,
       PasswordCredentialEntity,
       RootAccountEntity,
+      EmailTokenEntity,
       OidcPayloadEntity,
       ServiceAccountEntity,
       ApiKeyEntity,

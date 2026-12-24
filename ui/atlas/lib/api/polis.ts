@@ -24,6 +24,7 @@ export type InvitationRequest = PolisSchemas["InvitationRequest"];
 export type InvitationRole = PolisSchemas["InvitationRole"];
 export type InvitationStatus = PolisSchemas["InvitationStatus"];
 export type InvitationSummary = PolisSchemas["InvitationSummary"];
+export type OrganizationSettings = PolisSchemas["OrganizationSettingsResponse"];
 
 const json = (method: string, body?: unknown) => ({ method, body });
 const query = (params: Record<string, string | null | undefined>) => {
@@ -131,14 +132,18 @@ export const listTeams = (
     ),
   );
 
-export const getTeam = (token: string, organizationId: string, teamId: string) =>
-  call<Team>(config.polisUrl, `${teams(organizationId)}/${teamId}`, token);
+export const getTeam = (
+  token: string,
+  organizationId: string,
+  teamId: string,
+) => call<Team>(config.polisUrl, `${teams(organizationId)}/${teamId}`, token);
 
 export const createTeam = (
   token: string,
   organizationId: string,
   body: PolisSchemas["CreateTeamRequest"],
-) => call<Team>(config.polisUrl, teams(organizationId), token, json("POST", body));
+) =>
+  call<Team>(config.polisUrl, teams(organizationId), token, json("POST", body));
 
 export const updateTeam = (
   token: string,
@@ -262,14 +267,23 @@ export const getPerson = (
   organizationId: string,
   personId: string,
 ) =>
-  call<Person>(config.polisUrl, `${persons(organizationId)}/${personId}`, token);
+  call<Person>(
+    config.polisUrl,
+    `${persons(organizationId)}/${personId}`,
+    token,
+  );
 
 export const createPerson = (
   token: string,
   organizationId: string,
   body: PersonRequest,
 ) =>
-  call<Person>(config.polisUrl, persons(organizationId), token, json("POST", body));
+  call<Person>(
+    config.polisUrl,
+    persons(organizationId),
+    token,
+    json("POST", body),
+  );
 
 export const updatePerson = (
   token: string,
@@ -320,7 +334,12 @@ export const getPersonInvitation = (
   token: string,
   organizationId: string,
   personId: string,
-) => call<Invitation>(config.polisUrl, invitation(organizationId, personId), token);
+) =>
+  call<Invitation>(
+    config.polisUrl,
+    invitation(organizationId, personId),
+    token,
+  );
 
 /** Revokes someone's pending invitation, as read (`version`: `412` when it changed since). */
 export const revokePersonInvitation = (
@@ -336,11 +355,48 @@ export const revokePersonInvitation = (
     { method: "POST", headers: { "if-match": `"${version}"` } },
   );
 
+/** The organization's settings (its invitations'), at the organization's `version`. */
+export const getOrganizationSettings = (
+  token: string,
+  organizationId: string,
+) =>
+  call<OrganizationSettings>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/settings`,
+    token,
+  );
+
+/**
+ * Whether invitations wait for a verified email address (owners only;
+ * `If-Match` the version read). Turning it off grants the pending
+ * invitations of people who've signed up.
+ */
+export const setRequireVerifiedEmail = (
+  token: string,
+  organizationId: string,
+  requireVerifiedEmail: boolean,
+  version: number,
+) =>
+  call<OrganizationSettings>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/settings/invitations`,
+    token,
+    {
+      method: "PUT",
+      body: { requireVerifiedEmail },
+      headers: { "if-match": `"${version}"` },
+    },
+  );
+
 /** One page of the organization's invitations, newest first. */
 export const listInvitations = (
   token: string,
   organizationId: string,
-  filter: { status?: InvitationStatus; cursor?: string | null; limit?: number } = {},
+  filter: {
+    status?: InvitationStatus;
+    cursor?: string | null;
+    limit?: number;
+  } = {},
 ) => {
   const search = new URLSearchParams({ limit: String(filter.limit ?? 50) });
   if (filter.status) search.set("status", filter.status);

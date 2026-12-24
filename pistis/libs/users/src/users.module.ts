@@ -1,10 +1,18 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import type { Env } from '@pistis/core';
+import { EmailSender, type Env, LogEmailSender } from '@pistis/core';
+
+import {
+  ACCOUNT_EMAILS_OPTIONS,
+  AccountEmailsService,
+  type AccountEmailsOptions,
+  pagesBaseUrl,
+} from './account-emails.service.js';
 
 import { AccountsService } from './accounts.service.js';
+import { EmailTokenEntity } from './email-token.entity.js';
 import { PasswordCredentialEntity } from './password-credential.entity.js';
 import { PASSWORD_HASHER_OPTIONS, PasswordHasher } from './password-hasher.js';
 import { PasswordsService } from './passwords.service.js';
@@ -33,6 +41,7 @@ import { VerifiedEmails } from './verified-emails.js';
       UserProviderEntity,
       PasswordCredentialEntity,
       RootAccountEntity,
+      EmailTokenEntity,
     ]),
   ],
   controllers: [UsersController, UserProvidersController, PasswordsController],
@@ -52,6 +61,33 @@ import { VerifiedEmails } from './verified-emails.js';
         cost: config.get('PASSWORD_SCRYPT_COST', { infer: true }),
       }),
     },
+    AccountEmailsService,
+    {
+      provide: ACCOUNT_EMAILS_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): AccountEmailsOptions => ({
+        baseUrl: pagesBaseUrl(config.get('PISTIS_ISSUER', { infer: true })),
+        verificationTtlSeconds: config.get('EMAIL_VERIFICATION_TTL_SECONDS', {
+          infer: true,
+        }),
+        resetTtlSeconds: config.get('PASSWORD_RESET_TTL_SECONDS', {
+          infer: true,
+        }),
+      }),
+    },
+    {
+      provide: EmailSender,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): EmailSender => {
+        // EMAIL_DRIVER=log is the only driver for now: the mock.
+        if (config.get('NODE_ENV', { infer: true }) === 'production') {
+          new Logger('Email').warn(
+            'EMAIL_DRIVER=log: verification and password reset links are written to the log, not emailed',
+          );
+        }
+        return new LogEmailSender(config.get('EMAIL_FROM', { infer: true }));
+      },
+    },
     RootAccountService,
     {
       provide: ROOT_ACCOUNT_OPTIONS,
@@ -69,6 +105,7 @@ import { VerifiedEmails } from './verified-emails.js';
     AccountsService,
     PasswordsService,
     RootAccountService,
+    AccountEmailsService,
   ],
 })
 export class UsersModule {}

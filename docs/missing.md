@@ -23,8 +23,9 @@ Nothing can be deployed today. Every item here blocks a first production environ
 
 | Missing | Where it's designed | Notes |
 |---|---|---|
-| **Password reset** | not designed | Pistis has password sign-in but no way to recover a lost password. |
-| **Email verification for password users** | `invitations.md` (open question 1) | Also what makes invitations work for password sign-ups. |
+| ~~**Password reset**~~ | `../pistis/CLAUDE.md` (Verifying addresses and resetting passwords) | Built (2026-12-23): a link emailed to the account's address, single use, 30 minutes; asked for on Pistis's sign-in page, rate-limited. Emails are written to Pistis's log (`EMAIL_DRIVER=log`) until there's a real sender (SMTP, Resend or SES). |
+| ~~**Email verification for password users**~~ | `../pistis/CLAUDE.md`, `invitations.md` | Built (2026-12-23): a link emailed when a password user is created or their address changes, and on request; opening it sets `emailVerified`, so their invitations are granted. The same log-only sender. |
+| **A real email sender in Pistis** | `../pistis/CLAUDE.md` (Verifying addresses and resetting passwords) | Its `EmailSender` has only the log driver; production needs SMTP (as Kerykes has), Resend or SES, and Pistis warns at start in production. |
 | **Multi-factor authentication** (TOTP, WebAuthn) | not designed | Nothing in Pistis; external providers may do it themselves. |
 | **Rate limiting** on the public APIs | `api.md` (Rate limiting) | Done (2026-12-09): Krepis's `RateLimitModule`, limits per caller, organization or address, counted in each service's Postgres so replicas share them. Pistis counts failed password sign-ins and token requests in its store; every other service has a default per caller, and named limits on what costs (Hephaestus's tasks and sessions, Proxenos's refused webhooks, Pylon's model calls and embeddings, Seshat's search, Themis's checks, Kriterion's judgements, Loculus's uploads, Polis's new organizations, Initium's onboardings). |
 | **Deleting a user and their personal data** | not designed | Pistis can disable a user, not erase one; persons in Polis, assignments in Ergon and stewards in Episteme hold names and addresses. |
@@ -100,7 +101,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | ~~**Work (Ergon) in Iris**~~ | Built (2026-12-10): a project's work items (list by status, create with a brief), a work item's page (transitions, assigning a person or an agent and ending it, its tasks, its record), and `ergon.work-assigned` automations in Iris's automation form. Dependencies, parts (child work), editing a work item and the organization's work outside any project built (2026-12-17). Assigning teams and councils, comments, artifacts, handoffs, queues and templates built (2026-12-17). |
 | ~~**Knowledge governance (Episteme) in Iris**~~ | Built (2026-12-23): the organization's Knowledge pages: resources with filters, a new one with its first draft, a resource's published content, drafts, review and publication, versions with diffs and reviews, stewards, scopes, archiving and the record. Governance in Atlas (`../episteme/CLAUDE.md`) to come. |
 | ~~**Onboarding (Initium) screens**~~ | Built in Atlas (`/onboarding`, `../ui/atlas/`): a signed-in person sets up an organization step by step through Initium. |
-| **Invitations setting in Atlas** | The organization's `requireVerifiedEmail` setting (owners only); the Invitations page and inviting from the People pages are built. |
+| ~~**Invitations setting in Atlas**~~ | Built (2026-12-23): the organization's `requireVerifiedEmail` setting on the Invitations page, turned over by owners. |
 | **Copilot actions** | Approving drafts, cancelling and retrying tasks from the copilot; the copilot outside projects (`interaction.md`). |
 | **Knowledge an execution used** | On the task page; it's only in the activity log for now (`knowledge.md`). |
 | **End-to-end tests of the UIs** | Iris and Atlas have unit tests only; nothing drives them in a browser. |
@@ -117,7 +118,7 @@ Corrected on 2026-12-04 (kept here so the review's record is complete):
 ## Suggested order
 
 1. Images, then Faber: `init`, `check`, `image`, `generate`, the components, both targets and every service's program are built (roadmap step 4); next a first real deployment (Docker on one host is the shortest): nothing ships without it.
-2. Password reset and email verification in Pistis (invitations in Polis and Initium's switch to them are built, 2026-12-18): password users' invitations wait for a verified address, or an owner turns `requireVerifiedEmail` off.
+2. ~~Password reset and email verification in Pistis~~: built (2026-12-23), with Atlas's `requireVerifiedEmail` setting; the emails go to Pistis's log until it has a real sender, which comes next with the first deployment.
 3. ~~Rate limiting on the services' APIs~~: every service limits its callers, every count shared by a service's instances (2026-12-09).
 4. ~~Episteme's pages in Iris~~: built (2026-12-23): resources, drafts, review, publication, versions and diffs, stewards and scopes, the record.
 5. ~~Themis's and Kriterion's pages in Iris~~: built (2026-12-23): Policies (sets, versions with a Rego editor, OPA's checks, publish, deprecate), the pin on an agent version, Evaluators, Suites, and a project's Evaluations tab.

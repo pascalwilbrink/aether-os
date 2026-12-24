@@ -11,8 +11,9 @@ import { RateLimits } from './rate-limits.js';
 type Handler = (req: Request, res: Response, next: NextFunction) => void;
 
 /**
- * Pistis's HTTP setup: Krepis's conventions (with the sign-in pages and
- * `/.well-known/jwks.json` kept outside `/v1`), the proxies it trusts for
+ * Pistis's HTTP setup: Krepis's conventions (with the sign-in, setup and
+ * account pages and `/.well-known/jwks.json` kept outside `/v1`), the
+ * proxies it trusts for
  * clients' addresses (`TRUST_PROXY`), the token endpoint's rate limit
  * (`RateLimits`) and oidc-provider mounted at `/oidc`. Call it before
  * `init()`: the provider is created when the app initializes, so the
@@ -24,6 +25,7 @@ export function configurePistisApp<T extends INestApplication>(app: T): T {
       'interaction/{*path}',
       'setup',
       'setup/{*path}',
+      'account/{*path}',
       '.well-known/jwks.json',
     ],
   });

@@ -2,7 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { listOrganizationUsers } from "@/lib/api/pistis";
-import { listInvitations, listPersons } from "@/lib/api/polis";
+import { organizationRoles } from "@aether-os/sign-in";
+
+import {
+  getOrganizationSettings,
+  listInvitations,
+  listPersons,
+} from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import {
   INVITATION_STATUSES,
@@ -13,7 +19,10 @@ import { roleLabel } from "@/lib/members";
 import { orgPath } from "@/lib/pages";
 
 import { ActionButton } from "../../../components/action-button";
-import { revokeInvitationAction } from "./actions";
+import {
+  revokeInvitationAction,
+  setRequireVerifiedEmailAction,
+} from "./actions";
 
 type Props = PageProps<"/orgs/[organizationId]/invitations">;
 
@@ -41,11 +50,14 @@ async function Content({
   const cursor = typeof query.cursor === "string" ? query.cursor : null;
   const path = orgPath(organizationId, "/invitations");
   const { accessToken: token } = await requireAdmin(organizationId, path);
-  const [page, persons, users] = await Promise.all([
+  const [page, persons, users, settings] = await Promise.all([
     listInvitations(token, organizationId, { status, cursor }),
     listPersons(token, organizationId),
     listOrganizationUsers(token, organizationId),
+    getOrganizationSettings(token, organizationId),
   ]);
+  const isOwner = organizationRoles(token).includes("owner");
+  const requireVerified = settings.invitations.requireVerifiedEmail;
   const rows = invitationRows(page.items, persons, users, new Date());
   const href = (next: { status: string; cursor?: string | null }) =>
     `${path}?${new URLSearchParams({
@@ -86,6 +98,44 @@ async function Content({
           or when you add them.
         </p>
       </header>
+
+      <section
+        aria-labelledby="verified-email"
+        className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-[#141418]"
+      >
+        <div className="max-w-2xl">
+          <h2
+            id="verified-email"
+            className="font-semibold text-zinc-900 dark:text-zinc-100"
+          >
+            Verified email address required: {requireVerified ? "on" : "off"}
+          </h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            {requireVerified
+              ? "Someone gets their invitation's role only once their email address is verified (through their identity provider, or the link Pistis emails to people who sign up with a password). This keeps a role from going to whoever signs up with an address that isn't theirs."
+              : "Someone gets their invitation's role as soon as they sign up with its email address, verified or not. Only do this if you trust every address you invite."}
+            {isOwner ? null : " Only owners change this."}
+          </p>
+        </div>
+        {isOwner ? (
+          <ActionButton
+            action={setRequireVerifiedEmailAction.bind(
+              null,
+              organizationId,
+              !requireVerified,
+              settings.version,
+            )}
+            label={requireVerified ? "Turn off" : "Turn on"}
+            pendingLabel="Saving…"
+            confirm={
+              requireVerified
+                ? "Turn off the verified email requirement? Pending invitations of people who have already signed up are granted at once, verified or not."
+                : undefined
+            }
+            danger={requireVerified}
+          />
+        ) : null}
+      </section>
 
       <nav aria-label="Status" className="flex flex-wrap gap-2">
         {INVITATION_STATUSES.map((entry) => (

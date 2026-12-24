@@ -59,3 +59,16 @@ export class RootAccountLastWayInError extends DomainError {
     );
   }
 }
+
+/**
+ * An emailed link that doesn't work (any more): unknown, used, expired, or
+ * sent to an address the user no longer has. One answer for all of them.
+ */
+export class EmailLinkInvalidError extends DomainError {
+  constructor() {
+    super(
+      'This link has expired or was already used. Ask for a new one.',
+      'EMAIL_LINK_INVALID',
+    );
+  }
+}
