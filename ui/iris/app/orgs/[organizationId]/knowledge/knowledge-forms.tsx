@@ -34,6 +34,156 @@ import {
 
 type Choice = { id: string; name: string };
 
+/** A published concept that broader and related can name. */
+export type ConceptChoice = { id: string; label: string; definition: string };
+
+/** A concept's fields: its labels, definition, examples and neighbours (`conceptFieldsFromForm`). */
+function ConceptFieldset({
+  start,
+  concepts,
+}: {
+  start: Record<string, string | undefined>;
+  concepts: ConceptChoice[];
+}) {
+  const group = (prefix: "broader" | "related", legend: string) => (
+    <fieldset className="space-y-1">
+      <legend className="text-sm">{legend}</legend>
+      {concepts.length ? (
+        <div className="max-h-48 space-y-1 overflow-y-auto rounded border border-zinc-200 p-2 dark:border-zinc-800">
+          {concepts.map((concept) => (
+            <label
+              key={concept.id}
+              className="flex items-start gap-2 text-sm"
+              title={concept.definition}
+            >
+              <input
+                type="checkbox"
+                name={`${prefix}:${concept.id}`}
+                defaultChecked={start[`${prefix}:${concept.id}`] === "on"}
+                className="mt-1"
+              />
+              <span>
+                {concept.label}
+                <span className="block text-xs text-zinc-500">
+                  {concept.definition}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-zinc-500">
+          No published concepts to name yet.
+        </p>
+      )}
+    </fieldset>
+  );
+  return (
+    <fieldset className="space-y-3 rounded border border-zinc-200 p-3 dark:border-zinc-800">
+      <legend className="px-1 text-sm font-medium">The concept</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm sm:col-span-2">
+          Term{" "}
+          <span className="text-zinc-500">
+            (as the organization writes it; also its title)
+          </span>
+          <input
+            name="prefLabel"
+            required
+            maxLength={200}
+            defaultValue={start.prefLabel}
+            placeholder="P1 incident"
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          Definition{" "}
+          <span className="text-zinc-500">
+            (one to three sentences: what agents read first)
+          </span>
+          <textarea
+            name="definition"
+            required
+            rows={3}
+            maxLength={1000}
+            defaultValue={start.definition}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          Also called <span className="text-zinc-500">(one per line)</span>
+          <textarea
+            name="altLabels"
+            rows={3}
+            defaultValue={start.altLabels}
+            placeholder={"P1\nSev 1"}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          Hidden labels{" "}
+          <span className="text-zinc-500">
+            (misspellings lookup should match; one per line)
+          </span>
+          <textarea
+            name="hiddenLabels"
+            rows={3}
+            defaultValue={start.hiddenLabels}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          Examples{" "}
+          <span className="text-zinc-500">
+            (one per line; start with &ldquo;Not:&rdquo; for what it isn&apos;t)
+          </span>
+          <textarea
+            name="examples"
+            rows={3}
+            defaultValue={start.examples}
+            placeholder={
+              "Checkout is down for every customer.\nNot: a typo on the pricing page"
+            }
+            className={inputClass}
+          />
+        </label>
+        {group("broader", "A kind or part of")}
+        {group("related", "Related")}
+        <label className="block text-sm">
+          The same concept elsewhere{" "}
+          <span className="text-zinc-500">(IRIs, one per line)</span>
+          <textarea
+            name="exactMatch"
+            rows={2}
+            defaultValue={start.exactMatch}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm">
+          A near concept elsewhere{" "}
+          <span className="text-zinc-500">(IRIs, one per line)</span>
+          <textarea
+            name="closeMatch"
+            rows={2}
+            defaultValue={start.closeMatch}
+            className={inputClass}
+          />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          Schema of the data it names{" "}
+          <span className="text-zinc-500">(optional: a URL)</span>
+          <input
+            name="schemaRef"
+            maxLength={500}
+            defaultValue={start.schemaRef}
+            className={inputClass}
+          />
+        </label>
+      </div>
+    </fieldset>
+  );
+}
+
 function Notice({ state }: { state: FormState }) {
   return (
     <>
@@ -193,6 +343,7 @@ export function NewResourceForm({
   projects,
   start: initial,
   initialStewards,
+  concepts,
 }: {
   organizationId: string;
   persons: { id: string; name: string; email: string }[];
@@ -201,6 +352,8 @@ export function NewResourceForm({
   projects: Choice[];
   start: Record<string, string>;
   initialStewards: Steward[];
+  /** For a new concept: the published concepts it may name. */
+  concepts?: ConceptChoice[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     createResourceAction.bind(null, organizationId),
@@ -215,25 +368,29 @@ export function NewResourceForm({
     <form action={action} className="space-y-4">
       <Notice state={state} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          Kind
-          <select
-            key={`type:${start.knowledgeType}`}
-            name="knowledgeType"
-            required
-            defaultValue={start.knowledgeType ?? ""}
-            className={inputClass}
-          >
-            <option value="" disabled>
-              Choose a kind
-            </option>
-            {KNOWLEDGE_TYPES.map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
+        {concepts ? (
+          <input type="hidden" name="knowledgeType" value="concept" />
+        ) : (
+          <label className="block text-sm">
+            Kind
+            <select
+              key={`type:${start.knowledgeType}`}
+              name="knowledgeType"
+              required
+              defaultValue={start.knowledgeType ?? ""}
+              className={inputClass}
+            >
+              <option value="" disabled>
+                Choose a kind
               </option>
-            ))}
-          </select>
-        </label>
+              {KNOWLEDGE_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block text-sm">
           Owned by{" "}
           <span className="text-zinc-500">(can&apos;t change later)</span>
@@ -267,17 +424,19 @@ export function NewResourceForm({
             ) : null}
           </select>
         </label>
-        <label className="block text-sm sm:col-span-2">
-          Title
-          <input
-            name="title"
-            required
-            maxLength={200}
-            defaultValue={start.title}
-            placeholder="Incident response"
-            className={inputClass}
-          />
-        </label>
+        {concepts ? null : (
+          <label className="block text-sm sm:col-span-2">
+            Title
+            <input
+              name="title"
+              required
+              maxLength={200}
+              defaultValue={start.title}
+              placeholder="Incident response"
+              className={inputClass}
+            />
+          </label>
+        )}
         <label className="block text-sm sm:col-span-2">
           What it&apos;s about <span className="text-zinc-500">(optional)</span>
           <textarea
@@ -308,7 +467,8 @@ export function NewResourceForm({
         checked={start}
       />
       <StewardsEditor persons={persons} initial={stewards} />
-      <ContentFields start={start} />
+      {concepts ? <ConceptFieldset start={start} concepts={concepts} /> : null}
+      <ContentFields start={start} optional={Boolean(concepts)} />
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Creating…" : "Create it as a draft"}
       </button>
@@ -318,17 +478,22 @@ export function NewResourceForm({
 
 function ContentFields({
   start,
+  optional = false,
 }: {
   start: Record<string, string | undefined>;
+  optional?: boolean;
 }) {
   return (
     <>
       <label className="block text-sm">
-        Content <span className="text-zinc-500">(Markdown)</span>
+        {optional ? "Explanation" : "Content"}{" "}
+        <span className="text-zinc-500">
+          (Markdown{optional ? ", optional" : ""})
+        </span>
         <textarea
           name="content"
-          required
-          rows={20}
+          required={!optional}
+          rows={optional ? 8 : 20}
           defaultValue={start.content}
           spellCheck
           className={`${inputClass} font-mono text-sm`}
@@ -352,6 +517,7 @@ export function DraftForm({
   draft,
   start: initial,
   submitLabel,
+  concepts,
 }: {
   draft: {
     organizationId: string;
@@ -361,6 +527,8 @@ export function DraftForm({
   };
   start: Record<string, string>;
   submitLabel: string;
+  /** For a concept: the published concepts it may name (itself left out). */
+  concepts?: ConceptChoice[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     saveDraftAction.bind(null, draft),
@@ -377,7 +545,13 @@ export function DraftForm({
           value={start.basedOnVersionId}
         />
       ) : null}
-      <ContentFields start={start} />
+      {concepts ? (
+        <>
+          <input type="hidden" name="knowledgeType" value="concept" />
+          <ConceptFieldset start={start} concepts={concepts} />
+        </>
+      ) : null}
+      <ContentFields start={start} optional={Boolean(concepts)} />
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving…" : submitLabel}
       </button>

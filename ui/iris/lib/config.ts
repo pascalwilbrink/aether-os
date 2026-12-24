@@ -28,7 +28,7 @@ export const config = {
   },
   /** Where Iris is reachable; the redirect URIs are built from it. */
   get url() {
-    return value("IRIS_URL", "http://localhost:3000");
+    return value("IRIS_URL", "http://localhost:3010");
   },
   /**
    * Encrypts the session cookie (at least 32 characters). Outside

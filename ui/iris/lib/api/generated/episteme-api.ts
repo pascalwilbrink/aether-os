@@ -343,6 +343,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/concepts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Published concepts the caller may read. With `label`, those whose
+         *     preferred, alternative or hidden labels are that label (case and
+         *     accents ignored), at most 50, no further page: with `projectId` or
+         *     `departmentId`, the ones that apply there first (owned there, scoped
+         *     there, or the organization's without scopes), then the rest, marked
+         *     (`appliesHere`). Without `label`, every concept, a page at a time,
+         *     by preferred label.
+         */
+        get: operations["listConcepts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/concepts/{resourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A concept's published version: its fields, and its broader,
+         *     narrower (the published concepts naming it as broader) and related
+         *     concepts, each with its label and definition, as far as the caller
+         *     may read them. 404 for a resource that isn't a published concept.
+         */
+        get: operations["getConcept"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -387,10 +439,16 @@ export interface components {
          *     `RESOURCE_ARCHIVED`; `RESOURCE_PUBLISHED` (deleting one that was
          *     published); `OWNER_REQUIRED`; `UNKNOWN_PERSON` (not an active person
          *     of the organization); `UNKNOWN_VERSION` (`basedOnVersionId` or
-         *     `against` isn't a version of this resource).
+         *     `against` isn't a version of this resource); for concepts, on
+         *     submit: `UNKNOWN_CONCEPT` (a concept named in `broader` or
+         *     `related` isn't a published concept the owner can see),
+         *     `CONCEPT_CYCLE` (`broader` would lead back to it),
+         *     `CONCEPT_LABEL_TAKEN` (a concept of the same owner, applying where
+         *     it does, has the same preferred label), and on archive
+         *     `CONCEPT_IN_USE` (published concepts name it as broader).
          * @enum {string}
          */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "DEPARTMENT_ARCHIVED" | "INVALID_TRANSITION" | "DRAFT_EXISTS" | "NOT_A_DRAFT" | "NOT_IN_REVIEW" | "NOT_APPROVED" | "RESOURCE_ARCHIVED" | "RESOURCE_PUBLISHED" | "OWNER_REQUIRED" | "UNKNOWN_PERSON" | "UNKNOWN_VERSION";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "DEPARTMENT_ARCHIVED" | "INVALID_TRANSITION" | "DRAFT_EXISTS" | "NOT_A_DRAFT" | "NOT_IN_REVIEW" | "NOT_APPROVED" | "RESOURCE_ARCHIVED" | "RESOURCE_PUBLISHED" | "OWNER_REQUIRED" | "UNKNOWN_PERSON" | "UNKNOWN_VERSION" | "UNKNOWN_CONCEPT" | "CONCEPT_CYCLE" | "CONCEPT_LABEL_TAKEN" | "CONCEPT_IN_USE";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -424,7 +482,7 @@ export interface components {
          * @description The platform's vocabulary, the same for every organization for now (`../episteme/CLAUDE.md`, Classification).
          * @enum {string}
          */
-        KnowledgeType: "policy" | "procedure" | "standard_operating_procedure" | "guideline" | "handbook" | "technical_documentation" | "architecture_decision" | "runbook" | "onboarding" | "business_rule" | "faq" | "research" | "principle" | "reference";
+        KnowledgeType: "policy" | "procedure" | "standard_operating_procedure" | "guideline" | "handbook" | "technical_documentation" | "architecture_decision" | "runbook" | "onboarding" | "business_rule" | "faq" | "research" | "principle" | "reference" | "concept";
         /**
          * @description `draft` (never published), `active` (has a published, authoritative
          *     version), `archived` (withdrawn, kept for audit). `under_review`
@@ -480,6 +538,7 @@ export interface components {
             scopes?: components["schemas"]["KnowledgeScope"][];
             stewards: components["schemas"]["KnowledgeSteward"][];
             content: components["schemas"]["MarkdownContent"];
+            fields?: components["schemas"]["VersionFields"];
             changeSummary?: string | null;
         };
         KnowledgeResourceUpdateRequest: {
@@ -550,7 +609,7 @@ export interface components {
             resourceId: string;
             number: number;
             state: components["schemas"]["KnowledgeVersionState"];
-            /** @description SHA-256 of the content (hex), what an approval is recorded against and Seshat indexes by. */
+            /** @description SHA-256 of the content (hex), and of the `fields` for a type that has them, what an approval is recorded against and Seshat indexes by. */
             checksum: string;
             changeSummary: string | null;
             /**
@@ -603,6 +662,7 @@ export interface components {
         };
         KnowledgeVersionResponse: components["schemas"]["KnowledgeVersionSummary"] & {
             content: components["schemas"]["MarkdownContent"];
+            fields: components["schemas"]["VersionFields"];
         };
         KnowledgeVersionPage: {
             items: components["schemas"]["KnowledgeVersionSummary"][];
@@ -616,10 +676,14 @@ export interface components {
             basedOnVersionId?: string | null;
             /** @description Required without `basedOnVersionId`. */
             content?: null | components["schemas"]["MarkdownContent"];
+            /** @description For a type with fields; copied from `basedOnVersionId` when left out with `content`. */
+            fields?: components["schemas"]["VersionFields"];
             changeSummary?: string | null;
         };
         KnowledgeVersionUpdateRequest: {
             content: components["schemas"]["MarkdownContent"];
+            /** @description For a type with fields (required for a concept); left out, they stay as they are. */
+            fields?: components["schemas"]["VersionFields"];
             changeSummary?: string | null;
         };
         KnowledgeVersionDiff: {
@@ -706,6 +770,91 @@ export interface components {
         KnowledgeAuditPage: {
             items: components["schemas"]["KnowledgeAuditEntry"][];
             nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description A version's structured fields, for a knowledge type that has them
+         *     (only `concept` so far, required there), versioned and checksummed
+         *     with the Markdown; null for every other type (`400` when given).
+         */
+        VersionFields: null | components["schemas"]["ConceptFields"];
+        ConceptLabel: string;
+        ConceptExample: {
+            text: string;
+            /**
+             * @description An example of what it is not.
+             * @default false
+             */
+            counterexample: boolean;
+        };
+        /** @description A concept's meaning, in SKOS's terms (`../episteme/CLAUDE.md`, Concepts). The resource's `title` follows `prefLabel` when a version is published. */
+        ConceptFields: {
+            prefLabel: components["schemas"]["ConceptLabel"];
+            /** @description Synonyms, abbreviations, old names. */
+            altLabels?: components["schemas"]["ConceptLabel"][];
+            /** @description Misspellings and forms only lookup matches; never shown. */
+            hiddenLabels?: components["schemas"]["ConceptLabel"][];
+            /** @description One to three sentences, plain text. */
+            definition: string;
+            examples?: components["schemas"]["ConceptExample"][];
+            /** @description Concepts (resource IDs) it is a kind or part of. */
+            broader?: string[];
+            /** @description Concepts (resource IDs) worth reading with it. */
+            related?: string[];
+            /** @description The same concept in an external vocabulary (IRIs). */
+            exactMatch?: string[];
+            /** @description A near concept in an external vocabulary (IRIs). */
+            closeMatch?: string[];
+            /** @description The JSON Schema of the data it names (a URL or a contracts reference). */
+            schemaRef?: string | null;
+        };
+        /**
+         * @description Which of its labels matched `label`.
+         * @enum {string}
+         */
+        ConceptMatch: "prefLabel" | "altLabel" | "hiddenLabel";
+        ConceptSummary: {
+            /** Format: uuid */
+            resourceId: string;
+            /**
+             * Format: uuid
+             * @description Its published version.
+             */
+            versionId: string;
+            versionNumber: number;
+            /** Format: uuid */
+            projectId: string | null;
+            /** Format: uuid */
+            departmentId: string | null;
+            scopes: components["schemas"]["KnowledgeScope"][];
+            prefLabel: string;
+            altLabels: string[];
+            definition: string;
+            /** @description How it matched `label`; null without one. */
+            match: null | components["schemas"]["ConceptMatch"];
+            /** @description Whether it applies in the `projectId` or `departmentId` given; null without either. */
+            appliesHere: boolean | null;
+        };
+        ConceptPage: {
+            items: components["schemas"]["ConceptSummary"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description A neighbouring concept, as far as the caller may read it. */
+        ConceptRef: {
+            /** Format: uuid */
+            resourceId: string;
+            prefLabel: string;
+            definition: string;
+        };
+        ConceptResponse: components["schemas"]["ConceptSummary"] & {
+            hiddenLabels: string[];
+            examples: components["schemas"]["ConceptExample"][];
+            exactMatch: string[];
+            closeMatch: string[];
+            schemaRef: string | null;
+            broader: components["schemas"]["ConceptRef"][];
+            /** @description The published concepts naming it as broader. */
+            narrower: components["schemas"]["ConceptRef"][];
+            related: components["schemas"]["ConceptRef"][];
         };
         /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
         ProblemFieldError: {
@@ -1510,6 +1659,71 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listConcepts: {
+        parameters: {
+            query?: {
+                label?: string;
+                /** @description The caller's context, for ranking (not a filter). */
+                projectId?: string;
+                /** @description The caller's context, for ranking (not a filter). */
+                departmentId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The concepts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getConcept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                resourceId: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The concept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptResponse"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

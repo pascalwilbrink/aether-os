@@ -1,6 +1,10 @@
 import {
   createZodDto,
   zCommentRequest,
+  zConceptPage,
+  zConceptResponse,
+  zGetConceptPath,
+  zListConceptsQuery,
   zDiffKnowledgeVersionsQuery,
   zGetKnowledgeResourcePath,
   zGetKnowledgeVersionPath,
@@ -62,3 +66,8 @@ export class VersionPage extends createZodDto(zKnowledgeVersionPage) {}
 export class VersionDiff extends createZodDto(zKnowledgeVersionDiff) {}
 export class ReviewPage extends createZodDto(zKnowledgeReviewPage) {}
 export class AuditPage extends createZodDto(zKnowledgeAuditPage) {}
+
+export class ListConceptsQuery extends createZodDto(zListConceptsQuery) {}
+export class ConceptParams extends createZodDto(zGetConceptPath) {}
+export class ConceptPage extends createZodDto(zConceptPage) {}
+export class ConceptResponse extends createZodDto(zConceptResponse) {}

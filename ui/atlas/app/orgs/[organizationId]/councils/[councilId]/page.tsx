@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   AgentIcon,
   ArrowUpRightIcon,
+  BranchIcon,
   ChevronRightIcon,
   CouncilIcon,
   IdBadgeIcon,
@@ -13,9 +14,15 @@ import {
 
 import { loadAccess } from "@/lib/access";
 import { agentActivity, type Publication } from "@/lib/agents";
-import { getCouncil, listAgents, listCouncilVersions } from "@/lib/api/agora";
+import {
+  getCouncil,
+  listAgents,
+  listCouncilVersions,
+  type CouncilVersion,
+} from "@/lib/api/agora";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
+import { fieldsFromVersion } from "@/lib/council-form";
 import {
   COUNCIL_TABS,
   MODE_LABEL,
@@ -42,16 +49,33 @@ import {
   StatusBadge,
   Tabs,
 } from "../../../../components/detail";
+import { ActionButton } from "../../../../components/action-button";
 import { EventList } from "../../../../components/event-list";
 import { PublicationBadge } from "../../../../components/publication-badge";
+import {
+  archiveCouncilAction,
+  createCouncilVersionAction,
+  publishCouncilVersionAction,
+} from "../actions";
+import { CouncilVersionForm } from "../council-forms";
 
 type Props = PageProps<"/orgs/[organizationId]/councils/[councilId]">;
 
+const VERSION_STATUS: Record<CouncilVersion["status"], string> = {
+  published:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
+  draft:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300",
+  deprecated:
+    "border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
+};
+
 /**
- * A council (Agora, read only): its charter and how it works, its
- * facilitator and members, and what happened to it, in tabs (`?tab=`), from
- * its published version (else the newest draft). It's written, published
- * and archived in Iris ("Council settings").
+ * A council (Agora): its charter and how it works, its facilitator and
+ * members, its versions and what happened to it, in tabs (`?tab=`), from its
+ * published version (else the newest draft). The Versions tab lists every
+ * version (a draft published there) and writes the next one, prefilled from
+ * the latest; the header archives it. Sessions with it start in Iris.
  */
 export default function CouncilPage({ params, searchParams }: Props) {
   return (
@@ -86,6 +110,14 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
   const events = agentActivity(council, versions, nameOf, "Council");
   const now = new Date();
   const irisCouncil = `${config.irisUrl}/orgs/${organizationId}/councils/${councilId}`;
+  const active = council.status === "active";
+  const byNumber = [...versions].sort((a, b) => b.version - a.version);
+  const latest = byNumber[0];
+  // Agora takes agents that are active and have a published version.
+  const choosable = agents
+    .filter((agent) => agent.status === "active" && agent.latestVersionId)
+    .map((agent) => ({ id: agent.id, name: agent.name }));
+  const agentName = new Map(agents.map((agent) => [agent.id, agent.name]));
 
   const stats = [
     {
@@ -124,13 +156,24 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           "Governed by Agora",
         ].filter((fact): fact is string => fact !== null)}
         action={
-          <a
-            href={irisCouncil}
-            className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 font-medium text-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:border-zinc-500"
-          >
-            Council settings
-            <ArrowUpRightIcon width={16} height={16} />
-          </a>
+          <div className="flex flex-wrap items-start gap-3">
+            {active ? (
+              <ActionButton
+                action={archiveCouncilAction.bind(null, organizationId, councilId)}
+                label="Archive council"
+                pendingLabel="Archiving…"
+                confirm={`Archive ${council.name}? It takes no new versions or sessions, and it can't be undone.`}
+                danger
+              />
+            ) : null}
+            <a
+              href={irisCouncil}
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 font-medium text-zinc-900 hover:border-zinc-400 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-100 dark:hover:border-zinc-500"
+            >
+              Sessions in Iris
+              <ArrowUpRightIcon width={16} height={16} />
+            </a>
+          </div>
         }
       />
 
@@ -143,8 +186,101 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           title="Members"
           description="The facilitator leads; members take part as their participation says."
         >
-          <ParticipantRows organizationId={organizationId} people={people} detailed />
+          <ParticipantRows
+            organizationId={organizationId}
+            people={people}
+            versionsTab={`${base}?tab=versions`}
+            detailed
+          />
         </Panel>
+      ) : tab === "versions" ? (
+        <div className="space-y-6">
+          <Panel
+            title="Versions"
+            description="Every version, newest first. One is published (new sessions use it) at a time; versions never change."
+          >
+            {byNumber.length === 0 ? (
+              <Empty>No versions yet. Write the first one below.</Empty>
+            ) : (
+              <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+                {byNumber.map((version) => (
+                  <li key={version.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
+                        version.status === "published"
+                          ? "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300"
+                          : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                      }`}
+                    >
+                      <BranchIcon width={18} height={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2.5">
+                        <span className="font-mono text-zinc-900 dark:text-zinc-100">
+                          v{version.version}
+                        </span>
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${VERSION_STATUS[version.status]}`}
+                        >
+                          {version.status === "published" ? "Live" : version.status}
+                        </span>
+                      </span>
+                      <span className="mt-1 block truncate text-sm text-zinc-500">
+                        Facilitated by {agentName.get(version.facilitator.agentId) ?? "an unknown agent"}{" "}
+                        · {plural(version.members.length, "member", "members")} ·{" "}
+                        {MODE_LABEL[version.settings.defaultMode]} by default · by{" "}
+                        {nameOf(version.createdBy)}
+                      </span>
+                    </span>
+                    {version.status === "draft" && active ? (
+                      <ActionButton
+                        action={publishCouncilVersionAction.bind(
+                          null,
+                          organizationId,
+                          councilId,
+                          version.id,
+                        )}
+                        label="Publish"
+                        pendingLabel="Publishing…"
+                        confirm={
+                          published
+                            ? `Publish version ${version.version}? Version ${published.version} is deprecated: sessions going on keep it.`
+                            : undefined
+                        }
+                      />
+                    ) : null}
+                    <span className="w-28 shrink-0 text-right text-sm text-zinc-500">
+                      {shortDate(version.publishedAt ?? version.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          {active ? (
+            <Panel
+              title={`Write version ${(latest?.version ?? 0) + 1}`}
+              description={
+                latest
+                  ? `Starts from version ${latest.version}. Only agents that are active and published can take part.`
+                  : "Only agents that are active and published can take part."
+              }
+            >
+              {choosable.length === 0 ? (
+                <Empty>
+                  No agent is active and published yet: publish one on the AI workforce page first.
+                </Empty>
+              ) : (
+                <CouncilVersionForm
+                  action={createCouncilVersionAction.bind(null, organizationId, councilId)}
+                  agents={choosable}
+                  defaults={fieldsFromVersion(latest)}
+                  next={(latest?.version ?? 0) + 1}
+                />
+              )}
+            </Panel>
+          ) : null}
+        </div>
       ) : tab === "activity" ? (
         <Panel title="Activity" description="What happened to this council in Agora.">
           <EventList events={events} now={now} />
@@ -203,7 +339,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             description="The agents in this council."
             aside={<PanelLink href={`${base}?tab=members`}>View all</PanelLink>}
           >
-            <ParticipantRows organizationId={organizationId} people={people.slice(0, 6)} />
+            <ParticipantRows
+              organizationId={organizationId}
+              people={people.slice(0, 6)}
+              versionsTab={`${base}?tab=versions`}
+            />
           </Panel>
         </div>
       )}
@@ -215,13 +355,25 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
 function ParticipantRows({
   organizationId,
   people,
+  versionsTab,
   detailed = false,
 }: {
   organizationId: string;
   people: Participant[];
+  versionsTab: string;
   detailed?: boolean;
 }) {
-  if (people.length === 0) return <Empty>No version yet, so no members. Write one in Iris.</Empty>;
+  if (people.length === 0) {
+    return (
+      <Empty>
+        No version yet, so no members.{" "}
+        <Link href={versionsTab} className="font-medium text-violet-600 dark:text-violet-400">
+          Write one
+        </Link>
+        .
+      </Empty>
+    );
+  }
   return (
     <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
       {people.map((person) => (

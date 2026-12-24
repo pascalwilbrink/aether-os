@@ -54,6 +54,17 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Episteme's API: the organization's vocabulary (concepts) for the
+  // agents' define_term and related_concepts tools, with the task's token.
+  {
+    input: 'node_modules/@aether-os/contracts/episteme.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/episteme/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
   // Pylon's API: budgets, task trees' budgets and usage (docs/pylon.md).
   {
     input: 'node_modules/@aether-os/contracts/pylon.openapi.yaml',

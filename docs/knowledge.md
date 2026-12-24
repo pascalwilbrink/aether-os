@@ -142,6 +142,7 @@ Episteme (`../episteme/CLAUDE.md`) governs policies, procedures, runbooks and th
 - **How:** Episteme's events (`knowledge-version.published`, `.withdrawn`, `knowledge-resource.updated`, `.archived`, `.deleted`) only say which resource changed. Seshat reads it as it is now from Episteme's API with its own token (`platform:read`, `EPISTEME_URL`) and makes the item match, ignoring a read older than its last (the resource's `version`). So late or repeated events change nothing.
 - **The answer:** for every publication, Seshat publishes `knowledge-indexing.completed` (the item and its passages) or `.failed` (Episteme refused for good). Episteme keeps it on the version (`indexing`: `pending` until then, `indexed` or `failed`). Episteme not answering is retried by the inbox.
 - **Search:** by keywords for the organization's and a department's (Pylon charges embeddings to a project); a project's resource is embedded like the project's other items.
+- **Concepts** (Episteme's vocabulary, `../episteme/CLAUDE.md`, Concepts): a concept is indexed like any resource, its passage starting with its term and definition, other labels and examples, so a search finds it by meaning. Looking a term up exactly is Episteme's (`GET …/concepts?label=`, and agents' `define_term` in Hephaestus), not Seshat's.
 
 ## In Iris
 

@@ -31,6 +31,7 @@ import {
   notInReview,
   resourceArchived,
 } from './knowledge.errors.js';
+import { KnowledgeConceptsService } from './knowledge-concepts.service.js';
 import { KnowledgeMapper } from './knowledge.mapper.js';
 import { KnowledgeStore } from './knowledge.store.js';
 
@@ -67,6 +68,7 @@ export class KnowledgeReviewsService {
     private readonly events: EpistemeEvents,
     private readonly access: KnowledgeAccess,
     private readonly mapper: KnowledgeMapper,
+    private readonly concepts: KnowledgeConceptsService,
   ) {}
 
   async list(
@@ -108,6 +110,9 @@ export class KnowledgeReviewsService {
     if (ifMatch !== undefined)
       assertMatches(ifMatch, version.revision, 'Version');
     await this.access.assertWritable(resource);
+    if (version.state === 'draft') {
+      await this.concepts.assertSubmittable(resource, version);
+    }
     const now = this.transition(resource, version, 'submit');
     version.submittedAt = now;
     const review: KnowledgeReviewEntity = {
@@ -338,6 +343,13 @@ export class KnowledgeReviewsService {
     resource.status = status;
     resource.publishedVersionId = version.id;
     resource.publishedAt = now;
+    // A concept's title follows its published preferred label.
+    const title = version.fields?.prefLabel;
+    const retitled =
+      title && title !== resource.title
+        ? { title: { from: resource.title, to: title } }
+        : undefined;
+    if (title) resource.title = title;
     await this.save(resource, version);
     await this.audit.record({
       organizationId,
@@ -346,6 +358,7 @@ export class KnowledgeReviewsService {
       action: 'version_published',
       actor,
       reason: request?.comment ?? null,
+      ...(retitled ? { changes: retitled } : {}),
       at: now,
     });
     await this.events.emit(

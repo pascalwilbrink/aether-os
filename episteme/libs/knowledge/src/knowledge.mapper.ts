@@ -6,12 +6,14 @@ import type {
   KnowledgeVersionCreated,
 } from '@episteme/core';
 
+import type { ConceptMatch } from './domain/index.js';
 import type {
   KnowledgeAuditEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
 } from './entities/index.js';
+import type { PublishedConcept } from './knowledge.store.js';
 
 type KnowledgeResource = KnowledgeResourceCreated['resource'];
 type KnowledgeVersion = KnowledgeVersionCreated['version'];
@@ -91,7 +93,11 @@ export class KnowledgeMapper {
   toVersionResponse(
     entity: KnowledgeVersionEntity,
   ): ApiTypes.KnowledgeVersionResponse {
-    return { ...this.toVersionSummary(entity), content: entity.content };
+    return {
+      ...this.toVersionSummary(entity),
+      content: entity.content,
+      fields: entity.fields,
+    };
   }
 
   toReviewResponse(
@@ -146,6 +152,55 @@ export class KnowledgeMapper {
       state: entity.state,
       checksum: entity.checksum,
       basedOnVersionId: entity.basedOnVersionId,
+    };
+  }
+
+  toConceptSummary(
+    { resource, version }: PublishedConcept,
+    match: ConceptMatch | null,
+    appliesHere: boolean | null,
+  ): ApiTypes.ConceptSummary {
+    const fields = version.fields!;
+    return {
+      resourceId: resource.id,
+      versionId: version.id,
+      versionNumber: version.number,
+      projectId: resource.projectId,
+      departmentId: resource.departmentId,
+      scopes: resource.scopes,
+      prefLabel: fields.prefLabel,
+      altLabels: fields.altLabels,
+      definition: fields.definition,
+      match,
+      appliesHere,
+    };
+  }
+
+  toConceptRef({ resource, version }: PublishedConcept): ApiTypes.ConceptRef {
+    return {
+      resourceId: resource.id,
+      prefLabel: version.fields?.prefLabel ?? resource.title,
+      definition: version.fields?.definition ?? '',
+    };
+  }
+
+  toConceptResponse(
+    concept: PublishedConcept,
+    neighbours: {
+      broader: ApiTypes.ConceptRef[];
+      narrower: ApiTypes.ConceptRef[];
+      related: ApiTypes.ConceptRef[];
+    },
+  ): ApiTypes.ConceptResponse {
+    const fields = concept.version.fields!;
+    return {
+      ...this.toConceptSummary(concept, null, null),
+      hiddenLabels: fields.hiddenLabels,
+      examples: fields.examples,
+      exactMatch: fields.exactMatch,
+      closeMatch: fields.closeMatch,
+      schemaRef: fields.schemaRef,
+      ...neighbours,
     };
   }
 }

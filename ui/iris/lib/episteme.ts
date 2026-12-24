@@ -12,6 +12,7 @@ export type CreateResourceRequest = Schemas["KnowledgeResourceCreateRequest"];
 export type AuditEntry = Schemas["KnowledgeAuditEntry"];
 export type ReviewState = Schemas["KnowledgeReviewState"];
 type Resource = Schemas["KnowledgeResourceResponse"];
+export type ConceptFields = Schemas["ConceptFields"];
 
 /** A form's fields, as text (`valuesOf`). */
 export type Fields = Record<string, string | undefined>;
@@ -36,6 +37,7 @@ export const KNOWLEDGE_TYPES: { value: KnowledgeType; label: string }[] = [
   { value: "research", label: "Research" },
   { value: "principle", label: "Principle" },
   { value: "reference", label: "Reference" },
+  { value: "concept", label: "Concept (a term of the vocabulary)" },
 ];
 
 export const knowledgeTypeLabel = (type: KnowledgeType) =>
@@ -235,7 +237,13 @@ export function resourceFromForm(
   const knowledgeType = value(fields, "knowledgeType") as KnowledgeType;
   if (!KNOWLEDGE_TYPES.some((entry) => entry.value === knowledgeType))
     return { error: "Choose what kind of knowledge it is." };
-  const title = value(fields, "title");
+  let conceptFields: ConceptFields | null = null;
+  if (knowledgeType === "concept") {
+    const concept = conceptFieldsFromForm(fields);
+    if ("error" in concept) return concept;
+    conceptFields = concept.fields;
+  }
+  const title = conceptFields?.prefLabel ?? value(fields, "title");
   if (!title) return { error: "Give it a title." };
   if (title.length > 200)
     return { error: "The title is at most 200 characters." };
@@ -246,7 +254,8 @@ export function resourceFromForm(
   const stewards = stewardsFromForm(fields);
   if ("error" in stewards) return stewards;
   const content = fields.content ?? "";
-  if (!content.trim()) return { error: "Write its content (Markdown)." };
+  if (!conceptFields && !content.trim())
+    return { error: "Write its content (Markdown)." };
   const description = value(fields, "description");
   const changeSummary = value(fields, "changeSummary");
   return {
@@ -258,12 +267,139 @@ export function resourceFromForm(
       scopes: scopesFromForm(fields),
       stewards: stewards.stewards,
       content,
+      ...(conceptFields ? { fields: conceptFields } : {}),
       changeSummary: changeSummary || null,
       ...(owner.kind === "project" ? { projectId: owner.id } : {}),
       ...(owner.kind === "department" ? { departmentId: owner.id } : {}),
     },
   };
 }
+
+// --- Concepts ---
+
+const lines = (text: string | undefined) => [
+  ...new Set(
+    (text ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean),
+  ),
+];
+
+const COUNTEREXAMPLE = /^not:\s*/i;
+
+/** The checked concepts of a `<prefix>:<id>` checkbox group. */
+const checkedIds = (fields: Fields, prefix: string) =>
+  Object.entries(fields)
+    .filter(
+      ([name, checked]) => name.startsWith(`${prefix}:`) && checked === "on",
+    )
+    .map(([name]) => name.slice(prefix.length + 1))
+    .filter(Boolean);
+
+/**
+ * A concept version's fields from its form: labels one per line, examples one
+ * per line (`Not: …` for a counterexample), broader and related concepts as
+ * `broader:<id>` / `related:<id>` checkboxes, external matches one IRI per line.
+ */
+export function conceptFieldsFromForm(
+  fields: Fields,
+): { fields: ConceptFields } | { error: string } {
+  const prefLabel = value(fields, "prefLabel");
+  if (!prefLabel)
+    return { error: "Write the term, as the organization writes it." };
+  const definition = value(fields, "definition");
+  if (!definition) return { error: "Define it in one to three sentences." };
+  if (definition.length > 1000)
+    return { error: "The definition is at most 1,000 characters." };
+  const altLabels = lines(fields.altLabels);
+  const hiddenLabels = lines(fields.hiddenLabels);
+  const labels = [prefLabel, ...altLabels, ...hiddenLabels];
+  if (labels.some((label) => label.length > 200))
+    return { error: "A label is at most 200 characters." };
+  if (altLabels.length > 30 || hiddenLabels.length > 30)
+    return { error: "At most 30 other labels and 30 hidden ones." };
+  const examples = lines(fields.examples).map((line) =>
+    COUNTEREXAMPLE.test(line)
+      ? { text: line.replace(COUNTEREXAMPLE, ""), counterexample: true }
+      : { text: line, counterexample: false },
+  );
+  if (examples.length > 10) return { error: "At most 10 examples." };
+  if (examples.some((example) => !example.text))
+    return { error: "Write the counterexample after “Not:”." };
+  const broader = checkedIds(fields, "broader");
+  const related = checkedIds(fields, "related").filter(
+    (id) => !broader.includes(id),
+  );
+  if (broader.length > 10) return { error: "At most 10 broader concepts." };
+  if (related.length > 20) return { error: "At most 20 related concepts." };
+  const exactMatch = lines(fields.exactMatch);
+  const closeMatch = lines(fields.closeMatch);
+  const notIri = [...exactMatch, ...closeMatch].find((iri) => {
+    try {
+      return !new URL(iri).protocol;
+    } catch {
+      return true;
+    }
+  });
+  if (notIri)
+    return {
+      error: `"${notIri}" isn't an IRI (e.g. https://schema.org/Customer).`,
+    };
+  return {
+    fields: {
+      prefLabel,
+      altLabels,
+      hiddenLabels,
+      definition,
+      examples,
+      broader,
+      related,
+      exactMatch,
+      closeMatch,
+      schemaRef: value(fields, "schemaRef") || null,
+    },
+  };
+}
+
+/** A concept's fields as its form's values. */
+export function conceptFormValues(
+  concept: ConceptFields | null | undefined,
+): Record<string, string> {
+  if (!concept) return {};
+  return {
+    prefLabel: concept.prefLabel,
+    altLabels: (concept.altLabels ?? []).join("\n"),
+    hiddenLabels: (concept.hiddenLabels ?? []).join("\n"),
+    definition: concept.definition,
+    examples: (concept.examples ?? [])
+      .map((example) =>
+        example.counterexample ? `Not: ${example.text}` : example.text,
+      )
+      .join("\n"),
+    exactMatch: (concept.exactMatch ?? []).join("\n"),
+    closeMatch: (concept.closeMatch ?? []).join("\n"),
+    schemaRef: concept.schemaRef ?? "",
+    ...Object.fromEntries(
+      (concept.broader ?? []).map((id) => [`broader:${id}`, "on"]),
+    ),
+    ...Object.fromEntries(
+      (concept.related ?? []).map((id) => [`related:${id}`, "on"]),
+    ),
+  };
+}
+
+/** How a lookup matched, in words. */
+export const conceptMatchLabel = (
+  match: "prefLabel" | "altLabel" | "hiddenLabel" | null,
+) =>
+  match === "prefLabel"
+    ? "its term"
+    : match === "altLabel"
+      ? "another of its labels"
+      : match === "hiddenLabel"
+        ? "a hidden label"
+        : null;
 
 // --- What a version allows ---
 
@@ -377,6 +513,10 @@ export function diffLines(
             : ("context" as const),
     }));
 }
+
+/** What a new concept's explanation starts from (optional: the definition is the part agents read first). */
+export const CONCEPT_STARTER_CONTENT = `Background, rules and edge cases: when the term applies and when it doesn't, and the policies or procedures that use it.
+`;
 
 /** What a new resource's first draft starts from. */
 export const STARTER_CONTENT = `# Purpose

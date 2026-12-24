@@ -54,8 +54,10 @@ import {
 import { briefOf } from './task-brief.js';
 import { requestContextFor, withWorkContext } from './work-context.js';
 import {
+  conceptTools,
   knowledgeTools,
   withKnowledge,
+  withVocabulary,
   withPinnedContext,
 } from './knowledge-tools.js';
 import { FileStoreError } from './file-store.js';
@@ -252,34 +254,44 @@ export class MastraAgentRuntime extends AgentRuntime {
       },
       (record) => activity?.log(policyActivity(record), 'warn'),
     );
+    const knowledgeScope = {
+      organizationId: task.organizationId,
+      projectId: task.projectId,
+      departmentId: task.workContext?.departmentId ?? null,
+      token,
+    };
     const { propose_knowledge, ...readKnowledge } = knowledgeTools(
       this.knowledge,
-      {
-        organizationId: task.organizationId,
-        projectId: task.projectId,
-        token,
-      },
+      knowledgeScope,
     );
-    const knowledge = this.knowledge.available
-      ? { ...readKnowledge, ...(review ? {} : { propose_knowledge }) }
-      : {};
+    const knowledge = {
+      ...(this.knowledge.available
+        ? { ...readKnowledge, ...(review ? {} : { propose_knowledge }) }
+        : {}),
+      ...(this.knowledge.vocabulary
+        ? conceptTools(this.knowledge, knowledgeScope)
+        : {}),
+    };
     // What every run's prompt ends with: its files, knowledge, tools, skills.
     const withEquipment = (prompt: string) =>
-      withKnowledge(
-        withSkills(
-          withTools(
-            withPinnedContext(
-              withInputs(prompt, inputFiles ?? []),
-              pinned ?? [],
-              this.knowledge.available,
+      withVocabulary(
+        withKnowledge(
+          withSkills(
+            withTools(
+              withPinnedContext(
+                withInputs(prompt, inputFiles ?? []),
+                pinned ?? [],
+                this.knowledge.available,
+              ),
+              Object.keys(connected.tools),
             ),
-            Object.keys(connected.tools),
+            skills,
+            Boolean(sandbox?.exec),
           ),
-          skills,
-          Boolean(sandbox?.exec),
+          this.knowledge.available,
+          !review,
         ),
-        this.knowledge.available,
-        !review,
+        this.knowledge.vocabulary,
       );
     const prompt = review
       ? withEquipment(reviewPrompt(task, review, repository, revisions))

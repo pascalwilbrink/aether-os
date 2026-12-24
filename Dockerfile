@@ -6,7 +6,7 @@
 # apart. Echo (Python) isn't included.
 #
 #   docker build -t aether-os/all-in-one .
-#   docker run --env-file aether.env -p 3000-3016:3000-3016 aether-os/all-in-one
+#   docker run --env-file aether.env -p 3001-3019:3001-3019 aether-os/all-in-one
 #
 # It needs the infrastructure from docker-compose.yml (Postgres with a database
 # per service, RabbitMQ, OpenBao, OPA, ...). Configuration, in aether.env:
@@ -56,8 +56,8 @@ COPY --from=build --chown=node:node /repo ./
 COPY --from=opa /opa /usr/local/bin/opa
 COPY infra/docker/all-in-one/start.mjs /usr/local/lib/aether/start.mjs
 USER node
-# Iris 3000, the services 3001-3016 (Atlas 3012).
-EXPOSE 3000-3016
+# The services 3001-3019 (Iris 3010, Atlas 3012).
+EXPOSE 3001-3019
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD node /usr/local/lib/aether/start.mjs --health
 CMD ["node", "/usr/local/lib/aether/start.mjs"]

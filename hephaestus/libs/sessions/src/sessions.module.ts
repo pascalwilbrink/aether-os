@@ -11,7 +11,6 @@ import {
   agentTracing,
   HttpKnowledgeBase,
   KnowledgeBase,
-  NoKnowledgeBase,
 } from '@hephaestus/runner';
 import { SkillsModule, SkillsService } from '@hephaestus/skills';
 import { TasksModule } from '@hephaestus/tasks';
@@ -82,12 +81,15 @@ import { SessionSubjects } from './session-subjects.js';
         }),
     },
     {
-      // The project's knowledge, read-only, with SESHAT_URL.
+      // The project's knowledge, read-only, with SESHAT_URL; the
+      // organization's concepts with EPISTEME_URL.
       provide: KnowledgeBase,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
-        const url = config.get('SESHAT_URL', { infer: true });
-        return url ? new HttpKnowledgeBase(url) : new NoKnowledgeBase();
+        return HttpKnowledgeBase.from({
+          seshat: config.get('SESHAT_URL', { infer: true }),
+          episteme: config.get('EPISTEME_URL', { infer: true }),
+        });
       },
     },
     {

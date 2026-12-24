@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  conceptFieldsFromForm,
+  conceptFormValues,
   auditSentence,
   diffLines,
   ownerFilter,
@@ -196,5 +198,82 @@ describe("the record", () => {
         (line) => line.kind,
       ),
     ).toEqual(["hunk", "removed", "added", "context"]);
+  });
+});
+
+describe("concepts", () => {
+  const BROADER = "0193a1b2-c3d4-7e5f-8a9b-000000000010";
+  const RELATED = "0193a1b2-c3d4-7e5f-8a9b-000000000011";
+  const form = {
+    prefLabel: " P1 incident ",
+    altLabels: "P1\nSev 1\n\nP1",
+    hiddenLabels: "p-1",
+    definition: "An incident that stops customers working.",
+    examples: "Checkout is down.\nNot: a typo on a page",
+    [`broader:${BROADER}`]: "on",
+    [`related:${RELATED}`]: "on",
+    [`related:${BROADER}`]: "on",
+    exactMatch: "https://example.org/vocab/p1",
+    closeMatch: "",
+    schemaRef: "",
+  };
+
+  it("reads a concept's form and writes it back", () => {
+    const parsed = conceptFieldsFromForm(form);
+    expect(parsed).toEqual({
+      fields: {
+        prefLabel: "P1 incident",
+        altLabels: ["P1", "Sev 1"],
+        hiddenLabels: ["p-1"],
+        definition: "An incident that stops customers working.",
+        examples: [
+          { text: "Checkout is down.", counterexample: false },
+          { text: "a typo on a page", counterexample: true },
+        ],
+        broader: [BROADER],
+        related: [RELATED],
+        exactMatch: ["https://example.org/vocab/p1"],
+        closeMatch: [],
+        schemaRef: null,
+      },
+    });
+    if (!("fields" in parsed)) throw new Error("not parsed");
+    expect(conceptFieldsFromForm(conceptFormValues(parsed.fields))).toEqual(
+      parsed,
+    );
+  });
+
+  it("says what's missing or wrong", () => {
+    expect(conceptFieldsFromForm({ ...form, prefLabel: "" })).toHaveProperty(
+      "error",
+    );
+    expect(conceptFieldsFromForm({ ...form, definition: "" })).toHaveProperty(
+      "error",
+    );
+    expect(
+      conceptFieldsFromForm({ ...form, exactMatch: "not an iri" }),
+    ).toEqual({
+      error: '"not an iri" isn\'t an IRI (e.g. https://schema.org/Customer).',
+    });
+    expect(conceptFieldsFromForm({ ...form, examples: "Not:" })).toHaveProperty(
+      "error",
+    );
+  });
+
+  it("makes a concept's request, titled by its term, its Markdown optional", () => {
+    const parsed = resourceFromForm({
+      ...form,
+      knowledgeType: "concept",
+      stewards: JSON.stringify([{ personId: PERSON, role: "owner" }]),
+      content: "",
+    });
+    expect(parsed).toMatchObject({
+      request: {
+        knowledgeType: "concept",
+        title: "P1 incident",
+        content: "",
+        fields: { prefLabel: "P1 incident", broader: [BROADER] },
+      },
+    });
   });
 });

@@ -87,3 +87,5 @@ export type KnowledgeVersionSummary = EpistemeSchema<"KnowledgeVersionSummary">;
 export type KnowledgeVersion = EpistemeSchema<"KnowledgeVersionResponse">;
 export type KnowledgeReview = EpistemeSchema<"KnowledgeReviewResponse">;
 export type KnowledgeAuditEntry = EpistemeSchema<"KnowledgeAuditEntry">;
+export type ConceptSummary = EpistemeSchema<"ConceptSummary">;
+export type Concept = EpistemeSchema<"ConceptResponse">;

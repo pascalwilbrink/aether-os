@@ -72,11 +72,8 @@ export const zUpstreamProvider = z.object({
 });
 export type UpstreamProviderConfig = z.infer<typeof zUpstreamProvider>;
 
-/**
- * Where Iris runs locally: its own default port, and the one `pnpm
- * start:dev` at the root gives it (`IRIS_PORT`, 3010 by default).
- */
-const DEV_IRIS_ORIGINS = ['http://localhost:3000', 'http://localhost:3010'];
+/** Where Iris runs locally (`IRIS_PORT` defaults to it too). */
+const DEV_IRIS_ORIGINS = ['http://localhost:3010'];
 
 /** Where Atlas, the management UI, runs locally (`ATLAS_PORT` defaults to it too). */
 const DEV_ATLAS_ORIGINS = ['http://localhost:3012'];

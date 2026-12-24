@@ -5,9 +5,9 @@ import type { components } from "./generated/agora-api";
 import { all, call, type Page } from "./http";
 
 /**
- * Agora's agents and councils, read for the dashboard (Atlas doesn't change
- * them: they're managed in Iris). Types generated from
- * contracts/agora.openapi.yaml (`pnpm generate:api`).
+ * Agora's agents, councils and skills: read for the pages, and agents and
+ * councils created, versioned, published and archived here. Types generated
+ * from contracts/agora.openapi.yaml (`pnpm generate:api`).
  */
 export type Agent = components["schemas"]["AgentResponse"];
 export type Council = components["schemas"]["CouncilResponse"];
@@ -135,6 +135,54 @@ export const archiveAgent = (token: string, organizationId: string, agentId: str
   call<Agent>(
     config.agoraUrl,
     `/v1/organizations/${organizationId}/agents/${agentId}/archive`,
+    token,
+    { method: "POST" },
+  );
+
+/** A new council (`council:write`), without a version yet; its key is unique in the organization. */
+export const createCouncil = (
+  token: string,
+  organizationId: string,
+  body: { key: string; name: string; description: string },
+) =>
+  call<Council>(config.agoraUrl, `/v1/organizations/${organizationId}/councils`, token, {
+    method: "POST",
+    body,
+  });
+
+/** A draft version of a council (`council:write`); Agora checks its agents are active and published. */
+export const createCouncilVersion = (
+  token: string,
+  organizationId: string,
+  councilId: string,
+  body: components["schemas"]["CreateCouncilVersionRequest"],
+) =>
+  call<CouncilVersion>(
+    config.agoraUrl,
+    `/v1/organizations/${organizationId}/councils/${councilId}/versions`,
+    token,
+    { method: "POST", body },
+  );
+
+/** Publishes a draft (`council:publish`: owners and admins); the one before is deprecated. */
+export const publishCouncilVersion = (
+  token: string,
+  organizationId: string,
+  councilId: string,
+  versionId: string,
+) =>
+  call<CouncilVersion>(
+    config.agoraUrl,
+    `/v1/organizations/${organizationId}/councils/${councilId}/versions/${versionId}/publish`,
+    token,
+    { method: "POST" },
+  );
+
+/** Archives a council (`council:write`): no new versions or sessions; it can't be undone. */
+export const archiveCouncil = (token: string, organizationId: string, councilId: string) =>
+  call<Council>(
+    config.agoraUrl,
+    `/v1/organizations/${organizationId}/councils/${councilId}/archive`,
     token,
     { method: "POST" },
   );

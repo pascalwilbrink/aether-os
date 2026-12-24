@@ -27,12 +27,18 @@ import type {
   DiffKnowledgeVersionsData,
   DiffKnowledgeVersionsErrors,
   DiffKnowledgeVersionsResponses,
+  GetConceptData,
+  GetConceptErrors,
+  GetConceptResponses,
   GetKnowledgeResourceData,
   GetKnowledgeResourceErrors,
   GetKnowledgeResourceResponses,
   GetKnowledgeVersionData,
   GetKnowledgeVersionErrors,
   GetKnowledgeVersionResponses,
+  ListConceptsData,
+  ListConceptsErrors,
+  ListConceptsResponses,
   ListKnowledgeAuditData,
   ListKnowledgeAuditErrors,
   ListKnowledgeAuditResponses,
@@ -539,5 +545,48 @@ export const listKnowledgeAudit = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/audit',
+    ...options,
+  });
+
+/**
+ * Published concepts the caller may read. With `label`, those whose
+ * preferred, alternative or hidden labels are that label (case and
+ * accents ignored), at most 50, no further page: with `projectId` or
+ * `departmentId`, the ones that apply there first (owned there, scoped
+ * there, or the organization's without scopes), then the rest, marked
+ * (`appliesHere`). Without `label`, every concept, a page at a time,
+ * by preferred label.
+ *
+ */
+export const listConcepts = <ThrowOnError extends boolean = false>(
+  options: Options<ListConceptsData, ThrowOnError>,
+): RequestResult<ListConceptsResponses, ListConceptsErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListConceptsResponses,
+    ListConceptsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/concepts',
+    ...options,
+  });
+
+/**
+ * A concept's published version: its fields, and its broader,
+ * narrower (the published concepts naming it as broader) and related
+ * concepts, each with its label and definition, as far as the caller
+ * may read them. 404 for a resource that isn't a published concept.
+ *
+ */
+export const getConcept = <ThrowOnError extends boolean = false>(
+  options: Options<GetConceptData, ThrowOnError>,
+): RequestResult<GetConceptResponses, GetConceptErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetConceptResponses,
+    GetConceptErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/concepts/{resourceId}',
     ...options,
   });

@@ -145,11 +145,12 @@ export function councilTotals(cards: CouncilCard[]) {
 
 // --- A council's page ---
 
-export type CouncilTab = "overview" | "members" | "activity";
+export type CouncilTab = "overview" | "members" | "versions" | "activity";
 
 export const COUNCIL_TABS: { key: CouncilTab; label: string; soon?: boolean }[] = [
   { key: "overview", label: "Overview" },
   { key: "members", label: "Members" },
+  { key: "versions", label: "Versions" },
   { key: "activity", label: "Activity" },
 ];
 

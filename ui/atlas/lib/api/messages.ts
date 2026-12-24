@@ -38,6 +38,12 @@ export const AGORA_MESSAGES: Record<string, string> = {
   TOOL_SERVER_INVALID: "One of the tool servers doesn't exist (any more).",
   SKILL_INVALID: "One of the skills or its version doesn't exist, or is archived.",
   SKILL_ARCHIVED: "One of the skills is archived.",
+  COUNCIL_ALREADY_EXISTS: "The organization already has a council with that key.",
+  COUNCIL_ARCHIVED: "This council is archived: it can't get new versions.",
+  COUNCIL_VERSION_CONFLICT: "Someone changed this council at the same time. Try again.",
+  COUNCIL_VERSION_INVALID:
+    "Agora refused the version: its agents have to be the organization's, active and published.",
+  COUNCIL_VERSION_INVALID_TRANSITION: "Only a draft can be published.",
 };
 
 /** Messages for Initium's problem codes, and those it passes on from Polis and Pylon (`contracts/initium.openapi.yaml`). */

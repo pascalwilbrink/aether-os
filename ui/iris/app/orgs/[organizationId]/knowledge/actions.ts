@@ -20,6 +20,7 @@ import {
 import { messageOf as baseMessageOf } from "@/lib/api/messages";
 import { requireOrganization } from "@/lib/auth/current";
 import {
+  conceptFieldsFromForm,
   resourceFromForm,
   scopesFromForm,
   stewardsFromForm,
@@ -75,6 +76,14 @@ const messageOf = (error: unknown) =>
     OWNER_REQUIRED: "Name at least one owner.",
     UNKNOWN_PERSON: "A steward isn't an active person of the organization.",
     UNKNOWN_VERSION: "That version isn't one of this resource's.",
+    UNKNOWN_CONCEPT:
+      "A concept it names isn't published, or can't be named from here (a project's or department's concepts are only theirs).",
+    CONCEPT_CYCLE:
+      "Its broader concepts lead back to it: a concept can't be a kind of itself.",
+    CONCEPT_LABEL_TAKEN:
+      "Another concept with the same owner and an overlapping scope already has this term.",
+    CONCEPT_IN_USE:
+      "Published concepts name it as broader: their next versions have to drop it first.",
   });
 
 const text = (values: Record<string, string>, name: string) =>
@@ -128,8 +137,14 @@ export async function saveDraftAction(
   );
   const values = valuesOf(form);
   const content = values.content ?? "";
-  if (!content.trim())
+  let fields: ReturnType<typeof conceptFieldsFromForm> | null = null;
+  if (values.knowledgeType === "concept") {
+    fields = conceptFieldsFromForm(values);
+    if ("error" in fields) return { error: fields.error, values };
+  } else if (!content.trim())
     return { error: "Write its content (Markdown).", values };
+  const conceptFields =
+    fields && "fields" in fields ? { fields: fields.fields } : {};
   const changeSummary = text(values, "changeSummary");
   try {
     if (ref.versionId) {
@@ -138,7 +153,7 @@ export async function saveDraftAction(
         ref.organizationId,
         ref.resourceId,
         ref.versionId,
-        { content, changeSummary },
+        { content, changeSummary, ...conceptFields },
         ref.revision,
       );
     } else {
@@ -149,6 +164,7 @@ export async function saveDraftAction(
         {
           content,
           changeSummary,
+          ...conceptFields,
           basedOnVersionId: text(values, "basedOnVersionId"),
         },
       );

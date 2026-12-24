@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, type Repository } from 'typeorm';
+import { In, type Repository, type SelectQueryBuilder } from 'typeorm';
 
 import {
   cursorBinding,
@@ -20,7 +20,7 @@ import {
 
 export interface ResourceFilters {
   /** The projects whose resources the caller may read, and whether the organization's and departments'. */
-  readable: { projects: 'all' | string[]; organization: boolean };
+  readable: Readable;
   owner?: 'organization' | 'project' | 'department';
   projectId?: string;
   departmentId?: string;
@@ -30,6 +30,18 @@ export interface ResourceFilters {
   stewardPersonId?: string;
   tag?: string;
   q?: string;
+}
+
+/** Which resources a caller may read: the projects', and whether the organization's and departments'. */
+export interface Readable {
+  projects: 'all' | string[];
+  organization: boolean;
+}
+
+/** A published concept: its resource and its published version. */
+export interface PublishedConcept {
+  resource: KnowledgeResourceEntity;
+  version: KnowledgeVersionEntity;
 }
 
 /**
@@ -219,17 +231,7 @@ export class KnowledgeStore {
     const query = this.resources
       .createQueryBuilder('resource')
       .where('resource.organization_id = :organizationId', { organizationId });
-    const projects = readable.projects;
-    const projectClause =
-      projects === 'all'
-        ? 'resource.project_id IS NOT NULL'
-        : projects.length > 0
-          ? 'resource.project_id IN (:...readableProjects)'
-          : 'FALSE';
-    query.andWhere(
-      `(${projectClause}${readable.organization ? ' OR resource.project_id IS NULL' : ''})`,
-      projects === 'all' ? {} : { readableProjects: projects },
-    );
+    onlyReadable(query, readable);
     if (rest.owner === 'organization') {
       query.andWhere(
         'resource.project_id IS NULL AND resource.department_id IS NULL',
@@ -301,4 +303,182 @@ export class KnowledgeStore {
           : null,
     };
   }
+
+  // ---------- concepts ----------
+
+  /** Published concepts (not archived) of the organization, by resource ID, with their published versions. */
+  async publishedConcepts(
+    organizationId: string,
+    resourceIds: readonly string[],
+  ): Promise<PublishedConcept[]> {
+    if (resourceIds.length === 0) return [];
+    return this.withPublished(
+      this.conceptsQuery(organizationId).andWhere(
+        'resource.id IN (:...resourceIds)',
+        { resourceIds: [...resourceIds] },
+      ),
+    );
+  }
+
+  /** Published concepts whose published version names the concept in a field (`broader`, `related`). */
+  conceptsNaming(
+    organizationId: string,
+    resourceId: string,
+    field: 'broader' | 'related',
+    readable?: Readable,
+  ): Promise<PublishedConcept[]> {
+    const query = this.conceptsQuery(organizationId).andWhere(
+      `version.fields -> '${field}' @> :named::jsonb`,
+      { named: JSON.stringify([resourceId]) },
+    );
+    if (readable) onlyReadable(query, readable);
+    return this.withPublished(query.orderBy('resource.title', 'ASC'));
+  }
+
+  /** Concepts of the owner with the same preferred label (normalized), other than this one, published or open. */
+  async conceptsLabelled(
+    organizationId: string,
+    owner: { projectId: string | null; departmentId: string | null },
+    label: string,
+    exceptResourceId: string,
+  ): Promise<KnowledgeResourceEntity[]> {
+    const query = this.resources
+      .createQueryBuilder('resource')
+      .innerJoin(
+        KnowledgeVersionEntity,
+        'version',
+        'version.id = resource.published_version_id',
+      )
+      .where('resource.organization_id = :organizationId', { organizationId })
+      .andWhere(`resource.knowledge_type = 'concept'`)
+      .andWhere(`resource.status <> 'archived'`)
+      .andWhere('resource.id <> :exceptResourceId', { exceptResourceId })
+      .andWhere('version.labels[1] = :label', { label });
+    query.andWhere(
+      owner.projectId
+        ? 'resource.project_id = :ownerProject'
+        : 'resource.project_id IS NULL',
+      { ownerProject: owner.projectId },
+    );
+    query.andWhere(
+      owner.departmentId
+        ? 'resource.department_id = :ownerDepartment'
+        : 'resource.department_id IS NULL',
+      { ownerDepartment: owner.departmentId },
+    );
+    return query.getMany();
+  }
+
+  /** Readable published concepts with any of these lookup labels (at most `limit`). */
+  conceptsWithLabel(
+    organizationId: string,
+    label: string,
+    readable: Readable,
+    limit: number,
+  ): Promise<PublishedConcept[]> {
+    const query = this.conceptsQuery(organizationId).andWhere(
+      ':label = ANY(version.labels)',
+      { label },
+    );
+    onlyReadable(query, readable);
+    return this.withPublished(
+      query.orderBy('resource.title', 'ASC').limit(limit),
+    );
+  }
+
+  /** Readable published concepts, a page at a time, by preferred label. */
+  async pageConcepts(
+    organizationId: string,
+    readable: Readable,
+    page: { limit?: number; cursor?: string },
+  ): Promise<Page<PublishedConcept>> {
+    const limit = page.limit ?? 50;
+    const binding = cursorBinding({
+      sort: 'prefLabel',
+      direction: 'ASC',
+      filters: { organizationId, readable },
+    });
+    const key = `lower(version.fields ->> 'prefLabel') COLLATE "C"`;
+    const query = this.conceptsQuery(organizationId);
+    onlyReadable(query, readable);
+    if (page.cursor) {
+      const position = decodeCursor(page.cursor, binding);
+      query.andWhere(`(${key}, resource.id) > (:key, :id)`, {
+        key: String(position.key),
+        id: position.id,
+      });
+    }
+    query
+      .orderBy(key, 'ASC')
+      .addOrderBy('resource.id', 'ASC')
+      .limit(limit + 1);
+    const rows = await this.withPublished(query);
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return {
+      items,
+      nextCursor:
+        rows.length > limit && last
+          ? encodeCursor(
+              {
+                key: (last.version.fields?.prefLabel ?? '').toLowerCase(),
+                id: last.resource.id,
+              },
+              binding,
+            )
+          : null,
+    };
+  }
+
+  /** The organization's published, unarchived concepts, joined to their published versions as `version`. */
+  private conceptsQuery(
+    organizationId: string,
+  ): SelectQueryBuilder<KnowledgeResourceEntity> {
+    return this.resources
+      .createQueryBuilder('resource')
+      .innerJoin(
+        KnowledgeVersionEntity,
+        'version',
+        'version.id = resource.published_version_id',
+      )
+      .where('resource.organization_id = :organizationId', { organizationId })
+      .andWhere(`resource.knowledge_type = 'concept'`)
+      .andWhere(`resource.status <> 'archived'`);
+  }
+
+  /** The query's resources, each with its published version. */
+  private async withPublished(
+    query: SelectQueryBuilder<KnowledgeResourceEntity>,
+  ): Promise<PublishedConcept[]> {
+    const resources = await query.getMany();
+    const versions = new Map(
+      (
+        await this.versionsByIds(
+          resources.map((resource) => resource.publishedVersionId!),
+        )
+      ).map((version) => [version.id, version]),
+    );
+    return resources.flatMap((resource) => {
+      const version = versions.get(resource.publishedVersionId!);
+      return version ? [{ resource, version }] : [];
+    });
+  }
+}
+
+/** Keeps the query to resources the caller may read. */
+function onlyReadable(
+  query: SelectQueryBuilder<KnowledgeResourceEntity>,
+  readable: Readable,
+): void {
+  const projects = readable.projects;
+  const projectClause =
+    projects === 'all'
+      ? 'resource.project_id IS NOT NULL'
+      : projects.length > 0
+        ? 'resource.project_id IN (:...readableProjects)'
+        : 'FALSE';
+  query.andWhere(
+    `(${projectClause}${readable.organization ? ' OR resource.project_id IS NULL' : ''})`,
+    projects === 'all' ? {} : { readableProjects: projects },
+  );
 }

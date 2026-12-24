@@ -1,6 +1,6 @@
 import { Check, Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
-import type { VersionState } from '../domain/index.js';
+import type { ConceptFields, VersionState } from '../domain/index.js';
 import type { Actor } from './knowledge-resource.entity.js';
 
 /**
@@ -45,7 +45,22 @@ export class KnowledgeVersionEntity {
   @Column({ type: 'text' })
   content: string;
 
-  /** SHA-256 of `content`, hex. */
+  /**
+   * Structured fields, for a type that has them (a concept's), normalized;
+   * null for every other type.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  fields: ConceptFields | null;
+
+  /**
+   * The fields' labels normalized for lookup (`lookupLabels`), GIN-indexed
+   * in the migration; null without fields.
+   */
+  @Index('ix_knowledge_versions_labels', { synchronize: false })
+  @Column({ type: 'text', array: true, nullable: true })
+  labels: string[] | null;
+
+  /** SHA-256 of `content` (and `fields`), hex. */
   @Column({ type: 'char', length: 64 })
   checksum: string;
 

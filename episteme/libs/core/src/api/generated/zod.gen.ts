@@ -10,7 +10,13 @@ import * as z from 'zod';
  * `RESOURCE_ARCHIVED`; `RESOURCE_PUBLISHED` (deleting one that was
  * published); `OWNER_REQUIRED`; `UNKNOWN_PERSON` (not an active person
  * of the organization); `UNKNOWN_VERSION` (`basedOnVersionId` or
- * `against` isn't a version of this resource).
+ * `against` isn't a version of this resource); for concepts, on
+ * submit: `UNKNOWN_CONCEPT` (a concept named in `broader` or
+ * `related` isn't a published concept the owner can see),
+ * `CONCEPT_CYCLE` (`broader` would lead back to it),
+ * `CONCEPT_LABEL_TAKEN` (a concept of the same owner, applying where
+ * it does, has the same preferred label), and on archive
+ * `CONCEPT_IN_USE` (published concepts name it as broader).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -27,6 +33,10 @@ export const zDomainErrorCode = z.enum([
   'OWNER_REQUIRED',
   'UNKNOWN_PERSON',
   'UNKNOWN_VERSION',
+  'UNKNOWN_CONCEPT',
+  'CONCEPT_CYCLE',
+  'CONCEPT_LABEL_TAKEN',
+  'CONCEPT_IN_USE',
 ]);
 
 /**
@@ -78,6 +88,7 @@ export const zKnowledgeType = z.enum([
   'research',
   'principle',
   'reference',
+  'concept',
 ]);
 
 /**
@@ -145,19 +156,6 @@ export const zKnowledgeResourceUpdateRequest = z.object({
  * Markdown, at most 1 MiB. Secrets are redacted before it is stored.
  */
 export const zMarkdownContent = z.string().max(1048576);
-
-export const zKnowledgeResourceCreateRequest = z.object({
-  projectId: z.uuid().nullish(),
-  departmentId: z.uuid().nullish(),
-  knowledgeType: zKnowledgeType,
-  title: z.string().min(1).max(200),
-  description: z.string().max(2000).nullish(),
-  tags: z.array(zTag).max(20).optional(),
-  scopes: z.array(zKnowledgeScope).max(100).optional(),
-  stewards: z.array(zKnowledgeSteward).min(1).max(100),
-  content: zMarkdownContent,
-  changeSummary: z.string().max(500).nullish(),
-});
 
 /**
  * `draft` → `in_review` (submit) → `approved` (approve), `rejected`
@@ -230,23 +228,6 @@ export const zKnowledgeResourceResponse = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   version: z.int().gte(1),
-});
-
-export const zKnowledgeVersionResponse = zKnowledgeVersionSummary.and(
-  z.object({
-    content: zMarkdownContent,
-  }),
-);
-
-export const zKnowledgeVersionCreateRequest = z.object({
-  basedOnVersionId: z.uuid().nullish(),
-  content: zMarkdownContent.nullish(),
-  changeSummary: z.string().max(500).nullish(),
-});
-
-export const zKnowledgeVersionUpdateRequest = z.object({
-  content: zMarkdownContent,
-  changeSummary: z.string().max(500).nullish(),
 });
 
 export const zKnowledgeVersionDiff = z.object({
@@ -330,6 +311,112 @@ export const zKnowledgeAuditEntry = z.object({
   occurredAt: z.iso.datetime(),
 });
 
+export const zConceptLabel = z.string().min(1).max(200);
+
+export const zConceptExample = z.object({
+  text: z.string().min(1).max(500),
+  counterexample: z.boolean().optional().default(false),
+});
+
+/**
+ * A concept's meaning, in SKOS's terms (`../episteme/CLAUDE.md`, Concepts). The resource's `title` follows `prefLabel` when a version is published.
+ */
+export const zConceptFields = z.object({
+  prefLabel: zConceptLabel,
+  altLabels: z.array(zConceptLabel).max(30).optional(),
+  hiddenLabels: z.array(zConceptLabel).max(30).optional(),
+  definition: z.string().min(1).max(1000),
+  examples: z.array(zConceptExample).max(10).optional(),
+  broader: z.array(z.uuid()).max(10).optional(),
+  related: z.array(z.uuid()).max(20).optional(),
+  exactMatch: z.array(z.url().max(500)).max(10).optional(),
+  closeMatch: z.array(z.url().max(500)).max(10).optional(),
+  schemaRef: z.string().max(500).nullish(),
+});
+
+/**
+ * A version's structured fields, for a knowledge type that has them
+ * (only `concept` so far, required there), versioned and checksummed
+ * with the Markdown; null for every other type (`400` when given).
+ *
+ */
+export const zVersionFields = zConceptFields.nullable();
+
+export const zKnowledgeResourceCreateRequest = z.object({
+  projectId: z.uuid().nullish(),
+  departmentId: z.uuid().nullish(),
+  knowledgeType: zKnowledgeType,
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).nullish(),
+  tags: z.array(zTag).max(20).optional(),
+  scopes: z.array(zKnowledgeScope).max(100).optional(),
+  stewards: z.array(zKnowledgeSteward).min(1).max(100),
+  content: zMarkdownContent,
+  fields: zVersionFields.optional(),
+  changeSummary: z.string().max(500).nullish(),
+});
+
+export const zKnowledgeVersionResponse = zKnowledgeVersionSummary.and(
+  z.object({
+    content: zMarkdownContent,
+    fields: zVersionFields,
+  }),
+);
+
+export const zKnowledgeVersionCreateRequest = z.object({
+  basedOnVersionId: z.uuid().nullish(),
+  content: zMarkdownContent.nullish(),
+  fields: zVersionFields.optional(),
+  changeSummary: z.string().max(500).nullish(),
+});
+
+export const zKnowledgeVersionUpdateRequest = z.object({
+  content: zMarkdownContent,
+  fields: zVersionFields.optional(),
+  changeSummary: z.string().max(500).nullish(),
+});
+
+/**
+ * Which of its labels matched `label`.
+ */
+export const zConceptMatch = z.enum(['prefLabel', 'altLabel', 'hiddenLabel']);
+
+export const zConceptSummary = z.object({
+  resourceId: z.uuid(),
+  versionId: z.uuid(),
+  versionNumber: z.int().gte(1),
+  projectId: z.uuid().nullable(),
+  departmentId: z.uuid().nullable(),
+  scopes: z.array(zKnowledgeScope),
+  prefLabel: z.string(),
+  altLabels: z.array(z.string()),
+  definition: z.string(),
+  match: zConceptMatch.nullable(),
+  appliesHere: z.boolean().nullable(),
+});
+
+/**
+ * A neighbouring concept, as far as the caller may read it.
+ */
+export const zConceptRef = z.object({
+  resourceId: z.uuid(),
+  prefLabel: z.string(),
+  definition: z.string(),
+});
+
+export const zConceptResponse = zConceptSummary.and(
+  z.object({
+    hiddenLabels: z.array(z.string()),
+    examples: z.array(zConceptExample),
+    exactMatch: z.array(z.string()),
+    closeMatch: z.array(z.string()),
+    schemaRef: z.string().nullable(),
+    broader: z.array(zConceptRef),
+    narrower: z.array(zConceptRef),
+    related: z.array(zConceptRef),
+  }),
+);
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -354,6 +441,11 @@ export const zKnowledgeReviewPage = z.object({
 
 export const zKnowledgeAuditPage = z.object({
   items: z.array(zKnowledgeAuditEntry),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zConceptPage = z.object({
+  items: z.array(zConceptSummary),
   nextCursor: zCommonOpenapiNextCursor,
 });
 
@@ -720,3 +812,30 @@ export const zListKnowledgeAuditQuery = z.object({
  * Oldest first
  */
 export const zListKnowledgeAuditResponse = zKnowledgeAuditPage;
+
+export const zListConceptsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListConceptsQuery = z.object({
+  label: z.string().min(1).max(200).optional(),
+  projectId: z.uuid().optional(),
+  departmentId: z.uuid().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * The concepts
+ */
+export const zListConceptsResponse = zConceptPage;
+
+export const zGetConceptPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * The concept
+ */
+export const zGetConceptResponse = zConceptResponse;

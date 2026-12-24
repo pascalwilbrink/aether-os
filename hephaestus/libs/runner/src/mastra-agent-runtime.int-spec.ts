@@ -577,6 +577,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
     const scope = {
       organizationId,
       projectId,
+      departmentId: null,
       token: `task-token-for-${created.id}`,
     };
     expect(knowledge.calls).toEqual([

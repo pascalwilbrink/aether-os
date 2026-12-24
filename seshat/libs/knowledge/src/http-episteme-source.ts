@@ -90,7 +90,7 @@ export class HttpEpistemeSource extends EpistemeSource {
         resourceVersion: resource.version,
         versionId: version.id,
         versionNumber: version.number,
-        content: version.content,
+        content: withFields(version.content, version.fields),
       },
     };
   }
@@ -135,4 +135,28 @@ export class HttpEpistemeSource extends EpistemeSource {
       return data;
     }
   }
+}
+
+/**
+ * A concept's fields as text above its Markdown, so search finds it by its
+ * labels, definition and examples (episteme/CLAUDE.md, Concepts); other
+ * types' content as it is.
+ */
+export function withFields(
+  content: string,
+  fields: EpistemeApi.VersionFields | undefined,
+): string {
+  if (!fields) return content;
+  const lines = [`${fields.prefLabel}: ${fields.definition}`];
+  if (fields.altLabels?.length) {
+    lines.push(`Also called: ${fields.altLabels.join(', ')}.`);
+  }
+  for (const example of fields.examples ?? []) {
+    lines.push(
+      `${example.counterexample ? 'Not an example' : 'Example'}: ${example.text}`,
+    );
+  }
+  return content.trim()
+    ? `${lines.join('\n')}\n\n${content}`
+    : lines.join('\n');
 }

@@ -59,3 +59,27 @@ export const unknownVersion = (id: string) =>
     `Version ${id} isn't a version of this resource.`,
     'UNKNOWN_VERSION',
   );
+
+export const unknownConcepts = (ids: readonly string[]) =>
+  new KnowledgeError(
+    `Not published concepts this one may name: ${ids.join(', ')}.`,
+    'UNKNOWN_CONCEPT',
+  );
+
+export const conceptCycle = () =>
+  new KnowledgeError(
+    'Its broader concepts lead back to it: a concept is never broader than itself.',
+    'CONCEPT_CYCLE',
+  );
+
+export const conceptLabelTaken = (label: string, resourceId: string) =>
+  new KnowledgeError(
+    `Concept ${resourceId} of the same owner, applying where this one does, is already "${label}".`,
+    'CONCEPT_LABEL_TAKEN',
+  );
+
+export const conceptInUse = (ids: readonly string[]) =>
+  new KnowledgeError(
+    `Published concepts name it as broader (${ids.join(', ')}): their next versions have to drop it first.`,
+    'CONCEPT_IN_USE',
+  );

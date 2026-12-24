@@ -5,24 +5,26 @@ import {
   AgentIcon,
   CheckCircleIcon,
   CouncilIcon,
-  PlusIcon,
   ShieldCheckIcon,
 } from "@aether-os/design";
 
 import { listAgents, listCouncils, listCouncilVersions } from "@/lib/api/agora";
 import { requireAdmin } from "@/lib/auth/current";
-import { config } from "@/lib/config";
 import { councilCards, councilTotals } from "@/lib/councils";
 import { orgPath } from "@/lib/pages";
 
+import { CreateDialog } from "../../../components/create-dialog";
+import { createCouncilAction } from "./actions";
+import { NewCouncilForm } from "./council-forms";
 import { CouncilsGrid } from "./councils-grid";
 
 type Props = PageProps<"/orgs/[organizationId]/councils">;
 
 /**
  * The organization's councils (Agora): totals, then each council with its
- * facilitator and member agents, to search and filter. Councils are
- * written, published and archived in Iris (Create council goes there); each card opens its page.
+ * facilitator and member agents, to search and filter. New council creates
+ * one (Agora) and opens its Versions tab; each card opens its page, where
+ * versions are written, published and the council archived.
  */
 export default function Councils({ params }: Props) {
   return (
@@ -51,7 +53,6 @@ async function Content({ params }: Pick<Props, "params">) {
   );
   const cards = councilCards(councils, versions, agents);
   const totals = councilTotals(cards);
-  const irisCouncils = `${config.irisUrl}/orgs/${organizationId}/councils`;
 
   const stats: {
     label: string;
@@ -96,16 +97,16 @@ async function Content({ params }: Pick<Props, "params">) {
           </h1>
           <p className="mt-2 text-zinc-500">
             Teams of agents (Agora): a facilitator and members who deliberate, plan and delegate
-            together. They&apos;re written and published in Iris.
+            together. Sessions with them start in Iris.
           </p>
         </div>
-        <a
-          href={`${irisCouncils}/new`}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500"
+        <CreateDialog
+          label="New council"
+          title="New council"
+          description="Name it and say what it's for; its facilitator and members come in its first version."
         >
-          <PlusIcon width={18} height={18} />
-          Create council
-        </a>
+          <NewCouncilForm action={createCouncilAction.bind(null, organizationId)} />
+        </CreateDialog>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

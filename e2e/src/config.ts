@@ -51,7 +51,7 @@ export function configFrom(env: Env): FlowConfig {
     operatorClientSecret:
       env.E2E_OPERATOR_CLIENT_SECRET ?? 'operator-dev-secret',
     clientId: env.E2E_CLIENT_ID ?? 'iris',
-    redirectUri: env.E2E_REDIRECT_URI ?? 'http://localhost:3000/auth/callback',
+    redirectUri: env.E2E_REDIRECT_URI ?? 'http://localhost:3010/auth/callback',
     modelProvider: env.E2E_MODEL_PROVIDER ?? '',
     model: env.E2E_MODEL ?? '',
     providerKey: env.E2E_PROVIDER_KEY ?? '',
