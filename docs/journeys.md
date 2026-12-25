@@ -246,7 +246,7 @@ sequenceDiagram
 A project member talks to an agent, or to a council of agents, instead of handing it a task (`interaction.md`, `councils.md`).
 
 1. **A session.** On a project's Sessions page, or in the copilot beside any project page, the person picks an agent or a council. Iris's CopilotKit runtime runs on Iris's own server and talks to Hephaestus over AG-UI, with the person's token. The browser never holds a token.
-2. **Each turn.** Hephaestus runs the pinned version with a **session token** from Pistis. It acts for the person, read-only, in the project, and can call models through Pylon. The answer streams back as AG-UI events. The copilot also knows which page the person is on, and can open pages and draft knowledge and tasks that the person saves with a click.
+2. **Each turn.** Hephaestus runs the pinned version with a **session token** from Pistis. It acts for the person, read-only, in the project, and can call models through Pylon. The answer streams back as AG-UI events. The copilot also knows which page the person is on, and can open pages, draft knowledge and tasks that the person saves with a click, and propose cancelling or retrying a task or a decision on its draft, which the person confirms on a card.
 3. **A council.** In a council session the facilitator answers. It asks members, invites them, holds deliberation rounds and concludes them, and the person can address a member directly.
 4. **From talk to work.** The facilitator can propose a plan. The person approves it, choosing the service account its tasks run as, or requests changes. Approval creates a plan task with an entry per member as subtasks. These run like any task (journey 3), and the session follows them. The facilitator also records decisions as proposals in Seshat and writes syntheses.
 
@@ -278,7 +278,7 @@ sequenceDiagram
     end
 ```
 
-**Not built yet:** voice through Echo, the meeting agent, copilot actions such as approving drafts or retrying tasks, and the copilot outside projects.
+**Not built yet:** voice through Echo, the meeting agent, and the copilot outside projects.
 
 ## 7. Knowledge, from proposal to search
 

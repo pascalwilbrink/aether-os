@@ -97,8 +97,8 @@ async function TaskView({
   return (
     <div className="space-y-10">
       <CopilotPageContext
-        description="The task the person is looking at, with its latest executions"
-        value={taskPageContext(task, executions.items)}
+        description="The task the person is looking at, with its latest executions and drafts waiting"
+        value={taskPageContext(task, executions.items, waiting)}
       />
       <div className="space-y-2">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">

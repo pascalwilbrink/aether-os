@@ -25,7 +25,10 @@ import {
   copilotHref,
   copilotMemoryOf,
   copilotStorageKey,
+  REVIEW_DECISIONS,
   taskDraftHref,
+  type CopilotReviewDecision,
+  type CopilotTaskAction,
   type CopilotMemory,
   type ProjectRef,
   type TaskDraft,
@@ -33,7 +36,11 @@ import {
 import { WRITABLE_TYPES } from "@/lib/knowledge";
 import { AGENT_HEADER, copilotKitPath, SESSION_HEADER } from "@/lib/sessions";
 
-import { saveCopilotKnowledgeAction } from "./actions";
+import {
+  copilotReviewAction,
+  copilotTaskAction,
+  saveCopilotKnowledgeAction,
+} from "./actions";
 
 /** The copilot's agent, as CopilotKit and Iris's runtime know it. */
 const AGENT_ID = "session";
@@ -177,7 +184,7 @@ function CopilotPanel({
           modalHeaderTitle: "Copilot",
           chatInputPlaceholder: "Ask about this project",
           welcomeMessageText:
-            "Ask about what you're looking at: why a task failed, what the project decided, what to do next. I can open pages, and draft knowledge and tasks for you to save.",
+            "Ask about what you're looking at: why a task failed, what the project decided, what to do next. I can open pages, draft knowledge and tasks for you to save, and propose cancelling or retrying a task or deciding on its drafts, for you to confirm.",
         }}
       />
     </CopilotState.Provider>
@@ -279,6 +286,23 @@ const knowledgeArgs = z.object({
   tags: z.array(z.string()).optional().describe("Tags, if any."),
 });
 
+const taskActionArgs = z.object({
+  taskId: z.string().describe("The task's ID."),
+  title: z.string().optional().describe("The task's title, to show the person."),
+  reason: z.string().optional().describe("Why, in a sentence, to show the person."),
+});
+
+const reviewArgs = z.object({
+  taskId: z.string().describe("The task's ID."),
+  artifactId: z.string().describe("The draft's artifactId, from draftsWaitingForReview."),
+  title: z.string().optional().describe("The draft's title, to show the person."),
+  decision: z.enum(["approve", "request_changes", "reject"]).describe("The decision you propose."),
+  comment: z
+    .string()
+    .optional()
+    .describe("The reviewer's comment; required for request_changes: what should change."),
+});
+
 const taskArgs = z.object({
   title: z.string().describe("The task's title."),
   description: z.string().optional().describe("What to do and why."),
@@ -325,6 +349,39 @@ function CopilotTools({ project }: { project: ProjectRef }) {
         "Drafts a task for this project. The person sees it and opens it in the new-task form, where they choose the agent and submit it, or discards it; the result says which. You never create tasks yourself.",
       parameters: taskArgs,
       render: (props) => <TaskCard project={project} {...props} />,
+    },
+    [project],
+  );
+
+  useHumanInTheLoop(
+    {
+      name: "cancel_task",
+      description:
+        "Proposes cancelling a task of this project (and everything under it), e.g. the one the person is looking at when its context says canCancel. The person confirms or not; the result says which and the task's status after.",
+      parameters: taskActionArgs,
+      render: (props) => <TaskActionCard project={project} action="cancel" {...props} />,
+    },
+    [project],
+  );
+
+  useHumanInTheLoop(
+    {
+      name: "retry_task",
+      description:
+        "Proposes retrying a failed task of this project (its context says canRetry). The person confirms or not; the result says which and the task's status after.",
+      parameters: taskActionArgs,
+      render: (props) => <TaskActionCard project={project} action="retry" {...props} />,
+    },
+    [project],
+  );
+
+  useHumanInTheLoop(
+    {
+      name: "review_draft",
+      description:
+        "Proposes a decision on one of a task's drafts waiting for review (draftsWaitingForReview in the task's context): approve, request_changes (with a comment saying what should change) or reject. The person sees it, may change the decision and the comment, and confirms or not; the result says what was decided.",
+      parameters: reviewArgs,
+      render: (props) => <ReviewCard project={project} {...props} />,
     },
     [project],
   );
@@ -447,11 +504,221 @@ function TaskCard({
   );
 }
 
+const TASK_ACTION_WORDS: Record<CopilotTaskAction, { label: string; doing: string; done: string }> = {
+  cancel: { label: "Cancel the task", doing: "Cancelling…", done: "Cancelled." },
+  retry: { label: "Retry the task", doing: "Retrying…", done: "Retried." },
+};
+
+function TaskActionCard({
+  project,
+  action,
+  args,
+  status,
+  result,
+  respond,
+}: CardProps<z.infer<typeof taskActionArgs>> & {
+  project: ProjectRef;
+  action: CopilotTaskAction;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const words = TASK_ACTION_WORDS[action];
+  const confirm = async () => {
+    setBusy(true);
+    const done = await copilotTaskAction(project, action, args);
+    setBusy(false);
+    if ("error" in done) {
+      setError(done.error);
+      return;
+    }
+    router.refresh();
+    await respond?.({ done: true, status: done.status, href: done.href });
+  };
+  const href = args.taskId
+    ? `/orgs/${project.organizationId}/projects/${project.projectId}/tasks/${args.taskId}`
+    : null;
+  return (
+    <div className={cardClass}>
+      <p className="text-xs font-medium text-zinc-500">
+        {action === "cancel" ? "Cancel a task" : "Retry a task"}
+      </p>
+      <p className="font-medium">
+        {href ? (
+          <Link href={href} className="underline">
+            {args.title ?? "The task"}
+          </Link>
+        ) : (
+          "…"
+        )}
+      </p>
+      {args.reason && <p className="whitespace-pre-wrap">{args.reason}</p>}
+      {action === "cancel" && (
+        <p className="text-xs text-zinc-500">Its subtasks are cancelled too.</p>
+      )}
+      {error && (
+        <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      )}
+      {status === "executing" && respond ? (
+        <div className="flex gap-2">
+          <button type="button" className={smallButton} disabled={busy} onClick={confirm}>
+            {busy ? words.doing : words.label}
+          </button>
+          <button
+            type="button"
+            className={smallButton}
+            disabled={busy}
+            onClick={() =>
+              respond({ done: false, reason: error ?? "The person didn't confirm it." })
+            }
+          >
+            Don&apos;t
+          </button>
+        </div>
+      ) : status === "complete" ? (
+        <p className="text-xs text-zinc-500">{outcomeOf(result, words.done, "Not done.")}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function ReviewCard({
+  project,
+  args,
+  status,
+  result,
+  respond,
+}: CardProps<z.infer<typeof reviewArgs>> & { project: ProjectRef }) {
+  const router = useRouter();
+  const [decision, setDecision] = useState<CopilotReviewDecision | null>(null);
+  const [comment, setComment] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // The agent's proposal until the person changes it.
+  const chosen = decision ?? args.decision ?? "approve";
+  const text = comment ?? args.comment ?? "";
+  const confirm = async () => {
+    setBusy(true);
+    const done = await copilotReviewAction(project, {
+      ...args,
+      decision: chosen,
+      comment: text,
+    });
+    setBusy(false);
+    if ("error" in done) {
+      setError(done.error);
+      return;
+    }
+    router.refresh();
+    await respond?.({
+      done: true,
+      decision: chosen,
+      ...(text.trim() ? { comment: text.trim() } : {}),
+      artifactStatus: done.status,
+      href: done.href,
+    });
+  };
+  const href = args.taskId
+    ? `/orgs/${project.organizationId}/projects/${project.projectId}/tasks/${args.taskId}`
+    : null;
+  const label = REVIEW_DECISIONS.find((option) => option.value === chosen)?.label ?? "Decide";
+  return (
+    <div className={cardClass}>
+      <p className="text-xs font-medium text-zinc-500">Decide on a draft</p>
+      <p className="font-medium">
+        {args.title ?? "A draft"}
+        {href && (
+          <>
+            {" · "}
+            <Link href={href} className="text-xs font-normal underline">
+              its task
+            </Link>
+          </>
+        )}
+      </p>
+      {status === "executing" && respond ? (
+        <>
+          <fieldset className="flex flex-wrap gap-3 text-xs">
+            <legend className="sr-only">Decision</legend>
+            {REVIEW_DECISIONS.map((option) => (
+              <label key={option.value} className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name={`decision-${args.artifactId ?? ""}`}
+                  checked={chosen === option.value}
+                  onChange={() => setDecision(option.value)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="block text-xs">
+            Comment{chosen === "request_changes" ? " (what should change)" : " (optional)"}
+            <textarea
+              value={text}
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              className="mt-1 w-full rounded-md border border-zinc-300 bg-transparent p-1 dark:border-zinc-700"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" className={smallButton} disabled={busy} onClick={confirm}>
+              {busy ? "Sending…" : label}
+            </button>
+            <button
+              type="button"
+              className={smallButton}
+              disabled={busy}
+              onClick={() =>
+                respond({ done: false, reason: error ?? "The person didn't decide here." })
+              }
+            >
+              Not now
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {args.comment && <p className="whitespace-pre-wrap text-xs">{args.comment}</p>}
+          {status === "complete" ? (
+            <p className="text-xs text-zinc-500">{reviewOutcome(result)}</p>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function reviewOutcome(result: string | undefined): string {
+  try {
+    const value = JSON.parse(result ?? "{}") as { done?: boolean; decision?: string };
+    if (!value.done) return "Not decided here.";
+    return value.decision === "approve"
+      ? "Approved."
+      : value.decision === "reject"
+        ? "Rejected."
+        : "Changes requested.";
+  } catch {
+    return "Not decided here.";
+  }
+}
+
 /** A card's answer, in words, from the tool result it gave. */
 function outcomeOf(result: string | undefined, yes: string, no: string): string {
   try {
-    const value = JSON.parse(result ?? "{}") as { saved?: boolean; opened?: boolean };
-    return value.saved || value.opened ? yes : no;
+    const value = JSON.parse(result ?? "{}") as {
+      saved?: boolean;
+      opened?: boolean;
+      done?: boolean;
+    };
+    return value.saved || value.opened || value.done ? yes : no;
   } catch {
     return no;
   }

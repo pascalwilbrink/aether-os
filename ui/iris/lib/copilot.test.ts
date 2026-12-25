@@ -7,6 +7,8 @@ import {
   knowledgeDraftOf,
   taskDraftHref,
   taskDraftParam,
+  copilotReviewOf,
+  copilotTaskActionOf,
   taskPageContext,
 } from "./copilot";
 
@@ -126,6 +128,57 @@ describe("a task's page for the copilot", () => {
         { number: 2, status: "failed", summary: "Tried twice" },
         { number: 1, status: "failed", failureReason: "error", error: "Boom" },
       ],
+      canCancel: false,
+      canRetry: true,
     });
+  });
+});
+
+describe("actions the copilot proposes", () => {
+  const artifactId = "44444444-4444-4444-8444-444444444444";
+
+  it("tells it what the task allows and which drafts wait", () => {
+    const context = taskPageContext(
+      { id, title: "Draft", status: "awaiting_review" },
+      [],
+      [{ id: artifactId, kind: "text", title: "Answer" }],
+    );
+    expect(context).toMatchObject({
+      canCancel: true,
+      canRetry: false,
+      draftsWaitingForReview: [{ artifactId, kind: "text", title: "Answer" }],
+    });
+    expect(taskPageContext({ id, title: "x", status: "failed" }, [])).toMatchObject({
+      canCancel: false,
+      canRetry: true,
+    });
+  });
+
+  it("checks the task it names", () => {
+    expect(copilotTaskActionOf({ taskId: id })).toEqual({ taskId: id });
+    expect(copilotTaskActionOf({ taskId: "../budget" })).toHaveProperty("error");
+    expect(copilotTaskActionOf(null)).toHaveProperty("error");
+  });
+
+  it("turns the confirmed decision into Hephaestus's request", () => {
+    expect(copilotReviewOf({ taskId: id, artifactId, decision: "approve" })).toEqual({
+      taskId: id,
+      artifactId,
+      decision: "approve",
+      body: {},
+    });
+    expect(
+      copilotReviewOf({ taskId: id, artifactId, decision: "reject", comment: " Wrong file " }),
+    ).toMatchObject({ decision: "reject", body: { comment: "Wrong file" } });
+    expect(
+      copilotReviewOf({ taskId: id, artifactId, decision: "request_changes", comment: "Shorter" }),
+    ).toMatchObject({ decision: "request-changes", body: { comments: [{ body: "Shorter" }] } });
+    expect(
+      copilotReviewOf({ taskId: id, artifactId, decision: "request_changes" }),
+    ).toEqual({ error: "Say what should change." });
+    expect(copilotReviewOf({ taskId: id, artifactId: "x", decision: "approve" })).toHaveProperty(
+      "error",
+    );
+    expect(copilotReviewOf({ taskId: id, artifactId, decision: "merge" })).toHaveProperty("error");
   });
 });

@@ -166,7 +166,9 @@ export function taskPageContext(
     error: string | null;
     summary: string | null;
   }[],
+  draftsWaiting: readonly { id: string; kind: string; title: string }[] = [],
 ): Record<string, unknown> {
+  const finished = ["succeeded", "failed", "cancelled"].includes(task.status);
   return {
     taskId: task.id,
     title: task.title,
@@ -186,5 +188,78 @@ export function taskPageContext(
         ...(execution.error ? { error: execution.error.slice(0, 2000) } : {}),
         ...(execution.summary ? { summary: execution.summary.slice(0, 1000) } : {}),
       })),
+    // What the copilot may offer the person (cancel_task, retry_task, review_draft).
+    canCancel: !finished,
+    canRetry: task.status === "failed",
+    ...(draftsWaiting.length
+      ? {
+          draftsWaitingForReview: draftsWaiting.slice(0, 20).map(({ id, kind, title }) => ({
+            artifactId: id,
+            kind,
+            title,
+          })),
+        }
+      : {}),
+  };
+}
+
+export type CopilotTaskAction = "cancel" | "retry";
+
+/** A task the copilot proposes to cancel or retry, checked before the person's click is sent. */
+export function copilotTaskActionOf(
+  args: unknown,
+): { taskId: string } | { error: string } {
+  const taskId = (args as { taskId?: unknown } | null)?.taskId;
+  return typeof taskId === "string" && UUID.test(taskId)
+    ? { taskId }
+    : { error: "The copilot didn't name a task of this project." };
+}
+
+export type CopilotReviewDecision = "approve" | "request_changes" | "reject";
+
+export const REVIEW_DECISIONS: { value: CopilotReviewDecision; label: string }[] = [
+  { value: "approve", label: "Approve" },
+  { value: "request_changes", label: "Request changes" },
+  { value: "reject", label: "Reject" },
+];
+
+/**
+ * A draft's decision, as the person confirmed it on the copilot's card:
+ * Hephaestus's path segment and body. Asking for changes needs a comment.
+ */
+export function copilotReviewOf(args: unknown):
+  | {
+      taskId: string;
+      artifactId: string;
+      decision: "approve" | "reject" | "request-changes";
+      body: { comment?: string } | { comments: { body: string }[] };
+    }
+  | { error: string } {
+  const value = (args ?? {}) as Record<string, unknown>;
+  const { taskId, artifactId, decision } = value;
+  const comment = typeof value.comment === "string" ? value.comment.trim() : "";
+  if (typeof taskId !== "string" || !UUID.test(taskId)) {
+    return { error: "The copilot didn't name a task of this project." };
+  }
+  if (typeof artifactId !== "string" || !UUID.test(artifactId)) {
+    return { error: "The copilot didn't name one of the task's drafts." };
+  }
+  if (decision === "request_changes") {
+    if (!comment) return { error: "Say what should change." };
+    return {
+      taskId,
+      artifactId,
+      decision: "request-changes",
+      body: { comments: [{ body: comment.slice(0, 10000) }] },
+    };
+  }
+  if (decision !== "approve" && decision !== "reject") {
+    return { error: "Approve, request changes or reject." };
+  }
+  return {
+    taskId,
+    artifactId,
+    decision,
+    body: comment ? { comment: comment.slice(0, 10000) } : {},
   };
 }
