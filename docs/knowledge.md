@@ -146,7 +146,7 @@ Episteme (`../episteme/CLAUDE.md`) governs policies, procedures, runbooks and th
 
 ## In Iris
 
-A **Knowledge** page per project (built): search, filters by type and status, each item with its source, history and what supersedes it; upload documents; write decisions, facts and conventions; the proposals waiting for review, to accept or reject (or open and edit first). Still to come: the task page showing which knowledge an execution used (it's in the activity log for now), and the knowledge inbox in Kerykes.
+A **Knowledge** page per project (built): search, filters by type and status, each item with its source, history and what supersedes it; upload documents; write decisions, facts and conventions; the proposals waiting for review, to accept or reject (or open and edit first). The task page shows the knowledge each execution used (built 2026-12-25: Hephaestus keeps what the knowledge and concept tools returned, `GET …/tasks/{taskId}/knowledge-used`; what the agent opened apart from what only came back in a search). Still to come: the knowledge inbox in Kerykes.
 
 ## Events
 

@@ -45,6 +45,7 @@ import {
   type AgentReviewRequest,
   type ArtifactSink,
 } from './agent-runtime.js';
+import type { KnowledgeUse } from './execution-activity.js';
 import { KnowledgeBase, NoKnowledgeBase } from './knowledge-base.js';
 import {
   reviewPrompt,
@@ -269,9 +270,13 @@ export class MastraAgentRuntime extends AgentRuntime {
       departmentId: task.workContext?.departmentId ?? null,
       token,
     };
+    // What the tools return is kept as the knowledge this execution used.
+    const onKnowledgeUsed = (uses: KnowledgeUse[]) =>
+      activity?.knowledgeUsed(uses);
     const { propose_knowledge, ...readKnowledge } = knowledgeTools(
       this.knowledge,
       knowledgeScope,
+      onKnowledgeUsed,
     );
     // The version's vocabulary setting: the concept tools, and the concepts
     // its prompt gets (the brief's, or the whole glossary).
@@ -281,7 +286,7 @@ export class MastraAgentRuntime extends AgentRuntime {
         ? { ...readKnowledge, ...(review ? {} : { propose_knowledge }) }
         : {}),
       ...(this.knowledge.vocabulary && vocabulary.tools
-        ? conceptTools(this.knowledge, knowledgeScope)
+        ? conceptTools(this.knowledge, knowledgeScope, onKnowledgeUsed)
         : {}),
     };
     const concepts = await this.promptConcepts(

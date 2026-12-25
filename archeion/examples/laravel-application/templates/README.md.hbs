@@ -1,0 +1,15 @@
+# {{appName}}
+
+{{#if description}}{{description}}
+
+{{/if}}A Laravel application (PHP {{phpVersion}}, Laravel {{laravelVersion}}, {{database}}).
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan serve
+```
+
+Code lives under `app/` in the `{{namespace}}` namespace.{{#if models.length}} Models: {{#each models}}`{{pascal name}}`{{#unless @last}}, {{/unless}}{{/each}}.{{/if}}

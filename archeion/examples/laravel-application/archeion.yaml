@@ -1,0 +1,25 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: laravel-application
+  displayName: Laravel application
+  description: A new Laravel application's skeleton, its namespace, PHP version and database chosen; the place features are added to.
+  version: 1.0.0
+  category: laravel
+  tags: [php, laravel, application]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  files:
+    source: templates/
+    partials: partials/
+    assets: assets/
+    conflicts: refuse
+    entries:
+      - source: config/queue.php.hbs
+        when: /features/queue
+      - source: "app/Models/{{pascal name}}.php.hbs"
+        each: /models
+        schema: { $ref: "schemas/parameters.schema.json#/$defs/model" }
+  requires:
+    archeion: ^1.0.0

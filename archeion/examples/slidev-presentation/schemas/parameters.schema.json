@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Slidev presentation",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 200,
+      "default": ""
+    },
+    "theme": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "default": "seriph",
+      "description": "An official theme's name (default, seriph, apple-basic, \u2026)."
+    },
+    "themePackage": {
+      "type": "string",
+      "pattern": "^(@[a-z0-9-]+/)?[a-z0-9.-]+$",
+      "description": "A theme's npm package, for themes that aren't official (slidev-theme-acme); instead of theme."
+    },
+    "colorSchema": {
+      "enum": [
+        "auto",
+        "light",
+        "dark"
+      ],
+      "default": "auto"
+    },
+    "slides": {
+      "type": "array",
+      "maxItems": 100,
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "additionalProperties": false
+}

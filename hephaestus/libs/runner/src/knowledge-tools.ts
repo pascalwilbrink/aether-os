@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 import type { PinnedKnowledge } from '@hephaestus/tasks';
 
+import type { KnowledgeUse } from './execution-activity.js';
+
 import type {
   Concept,
   KnowledgeBase,
@@ -28,6 +30,30 @@ const WRITABLE_TYPES = [
 /** Passages per read_knowledge call. */
 const PASSAGES_PER_READ = 5;
 
+/** Where the tools report the knowledge they returned (an execution's activity). */
+export type OnKnowledgeUsed = (uses: KnowledgeUse[]) => void;
+
+const itemUse = (
+  item: KnowledgeItem,
+  use: KnowledgeUse['use'],
+): KnowledgeUse => ({
+  source: 'seshat',
+  refId: item.id,
+  version: item.version,
+  kind: item.type,
+  title: item.title,
+  use,
+});
+
+const conceptUse = (concept: Concept): KnowledgeUse => ({
+  source: 'episteme',
+  refId: concept.resourceId,
+  version: concept.versionNumber,
+  kind: 'concept',
+  title: concept.prefLabel,
+  use: 'read',
+});
+
 /** What an agent needs to know of an item: what it is, how sure, where from. */
 function summary(item: KnowledgeItem) {
   return {
@@ -51,6 +77,7 @@ function summary(item: KnowledgeItem) {
 export function knowledgeTools(
   knowledge: KnowledgeBase,
   scope: KnowledgeScope,
+  onUsed: OnKnowledgeUsed = () => undefined,
 ) {
   return {
     search_knowledge: createTool({
@@ -72,6 +99,7 @@ export function knowledgeTools(
           includeProposed: input.includeProposed,
           limit: input.limit ?? 8,
         });
+        onUsed(found.results.map((result) => itemUse(result.item, 'found')));
         return {
           results: found.results.map((result) => ({
             ...summary(result.item),
@@ -89,6 +117,7 @@ export function knowledgeTools(
       inputSchema: z.object({ id: z.string().uuid() }),
       execute: async (input) => {
         const item = await knowledge.get(scope, input.id);
+        onUsed([itemUse(item, 'read')]);
         return {
           ...summary(item),
           body: item.body,
@@ -121,6 +150,19 @@ export function knowledgeTools(
           cursor: input.next,
           limit: PASSAGES_PER_READ,
         });
+        // The first part only: one use per reading, whatever its length.
+        if (!input.next) {
+          onUsed([
+            {
+              source: 'seshat',
+              refId: input.id,
+              version: page.items[0]?.version ?? null,
+              kind: null,
+              title: null,
+              use: 'read',
+            },
+          ]);
+        }
         return {
           passages: page.items,
           next: page.nextCursor,
@@ -165,7 +207,11 @@ export function knowledgeTools(
  * published concepts with the task's own token. Small answers on purpose:
  * definitions, never the whole vocabulary.
  */
-export function conceptTools(knowledge: KnowledgeBase, scope: KnowledgeScope) {
+export function conceptTools(
+  knowledge: KnowledgeBase,
+  scope: KnowledgeScope,
+  onUsed: OnKnowledgeUsed = () => undefined,
+) {
   return {
     define_term: createTool({
       id: 'define_term',
@@ -182,6 +228,7 @@ export function conceptTools(knowledge: KnowledgeBase, scope: KnowledgeScope) {
             .slice(0, 5)
             .map((summary) => knowledge.concept(scope, summary.resourceId)),
         );
+        onUsed(concepts.map(conceptUse));
         return {
           term: input.term,
           ambiguous: found.items.length > 1,
@@ -200,6 +247,7 @@ export function conceptTools(knowledge: KnowledgeBase, scope: KnowledgeScope) {
       inputSchema: z.object({ conceptId: z.string().uuid() }),
       execute: async (input) => {
         const concept = await knowledge.concept(scope, input.conceptId);
+        onUsed([conceptUse(concept)]);
         return {
           ...definition(concept),
           broader: concept.broader,

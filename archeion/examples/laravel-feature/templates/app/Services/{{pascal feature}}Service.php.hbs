@@ -1,0 +1,31 @@
+{{> php-header}}namespace {{namespace}}\Services;
+
+use {{namespace}}\Repositories\\{{pascal feature}}Repository;
+
+/**
+ * {{pascal feature}}: the business rules, between the controller and the repository.
+ */
+class {{pascal feature}}Service
+{
+    public function __construct(private readonly {{pascal feature}}Repository $repository)
+    {
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function list(): array
+    {
+        return $this->repository->all();
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public function create(array $attributes): array
+    {
+        // TODO: the rules for new {{lower feature}}s.
+        return $this->repository->create($attributes);
+    }
+
+    public function find(int $id): array
+    {
+        return $this->repository->findOrFail($id);
+    }
+}

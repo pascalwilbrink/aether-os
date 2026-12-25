@@ -1,0 +1,25 @@
+# archeion's deployment (../faber/CLAUDE.md, The descriptor).
+# Written by `faber init archeion`, then edited by people; `faber check` validates it.
+# No secret values here: secrets are OpenBao paths.
+service: archeion
+kind: nest-service
+port: 3020
+image: aether-os/archeion
+replicas:
+  min: 2
+  max: 4
+resources:
+  cpu: 250m
+  memory: 512Mi
+database: archeion
+bus: true
+pistisClient:
+  id: archeion
+  permissions:
+    - platform:read
+    - files:manage
+calls:
+  - polis
+  - loculus
+secrets:
+  PISTIS_CLIENT_SECRET: platform/pistis-clients/archeion

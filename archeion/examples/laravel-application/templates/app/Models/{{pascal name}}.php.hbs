@@ -1,0 +1,10 @@
+{{> php-header}}namespace {{@root.namespace}}\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class {{pascal name}} extends Model
+{
+{{#if table}}    protected $table = '{{table}}';
+
+{{/if}}    protected $guarded = [];
+}

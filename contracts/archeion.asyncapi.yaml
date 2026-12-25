@@ -1,0 +1,420 @@
+asyncapi: 3.0.0
+info:
+  title: Archeion events
+  version: 0.1.0
+  description: |
+    Events Archeion publishes to the `archeion.events` topic exchange on
+    RabbitMQ; the routing key is the event type. Every message is the Krepis
+    `DomainEvent` envelope (see `../docs/events.md`), JSON, persistent, with
+    the event ID as AMQP `messageId` and the event type as `type`.
+
+    Delivery is at least once (transactional outbox and relay): deduplicate
+    on `eventId`. Template events have the **template** as aggregate and its
+    `version` as `aggregateVersion`, starter kit events the **starter kit**;
+    none has a project. Payloads carry IDs, names, semantic versions and
+    checksums, never a package's files (read them from Archeion's API).
+
+defaultContentType: application/json
+
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+    description: RabbitMQ from ../docker-compose.yml
+
+channels:
+  archeionEvents:
+    address: archeion.events
+    description: Topic exchange; consumers bind their own durable queue (`<consumer>.archeion-events`) to the routing keys they need.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: archeion.events
+          type: topic
+          durable: true
+          autoDelete: false
+    messages:
+      templateCreated: { $ref: "#/components/messages/templateCreated" }
+      templateUpdated: { $ref: "#/components/messages/templateUpdated" }
+      templateArchived: { $ref: "#/components/messages/templateArchived" }
+      templateVersionCreated:
+        { $ref: "#/components/messages/templateVersionCreated" }
+      templateVersionUpdated:
+        { $ref: "#/components/messages/templateVersionUpdated" }
+      templateVersionPublished:
+        { $ref: "#/components/messages/templateVersionPublished" }
+      templateVersionDeprecated:
+        { $ref: "#/components/messages/templateVersionDeprecated" }
+      starterKitCreated: { $ref: "#/components/messages/starterKitCreated" }
+      starterKitUpdated: { $ref: "#/components/messages/starterKitUpdated" }
+      starterKitArchived: { $ref: "#/components/messages/starterKitArchived" }
+      starterKitVersionCreated:
+        { $ref: "#/components/messages/starterKitVersionCreated" }
+      starterKitVersionUpdated:
+        { $ref: "#/components/messages/starterKitVersionUpdated" }
+      starterKitVersionPublished:
+        { $ref: "#/components/messages/starterKitVersionPublished" }
+      starterKitVersionDeprecated:
+        { $ref: "#/components/messages/starterKitVersionDeprecated" }
+
+operations:
+  publishArcheionEvents:
+    action: send
+    channel: { $ref: "#/channels/archeionEvents" }
+    messages:
+      - $ref: "#/channels/archeionEvents/messages/templateCreated"
+      - $ref: "#/channels/archeionEvents/messages/templateUpdated"
+      - $ref: "#/channels/archeionEvents/messages/templateArchived"
+      - $ref: "#/channels/archeionEvents/messages/templateVersionCreated"
+      - $ref: "#/channels/archeionEvents/messages/templateVersionUpdated"
+      - $ref: "#/channels/archeionEvents/messages/templateVersionPublished"
+      - $ref: "#/channels/archeionEvents/messages/templateVersionDeprecated"
+      - $ref: "#/channels/archeionEvents/messages/starterKitCreated"
+      - $ref: "#/channels/archeionEvents/messages/starterKitUpdated"
+      - $ref: "#/channels/archeionEvents/messages/starterKitArchived"
+      - $ref: "#/channels/archeionEvents/messages/starterKitVersionCreated"
+      - $ref: "#/channels/archeionEvents/messages/starterKitVersionUpdated"
+      - $ref: "#/channels/archeionEvents/messages/starterKitVersionPublished"
+      - $ref: "#/channels/archeionEvents/messages/starterKitVersionDeprecated"
+
+components:
+  messages:
+    templateCreated:
+      name: template.created
+      summary: "A template was created (without versions)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template.created }
+              payload: { $ref: "#/components/schemas/TemplateCreated" }
+    templateUpdated:
+      name: template.updated
+      summary: "A template's display name, description, category or tags changed (by hand, or from a version published as its latest)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template.updated }
+              payload: { $ref: "#/components/schemas/TemplateUpdated" }
+    templateArchived:
+      name: template.archived
+      summary: "A template was archived: no new versions; its versions are kept."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template.archived }
+              payload: { $ref: "#/components/schemas/TemplateArchived" }
+    templateVersionCreated:
+      name: template-version.created
+      summary: "A draft version was created."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template-version.created }
+              payload: { $ref: "#/components/schemas/TemplateVersionCreated" }
+    templateVersionUpdated:
+      name: template-version.updated
+      summary: "A draft's package was replaced."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template-version.updated }
+              payload: { $ref: "#/components/schemas/TemplateVersionUpdated" }
+    templateVersionPublished:
+      name: template-version.published
+      summary: "A version was published: it never changes again."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template-version.published }
+              payload: { $ref: "#/components/schemas/TemplateVersionPublished" }
+    templateVersionDeprecated:
+      name: template-version.deprecated
+      summary: "A published version was deprecated: ranges no longer choose it."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: template-version.deprecated }
+              payload:
+                { $ref: "#/components/schemas/TemplateVersionDeprecated" }
+    starterKitCreated:
+      name: starter-kit.created
+      summary: "A starter kit was created (without versions)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit.created }
+              payload: { $ref: "#/components/schemas/StarterKitCreated" }
+    starterKitUpdated:
+      name: starter-kit.updated
+      summary: "A starter kit's display name, description, category or tags changed (by hand, or from a version published as its latest)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit.updated }
+              payload: { $ref: "#/components/schemas/StarterKitUpdated" }
+    starterKitArchived:
+      name: starter-kit.archived
+      summary: "A starter kit was archived: no new versions; its versions are kept."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit.archived }
+              payload: { $ref: "#/components/schemas/StarterKitArchived" }
+    starterKitVersionCreated:
+      name: starter-kit-version.created
+      summary: "A draft version was created."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit-version.created }
+              payload: { $ref: "#/components/schemas/StarterKitVersionCreated" }
+    starterKitVersionUpdated:
+      name: starter-kit-version.updated
+      summary: "A draft's package was replaced."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit-version.updated }
+              payload: { $ref: "#/components/schemas/StarterKitVersionUpdated" }
+    starterKitVersionPublished:
+      name: starter-kit-version.published
+      summary: "A version was published: it never changes again."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit-version.published }
+              payload:
+                { $ref: "#/components/schemas/StarterKitVersionPublished" }
+    starterKitVersionDeprecated:
+      name: starter-kit-version.deprecated
+      summary: "A published version was deprecated: ranges no longer choose it."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: starter-kit-version.deprecated }
+              payload:
+                { $ref: "#/components/schemas/StarterKitVersionDeprecated" }
+  schemas:
+    Uuid: { type: string, format: uuid }
+    Envelope:
+      type: object
+      description: Krepis's `DomainEvent`.
+      required:
+        [
+          eventId,
+          eventType,
+          schemaVersion,
+          aggregateId,
+          aggregateVersion,
+          occurredAt,
+          organizationId,
+          projectId,
+          actor,
+          payload,
+        ]
+      properties:
+        eventId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "UUIDv7; the deduplication key.",
+          }
+        eventType: { type: string }
+        schemaVersion: { type: integer, const: 1 }
+        aggregateId:
+          {
+            $ref: "#/components/schemas/Uuid",
+            description: "The template or the starter kit.",
+          }
+        aggregateVersion: { type: integer, minimum: 1 }
+        occurredAt: { type: string, format: date-time }
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        projectId:
+          description: Always null.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        actor:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [sub, sub_type]
+              properties:
+                sub: { type: string }
+                sub_type: { enum: [user, service_account, service] }
+        payload: { type: object }
+    TemplateCreated:
+      type: object
+      additionalProperties: false
+      required: [templateId, name, createdBy, createdAt, type]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        type: { type: string, enum: [resource, files] }
+    TemplateUpdated:
+      type: object
+      additionalProperties: false
+      required: [templateId, name]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+    TemplateArchived:
+      type: object
+      additionalProperties: false
+      required: [templateId, name]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+    TemplateVersionCreated:
+      type: object
+      additionalProperties: false
+      required: [templateId, templateVersionId, version, sha256]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        templateVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+        sha256:
+          {
+            type: string,
+            pattern: "^[0-9a-f]{64}$",
+            description: "The package's SHA-256.",
+          }
+    TemplateVersionUpdated:
+      type: object
+      additionalProperties: false
+      required: [templateId, templateVersionId, version, sha256]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        templateVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+        sha256:
+          {
+            type: string,
+            pattern: "^[0-9a-f]{64}$",
+            description: "The package's SHA-256.",
+          }
+    TemplateVersionPublished:
+      type: object
+      additionalProperties: false
+      required: [templateId, templateVersionId, version, sha256]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        templateVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+        sha256:
+          {
+            type: string,
+            pattern: "^[0-9a-f]{64}$",
+            description: "The package's SHA-256.",
+          }
+    TemplateVersionDeprecated:
+      type: object
+      additionalProperties: false
+      required: [templateId, templateVersionId, version]
+      properties:
+        templateId: { $ref: "#/components/schemas/Uuid" }
+        templateVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+    StarterKitCreated:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, name, createdBy, createdAt]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    StarterKitUpdated:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, name]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+    StarterKitArchived:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, name]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+    StarterKitVersionCreated:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, starterKitVersionId, version, sha256]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        starterKitVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+        sha256:
+          {
+            type: string,
+            pattern: "^[0-9a-f]{64}$",
+            description: "The package's SHA-256.",
+          }
+    StarterKitVersionUpdated:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, starterKitVersionId, version, sha256]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        starterKitVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+        sha256:
+          {
+            type: string,
+            pattern: "^[0-9a-f]{64}$",
+            description: "The package's SHA-256.",
+          }
+    StarterKitVersionPublished:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, starterKitVersionId, version, sha256]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        starterKitVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }
+        sha256:
+          {
+            type: string,
+            pattern: "^[0-9a-f]{64}$",
+            description: "The package's SHA-256.",
+          }
+    StarterKitVersionDeprecated:
+      type: object
+      additionalProperties: false
+      required: [starterKitId, starterKitVersionId, version]
+      properties:
+        starterKitId: { $ref: "#/components/schemas/Uuid" }
+        starterKitVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: string }

@@ -69,7 +69,11 @@ async function Inbox({ params, searchParams }: Props) {
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           What needs you in this organization: drafts to review, tasks of yours
           that failed or finished, paused work and budgets. Important ones are
-          emailed too.
+          emailed too:{" "}
+          <Link href={`${path}/preferences`} className="underline">
+            choose which, and when
+          </Link>
+          .
         </p>
       </div>
 

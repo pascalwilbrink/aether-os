@@ -51,7 +51,9 @@ Built (`hephaestus/libs/sessions`):
   - `review_draft` (built 2026-12-25): a decision on one of a task's drafts waiting for review (a task's page lists them, `draftsWaitingForReview`): approve, request changes or reject, with a comment. The card shows the agent's proposal, and the person may change the decision and the comment before confirming it (requesting changes needs a comment); it's sent as the person's own review (`task:approve`), as on the task page. The agent never decides; the person's click does.
 
   Each answer goes back to the agent as the tool's result (saved, opened or done or not, the decision taken, the task's or draft's status after, and why), so it can carry on. A confirmed action refreshes the page.
-- **Not yet:** an inline variant on the task page; the copilot outside projects (sessions belong to a project).
+- **Inline on the task page** (built 2026-12-25): a task's page has an **Ask the copilot** section with the conversation in it, instead of in the sidebar: the page renders a place for it (`InlineCopilotSlot`, `app/components/page-context.ts`) and the copilot, still the one provider beside the page, renders CopilotKit's `CopilotChat` there through a portal, with the same header (agent, new conversation, open as a session, why a run failed). It's the same conversation as on the project's other pages (one session, one thread), so a question asked on the task page carries on in the sidebar elsewhere.
+
+**Built: the copilot outside projects** (2026-12-25). The organization's pages outside any project (its home, Knowledge, Work, Agents, the inbox, …) have the copilot too (`OrganizationCopilot`, in the organization's layout; a project's pages keep their own). **Decided: its session is held in a project.** A session belongs to a project in Hephaestus, and that's where its spend (Pylon's project budget), its policies (Themis's project sets), its knowledge tools and `session:use` come from; an organization-level session would need an organization-level `session:use`, budgets and knowledge outside projects, and drafts with nowhere to be saved. So the sidebar's header has **In project**, the projects the person can read, the first to start with, remembered in this browser per organization (`iris-copilot-home:{organizationId}`); the conversation is that project's copilot conversation (the same remembered session as on its pages). Its context says the person is on an organization page and which project holds the conversation; `open_page` opens the organization's pages (home, projects, knowledge, work, agents, councils, templates, the inbox; `copilotOrganizationHref`) by default and the project's with `scope: project`; drafted knowledge and tasks go to that project. Without a project or an agent to talk to there's no copilot.
 
 ### Session tokens (Pistis)
 
@@ -122,6 +124,6 @@ Connecting Recall.ai for the organization: `org:manage`, and its key `org:secret
 
 ## Open questions
 
-- Which agent version the copilot runs: one per organization (chosen in its settings), or chosen per project?
+- Which agent version the copilot runs: one per organization (chosen in its settings), or chosen per project? (For now the person picks one in the copilot, remembered per project.)
 - Do sessions need a sandbox early ("run this command") or can that always be a task?
 - Calendar integration for meetings: through Proxenos (Google, Microsoft), or Recall.ai's calendar feature?

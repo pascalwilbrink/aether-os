@@ -571,6 +571,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The knowledge the task's executions used (../docs/knowledge.md,
+         *     Search): each project knowledge item (Seshat) and concept (Episteme)
+         *     its agent's knowledge tools returned, once per execution and version,
+         *     in the order first used. `read` means the agent opened it
+         *     (`get_knowledge`, `read_knowledge`, or a concept's definition from
+         *     `define_term` or `related_concepts`); `found` that it only came back
+         *     in a search (`search_knowledge`). Knowledge pinned on the task is the
+         *     task's `context`, not repeated here. Titles are as they were when
+         *     used. At most 500 entries per execution are kept.
+         */
+        get: operations["listTaskKnowledgeUsed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/budget": {
         parameters: {
             query?: never;
@@ -2092,6 +2123,39 @@ export interface components {
         };
         ArtifactPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["ArtifactResponse"][];
+        };
+        KnowledgeUse: {
+            /** Format: uuid */
+            executionId: string;
+            /**
+             * @description `seshat`: a project knowledge item; `episteme`: a concept of the organization's vocabulary.
+             * @enum {string}
+             */
+            source: "seshat" | "episteme";
+            /**
+             * Format: uuid
+             * @description The knowledge item's ID (Seshat), or the concept's resource ID (Episteme).
+             */
+            refId: string;
+            /** @description The item's or concept's version it got; null when the tool didn't say. */
+            version: number | null;
+            /** @description A knowledge item's type (decision, document, …), or `concept`. */
+            kind: string | null;
+            title: string | null;
+            /**
+             * @description `read`: the agent opened it; `found`: it only came back in a search.
+             * @enum {string}
+             */
+            use: "found" | "read";
+            /** @description How many tool calls returned it. */
+            uses: number;
+            /** Format: date-time */
+            firstUsedAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
+        };
+        KnowledgeUsePage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["KnowledgeUse"][];
         };
         /**
          * @description `log`: a step of the runner (the sandbox, the repository, input
@@ -3880,6 +3944,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionEventPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listTaskKnowledgeUsed: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In the order first used */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeUsePage"];
                 };
             };
             400: components["responses"]["BadRequest"];

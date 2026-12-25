@@ -1,0 +1,26 @@
+---
+theme: {{#if themePackage}}{{themePackage}}{{else}}{{theme}}{{/if}}
+title: {{json title}}
+{{#if author}}
+author: {{json author}}
+{{/if}}
+colorSchema: {{colorSchema}}
+transition: slide-left
+mdc: true
+---
+
+# {{title}}
+{{#if author}}
+
+{{author}}
+{{/if}}
+{{#each slides}}
+
+---
+
+# {{title}}
+{{#if body}}
+
+{{body}}
+{{/if}}
+{{/each}}

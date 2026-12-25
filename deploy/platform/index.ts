@@ -8,6 +8,7 @@ export const { platform } = deployPlatform({
   pistisHost: 'auth',
   databases: [
     'agora',
+    'archeion',
     'episteme',
     'ergon',
     'hephaestus',

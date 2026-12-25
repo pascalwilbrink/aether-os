@@ -10,6 +10,7 @@ export type AuditActorType = ApiTypes.AuditActor['type'];
  */
 export const AUDITED_SERVICES = [
   'agora',
+  'archeion',
   'episteme',
   'ergon',
   'hephaestus',

@@ -80,6 +80,57 @@ export type UnreadCount = {
   unread: number;
 };
 
+/**
+ * How a type's notifications are emailed: `default` (as Aether-os
+ * decides, `defaultDelivery`), `immediate` (each on its own, as it
+ * happens), `digest` (gathered into one email a day, at `digestHour`)
+ * or `off` (the inbox only).
+ *
+ */
+export type EmailDelivery = 'default' | 'immediate' | 'digest' | 'off';
+
+export type EmailPreference = {
+  type: NotificationType;
+  delivery: EmailDelivery;
+};
+
+export type EmailPreferenceResponse = {
+  type: NotificationType;
+  delivery: EmailDelivery;
+  /**
+   * What `default` means for the type: `off` for `task_succeeded`;
+   * for `work_assigned` only the responsible and reviewer roles are
+   * emailed.
+   *
+   */
+  defaultDelivery: 'immediate' | 'off';
+};
+
+export type SetNotificationPreferencesRequest = {
+  /**
+   * Each type at most once.
+   */
+  email: Array<EmailPreference>;
+  /**
+   * The hour of the day, in `timeZone`, the digest goes out.
+   */
+  digestHour?: number;
+  /**
+   * An IANA time zone, such as `Europe/Amsterdam`.
+   */
+  timeZone?: string;
+};
+
+export type NotificationPreferences = {
+  email: Array<EmailPreferenceResponse>;
+  digestHour: number;
+  timeZone: string;
+  /**
+   * When they were last set; null for never.
+   */
+  updatedAt: string | null;
+};
+
 export type ReadAllResponse = {
   /**
    * How many were marked read.
@@ -439,3 +490,97 @@ export type UnreadNotificationResponses = {
 
 export type UnreadNotificationResponse =
   UnreadNotificationResponses[keyof UnreadNotificationResponses];
+
+export type GetNotificationPreferencesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/notification-preferences';
+};
+
+export type GetNotificationPreferencesErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetNotificationPreferencesError =
+  GetNotificationPreferencesErrors[keyof GetNotificationPreferencesErrors];
+
+export type GetNotificationPreferencesResponses = {
+  /**
+   * Every type, in the enum's order
+   */
+  200: NotificationPreferences;
+};
+
+export type GetNotificationPreferencesResponse =
+  GetNotificationPreferencesResponses[keyof GetNotificationPreferencesResponses];
+
+export type SetNotificationPreferencesData = {
+  body: SetNotificationPreferencesRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/notification-preferences';
+};
+
+export type SetNotificationPreferencesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type SetNotificationPreferencesError =
+  SetNotificationPreferencesErrors[keyof SetNotificationPreferencesErrors];
+
+export type SetNotificationPreferencesResponses = {
+  /**
+   * OK
+   */
+  200: NotificationPreferences;
+};
+
+export type SetNotificationPreferencesResponse =
+  SetNotificationPreferencesResponses[keyof SetNotificationPreferencesResponses];

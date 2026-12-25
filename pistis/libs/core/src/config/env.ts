@@ -240,6 +240,17 @@ const DEV_CLIENTS = [
     token_endpoint_auth_method: 'client_secret_basic',
     platform_permissions: ['platform:read'],
   },
+  // Archeion's own token (client credentials): organizations from Polis,
+  // and packages kept as the organization's own files in Loculus.
+  {
+    client_id: 'archeion',
+    client_secret: 'archeion-dev-secret',
+    redirect_uris: [],
+    response_types: [],
+    grant_types: ['client_credentials'],
+    token_endpoint_auth_method: 'client_secret_basic',
+    platform_permissions: ['platform:read', 'files:manage'],
+  },
   // The platform's OPA (client credentials, its oauth2 credentials):
   // pulling the policy bundle from Themis.
   {

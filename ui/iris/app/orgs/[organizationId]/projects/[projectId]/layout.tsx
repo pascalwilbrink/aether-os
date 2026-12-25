@@ -1,11 +1,11 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import { listAgents } from "@/lib/api/agora";
 import { getProject } from "@/lib/api/polis";
 import { currentSession } from "@/lib/auth/current";
+import { copilotAgents } from "@/lib/copilot-agents";
 
-import { Copilot, type CopilotAgentOption } from "./copilot/copilot";
+import { Copilot } from "./copilot/copilot";
 import { ProjectTabs } from "./project-tabs";
 
 /** Every project page: the project's name and tabs, the page, and the copilot beside it (`copilot/`). */
@@ -58,24 +58,11 @@ async function projectName(
 }
 
 /** The copilot, once the agents it can talk to are known. */
-async function ProjectCopilot({ params }: { params: Promise<{ organizationId: string }> }) {
-  return <Copilot agents={await copilotAgents(params)} />;
-}
-
-/** Agents the copilot can talk to: active, with a published version; none when Agora doesn't answer. */
-async function copilotAgents(
-  params: Promise<{ organizationId: string }>,
-): Promise<CopilotAgentOption[]> {
-  const { organizationId } = await params;
-  try {
-    const session = await currentSession();
-    if (!session || session.organizationId !== organizationId) return [];
-    const { items } = await listAgents(session.accessToken, organizationId);
-    return items
-      .filter((agent) => agent.status === "active" && agent.latestVersionId)
-      .map(({ id, name }) => ({ id, name }));
-  } catch (error) {
-    unstable_rethrow(error);
-    return [];
-  }
+async function ProjectCopilot({
+  params,
+}: {
+  params: Promise<{ organizationId: string; projectId: string }>;
+}) {
+  const { organizationId, projectId } = await params;
+  return <Copilot agents={await copilotAgents(params)} project={{ organizationId, projectId }} />;
 }

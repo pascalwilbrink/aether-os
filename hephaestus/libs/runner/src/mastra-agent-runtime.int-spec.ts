@@ -38,6 +38,7 @@ import {
 import { createTestingModuleWith } from '../../../test/testing-module.js';
 import { AgentRuntime } from './agent-runtime.js';
 import { ExecutionEventsService } from './execution-events.service.js';
+import { ExecutionKnowledgeService } from './execution-knowledge.service.js';
 import { ExecutionHistory } from './execution-history.js';
 import { mastraWithTracing } from './agent-tracing.js';
 import { MastraAgentRuntime } from './mastra-agent-runtime.js';
@@ -611,6 +612,21 @@ describe('MastraAgentRuntime (Postgres)', () => {
     expect(JSON.stringify(models.calls[2].prompt.at(-1))).toContain(
       'Lowercase emails.',
     );
+    // What it used, for the task page: found in a search, then read.
+    const used = await moduleRef
+      .get(ExecutionKnowledgeService)
+      .listForTask(organizationId, projectId, created.id, { limit: 50 });
+    expect(used.items).toEqual([
+      expect.objectContaining({
+        source: 'seshat',
+        refId: runbook.id,
+        version: 1,
+        kind: 'document',
+        title: 'Login runbook',
+        use: 'read',
+        uses: 2,
+      }),
+    ]);
   });
 
   describe("the version's vocabulary setting", () => {

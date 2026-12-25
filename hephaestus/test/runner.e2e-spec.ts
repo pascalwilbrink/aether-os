@@ -5,6 +5,7 @@ import type { App } from 'supertest/types.js';
 import { ApprovalPolicies } from '@hephaestus/policies';
 import {
   AgentRuntime,
+  ExecutionsService,
   RUNNER_OPTIONS,
   SandboxProvisioner,
   TaskRunner,
@@ -280,6 +281,100 @@ describe('Running tasks (e2e)', () => {
       .get(`${base}/${taskId}/executions/${MISSING_ID}/events`)
       .expect(404);
     await owner.get(`${path}?after=-1`).expect(400);
+  });
+
+  it("lists the knowledge a task's executions used, merging repeats, with task:read", async () => {
+    const taskId = await queuedTask();
+    const runner = app.get(TaskRunner);
+    await runner.tick();
+    await runner.drain();
+    const [execution] = (
+      await owner.get(`${base}/${taskId}/executions`).expect(200)
+    ).body.items;
+    const item = '0193a1b2-c3d4-7e5f-8a9b-00000000aa01';
+    const concept = '0193a1b2-c3d4-7e5f-8a9b-00000000aa02';
+    const activity = app.get(ExecutionsService).activityFor(execution.id);
+    activity.knowledgeUsed([
+      {
+        source: 'seshat',
+        refId: item,
+        version: 2,
+        kind: 'decision',
+        title: 'Use Postgres',
+        use: 'found',
+      },
+    ]);
+    activity.knowledgeUsed([
+      {
+        source: 'seshat',
+        refId: item,
+        version: 2,
+        kind: null,
+        title: null,
+        use: 'read',
+      },
+      {
+        source: 'episteme',
+        refId: concept,
+        version: 1,
+        kind: 'concept',
+        title: 'P1 incident',
+        use: 'read',
+      },
+    ]);
+    activity.knowledgeUsed([
+      {
+        source: 'seshat',
+        refId: item,
+        version: 2,
+        kind: 'decision',
+        title: 'Use Postgres',
+        use: 'found',
+      },
+    ]);
+    await activity.flush();
+    const path = `${base}/${taskId}/knowledge-used`;
+
+    const page = await owner.get(path).expect(200);
+    expect(page.body).toEqual({
+      items: [
+        {
+          executionId: execution.id,
+          source: 'seshat',
+          refId: item,
+          version: 2,
+          kind: 'decision',
+          title: 'Use Postgres',
+          use: 'read',
+          uses: 3,
+          firstUsedAt: expect.any(String),
+          lastUsedAt: expect.any(String),
+        },
+        expect.objectContaining({
+          source: 'episteme',
+          refId: concept,
+          use: 'read',
+          uses: 1,
+        }),
+      ],
+      nextCursor: null,
+    });
+    const first = await owner.get(`${path}?limit=1`).expect(200);
+    expect(first.body.items).toHaveLength(1);
+    const second = await owner
+      .get(
+        `${path}?limit=1&cursor=${encodeURIComponent(first.body.nextCursor)}`,
+      )
+      .expect(200);
+    expect(second.body.items[0].refId).toBe(concept);
+
+    await (
+      await asMember(app, orgId, ['member'], { [projectId]: 'viewer' })
+    )
+      .get(path)
+      .expect(200);
+    await (await asMember(app, orgId, ['member'])).get(path).expect(404);
+    await owner.get(`${base}/${MISSING_ID}/knowledge-used`).expect(404);
   });
 
   it('lists and reads the artifacts a task produced', async () => {

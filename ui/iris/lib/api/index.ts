@@ -46,6 +46,7 @@ export type TaskOrigin = ApiSchema<"TaskOrigin">;
 export type ExecutionEvent = ApiSchema<"ExecutionEvent">;
 export type ExecutionEventPage = ApiSchema<"ExecutionEventPage">;
 export type Artifact = ApiSchema<"ArtifactResponse">;
+export type KnowledgeUse = ApiSchema<"KnowledgeUse">;
 export type AcceptanceCriterion = ApiSchema<"AcceptanceCriterion">;
 export type TaskTemplate = ApiSchema<"TaskTemplateResponse">;
 export type TaskTemplateVersion = ApiSchema<"TaskTemplateVersionResponse">;

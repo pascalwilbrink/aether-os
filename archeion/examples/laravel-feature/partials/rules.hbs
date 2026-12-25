@@ -1,0 +1,3 @@
+{{#each fields}}
+            '{{name}}' => ['{{#if required}}required{{else}}nullable{{/if}}', '{{#if (eq type "decimal")}}numeric{{else}}{{type}}{{/if}}'],
+{{/each}}

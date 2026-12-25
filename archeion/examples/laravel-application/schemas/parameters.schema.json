@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Laravel application",
+  "type": "object",
+  "properties": {
+    "appName": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60,
+      "pattern": "^[A-Za-z][A-Za-z0-9 -]*$",
+      "description": "The application's name (Invoicing, Customer portal)."
+    },
+    "vendor": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([_.-]?[a-z0-9]+)*$",
+      "default": "acme",
+      "description": "Composer's vendor name."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 300,
+      "default": ""
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "default": "App",
+      "description": "The root PHP namespace, for app/."
+    },
+    "phpVersion": {
+      "enum": [
+        "8.2",
+        "8.3",
+        "8.4"
+      ],
+      "default": "8.3"
+    },
+    "laravelVersion": {
+      "type": "string",
+      "default": "^12.0"
+    },
+    "database": {
+      "enum": [
+        "sqlite",
+        "mysql",
+        "pgsql"
+      ],
+      "default": "sqlite"
+    },
+    "features": {
+      "type": "object",
+      "properties": {
+        "queue": {
+          "type": "boolean",
+          "default": false,
+          "description": "A database queue, its configuration and connection."
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/model"
+      },
+      "default": [],
+      "maxItems": 50
+    },
+    "packages": {
+      "type": "array",
+      "maxItems": 50,
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+/[a-z0-9-]+$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "appName"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "model": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9 ]*$"
+        },
+        "table": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

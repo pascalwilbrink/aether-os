@@ -1,8 +1,14 @@
 import type { PinnedKnowledge } from '@hephaestus/tasks';
 
-import type { Concept, KnowledgeBase } from './knowledge-base.js';
+import { ExecutionActivity, type KnowledgeUse } from './execution-activity.js';
+import type {
+  Concept,
+  KnowledgeBase,
+  KnowledgeItem,
+} from './knowledge-base.js';
 import {
   conceptTools,
+  knowledgeTools,
   withPinnedContext,
   withVocabulary,
 } from './knowledge-tools.js';
@@ -200,5 +206,122 @@ describe('conceptTools', () => {
   it('adds the vocabulary to the prompt only when it is there', () => {
     expect(withVocabulary('Do it.', false)).toBe('Do it.');
     expect(withVocabulary('Do it.', true)).toContain('define_term');
+  });
+});
+
+describe('the knowledge an execution used', () => {
+  const scope = {
+    organizationId: 'org',
+    projectId: 'project',
+    departmentId: null,
+    token: 'task-token',
+  };
+  const item = (id: string, title: string): KnowledgeItem =>
+    ({
+      id,
+      type: 'decision',
+      title,
+      status: 'accepted',
+      version: 3,
+      tags: [],
+      supersededBy: null,
+      updatedAt: '2026-12-25T00:00:00Z',
+      body: 'Body',
+      references: [],
+      supersedes: null,
+      document: null,
+    }) as unknown as KnowledgeItem;
+
+  it('reports what searches found and what the agent opened', async () => {
+    const knowledge = {
+      search: () =>
+        Promise.resolve({
+          results: [
+            {
+              item: item(
+                '11111111-1111-4111-8111-111111111111',
+                'Use Postgres',
+              ),
+              passage: 'p',
+              matchedBy: 'both',
+            },
+          ],
+        }),
+      get: (_: unknown, id: string) =>
+        Promise.resolve(item(id, 'Use Postgres')),
+      passages: () => Promise.resolve({ items: [], nextCursor: 'n' }),
+    } as unknown as KnowledgeBase;
+    const used: KnowledgeUse[][] = [];
+    const tools = knowledgeTools(knowledge, scope, (uses) => used.push(uses));
+    await tools.search_knowledge.execute!({ query: 'database' }, {} as never);
+    await tools.get_knowledge.execute!(
+      { id: '11111111-1111-4111-8111-111111111111' },
+      {} as never,
+    );
+    await tools.read_knowledge.execute!(
+      { id: '22222222-2222-4222-8222-222222222222' },
+      {} as never,
+    );
+    await tools.read_knowledge.execute!(
+      { id: '22222222-2222-4222-8222-222222222222', next: 'n' },
+      {} as never,
+    );
+    expect(used).toEqual([
+      [
+        {
+          source: 'seshat',
+          refId: '11111111-1111-4111-8111-111111111111',
+          version: 3,
+          kind: 'decision',
+          title: 'Use Postgres',
+          use: 'found',
+        },
+      ],
+      [
+        {
+          source: 'seshat',
+          refId: '11111111-1111-4111-8111-111111111111',
+          version: 3,
+          kind: 'decision',
+          title: 'Use Postgres',
+          use: 'read',
+        },
+      ],
+      [
+        {
+          source: 'seshat',
+          refId: '22222222-2222-4222-8222-222222222222',
+          version: null,
+          kind: null,
+          title: null,
+          use: 'read',
+        },
+      ],
+    ]);
+  });
+
+  it('keeps at most 500 pieces per execution, and repeats of those it keeps', async () => {
+    const written: KnowledgeUse[] = [];
+    const activity = new ExecutionActivity(
+      'execution',
+      () => Promise.resolve(),
+      (_, uses) => {
+        written.push(...uses);
+        return Promise.resolve();
+      },
+    );
+    const use = (refId: string): KnowledgeUse => ({
+      source: 'seshat',
+      refId,
+      version: 1,
+      kind: null,
+      title: null,
+      use: 'found',
+    });
+    activity.knowledgeUsed(Array.from({ length: 501 }, (_, i) => use(`r${i}`)));
+    activity.knowledgeUsed([use('r0'), use('r500')]);
+    await activity.flush();
+    expect(written).toHaveLength(501);
+    expect(written.at(-1)?.refId).toBe('r0');
   });
 });

@@ -61,6 +61,39 @@ export const zUnreadCount = z.object({
   unread: z.int().gte(0),
 });
 
+/**
+ * How a type's notifications are emailed: `default` (as Aether-os
+ * decides, `defaultDelivery`), `immediate` (each on its own, as it
+ * happens), `digest` (gathered into one email a day, at `digestHour`)
+ * or `off` (the inbox only).
+ *
+ */
+export const zEmailDelivery = z.enum(['default', 'immediate', 'digest', 'off']);
+
+export const zEmailPreference = z.object({
+  type: zNotificationType,
+  delivery: zEmailDelivery,
+});
+
+export const zEmailPreferenceResponse = z.object({
+  type: zNotificationType,
+  delivery: zEmailDelivery,
+  defaultDelivery: z.enum(['immediate', 'off']),
+});
+
+export const zSetNotificationPreferencesRequest = z.object({
+  email: z.array(zEmailPreference).max(50),
+  digestHour: z.int().gte(0).lte(23).optional().default(8),
+  timeZone: z.string().min(1).max(64).optional().default('UTC'),
+});
+
+export const zNotificationPreferences = z.object({
+  email: z.array(zEmailPreferenceResponse),
+  digestHour: z.int().gte(0).lte(23),
+  timeZone: z.string(),
+  updatedAt: z.iso.datetime().nullable(),
+});
+
 export const zReadAllResponse = z.object({
   read: z.int().gte(0),
 });
@@ -188,3 +221,24 @@ export const zUnreadNotificationPath = z.object({
  * OK
  */
 export const zUnreadNotificationResponse = zNotificationResponse;
+
+export const zGetNotificationPreferencesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Every type, in the enum's order
+ */
+export const zGetNotificationPreferencesResponse = zNotificationPreferences;
+
+export const zSetNotificationPreferencesBody =
+  zSetNotificationPreferencesRequest;
+
+export const zSetNotificationPreferencesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zSetNotificationPreferencesResponse = zNotificationPreferences;

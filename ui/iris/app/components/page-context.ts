@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { createElement, useCallback, useEffect, useSyncExternalStore } from "react";
 
 /**
  * What the page shows the person, for the copilot (docs/interaction.md,
@@ -51,4 +51,43 @@ export function CopilotPageContext({
 }) {
   usePageContext(description, value);
   return null;
+}
+
+// --- Where a page wants the copilot inline (docs/interaction.md) ---
+
+let slot: HTMLElement | null = null;
+const slotListeners = new Set<() => void>();
+
+function setSlot(next: HTMLElement | null) {
+  slot = next;
+  for (const listener of slotListeners) listener();
+}
+
+/**
+ * A place in the page for the copilot's conversation (the task page has
+ * one): while it's shown, the copilot renders there instead of in its
+ * sidebar, still one conversation.
+ */
+export function InlineCopilotSlot({ className }: { className?: string }) {
+  const ref = useCallback((element: HTMLDivElement | null) => {
+    if (element) {
+      setSlot(element);
+      return () => {
+        if (slot === element) setSlot(null);
+      };
+    }
+  }, []);
+  return createElement("div", { ref, className });
+}
+
+/** The page's place for the copilot, if it has one now. */
+export function useInlineCopilotSlot(): HTMLElement | null {
+  return useSyncExternalStore(
+    (listener) => {
+      slotListeners.add(listener);
+      return () => slotListeners.delete(listener);
+    },
+    () => slot,
+    () => null,
+  );
 }

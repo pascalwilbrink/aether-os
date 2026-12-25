@@ -1150,6 +1150,41 @@ export type ArtifactPage = PageMeta & {
     items: Array<ArtifactResponse>;
 };
 
+export type KnowledgeUse = {
+    executionId: string;
+    /**
+     * `seshat`: a project knowledge item; `episteme`: a concept of the organization's vocabulary.
+     */
+    source: 'seshat' | 'episteme';
+    /**
+     * The knowledge item's ID (Seshat), or the concept's resource ID (Episteme).
+     */
+    refId: string;
+    /**
+     * The item's or concept's version it got; null when the tool didn't say.
+     */
+    version: number | null;
+    /**
+     * A knowledge item's type (decision, document, …), or `concept`.
+     */
+    kind: string | null;
+    title: string | null;
+    /**
+     * `read`: the agent opened it; `found`: it only came back in a search.
+     */
+    use: 'found' | 'read';
+    /**
+     * How many tool calls returned it.
+     */
+    uses: number;
+    firstUsedAt: string;
+    lastUsedAt: string;
+};
+
+export type KnowledgeUsePage = PageMeta & {
+    items: Array<KnowledgeUse>;
+};
+
 /**
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
@@ -3840,6 +3875,68 @@ export type ListExecutionEventsResponses = {
 };
 
 export type ListExecutionEventsResponse = ListExecutionEventsResponses[keyof ListExecutionEventsResponses];
+
+export type ListTaskKnowledgeUsedData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        projectId: string;
+        taskId: string;
+    };
+    query?: {
+        /**
+         * Page size.
+         */
+        limit?: number;
+        /**
+         * Opaque cursor from the previous page's `nextCursor`; leave it out for
+         * the first page. A cursor only works with the filters it was made with
+         * (otherwise `400 INVALID_CURSOR`).
+         *
+         */
+        cursor?: string;
+    };
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used';
+};
+
+export type ListTaskKnowledgeUsedErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type ListTaskKnowledgeUsedError = ListTaskKnowledgeUsedErrors[keyof ListTaskKnowledgeUsedErrors];
+
+export type ListTaskKnowledgeUsedResponses = {
+    /**
+     * In the order first used
+     */
+    200: KnowledgeUsePage;
+};
+
+export type ListTaskKnowledgeUsedResponse = ListTaskKnowledgeUsedResponses[keyof ListTaskKnowledgeUsedResponses];
 
 export type GetTaskTreeBudgetData = {
     body?: never;

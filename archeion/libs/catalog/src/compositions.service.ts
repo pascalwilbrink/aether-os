@@ -1,0 +1,249 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+
+import { ProblemException, type ApiTypes } from '@archeion/core';
+import {
+  compose,
+  CompositionError,
+  type CatalogVersion,
+  type CompositionCatalog,
+  type Composition,
+  type ItemKind,
+} from '@archeion/composition';
+import {
+  checkPackage,
+  parseRef,
+  PackageStore,
+  sha256,
+  textOf,
+  unzipPackage,
+  type PackageCheck,
+} from '@archeion/packages';
+import { RenderAborted, Renderer } from '@archeion/rendering';
+
+import { kindOfRef, type CatalogKind } from './catalog-kind.js';
+import type { CatalogVersionEntity } from './catalog-version.entity.js';
+import { CatalogVersionsService } from './catalog-versions.service.js';
+import { CatalogService } from './catalog.service.js';
+import { highestSatisfying } from './dependencies.js';
+
+/** The files a render returns inline: 5 MiB. */
+export const INLINE_RENDER_BYTES = 5 * 1024 * 1024;
+
+/** Packages read from Loculus, kept by checksum (they never change). */
+const CACHED_PACKAGES = 50;
+
+const refKind = (kind: CatalogKind): ItemKind =>
+  kind === 'template' ? 'template' : 'starter-kit';
+
+/**
+ * Composing and rendering (`POST …/compositions`, `POST …/renders`): the
+ * root version found, the catalog offered to `compose` (the organization's
+ * active items' published and deprecated versions, packages read from
+ * Loculus), and the result shaped for the API. Nothing is kept.
+ */
+@Injectable()
+export class CompositionsService {
+  private readonly packages = new Map<string, PackageCheck>();
+
+  constructor(
+    private readonly versions: CatalogVersionsService,
+    private readonly catalog: CatalogService,
+    private readonly store: PackageStore,
+  ) {}
+
+  async compose(
+    organizationId: string,
+    request: ApiTypes.RenderRequest,
+    withContents: boolean,
+  ): Promise<ApiTypes.CompositionResponse> {
+    const root = await this.root(organizationId, request.source);
+    const renderer = new Renderer();
+    let composition: Composition;
+    try {
+      composition = await compose(
+        this.offer(organizationId),
+        renderer,
+        root,
+        request.parameters ?? {},
+      );
+    } catch (error) {
+      if (error instanceof CompositionError) {
+        throw new ProblemException(409, error.code, error.message, {
+          problems: error.problems,
+        });
+      }
+      if (error instanceof RenderAborted) {
+        throw new ProblemException(
+          409,
+          'RENDER_FAILED',
+          'A template ran over what rendering allows.',
+          { problems: [{ path: error.item, message: error.message }] },
+        );
+      }
+      throw error;
+    } finally {
+      await renderer.close();
+    }
+    if (withContents) {
+      const total = composition.files.reduce(
+        (sum, file) => sum + file.bytes.byteLength,
+        0,
+      );
+      if (total > INLINE_RENDER_BYTES) {
+        throw new ProblemException(
+          409,
+          'RENDER_TOO_LARGE',
+          `The files are ${total} bytes; a render returns at most ${INLINE_RENDER_BYTES} (5 MiB).`,
+          { problems: [] },
+        );
+      }
+    }
+    return {
+      nodes: composition.nodes,
+      resources: composition.resources.map((resource) => ({
+        key: resource.key,
+        origin: resource.origin,
+        service: resource.service,
+        type: resource.type,
+        request: resource.request,
+        dependsOn: resource.dependsOn,
+      })),
+      files: composition.files.map((file) => {
+        const text = textOf(file.bytes);
+        return {
+          path: file.path,
+          origin: file.origin,
+          sizeBytes: file.bytes.byteLength,
+          sha256: file.sha256,
+          encoding: text === null ? 'base64' : 'utf8',
+          conflicts: file.conflicts,
+          ...(withContents
+            ? {
+                content: text ?? Buffer.from(file.bytes).toString('base64'),
+              }
+            : {}),
+        };
+      }),
+      inputsSha256: composition.inputsSha256,
+      outputSha256: composition.outputSha256,
+    };
+  }
+
+  /** The version composed: by ID (any status, the organization's), or a ref's highest published version. */
+  private async root(
+    organizationId: string,
+    source: ApiTypes.RenderRequest['source'],
+  ): Promise<CatalogVersion> {
+    if ((source.versionId === undefined) === (source.ref === undefined)) {
+      throw new BadRequestException(
+        'source: exactly one of versionId and ref.',
+      );
+    }
+    if (source.versionId !== undefined) {
+      const { version, item } = await this.versions.findInOrganization(
+        organizationId,
+        source.versionId,
+      );
+      return this.toVersion(version, item.name);
+    }
+    const ref = parseRef(source.ref as string);
+    if (!ref) {
+      throw new BadRequestException(
+        'source.ref: template:<name>@<range> or starter-kit:<name>@<range>.',
+      );
+    }
+    const offered = await this.offer(organizationId).versions(
+      ref.kind,
+      ref.name,
+    );
+    const chosen = highestSatisfying(
+      offered.filter((v) => v.status === 'published').map((v) => v.version),
+      ref.range,
+    );
+    const version = offered.find((v) => v.version === chosen);
+    if (!version) {
+      throw new NotFoundException(
+        `No published version of ${ref.kind} ${ref.name} satisfies ${ref.range}.`,
+      );
+    }
+    return version;
+  }
+
+  private offer(organizationId: string): CompositionCatalog {
+    return {
+      versions: async (kind, name) => {
+        const item = await this.catalog.findActiveByName(
+          kindOfRef(kind),
+          organizationId,
+          name,
+        );
+        if (!item) return [];
+        const found = await this.versions.offered(item.id);
+        return found.map((entity) => this.toVersion(entity, item.name));
+      },
+      load: (version) => this.load(organizationId, version),
+    };
+  }
+
+  private toVersion(
+    entity: CatalogVersionEntity,
+    name: string,
+  ): CatalogVersion & { fileId: string } {
+    return {
+      versionId: entity.id,
+      kind: refKind(entity.kind),
+      name,
+      version: entity.version,
+      status: entity.status,
+      sha256: entity.packageSha256,
+      fileId: entity.packageFileId,
+    };
+  }
+
+  /** A package read from Loculus and checked again; kept by checksum. */
+  private async load(
+    organizationId: string,
+    version: CatalogVersion,
+  ): Promise<PackageCheck> {
+    const cached = this.packages.get(version.sha256);
+    if (cached) {
+      this.packages.delete(version.sha256);
+      this.packages.set(version.sha256, cached);
+      return cached;
+    }
+    const fileId = (version as CatalogVersion & { fileId?: string }).fileId;
+    if (!fileId) {
+      throw new ServiceUnavailableException(
+        `The package of ${version.name}@${version.version} can't be found.`,
+      );
+    }
+    const zip = await this.store.get(organizationId, fileId);
+    if (sha256(zip) !== version.sha256) {
+      throw new ServiceUnavailableException(
+        `The package of ${version.name}@${version.version} doesn't match its checksum.`,
+      );
+    }
+    const check = checkPackage(
+      [...unzipPackage(zip)].map(([path, bytes]) => ({
+        path,
+        content: Buffer.from(bytes).toString('base64'),
+        encoding: 'base64' as const,
+      })),
+    );
+    if (check.problems.length > 0) {
+      throw new ServiceUnavailableException(
+        `The package of ${version.name}@${version.version} can't be read again: ${check.problems[0].message}`,
+      );
+    }
+    if (this.packages.size >= CACHED_PACKAGES) {
+      this.packages.delete(this.packages.keys().next().value as string);
+    }
+    this.packages.set(version.sha256, check);
+    return check;
+  }
+}

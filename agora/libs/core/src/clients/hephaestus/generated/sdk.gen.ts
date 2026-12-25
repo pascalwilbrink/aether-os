@@ -115,6 +115,9 @@ import type {
   ListTaskExecutionsData,
   ListTaskExecutionsErrors,
   ListTaskExecutionsResponses,
+  ListTaskKnowledgeUsedData,
+  ListTaskKnowledgeUsedErrors,
+  ListTaskKnowledgeUsedResponses,
   ListTasksData,
   ListTasksErrors,
   ListTasksResponses,
@@ -787,6 +790,35 @@ export const listExecutionEvents = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/executions/{executionId}/events',
+    ...options,
+  });
+
+/**
+ * The knowledge the task's executions used (../docs/knowledge.md,
+ * Search): each project knowledge item (Seshat) and concept (Episteme)
+ * its agent's knowledge tools returned, once per execution and version,
+ * in the order first used. `read` means the agent opened it
+ * (`get_knowledge`, `read_knowledge`, or a concept's definition from
+ * `define_term` or `related_concepts`); `found` that it only came back
+ * in a search (`search_knowledge`). Knowledge pinned on the task is the
+ * task's `context`, not repeated here. Titles are as they were when
+ * used. At most 500 entries per execution are kept.
+ *
+ */
+export const listTaskKnowledgeUsed = <ThrowOnError extends boolean = false>(
+  options: Options<ListTaskKnowledgeUsedData, ThrowOnError>,
+): RequestResult<
+  ListTaskKnowledgeUsedResponses,
+  ListTaskKnowledgeUsedErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListTaskKnowledgeUsedResponses,
+    ListTaskKnowledgeUsedErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used',
     ...options,
   });
 

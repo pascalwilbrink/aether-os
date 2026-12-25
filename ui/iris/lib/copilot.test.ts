@@ -10,6 +10,10 @@ import {
   copilotReviewOf,
   copilotTaskActionOf,
   taskPageContext,
+  copilotHomeKey,
+  copilotHomeOf,
+  copilotOrganizationHref,
+  isProjectPath,
 } from "./copilot";
 
 const project = {
@@ -180,5 +184,40 @@ describe("actions the copilot proposes", () => {
       "error",
     );
     expect(copilotReviewOf({ taskId: id, artifactId, decision: "merge" })).toHaveProperty("error");
+  });
+});
+
+describe("the copilot outside projects", () => {
+  const ORG_ID = "0193a1b2-c3d4-7e5f-8a9b-0000000000a1";
+  const P1 = "0193a1b2-c3d4-7e5f-8a9b-0000000000b1";
+  const P2 = "0193a1b2-c3d4-7e5f-8a9b-0000000000b2";
+
+  it("holds its conversation in the remembered project while it's offered, else the first", () => {
+    const projects = [{ id: P1 }, { id: P2 }];
+    expect(copilotHomeKey(ORG_ID)).toBe(`iris-copilot-home:${ORG_ID}`);
+    expect(copilotHomeOf(P2, projects)).toBe(P2);
+    expect(copilotHomeOf("gone", projects)).toBe(P1);
+    expect(copilotHomeOf(null, projects)).toBe(P1);
+    expect(copilotHomeOf(P1, [])).toBeNull();
+  });
+
+  it("leaves a project's pages to the project's own copilot", () => {
+    expect(isProjectPath(`/orgs/${ORG_ID}/projects/${P1}`)).toBe(true);
+    expect(isProjectPath(`/orgs/${ORG_ID}/projects/${P1}/tasks/x`)).toBe(true);
+    expect(isProjectPath(`/orgs/${ORG_ID}/projects`)).toBe(false);
+    expect(isProjectPath(`/orgs/${ORG_ID}/knowledge`)).toBe(false);
+  });
+
+  it("opens only the organization's own pages", () => {
+    expect(copilotOrganizationHref(ORG_ID, "")).toEqual({ href: `/orgs/${ORG_ID}` });
+    expect(copilotOrganizationHref(ORG_ID, `knowledge/${P1}`)).toEqual({
+      href: `/orgs/${ORG_ID}/knowledge/${P1}`,
+    });
+    expect(copilotOrganizationHref(ORG_ID, `/orgs/${ORG_ID}/work`)).toEqual({
+      href: `/orgs/${ORG_ID}/work`,
+    });
+    for (const refused of ["notifications/x", "agents/not-a-uuid", "../other", "https://x", "settings"]) {
+      expect(copilotOrganizationHref(ORG_ID, refused)).toHaveProperty("error");
+    }
   });
 });

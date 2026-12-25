@@ -1,4 +1,4 @@
-import type { Artifact, Execution, Task, TaskStatus } from "./api";
+import type { Artifact, Execution, KnowledgeUse, Task, TaskStatus } from "./api";
 
 type Tone = "neutral" | "active" | "waiting" | "good" | "bad";
 
@@ -213,4 +213,51 @@ export function taskContextOf(
   return {
     context: unique.map((itemId) => ({ kind: "knowledge" as const, itemId })),
   };
+}
+
+/** A piece of knowledge an execution used, as the task page lists it. */
+export interface KnowledgeUsed {
+  key: string;
+  label: string;
+  /** The item's type, or "concept". */
+  kind: string | null;
+  version: number | null;
+  href: string;
+  uses: number;
+}
+
+/**
+ * The knowledge each execution used (docs/knowledge.md, Search), newest
+ * execution first: what the agent opened, and what only came back in its
+ * searches. Project items link to the project's Knowledge page, concepts to
+ * the organization's.
+ */
+export function knowledgeUsedByExecution(
+  executions: readonly Pick<Execution, "id" | "number">[],
+  uses: readonly KnowledgeUse[],
+  paths: { project: string; organization: string },
+): { executionId: string; number: number; read: KnowledgeUsed[]; found: KnowledgeUsed[] }[] {
+  const shown = (use: KnowledgeUse): KnowledgeUsed => ({
+    key: `${use.source}:${use.refId}:${use.version ?? 0}`,
+    label: use.title ?? (use.source === "episteme" ? "A concept" : "A knowledge item"),
+    kind: use.kind,
+    version: use.version,
+    href:
+      use.source === "episteme"
+        ? `${paths.organization}/knowledge/${use.refId}`
+        : `${paths.project}/knowledge/${use.refId}`,
+    uses: use.uses,
+  });
+  return [...executions]
+    .sort((a, b) => b.number - a.number)
+    .map((execution) => {
+      const own = uses.filter((use) => use.executionId === execution.id);
+      return {
+        executionId: execution.id,
+        number: execution.number,
+        read: own.filter((use) => use.use === "read").map(shown),
+        found: own.filter((use) => use.use === "found").map(shown),
+      };
+    })
+    .filter((group) => group.read.length + group.found.length > 0);
 }

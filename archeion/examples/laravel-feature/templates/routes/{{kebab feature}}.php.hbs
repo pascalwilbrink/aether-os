@@ -1,0 +1,11 @@
+<?php
+
+use {{namespace}}\Http\Controllers\\{{pascal feature}}Controller;
+use Illuminate\Support\Facades\Route;
+
+// Require this file from routes/web.php or routes/api.php.
+Route::prefix('{{default routePrefix (kebab feature)}}')->group(function (): void {
+    Route::get('/', [{{pascal feature}}Controller::class, 'index']);
+    Route::post('/', [{{pascal feature}}Controller::class, 'store']);
+    Route::get('/{id}', [{{pascal feature}}Controller::class, 'show'])->whereNumber('id');
+});
