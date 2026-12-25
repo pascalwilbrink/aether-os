@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Artifact, Execution } from "./api";
+import type { Artifact, Execution, KnowledgeUse } from "./api";
 import {
   agentReviewLabel,
   artifactsByExecution,
@@ -19,6 +19,7 @@ import {
   TASK_STATUSES,
   taskActions,
   taskContextOf,
+  knowledgeUsedByExecution,
 } from "./tasks";
 
 describe("task helpers", () => {
@@ -217,5 +218,57 @@ describe("what a review still needs", () => {
         reason: "No key",
       }),
     ).toEqual({ text: "not reviewed. No key.", attention: true });
+  });
+});
+
+describe("the knowledge executions used", () => {
+  const use = (overrides: Partial<KnowledgeUse>): KnowledgeUse => ({
+    executionId: "e1",
+    source: "seshat",
+    refId: "r1",
+    version: 2,
+    kind: "decision",
+    title: "Use Postgres",
+    use: "read",
+    uses: 1,
+    firstUsedAt: "2026-12-25T10:00:00Z",
+    lastUsedAt: "2026-12-25T10:00:00Z",
+    ...overrides,
+  });
+
+  it("groups it per execution, newest first, read apart from found, linked where it lives", () => {
+    const groups = knowledgeUsedByExecution(
+      [
+        { id: "e1", number: 1 },
+        { id: "e2", number: 2 },
+        { id: "e3", number: 3 },
+      ],
+      [
+        use({}),
+        use({ refId: "r2", use: "found", title: null, kind: null, version: null }),
+        use({ executionId: "e2", source: "episteme", refId: "c1", kind: "concept", title: "P1 incident" }),
+      ],
+      { project: "/p", organization: "/o" },
+    );
+    expect(groups).toEqual([
+      {
+        executionId: "e2",
+        number: 2,
+        read: [
+          { key: "episteme:c1:2", label: "P1 incident", kind: "concept", version: 2, href: "/o/knowledge/c1", uses: 1 },
+        ],
+        found: [],
+      },
+      {
+        executionId: "e1",
+        number: 1,
+        read: [
+          { key: "seshat:r1:2", label: "Use Postgres", kind: "decision", version: 2, href: "/p/knowledge/r1", uses: 1 },
+        ],
+        found: [
+          { key: "seshat:r2:0", label: "A knowledge item", kind: null, version: null, href: "/p/knowledge/r2", uses: 1 },
+        ],
+      },
+    ]);
   });
 });

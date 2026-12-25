@@ -34,6 +34,9 @@ import {
 import { ExecutionEntity } from './execution.entity.js';
 import { ExecutionEventEntity } from './execution-event.entity.js';
 import { ExecutionEventsService } from './execution-events.service.js';
+import { ExecutionKnowledgeEntity } from './execution-knowledge.entity.js';
+import { ExecutionKnowledgeService } from './execution-knowledge.service.js';
+import { KnowledgeUsedController } from './knowledge-used.controller.js';
 import { agentTracing } from './agent-tracing.js';
 import { MastraAgentRuntime } from './mastra-agent-runtime.js';
 import { ExecutionMapper } from './execution.mapper.js';
@@ -87,6 +90,7 @@ import {
     TypeOrmModule.forFeature([
       ExecutionEntity,
       ExecutionEventEntity,
+      ExecutionKnowledgeEntity,
       RoutineRunEntity,
     ]),
     SecretsModule,
@@ -101,6 +105,7 @@ import {
   ],
   controllers: [
     ExecutionsController,
+    KnowledgeUsedController,
     RoutineCredentialsController,
     RoutineRunsController,
   ],
@@ -314,6 +319,7 @@ import {
     ExecutionsService,
     ExecutionHistory,
     ExecutionEventsService,
+    ExecutionKnowledgeService,
     ExecutionReaper,
     ExecutionPreparer,
     Verifier,

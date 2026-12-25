@@ -14,6 +14,25 @@ export type NewExecutionEvent = Omit<
   'id' | 'executionId' | 'sequence' | 'createdAt'
 >;
 
+/** Knowledge an execution's tools returned (docs/knowledge.md, Search). */
+export interface KnowledgeUse {
+  source: 'seshat' | 'episteme';
+  refId: string;
+  version: number | null;
+  kind: string | null;
+  title: string | null;
+  use: 'found' | 'read';
+}
+
+/** Distinct pieces of knowledge one execution keeps. */
+export const MAX_KNOWLEDGE_PER_EXECUTION = 500;
+
+/** Where knowledge used goes (the table, merging repeats; or memory in tests). */
+export type KnowledgeUseWriter = (
+  executionId: string,
+  uses: KnowledgeUse[],
+) => Promise<void>;
+
 /** Where the events go (the table, numbering them; or memory in tests). */
 export type ExecutionEventWriter = (
   executionId: string,
@@ -30,11 +49,45 @@ export class ExecutionActivity {
   private readonly logger = new Logger(ExecutionActivity.name);
   private recorded = 0;
   private writing: Promise<void> = Promise.resolve();
+  private readonly knowledgeSeen = new Set<string>();
 
   constructor(
     readonly executionId: string,
     private readonly write: ExecutionEventWriter,
+    private readonly writeKnowledge?: KnowledgeUseWriter,
   ) {}
+
+  /**
+   * Knowledge a tool call returned: kept per execution, item and version,
+   * `read` winning over `found` (docs/knowledge.md, Search). Never throws.
+   */
+  knowledgeUsed(uses: readonly KnowledgeUse[]): void {
+    const write = this.writeKnowledge;
+    if (!write) {
+      return;
+    }
+    const kept = uses.filter((use) => {
+      const key = `${use.source}:${use.refId}:${use.version ?? 0}`;
+      if (this.knowledgeSeen.has(key)) {
+        return true;
+      }
+      if (this.knowledgeSeen.size >= MAX_KNOWLEDGE_PER_EXECUTION) {
+        return false;
+      }
+      this.knowledgeSeen.add(key);
+      return true;
+    });
+    if (kept.length === 0) {
+      return;
+    }
+    this.writing = this.writing
+      .then(() => write(this.executionId, kept))
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `The knowledge execution ${this.executionId} used could not be kept: ${String(error)}`,
+        );
+      });
+  }
 
   log(message: string, level: ExecutionEventLevel = 'info'): void {
     this.record({

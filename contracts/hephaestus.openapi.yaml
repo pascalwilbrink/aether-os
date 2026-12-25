@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.40.0
+  version: 0.41.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -855,6 +855,39 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ExecutionEventPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [tasks]
+      operationId: listTaskKnowledgeUsed
+      x-permission: "`task:read` in the project"
+      description: |
+        The knowledge the task's executions used (../docs/knowledge.md,
+        Search): each project knowledge item (Seshat) and concept (Episteme)
+        its agent's knowledge tools returned, once per execution and version,
+        in the order first used. `read` means the agent opened it
+        (`get_knowledge`, `read_knowledge`, or a concept's definition from
+        `define_term` or `related_concepts`); `found` that it only came back
+        in a search (`search_knowledge`). Knowledge pinned on the task is the
+        task's `context`, not repeated here. Titles are as they were when
+        used. At most 500 entries per execution are kept.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: In the order first used
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeUsePage" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -3323,6 +3356,45 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/ArtifactResponse" }
+    KnowledgeUse:
+      type: object
+      additionalProperties: false
+      required:
+        [executionId, source, refId, version, kind, title, use, uses, firstUsedAt, lastUsedAt]
+      properties:
+        executionId: { type: string, format: uuid }
+        source:
+          type: string
+          enum: [seshat, episteme]
+          description: "`seshat`: a project knowledge item; `episteme`: a concept of the organization's vocabulary."
+        refId:
+          type: string
+          format: uuid
+          description: The knowledge item's ID (Seshat), or the concept's resource ID (Episteme).
+        version:
+          type: [integer, "null"]
+          minimum: 1
+          description: The item's or concept's version it got; null when the tool didn't say.
+        kind:
+          type: [string, "null"]
+          description: A knowledge item's type (decision, document, …), or `concept`.
+        title: { type: [string, "null"], maxLength: 300 }
+        use:
+          type: string
+          enum: [found, read]
+          description: "`read`: the agent opened it; `found`: it only came back in a search."
+        uses: { type: integer, minimum: 1, description: How many tool calls returned it. }
+        firstUsedAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
+    KnowledgeUsePage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/KnowledgeUse" }
     ExecutionEventType:
       type: string
       description: |

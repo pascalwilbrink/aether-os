@@ -11,6 +11,7 @@ import {
 } from './execution-activity.js';
 import { ExecutionEventEntity } from './execution-event.entity.js';
 import { ExecutionHistory } from './execution-history.js';
+import { ExecutionKnowledgeService } from './execution-knowledge.service.js';
 
 /**
  * Executions' activity logs (docs/tasks.md, Activity): the runner and the
@@ -23,12 +24,15 @@ export class ExecutionEventsService {
     @InjectRepository(ExecutionEventEntity)
     private readonly events: Repository<ExecutionEventEntity>,
     private readonly history: ExecutionHistory,
+    private readonly knowledge: ExecutionKnowledgeService,
   ) {}
 
   /** An execution's activity log, to record into. */
   activityFor(executionId: string): ExecutionActivity {
-    return new ExecutionActivity(executionId, (id, event) =>
-      this.append(id, event),
+    return new ExecutionActivity(
+      executionId,
+      (id, event) => this.append(id, event),
+      (id, uses) => this.knowledge.record(id, uses),
     );
   }
 

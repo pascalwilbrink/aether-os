@@ -11,6 +11,7 @@ import {
   getTask,
   getTaskTreeBudget,
   listArtifacts,
+  listKnowledgeUsed,
   listExecutionEvents,
   listExecutions,
 } from "@/lib/api/hephaestus";
@@ -34,6 +35,7 @@ import {
   formatCount,
   formatTime,
   networkLabel,
+  knowledgeUsedByExecution,
   taskActions,
 } from "@/lib/tasks";
 
@@ -461,6 +463,16 @@ async function TaskView({
         />
       ) : null}
 
+      {executions.items.length > 0 ? (
+        <Suspense fallback={null}>
+          <KnowledgeUsedSection
+            token={token}
+            ref_={ref}
+            executions={executions.items}
+          />
+        </Suspense>
+      ) : null}
+
       {refused.length > 0 ? (
         <section className="space-y-2">
           <h2 className="font-medium">Blocked hosts</h2>
@@ -577,6 +589,82 @@ async function ActivityLoader({
       url={`${path}/executions/${execution.id}/events`}
       initial={initial}
     />
+  );
+}
+
+/**
+ * The knowledge each execution used (docs/knowledge.md, Search): what its
+ * agent opened, and what only came back in its searches; knowledge pinned on
+ * the task is in its brief. Hephaestus not answering leaves it out.
+ */
+async function KnowledgeUsedSection({
+  token,
+  ref_,
+  executions,
+}: {
+  token: string;
+  ref_: { organizationId: string; projectId: string; taskId: string };
+  executions: Execution[];
+}) {
+  const uses = await listKnowledgeUsed(
+    token,
+    ref_.organizationId,
+    ref_.projectId,
+    ref_.taskId,
+  ).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
+  if (!uses) return null;
+  const groups = knowledgeUsedByExecution(executions, uses, {
+    project: `/orgs/${ref_.organizationId}/projects/${ref_.projectId}`,
+    organization: `/orgs/${ref_.organizationId}`,
+  });
+  if (groups.length === 0) return null;
+  const line = (item: (typeof groups)[number]["read"][number]) => (
+    <li key={item.key}>
+      <Link href={item.href} className="underline">
+        {item.label}
+      </Link>
+      <span className="text-xs text-zinc-500">
+        {item.kind ? ` · ${item.kind}` : ""}
+        {item.version ? ` · version ${item.version}` : ""}
+        {item.uses > 1 ? ` · ${item.uses} times` : ""}
+      </span>
+    </li>
+  );
+  return (
+    <section id="knowledge-used" className="space-y-3">
+      <h2 className="font-medium">Knowledge used</h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        What the agent&apos;s knowledge tools gave it, per execution: the
+        project&apos;s knowledge and the organization&apos;s concepts.
+      </p>
+      {groups.map((group) => (
+        <div key={group.executionId} className="space-y-1 text-sm">
+          <h3 className="text-xs font-medium text-zinc-500">
+            Execution {group.number}
+          </h3>
+          {group.read.length > 0 ? (
+            <ul className="list-disc space-y-0.5 pl-5">{group.read.map(line)}</ul>
+          ) : (
+            <p className="text-zinc-600 dark:text-zinc-400">
+              It opened nothing.
+            </p>
+          )}
+          {group.found.length > 0 ? (
+            <details>
+              <summary className="cursor-pointer text-xs text-zinc-600 dark:text-zinc-400">
+                Also found in its searches ({group.found.length})
+              </summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {group.found.map(line)}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ))}
+    </section>
   );
 }
 

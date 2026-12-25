@@ -11,6 +11,7 @@ import type {
   Artifact,
   Execution,
   ExecutionEventPage,
+  KnowledgeUse,
   Task,
   TaskStatus,
   TaskTemplate,
@@ -133,6 +134,28 @@ export const listArtifacts = (
     `${tasksOf(organizationId, projectId)}/${taskId}/artifacts?limit=100`,
     token,
   );
+
+/** The knowledge the task's executions used, in the order first used (at most 500). */
+export async function listKnowledgeUsed(
+  token: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+): Promise<KnowledgeUse[]> {
+  const items: KnowledgeUse[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 5; page++) {
+    const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+    const found: Page<KnowledgeUse> = await hephaestus<Page<KnowledgeUse>>(
+      `${tasksOf(organizationId, projectId)}/${taskId}/knowledge-used?limit=100${query}`,
+      token,
+    );
+    items.push(...found.items);
+    cursor = found.nextCursor;
+    if (!cursor) break;
+  }
+  return items;
+}
 
 export type ReviewDecision = "approve" | "reject" | "request-changes";
 

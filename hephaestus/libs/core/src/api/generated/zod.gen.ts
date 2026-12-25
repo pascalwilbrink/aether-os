@@ -684,6 +684,19 @@ export const zRequestChangesRequest = z.object({
     comments: z.array(zReviewComment).min(1).max(100)
 });
 
+export const zKnowledgeUse = z.object({
+    executionId: z.uuid(),
+    source: z.enum(['seshat', 'episteme']),
+    refId: z.uuid(),
+    version: z.int().gte(1).nullable(),
+    kind: z.string().nullable(),
+    title: z.string().max(300).nullable(),
+    use: z.enum(['found', 'read']),
+    uses: z.int().gte(1),
+    firstUsedAt: z.iso.datetime(),
+    lastUsedAt: z.iso.datetime()
+});
+
 /**
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
@@ -1364,6 +1377,10 @@ export const zArtifactPage = zPageMeta.and(z.object({
     items: z.array(zArtifactResponse)
 }));
 
+export const zKnowledgeUsePage = zPageMeta.and(z.object({
+    items: z.array(zKnowledgeUse)
+}));
+
 export const zExecutionPage = zPageMeta.and(z.object({
     items: z.array(zExecutionResponse)
 }));
@@ -1879,6 +1896,22 @@ export const zListExecutionEventsQuery = z.object({
  * Oldest first
  */
 export const zListExecutionEventsResponse = zExecutionEventPage;
+
+export const zListTaskKnowledgeUsedPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    taskId: z.uuid()
+});
+
+export const zListTaskKnowledgeUsedQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    cursor: z.string().min(1).max(1024).optional()
+});
+
+/**
+ * In the order first used
+ */
+export const zListTaskKnowledgeUsedResponse = zKnowledgeUsePage;
 
 export const zGetTaskTreeBudgetPath = z.object({
     organizationId: z.uuid(),

@@ -53,6 +53,7 @@ import { TaskPlanFailures1799000000000 } from './1799000000000-TaskPlanFailures.
 import { AgentReviews1799500000000 } from './1799500000000-AgentReviews.js';
 import { ToolServerVersions1797300000000 } from './1797300000000-ToolServerVersions.js';
 import { RoutineRuns1800000000000 } from './1800000000000-RoutineRuns.js';
+import { ExecutionKnowledge1800500000000 } from './1800500000000-ExecutionKnowledge.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -116,4 +117,5 @@ export const migrations = [
   TaskPlanFailures1799000000000,
   AgentReviews1799500000000,
   RoutineRuns1800000000000,
+  ExecutionKnowledge1800500000000,
 ];
