@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { WorkflowDefinition, WorkflowVersion } from "./api/kairos";
+import type {
+  WorkflowDefinition,
+  WorkflowStep,
+  WorkflowVersion,
+} from "./api/kairos";
 import {
   addStepToText,
   conditionText,
@@ -18,6 +22,14 @@ import {
   startedByText,
   stepOutline,
   waitingApprovals,
+  addStepAfter,
+  durationOf,
+  durationParts,
+  fieldSuggestions,
+  removeStep,
+  renameStep,
+  stepExits,
+  withExit,
 } from "./workflows";
 
 const triage: WorkflowDefinition = {
@@ -285,5 +297,143 @@ describe("editor", () => {
         { pointer: "/definition", parameter: null, detail: "Too many steps." },
       ]),
     ).toEqual(["steps › review › next: No step nope.", "Too many steps."]);
+  });
+});
+
+describe("the step-by-step editor", () => {
+  const chain = (): WorkflowDefinition => ({
+    start: "triage",
+    steps: {
+      triage: {
+        type: "task",
+        task: { title: "Triage", instructions: "Look" },
+        next: "approve",
+        onFailure: "stop",
+      },
+      approve: {
+        type: "approval",
+        title: "OK?",
+        next: "done",
+        onRejected: "stop",
+      },
+      done: { type: "end", outcome: "succeeded" },
+      stop: { type: "end", outcome: "failed" },
+    },
+  });
+
+  it("names each exit's field and changes one", () => {
+    const step = chain().steps.approve;
+    expect(stepExits(step).map(({ field, to }) => [field, to])).toEqual([
+      ["next", "done"],
+      ["onRejected", "stop"],
+    ]);
+    expect(withExit(step, "onRejected", null)).not.toHaveProperty(
+      "onRejected",
+    );
+    const branch: WorkflowStep = {
+      type: "branch",
+      cases: [{ when: { field: "a", equals: "b" }, next: "x" }],
+    };
+    expect(withExit(branch, "case:0", "y")).toMatchObject({
+      cases: [{ next: "y" }],
+    });
+    expect(withExit(branch, "otherwise", "z")).toMatchObject({
+      otherwise: "z",
+    });
+  });
+
+  it("renames a step everywhere it's named", () => {
+    const result = renameStep(chain(), "stop", "give-up");
+    expect("definition" in result && result.definition).toMatchObject({
+      start: "triage",
+      steps: {
+        triage: { onFailure: "give-up" },
+        approve: { onRejected: "give-up" },
+        "give-up": { type: "end" },
+      },
+    });
+    expect(
+      Object.keys("definition" in result ? result.definition.steps : {}),
+    ).toEqual(["triage", "approve", "done", "give-up"]);
+    expect(renameStep(chain(), "triage", "start-here")).toMatchObject({
+      definition: { start: "start-here" },
+    });
+    expect(renameStep(chain(), "triage", "done")).toEqual({
+      error: "There's already a step done.",
+    });
+    expect(renameStep(chain(), "triage", "Triage")).toHaveProperty("error");
+  });
+
+  it("removes a step, sending what went to it onward", () => {
+    const removed = removeStep(chain(), "approve");
+    expect(removed.steps.triage).toMatchObject({ next: "done" });
+    expect(removed.steps).not.toHaveProperty("approve");
+    // The start moves on too; an end has nowhere onward, so exits to it end the run.
+    expect(removeStep(chain(), "triage").start).toBe("approve");
+    expect(removeStep(chain(), "stop").steps.triage).not.toHaveProperty(
+      "onFailure",
+    );
+  });
+
+  it("adds a step after another, slotting it into the chain", () => {
+    const { definition, key } = addStepAfter(chain(), "wait", "triage");
+    expect(key).toBe("wait");
+    expect(definition.steps.triage).toMatchObject({ next: "wait" });
+    expect(definition.steps.wait).toMatchObject({
+      type: "wait",
+      next: "approve",
+    });
+    // With no steps, the first is the start.
+    const first = addStepAfter({ start: "", steps: {} }, "approval", null);
+    expect(first.definition.start).toBe("approval");
+    // An end goes nowhere.
+    expect(
+      addStepAfter(chain(), "end", "triage").definition.steps.end,
+    ).not.toHaveProperty("next");
+  });
+
+  it("reads a duration as one unit, or not", () => {
+    expect(durationParts("PT90M")).toEqual({ amount: 90, unit: "M" });
+    expect(durationParts("P2D")).toEqual({ amount: 2, unit: "D" });
+    expect(durationParts("PT1H30M")).toBeNull();
+    expect(durationParts(null)).toBeNull();
+    expect(durationOf(3, "H")).toBe("PT3H");
+    expect(durationOf(2, "D")).toBe("P2D");
+    expect(durationOf(0, "D")).toBeNull();
+  });
+});
+
+describe("fieldSuggestions", () => {
+  it("offers inputs, other steps' results and an event step's fields", () => {
+    const definition: WorkflowDefinition = {
+      start: "merged",
+      steps: {
+        merged: {
+          type: "event",
+          event: "proxenos.git.pull-request.updated",
+          next: "check",
+        },
+        check: {
+          type: "branch",
+          cases: [
+            {
+              when: { field: "trigger.input.topic", exists: true },
+              next: "merged",
+            },
+          ],
+        },
+      },
+    };
+    const names = fieldSuggestions(definition, "check", [
+      {
+        event: "proxenos.git.pull-request.updated",
+        fields: [{ name: "pullRequest.state" }],
+      },
+    ]).map(({ name }) => name);
+    expect(names).toContain("trigger.input.topic");
+    expect(names).toContain("steps.merged.outcome");
+    expect(names).toContain("steps.merged.pullRequest.state");
+    expect(names).not.toContain("steps.check.outcome");
+    expect(names).toContain("run.id");
   });
 });

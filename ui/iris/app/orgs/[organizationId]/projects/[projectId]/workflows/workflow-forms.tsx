@@ -14,12 +14,16 @@ import {
   definitionFromText,
   STEP_TYPES,
   stepOutline,
+  definitionText,
   type StepType,
 } from "@/lib/workflows";
+import type { WorkflowDefinition } from "@/lib/api/kairos";
+import type { CatalogueEvent } from "@/lib/automations";
 
 import type { FormState } from "../actions";
 
 import type { DefinitionFormState } from "./actions";
+import { StepsEditor } from "./steps-editor";
 
 type FormAction<S> = (state: S, form: FormData) => Promise<S>;
 
@@ -101,24 +105,147 @@ export function WorkflowDetailsForm({
 }
 
 /**
- * The definition editor: the JSON, buttons that add a step of each type
- * (with its fields to fill in), and the steps as they read, kept up to date
- * as it's typed. Saving changes the draft or makes a new one.
+ * The definition editor: step by step (a form per step, `StepsEditor`) or
+ * as JSON (with buttons adding a step of each type and the steps read back
+ * as sentences). Both send the same JSON. Saving changes the draft or
+ * makes a new one.
  */
 export function DefinitionEditor({
   action,
   initial,
   agents,
+  templates,
+  events,
   isDraft,
 }: {
   action: FormAction<DefinitionFormState>;
   initial: string;
   agents: { id: string; name: string }[];
+  templates: { id: string; name: string }[];
+  events: CatalogueEvent[];
   /** Whether saving changes a draft in place. */
   isDraft: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [text, setText] = useState(state.values?.definition ?? initial);
+  const startParsed = definitionFromText(text);
+  const [mode, setMode] = useState<"steps" | "json">(
+    "error" in startParsed ? "json" : "steps",
+  );
+  const [definition, setDefinition] = useState<WorkflowDefinition | null>(
+    "error" in startParsed ? null : startParsed.definition,
+  );
+  // Remounts the step forms when the definition comes back from the JSON.
+  const [generation, setGeneration] = useState(0);
+  const [modeError, setModeError] = useState<string | null>(null);
+
+  const toSteps = () => {
+    const parsed = definitionFromText(text);
+    if ("error" in parsed) {
+      setModeError(`${parsed.error} Fix it here first.`);
+      return;
+    }
+    setModeError(null);
+    setDefinition(parsed.definition);
+    setGeneration(generation + 1);
+    setMode("steps");
+  };
+  const toJson = () => {
+    if (definition) setText(definitionText(definition));
+    setModeError(null);
+    setMode("json");
+  };
+
+  return (
+    <form action={formAction} className="space-y-3">
+      <div
+        role="tablist"
+        aria-label="Edit the definition"
+        className="flex gap-1 text-sm"
+      >
+        {(
+          [
+            ["steps", "Step by step"],
+            ["json", "JSON"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            onClick={value === "steps" ? toSteps : toJson}
+            className={`rounded-md px-3 py-1 ${
+              mode === value
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {modeError ? <FormError error={modeError} /> : null}
+      {mode === "steps" && definition ? (
+        <>
+          <input
+            type="hidden"
+            name="definition"
+            value={definitionText(definition)}
+          />
+          <StepsEditor
+            key={generation}
+            definition={definition}
+            onChange={setDefinition}
+            options={{ agents, templates, events }}
+          />
+        </>
+      ) : (
+        <JsonDefinition text={text} setText={setText} agents={agents} />
+      )}
+      <FormError error={state.error} />
+      {state.problems?.length ? (
+        <ul className="list-disc space-y-1 pl-5 text-sm text-red-700 dark:text-red-300">
+          {state.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      ) : null}
+      {state.saved ? (
+        <p
+          role="status"
+          className="text-sm text-emerald-700 dark:text-emerald-300"
+        >
+          {state.saved}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="publish" />
+          Publish it (runs start the published version)
+        </label>
+        <button type="submit" disabled={pending} className={buttonClass}>
+          {pending
+            ? "Saving…"
+            : isDraft
+              ? "Save the draft"
+              : "Save as a new version"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The definition as JSON, buttons adding a step of each type, and the steps as sentences. */
+function JsonDefinition({
+  text,
+  setText,
+  agents,
+}: {
+  text: string;
+  setText: (text: string) => void;
+  agents: { id: string; name: string }[];
+}) {
   const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
   const [addError, setAddError] = useState<string | null>(null);
   const parsed = definitionFromText(text);
@@ -134,7 +261,7 @@ export function DefinitionEditor({
   };
 
   return (
-    <form action={formAction} className="space-y-3">
+    <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-zinc-600 dark:text-zinc-400">Add a step:</span>
         {STEP_TYPES.map(({ type, label, hint: what }) => (
@@ -197,36 +324,7 @@ export function DefinitionEditor({
           )}
         </div>
       </div>
-      <FormError error={state.error} />
-      {state.problems?.length ? (
-        <ul className="list-disc space-y-1 pl-5 text-sm text-red-700 dark:text-red-300">
-          {state.problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-        </ul>
-      ) : null}
-      {state.saved ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-700 dark:text-emerald-300"
-        >
-          {state.saved}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="publish" />
-          Publish it (runs start the published version)
-        </label>
-        <button type="submit" disabled={pending} className={buttonClass}>
-          {pending
-            ? "Saving…"
-            : isDraft
-              ? "Save the draft"
-              : "Save as a new version"}
-        </button>
-      </div>
-    </form>
+    </>
   );
 }
 

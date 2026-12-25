@@ -3,28 +3,23 @@
 import { useActionState, useState } from "react";
 
 import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { ConditionEditor } from "@/app/components/condition-editor";
 import {
   KnowledgePicker,
   type KnowledgeOption,
 } from "@/app/components/knowledge-picker";
 import {
   CONCURRENCY_POLICIES,
-  CONDITION_TESTS,
   CRON_PRESETS,
   EVENTS,
   FAILURE_REASONS,
   FORM_TRIGGERS,
   OUTCOMES,
   PERMISSIONS,
-  conditionOf,
-  conditionRows,
   concurrencyKeyFor,
   fieldsFor,
-  parseCondition,
   type AutomationFields,
   type CatalogueEvent,
-  type ConditionRow,
-  type ConditionRows,
   type FormTrigger,
 } from "@/lib/automations";
 
@@ -343,7 +338,7 @@ export function AutomationForm({
               )}
             </label>
             </div>
-            <ConditionEditor
+            <EventConditionEditor
               key={`when:${eventName}:${values.when}`}
               start={values.trigger === "event" && values.eventName === eventName ? values.when : ""}
               fields={event?.fields ?? []}
@@ -682,142 +677,34 @@ function FieldsHint({ fields }: { fields: string[] }) {
   );
 }
 
-const EMPTY_ROW: ConditionRow = { field: "", test: "equals", value: "" };
-
 /**
- * An event trigger's condition (`when`): rows of field, test and value,
- * all or any of them, sent as Kairos's condition in JSON. A condition
- * deeper than that (made through the API) is shown as its JSON to edit.
+ * An event trigger's condition (`when`), sent as Kairos's condition in
+ * JSON in a hidden field.
  */
-function ConditionEditor({
+function EventConditionEditor({
   start,
   fields,
 }: {
   start: string;
   fields: CatalogueEvent["fields"];
 }) {
-  const parsed = parseCondition(start);
-  const initial =
-    "error" in parsed ? null : conditionRows(parsed.when);
-  const [rows, setRows] = useState<ConditionRows | null>(initial);
-  const [json, setJson] = useState(start);
-  const update = (index: number, change: Partial<ConditionRow>) =>
-    setRows((current) =>
-      current && {
-        ...current,
-        rows: current.rows.map((row, at) =>
-          at === index ? { ...row, ...change } : row,
-        ),
-      },
-    );
-
-  if (!rows) {
-    return (
-      <label className="block text-sm">
-        Only when <span className="text-zinc-500">(Kairos&apos;s condition, as JSON)</span>
-        <textarea
-          name="when"
-          rows={5}
-          value={json}
-          onChange={(change) => setJson(change.target.value)}
-          className={`${inputClass} font-mono`}
-        />
-        <span className="mt-1 block text-xs text-zinc-500">
-          It&apos;s more than the rows below can show (all, any and not nested).
-          Empty fires on every such event.
-        </span>
-      </label>
-    );
-  }
-  const condition = conditionOf(rows);
+  const [when, setWhen] = useState(start);
   return (
-    <fieldset className="space-y-2 text-sm">
-      <legend>
-        Only when{" "}
-        <span className="text-zinc-500">(no rows: on every such event)</span>
-      </legend>
-      <input
-        type="hidden"
-        name="when"
-        value={condition ? JSON.stringify(condition) : ""}
+    <>
+      <input type="hidden" name="when" value={when} />
+      <ConditionEditor
+        start={start}
+        onChange={setWhen}
+        fields={fields}
+        listId="event-fields"
+        legend="Only when"
+        emptyHint="on every such event"
+        fieldsHint={
+          fields.length
+            ? `Its fields: ${fields.map((field) => field.name).join(", ")}. Values are compared as text.`
+            : undefined
+        }
       />
-      {rows.rows.length > 1 ? (
-        <select
-          aria-label="All or any"
-          value={rows.mode}
-          onChange={(change) =>
-            setRows({ ...rows, mode: change.target.value as "all" | "any" })
-          }
-          className={`${inputClass} w-auto`}
-        >
-          <option value="all">All of these hold</option>
-          <option value="any">Any of these holds</option>
-        </select>
-      ) : null}
-      <datalist id="event-fields">
-        {fields.map((field) => (
-          <option key={field.name} value={field.name}>
-            {field.description}
-          </option>
-        ))}
-      </datalist>
-      {rows.rows.map((row, index) => (
-        <div key={index} className="flex flex-wrap items-center gap-2">
-          <input
-            aria-label="Field"
-            list="event-fields"
-            value={row.field}
-            onChange={(change) => update(index, { field: change.target.value })}
-            placeholder={fields[0]?.name ?? "field"}
-            className={`${inputClass} w-56 font-mono`}
-          />
-          <select
-            aria-label="Test"
-            value={row.test}
-            onChange={(change) =>
-              update(index, { test: change.target.value as ConditionRow["test"] })
-            }
-            className={`${inputClass} w-auto`}
-          >
-            {CONDITION_TESTS.map((test) => (
-              <option key={test.value} value={test.value}>
-                {test.label}
-              </option>
-            ))}
-          </select>
-          {row.test === "exists" || row.test === "missing" ? null : (
-            <input
-              aria-label="Value"
-              value={row.value}
-              onChange={(change) => update(index, { value: change.target.value })}
-              placeholder={row.test === "in" ? "done, cancelled" : "value"}
-              className={`${inputClass} w-48`}
-            />
-          )}
-          <button
-            type="button"
-            onClick={() =>
-              setRows({ ...rows, rows: rows.rows.filter((_, at) => at !== index) })
-            }
-            className="text-xs underline"
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => setRows({ ...rows, rows: [...rows.rows, EMPTY_ROW] })}
-        className="text-xs underline"
-      >
-        Add a test
-      </button>
-      {fields.length ? (
-        <p className="text-xs text-zinc-500">
-          Its fields: {fields.map((field) => field.name).join(", ")}. Values are
-          compared as text.
-        </p>
-      ) : null}
-    </fieldset>
+    </>
   );
 }
