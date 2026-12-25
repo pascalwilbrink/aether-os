@@ -18,6 +18,9 @@ import {
   KnowledgeBase,
   KnowledgeError,
   conceptTools,
+  MAX_GLOSSARY,
+  vocabularyMode,
+  withConcepts,
   knowledgeTools,
   SKILLS_ROOT,
 } from '@hephaestus/runner';
@@ -866,18 +869,31 @@ export class SessionAgent {
         projectId: turn.projectId,
         token,
       };
+      const mode = vocabularyMode(version.runtime);
       const knowledge = {
         ...(this.knowledge.available
           ? readOnly(knowledgeTools(this.knowledge, knowledgeScope))
           : {}),
-        ...(this.knowledge.vocabulary
+        ...(this.knowledge.vocabulary && mode !== 'none' && mode !== 'glossary'
           ? conceptTools(this.knowledge, knowledgeScope)
           : {}),
       };
+      // The version's whole glossary in its instructions, when it asks for
+      // it; left out if Episteme doesn't answer. `brief` is `tools` here.
+      const glossary =
+        mode === 'glossary' && this.knowledge.vocabulary
+          ? await this.knowledge
+              .glossary(knowledgeScope, MAX_GLOSSARY)
+              .catch(() => [])
+          : [];
       const agent = new Agent({
         id: `session-${turn.sessionId}-${version.agentId}`,
         name: `${version.agentId} v${version.version}`,
-        instructions: speaker.instructions(Object.keys(connected.tools)),
+        instructions: withConcepts(
+          speaker.instructions(Object.keys(connected.tools)),
+          glossary,
+          'glossary',
+        ),
         model: this.gateway.resolveForSession(version.model, token).model,
         ...(this.mastra ? { mastra: this.mastra } : {}),
         tools: {

@@ -7,9 +7,12 @@ import {
   canName,
   makesCycle,
   matchOf,
+  neighbourhood,
   normalizeLabel,
   ownerRank,
   scopesOverlap,
+  toJsonLd,
+  toTurtle,
   type ConceptMatch,
 } from './domain/index.js';
 import type {
@@ -33,6 +36,11 @@ import {
 const LOOKUP_LIMIT = 50;
 /** How far up `broader` a cycle is looked for. */
 const MAX_DEPTH = 50;
+/** The most concepts the export and the neighbourhood read. */
+export const MAX_EXPORTED = 5000;
+/** Misses older than this aren't listed. */
+const MISSES_SINCE_MS = 90 * 24 * 60 * 60 * 1000;
+const MISSES_LIMIT = 100;
 
 const MATCH_RANK: Record<ConceptMatch, number> = {
   prefLabel: 0,
@@ -93,6 +101,7 @@ export class KnowledgeConceptsService {
     }
     const label = normalizeLabel(query.label);
     if (!label) return { items: [], nextCursor: null };
+    await this.countMiss(organizationId, label, query);
     const found = await this.store.conceptsWithLabel(
       organizationId,
       label,
@@ -217,6 +226,111 @@ export class KnowledgeConceptsService {
       )
     ).find((other) => scopesOverlap(resource.scopes, other.scopes));
     if (taken) throw conceptLabelTaken(fields.prefLabel, taken.id);
+  }
+
+  /**
+   * A published concept's neighbourhood, `depth` steps through broader,
+   * narrower and related concepts the caller may read.
+   */
+  async graph(
+    organizationId: string,
+    resourceId: string,
+    depth: number,
+  ): Promise<ApiTypes.ConceptGraph> {
+    const concepts = await this.store.readableConcepts(
+      organizationId,
+      this.readable(),
+      MAX_EXPORTED,
+    );
+    const graph = neighbourhood(
+      resourceId,
+      concepts.map(({ resource, version }) => ({
+        id: resource.id,
+        prefLabel: version.fields!.prefLabel,
+        definition: version.fields!.definition,
+        broader: version.fields!.broader,
+        related: version.fields!.related,
+      })),
+      depth,
+    );
+    if (!graph) throw new NotFoundException(`Concept ${resourceId} not found`);
+    return graph;
+  }
+
+  /** The readable published concepts as SKOS: JSON-LD, or Turtle from the same graph. */
+  async export(
+    organizationId: string,
+    format: 'jsonld' | 'turtle',
+  ): Promise<{ contentType: string; body: string }> {
+    const concepts = await this.store.readableConcepts(
+      organizationId,
+      this.readable(),
+      MAX_EXPORTED,
+    );
+    const document = toJsonLd(
+      organizationId,
+      concepts.map(({ resource, version }) => ({
+        resourceId: resource.id,
+        projectId: resource.projectId,
+        departmentId: resource.departmentId,
+        versionNumber: version.number,
+        publishedAt: version.publishedAt ?? null,
+        fields: version.fields!,
+      })),
+    );
+    return format === 'turtle'
+      ? { contentType: 'text/turtle; charset=utf-8', body: toTurtle(document) }
+      : {
+          contentType: 'application/ld+json; charset=utf-8',
+          body: JSON.stringify(document, null, 2),
+        };
+  }
+
+  /** Terms agents looked up without a match, the most asked first. */
+  async misses(
+    organizationId: string,
+    query: { projectId?: string },
+  ): Promise<ApiTypes.ConceptMissList> {
+    const misses = await this.store.conceptMisses(
+      organizationId,
+      this.readable(),
+      {
+        projectId: query.projectId,
+        since: new Date(Date.now() - MISSES_SINCE_MS),
+        limit: MISSES_LIMIT,
+      },
+    );
+    return {
+      items: misses.map((miss) => ({
+        label: miss.label,
+        term: miss.term,
+        projectId: miss.projectId,
+        count: miss.count,
+        firstSeenAt: miss.firstSeenAt.toISOString(),
+        lastSeenAt: miss.lastSeenAt.toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * An agent's lookup (a task's or session's token) that no published
+   * concept of the organization answers is counted, readable or not: the
+   * vocabulary lacks the term where the agent works.
+   */
+  private async countMiss(
+    organizationId: string,
+    label: string,
+    query: ConceptQuery,
+  ): Promise<void> {
+    if (!this.access.actor().agentId) return;
+    if (await this.store.anyConceptWithLabel(organizationId, label)) return;
+    await this.store.recordMiss({
+      organizationId,
+      label,
+      term: query.label!.trim().slice(0, 200),
+      projectId: query.projectId ?? null,
+      at: new Date(),
+    });
   }
 
   private readable(): Readable {

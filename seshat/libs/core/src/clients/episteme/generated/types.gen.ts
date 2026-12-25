@@ -494,6 +494,85 @@ export type ConceptFields = {
   schemaRef?: string | null;
 };
 
+export type ConceptGraph = {
+  rootId: string;
+  nodes: Array<{
+    resourceId: string;
+    prefLabel: string;
+    definition: string;
+    /**
+     * Steps from the root.
+     */
+    depth: number;
+  }>;
+  edges: Array<{
+    from: string;
+    to: string;
+    /**
+     * `from` names `to` as broader (`to` is the wider one) or as related.
+     */
+    kind: 'broader' | 'related';
+  }>;
+  /**
+   * Whether the 100 nodes stopped it before the depth was reached.
+   */
+  truncated: boolean;
+};
+
+export type ConceptImportRequest = {
+  format: 'csv' | 'jsonld';
+  content: string;
+  /**
+   * The project that owns the drafts; not with `departmentId`.
+   */
+  projectId?: string | null;
+  /**
+   * The department that owns the drafts.
+   */
+  departmentId?: string | null;
+  scopes?: Array<KnowledgeScope>;
+  stewards: Array<KnowledgeSteward>;
+  tags?: Array<Tag>;
+};
+
+export type ConceptImportResponse = {
+  created: Array<{
+    resourceId: string;
+    prefLabel: string;
+    /**
+     * The CSV's line or the JSON-LD node's `@id`.
+     */
+    source: string;
+    /**
+     * Broader concepts named that were left out (no such published concept or import entry).
+     */
+    unresolved?: Array<string>;
+  }>;
+  skipped: Array<{
+    source: string;
+    detail: string;
+  }>;
+};
+
+export type ConceptMiss = {
+  /**
+   * The term normalized
+   */
+  label: string;
+  /**
+   * The term as last asked.
+   */
+  term: string;
+  projectId: string | null;
+  count: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
+
+export type ConceptMissList = {
+  items: Array<ConceptMiss>;
+};
+
 /**
  * Which of its labels matched `label`.
  */
@@ -520,6 +599,10 @@ export type ConceptSummary = {
    * Whether it applies in the `projectId` or `departmentId` given; null without either.
    */
   appliesHere: boolean | null;
+  /**
+   * The concepts its published version names as broader, as written (some may be ones the caller can't read).
+   */
+  broaderIds: Array<string>;
 };
 
 export type ConceptPage = {
@@ -1940,3 +2023,204 @@ export type GetConceptResponses = {
 };
 
 export type GetConceptResponse = GetConceptResponses[keyof GetConceptResponses];
+
+export type ExportConceptsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    format?: 'jsonld' | 'turtle';
+  };
+  url: '/v1/organizations/{organizationId}/concepts/export';
+};
+
+export type ExportConceptsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ExportConceptsError =
+  ExportConceptsErrors[keyof ExportConceptsErrors];
+
+export type ExportConceptsResponses = {
+  /**
+   * The concepts
+   */
+  200: {
+    [key: string]: unknown;
+  };
+};
+
+export type ExportConceptsResponse =
+  ExportConceptsResponses[keyof ExportConceptsResponses];
+
+export type ImportConceptsData = {
+  body: ConceptImportRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/concepts/imports';
+};
+
+export type ImportConceptsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type ImportConceptsError =
+  ImportConceptsErrors[keyof ImportConceptsErrors];
+
+export type ImportConceptsResponses = {
+  /**
+   * The drafts made, and what was skipped
+   */
+  201: ConceptImportResponse;
+};
+
+export type ImportConceptsResponse =
+  ImportConceptsResponses[keyof ImportConceptsResponses];
+
+export type ListConceptMissesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    projectId?: string;
+  };
+  url: '/v1/organizations/{organizationId}/concepts/misses';
+};
+
+export type ListConceptMissesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListConceptMissesError =
+  ListConceptMissesErrors[keyof ListConceptMissesErrors];
+
+export type ListConceptMissesResponses = {
+  /**
+   * The terms
+   */
+  200: ConceptMissList;
+};
+
+export type ListConceptMissesResponse =
+  ListConceptMissesResponses[keyof ListConceptMissesResponses];
+
+export type GetConceptGraphData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    resourceId: string;
+  };
+  query?: {
+    depth?: number;
+  };
+  url: '/v1/organizations/{organizationId}/concepts/{resourceId}/related';
+};
+
+export type GetConceptGraphErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetConceptGraphError =
+  GetConceptGraphErrors[keyof GetConceptGraphErrors];
+
+export type GetConceptGraphResponses = {
+  /**
+   * The neighbourhood
+   */
+  200: ConceptGraph;
+};
+
+export type GetConceptGraphResponse =
+  GetConceptGraphResponses[keyof GetConceptGraphResponses];

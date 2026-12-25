@@ -52,6 +52,15 @@ import {
   withReviewFindings,
 } from './review-prompt.js';
 import { briefOf } from './task-brief.js';
+import {
+  conceptsActivity,
+  conceptsInBrief,
+  MAX_GLOSSARY,
+  vocabularyMode,
+  vocabularyPlan,
+  withConcepts,
+  type GlossaryEntry,
+} from './vocabulary.js';
 import { requestContextFor, withWorkContext } from './work-context.js';
 import {
   conceptTools,
@@ -264,14 +273,23 @@ export class MastraAgentRuntime extends AgentRuntime {
       this.knowledge,
       knowledgeScope,
     );
+    // The version's vocabulary setting: the concept tools, and the concepts
+    // its prompt gets (the brief's, or the whole glossary).
+    const vocabulary = vocabularyPlan(vocabularyMode(agentVersion.runtime));
     const knowledge = {
       ...(this.knowledge.available
         ? { ...readKnowledge, ...(review ? {} : { propose_knowledge }) }
         : {}),
-      ...(this.knowledge.vocabulary
+      ...(this.knowledge.vocabulary && vocabulary.tools
         ? conceptTools(this.knowledge, knowledgeScope)
         : {}),
     };
+    const concepts = await this.promptConcepts(
+      vocabulary.prompt,
+      knowledgeScope,
+      briefOf(task),
+      (message, level) => activity?.log(message, level),
+    );
     // What every run's prompt ends with: its files, knowledge, tools, skills.
     const withEquipment = (prompt: string) =>
       withVocabulary(
@@ -291,13 +309,17 @@ export class MastraAgentRuntime extends AgentRuntime {
           this.knowledge.available,
           !review,
         ),
-        this.knowledge.vocabulary,
+        this.knowledge.vocabulary && vocabulary.tools,
       );
+    const withTerms = (prompt: string) =>
+      vocabulary.prompt === 'none'
+        ? withEquipment(prompt)
+        : withConcepts(withEquipment(prompt), concepts, vocabulary.prompt);
     const prompt = review
-      ? withEquipment(reviewPrompt(task, review, repository, revisions))
+      ? withTerms(reviewPrompt(task, review, repository, revisions))
       : withPlanning(
           withKeeping(
-            withEquipment(
+            withTerms(
               withReviewFindings(
                 promptFor(task, revisions, failedChecks, repository, conflict),
                 findings ?? [],
@@ -434,6 +456,42 @@ export class MastraAgentRuntime extends AgentRuntime {
         );
       }
       throw error;
+    }
+  }
+
+  /**
+   * The concepts a run's prompt gets: those the brief names, or the whole
+   * glossary (Episteme's published concepts the task's token may read).
+   * Recorded in the activity log with their versions; an Episteme that
+   * doesn't answer leaves them out, with a warning, rather than failing
+   * the run.
+   */
+  private async promptConcepts(
+    kind: 'none' | 'brief' | 'glossary',
+    scope: { organizationId: string; projectId: string; token: string },
+    brief: string,
+    log: (message: string, level: 'info' | 'warn') => unknown,
+  ): Promise<GlossaryEntry[]> {
+    if (kind === 'none') return [];
+    if (!this.knowledge.vocabulary) {
+      log(
+        `The version asks for the ${kind === 'brief' ? "brief's terms" : 'glossary'}, but no Episteme is configured`,
+        'warn',
+      );
+      return [];
+    }
+    try {
+      const glossary = await this.knowledge.glossary(scope, MAX_GLOSSARY);
+      const concepts =
+        kind === 'brief' ? conceptsInBrief(brief, glossary) : glossary;
+      if (concepts.length > 0) log(conceptsActivity(concepts, kind), 'info');
+      return concepts;
+    } catch (error) {
+      log(
+        `The organization's concepts could not be read: ${error instanceof Error ? error.message : String(error)}`,
+        'warn',
+      );
+      return [];
     }
   }
 }

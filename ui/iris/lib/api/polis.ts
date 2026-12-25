@@ -39,19 +39,6 @@ export const getProject = (
     token,
   );
 
-/** A new project in the organization (`project:create`). */
-export const createProject = (
-  token: string,
-  organizationId: string,
-  body: PolisSchemas["CreateProjectRequest"],
-) =>
-  call<Project>(
-    config.polisUrl,
-    `/v1/organizations/${organizationId}/projects`,
-    token,
-    { method: "POST", body },
-  );
-
 /** The projects the caller can read. */
 export const listProjects = (token: string, organizationId: string) =>
   call<Page<Project>>(

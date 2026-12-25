@@ -3,7 +3,6 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
 import {
-  ArrowUpRightIcon,
   CheckCircleIcon,
   FolderIcon,
   TargetIcon,
@@ -18,7 +17,6 @@ import {
   listProjects,
 } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
-import { config } from "@/lib/config";
 import { orgPath } from "@/lib/pages";
 import {
   healthOf,
@@ -27,6 +25,9 @@ import {
   type ProjectCard,
 } from "@/lib/projects";
 
+import { CreateDialog } from "../../../components/create-dialog";
+import { createProjectAction } from "./actions";
+import { NewProjectForm } from "./new-project-form";
 import { ProjectsGrid } from "./projects-grid";
 
 type Props = PageProps<"/orgs/[organizationId]/projects">;
@@ -34,7 +35,8 @@ type Props = PageProps<"/orgs/[organizationId]/projects">;
 /**
  * The organization's projects as cards: their progress and health from
  * their work in Ergon, and who has a role in each (Polis); to search,
- * filter and open (to manage roles). Projects are created in Iris.
+ * filter and open (to manage roles, its department, or archive it); and a
+ * new one. What happens in a project (tasks, work, its budget) is Iris's.
  */
 export default function Projects({ params }: Props) {
   return (
@@ -102,6 +104,9 @@ async function Content({ params }: Pick<Props, "params">) {
         a.name.localeCompare(b.name),
     );
 
+  const activeDepartments = departments
+    .filter((d) => d.status === "active")
+    .map((d) => ({ id: d.id, name: d.name }));
   const totals = projectTotals(cards);
   const unavailable = totals.ergonAnswered ? undefined : "Ergon can't be reached";
   const stats: {
@@ -144,18 +149,19 @@ async function Content({ params }: Pick<Props, "params">) {
           </h1>
           <p className="mt-2 text-zinc-500">
             A shared portfolio of work across teams, people and agents. Open one to manage who
-            works in it.
+            works in it, move it to another department or archive it.
           </p>
         </div>
-        {/* Projects are created and changed in Iris. */}
-        <a
-          href={`${config.irisUrl}/orgs/${organizationId}/projects`}
-          title="Projects are created in Iris"
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-medium text-white shadow-lg shadow-violet-600/25 hover:bg-violet-500"
+        <CreateDialog
+          label="New project"
+          title="New project"
+          description="Where agents and people work: its tasks, work, repositories and budget are in Iris."
         >
-          New project
-          <ArrowUpRightIcon width={16} height={16} />
-        </a>
+          <NewProjectForm
+            action={createProjectAction.bind(null, organizationId)}
+            departments={activeDepartments}
+          />
+        </CreateDialog>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -180,9 +186,7 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <ProjectsGrid
         cards={cards}
-        departments={departments
-          .filter((d) => d.status === "active")
-          .map((d) => ({ id: d.id, name: d.name }))}
+        departments={activeDepartments}
         base={path}
       />
     </div>

@@ -173,6 +173,7 @@ export class KnowledgeMapper {
       definition: fields.definition,
       match,
       appliesHere,
+      broaderIds: fields.broader,
     };
   }
 

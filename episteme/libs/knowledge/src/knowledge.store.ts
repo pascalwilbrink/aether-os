@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, type Repository, type SelectQueryBuilder } from 'typeorm';
+import { v7 as uuidv7 } from 'uuid';
 
 import {
   cursorBinding,
@@ -13,6 +14,7 @@ import {
 } from '@episteme/core';
 
 import {
+  ConceptLookupMissEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
@@ -58,6 +60,8 @@ export class KnowledgeStore {
     private readonly versions: Repository<KnowledgeVersionEntity>,
     @InjectRepository(KnowledgeReviewEntity)
     private readonly reviews: Repository<KnowledgeReviewEntity>,
+    @InjectRepository(ConceptLookupMissEntity)
+    private readonly misses: Repository<ConceptLookupMissEntity>,
   ) {}
 
   /** 404 unless it's in the organization; `lock` takes it `FOR UPDATE`. */
@@ -369,6 +373,39 @@ export class KnowledgeStore {
     return query.getMany();
   }
 
+  /** The preferred labels (normalized) among these that the owner's published concepts have. */
+  async conceptsLabelledAny(
+    organizationId: string,
+    owner: { projectId: string | null; departmentId: string | null },
+    labels: readonly string[],
+  ): Promise<Set<string>> {
+    if (labels.length === 0) return new Set();
+    const query = this.conceptsQuery(organizationId)
+      .andWhere('version.labels[1] IN (:...labels)', {
+        labels: [...new Set(labels)],
+      })
+      .andWhere(
+        owner.projectId
+          ? 'resource.project_id = :p'
+          : 'resource.project_id IS NULL',
+        {
+          p: owner.projectId,
+        },
+      )
+      .andWhere(
+        owner.departmentId
+          ? 'resource.department_id = :d'
+          : 'resource.department_id IS NULL',
+        { d: owner.departmentId },
+      );
+    const found = await this.withPublished(query);
+    return new Set(
+      found.flatMap(({ version }) =>
+        version.labels?.[0] ? [version.labels[0]] : [],
+      ),
+    );
+  }
+
   /** Readable published concepts with any of these lookup labels (at most `limit`). */
   conceptsWithLabel(
     organizationId: string,
@@ -428,6 +465,105 @@ export class KnowledgeStore {
             )
           : null,
     };
+  }
+
+  /** Every readable published concept, by preferred label, at most `limit`. */
+  readableConcepts(
+    organizationId: string,
+    readable: Readable,
+    limit: number,
+  ): Promise<PublishedConcept[]> {
+    const query = this.conceptsQuery(organizationId);
+    onlyReadable(query, readable);
+    return this.withPublished(
+      query
+        .orderBy(`lower(version.fields ->> 'prefLabel') COLLATE "C"`, 'ASC')
+        .addOrderBy('resource.id', 'ASC')
+        .limit(limit),
+    );
+  }
+
+  /** Whether any published concept of the organization has this lookup label. */
+  async anyConceptWithLabel(
+    organizationId: string,
+    label: string,
+  ): Promise<boolean> {
+    return this.conceptsQuery(organizationId)
+      .andWhere(':label = ANY(version.labels)', { label })
+      .getExists();
+  }
+
+  /** Counts a lookup that matched nothing, per organization, label and project. */
+  async recordMiss(miss: {
+    organizationId: string;
+    label: string;
+    term: string;
+    projectId: string | null;
+    at: Date;
+  }): Promise<void> {
+    await this.misses.query(
+      `INSERT INTO concept_lookup_misses
+         (id, organization_id, label, term, project_id, count, first_seen_at, last_seen_at)
+       VALUES ($1, $2, $3, $4, $5, 1, $6, $6)
+       ON CONFLICT (organization_id, label, project_id)
+       DO UPDATE SET count = concept_lookup_misses.count + 1,
+                     term = EXCLUDED.term,
+                     last_seen_at = EXCLUDED.last_seen_at`,
+      [
+        uuidv7(),
+        miss.organizationId,
+        miss.label,
+        miss.term,
+        miss.projectId,
+        miss.at,
+      ],
+    );
+  }
+
+  /**
+   * The most counted misses seen since `since`, in readable projects (and
+   * outside any when the organization's are readable), leaving out labels a
+   * published concept of the organization has now.
+   */
+  async conceptMisses(
+    organizationId: string,
+    readable: Readable,
+    filter: { projectId?: string; since: Date; limit: number },
+  ): Promise<ConceptLookupMissEntity[]> {
+    const query = this.misses
+      .createQueryBuilder('miss')
+      .where('miss.organization_id = :organizationId', { organizationId })
+      .andWhere('miss.last_seen_at >= :since', { since: filter.since })
+      .andWhere(
+        `NOT EXISTS (
+          SELECT 1 FROM knowledge_resources resource
+          JOIN knowledge_versions version ON version.id = resource.published_version_id
+          WHERE resource.organization_id = miss.organization_id
+            AND resource.knowledge_type = 'concept'
+            AND resource.status <> 'archived'
+            AND miss.label = ANY(version.labels))`,
+      );
+    if (filter.projectId) {
+      query.andWhere('miss.project_id = :projectId', {
+        projectId: filter.projectId,
+      });
+    }
+    const projects = readable.projects;
+    const projectClause =
+      projects === 'all'
+        ? 'miss.project_id IS NOT NULL'
+        : projects.length > 0
+          ? 'miss.project_id IN (:...readableProjects)'
+          : 'FALSE';
+    query.andWhere(
+      `(${projectClause}${readable.organization ? ' OR miss.project_id IS NULL' : ''})`,
+      projects === 'all' ? {} : { readableProjects: projects },
+    );
+    return query
+      .orderBy('miss.count', 'DESC')
+      .addOrderBy('miss.last_seen_at', 'DESC')
+      .limit(filter.limit)
+      .getMany();
   }
 
   /** The organization's published, unarchived concepts, joined to their published versions as `version`. */

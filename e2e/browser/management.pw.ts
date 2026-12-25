@@ -1,7 +1,8 @@
 /**
  * Atlas and Iris in a browser, against a running Aether-os (`../CLAUDE.md`,
  * Browser): a person signs in to Atlas through Pistis, sets up an
- * organization with a project, manages it in Atlas (a department, members,
+ * organization with a project, manages it in Atlas (a department, a project
+ * created, moved and archived, members,
  * the budget, a tool server, a council of two agents, the settings), then
  * works in Iris, whose
  * organization pages send them back to Atlas where Atlas owns them.
@@ -107,6 +108,39 @@ test('adds a department', async () => {
   await dialog.getByRole('button', { name: 'Create department' }).click();
   await page.goto(atlas('/departments'));
   await expect(page.getByRole('link', { name })).toBeVisible();
+});
+
+test('creates a project in the department, moves it out and archives it (Projects)', async () => {
+  const department = `Engineering ${run}`;
+  const name = `Billing ${run}`;
+  await page.goto(atlas('/projects'));
+  await page.getByRole('button', { name: 'New project' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill(name);
+  // The slug follows the name.
+  await expect(dialog.getByLabel('Slug')).toHaveValue(`billing-${run}`);
+  await dialog.getByLabel('Department').selectOption({ label: department });
+  await dialog.getByRole('button', { name: 'Create project' }).click();
+
+  // Its automation for assigned work made too: no `?automation=missing`.
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  // Next keeps the Projects page (its dialog and filter) in the page, hidden.
+  const placement = page.getByLabel('Department').filter({ visible: true });
+  await expect(placement).toHaveValue(/[0-9a-f-]{36}/);
+
+  await placement.selectOption({ label: 'None' });
+  await page.getByRole('button', { name: 'Move project' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  page.once('dialog', (confirm) => confirm.accept());
+  await page.getByRole('button', { name: 'Archive project' }).click();
+  await expect(
+    page.getByText('Archived', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive project' }),
+  ).toHaveCount(0);
 });
 
 test('lists them as the owner (Members)', async () => {

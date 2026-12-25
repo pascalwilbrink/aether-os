@@ -408,7 +408,7 @@ export const listInvitations = (
   );
 };
 
-// --- Projects (read only: they're managed in Iris) ---
+// --- Projects: created, placed in a department and archived here ---
 
 /** The organization's projects in a department. */
 export const listProjectsInDepartment = (
@@ -443,6 +443,58 @@ export const getProject = (
     config.polisUrl,
     `/v1/organizations/${organizationId}/projects/${projectId}`,
     token,
+  );
+
+/** A new project (`project:create`), in a department or none. */
+export const createProject = (
+  token: string,
+  organizationId: string,
+  body: PolisSchemas["CreateProjectRequest"],
+) =>
+  call<Project>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/projects`,
+    token,
+    json("POST", body),
+  );
+
+/**
+ * Moves a project into a department or out of one (`null`; `project:manage`,
+ * `If-Match` the version shown).
+ */
+export const setProjectDepartment = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  departmentId: string | null,
+  version: number,
+) =>
+  call<Project>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/projects/${projectId}/department`,
+    token,
+    {
+      method: "PUT",
+      body: { departmentId },
+      headers: { "if-match": `"${version}"` },
+    },
+  );
+
+/**
+ * Archives a project (`project:manage`, `If-Match` the version shown): it
+ * takes no new work, and can't be undone.
+ */
+export const archiveProject = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  version: number,
+) =>
+  call<Project>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/projects/${projectId}/archive`,
+    token,
+    { method: "POST", headers: { "if-match": `"${version}"` } },
   );
 
 // --- Memberships: who may use the organization, with which roles ---

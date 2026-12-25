@@ -376,6 +376,66 @@ export const zKnowledgeVersionUpdateRequest = z.object({
   changeSummary: z.string().max(500).nullish(),
 });
 
+export const zConceptGraph = z.object({
+  rootId: z.uuid(),
+  nodes: z.array(
+    z.object({
+      resourceId: z.uuid(),
+      prefLabel: z.string(),
+      definition: z.string(),
+      depth: z.int().gte(0).lte(3),
+    }),
+  ),
+  edges: z.array(
+    z.object({
+      from: z.uuid(),
+      to: z.uuid(),
+      kind: z.enum(['broader', 'related']),
+    }),
+  ),
+  truncated: z.boolean(),
+});
+
+export const zConceptImportRequest = z.object({
+  format: z.enum(['csv', 'jsonld']),
+  content: z.string().min(1).max(2000000),
+  projectId: z.uuid().nullish(),
+  departmentId: z.uuid().nullish(),
+  scopes: z.array(zKnowledgeScope).max(100).optional(),
+  stewards: z.array(zKnowledgeSteward).min(1).max(100),
+  tags: z.array(zTag).max(19).optional(),
+});
+
+export const zConceptImportResponse = z.object({
+  created: z.array(
+    z.object({
+      resourceId: z.uuid(),
+      prefLabel: z.string(),
+      source: z.string(),
+      unresolved: z.array(z.string()).optional(),
+    }),
+  ),
+  skipped: z.array(
+    z.object({
+      source: z.string(),
+      detail: z.string(),
+    }),
+  ),
+});
+
+export const zConceptMiss = z.object({
+  label: z.string(),
+  term: z.string(),
+  projectId: z.uuid().nullable(),
+  count: z.int().gte(1),
+  firstSeenAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+});
+
+export const zConceptMissList = z.object({
+  items: z.array(zConceptMiss),
+});
+
 /**
  * Which of its labels matched `label`.
  */
@@ -393,6 +453,7 @@ export const zConceptSummary = z.object({
   definition: z.string(),
   match: zConceptMatch.nullable(),
   appliesHere: z.boolean().nullable(),
+  broaderIds: z.array(z.uuid()),
 });
 
 /**
@@ -839,3 +900,54 @@ export const zGetConceptPath = z.object({
  * The concept
  */
 export const zGetConceptResponse = zConceptResponse;
+
+export const zExportConceptsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zExportConceptsQuery = z.object({
+  format: z.enum(['jsonld', 'turtle']).optional().default('jsonld'),
+});
+
+/**
+ * The concepts
+ */
+export const zExportConceptsResponse = z.record(z.string(), z.unknown());
+
+export const zImportConceptsBody = zConceptImportRequest;
+
+export const zImportConceptsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The drafts made, and what was skipped
+ */
+export const zImportConceptsResponse = zConceptImportResponse;
+
+export const zListConceptMissesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListConceptMissesQuery = z.object({
+  projectId: z.uuid().optional(),
+});
+
+/**
+ * The terms
+ */
+export const zListConceptMissesResponse = zConceptMissList;
+
+export const zGetConceptGraphPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+export const zGetConceptGraphQuery = z.object({
+  depth: z.int().gte(1).lte(3).optional().default(1),
+});
+
+/**
+ * The neighbourhood
+ */
+export const zGetConceptGraphResponse = zConceptGraph;

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Agora API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Agent management for Aether-os: agents and their immutable versions
     (instructions, model, tools, skills, capabilities, runtime), the
@@ -970,6 +970,19 @@ components:
           type: integer
           minimum: 1
           maximum: 200
+        vocabulary:
+          description: |
+            How its runs use the organization's vocabulary (Episteme's
+            published concepts, episteme/CLAUDE.md, Concepts): `tools` (the
+            default) gives the agent `define_term` and `related_concepts`;
+            `brief` adds to them the concepts whose labels the task's brief
+            uses (at most 10, definitions only); `glossary` puts the whole
+            glossary in its prompt (at most 200 concepts) and no tools;
+            `none` gives it neither. Sessions take `none`, `tools` and
+            `glossary`, `brief` as `tools`. Kriterion's experiment compares
+            them (`episteme/scripts/vocabulary-experiment.ts`).
+          type: string
+          enum: [none, tools, brief, glossary]
         sandboxImage:
           description: |
             The image its sandbox runs instead of Hephaestus's default

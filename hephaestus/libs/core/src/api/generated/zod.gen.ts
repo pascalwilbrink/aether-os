@@ -108,6 +108,12 @@ export const zAgentRuntimeConfiguration = z.object({
     networkAccess: z.enum(['none', 'restricted']).optional(),
     allowedHosts: z.array(zHostPattern).max(50).optional(),
     maxSteps: z.int().gte(1).lte(200).optional(),
+    vocabulary: z.enum([
+        'none',
+        'tools',
+        'brief',
+        'glossary'
+    ]).optional(),
     sandboxImage: z.string().min(1).max(255).optional(),
     sandboxMemoryMb: z.int().gte(64).optional(),
     sandboxWorkspaceMb: z.int().gte(16).optional()

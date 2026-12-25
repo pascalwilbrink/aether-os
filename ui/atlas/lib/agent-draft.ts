@@ -40,6 +40,8 @@ export interface AgentDraft {
   sandboxWorkspaceMb: string;
   /** How many steps a task's run may take; empty for the default (20). */
   maxSteps: string;
+  /** How its runs use the organization's vocabulary (Episteme's concepts). */
+  vocabulary: Vocabulary;
   /** The policy set version pinned (Themis), carried over from version to version. */
   policySetVersionId: string | null;
   capabilities: string[];
@@ -50,6 +52,26 @@ export interface AgentDraft {
   /** Publish the first version at once (it can run), or keep it a draft. */
   publish: boolean;
 }
+
+/** Agora's `runtime.vocabulary` (`../../episteme/CLAUDE.md`, Concepts). */
+export type Vocabulary = "none" | "tools" | "brief" | "glossary";
+
+/** Each setting in words, for the form and the version's page. */
+export const VOCABULARY_LABELS: Record<Vocabulary, { title: string; detail: string }> = {
+  tools: {
+    title: "Look terms up",
+    detail: "The define_term and related_concepts tools (the default)",
+  },
+  brief: {
+    title: "Look up, and the brief's terms",
+    detail: "The tools, and the definitions of terms the task's brief uses",
+  },
+  glossary: {
+    title: "The whole glossary",
+    detail: "Every concept's definition in its prompt, no tools",
+  },
+  none: { title: "None", detail: "Neither the tools nor definitions" },
+};
 
 export const emptyDraft = (): AgentDraft => ({
   name: "",
@@ -67,6 +89,7 @@ export const emptyDraft = (): AgentDraft => ({
   sandboxMemoryMb: "",
   sandboxWorkspaceMb: "",
   maxSteps: "",
+  vocabulary: "tools",
   policySetVersionId: null,
   capabilities: [],
   toolServers: [],
@@ -160,6 +183,7 @@ export interface AgentRequest {
       networkAccess?: "none" | "restricted";
       allowedHosts?: string[];
       maxSteps?: number;
+      vocabulary?: Vocabulary;
       sandboxImage?: string;
       sandboxMemoryMb?: number;
       sandboxWorkspaceMb?: number;
@@ -188,6 +212,7 @@ export function agentRequest(
     sandboxRequired: draft.sandboxRequired,
   };
   if (draft.maxSteps.trim()) runtime.maxSteps = Number(draft.maxSteps);
+  if (draft.vocabulary !== "tools") runtime.vocabulary = draft.vocabulary;
   if (draft.sandboxRequired) {
     if (draft.networkAccess === "restricted") {
       runtime.networkAccess = "restricted";
@@ -231,6 +256,7 @@ export function draftFromVersion(
       networkAccess?: "none" | "restricted";
       allowedHosts?: string[];
       maxSteps?: number;
+      vocabulary?: Vocabulary;
       sandboxImage?: string;
       sandboxMemoryMb?: number;
       sandboxWorkspaceMb?: number;
@@ -254,6 +280,7 @@ export function draftFromVersion(
     sandboxMemoryMb: version.runtime.sandboxMemoryMb?.toString() ?? "",
     sandboxWorkspaceMb: version.runtime.sandboxWorkspaceMb?.toString() ?? "",
     maxSteps: version.runtime.maxSteps?.toString() ?? "",
+    vocabulary: version.runtime.vocabulary ?? "tools",
     policySetVersionId: version.policySetVersionId ?? null,
     capabilities: version.capabilities,
     toolServers: version.tools.filter((t) => t.enabled).map((t) => t.name),

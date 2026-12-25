@@ -127,6 +127,19 @@ export type AgentRuntimeConfiguration = {
      */
     maxSteps?: number;
     /**
+     * How its runs use the organization's vocabulary (Episteme's
+     * published concepts, episteme/CLAUDE.md, Concepts): `tools` (the
+     * default) gives the agent `define_term` and `related_concepts`;
+     * `brief` adds to them the concepts whose labels the task's brief
+     * uses (at most 10, definitions only); `glossary` puts the whole
+     * glossary in its prompt (at most 200 concepts) and no tools;
+     * `none` gives it neither. Sessions take `none`, `tools` and
+     * `glossary`, `brief` as `tools`. Kriterion's experiment compares
+     * them (`episteme/scripts/vocabulary-experiment.ts`).
+     *
+     */
+    vocabulary?: 'none' | 'tools' | 'brief' | 'glossary';
+    /**
      * The image its sandbox runs instead of Hephaestus's default
      * (`SANDBOX_IMAGE`): one of the images Hephaestus allows
      * (`SANDBOX_IMAGES`; `AGENT_RUNTIME_INVALID` otherwise). It needs

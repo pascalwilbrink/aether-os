@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Agora events
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Events Agora publishes to the `agora.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -466,6 +466,7 @@ components:
               type: array
               items: { type: string }
             maxSteps: { type: integer }
+            vocabulary: { enum: [none, tools, brief, glossary] }
             sandboxImage: { type: string }
             sandboxMemoryMb: { type: integer }
             sandboxWorkspaceMb: { type: integer }

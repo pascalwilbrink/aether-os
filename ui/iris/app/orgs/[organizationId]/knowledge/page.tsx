@@ -95,6 +95,12 @@ async function Knowledge({ params, searchParams }: Props) {
           >
             New concept
           </Link>
+          <Link
+            href={`${base}/concepts/import`}
+            className={secondaryButtonClass}
+          >
+            Import a glossary
+          </Link>
         </div>
       </div>
 

@@ -62,6 +62,7 @@ export interface AgentVersionPublished {
       };
       allowedHosts?: string[];
       maxSteps?: number;
+      vocabulary?: 'none' | 'tools' | 'brief' | 'glossary';
       sandboxImage?: string;
       sandboxMemoryMb?: number;
       sandboxWorkspaceMb?: number;

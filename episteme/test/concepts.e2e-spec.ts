@@ -4,7 +4,8 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { EventInbox, type DomainEvent } from '@episteme/core';
 
-import { asMember, createApp, type Client } from './app.js';
+import { asMember, client, createApp, type Client } from './app.js';
+import { tokens } from './tokens.js';
 import type { FakePolis } from './fake-polis.js';
 
 const OLGA = { person: uuidv7(), user: uuidv7() };
@@ -434,5 +435,192 @@ describe('Concepts (e2e)', () => {
       .send({})
       .expect(200);
     await viewer.get(`${concepts()}/${incident.id}`).expect(404);
+  });
+
+  it("serves a concept's neighbourhood to a depth", async () => {
+    const incident = await published({
+      prefLabel: 'Incident',
+      definition: 'Something broke.',
+    });
+    const p1 = await published({
+      prefLabel: 'P1 incident',
+      definition: 'Customers cannot work.',
+      broader: [incident.id],
+    });
+    const db = await published({
+      prefLabel: 'Database P1',
+      definition: 'A P1 in a database.',
+      broader: [p1.id],
+    });
+    const one = await viewer.get(`${concepts()}/${db.id}/related`).expect(200);
+    expect(
+      one.body.nodes.map((n: { prefLabel: string }) => n.prefLabel),
+    ).toEqual(['Database P1', 'P1 incident']);
+    expect(one.body.edges).toEqual([
+      { from: db.id, to: p1.id, kind: 'broader' },
+    ]);
+    const two = await viewer
+      .get(`${concepts()}/${db.id}/related`)
+      .query({ depth: 2 })
+      .expect(200);
+    expect(two.body).toMatchObject({ rootId: db.id, truncated: false });
+    expect(two.body.nodes).toHaveLength(3);
+    await viewer
+      .get(`${concepts()}/${db.id}/related`)
+      .query({ depth: 4 })
+      .expect(400);
+    await viewer.get(`${concepts()}/${uuidv7()}/related`).expect(404);
+  });
+
+  it('exports the published concepts as JSON-LD and Turtle', async () => {
+    const incident = await published({
+      prefLabel: 'Incident',
+      definition: 'Something broke.',
+    });
+    await published({
+      prefLabel: 'P1 incident',
+      altLabels: ['Sev 1'],
+      definition: 'Customers "cannot" work.',
+      broader: [incident.id],
+    });
+    await createConcept({
+      prefLabel: 'Draft only',
+      definition: 'Not published.',
+    });
+
+    const jsonld = await viewer.get(`${concepts()}/export`).expect(200);
+    expect(jsonld.headers['content-type']).toContain('application/ld+json');
+    const document = JSON.parse(jsonld.text) as {
+      '@graph': Record<string, unknown>[];
+    };
+    const labels = document['@graph']
+      .filter((node) => node['@type'] === 'skos:Concept')
+      .map((node) => node['skos:prefLabel']);
+    expect(labels).toEqual(['Incident', 'P1 incident']);
+    expect(
+      document['@graph'].find((node) => node['skos:prefLabel'] === 'Incident'),
+    ).toMatchObject({
+      '@id': `urn:aether-os:org:${orgId}:concept:${incident.id}`,
+      'skos:narrower': [expect.any(Object)],
+    });
+
+    const turtle = await viewer
+      .get(`${concepts()}/export`)
+      .query({ format: 'turtle' })
+      .expect(200);
+    expect(turtle.headers['content-type']).toContain('text/turtle');
+    expect(turtle.text).toContain('skos:prefLabel "P1 incident"');
+    expect(turtle.text).toContain(
+      'skos:definition "Customers \\"cannot\\" work."',
+    );
+    await viewer
+      .get(`${concepts()}/export`)
+      .query({ format: 'rdf' })
+      .expect(400);
+  });
+
+  it('imports a glossary as drafts, skipping what is taken or broken', async () => {
+    await published({ prefLabel: 'Incident', definition: 'Something broke.' });
+    const csv = [
+      'label,synonyms,definition,broader',
+      'P1 incident,P1; Sev 1,Customers cannot work.,Incident',
+      'Database P1,,A P1 in a database.,P1 incident; Nowhere',
+      'Incident,,Already there.,',
+      'No definition,,,',
+    ].join('\n');
+    const imported = await olga
+      .post(`${concepts()}/imports`)
+      .send({
+        format: 'csv',
+        content: csv,
+        stewards: [{ role: 'owner', personId: OLGA.person }],
+      })
+      .expect(201);
+    expect(
+      imported.body.created.map((c: { prefLabel: string }) => c.prefLabel),
+    ).toEqual(['P1 incident', 'Database P1']);
+    expect(imported.body.created[1].unresolved).toEqual(['Nowhere']);
+    expect(
+      imported.body.skipped.map((s: { source: string }) => s.source).sort(),
+    ).toEqual(['line 4', 'line 5']);
+
+    const [p1, db] = imported.body.created as { resourceId: string }[];
+    const resource = await olga
+      .get(`${resources()}/${db!.resourceId}`)
+      .expect(200);
+    expect(resource.body).toMatchObject({
+      status: 'draft',
+      tags: ['imported'],
+    });
+    const draft = await olga
+      .get(`${versions(db!.resourceId)}/${resource.body.openVersion.id}`)
+      .expect(200);
+    expect(draft.body.fields).toMatchObject({
+      prefLabel: 'Database P1',
+      broader: [p1!.resourceId],
+    });
+
+    // Nothing importable is refused, and a viewer may not draft.
+    await olga
+      .post(`${concepts()}/imports`)
+      .send({
+        format: 'csv',
+        content: 'label,definition\nIncident,Again.',
+        stewards: [{ role: 'owner', personId: OLGA.person }],
+      })
+      .expect(400);
+    await viewer
+      .post(`${concepts()}/imports`)
+      .send({
+        format: 'jsonld',
+        content: '{}',
+        stewards: [{ role: 'owner', personId: OLGA.person }],
+      })
+      .expect(403);
+  });
+
+  it("counts agents' lookups that find nothing, until a concept answers them", async () => {
+    const projectId = polis.project(orgId);
+    const agent = client(
+      app,
+      await tokens.sign({
+        sub: uuidv7(),
+        sub_type: 'service_account',
+        org_id: orgId,
+        org_roles: ['member'],
+        project_roles: { [projectId]: 'editor' },
+        project_id: projectId,
+        task_id: uuidv7(),
+        agent_id: uuidv7(),
+        scope: 'api',
+      }),
+    );
+    for (const term of ['Blast radius', 'blast-radius']) {
+      await agent.get(concepts()).query({ label: term, projectId }).expect(200);
+    }
+    // A person's lookup isn't counted.
+    await olga.get(concepts()).query({ label: 'Runbook owner' }).expect(200);
+
+    const misses = await admin.get(`${concepts()}/misses`).expect(200);
+    expect(misses.body.items).toEqual([
+      expect.objectContaining({
+        label: 'blast radius',
+        term: 'blast-radius',
+        projectId,
+        count: 2,
+      }),
+    ]);
+    // Someone who can't read the project doesn't see its misses.
+    expect(
+      (await viewer.get(`${concepts()}/misses`).expect(200)).body.items,
+    ).toEqual([]);
+
+    await published({
+      prefLabel: 'Blast radius',
+      definition: 'What a change can break.',
+    });
+    expect(
+      (await admin.get(`${concepts()}/misses`).expect(200)).body.items,
+    ).toEqual([]);
   });
 });
