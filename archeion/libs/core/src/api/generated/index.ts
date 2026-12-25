@@ -149,6 +149,7 @@ export type {
   PublishTemplateVersionErrors,
   PublishTemplateVersionResponse,
   PublishTemplateVersionResponses,
+  RenderArchive,
   RenderRequest,
   RenderVersionData,
   RenderVersionError,

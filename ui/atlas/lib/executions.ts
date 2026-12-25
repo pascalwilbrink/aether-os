@@ -28,7 +28,8 @@ type FailureReason =
   | "infrastructure"
   | "subtask_failed"
   | "access_denied"
-  | "policy_denied";
+  | "policy_denied"
+  | "scaffold_failed";
 
 type BudgetScope = "organization" | "project" | "agent" | "task_tree";
 
@@ -94,6 +95,7 @@ export const FAILURE_REASONS: Record<FailureReason, string> = {
   subtask_failed: "a subtask failed",
   access_denied: "its service account was refused a token",
   policy_denied: "policy denied it",
+  scaffold_failed: "its scaffold couldn't be written",
 };
 
 const BUDGETS: Record<BudgetScope, string> = {

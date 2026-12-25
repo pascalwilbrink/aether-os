@@ -7,6 +7,7 @@ import { BudgetForm, BudgetMeter } from "@/app/components/budget";
 import { TaskBrief } from "@/app/components/task-brief";
 import { StatusBadge } from "@/app/components/status-badge";
 import type { Execution, Task } from "@/lib/api";
+import { scaffoldLabel, scaffoldSummary } from "@/lib/scaffolds";
 import {
   getTask,
   getTaskTreeBudget,
@@ -211,6 +212,21 @@ async function TaskView({
             />
           </Suspense>
         ) : null}
+        {task.scaffold ? (
+          <div className="text-sm">
+            <h3 className="font-medium">Starting point</h3>
+            <p className="text-zinc-600 dark:text-zinc-400">
+              {scaffoldLabel(task.scaffold)}
+              {task.scaffold.path ? `, in ${task.scaffold.path}` : ""}: its
+              files are written before the agent runs.
+            </p>
+            {Object.keys(task.scaffold.parameters).length > 0 ? (
+              <pre className="mt-1 overflow-x-auto rounded bg-zinc-100 p-2 text-xs dark:bg-zinc-900">
+                {JSON.stringify(task.scaffold.parameters, null, 2)}
+              </pre>
+            ) : null}
+          </div>
+        ) : null}
         {task.context.length > 0 ? (
           <PinnedKnowledge
             context={task.context}
@@ -286,6 +302,24 @@ async function TaskView({
                 Execution {execution.number}
                 {execution.attempt > 1 ? ` (attempt ${execution.attempt})` : ""}
               </h3>
+              {execution.scaffold ? (
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">
+                    Scaffold: {scaffoldSummary(execution.scaffold)}
+                  </summary>
+                  <ul className="mt-1 list-inside list-disc font-mono text-xs">
+                    {execution.scaffold.written.map((path) => (
+                      <li key={`w:${path}`}>{path}</li>
+                    ))}
+                    {execution.scaffold.replaced.map((path) => (
+                      <li key={`r:${path}`}>{path} (replaced)</li>
+                    ))}
+                    {execution.scaffold.skipped.map((path) => (
+                      <li key={`s:${path}`}>{path} (left as it was)</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
               <AgentReviews
                 reviews={execution.agentReviews}
                 reviewer={reviewer ?? "another agent"}

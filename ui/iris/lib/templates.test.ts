@@ -193,3 +193,29 @@ describe("templateContentFromForm", () => {
     });
   });
 });
+
+describe("a template's scaffold", () => {
+  it("goes into its content and back, placeholders kept", () => {
+    const made = templateContentFromForm({
+      title: "Implement {{feature}}",
+      instructions: "Implement it.",
+      agentId: "agent-1",
+      inputs: "feature: The feature",
+      scaffoldVersionId: "version-1",
+      scaffoldParameters: '{ "name": "{{feature}}" }',
+      scaffoldPath: "features/{{feature}}",
+    });
+    if ("error" in made) throw new Error(made.error);
+    expect(made.content.scaffold).toEqual({
+      templateVersionId: "version-1",
+      parameters: { name: "{{feature}}" },
+      path: "features/{{feature}}",
+    });
+    const fields = fieldsFromContent(made.content);
+    expect(fields.scaffoldVersionId).toBe("version-1");
+    expect(fields.scaffoldPath).toBe("features/{{feature}}");
+    expect(JSON.parse(fields.scaffoldParameters ?? "")).toEqual({
+      name: "{{feature}}",
+    });
+  });
+});

@@ -7,7 +7,9 @@ export type ExecutionFailureReason =
   | 'interrupted'
   | 'verification_failed'
   /** Policy (APS) denied a model call's input, a tool call or an output. */
-  | 'policy_denied';
+  | 'policy_denied'
+  /** The task's scaffold couldn't be written (../docs/archeion.md). */
+  | 'scaffold_failed';
 
 /**
  * An execution failure with its reason, thrown by the ports. `infrastructure`

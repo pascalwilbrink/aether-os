@@ -48,6 +48,7 @@ import {
   TaskConcurrencyInvalidError,
   TaskConcurrencySkippedError,
   TaskFieldsInvalidError,
+  TaskScaffoldInvalidError,
   TaskParentFinishedError,
 } from './task.errors.js';
 import { TaskMapper, type TaskTemplateOrigin } from './task.mapper.js';
@@ -165,6 +166,8 @@ export class TasksService {
      * `waiting` from the start (nobody runs it; its subtasks are the work).
      */
     plan?: { origin: ApiTypes.TaskOrigin; waiting?: boolean },
+    /** Its scaffold, pinned before (`ScaffoldPins`): `dto.scaffold` checked. */
+    scaffold: ApiTypes.TaskScaffold | null = null,
   ): Promise<{ task: TaskResponse; created: boolean }> {
     const existing = await this.findByIdempotencyKey(
       organizationId,
@@ -190,6 +193,12 @@ export class TasksService {
       dto.agentVersionId,
     );
     const reviewAgent = await this.reviewAgentFor(organizationId, dto);
+    await this.assertScaffoldable(
+      organizationId,
+      dto,
+      agentVersionId,
+      scaffold,
+    );
 
     let topLevelTaskId: string | null = null;
     let repositoryLinkId = dto.repository?.linkId ?? null;
@@ -266,6 +275,7 @@ export class TasksService {
         context,
         brief,
         origin: plan?.origin ?? null,
+        scaffold,
       },
       new Date(),
     );
@@ -305,6 +315,40 @@ export class TasksService {
     });
 
     return { task: this.mapper.toResponse(entity), created: true };
+  }
+
+  /**
+   * A scaffold (../docs/archeion.md, Scaffolds on tasks) is pinned before
+   * the task is created, is written into a sandbox (the agent version must
+   * have one), and is a top-level task's own: a subtask works on its tree's
+   * branch, which has it already.
+   */
+  private async assertScaffoldable(
+    organizationId: string,
+    dto: CreateTaskRequest,
+    agentVersionId: string,
+    scaffold: ApiTypes.TaskScaffold | null,
+  ): Promise<void> {
+    if (!dto.scaffold && !scaffold) return;
+    if (!scaffold) {
+      throw new TaskScaffoldInvalidError("The task's scaffold wasn't pinned");
+    }
+    if (dto.parentTaskId) {
+      throw new TaskScaffoldInvalidError(
+        'A subtask has no scaffold of its own: it works on its tree’s branch.',
+      );
+    }
+    if (
+      !(await this.agents.hasSandbox(
+        organizationId,
+        dto.agentId,
+        agentVersionId,
+      ))
+    ) {
+      throw new TaskScaffoldInvalidError(
+        "A scaffold is written into the agent's sandbox, and its version runs without one (runtime.sandboxRequired).",
+      );
+    }
   }
 
   /**

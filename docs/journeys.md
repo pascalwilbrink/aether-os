@@ -16,6 +16,7 @@ Status: documentation of what's built (2026-12-17). Each journey links to the de
 | 8 | [A budget runs out](#8-a-budget-runs-out) | An organization's admins | Pylon, Hephaestus, Kerykes, Iris |
 | 9 | [A policy stops an agent](#9-a-policy-stops-an-agent) | A security or compliance owner | Themis, OPA, Hephaestus, Pylon |
 | 10 | [Evaluating an agent version](#10-evaluating-an-agent-version) | A developer comparing versions | Kriterion, Hephaestus, Pylon |
+| 11 | [A task that starts from a scaffold](#11-a-task-that-starts-from-a-scaffold) | A project member | Iris, Hephaestus, Archeion, Loculus |
 
 ## 1. Starting an organization
 
@@ -409,3 +410,35 @@ sequenceDiagram
 ```
 
 **Not built yet:** Kriterion's pages in Iris (it's an API only), evaluating drafts and skill versions, comparing two evaluations side by side.
+
+## 11. A task that starts from a scaffold
+
+A project member starts a task from files Archeion renders, so the agent builds on a known structure instead of writing it (`archeion.md`, Scaffolds on tasks): a Laravel feature's controller, service and repository, say, or a Slidev presentation with the organization's theme.
+
+1. **The catalog.** The organization's file templates and starter kits are published in Archeion (`pnpm seed` brings the examples).
+2. **The task.** In Iris's new-task form (or a task template whose inputs fill the scaffold's parameters), the person picks one, fills in its parameters and where its files go. Hephaestus composes it in Archeion with its own token and pins the exact version and the parameters with their defaults; anything Archeion refuses is refused now.
+3. **The run.** Before the agent runs, Hephaestus asks Archeion to render the pinned scaffold with the task's token; Archeion keeps the rendered files as one zip in the task's project in Loculus. Hephaestus fetches it, writes the files into the sandbox (refusing to overwrite files the template says not to) and, in a repository, commits them. The agent's prompt says what was written and to build on it; its commits come after the scaffold's, and the pull request carries both.
+
+```mermaid
+sequenceDiagram
+    actor P as Project member
+    participant Iris
+    participant Heph as Hephaestus
+    participant Archeion
+    participant Loculus
+
+    P->>Iris: new task with a scaffold and parameters
+    Iris->>Heph: POST …/tasks (scaffold)
+    Heph->>Archeion: POST …/compositions (its own token)
+    Archeion-->>Heph: exact version, parameters with defaults
+    Heph-->>Iris: task (scaffold pinned)
+    Note over Heph: the runner claims it, checks out the repository
+    Heph->>Archeion: POST …/renders?as=zip (task token)
+    Archeion->>Loculus: the zip, a file of the project (task token)
+    Archeion-->>Heph: archive (file ID, SHA-256), conflict modes
+    Heph->>Loculus: download the zip (task token)
+    Note over Heph: files written into the sandbox, committed as Aether-os
+    Note over Heph: the agent runs, told the starting point
+```
+
+**Not built yet:** the whole flow with a scaffold in `../e2e/`, a form for the parameters from the template's JSON Schema in Iris (they're JSON for now), plan steps with scaffolds (Archeion's build step 4).

@@ -54,6 +54,7 @@ async function NewTemplate({ params }: Pick<Props, "params">) {
         })}
         creating
         agents={options.agents}
+        scaffolds={options.scaffolds}
         submitLabel="Create template"
       />
     </div>

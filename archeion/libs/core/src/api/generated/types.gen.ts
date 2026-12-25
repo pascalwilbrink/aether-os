@@ -341,6 +341,21 @@ export type RenderRequest = {
   parameters?: {
     [key: string]: unknown;
   };
+  /**
+   * With `POST …/renders?as=zip` only (and required there): the project the zip is kept in.
+   */
+  projectId?: string;
+};
+
+export type RenderArchive = {
+  /**
+   * The zip
+   */
+  fileId: string;
+  projectId: string;
+  fileName: string;
+  sizeBytes: number;
+  sha256: Sha256;
 };
 
 export type CompositionNode = {
@@ -432,6 +447,10 @@ export type CompositionResponse = {
    * Of every resource and file made.
    */
   outputSha256: Sha256;
+  /**
+   * Only from `POST …/renders?as=zip`: the zip the files were kept in.
+   */
+  archive?: RenderArchive;
 };
 
 export type CreateTemplateRequest = {
@@ -2479,7 +2498,12 @@ export type RenderVersionData = {
   path: {
     organizationId: string;
   };
-  query?: never;
+  query?: {
+    /**
+     * `json` (the default): the contents in the answer; `zip`: kept as a file of the project (`projectId`).
+     */
+    as?: 'json' | 'zip';
+  };
   url: '/v1/organizations/{organizationId}/renders';
 };
 

@@ -255,6 +255,13 @@ export const zEnv = z.object({
    */
   KRITERION_URL: z.url({ protocol: /^https?$/ }).optional(),
   /**
+   * Archeion's API (../docs/archeion.md, Scaffolds on tasks): a task's
+   * scaffold is checked and pinned when it's created (Hephaestus's own
+   * token) and rendered into its project when it runs (the task's).
+   * Without it, a task can't have a scaffold.
+   */
+  ARCHEION_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /**
    * Policy checks on agent runs (../docs/policies.md, the Agent Policy
    * Specification): `none` (the default) checks nothing; `opa` puts every
    * model call's input, every tool call and every output of tasks and

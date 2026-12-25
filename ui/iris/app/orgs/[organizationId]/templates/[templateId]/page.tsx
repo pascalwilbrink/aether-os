@@ -133,6 +133,7 @@ async function OrganizationTemplate({ params }: Pick<Props, "params">) {
             defaults={fieldsFromContent(version.content)}
             creating={false}
             agents={options.agents}
+            scaffolds={options.scaffolds}
             submitLabel="Save as a new version"
           />
         </section>

@@ -43,6 +43,7 @@ describe('effectiveTemplate', () => {
       ],
       acceptanceCriteria: fixBug.acceptanceCriteria,
       review: { artifactKinds: ['json'], agent: null },
+      scaffold: null,
     });
   });
 

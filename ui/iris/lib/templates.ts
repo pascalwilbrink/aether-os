@@ -1,3 +1,4 @@
+import { scaffoldFromForm } from "./scaffolds";
 import type { ApiSchema } from "./api";
 import {
   deliverablesFromJson,
@@ -190,6 +191,8 @@ export function templateContentFromForm(
   const context = taskContextOf(value("context").split(","));
   if ("error" in context) return context;
   const expectedOutcome = value("expectedOutcome");
+  const scaffold = scaffoldFromForm(fields);
+  if ("error" in scaffold) return scaffold;
 
   return {
     content: {
@@ -210,6 +213,7 @@ export function templateContentFromForm(
         : {}),
       ...(context.context.length ? { context: context.context } : {}),
       review: { artifactKinds: value("review") === "all" ? ["*"] : [] },
+      ...scaffold,
       ...(extendsId
         ? {
             extends: {
@@ -248,6 +252,11 @@ export function fieldsFromContent(content: TemplateContent): TemplateFields {
     review: (content.review?.artifactKinds ?? []).length > 0 ? "all" : "",
     extendsTemplateId: content.extends?.templateId ?? "",
     extendsVersion: content.extends ? String(content.extends.version) : "",
+    scaffoldVersionId: content.scaffold?.templateVersionId ?? "",
+    scaffoldParameters: content.scaffold?.parameters
+      ? JSON.stringify(content.scaffold.parameters, null, 2)
+      : "",
+    scaffoldPath: content.scaffold?.path ?? "",
   };
 }
 

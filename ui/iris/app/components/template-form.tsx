@@ -9,6 +9,8 @@ import {
   KnowledgePicker,
   type KnowledgeOption,
 } from "@/app/components/knowledge-picker";
+import { ScaffoldFields } from "@/app/components/scaffold-fields";
+import type { ScaffoldOption } from "@/lib/scaffolds";
 import type { TemplateFields } from "@/lib/templates";
 
 export interface TemplateFormState {
@@ -36,6 +38,7 @@ export function TemplateForm({
   agents,
   organizationTemplates,
   knowledge = [],
+  scaffolds = [],
   submitLabel,
 }: {
   action: (
@@ -50,6 +53,8 @@ export function TemplateForm({
   organizationTemplates?: (Option & { latestVersion: number })[];
   /** For a project's template: its accepted knowledge, to pin on every task. */
   knowledge?: KnowledgeOption[];
+  /** Archeion's templates and starter kits every task from it can start from. */
+  scaffolds?: ScaffoldOption[];
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
@@ -223,6 +228,7 @@ export function TemplateForm({
         key={`criteria-${text("criteria")}`}
         initial={text("criteria")}
       />
+      <ScaffoldFields scaffolds={scaffolds} values={values} placeholders />
       <KnowledgePicker
         knowledge={knowledge}
         checked={text("context").split(",")}

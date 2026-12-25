@@ -86,4 +86,16 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Archeion's API: scaffolds checked when a task is created, with
+  // Hephaestus's own token, and rendered into the task's project when it
+  // runs, with the task's (docs/archeion.md, Scaffolds on tasks).
+  {
+    input: 'node_modules/@aether-os/contracts/archeion.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/archeion/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

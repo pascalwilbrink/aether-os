@@ -291,6 +291,19 @@ export class TaskRunner
               this.preparer.checkout(task, token, sandbox),
               signal,
             );
+      // The scaffold goes in before the input files (docs/archeion.md).
+      const scaffold = await this.untilStopped(
+        this.preparer.scaffold(task, token, sandbox, checkout),
+        signal,
+      );
+      if (scaffold) {
+        activity.log(
+          scaffold.alreadyApplied
+            ? `Scaffold ${task.scaffold?.name}@${task.scaffold?.version} already committed (${scaffold.commitSha?.slice(0, 12)})`
+            : `Scaffolded ${task.scaffold?.name}@${task.scaffold?.version} in ${scaffold.directory}: ${scaffold.written.length} written, ${scaffold.replaced.length} replaced, ${scaffold.skipped.length} left`,
+        );
+        await this.executions.recordScaffold(executionId, scaffold);
+      }
       const inputFiles = await this.untilStopped(
         this.preparer.inputFiles(task, token, sandbox),
         signal,
@@ -350,6 +363,7 @@ export class TaskRunner
           startedFrom: checkout.startedFrom,
         },
         inputFiles,
+        scaffold,
         context,
         artifacts: {
           submit: async (artifact) => ({

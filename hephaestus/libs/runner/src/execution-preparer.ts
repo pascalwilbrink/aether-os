@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { AgentVersionsService } from '@hephaestus/agents';
-import type { AgentVersion } from '@hephaestus/core';
+import type { AgentVersion, ApiTypes } from '@hephaestus/core';
 import { BudgetExceededError, Pylon } from '@hephaestus/models';
 import type { PinnedKnowledge, TaskResponse } from '@hephaestus/tasks';
 
@@ -122,6 +122,16 @@ export class ExecutionPreparer {
     sandbox: Sandbox | null,
   ): Promise<AgentInputFile[]> {
     return this.inputs.copyInto(task, token, sandbox);
+  }
+
+  /** The task's scaffold in its sandbox, after the checkout (docs/archeion.md). */
+  scaffold(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+    checkout: Checkout | null,
+  ): Promise<ApiTypes.ExecutionScaffold | null> {
+    return this.inputs.scaffold(task, token, sandbox, checkout);
   }
 
   /** The task with its brief as given, for the agent's prompt (`TaskInputs.forPrompt`). */

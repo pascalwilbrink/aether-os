@@ -1,0 +1,34 @@
+import "server-only";
+
+import { config } from "../config";
+import type { CatalogStarterKit, CatalogTemplate } from "./index";
+import { call, orUnavailable } from "./http";
+import { scaffoldOptions } from "../scaffolds";
+
+type Page<T> = { items: T[]; nextCursor: string | null };
+
+const archeion = <T>(path: string, token: string) =>
+  call<T>(config.archeionUrl, path, token);
+
+/** The organization's file templates (one page of 100, newest first). */
+export const listFileTemplates = (token: string, organizationId: string) =>
+  archeion<Page<CatalogTemplate>>(
+    `/v1/organizations/${organizationId}/templates?type=files&limit=100`,
+    token,
+  );
+
+/** The organization's starter kits (one page of 100, newest first). */
+export const listStarterKits = (token: string, organizationId: string) =>
+  archeion<Page<CatalogStarterKit>>(
+    `/v1/organizations/${organizationId}/starter-kits?limit=100`,
+    token,
+  );
+
+/** What a task can be scaffolded from; none when Archeion doesn't answer. */
+export async function scaffoldChoices(token: string, organizationId: string) {
+  const [templates, kits] = await Promise.all([
+    orUnavailable(listFileTemplates(token, organizationId)),
+    orUnavailable(listStarterKits(token, organizationId)),
+  ]);
+  return scaffoldOptions(templates.items, kits.items);
+}

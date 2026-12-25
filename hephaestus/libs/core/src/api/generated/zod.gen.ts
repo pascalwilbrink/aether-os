@@ -11,6 +11,7 @@ export const zDomainErrorCode = z.enum([
     'TASK_CONCURRENCY_INVALID',
     'TASK_CONCURRENCY_SKIPPED',
     'TASK_CONTEXT_INVALID',
+    'TASK_SCAFFOLD_INVALID',
     'ORGANIZATION_SUSPENDED',
     'PROJECT_ARCHIVED',
     'TASK_CRITERIA_INVALID',
@@ -211,7 +212,9 @@ export const zTaskStatus = z.enum([
 ]);
 
 /**
- * Why a task failed. `access_denied`: Pistis refused a task token for
+ * Why a task failed. `scaffold_failed`: its scaffold couldn't be
+ * written (Archeion refused to render it, or it conflicts with files
+ * that exist; docs/archeion.md, Scaffolds on tasks). `access_denied`: Pistis refused a task token for
  * its service account (no role in the project, disabled, or not a
  * member of the organization). `policy_denied`: policy (the Agent
  * Policy Specification, docs/policies.md) denied a model call's input,
@@ -227,8 +230,59 @@ export const zTaskFailureReason = z.enum([
     'infrastructure',
     'subtask_failed',
     'access_denied',
-    'policy_denied'
+    'policy_denied',
+    'scaffold_failed'
 ]);
+
+/**
+ * Exactly one of `templateVersionId` and `ref`.
+ */
+export const zTaskScaffoldRequest = z.object({
+    templateVersionId: z.uuid().optional(),
+    ref: z.string().min(1).max(300).optional(),
+    parameters: z.record(z.string(), z.unknown()).optional(),
+    path: z.string().min(1).max(200).regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+$/).optional()
+});
+
+/**
+ * A task template's scaffold: a `TaskScaffoldRequest` whose `path` may
+ * hold `{{input}}` placeholders, checked once they're filled in
+ * (`TASK_TEMPLATE_INPUTS_INVALID`).
+ *
+ */
+export const zTemplateScaffold = z.object({
+    templateVersionId: z.uuid().optional(),
+    ref: z.string().min(1).max(300).optional(),
+    parameters: z.record(z.string(), z.unknown()).optional(),
+    path: z.string().min(1).max(200).optional()
+});
+
+/**
+ * A task's scaffold, pinned when it was created.
+ */
+export const zTaskScaffold = z.object({
+    templateVersionId: z.uuid(),
+    kind: z.enum(['template', 'starter-kit']),
+    name: z.string(),
+    version: z.string(),
+    parameters: z.record(z.string(), z.unknown()),
+    path: z.string().nullable(),
+    inputsSha256: z.string().regex(/^[0-9a-f]{64}$/)
+});
+
+/**
+ * What an execution's scaffold wrote.
+ */
+export const zExecutionScaffold = z.object({
+    directory: z.string(),
+    fileId: z.uuid().nullable(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+    written: z.array(z.string()),
+    skipped: z.array(z.string()),
+    replaced: z.array(z.string()),
+    commitSha: z.string().nullable(),
+    alreadyApplied: z.boolean()
+});
 
 export const zTaskWorkContext = z.object({
     workItemId: z.uuid(),
@@ -461,6 +515,7 @@ export const zTaskTemplateContent = z.object({
     inputs: z.array(zTemplateInput).max(20).optional(),
     acceptanceCriteria: z.array(zAcceptanceCriterionRequest).max(50).optional(),
     review: zTaskReviewSettings.optional(),
+    scaffold: zTemplateScaffold.optional(),
     extends: zTemplateExtends.optional()
 });
 
@@ -485,7 +540,8 @@ export const zEffectiveTaskTemplate = z.object({
     agentId: z.uuid(),
     inputs: z.array(zTemplateInput),
     acceptanceCriteria: z.array(zAcceptanceCriterionRequest),
-    review: zTaskReviewSettings
+    review: zTaskReviewSettings,
+    scaffold: zTemplateScaffold.nullable()
 });
 
 export const zTaskTemplateVersionResponse = z.object({
@@ -747,7 +803,8 @@ export const zExecutionEventPage = z.object({
 });
 
 /**
- * `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
+ * `scaffold_failed`: the task's scaffold couldn't be written (not
+ * retried). `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
  * an unreachable dependency, a policy that couldn't be evaluated) is
  * retried automatically, up to a limit; `interrupted` (Hephaestus shut
  * down) is retried without counting against it. The others fail the
@@ -762,7 +819,8 @@ export const zExecutionFailureReason = z.enum([
     'access_denied',
     'interrupted',
     'verification_failed',
-    'policy_denied'
+    'policy_denied',
+    'scaffold_failed'
 ]);
 
 export const zAgentReviewFinding = z.object({
@@ -861,6 +919,7 @@ export const zCreateTaskRequest = z.object({
     inputFiles: z.array(zTaskInputFile).max(20).optional(),
     context: z.array(zTaskContextReference).max(50).optional(),
     untrustedInputs: z.array(zUntrustedInput).max(20).optional(),
+    scaffold: zTaskScaffoldRequest.optional(),
     workContext: zTaskWorkContext.optional()
 });
 
@@ -892,6 +951,7 @@ export const zExecutionResponse = z.object({
     repository: zExecutionRepository.nullable(),
     sandbox: zExecutionSandbox.nullable(),
     agentReviews: z.array(zAgentReview),
+    scaffold: zExecutionScaffold.nullable(),
     traceId: z.string().regex(/^[0-9a-f]{32}$/).nullable(),
     startedAt: z.iso.datetime(),
     endedAt: z.iso.datetime().nullable()
@@ -1205,6 +1265,7 @@ export const zTaskResponse = z.object({
     plan: zTaskPlanReference.nullable(),
     planFailure: zTaskPlanFailure.nullable(),
     workContext: zTaskWorkContext.nullable(),
+    scaffold: zTaskScaffold.nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),

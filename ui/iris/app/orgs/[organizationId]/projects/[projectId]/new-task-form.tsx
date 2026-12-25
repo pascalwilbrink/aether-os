@@ -8,6 +8,8 @@ import {
   type KnowledgeOption,
 } from "@/app/components/knowledge-picker";
 import { formatBytes, INPUT_FILE_LIMITS } from "@/lib/files";
+import { ScaffoldFields } from "@/app/components/scaffold-fields";
+import type { ScaffoldOption } from "@/lib/scaffolds";
 
 import { DeliverablesEditor } from "@/app/components/deliverables-editor";
 
@@ -25,6 +27,7 @@ export function NewTaskForm({
   serviceAccounts,
   repositories,
   knowledge,
+  scaffolds = [],
   idempotencyKey,
   initial,
 }: {
@@ -35,6 +38,8 @@ export function NewTaskForm({
   repositories: Option[];
   /** The project's accepted knowledge, to pin on the task. */
   knowledge: KnowledgeOption[];
+  /** Archeion's templates and starter kits it can start from. */
+  scaffolds?: ScaffoldOption[];
   idempotencyKey: string;
   /** A draft to start from (the copilot's, `?draft=`). */
   initial?: Record<string, string>;
@@ -162,6 +167,7 @@ export function NewTaskForm({
         knowledge={knowledge}
         checked={state.values?.context?.split(",") ?? []}
       />
+      <ScaffoldFields scaffolds={scaffolds} values={state.values} />
       <label className="block text-sm">
         Files <span className="text-zinc-500">(optional)</span>
         <input

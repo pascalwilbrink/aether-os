@@ -197,6 +197,7 @@ describe('Running tasks (e2e)', () => {
           repository: null,
           // Its agent version needs no sandbox.
           sandbox: null,
+          scaffold: null,
           // Not tracing in tests (no OTLP endpoint).
           agentReviews: [],
           traceId: null,

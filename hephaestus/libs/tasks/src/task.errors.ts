@@ -65,6 +65,13 @@ export class TaskConcurrencySkippedError extends DomainError {
 }
 
 /** A task's `context` names knowledge it can't pin (docs/tasks.md, `context`). */
+/** A task's scaffold can't be used (docs/archeion.md, Scaffolds on tasks). */
+export class TaskScaffoldInvalidError extends DomainError {
+  constructor(reason: string) {
+    super(reason, 'TASK_SCAFFOLD_INVALID');
+  }
+}
+
 export class TaskContextInvalidError extends DomainError {
   constructor(reason: string) {
     super(reason, 'TASK_CONTEXT_INVALID');

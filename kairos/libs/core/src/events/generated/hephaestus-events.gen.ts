@@ -265,7 +265,8 @@ export interface TaskFailed {
     | 'infrastructure'
     | 'subtask_failed'
     | 'access_denied'
-    | 'policy_denied';
+    | 'policy_denied'
+    | 'scaffold_failed';
 }
 
 /**

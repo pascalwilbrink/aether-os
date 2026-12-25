@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 
+import type { ApiTypes } from '@hephaestus/core';
 import type {
   PinnedKnowledge,
   TaskResponse,
@@ -10,7 +11,9 @@ import type { AgentInputFile } from './agent-runtime.js';
 import { FileStore, FileStoreError } from './file-store.js';
 import { RunnerFailure } from './runner.errors.js';
 import { fileNameOf } from './sandbox-files.js';
+import type { Checkout } from './repository-checkouts.js';
 import type { Sandbox } from './sandbox-provisioner.js';
+import type { TaskScaffolds } from './task-scaffolds.js';
 
 /** Where a task's input files are in its sandbox. */
 export const INPUTS_DIRECTORY = '/workspace/inputs';
@@ -49,7 +52,29 @@ export class TaskInputs {
       TasksService,
       'pinnedContext' | 'briefForPrompt'
     >,
+    private readonly scaffolds?: TaskScaffolds,
   ) {}
+
+  /**
+   * The task's scaffold, written into its sandbox before the agent runs
+   * (`TaskScaffolds`); null without one.
+   */
+  async scaffold(
+    task: TaskResponse,
+    token: string,
+    sandbox: Sandbox | null,
+    checkout: Checkout | null,
+  ): Promise<ApiTypes.ExecutionScaffold | null> {
+    if (!task.scaffold) return null;
+    if (!this.scaffolds) {
+      throw new RunnerFailure(
+        "The task has a scaffold and this runner can't write one",
+        'infrastructure',
+        false,
+      );
+    }
+    return this.scaffolds.apply(task, token, sandbox, checkout);
+  }
 
   /**
    * The task as the agent's prompt needs it: its brief as given, outside

@@ -1130,7 +1130,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
+        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_NOT_PUBLISHED" | "AGENT_VERSION_INVALID" | "ARTIFACT_NOT_DRAFT" | "TASK_BUDGET_INVALID" | "TASK_CONCURRENCY_INVALID" | "TASK_CONCURRENCY_SKIPPED" | "TASK_CONTEXT_INVALID" | "TASK_SCAFFOLD_INVALID" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "TASK_CRITERIA_INVALID" | "TASK_FIELDS_INVALID" | "TASK_DEPENDENCY_INVALID" | "TASK_INVALID_TRANSITION" | "TASK_PARENT_FINISHED" | "TASK_REVIEW_ROUNDS_EXHAUSTED" | "TASK_TEMPLATE_ARCHIVED" | "TASK_TEMPLATE_INPUTS_INVALID" | "TASK_TEMPLATE_INVALID" | "TOOL_SERVER_ALREADY_EXISTS" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID" | "SESSION_BUSY" | "SESSION_ENDED" | "SESSION_MEMBER_INVALID" | "SESSION_MODE_INVALID" | "PLAN_NOT_PROPOSED" | "PLAN_ASSIGNMENT_INVALID" | "COUNCIL_UNAVAILABLE" | "WORKSPACE_INVALID_EXPIRY" | "WORKSPACE_INVALID_TRANSITION" | "AGENT_ROUTINE_NOT_OWNER" | "AGENT_ROUTINE_UNSUPPORTED" | "ROUTINE_RUN_CLOSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -1345,14 +1345,16 @@ export interface components {
          */
         TaskStatus: "blocked" | "queued" | "provisioning" | "running" | "verifying" | "awaiting_review" | "waiting" | "paused" | "delivering" | "succeeded" | "failed" | "cancelled";
         /**
-         * @description Why a task failed. `access_denied`: Pistis refused a task token for
+         * @description Why a task failed. `scaffold_failed`: its scaffold couldn't be
+         *     written (Archeion refused to render it, or it conflicts with files
+         *     that exist; docs/archeion.md, Scaffolds on tasks). `access_denied`: Pistis refused a task token for
          *     its service account (no role in the project, disabled, or not a
          *     member of the organization). `policy_denied`: policy (the Agent
          *     Policy Specification, docs/policies.md) denied a model call's input,
          *     a tool call or an output.
          * @enum {string}
          */
-        TaskFailureReason: "agent_failed" | "verification_failed" | "rejected" | "timeout" | "budget_exceeded" | "infrastructure" | "subtask_failed" | "access_denied" | "policy_denied";
+        TaskFailureReason: "agent_failed" | "verification_failed" | "rejected" | "timeout" | "budget_exceeded" | "infrastructure" | "subtask_failed" | "access_denied" | "policy_denied" | "scaffold_failed";
         /**
          * @description A task's brief (docs/tasks.md, Task fields): what and why
          *     (`description`), what must be implemented (`requirements`), the end
@@ -1455,6 +1457,19 @@ export interface components {
              */
             untrustedInputs?: components["schemas"]["UntrustedInput"][];
             /**
+             * @description Files written before the agent runs (docs/archeion.md, Scaffolds
+             *     on tasks): an Archeion template or starter kit that makes files,
+             *     rendered with these parameters, unpacked into the sandbox and, in
+             *     a repository, committed as Aether-os; the agent builds on them.
+             *     Checked and pinned when the task is created (the exact version,
+             *     its parameters after defaults): a version that isn't the
+             *     organization's, a draft, one that makes resources, parameters
+             *     its schema refuses, or an agent version without a sandbox is
+             *     `TASK_SCAFFOLD_INVALID`; Archeion not answering is `503`.
+             *     Subtasks don't inherit it.
+             */
+            scaffold?: components["schemas"]["TaskScaffoldRequest"];
+            /**
              * @description The work it's done for, when an Ergon work item started it
              *     (Kairos's `ergon.work-assigned` trigger): fixed at creation,
              *     shown in the agent's prompt and given to its tools.
@@ -1462,6 +1477,80 @@ export interface components {
              *     (`TASK_FIELDS_INVALID`).
              */
             workContext?: components["schemas"]["TaskWorkContext"];
+        };
+        /** @description Exactly one of `templateVersionId` and `ref`. */
+        TaskScaffoldRequest: {
+            /**
+             * Format: uuid
+             * @description A published or deprecated version of one of the organization's templates or starter kits in Archeion.
+             */
+            templateVersionId?: string;
+            /** @description `template:<name>@<range>` or `starter-kit:<name>@<range>`: its highest published version when the task is created. */
+            ref?: string;
+            /** @description Checked against its parameter schema, defaults filled in; `{}` when left out. */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description Where its files go: relative to the repository
+             *     (`/workspace/repo`) when the task works in one, else to
+             *     `/workspace`. The repository's root, or `/workspace/app`, when
+             *     left out.
+             */
+            path?: string;
+        };
+        /**
+         * @description A task template's scaffold: a `TaskScaffoldRequest` whose `path` may
+         *     hold `{{input}}` placeholders, checked once they're filled in
+         *     (`TASK_TEMPLATE_INPUTS_INVALID`).
+         */
+        TemplateScaffold: {
+            /** Format: uuid */
+            templateVersionId?: string;
+            ref?: string;
+            parameters?: {
+                [key: string]: unknown;
+            };
+            path?: string;
+        };
+        /** @description A task's scaffold, pinned when it was created. */
+        TaskScaffold: {
+            /** Format: uuid */
+            templateVersionId: string;
+            /** @enum {string} */
+            kind: "template" | "starter-kit";
+            name: string;
+            /** @description Its semantic version. */
+            version: string;
+            /** @description As Archeion checked them, defaults filled in. */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** @description As given; null for the default. */
+            path: string | null;
+            /** @description Archeion's checksum of the packages and parameters it renders. */
+            inputsSha256: string;
+        };
+        /** @description What an execution's scaffold wrote. */
+        ExecutionScaffold: {
+            /** @description Where it was written, in the sandbox (`/workspace/repo`, `/workspace/app`, …). */
+            directory: string;
+            /**
+             * Format: uuid
+             * @description The render, a zip in the task's project in Loculus; null when it was in the branch already.
+             */
+            fileId: string | null;
+            sha256: string | null;
+            /** @description Paths written, relative to `directory`. */
+            written: string[];
+            /** @description Paths that existed and were left (their conflict mode `skip`). */
+            skipped: string[];
+            /** @description Paths that existed and were replaced (`replace`). */
+            replaced: string[];
+            /** @description The scaffold's commit, in a repository. */
+            commitSha: string | null;
+            /** @description The task tree's branch had its commit already (an earlier execution's), so nothing was written. */
+            alreadyApplied: boolean;
         };
         TaskWorkContext: {
             /** Format: uuid */
@@ -1658,6 +1747,13 @@ export interface components {
             inputs?: components["schemas"]["TemplateInput"][];
             acceptanceCriteria?: components["schemas"]["AcceptanceCriterionRequest"][];
             review?: components["schemas"]["TaskReviewSettings"];
+            /**
+             * @description The scaffold of every task from it; `{{input}}` placeholders in
+             *     its parameters' strings (a string that is only a placeholder
+             *     stays a string) and its `path`. A project template inherits what
+             *     it extends and can't name another (`TASK_TEMPLATE_INVALID`).
+             */
+            scaffold?: components["schemas"]["TemplateScaffold"];
             extends?: components["schemas"]["TemplateExtends"];
         };
         CreateTaskTemplateRequest: components["schemas"]["TaskTemplateContent"] & {
@@ -1713,6 +1809,7 @@ export interface components {
             inputs: components["schemas"]["TemplateInput"][];
             acceptanceCriteria: components["schemas"]["AcceptanceCriterionRequest"][];
             review: components["schemas"]["TaskReviewSettings"];
+            scaffold: components["schemas"]["TemplateScaffold"] | null;
         };
         TaskTemplateVersionResponse: {
             /** Format: uuid */
@@ -1904,6 +2001,8 @@ export interface components {
             planFailure: components["schemas"]["TaskPlanFailure"] | null;
             /** @description The Ergon work item it's done for; null for other tasks. */
             workContext: components["schemas"]["TaskWorkContext"] | null;
+            /** @description Its scaffold (docs/archeion.md, Scaffolds on tasks); null without one. */
+            scaffold: components["schemas"]["TaskScaffold"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2198,7 +2297,8 @@ export interface components {
          */
         ExecutionStatus: "provisioning" | "running" | "completed" | "failed" | "cancelled" | "paused";
         /**
-         * @description `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
+         * @description `scaffold_failed`: the task's scaffold couldn't be written (not
+         *     retried). `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
          *     an unreachable dependency, a policy that couldn't be evaluated) is
          *     retried automatically, up to a limit; `interrupted` (Hephaestus shut
          *     down) is retried without counting against it. The others fail the
@@ -2206,7 +2306,7 @@ export interface components {
          *     or an output (docs/policies.md); the error says which and why.
          * @enum {string}
          */
-        ExecutionFailureReason: "agent_failed" | "timeout" | "infrastructure" | "access_denied" | "interrupted" | "verification_failed" | "policy_denied";
+        ExecutionFailureReason: "agent_failed" | "timeout" | "infrastructure" | "access_denied" | "interrupted" | "verification_failed" | "policy_denied" | "scaffold_failed";
         ExecutionResponse: {
             /** Format: uuid */
             id: string;
@@ -2227,6 +2327,8 @@ export interface components {
             sandbox: components["schemas"]["ExecutionSandbox"] | null;
             /** @description What the reviewing agent said, oldest first (docs/agent-reviews.md); empty without one. */
             agentReviews: components["schemas"]["AgentReview"][];
+            /** @description What the task's scaffold wrote in this execution; null without one, or before it was written. */
+            scaffold: components["schemas"]["ExecutionScaffold"] | null;
             /**
              * @description The execution's trace (OpenTelemetry, 32 hex characters): its
              *     agent run, model and tool calls, in Jaeger and Langfuse. Null

@@ -48,6 +48,7 @@ async function NewProjectTemplate({ params }: Pick<Props, "params">) {
         action={createTemplateAction.bind(null, { organizationId, projectId })}
         creating
         agents={options.agents}
+        scaffolds={options.scaffolds}
         organizationTemplates={options.organizationTemplates}
         knowledge={options.knowledge}
         submitLabel="Create template"
