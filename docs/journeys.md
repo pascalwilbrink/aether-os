@@ -278,7 +278,9 @@ sequenceDiagram
     end
 ```
 
-**Not built yet:** voice through Echo, the meeting agent, and the copilot outside projects.
+The copilot also sits on the organization's pages outside any project, its session held in a project the person picks, and inline on a task's page (`interaction.md`).
+
+**Not built yet:** voice through Echo and the meeting agent.
 
 ## 7. Knowledge, from proposal to search
 

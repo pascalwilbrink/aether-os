@@ -3,6 +3,7 @@
 import "@copilotkit/react-core/v2/styles.css";
 
 import {
+  CopilotChat,
   CopilotKitProvider,
   CopilotModalHeader,
   CopilotSidebar,
@@ -15,16 +16,21 @@ import {
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { z } from "zod";
 
-import { usePageContexts } from "@/app/components/page-context";
+import { useInlineCopilotSlot, usePageContexts } from "@/app/components/page-context";
 import { useSessionRunEvents } from "@/app/components/session-run-events";
 import { storeValue, useStoredValue } from "@aether-os/design";
 import {
   copilotAgentOf,
+  copilotHomeKey,
+  copilotHomeOf,
   copilotHref,
   copilotMemoryOf,
+  copilotOrganizationHref,
   copilotStorageKey,
+  isProjectPath,
   REVIEW_DECISIONS,
   taskDraftHref,
   type CopilotReviewDecision,
@@ -50,6 +56,18 @@ export interface CopilotAgentOption {
   name: string;
 }
 
+/** A project an organization page's copilot can hold its conversation in. */
+export interface CopilotProjectOption {
+  id: string;
+  name: string;
+}
+
+/** On an organization's pages: the project the conversation is held in, and the others to choose from. */
+interface CopilotHome {
+  projects: CopilotProjectOption[];
+  choose: (projectId: string) => void;
+}
+
 /** The copilot's agent and what its header needs. */
 const CopilotState = createContext<{
   agents: CopilotAgentOption[];
@@ -58,6 +76,8 @@ const CopilotState = createContext<{
   restart: () => void;
   sessionHref: string | null;
   failure: string | null;
+  home: CopilotHome | null;
+  projectId: string;
 } | null>(null);
 
 function readMemory(projectId: string): CopilotMemory | null {
@@ -82,19 +102,21 @@ function readMemory(projectId: string): CopilotMemory | null {
  */
 export function Copilot({
   agents,
+  project,
+  home = null,
 }: {
   /** Agents with a published version, to talk to. */
   agents: CopilotAgentOption[];
+  /** The project the session is held in. */
+  project: ProjectRef;
+  /** On an organization's pages (`OrganizationCopilot`): the projects it could be held in. */
+  home?: CopilotHome | null;
 }) {
-  const { organizationId, projectId } = useParams<{
-    organizationId: string;
-    projectId: string;
-  }>();
+  const { projectId } = project;
   const pathname = usePathname();
   const memory = copilotMemoryOf(useStoredValue(copilotStorageKey(projectId)));
   const offered = agents;
   const chosen = copilotAgentOf(memory?.agentId, offered);
-  const project = { organizationId, projectId };
 
   // A session's own page has its own chat: no copilot beside it.
   if (/\/sessions\/[^/]+$/.test(pathname)) return null;
@@ -117,8 +139,43 @@ export function Copilot({
         agents={offered}
         chosen={chosen}
         sessionId={memory?.sessionId ?? null}
+        home={home}
       />
     </CopilotKitProvider>
+  );
+}
+
+/**
+ * The copilot on an organization's pages outside any project
+ * (docs/interaction.md, "The copilot outside projects"): a session belongs
+ * to a project (its spend, policies and knowledge), so the conversation is
+ * held in a project the person picks, remembered per organization
+ * (`iris-copilot-home:<organizationId>`), the first they can read to start
+ * with. Inside a project, the project's layout has its own.
+ */
+export function OrganizationCopilot({
+  agents,
+  projects,
+}: {
+  agents: CopilotAgentOption[];
+  /** Active projects the person can read. */
+  projects: CopilotProjectOption[];
+}) {
+  const { organizationId } = useParams<{ organizationId: string }>();
+  const pathname = usePathname();
+  const stored = useStoredValue(copilotHomeKey(organizationId));
+  const projectId = copilotHomeOf(stored, projects);
+  if (!projectId || isProjectPath(pathname)) return null;
+  return (
+    <Copilot
+      key={projectId}
+      agents={agents}
+      project={{ organizationId, projectId }}
+      home={{
+        projects,
+        choose: (chosen) => storeValue(copilotHomeKey(organizationId), chosen),
+      }}
+    />
   );
 }
 
@@ -129,13 +186,16 @@ function CopilotPanel({
   agents,
   chosen,
   sessionId,
+  home,
 }: {
   project: ProjectRef;
   path: string;
   agents: CopilotAgentOption[];
   chosen: string | null;
   sessionId: string | null;
+  home: CopilotHome | null;
 }) {
+  const slot = useInlineCopilotSlot();
   const { projectId } = project;
   const [failure, setFailure] = useState<string | null>(null);
   const remember = (memory: CopilotMemory) =>
@@ -169,24 +229,56 @@ function CopilotPanel({
       ? `/orgs/${project.organizationId}/projects/${projectId}/sessions/${sessionId}`
       : null,
     failure,
+    home,
+    projectId,
+  };
+  const labels = {
+    modalHeaderTitle: "Copilot",
+    chatInputPlaceholder: home ? "Ask about this organization" : "Ask about this project",
+    welcomeMessageText: home
+      ? "Ask about what you're looking at, or about the project this conversation is held in. I can open pages, and draft knowledge and tasks in that project for you to save."
+      : "Ask about what you're looking at: why a task failed, what the project decided, what to do next. I can open pages, draft knowledge and tasks for you to save, and propose cancelling or retrying a task or deciding on its drafts, for you to confirm.",
   };
 
   return (
     <CopilotState.Provider value={state}>
-      <CopilotTools project={project} />
-      <PageContext organizationId={project.organizationId} projectId={projectId} path={path} />
-      <CopilotSidebar
-        agentId={AGENT_ID}
-        threadId={`copilot:${projectId}`}
-        header={CopilotHeader}
-        defaultOpen={false}
-        labels={{
-          modalHeaderTitle: "Copilot",
-          chatInputPlaceholder: "Ask about this project",
-          welcomeMessageText:
-            "Ask about what you're looking at: why a task failed, what the project decided, what to do next. I can open pages, draft knowledge and tasks for you to save, and propose cancelling or retrying a task or deciding on its drafts, for you to confirm.",
-        }}
+      <CopilotTools project={project} organizationWide={home !== null} />
+      <PageContext
+        organizationId={project.organizationId}
+        projectId={projectId}
+        path={path}
+        scope={home ? "organization" : "project"}
       />
+      {slot ? (
+        // The page has a place for it (the task page): the same
+        // conversation there, instead of in the sidebar.
+        createPortal(
+          <div className="flex h-[32rem] flex-col overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <div className="border-b border-zinc-200 py-2 dark:border-zinc-800">
+              <CopilotControls />
+            </div>
+            <div className="min-h-0 flex-1">
+              <CopilotChat
+                agentId={AGENT_ID}
+                threadId={`copilot:${projectId}`}
+                labels={{
+                  chatInputPlaceholder: "Ask about this task",
+                  welcomeMessageText: labels.welcomeMessageText,
+                }}
+              />
+            </div>
+          </div>,
+          slot,
+        )
+      ) : (
+        <CopilotSidebar
+          agentId={AGENT_ID}
+          threadId={`copilot:${projectId}`}
+          header={CopilotHeader}
+          defaultOpen={false}
+          labels={labels}
+        />
+      )}
     </CopilotState.Provider>
   );
 }
@@ -196,10 +288,12 @@ function PageContext({
   organizationId,
   projectId,
   path,
+  scope,
 }: {
   organizationId: string;
   projectId: string;
   path: string;
+  scope: "organization" | "project";
 }) {
   const published = usePageContexts();
   useAgentContext({
@@ -208,6 +302,11 @@ function PageContext({
       organizationId,
       projectId,
       path,
+      ...(scope === "organization"
+        ? {
+            note: "The person is on an organization page, outside any project; this conversation is held in the project projectId names, where drafts are saved.",
+          }
+        : {}),
       ...Object.fromEntries(published.map(({ description, value }) => [description, value])),
     } as never,
   });
@@ -216,13 +315,23 @@ function PageContext({
 
 /** The sidebar's header: CopilotKit's, then the agent and the conversation. */
 function CopilotHeader(props: CopilotModalHeaderProps) {
+  return (
+    <div className="border-b border-zinc-200 pb-2 dark:border-zinc-800">
+      <CopilotModalHeader {...props} />
+      <CopilotControls />
+    </div>
+  );
+}
+
+/** The agent, where the conversation is held, starting over, and why a run failed. */
+function CopilotControls() {
   const state = useContext(CopilotState);
   return (
-    <div className="border-b border-zinc-200 dark:border-zinc-800">
-      <CopilotModalHeader {...props} />
+    <>
       {state && (
-        <div className="space-y-1 px-4 pb-3 text-xs text-zinc-600 dark:text-zinc-400">
+        <div className="space-y-1 px-4 text-xs text-zinc-600 dark:text-zinc-400">
           <div className="flex flex-wrap items-center gap-2">
+            {state.home && <HomePicker />}
             <AgentPicker />
             <button type="button" onClick={state.restart} className="underline">
               New conversation
@@ -240,7 +349,29 @@ function CopilotHeader(props: CopilotModalHeaderProps) {
           )}
         </div>
       )}
-    </div>
+    </>
+  );
+}
+
+/** On an organization's pages: which project the conversation is held in. */
+function HomePicker() {
+  const state = useContext(CopilotState);
+  const home = state!.home!;
+  return (
+    <label className="flex items-center gap-1">
+      In project
+      <select
+        value={state!.projectId}
+        onChange={(event) => home.choose(event.target.value)}
+        className="rounded-md border border-zinc-300 bg-transparent px-1 py-0.5 dark:border-zinc-700"
+      >
+        {home.projects.map((project) => (
+          <option key={project.id} value={project.id}>
+            {project.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -275,8 +406,12 @@ const openPageArgs = z.object({
   path: z
     .string()
     .describe(
-      'A page of this project, relative to it: "" for the project, "tasks/{taskId}", "knowledge", "knowledge/{itemId}", "sessions", "automations", "automations/{automationId}" or "templates/{templateId}".',
+      'A page of this project, relative to it: "" for the project, "tasks/{taskId}", "knowledge", "knowledge/{itemId}", "sessions", "automations", "automations/{automationId}" or "templates/{templateId}"; or with scope "organization", a page of the organization: "" for its home, "projects", "projects/{projectId}", "knowledge", "knowledge/{resourceId}", "work", "work/{workItemId}", "agents", "agents/{agentId}", "councils", "templates" or "notifications".',
     ),
+  scope: z
+    .enum(["project", "organization"])
+    .optional()
+    .describe("Whose page it is: this project's (the default), or the organization's."),
 });
 
 const knowledgeArgs = z.object({
@@ -312,17 +447,27 @@ const taskArgs = z.object({
 });
 
 /** What the copilot may do in Iris: each with the person's own click where it changes anything. */
-function CopilotTools({ project }: { project: ProjectRef }) {
+function CopilotTools({
+  project,
+  organizationWide,
+}: {
+  project: ProjectRef;
+  /** On an organization's pages: the page tool opens its pages by default. */
+  organizationWide: boolean;
+}) {
   const router = useRouter();
 
   useFrontendTool(
     {
       name: "open_page",
       description:
-        "Opens a page of this project in Iris for the person, e.g. a task you mentioned. It only navigates.",
+        "Opens a page of this project, or of the organization, in Iris for the person, e.g. a task you mentioned. It only navigates.",
       parameters: openPageArgs,
-      handler: async ({ path }) => {
-        const target = copilotHref(project, path);
+      handler: async ({ path, scope }) => {
+        const target =
+          (scope ?? (organizationWide ? "organization" : "project")) === "organization"
+            ? copilotOrganizationHref(project.organizationId, path)
+            : copilotHref(project, path);
         if ("error" in target) return target.error;
         router.push(target.href);
         return `Opened ${target.href}.`;

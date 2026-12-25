@@ -263,3 +263,61 @@ export function copilotReviewOf(args: unknown):
     body: comment ? { comment: comment.slice(0, 10000) } : {},
   };
 }
+
+// --- Outside a project (docs/interaction.md, "The copilot outside projects") ---
+
+/** Where this browser remembers the project an organization page's copilot holds its session in. */
+export const copilotHomeKey = (organizationId: string) =>
+  `iris-copilot-home:${organizationId}`;
+
+/** The project to hold the conversation in: the remembered one while it's still offered, else the first. */
+export function copilotHomeOf(
+  stored: string | null,
+  projects: readonly { id: string }[],
+): string | null {
+  if (stored && projects.some((project) => project.id === stored)) return stored;
+  return projects[0]?.id ?? null;
+}
+
+/** Whether a path is inside one project, whose own layout has the copilot. */
+export const isProjectPath = (pathname: string) =>
+  /^\/orgs\/[^/]+\/projects\/[0-9a-f-]{36}(\/|$)/i.test(pathname);
+
+/** The organization's pages the copilot may open, and whether each takes an ID. */
+const ORGANIZATION_PAGES: Record<string, "list" | "item" | "both"> = {
+  projects: "both",
+  knowledge: "both",
+  work: "both",
+  agents: "both",
+  councils: "both",
+  templates: "both",
+  notifications: "list",
+};
+
+/**
+ * Where `open_page` goes for a page of the organization (`""` for its
+ * home, `knowledge/{id}`, `work`, `agents/{id}`, …), or an error the agent
+ * is told; a project's own pages go through `copilotHref`.
+ */
+export function copilotOrganizationHref(
+  organizationId: string,
+  path: string,
+): { href: string } | { error: string } {
+  const base = `/orgs/${organizationId}`;
+  const trimmed = path.trim().replace(/^\/+|\/+$/g, "");
+  const relative = trimmed.startsWith(base.slice(1))
+    ? trimmed.slice(base.length).replace(/^\/+/, "")
+    : trimmed;
+  if (relative === "") return { href: base };
+  const [page, id, ...rest] = relative.split("/");
+  const kind = ORGANIZATION_PAGES[page];
+  const valid =
+    kind !== undefined &&
+    rest.length === 0 &&
+    (id === undefined ? kind !== "item" : kind !== "list" && UUID.test(id));
+  return valid
+    ? { href: `${base}/${relative}` }
+    : {
+        error: `"${path}" isn't a page of this organization. Use "" for its home, or projects, projects/{id}, knowledge, knowledge/{id}, work, work/{id}, agents, agents/{id}, councils, councils/{id}, templates, templates/{id} or notifications.`,
+      };
+}

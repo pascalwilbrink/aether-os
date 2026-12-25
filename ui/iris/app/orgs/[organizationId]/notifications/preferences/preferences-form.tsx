@@ -72,8 +72,8 @@ export function PreferencesForm({
       <fieldset className="space-y-2">
         <legend className="font-medium">The daily digest</legend>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Notifications you get in the digest are gathered into one email a
-          day, at this hour.
+          Notifications you get in the digest are gathered into one email a day,
+          at this hour.
         </p>
         <div className="flex flex-wrap gap-3">
           <label className="text-sm">

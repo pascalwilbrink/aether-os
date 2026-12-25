@@ -42,7 +42,7 @@ import {
 import { setTaskBudgetAction } from "../../actions";
 import { ReviewForm } from "../../review-form";
 import { TaskActions } from "../../task-actions";
-import { CopilotPageContext } from "@/app/components/page-context";
+import { CopilotPageContext, InlineCopilotSlot } from "@/app/components/page-context";
 import { AgentReviews } from "./agent-reviews";
 import { ActivityTimeline } from "./activity-timeline";
 
@@ -462,6 +462,17 @@ async function TaskView({
           path={`${projectPath}/tasks/${taskId}`}
         />
       ) : null}
+
+      <section id="copilot" className="space-y-2">
+        <h2 className="font-medium">Ask the copilot</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          About this task: why it failed, what it produced, what to do next.
+          It&apos;s the same conversation as the copilot on the project&apos;s
+          other pages.
+        </p>
+        {/* Empty until the copilot renders in it: none without an agent to ask. */}
+        <InlineCopilotSlot className="text-sm text-zinc-500 empty:before:content-['No_agent_has_a_published_version_to_ask_yet.']" />
+      </section>
 
       {executions.items.length > 0 ? (
         <Suspense fallback={null}>
