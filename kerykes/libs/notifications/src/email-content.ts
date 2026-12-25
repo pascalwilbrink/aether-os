@@ -8,26 +8,89 @@ const escape = (text: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+/** Where the recipient changes how they're emailed, in Iris. */
+export const preferencesUrl = (organizationId: string, irisUrl: string) =>
+  new URL(
+    `/orgs/${organizationId}/notifications/preferences`,
+    irisUrl,
+  ).toString();
+
+const footerFor = (organizationId: string, irisUrl: string) => {
+  const text =
+    'You get this because of your role in Aether-os. Your inbox in Aether-os shows everything that concerns you.';
+  const url = preferencesUrl(organizationId, irisUrl);
+  return {
+    text: `${text}\nChoose which emails you get, and when: ${url}`,
+    html: `<hr><p style="color:#71717a;font-size:12px">${escape(text)} <a href="${escape(url)}">Choose which emails you get, and when</a>.</p>`,
+  };
+};
+
 /**
  * A notification as an email (docs/notifications.md, Content): its title
- * and text, and one link, to Iris. Nothing in it acts by being opened.
+ * and text, one link to Iris, and one to the recipient's preferences.
+ * Nothing in it acts by being opened.
  */
 export function emailFor(
-  notification: Pick<NotificationEntity, 'title' | 'body' | 'link'>,
+  notification: Pick<
+    NotificationEntity,
+    'organizationId' | 'title' | 'body' | 'link'
+  >,
   to: string,
   irisUrl: string,
 ): EmailMessage {
   const url = new URL(notification.link, irisUrl).toString();
-  const footer =
-    'You get this because of your role in Aether-os. Your inbox in Aether-os shows everything that concerns you.';
+  const footer = footerFor(notification.organizationId, irisUrl);
   return {
     to,
     subject: `[Aether-os] ${notification.title}`,
-    text: `${notification.body}\n\nOpen in Aether-os: ${url}\n\n--\n${footer}\n`,
+    text: `${notification.body}\n\nOpen in Aether-os: ${url}\n\n--\n${footer.text}\n`,
     html:
       `<p>${escape(notification.body)}</p>` +
       `<p><a href="${escape(url)}">Open in Aether-os</a></p>` +
-      `<hr><p style="color:#71717a;font-size:12px">${escape(footer)}</p>`,
+      footer.html,
+  };
+}
+
+/**
+ * A recipient's daily digest (docs/notifications.md, Preferences): the
+ * notifications gathered since the last, oldest first, each its title and
+ * link, as in their inbox; the organization's name when Polis gave it.
+ */
+export function digestEmailFor(
+  organizationId: string,
+  organizationName: string | null,
+  notifications: Pick<NotificationEntity, 'title' | 'body' | 'link'>[],
+  to: string,
+  irisUrl: string,
+): EmailMessage {
+  const where = organizationName ?? 'your organization';
+  const count = notifications.length;
+  const intro = `${count} ${count === 1 ? 'notification' : 'notifications'} in ${where} since your last digest.`;
+  const items = notifications.map((notification) => ({
+    title: notification.title,
+    body: notification.body,
+    url: new URL(notification.link, irisUrl).toString(),
+  }));
+  const footer = footerFor(organizationId, irisUrl);
+  return {
+    to,
+    subject: `[Aether-os] Your daily digest: ${count} in ${where}`,
+    text:
+      `${intro}\n\n` +
+      items
+        .map((item) => `- ${item.title}\n  ${item.body}\n  ${item.url}`)
+        .join('\n\n') +
+      `\n\n--\n${footer.text}\n`,
+    html:
+      `<p>${escape(intro)}</p><ul>` +
+      items
+        .map(
+          (item) =>
+            `<li><a href="${escape(item.url)}">${escape(item.title)}</a><br>${escape(item.body)}</li>`,
+        )
+        .join('') +
+      '</ul>' +
+      footer.html,
   };
 }
 

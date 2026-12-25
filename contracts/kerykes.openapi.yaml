@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kerykes API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Notifications (`../docs/notifications.md`): Kerykes turns other
     services' events that need people (drafts waiting for review, failed or
@@ -23,6 +23,7 @@ security:
 
 tags:
   - name: notifications
+  - name: preferences
 
 paths:
   /v1/organizations/{organizationId}/notifications:
@@ -123,6 +124,49 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/NotificationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/notification-preferences:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [preferences]
+      operationId: getNotificationPreferences
+      x-permission: "`org:read`; the caller's own (users only)"
+      description: |
+        How the caller is emailed about each type of notification in the
+        organization (`../docs/notifications.md`, Preferences). Never set:
+        every type `default`, the digest at 8 in UTC.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Every type, in the enum's order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [preferences]
+      operationId: setNotificationPreferences
+      x-permission: "`org:read`; the caller's own (users only)"
+      description: |
+        Replaces them: a type left out is `default`. The inbox always has
+        everything. Emails already waiting for a digest still go in it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetNotificationPreferencesRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -254,6 +298,71 @@ components:
       required: [unread]
       properties:
         unread: { type: integer, minimum: 0 }
+    EmailDelivery:
+      type: string
+      description: |
+        How a type's notifications are emailed: `default` (as Aether-os
+        decides, `defaultDelivery`), `immediate` (each on its own, as it
+        happens), `digest` (gathered into one email a day, at `digestHour`)
+        or `off` (the inbox only).
+      enum: [default, immediate, digest, off]
+    EmailPreference:
+      type: object
+      additionalProperties: false
+      required: [type, delivery]
+      properties:
+        type: { $ref: "#/components/schemas/NotificationType" }
+        delivery: { $ref: "#/components/schemas/EmailDelivery" }
+    EmailPreferenceResponse:
+      type: object
+      additionalProperties: false
+      required: [type, delivery, defaultDelivery]
+      properties:
+        type: { $ref: "#/components/schemas/NotificationType" }
+        delivery: { $ref: "#/components/schemas/EmailDelivery" }
+        defaultDelivery:
+          type: string
+          enum: [immediate, off]
+          description: |
+            What `default` means for the type: `off` for `task_succeeded`;
+            for `work_assigned` only the responsible and reviewer roles are
+            emailed.
+    SetNotificationPreferencesRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: array
+          maxItems: 50
+          description: Each type at most once.
+          items: { $ref: "#/components/schemas/EmailPreference" }
+        digestHour:
+          type: integer
+          minimum: 0
+          maximum: 23
+          default: 8
+          description: The hour of the day, in `timeZone`, the digest goes out.
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          default: UTC
+          description: An IANA time zone, such as `Europe/Amsterdam`.
+    NotificationPreferences:
+      type: object
+      additionalProperties: false
+      required: [email, digestHour, timeZone, updatedAt]
+      properties:
+        email:
+          type: array
+          items: { $ref: "#/components/schemas/EmailPreferenceResponse" }
+        digestHour: { type: integer, minimum: 0, maximum: 23 }
+        timeZone: { type: string }
+        updatedAt:
+          description: When they were last set; null for never.
+          type: [string, "null"]
+          format: date-time
     ReadAllResponse:
       type: object
       additionalProperties: false

@@ -61,3 +61,27 @@ export const readAllNotifications = (token: string, organizationId: string) =>
     token,
     { method: "POST" },
   );
+
+// --- The signed-in user's own notification preferences (`org:read`) ---
+
+export type NotificationPreferences = KerykesSchemas["NotificationPreferences"];
+
+const preferencesOf = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/notification-preferences`;
+
+export const getNotificationPreferences = (
+  token: string,
+  organizationId: string,
+) =>
+  kerykes<NotificationPreferences>(preferencesOf(organizationId), token);
+
+/** Replaces them: a type left out is `default`. */
+export const setNotificationPreferences = (
+  token: string,
+  organizationId: string,
+  request: KerykesSchemas["SetNotificationPreferencesRequest"],
+) =>
+  kerykes<NotificationPreferences>(preferencesOf(organizationId), token, {
+    method: "PUT",
+    body: request,
+  });

@@ -99,6 +99,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description How the caller is emailed about each type of notification in the
+         *     organization (`../docs/notifications.md`, Preferences). Never set:
+         *     every type `default`, the digest at 8 in UTC.
+         */
+        get: operations["getNotificationPreferences"];
+        /**
+         * @description Replaces them: a type left out is `default`. The inbox always has
+         *     everything. Emails already waiting for a digest still go in it.
+         */
+        put: operations["setNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -191,6 +218,53 @@ export interface components {
         };
         UnreadCount: {
             unread: number;
+        };
+        /**
+         * @description How a type's notifications are emailed: `default` (as Aether-os
+         *     decides, `defaultDelivery`), `immediate` (each on its own, as it
+         *     happens), `digest` (gathered into one email a day, at `digestHour`)
+         *     or `off` (the inbox only).
+         * @enum {string}
+         */
+        EmailDelivery: "default" | "immediate" | "digest" | "off";
+        EmailPreference: {
+            type: components["schemas"]["NotificationType"];
+            delivery: components["schemas"]["EmailDelivery"];
+        };
+        EmailPreferenceResponse: {
+            type: components["schemas"]["NotificationType"];
+            delivery: components["schemas"]["EmailDelivery"];
+            /**
+             * @description What `default` means for the type: `off` for `task_succeeded`;
+             *     for `work_assigned` only the responsible and reviewer roles are
+             *     emailed.
+             * @enum {string}
+             */
+            defaultDelivery: "immediate" | "off";
+        };
+        SetNotificationPreferencesRequest: {
+            /** @description Each type at most once. */
+            email: components["schemas"]["EmailPreference"][];
+            /**
+             * @description The hour of the day, in `timeZone`, the digest goes out.
+             * @default 8
+             */
+            digestHour: number;
+            /**
+             * @description An IANA time zone, such as `Europe/Amsterdam`.
+             * @default UTC
+             */
+            timeZone: string;
+        };
+        NotificationPreferences: {
+            email: components["schemas"]["EmailPreferenceResponse"][];
+            digestHour: number;
+            timeZone: string;
+            /**
+             * Format: date-time
+             * @description When they were last set; null for never.
+             */
+            updatedAt: string | null;
         };
         ReadAllResponse: {
             /** @description How many were marked read. */
@@ -414,6 +488,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every type, in the enum's order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotificationPreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
                 };
             };
             400: components["responses"]["BadRequest"];

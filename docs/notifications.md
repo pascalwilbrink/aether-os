@@ -2,7 +2,7 @@
 
 How Aether-os tells people that something needs them or happened: a draft waiting for approval, a failed task, a paused task tree, a budget running out. **Kerykes** owns this; the *kērykes* were the heralds of ancient Greece, who carried announcements.
 
-Status: agreed design; built in its first form (`../kerykes/CLAUDE.md`): the notifications in the table below except watchers, each user's inbox (in Iris: the Inbox item of the sidebar with the unread count, and the inbox page; refreshed on each page load, no live updates yet), and email over SMTP (Mailpit locally) with retries. Not built yet: preferences, digests, rate limits, watchers, Slack and Teams, bounce handling, and inbox retention. Sections marked **Proposal** are not agreed yet.
+Status: agreed design; built in its first form (`../kerykes/CLAUDE.md`): the notifications in the table below except watchers, each user's inbox (in Iris: the Inbox item of the sidebar with the unread count, and the inbox page; refreshed on each page load, no live updates yet), and email over SMTP (Mailpit locally) with retries. Each user's email preferences per type and their daily digest are built too (Preferences, below). Not built yet: organization defaults and project overrides of preferences, rate limits, watchers, Slack and Teams, bounce handling, and inbox retention. Sections marked **Proposal** are not agreed yet.
 
 What the first form decided where this document left room:
 
@@ -60,12 +60,15 @@ Further types are added by adding a row: an event, a rule for recipients, defaul
 - **Only users.** Service accounts and services are never recipients.
 - **Checked at send time.** Kerykes re-checks that each recipient still holds `task:read` (or the permission the notification is about) when it sends, not when the recipient was first resolved, so a revoked member is not told about work they no longer may see. It keeps a local copy of memberships, updated from Polis's `membership.*` events.
 
-## Preferences (Proposal)
+## Preferences
 
-- Per user, per organization, per notification type, optionally overridden per project: which channels, and `immediate`, `digest` (daily) or `off`.
-- **In-app is always on.** Users can mute email and chat, but the inbox in Iris always shows everything that concerns them.
-- Organization admins can set organization defaults (e.g. "reviews go to the `#aether-reviews` Slack channel") that users' own preferences refine.
-- Every email has a one-click link to change that preference.
+Built (2026-12-25, first form): each user's email per type, and the daily digest.
+
+- **Per user, per organization, per notification type:** how it's emailed, `immediate`, `digest` (daily) or `off`, or `default`, as Aether-os's rules decide (every type is emailed at once but `task_succeeded`, inbox only, and `work_assigned`, emailed only for the responsible and reviewer roles). A user's choice overrides the rule both ways: `immediate` for `task_succeeded` emails it. `GET` / `PUT /v1/organizations/{organizationId}/notification-preferences` (`org:read`, the caller's own, users only); Iris's page `/orgs/{organizationId}/notifications/preferences`.
+- **The daily digest:** at the hour the user chose (`digestHour`, 8 by default) in their time zone (IANA, UTC by default). An email that goes in the digest waits until the user's next digest hour after its notification, and Kerykes sends one email per user and organization with every one due then (titles, texts and links, oldest first), after checking again that the user may still see each. Changing preferences doesn't move emails already waiting: they go in the digest they were meant for.
+- **In-app is always on.** Users can mute email (and later chat), but the inbox in Iris always shows everything that concerns them.
+- **Every email links to the preferences page** (in Iris, so changing them needs signing in; a link never changes anything by being opened, Content below).
+- **Still to come:** per-project overrides; organization defaults set by admins (e.g. "reviews go to the `#aether-reviews` Slack channel") that users' own preferences refine; chat as a channel once Slack and Teams are built.
 
 ## Content
 

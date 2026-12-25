@@ -10,13 +10,11 @@ import { LessThanOrEqual, type Repository } from 'typeorm';
 
 import { Directory } from '@kerykes/directory';
 
+import { DigestSender } from './digest-sender.js';
 import { emailFor } from './email-content.js';
 import { EmailSender } from './email-sender.js';
 import { InvitationEmailsService } from './invitation-emails.service.js';
-import {
-  EmailDeliveryEntity,
-  NotificationEntity,
-} from './notification.entities.js';
+import { EmailDeliveryEntity } from './notification.entities.js';
 import {
   NOTIFICATIONS_OPTIONS,
   type NotificationsOptions,
@@ -46,8 +44,7 @@ export class EmailDispatcher
   constructor(
     @InjectRepository(EmailDeliveryEntity)
     private readonly deliveries: Repository<EmailDeliveryEntity>,
-    @InjectRepository(NotificationEntity)
-    private readonly notifications: Repository<NotificationEntity>,
+    private readonly digests: DigestSender,
     private readonly notificationsService: NotificationsService,
     private readonly directory: Directory,
     private readonly sender: EmailSender,
@@ -76,21 +73,30 @@ export class EmailDispatcher
   }
 
   /**
-   * One round: claims what's due and sends it, notifications' emails and
-   * invitations' (`InvitationEmailsService`); how many were handled.
+   * One round: claims what's due and sends it, notifications' emails, the
+   * digests due (`DigestSender`) and invitations' (`InvitationEmailsService`);
+   * how many were handled.
    */
   async tick(now = new Date()): Promise<number> {
     const claimed = await this.claim(now);
     for (const delivery of claimed) {
       await this.deliver(delivery, now);
     }
-    return claimed.length + (await this.invitationEmails.tick(now));
+    return (
+      claimed.length +
+      (await this.digests.tick(now)) +
+      (await this.invitationEmails.tick(now))
+    );
   }
 
   private claim(now: Date): Promise<EmailDeliveryEntity[]> {
     return this.deliveries.manager.transaction(async (manager) => {
       const due = await manager.getRepository(EmailDeliveryEntity).find({
-        where: { status: 'pending', nextAttemptAt: LessThanOrEqual(now) },
+        where: {
+          status: 'pending',
+          digest: false,
+          nextAttemptAt: LessThanOrEqual(now),
+        },
         order: { nextAttemptAt: 'ASC' },
         take: BATCH,
         lock: { mode: 'pessimistic_write', onLocked: 'skip_locked' },
@@ -109,9 +115,9 @@ export class EmailDispatcher
     delivery: EmailDeliveryEntity,
     now: Date,
   ): Promise<void> {
-    const notification = await this.notifications.findOneBy({
-      id: delivery.notificationId,
-    });
+    const notification = await this.notificationsService.find(
+      delivery.notificationId,
+    );
     if (!notification) {
       return this.finish(delivery, 'skipped', 'the notification is gone');
     }

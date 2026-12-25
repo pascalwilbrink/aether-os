@@ -7,6 +7,7 @@ import { WorkflowApprovalNotifications1798100000000 } from './1798100000000-Work
 import { InvitationEmails1798200000000 } from './1798200000000-InvitationEmails.js';
 import { KnowledgeNotifications1798300000000 } from './1798300000000-KnowledgeNotifications.js';
 import { IndexingFailedNotifications1798400000000 } from './1798400000000-IndexingFailedNotifications.js';
+import { NotificationPreferences1798500000000 } from './1798500000000-NotificationPreferences.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -19,4 +20,5 @@ export const migrations = [
   InvitationEmails1798200000000,
   KnowledgeNotifications1798300000000,
   IndexingFailedNotifications1798400000000,
+  NotificationPreferences1798500000000,
 ];

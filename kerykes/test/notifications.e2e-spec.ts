@@ -798,4 +798,142 @@ describe('Notifications (e2e)', () => {
       await connection.close();
     }
   });
+
+  describe('preferences', () => {
+    const path = () =>
+      `/v1/organizations/${organizationId}/notification-preferences`;
+
+    it("are each user's own, as Aether-os decides until they choose", async () => {
+      const never = await (await as(APPROVER)).get(path()).expect(200);
+      expect(never.body).toMatchObject({
+        digestHour: 8,
+        timeZone: 'UTC',
+        updatedAt: null,
+      });
+      expect(never.body.email).toContainEqual({
+        type: 'review_requested',
+        delivery: 'default',
+        defaultDelivery: 'immediate',
+      });
+      expect(never.body.email).toContainEqual({
+        type: 'task_succeeded',
+        delivery: 'default',
+        defaultDelivery: 'off',
+      });
+
+      const set = await (
+        await as(APPROVER)
+      )
+        .put(path())
+        .send({
+          email: [
+            { type: 'review_requested', delivery: 'digest' },
+            { type: 'task_failed', delivery: 'off' },
+            { type: 'budget_threshold', delivery: 'default' },
+          ],
+          digestHour: 7,
+          timeZone: 'Europe/Amsterdam',
+        })
+        .expect(200);
+      expect(set.body).toMatchObject({
+        digestHour: 7,
+        timeZone: 'Europe/Amsterdam',
+        updatedAt: expect.any(String),
+      });
+      expect(set.body.email).toContainEqual(
+        expect.objectContaining({
+          type: 'review_requested',
+          delivery: 'digest',
+        }),
+      );
+      expect(set.body.email).toContainEqual(
+        expect.objectContaining({
+          type: 'budget_threshold',
+          delivery: 'default',
+        }),
+      );
+      // Someone else's are their own.
+      const others = await (await as(EDITOR)).get(path()).expect(200);
+      expect(others.body.updatedAt).toBeNull();
+
+      // Each type once, a time zone that exists, users only.
+      await (
+        await as(APPROVER)
+      )
+        .put(path())
+        .send({
+          email: [
+            { type: 'task_failed', delivery: 'off' },
+            { type: 'task_failed', delivery: 'digest' },
+          ],
+        })
+        .expect(400);
+      await (
+        await as(APPROVER)
+      )
+        .put(path())
+        .send({ email: [], timeZone: 'Mars/Olympus' })
+        .expect(400);
+      await (
+        await asServiceAccount(app, organizationId)
+      )
+        .get(path())
+        .expect(403);
+    });
+
+    it('send nothing by email when off, and gather digests into one email a day', async () => {
+      await (
+        await as(APPROVER)
+      )
+        .put(path())
+        .send({
+          email: [
+            { type: 'review_requested', delivery: 'digest' },
+            { type: 'membership_granted', delivery: 'off' },
+          ],
+          digestHour: 9,
+          timeZone: 'UTC',
+        })
+        .expect(200);
+      directory.organizations.set(organizationId, 'Acme');
+      const first = uuidv7();
+      const second = uuidv7();
+      await deliver('hephaestus', awaitingReview(first));
+      await deliver('hephaestus', awaitingReview(second));
+      // The inbox has them at once.
+      expect(await inbox(APPROVER)).toHaveLength(2);
+
+      const rows = (await app
+        .get(DataSource)
+        .query('SELECT digest, next_attempt_at FROM email_deliveries')) as {
+        digest: boolean;
+        next_attempt_at: Date;
+      }[];
+      expect(rows).toHaveLength(2);
+      expect(rows.every((row) => row.digest)).toBe(true);
+      const due = rows[0].next_attempt_at;
+      expect(due.getUTCHours()).toBe(9);
+      expect(due.getUTCMinutes()).toBe(0);
+
+      // Nothing before the digest hour.
+      expect(await app.get(EmailDispatcher).tick()).toBe(0);
+      expect(email.sent).toEqual([]);
+
+      expect(await app.get(EmailDispatcher).tick(due)).toBe(2);
+      expect(email.sent).toHaveLength(1);
+      const [digest] = email.sent;
+      expect(digest.to).toBe('ada@example.com');
+      expect(digest.subject).toBe('[Aether-os] Your daily digest: 2 in Acme');
+      expect(digest.text).toContain(`/projects/${projectId}/tasks/${first}`);
+      expect(digest.text).toContain(`/projects/${projectId}/tasks/${second}`);
+      expect(digest.text).toContain(
+        `/orgs/${organizationId}/notifications/preferences`,
+      );
+      expect((await deliveries()).map((delivery) => delivery.status)).toEqual([
+        'sent',
+        'sent',
+      ]);
+      expect(await app.get(EmailDispatcher).tick(due)).toBe(0);
+    });
+  });
 });

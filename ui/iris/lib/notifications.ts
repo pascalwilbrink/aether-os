@@ -54,3 +54,65 @@ export function inboxFilter(
 ): "unread" | "all" {
   return show === "all" ? "all" : "unread";
 }
+
+type EmailDelivery = components["schemas"]["EmailDelivery"];
+type SetPreferences = components["schemas"]["SetNotificationPreferencesRequest"];
+
+/** Each type, in a sentence, for the preferences page. */
+export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
+  {
+    review_requested: "A task's drafts wait for your review",
+    task_failed: "A task you started failed",
+    task_succeeded: "A task you started finished",
+    task_paused: "A task paused because a budget ran out",
+    budget_threshold: "A budget is nearly used",
+    membership_granted: "You were given access to the organization or a project",
+    plan_review_requested: "A council's plan waits for you",
+    work_assigned: "You were assigned work",
+    work_review_requested: "Work waits for your review",
+    workflow_approval_requested: "A workflow waits for an approval",
+    invitation_accepted: "Someone you invited joined",
+    invitation_expired: "An invitation of yours expired",
+    knowledge_review_due: "Knowledge you own is due for review",
+    knowledge_expired: "Knowledge you own expired",
+    knowledge_indexing_failed: "Knowledge you own couldn't be indexed",
+  };
+
+/** Every type, in the contract's order. */
+export const NOTIFICATION_TYPES = Object.keys(
+  NOTIFICATION_TYPE_DESCRIPTIONS,
+) as NotificationType[];
+
+export const EMAIL_DELIVERIES: { value: EmailDelivery; label: string }[] = [
+  { value: "default", label: "As Aether-os decides" },
+  { value: "immediate", label: "Email at once" },
+  { value: "digest", label: "In the daily digest" },
+  { value: "off", label: "Inbox only" },
+];
+
+/**
+ * The preferences form as Kerykes's request: `email:<type>` for each type
+ * (anything unknown is `default`), `digestHour` and `timeZone`.
+ */
+export function preferencesFromForm(
+  form: FormData,
+  types: readonly NotificationType[],
+): SetPreferences {
+  const deliveries = new Set(EMAIL_DELIVERIES.map((entry) => entry.value));
+  const rawHour = form.get("digestHour");
+  const hour = rawHour === null || rawHour === "" ? NaN : Number(rawHour);
+  const timeZone = String(form.get("timeZone") ?? "").trim();
+  return {
+    email: types.map((type) => {
+      const value = String(form.get(`email:${type}`) ?? "default");
+      return {
+        type,
+        delivery: deliveries.has(value as EmailDelivery)
+          ? (value as EmailDelivery)
+          : "default",
+      };
+    }),
+    digestHour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 8,
+    timeZone: timeZone || "UTC",
+  };
+}

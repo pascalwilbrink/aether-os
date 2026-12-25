@@ -6,6 +6,7 @@ import { HealthRegistry, type Env } from '@kerykes/core';
 import { DirectoryModule } from '@kerykes/directory';
 import { MembershipsModule } from '@kerykes/memberships';
 
+import { DigestSender } from './digest-sender.js';
 import { EmailDispatcher } from './email-dispatcher.js';
 import {
   EmailSender,
@@ -20,6 +21,7 @@ import {
   EmailDeliveryEntity,
   InvitationEmailEntity,
   NotificationEntity,
+  NotificationPreferenceEntity,
 } from './notification.entities.js';
 import { NotificationMapper } from './notification.mapper.js';
 import { NotificationsController } from './notifications.controller.js';
@@ -28,26 +30,33 @@ import {
   type NotificationsOptions,
 } from './notifications.options.js';
 import { NotificationsService } from './notifications.service.js';
+import { PreferencesController } from './preferences.controller.js';
+import { PreferencesMapper } from './preferences.mapper.js';
+import { PreferencesService } from './preferences.service.js';
 
-/** Notifications: from events to the inbox and email. */
+/** Notifications: from events to the inbox and email, as each user prefers. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       NotificationEntity,
       EmailDeliveryEntity,
       InvitationEmailEntity,
+      NotificationPreferenceEntity,
     ]),
     DirectoryModule,
     MembershipsModule,
   ],
-  controllers: [NotificationsController],
+  controllers: [NotificationsController, PreferencesController],
   providers: [
     NotificationsService,
     InboxService,
     NotificationMapper,
     EventsListener,
     EmailDispatcher,
+    DigestSender,
     InvitationEmailsService,
+    PreferencesService,
+    PreferencesMapper,
     {
       provide: NOTIFICATIONS_OPTIONS,
       inject: [ConfigService],

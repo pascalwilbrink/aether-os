@@ -105,6 +105,13 @@ export class EmailDeliveryEntity {
   @Column('text')
   status: EmailDeliveryStatus;
 
+  /**
+   * Whether it goes in the recipient's daily digest (`DigestSender`, due at
+   * their digest hour) instead of on its own.
+   */
+  @Column('boolean', { default: false })
+  digest: boolean;
+
   @Column('integer')
   attempts: number;
 
@@ -121,6 +128,42 @@ export class EmailDeliveryEntity {
 
   @Column('timestamptz')
   createdAt: Date;
+
+  @Column('timestamptz')
+  updatedAt: Date;
+}
+
+/** How a type's notifications are emailed, when the user chose (`default` is no entry). */
+export type EmailDeliveryChoice = 'immediate' | 'digest' | 'off';
+
+/**
+ * A user's notification preferences in an organization
+ * (docs/notifications.md, Preferences): how each type is emailed, and when
+ * their daily digest goes out. No row: every type as Aether-os decides.
+ */
+@Entity('notification_preferences')
+@Check(
+  'ck_notification_preferences_digest_hour',
+  'digest_hour BETWEEN 0 AND 23',
+)
+export class NotificationPreferenceEntity {
+  @PrimaryColumn('uuid')
+  organizationId: string;
+
+  /** The user's Pistis `sub`. */
+  @PrimaryColumn('text')
+  userId: string;
+
+  /** The types the user chose for; the rest are `default`. */
+  @Column('jsonb')
+  email: Partial<Record<NotificationType, EmailDeliveryChoice>>;
+
+  @Column('integer')
+  digestHour: number;
+
+  /** An IANA time zone. */
+  @Column('text')
+  timeZone: string;
 
   @Column('timestamptz')
   updatedAt: Date;

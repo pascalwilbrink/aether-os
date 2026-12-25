@@ -72,7 +72,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - Event triggers built 2026-12-10 (`automations.md`, The platform's events: a catalogue of Ergon's, Proxenos's, Seshat's, Hephaestus's and Kriterion's events, conditions over their fields, loop rules). Pull requests (`git.pull-request.updated`, with its projects from Proxenos) and workflows' event steps built 2026-12-11. Iris's form built 2026-12-25. Not yet: a limit on fires per hour (**Proposal**).
 
 **Kerykes**
-- Preferences, digests, rate limits, watchers, Slack and Teams, bounce handling, inbox retention (`notifications.md`).
+- Rate limits, watchers, Slack and Teams, bounce handling, inbox retention, organization defaults and project overrides of preferences (`notifications.md`; each user's preferences and the daily digest are built).
 - Emails for the knowledge inbox (`knowledge.md`); invitations' emails are built. A real email service (Resend or SES): until then `EMAIL_DRIVER=log` writes emails to the log.
 
 **Proxenos**

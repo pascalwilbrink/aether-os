@@ -4,6 +4,7 @@ import {
   inboxFilter,
   NOTIFICATION_TYPE_LABELS,
   notificationHref,
+  preferencesFromForm,
   unreadBadge,
 } from "./notifications";
 
@@ -55,5 +56,38 @@ describe("knowledge notifications", () => {
     expect(NOTIFICATION_TYPE_LABELS.knowledge_review_due).toBe("Knowledge");
     const resource = `/orgs/${ORG}/knowledge/0193a1b2-c3d4-7e5f-8a9b-000000000010`;
     expect(notificationHref({ link: resource }, ORG)).toBe(resource);
+  });
+});
+
+describe("the preferences form", () => {
+  it("becomes Kerykes's request, unknown values falling back", () => {
+    const form = new FormData();
+    form.set("email:review_requested", "digest");
+    form.set("email:task_failed", "off");
+    form.set("email:task_paused", "everything");
+    form.set("digestHour", "7");
+    form.set("timeZone", " Europe/Amsterdam ");
+    expect(
+      preferencesFromForm(form, [
+        "review_requested",
+        "task_failed",
+        "task_paused",
+        "budget_threshold",
+      ]),
+    ).toEqual({
+      email: [
+        { type: "review_requested", delivery: "digest" },
+        { type: "task_failed", delivery: "off" },
+        { type: "task_paused", delivery: "default" },
+        { type: "budget_threshold", delivery: "default" },
+      ],
+      digestHour: 7,
+      timeZone: "Europe/Amsterdam",
+    });
+    const empty = preferencesFromForm(new FormData(), []);
+    expect(empty).toEqual({ email: [], digestHour: 8, timeZone: "UTC" });
+    const late = new FormData();
+    late.set("digestHour", "24");
+    expect(preferencesFromForm(late, []).digestHour).toBe(8);
   });
 });

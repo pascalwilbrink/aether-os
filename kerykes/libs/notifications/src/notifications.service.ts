@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -20,6 +20,7 @@ import {
   NOTIFICATIONS_OPTIONS,
   type NotificationsOptions,
 } from './notifications.options.js';
+import { PreferencesService } from './preferences.service.js';
 import { planFor, type Audience, type NotificationPlan } from './rules.js';
 
 /** What a recipient must still hold in the project before an email goes. */
@@ -68,6 +69,7 @@ export class NotificationsService {
     private readonly directory: Directory,
     @Inject(NOTIFICATIONS_OPTIONS)
     private readonly options: NotificationsOptions,
+    private readonly preferences: PreferencesService,
   ) {}
 
   /** The notifications for one event (in the inbox's transaction); their count. */
@@ -87,6 +89,14 @@ export class NotificationsService {
       : null;
     const { title, body } = plan.render(projectName);
     const now = new Date();
+    // Each recipient's choice for the type (docs/notifications.md, Preferences).
+    const emails = await this.preferences.emailPlans(
+      plan.organizationId,
+      recipients,
+      plan.type,
+      plan.email,
+      now,
+    );
     let created = 0;
     for (const recipient of recipients) {
       const id = uuidv7();
@@ -117,12 +127,14 @@ export class NotificationsService {
         continue;
       }
       created++;
-      if (plan.email) {
+      const email = emails.get(recipient) ?? { kind: 'off' };
+      if (email.kind !== 'off') {
         await this.deliveries.insert({
           notificationId: id,
           status: this.options.emailEnabled ? 'pending' : 'skipped',
+          digest: email.kind === 'digest',
           attempts: 0,
-          nextAttemptAt: now,
+          nextAttemptAt: email.kind === 'digest' ? email.at : now,
           reason: this.options.emailEnabled ? null : 'email is turned off',
           sentAt: null,
           createdAt: now,
@@ -136,6 +148,18 @@ export class NotificationsService {
       );
     }
     return created;
+  }
+
+  /** A notification, for its email. */
+  find(id: string): Promise<NotificationEntity | null> {
+    return this.notifications.findOneBy({ id });
+  }
+
+  /** Several, for a digest. */
+  findMany(ids: string[]): Promise<NotificationEntity[]> {
+    return ids.length
+      ? this.notifications.findBy({ id: In(ids) })
+      : Promise.resolve([]);
   }
 
   /** Whether the recipient may still be told about it (checked again before an email). */

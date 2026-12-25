@@ -1,14 +1,22 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 
 import type { ActionState } from "@/app/components/action-forms";
-import { markNotification, readAllNotifications } from "@/lib/api/kerykes";
+import {
+  markNotification,
+  readAllNotifications,
+  setNotificationPreferences,
+} from "@/lib/api/kerykes";
 import { ApiError } from "@/lib/api/http";
 import { messageOf } from "@/lib/api/messages";
 import { requireOrganization } from "@/lib/auth/current";
-import { notificationHref } from "@/lib/notifications";
+import {
+  NOTIFICATION_TYPES,
+  notificationHref,
+  preferencesFromForm,
+} from "@/lib/notifications";
 
 const inbox = (organizationId: string) =>
   `/orgs/${organizationId}/notifications`;
@@ -86,4 +94,28 @@ export async function readAllAction(
   }
   refresh();
   return {};
+}
+
+/** Saves the signed-in person's notification preferences in the organization. */
+export async function savePreferencesAction(
+  organizationId: string,
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState & { saved?: boolean }> {
+  const session = await requireOrganization(
+    organizationId,
+    `${inbox(organizationId)}/preferences`,
+  );
+  try {
+    await setNotificationPreferences(
+      session.accessToken,
+      organizationId,
+      preferencesFromForm(form, NOTIFICATION_TYPES),
+    );
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: problem(error) };
+  }
+  refresh();
+  return { saved: true };
 }
