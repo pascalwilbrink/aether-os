@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Episteme API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Knowledge governance (`../episteme/CLAUDE.md`): the organization's
     authoritative knowledge as **resources** (a policy, a procedure, a
@@ -62,7 +62,19 @@ info:
     to each other with typed **relationships** (`depends_on`, `part_of`,
     …), and `dependents` answers "what depends on this?". A version may
     carry **attachments**: files kept in Loculus, uploaded with signed
-    URLs, part of the checksum an approval is recorded against.
+    URLs, part of the checksum an approval is recorded against, and a
+    Markdown, text, HTML, Word or PDF attachment can be **converted** into
+    the draft's content.
+
+    **Taxonomy:** besides the platform's fixed types and free tags, each
+    organization keeps a shallow tree of **categories** (two levels) and,
+    per knowledge type, a **metadata schema**: the fields a resource of
+    that type carries (`metadata`, checked on every write).
+
+    **Indexing:** Seshat's answer is kept on each published version
+    (`indexing`); `knowledge/indexing` lists the failed and pending ones,
+    and `reindex` asks Seshat to index a resource, or the whole
+    organization, again.
 
     Content is untrusted input: stored and served as data, redacted of
     secrets before it is stored, never instructions.
@@ -85,6 +97,8 @@ tags:
   - name: concepts
   - name: relationships
   - name: attachments
+  - name: taxonomy
+  - name: indexing
 
 paths:
   /v1/organizations/{organizationId}/knowledge/resources:
@@ -137,6 +151,11 @@ paths:
           in: query
           required: false
           schema: { $ref: "#/components/schemas/Tag" }
+        - name: categoryId
+          in: query
+          required: false
+          description: Only resources in this category or one of its children.
+          schema: { type: string, format: uuid }
         - name: q
           in: query
           required: false
@@ -212,8 +231,11 @@ paths:
       operationId: updateKnowledgeResource
       x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
       description: |
-        Its title, description and tags, which aren't versioned with the
-        content: they change in place, recorded in the audit.
+        Its title, description, tags, category and metadata, which aren't
+        versioned with the content: they change in place, recorded in the
+        audit. `categoryId` and `metadata` left out stay as they are;
+        `metadata` is checked against its type's schema (400, pointing at
+        the field) and replaces what was there.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -1212,6 +1234,281 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/reindex:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    post:
+      tags: [indexing]
+      operationId: reindexKnowledgeResource
+      x-permission: "`org:knowledge:govern` (or the project's equivalent)"
+      description: |
+        Asks Seshat to index its published version again
+        (`knowledge-version.reindex-requested`): the version's `indexing`
+        goes back to `pending` until Seshat answers. Only for a resource
+        whose published version is authoritative (`active` or
+        `under_review`; `NOT_PUBLISHED` otherwise). Audited.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "202":
+          description: Requested
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/reindex:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [indexing]
+      operationId: reindexKnowledge
+      x-permission: "`org:knowledge:govern`"
+      description: |
+        Asks Seshat to index the organization's authoritative published
+        versions again (its projects' and departments' included): those
+        whose indexing `failed` (the default), or `all` of them (after
+        Seshat changed how it indexes). At most 1,000 per call, the oldest
+        answers first (`truncated` when more are left: call again).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeReindexRequest" }
+      responses:
+        "202":
+          description: Requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeReindexResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/knowledge/indexing:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [indexing]
+      operationId: listKnowledgeIndexing
+      x-permission: "`org:knowledge:govern`"
+      description: |
+        The authoritative published versions Seshat hasn't made searchable:
+        `failed` (with Seshat's error), or `pending` (published or re-index
+        requested, no answer yet), the longest waiting first.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [failed, pending], default: failed }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeIndexingPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/knowledge/categories:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [taxonomy]
+      operationId: listKnowledgeCategories
+      x-permission: "`org:knowledge:read`"
+      description: Every category of the organization (at most 500), parents before their children, by name.
+      responses:
+        "200":
+          description: The categories
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeCategoryList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [taxonomy]
+      operationId: createKnowledgeCategory
+      x-permission: "`org:knowledge:govern`"
+      description: |
+        A category at the top, or under a top-level one (two levels:
+        `CATEGORY_TOO_DEEP`). Names are unique among siblings, ignoring case
+        (`CATEGORY_EXISTS`); `UNKNOWN_CATEGORY` for a parent that isn't one
+        of the organization's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeCategoryRequest" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeCategory" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
+  /v1/organizations/{organizationId}/knowledge/categories/{categoryId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/CategoryId"
+    put:
+      tags: [taxonomy]
+      operationId: updateKnowledgeCategory
+      x-permission: "`org:knowledge:govern`"
+      description: Its name, description and parent (a category with children stays at the top).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeCategoryRequest" }
+      responses:
+        "200":
+          description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeCategory" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+    delete:
+      tags: [taxonomy]
+      operationId: deleteKnowledgeCategory
+      x-permission: "`org:knowledge:govern`"
+      description: Only one with no children and no resource in it, archived ones included (`CATEGORY_IN_USE`).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/type-schemas:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [taxonomy]
+      operationId: listKnowledgeTypeSchemas
+      x-permission: "`org:knowledge:read`"
+      description: The organization's metadata schemas, one per knowledge type that has one.
+      responses:
+        "200":
+          description: The schemas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeTypeSchemaList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/knowledge/type-schemas/{knowledgeType}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: knowledgeType
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/KnowledgeType" }
+    put:
+      tags: [taxonomy]
+      operationId: setKnowledgeTypeSchema
+      x-permission: "`org:knowledge:govern`"
+      description: |
+        The fields resources of this type carry in `metadata`. Resources
+        already written aren't checked again until their metadata next
+        changes; a field removed is dropped from them then.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeTypeSchemaRequest" }
+      responses:
+        "200":
+          description: Set
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeTypeSchema" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+    delete:
+      tags: [taxonomy]
+      operationId: deleteKnowledgeTypeSchema
+      x-permission: "`org:knowledge:govern`"
+      description: Resources of the type carry no metadata from now on (what they have is dropped when it next changes). Deleting one that isn't there is a 204.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/convert:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
+      - $ref: "#/components/parameters/AttachmentId"
+    post:
+      tags: [attachments]
+      operationId: convertKnowledgeAttachment
+      x-permission: "`org:knowledge:draft` (its author, or one of the resource's owners or maintainers)"
+      description: |
+        Turns a ready attachment of a draft into Markdown and puts it in
+        the draft's content, replacing it or appended to it: Markdown and
+        plain text as they are, HTML and Word (`.docx`) as Markdown
+        (headings, lists, links, tables), PDF as its text
+        (`UNSUPPORTED_FORMAT` for anything else; at most 10 MB,
+        `FILE_TOO_LARGE`). The attachment stays. Redacted as any content
+        is, and recorded as an edit of the draft.
+      parameters:
+        - $ref: "#/components/parameters/IfMatchRevision"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeConvertRequest" }
+      responses:
+        "200":
+          description: The draft with its new content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
 components:
   parameters:
     OrganizationId:
@@ -1242,6 +1539,11 @@ components:
       schema: { type: string, format: uuid }
     AttachmentId:
       name: attachmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CategoryId:
+      name: categoryId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1306,7 +1608,11 @@ components:
         `RELATIONSHIP_CYCLE`; `ATTACHMENTS_PENDING` (submitting a draft with
         an attachment not completed); `TOO_MANY_ATTACHMENTS`; `NOT_READY`
         (downloading an attachment not completed); `UPLOAD_INCOMPLETE`
-        (completing one the storage doesn't hold as declared).
+        (completing one the storage doesn't hold as declared);
+        `NOT_PUBLISHED` (re-indexing a resource with no authoritative
+        published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
+        `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
+        `FILE_TOO_LARGE` (converting an attachment).
       enum:
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
@@ -1332,6 +1638,13 @@ components:
         - TOO_MANY_ATTACHMENTS
         - NOT_READY
         - UPLOAD_INCOMPLETE
+        - NOT_PUBLISHED
+        - UNKNOWN_CATEGORY
+        - CATEGORY_EXISTS
+        - CATEGORY_TOO_DEEP
+        - CATEGORY_IN_USE
+        - UNSUPPORTED_FORMAT
+        - FILE_TOO_LARGE
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1477,6 +1790,11 @@ components:
           minItems: 1
           maxItems: 100
           items: { $ref: "#/components/schemas/KnowledgeSteward" }
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+          description: One of the organization's categories (`UNKNOWN_CATEGORY`).
+        metadata: { $ref: "#/components/schemas/KnowledgeMetadata" }
         content: { $ref: "#/components/schemas/MarkdownContent" }
         fields: { $ref: "#/components/schemas/VersionFields" }
         changeSummary: { type: [string, "null"], maxLength: 500 }
@@ -1491,6 +1809,14 @@ components:
           type: array
           maxItems: 20
           items: { $ref: "#/components/schemas/Tag" }
+        categoryId:
+          type: [string, "null"]
+          format: uuid
+          description: Left out, it stays; null takes it out of its category.
+        metadata:
+          description: Left out, it stays.
+          allOf:
+            - $ref: "#/components/schemas/KnowledgeMetadata"
     KnowledgeResourceResponse:
       type: object
       required:
@@ -1503,6 +1829,8 @@ components:
           title,
           description,
           tags,
+          categoryId,
+          metadata,
           status,
           scopes,
           stewards,
@@ -1538,6 +1866,8 @@ components:
         tags:
           type: array
           items: { type: string }
+        categoryId: { type: [string, "null"], format: uuid }
+        metadata: { $ref: "#/components/schemas/KnowledgeMetadata" }
         status: { $ref: "#/components/schemas/KnowledgeResourceStatus" }
         scopes:
           type: array
@@ -1680,7 +2010,7 @@ components:
           {
             type: string,
             format: date-time,
-            description: When it was published.,
+            description: "When it was published, or re-indexing was last requested.",
           }
         updatedAt:
           {
@@ -1852,6 +2182,7 @@ components:
         - relationship_removed
         - attachment_added
         - attachment_removed
+        - reindex_requested
     KnowledgeAuditEntry:
       type: object
       description: One governance change, written in the transaction that made it.
@@ -2370,3 +2701,137 @@ components:
       properties:
         url: { type: string, format: uri }
         expiresAt: { type: string, format: date-time }
+
+    # ---------- indexing ----------
+    KnowledgeReindexRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        only: { type: string, enum: [failed, all], default: failed }
+    KnowledgeReindexResponse:
+      type: object
+      required: [requested, truncated]
+      properties:
+        requested: { type: integer, minimum: 0, description: How many versions were asked for again. }
+        truncated: { type: boolean }
+    KnowledgeIndexingEntry:
+      type: object
+      required: [resource, versionId, versionNumber, indexing]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResourceReference" }
+        versionId: { type: string, format: uuid }
+        versionNumber: { type: integer, minimum: 1 }
+        indexing: { $ref: "#/components/schemas/KnowledgeVersionIndexing" }
+    KnowledgeIndexingPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeIndexingEntry" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
+    # ---------- taxonomy ----------
+    KnowledgeCategoryRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: [string, "null"], maxLength: 500 }
+        parentId:
+          type: [string, "null"]
+          format: uuid
+          description: A top-level category; null or left out for the top.
+    KnowledgeCategory:
+      type: object
+      required:
+        [id, parentId, name, description, resourceCount, createdAt, updatedAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        parentId: { type: [string, "null"], format: uuid }
+        name: { type: string }
+        description: { type: [string, "null"] }
+        resourceCount:
+          type: integer
+          minimum: 0
+          description: Resources in it (not its children's), archived ones left out.
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    KnowledgeCategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeCategory" }
+    KnowledgeMetadataFieldType:
+      type: string
+      description: |
+        `text` (at most 2,000 characters), `number`, `date` (`YYYY-MM-DD`),
+        `boolean`, `select` (one of `options`), `url` (http or https).
+      enum: [text, number, date, boolean, select, url]
+    KnowledgeMetadataField:
+      type: object
+      additionalProperties: false
+      required: [key, label, type]
+      properties:
+        key:
+          type: string
+          pattern: "^[a-z][A-Za-z0-9]{0,39}$"
+          description: The name in `metadata`; unique in the schema.
+        label: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: [string, "null"], maxLength: 500 }
+        type: { $ref: "#/components/schemas/KnowledgeMetadataFieldType" }
+        required: { type: boolean, default: false }
+        options:
+          type: [array, "null"]
+          description: The choices of a `select` (required for it, not for the others).
+          minItems: 1
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+    KnowledgeTypeSchemaRequest:
+      type: object
+      additionalProperties: false
+      required: [fields]
+      properties:
+        fields:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/KnowledgeMetadataField" }
+    KnowledgeTypeSchema:
+      type: object
+      required: [knowledgeType, fields, updatedBy, updatedAt, version]
+      properties:
+        knowledgeType: { $ref: "#/components/schemas/KnowledgeType" }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeMetadataField" }
+        updatedBy: { $ref: "#/components/schemas/Actor" }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    KnowledgeTypeSchemaList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeTypeSchema" }
+    KnowledgeMetadata:
+      type: object
+      description: Values for the fields of its type's schema (`type-schemas`); empty when the type has none.
+      maxProperties: 30
+      additionalProperties:
+        type: [string, number, boolean]
+
+    # ---------- conversion ----------
+    KnowledgeConvertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum: [replace, append]
+          default: replace
+          description: Replace the draft's content, or add the file's after it.

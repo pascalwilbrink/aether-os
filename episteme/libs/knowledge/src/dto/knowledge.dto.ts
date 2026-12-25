@@ -47,6 +47,19 @@ import {
   zKnowledgeAttachmentCreated,
   zKnowledgeAttachmentDownload,
   zDeleteKnowledgeAttachmentPath,
+  zKnowledgeReindexRequest,
+  zKnowledgeReindexResponse,
+  zKnowledgeIndexingPage,
+  zListKnowledgeIndexingQuery,
+  zKnowledgeCategoryRequest,
+  zKnowledgeCategory,
+  zKnowledgeCategoryList,
+  zUpdateKnowledgeCategoryPath,
+  zKnowledgeTypeSchemaRequest,
+  zKnowledgeTypeSchema,
+  zKnowledgeTypeSchemaList,
+  zSetKnowledgeTypeSchemaPath,
+  zKnowledgeConvertRequest,
 } from '@episteme/core';
 
 export class OrganizationParams extends createZodDto(
@@ -141,3 +154,23 @@ export class AttachmentCreated extends createZodDto(
 export class AttachmentDownload extends createZodDto(
   zKnowledgeAttachmentDownload,
 ) {}
+
+export class ReindexRequest extends createZodDto(zKnowledgeReindexRequest) {}
+export class ReindexResponse extends createZodDto(zKnowledgeReindexResponse) {}
+export class IndexingQuery extends createZodDto(zListKnowledgeIndexingQuery) {}
+export class IndexingPage extends createZodDto(zKnowledgeIndexingPage) {}
+export class CategoryRequest extends createZodDto(zKnowledgeCategoryRequest) {}
+export class CategoryResponse extends createZodDto(zKnowledgeCategory) {}
+export class CategoryList extends createZodDto(zKnowledgeCategoryList) {}
+export class CategoryParams extends createZodDto(
+  zUpdateKnowledgeCategoryPath,
+) {}
+export class TypeSchemaRequest extends createZodDto(
+  zKnowledgeTypeSchemaRequest,
+) {}
+export class TypeSchemaResponse extends createZodDto(zKnowledgeTypeSchema) {}
+export class TypeSchemaList extends createZodDto(zKnowledgeTypeSchemaList) {}
+export class TypeSchemaParams extends createZodDto(
+  zSetKnowledgeTypeSchemaPath,
+) {}
+export class ConvertRequest extends createZodDto(zKnowledgeConvertRequest) {}

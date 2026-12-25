@@ -2,6 +2,36 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `knowledge-category.created`.
+ */
+export interface KnowledgeCategoryCreated {
+  category: {
+    id: string;
+    parentId: string | null;
+  };
+}
+
+/**
+ * Payload of `knowledge-category.deleted`.
+ */
+export interface KnowledgeCategoryDeleted {
+  category: {
+    id: string;
+    parentId: string | null;
+  };
+}
+
+/**
+ * Payload of `knowledge-category.updated`.
+ */
+export interface KnowledgeCategoryUpdated {
+  category: {
+    id: string;
+    parentId: string | null;
+  };
+}
+
+/**
  * Payload of `knowledge-relationship.added`.
  */
 export interface KnowledgeRelationshipAdded {
@@ -73,6 +103,10 @@ export interface KnowledgeResourceArchived {
       | 'archived';
     tags: string[];
     /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
     scopes: {
@@ -124,6 +158,10 @@ export interface KnowledgeResourceCreated {
       | 'superseded'
       | 'archived';
     tags: string[];
+    /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
     /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
@@ -180,6 +218,10 @@ export interface KnowledgeResourceExpired {
       | 'archived';
     tags: string[];
     /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
     scopes: {
@@ -233,6 +275,10 @@ export interface KnowledgeResourceReviewDue {
       | 'archived';
     tags: string[];
     /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
     scopes: {
@@ -281,6 +327,10 @@ export interface KnowledgeResourceReviewed {
       | 'superseded'
       | 'archived';
     tags: string[];
+    /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
     /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
@@ -333,6 +383,10 @@ export interface KnowledgeResourceSuperseded {
       | 'superseded'
       | 'archived';
     tags: string[];
+    /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
     /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
@@ -387,6 +441,10 @@ export interface KnowledgeResourceUpdated {
       | 'archived';
     tags: string[];
     /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
     scopes: {
@@ -404,8 +462,43 @@ export interface KnowledgeResourceUpdated {
     latestVersionNumber: number;
   };
   changedFields: (
-    'title' | 'description' | 'tags' | 'scopes' | 'stewards' | 'reviewSchedule'
+    | 'title'
+    | 'description'
+    | 'tags'
+    | 'category'
+    | 'metadata'
+    | 'scopes'
+    | 'stewards'
+    | 'reviewSchedule'
   )[];
+}
+
+/**
+ * Payload of `knowledge-type-schema.deleted`.
+ */
+export interface KnowledgeTypeSchemaDeleted {
+  /**
+   * The API's `KnowledgeType`.
+   */
+  knowledgeType: string;
+  /**
+   * Its fields' keys; empty when it was deleted.
+   */
+  fieldKeys: string[];
+}
+
+/**
+ * Payload of `knowledge-type-schema.updated`.
+ */
+export interface KnowledgeTypeSchemaUpdated {
+  /**
+   * The API's `KnowledgeType`.
+   */
+  knowledgeType: string;
+  /**
+   * Its fields' keys; empty when it was deleted.
+   */
+  fieldKeys: string[];
 }
 
 /**
@@ -485,6 +578,10 @@ export interface KnowledgeVersionPublished {
       | 'archived';
     tags: string[];
     /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
      * Departments, teams and projects of Polis; empty for the whole organization.
      */
     scopes: {
@@ -521,6 +618,74 @@ export interface KnowledgeVersionPublished {
    * The version published before it, now superseded (`knowledge-version.withdrawn` for it too); null for the first.
    */
   previousVersionId: string | null;
+}
+
+/**
+ * Payload of `knowledge-version.reindex-requested`.
+ */
+export interface KnowledgeVersionReindexRequested {
+  /**
+   * The resource as it is after the change, without its title, description or content.
+   */
+  resource: {
+    id: string;
+    /**
+     * The project that owns it; null for the organization's or a department's.
+     */
+    projectId: string | null;
+    /**
+     * The department that owns it; null for the organization's or a project's.
+     */
+    departmentId: string | null;
+    /**
+     * The API's `KnowledgeType`.
+     */
+    knowledgeType: string;
+    status:
+      | 'draft'
+      | 'active'
+      | 'under_review'
+      | 'expired'
+      | 'superseded'
+      | 'archived';
+    tags: string[];
+    /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
+     * Departments, teams and projects of Polis; empty for the whole organization.
+     */
+    scopes: {
+      type: 'department' | 'team' | 'project';
+      id: string;
+    }[];
+    /**
+     * Persons of Polis, by ID.
+     */
+    stewards: {
+      role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
+      personId: string;
+    }[];
+    publishedVersionId: string | null;
+    latestVersionNumber: number;
+  };
+  version: {
+    id: string;
+    number: number;
+    state:
+      | 'draft'
+      | 'in_review'
+      | 'approved'
+      | 'rejected'
+      | 'published'
+      | 'superseded';
+    /**
+     * SHA-256 of the content (hex).
+     */
+    checksum: string;
+    basedOnVersionId: string | null;
+  };
 }
 
 /**
@@ -626,6 +791,9 @@ export interface KnowledgeVersionWithdrawn {
 
 /** Every Episteme event type, mapped to its payload. */
 export interface EpistemeEventPayloads {
+  'knowledge-category.created': KnowledgeCategoryCreated;
+  'knowledge-category.deleted': KnowledgeCategoryDeleted;
+  'knowledge-category.updated': KnowledgeCategoryUpdated;
   'knowledge-relationship.added': KnowledgeRelationshipAdded;
   'knowledge-relationship.removed': KnowledgeRelationshipRemoved;
   'knowledge-resource.archived': KnowledgeResourceArchived;
@@ -636,9 +804,12 @@ export interface EpistemeEventPayloads {
   'knowledge-resource.reviewed': KnowledgeResourceReviewed;
   'knowledge-resource.superseded': KnowledgeResourceSuperseded;
   'knowledge-resource.updated': KnowledgeResourceUpdated;
+  'knowledge-type-schema.deleted': KnowledgeTypeSchemaDeleted;
+  'knowledge-type-schema.updated': KnowledgeTypeSchemaUpdated;
   'knowledge-version.approved': KnowledgeVersionApproved;
   'knowledge-version.created': KnowledgeVersionCreated;
   'knowledge-version.published': KnowledgeVersionPublished;
+  'knowledge-version.reindex-requested': KnowledgeVersionReindexRequested;
   'knowledge-version.rejected': KnowledgeVersionRejected;
   'knowledge-version.returned': KnowledgeVersionReturned;
   'knowledge-version.submitted': KnowledgeVersionSubmitted;
@@ -649,6 +820,9 @@ export type EpistemeEventType = keyof EpistemeEventPayloads;
 
 /** Every Episteme event type in the spec. */
 export const EPISTEME_EVENT_TYPES = [
+  'knowledge-category.created',
+  'knowledge-category.deleted',
+  'knowledge-category.updated',
   'knowledge-relationship.added',
   'knowledge-relationship.removed',
   'knowledge-resource.archived',
@@ -659,9 +833,12 @@ export const EPISTEME_EVENT_TYPES = [
   'knowledge-resource.reviewed',
   'knowledge-resource.superseded',
   'knowledge-resource.updated',
+  'knowledge-type-schema.deleted',
+  'knowledge-type-schema.updated',
   'knowledge-version.approved',
   'knowledge-version.created',
   'knowledge-version.published',
+  'knowledge-version.reindex-requested',
   'knowledge-version.rejected',
   'knowledge-version.returned',
   'knowledge-version.submitted',

@@ -14,6 +14,8 @@ export class FakeAttachmentFiles extends AttachmentFiles {
   >();
   readonly uploaded = new Set<string>();
   readonly removed: string[] = [];
+  /** What `read` returns per file; a test sets it after declaring. */
+  readonly contents = new Map<string, Uint8Array>();
   failRemoving = false;
 
   declare(organizationId: string, file: FileToDeclare): Promise<DeclaredFile> {
@@ -42,6 +44,13 @@ export class FakeAttachmentFiles extends AttachmentFiles {
       url: `https://files.test/${fileId}/download`,
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
     });
+  }
+
+  read(_organizationId: string, fileId: string): Promise<Uint8Array> {
+    const bytes = this.contents.get(fileId);
+    return bytes
+      ? Promise.resolve(bytes)
+      : Promise.reject(new Error(`No contents for ${fileId}`));
   }
 
   remove(_organizationId: string, fileId: string): Promise<void> {

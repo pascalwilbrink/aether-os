@@ -22,6 +22,7 @@ export const EPISTEME_SUBSCRIPTIONS = [
   'knowledge-resource.updated',
   'knowledge-resource.archived',
   'knowledge-resource.deleted',
+  'knowledge-version.reindex-requested',
 ] as const;
 
 /**
@@ -54,6 +55,25 @@ export class KnowledgeEpistemeService {
       versionId: version.id,
       versionNumber: version.number,
     });
+  }
+
+  /**
+   * Someone asked for the published version to be indexed again: its
+   * passages are made anew (and embedded again) even when nothing changed,
+   * and the request is answered as a publication is.
+   */
+  @OnDomainEvent('episteme.knowledge-version.reindex-requested')
+  @Transactional()
+  async onReindexRequested(
+    event: DomainEvent<EpistemeEvents.KnowledgeVersionReindexRequested>,
+  ): Promise<void> {
+    const { resource, version } = event.payload;
+    await this.reconcile(
+      event.organizationId,
+      resource.id,
+      { versionId: version.id, versionNumber: version.number },
+      true,
+    );
   }
 
   @OnDomainEvent('episteme.knowledge-version.withdrawn')
@@ -99,6 +119,7 @@ export class KnowledgeEpistemeService {
     organizationId: string | null,
     resourceId: string,
     published?: { versionId: string; versionNumber: number },
+    reindex = false,
   ): Promise<void> {
     if (!organizationId || !this.source.configured) {
       return;
@@ -126,7 +147,7 @@ export class KnowledgeEpistemeService {
       await this.items.retireEpistemeItem(resourceId, state.resourceVersion);
       return;
     }
-    const item = await this.items.syncEpistemeItem(state.published);
+    const item = await this.items.syncEpistemeItem(state.published, reindex);
     if (published && item.epistemeVersionId === published.versionId) {
       await this.answerCompleted(state.published, item);
     }

@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Episteme events
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Events Episteme publishes to the `episteme.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -9,11 +9,13 @@ info:
     the event ID as AMQP `messageId` and the event type as `type`.
 
     Delivery is at least once (transactional outbox and relay): deduplicate
-    on `eventId`. Every event has the **resource** as aggregate, and its
+    on `eventId`. Every event but the taxonomy's has the **resource** as aggregate, and its
     `version` as `aggregateVersion` (it grows with every change to the
     resource or its versions), so a consumer applies them in order per
     resource. `projectId` is the resource's owning project, null for the
-    organization's or a department's (whose ID is in the snapshot).
+    organization's or a department's (whose ID is in the snapshot). The
+    taxonomy's events (`knowledge-category.*`, `knowledge-type-schema.*`)
+    have the category or the type schema as aggregate and no project.
 
     Payloads carry IDs, states and checksums, never content, titles or
     personal data: read the resource or version from Episteme's API
@@ -78,6 +80,18 @@ channels:
         { $ref: "#/components/messages/knowledgeRelationshipAdded" }
       knowledgeRelationshipRemoved:
         { $ref: "#/components/messages/knowledgeRelationshipRemoved" }
+      knowledgeVersionReindexRequested:
+        { $ref: "#/components/messages/knowledgeVersionReindexRequested" }
+      knowledgeCategoryCreated:
+        { $ref: "#/components/messages/knowledgeCategoryCreated" }
+      knowledgeCategoryUpdated:
+        { $ref: "#/components/messages/knowledgeCategoryUpdated" }
+      knowledgeCategoryDeleted:
+        { $ref: "#/components/messages/knowledgeCategoryDeleted" }
+      knowledgeTypeSchemaUpdated:
+        { $ref: "#/components/messages/knowledgeTypeSchemaUpdated" }
+      knowledgeTypeSchemaDeleted:
+        { $ref: "#/components/messages/knowledgeTypeSchemaDeleted" }
 
 operations:
   publishEpistemeEvents:
@@ -101,6 +115,12 @@ operations:
       - $ref: "#/channels/epistemeEvents/messages/knowledgeResourceSuperseded"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeRelationshipAdded"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeRelationshipRemoved"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeVersionReindexRequested"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryCreated"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryUpdated"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryDeleted"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeTypeSchemaUpdated"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeTypeSchemaDeleted"
 
 components:
   messages:
@@ -283,6 +303,72 @@ components:
               eventType: { const: knowledge-relationship.removed }
               payload:
                 { $ref: "#/components/schemas/KnowledgeRelationshipChanged" }
+    knowledgeVersionReindexRequested:
+      name: knowledge-version.reindex-requested
+      summary: "Someone asked for its published version to be indexed again: Seshat indexes it anew and answers as for a publication."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-version.reindex-requested }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeVersionReindexRequested" }
+    knowledgeCategoryCreated:
+      name: knowledge-category.created
+      summary: "A category was added to the organization's taxonomy."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-category.created }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeCategoryChanged" }
+    knowledgeCategoryUpdated:
+      name: knowledge-category.updated
+      summary: "A category's name, description or parent changed."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-category.updated }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeCategoryChanged" }
+    knowledgeCategoryDeleted:
+      name: knowledge-category.deleted
+      summary: "A category was removed."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-category.deleted }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeCategoryChanged" }
+    knowledgeTypeSchemaUpdated:
+      name: knowledge-type-schema.updated
+      summary: "A knowledge type's metadata schema was set."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-type-schema.updated }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeTypeSchemaChanged" }
+    knowledgeTypeSchemaDeleted:
+      name: knowledge-type-schema.deleted
+      summary: "A knowledge type's metadata schema was removed."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-type-schema.deleted }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeTypeSchemaChanged" }
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
@@ -310,7 +396,7 @@ components:
         eventType: { type: string }
         schemaVersion: { type: integer, const: 1 }
         aggregateId:
-          { $ref: "#/components/schemas/Uuid", description: The resource. }
+          { $ref: "#/components/schemas/Uuid", description: "The resource (the category or type schema for the taxonomy's events)." }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
         organizationId: { $ref: "#/components/schemas/Uuid" }
@@ -339,6 +425,7 @@ components:
           knowledgeType,
           status,
           tags,
+          categoryId,
           scopes,
           stewards,
           publishedVersionId,
@@ -366,6 +453,11 @@ components:
         tags:
           type: array
           items: { type: string }
+        categoryId:
+          description: Its category in the organization's taxonomy, or null.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
         scopes:
           type: array
           description: Departments, teams and projects of Polis; empty for the whole organization.
@@ -427,7 +519,16 @@ components:
             {
               type: string,
               enum:
-                [title, description, tags, scopes, stewards, reviewSchedule],
+                [
+                  title,
+                  description,
+                  tags,
+                  category,
+                  metadata,
+                  scopes,
+                  stewards,
+                  reviewSchedule,
+                ],
             }
     KnowledgeResourceArchived:
       type: object
@@ -572,3 +673,35 @@ components:
                 resource_superseded,
               ],
           }
+    KnowledgeVersionReindexRequested:
+      type: object
+      additionalProperties: false
+      required: [resource, version]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResource" }
+        version: { $ref: "#/components/schemas/KnowledgeVersion" }
+    KnowledgeCategoryChanged:
+      type: object
+      additionalProperties: false
+      required: [category]
+      properties:
+        category:
+          type: object
+          additionalProperties: false
+          required: [id, parentId]
+          properties:
+            id: { $ref: "#/components/schemas/Uuid" }
+            parentId:
+              oneOf:
+                - $ref: "#/components/schemas/Uuid"
+                - type: "null"
+    KnowledgeTypeSchemaChanged:
+      type: object
+      additionalProperties: false
+      required: [knowledgeType, fieldKeys]
+      properties:
+        knowledgeType: { type: string, description: "The API's `KnowledgeType`." }
+        fieldKeys:
+          type: array
+          description: Its fields' keys; empty when it was deleted.
+          items: { type: string }

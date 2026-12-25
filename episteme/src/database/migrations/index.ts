@@ -7,6 +7,7 @@ import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.
 import { ConceptFields1797100000000 } from './1797100000000-ConceptFields.js';
 import { ConceptLookupMisses1797200000000 } from './1797200000000-ConceptLookupMisses.js';
 import { GovernanceOverTime1797300000000 } from './1797300000000-GovernanceOverTime.js';
+import { Taxonomy1797400000000 } from './1797400000000-Taxonomy.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -19,4 +20,5 @@ export const migrations = [
   ConceptFields1797100000000,
   ConceptLookupMisses1797200000000,
   GovernanceOverTime1797300000000,
+  Taxonomy1797400000000,
 ];

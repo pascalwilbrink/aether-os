@@ -18,6 +18,7 @@ export type SidebarIconName =
   | "rocket"
   | "book"
   | "tag"
+  | "layers"
   | "clipboard-check"
   | "zap"
   | "workflow"
@@ -73,8 +74,8 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Knowledge resources", icon: "book", path: "/knowledge" },
       // Episteme's concepts: the organization's own terms.
       { label: "Vocabulary", icon: "tag", path: "/vocabulary" },
-      // Episteme has no taxonomy beyond its fixed kinds yet.
-      { label: "Taxonomy", icon: "tag" },
+      // Episteme's categories and each kind's metadata fields.
+      { label: "Taxonomy", icon: "layers", path: "/taxonomy" },
       { label: "Reviews & approvals", icon: "clipboard-check", path: "/reviews" },
     ],
   },

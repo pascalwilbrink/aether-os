@@ -1,9 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { listConcepts } from "@/lib/api/episteme";
+import {
+  listConcepts,
+  listKnowledgeCategories,
+  listKnowledgeTypeSchemas,
+} from "@/lib/api/episteme";
 import { requireOrganization } from "@/lib/auth/current";
-import { STARTER_CONTENT, parseOwner, ownerValue } from "@/lib/episteme";
+import {
+  STARTER_CONTENT,
+  categoryChoices,
+  parseOwner,
+  ownerValue,
+} from "@/lib/episteme";
 
 import { loadDirectory } from "../directory";
 import { NewResourceForm } from "../knowledge-forms";
@@ -25,7 +34,17 @@ async function NewKnowledge({ params, searchParams }: Props) {
   const concept = kind === "concept";
   const base = `/orgs/${organizationId}/knowledge`;
   const session = await requireOrganization(organizationId, `${base}/new`);
-  const directory = await loadDirectory(session.accessToken, organizationId);
+  // The taxonomy (Atlas's): none when Episteme can't list it.
+  const [directory, categories, schemas] = await Promise.all([
+    loadDirectory(session.accessToken, organizationId),
+    listKnowledgeCategories(session.accessToken, organizationId).then(
+      categoryChoices,
+      () => [],
+    ),
+    listKnowledgeTypeSchemas(session.accessToken, organizationId).catch(
+      () => [],
+    ),
+  ]);
   const me = directory.personOfUser(session.sub);
   const chosen = parseOwner(typeof owner === "string" ? owner : undefined);
   // The published concepts it may name; none when Episteme can't list them.
@@ -81,6 +100,8 @@ async function NewKnowledge({ params, searchParams }: Props) {
             : {}),
         }}
         concepts={concepts}
+        categories={categories}
+        schemas={schemas}
         initialStewards={me ? [{ personId: me, role: "owner" }] : []}
       />
     </div>

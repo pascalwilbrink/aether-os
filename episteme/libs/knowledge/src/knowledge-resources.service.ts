@@ -11,20 +11,14 @@ import {
   type Page,
   type PageRequest,
 } from '@episteme/core';
-import { PersonDirectory } from '@episteme/persons';
-import { TenancyService } from '@episteme/tenancy';
 
 import {
   canonicalContent,
   AUTHORITATIVE,
   checksumOf,
-  hasOwner,
   nextResourceStatus,
   normalizeScopes,
-  normalizeStewards,
   normalizeTags,
-  type Scope,
-  type Steward,
 } from './domain/index.js';
 import type {
   KnowledgeResourceEntity,
@@ -38,14 +32,23 @@ import { resourceEvent } from './knowledge-events.js';
 import {
   conceptInUse,
   invalidTransition,
-  ownerRequired,
   resourcePublished,
-  unknownPersons,
 } from './knowledge.errors.js';
+import { KnowledgeStewardship } from './knowledge-stewardship.service.js';
+import { KnowledgeTaxonomyService } from './knowledge-taxonomy.service.js';
 import { KnowledgeMapper } from './knowledge.mapper.js';
 import { KnowledgeStore, type ResourceFilters } from './knowledge.store.js';
 
 type Response = ApiTypes.KnowledgeResourceResponse;
+
+/** What `PUT …/resources/{id}` changes in place. */
+const UPDATABLE = [
+  'title',
+  'description',
+  'tags',
+  'categoryId',
+  'metadata',
+] as const;
 
 /** Content as stored: secrets redacted, canonical line endings. */
 export function storedContent(content: string): string {
@@ -65,8 +68,8 @@ export class KnowledgeResourcesService {
     private readonly audit: KnowledgeAudit,
     private readonly events: EpistemeEvents,
     private readonly access: KnowledgeAccess,
-    private readonly tenancy: TenancyService,
-    private readonly persons: PersonDirectory,
+    private readonly stewardship: KnowledgeStewardship,
+    private readonly taxonomy: KnowledgeTaxonomyService,
     private readonly mapper: KnowledgeMapper,
   ) {}
 
@@ -91,8 +94,21 @@ export class KnowledgeResourcesService {
     };
     this.access.assertCan(owner, 'draft');
     await this.access.assertOwnerWritable(organizationId, owner);
-    const scopes = await this.checkScopes(organizationId, request.scopes ?? []);
-    const stewards = await this.checkStewards(organizationId, request.stewards);
+    const scopes = await this.stewardship.checkScopes(
+      organizationId,
+      request.scopes ?? [],
+    );
+    const stewards = await this.stewardship.checkStewards(
+      organizationId,
+      request.stewards,
+    );
+    const categoryId = request.categoryId ?? null;
+    await this.taxonomy.assertCategory(organizationId, categoryId);
+    const metadata = await this.taxonomy.checkMetadata(
+      organizationId,
+      request.knowledgeType,
+      request.metadata ?? {},
+    );
     const actor = this.access.actor();
     const now = new Date();
     const content = storedContent(request.content);
@@ -110,6 +126,8 @@ export class KnowledgeResourcesService {
       title: request.title,
       description: request.description ?? null,
       tags: normalizeTags(request.tags ?? []),
+      categoryId,
+      metadata,
       status: 'draft',
       scopes,
       stewards,
@@ -236,9 +254,24 @@ export class KnowledgeResourcesService {
       title: request.title,
       description: request.description ?? null,
       tags: normalizeTags(request.tags ?? []),
+      categoryId:
+        request.categoryId === undefined
+          ? resource.categoryId
+          : request.categoryId,
+      metadata:
+        request.metadata === undefined
+          ? resource.metadata
+          : await this.taxonomy.checkMetadata(
+              organizationId,
+              resource.knowledgeType,
+              request.metadata,
+            ),
     };
+    if (next.categoryId !== resource.categoryId) {
+      await this.taxonomy.assertCategory(organizationId, next.categoryId);
+    }
     const changes: Record<string, { from: unknown; to: unknown }> = {};
-    for (const field of ['title', 'description', 'tags'] as const) {
+    for (const field of UPDATABLE) {
       if (JSON.stringify(resource[field]) !== JSON.stringify(next[field])) {
         changes[field] = { from: resource[field], to: next[field] };
       }
@@ -260,9 +293,9 @@ export class KnowledgeResourcesService {
     await this.events.emit(
       resourceEvent(resource, 'knowledge-resource.updated', {
         resource: this.mapper.toResourceSnapshot(resource),
-        changedFields: Object.keys(changes) as (
-          'title' | 'description' | 'tags'
-        )[],
+        changedFields: (
+          Object.keys(changes) as (typeof UPDATABLE)[number][]
+        ).map((field) => (field === 'categoryId' ? 'category' : field)),
       }),
     );
     return this.presentOne(resource);
@@ -283,7 +316,7 @@ export class KnowledgeResourcesService {
     const kept = new Set(resource.scopes.map((s) => `${s.type}:${s.id}`));
     // Only new ones are checked: one archived since may stay.
     const scopes = normalizeScopes(request.scopes);
-    await this.checkScopes(
+    await this.stewardship.checkScopes(
       organizationId,
       scopes,
       (scope) => !kept.has(`${scope.type}:${scope.id}`),
@@ -324,7 +357,10 @@ export class KnowledgeResourcesService {
       resourceId,
       ifMatch,
     );
-    const stewards = await this.checkStewards(organizationId, request.stewards);
+    const stewards = await this.stewardship.checkStewards(
+      organizationId,
+      request.stewards,
+    );
     if (JSON.stringify(stewards) === JSON.stringify(resource.stewards)) {
       return this.presentOne(resource);
     }
@@ -533,42 +569,5 @@ export class KnowledgeResourcesService {
     resource.version += 1;
     resource.updatedAt = now;
     return now;
-  }
-
-  /** Scopes normalized; the ones `check` selects must be active in Polis (400 naming them). */
-  private async checkScopes(
-    organizationId: string,
-    scopes: readonly Scope[],
-    check: (scope: Scope) => boolean = () => true,
-  ): Promise<Scope[]> {
-    const normalized = normalizeScopes(scopes);
-    const toCheck = normalized.filter(check);
-    const unknown = await this.tenancy.unknownScopes(organizationId, toCheck);
-    if (unknown.length > 0) {
-      throw new ValidationProblemException(
-        unknown.map((index) => ({
-          pointer: `/scopes/${normalized.indexOf(toCheck[index])}`,
-          parameter: null,
-          code: 'INVALID' as const,
-          detail: `Not an active ${toCheck[index].type} of the organization.`,
-        })),
-      );
-    }
-    return normalized;
-  }
-
-  /** Stewards normalized, with an owner, all active persons of the organization. */
-  private async checkStewards(
-    organizationId: string,
-    stewards: readonly Steward[],
-  ): Promise<Steward[]> {
-    const normalized = normalizeStewards(stewards);
-    if (!hasOwner(normalized)) throw ownerRequired();
-    const unknown = await this.persons.unknown(
-      organizationId,
-      normalized.map((steward) => steward.personId),
-    );
-    if (unknown.length > 0) throw unknownPersons(unknown);
-    return normalized;
   }
 }

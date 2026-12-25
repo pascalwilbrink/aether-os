@@ -91,6 +91,7 @@ describe("Episteme's knowledge (e2e)", () => {
     knowledgeType: published.knowledgeType,
     status: 'active' as const,
     tags: published.tags,
+    categoryId: null,
     scopes: [],
     stewards: [],
     publishedVersionId: published.versionId,
@@ -184,6 +185,34 @@ describe("Episteme's knowledge (e2e)", () => {
     });
     expect(answer.payload).toMatchObject({ chunkCount: 1 });
 
+    // Asked to index it again: passages made anew, the same item version,
+    // answered again.
+    const indexedBefore = (await outboxEvents(app)).filter(
+      (e) => e.eventType === 'knowledge-item.indexed',
+    ).length;
+    await deliver(
+      event<EpistemeEvents.KnowledgeVersionReindexRequested>(
+        'knowledge-version.reindex-requested',
+        v1.resourceId,
+        { resource: snapshot(v1), version: versionOf(v1) },
+      ),
+    );
+    expect(
+      (await outboxEvents(app)).filter(
+        (e) => e.eventType === 'knowledge-item.indexed',
+      ).length,
+    ).toBe(indexedBefore + 1);
+    expect((await items(project))[0]).toMatchObject({
+      id: item.id,
+      version: 1,
+    });
+    const reanswered = await answers(v1.resourceId);
+    expect(reanswered).toHaveLength(2);
+    expect(reanswered[1]).toMatchObject({
+      eventType: 'knowledge-indexing.completed',
+      payload: { versionId: v1.versionId, itemVersion: 1 },
+    });
+
     // A newer version: a new version of the same item.
     const v2 = episteme.publish({
       organizationId: orgId,
@@ -202,6 +231,7 @@ describe("Episteme's knowledge (e2e)", () => {
       item.id,
     ]);
     expect((await answers(v1.resourceId)).map((e) => e.payload)).toEqual([
+      expect.objectContaining({ versionId: v1.versionId }),
       expect.objectContaining({ versionId: v1.versionId }),
       expect.objectContaining({ versionId: v2.versionId, itemVersion: 2 }),
     ]);

@@ -10,7 +10,12 @@ import {
   Post,
 } from '@nestjs/common';
 
-import { Created, RequirePermission, ZodSerializerDto } from '@episteme/core';
+import {
+  Created,
+  ETag,
+  RequirePermission,
+  ZodSerializerDto,
+} from '@episteme/core';
 
 import {
   AttachmentCreated,
@@ -18,9 +23,12 @@ import {
   AttachmentParams,
   AttachmentRequest,
   AttachmentResponse,
+  ConvertRequest,
   VersionParams,
+  VersionResponse,
 } from './dto/knowledge.dto.js';
 import { KnowledgeAttachmentsService } from './knowledge-attachments.service.js';
+import { KnowledgeConversionService } from './knowledge-conversion.service.js';
 
 /**
  * Files attached to a version, kept in Loculus. The route checks the
@@ -30,7 +38,10 @@ import { KnowledgeAttachmentsService } from './knowledge-attachments.service.js'
   'organizations/:organizationId/knowledge/resources/:resourceId/versions/:versionId/attachments',
 )
 export class KnowledgeAttachmentsController {
-  constructor(private readonly attachments: KnowledgeAttachmentsService) {}
+  constructor(
+    private readonly attachments: KnowledgeAttachmentsService,
+    private readonly conversion: KnowledgeConversionService,
+  ) {}
 
   @Post()
   @Created(
@@ -83,6 +94,27 @@ export class KnowledgeAttachmentsController {
       resourceId,
       versionId,
       attachmentId,
+    );
+  }
+
+  @Post(':attachmentId/convert')
+  @RequirePermission('org:read')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(VersionResponse)
+  @ETag('revision')
+  convert(
+    @Param()
+    { organizationId, resourceId, versionId, attachmentId }: AttachmentParams,
+    @Body() body: ConvertRequest,
+    @Headers('if-match') ifMatch?: string,
+  ) {
+    return this.conversion.convert(
+      organizationId,
+      resourceId,
+      versionId,
+      attachmentId,
+      body,
+      ifMatch,
     );
   }
 

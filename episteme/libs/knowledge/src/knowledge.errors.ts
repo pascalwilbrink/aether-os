@@ -125,3 +125,51 @@ export const uploadIncomplete = () =>
     "The file hasn't been uploaded yet, or isn't what was declared.",
     'UPLOAD_INCOMPLETE',
   );
+
+export const notPublished = () =>
+  new KnowledgeError(
+    'Only a resource whose published version is authoritative (active or under review) is indexed.',
+    'NOT_PUBLISHED',
+  );
+
+export const unknownCategory = (id: string) =>
+  new KnowledgeError(
+    `Category ${id} isn't one of the organization's.`,
+    'UNKNOWN_CATEGORY',
+  );
+
+export const categoryExists = (name: string) =>
+  new KnowledgeError(
+    `A category beside it is already called "${name}".`,
+    'CATEGORY_EXISTS',
+  );
+
+export const categoryTooDeep = () =>
+  new KnowledgeError(
+    'Categories go two levels deep: a top-level one and its children.',
+    'CATEGORY_TOO_DEEP',
+  );
+
+export const categoryInUse = (what: string) =>
+  new KnowledgeError(
+    `The category still has ${what}: move them first.`,
+    'CATEGORY_IN_USE',
+  );
+
+export const unsupportedFormat = (contentType: string) =>
+  new KnowledgeError(
+    `A ${contentType} file can't be turned into Markdown: Markdown, plain text, HTML, Word (.docx) and PDF can.`,
+    'UNSUPPORTED_FORMAT',
+  );
+
+export const fileTooLarge = (maxBytes: number) =>
+  new KnowledgeError(
+    `Only files up to ${Math.round(maxBytes / 1_000_000)} MB are converted.`,
+    'FILE_TOO_LARGE',
+  );
+
+export const unreadableFile = (reason: string) =>
+  new KnowledgeError(
+    `The file couldn't be turned into Markdown: ${reason}`,
+    'UNSUPPORTED_FORMAT',
+  );

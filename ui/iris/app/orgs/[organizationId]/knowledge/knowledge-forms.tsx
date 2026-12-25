@@ -24,6 +24,7 @@ import {
   addRelationshipAction,
   archiveResourceAction,
   attachFilesAction,
+  classifyResourceAction,
   confirmReviewAction,
   createResourceAction,
   setScheduleAction,
@@ -340,6 +341,144 @@ export function ScopeFields({
   );
 }
 
+type MetadataFieldChoice = {
+  key: string;
+  label: string;
+  description?: string | null;
+  type: "text" | "number" | "date" | "boolean" | "select" | "url";
+  required?: boolean;
+  options?: string[] | null;
+};
+
+/** A kind's metadata fields (Atlas's Taxonomy): the category, then one input per field (`meta:<key>`). */
+export function ClassificationFields({
+  categories,
+  fields,
+  start,
+}: {
+  categories: Choice[];
+  fields: MetadataFieldChoice[];
+  start: Record<string, string | undefined>;
+}) {
+  if (categories.length === 0 && fields.length === 0) return null;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {categories.length ? (
+        <label className="block text-sm sm:col-span-2">
+          Category <span className="text-zinc-500">(optional)</span>
+          <select
+            key={`category:${start.categoryId ?? ""}`}
+            name="categoryId"
+            defaultValue={start.categoryId ?? ""}
+            className={inputClass}
+          >
+            <option value="">None</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {fields.map((field) => {
+        const name = `meta:${field.key}`;
+        const label = (
+          <>
+            {field.label}
+            {field.required ? null : (
+              <span className="text-zinc-500"> (optional)</span>
+            )}
+            {field.description ? (
+              <span className="block text-xs text-zinc-500">
+                {field.description}
+              </span>
+            ) : null}
+          </>
+        );
+        if (field.type === "boolean") {
+          return (
+            <label key={field.key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name={name}
+                defaultChecked={start[name] === "true" || start[name] === "on"}
+              />
+              {field.label}
+            </label>
+          );
+        }
+        if (field.type === "select") {
+          return (
+            <label key={field.key} className="block text-sm">
+              {label}
+              <select
+                key={`${name}:${start[name] ?? ""}`}
+                name={name}
+                required={field.required}
+                defaultValue={start[name] ?? ""}
+                className={inputClass}
+              >
+                <option value="">Choose</option>
+                {(field.options ?? []).map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
+        return (
+          <label key={field.key} className="block text-sm">
+            {label}
+            <input
+              name={name}
+              type={field.type === "url" ? "url" : field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+              step={field.type === "number" ? "any" : undefined}
+              required={field.required}
+              maxLength={field.type === "text" ? 2000 : undefined}
+              defaultValue={start[name]}
+              className={inputClass}
+            />
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Its category and its kind's metadata. */
+export function ClassifyForm({
+  resource,
+  categories,
+  fields,
+  start,
+}: {
+  resource: Parameters<typeof classifyResourceAction>[0];
+  categories: Choice[];
+  fields: MetadataFieldChoice[];
+  start: Record<string, string>;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    classifyResourceAction.bind(null, resource),
+    {},
+  );
+  return (
+    <form action={action} className="space-y-3">
+      <Notice state={state} />
+      <ClassificationFields
+        categories={categories}
+        fields={fields}
+        start={state.values ?? start}
+      />
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+    </form>
+  );
+}
+
 /** A new resource: kind, title, owner, tags, where it applies, stewards and its first draft. */
 export function NewResourceForm({
   organizationId,
@@ -350,6 +489,8 @@ export function NewResourceForm({
   start: initial,
   initialStewards,
   concepts,
+  categories = [],
+  schemas = [],
 }: {
   organizationId: string;
   persons: { id: string; name: string; email: string }[];
@@ -360,12 +501,18 @@ export function NewResourceForm({
   initialStewards: Steward[];
   /** For a new concept: the published concepts it may name. */
   concepts?: ConceptChoice[];
+  /** The organization's categories and each kind's metadata fields. */
+  categories?: Choice[];
+  schemas?: { knowledgeType: string; fields: MetadataFieldChoice[] }[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
     createResourceAction.bind(null, organizationId),
     {},
   );
   const start = state.values ?? initial;
+  const [kind, setKind] = useState(concepts ? "concept" : (start.knowledgeType ?? ""));
+  const metadataFields =
+    schemas.find((schema) => schema.knowledgeType === kind)?.fields ?? [];
   let stewards = initialStewards;
   try {
     if (state.values?.stewards) stewards = JSON.parse(state.values.stewards);
@@ -384,6 +531,7 @@ export function NewResourceForm({
               name="knowledgeType"
               required
               defaultValue={start.knowledgeType ?? ""}
+              onChange={(event) => setKind(event.target.value)}
               className={inputClass}
             >
               <option value="" disabled>
@@ -466,6 +614,11 @@ export function NewResourceForm({
           />
         </label>
       </div>
+      <ClassificationFields
+        categories={categories}
+        fields={metadataFields}
+        start={start}
+      />
       <ScopeFields
         departments={departments}
         teams={teams}

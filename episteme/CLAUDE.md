@@ -18,7 +18,7 @@ Read the root `../CLAUDE.md` first. It describes the platform, the shared conven
 
 ## Decisions
 
-Settled with the platform's owner (open questions 1, 2, 3 and 5, and parts of 4 and 6). The sections below follow them.
+Settled with the platform's owner (open questions 1, 2, 3, 5 and 8, and parts of 4, 6 and 10). The sections below follow them.
 
 | Question | Decision |
 |---|---|
@@ -32,6 +32,10 @@ Settled with the platform's owner (open questions 1, 2, 3 and 5, and parts of 4 
 | **Stewards** (part of question 4) | **Polis persons**, as Ergon's assignments: a person can be accountable before they sign up, and acts once linked to a Pistis user. Teams and departments as owners come later. |
 | **Approvals** (part of question 6) | **One approval**, from one of the resource's approvers, or from anyone holding `org:knowledge:publish` when it names none; the same for every knowledge type. **Approving a version you wrote is allowed.** Rules per type (a second approver, no self-approval) can come later without breaking the API. |
 | **Indexing in Seshat** | **Where the resource belongs, by keywords first, status back both ways.** Seshat indexes each published version as one read-only item: a project's in the project, a department's in the department, the organization's in every project and department (Seshat's first organization-wide items). Embeddings for the organization's and departments' wait for Pylon to charge an organization. Seshat answers each publication with `knowledge-indexing.completed` / `.failed`, which Episteme keeps on the version (`indexing`). |
+| **Taxonomy** (question 8) | **Per organization.** Each organization keeps its own **categories**, a tree **two levels deep** (a category and the ones under it; names unique among siblings, ignoring case), and a **metadata schema per knowledge type**: a list of typed fields (text, number, date, yes or no, one of a list, link; required or not), not JSON Schema, so Atlas and Iris can render them as forms. A resource is filed under at most one category; its **metadata is unversioned**, like its title and tags, changed in place and audited. The knowledge types stay the platform's fixed list; types of an organization's own come later. Governed in Atlas (`org:knowledge:govern`). |
+| **Re-indexing** | **An event, not a command:** asking for one resource or the whole organization sets each published version's `indexing` back to `pending`, audits it and publishes `knowledge-version.reindex-requested`, which Seshat consumes like a publication and answers the same way (`knowledge-indexing.completed` / `.failed`). Episteme stays unaware of how Seshat indexes, and the request survives Seshat being down (outbox, inbox). The proposed `knowledge.reindex` command on `seshat.commands` isn't built. |
+| **Indexing status** (part of question 10) | **Per version, and an organization's list for governors:** every version carries `indexing`; `GET …/knowledge/indexing` lists the published versions that failed or are still pending (`org:knowledge:govern`), shown on Atlas's Knowledge resources page with re-indexing. A version that failed to index **stays published and authoritative**, only not findable; Atlas flags it until it's indexed. Telling people about failures (Kerykes) waits. |
+| **Converting files** | **Into a draft's Markdown, on request:** a ready attachment of a draft (Markdown, text, HTML, Word `.docx`, PDF; at most 10 MB) is converted by Episteme (`mammoth`, `turndown`, `unpdf`) and replaces or is appended to the draft's content, redacted like any content and audited as an edit naming the file. The file stays attached. Scanned PDFs (no text) are refused; OCR is Seshat's plan, not Episteme's. |
 | **Content format** | **Markdown** is the authoring and stored format. It is what Seshat indexes and agents read today, versions compare as text diffs, and imports convert to it. A rich-text editor can come later on top of Markdown. Files (PDF, `.docx`) are attachments in Loculus, not the content format. |
 
 ## Aether OS, briefly
@@ -253,9 +257,9 @@ Who is accountable and who takes part: `(resourceId, role, principal)` with `rol
 
 - **Knowledge types**, from a platform vocabulary to start with: `policy`, `procedure`, `standard_operating_procedure`, `guideline`, `handbook`, `technical_documentation`, `architecture_decision`, `runbook`, `onboarding`, `business_rule`, `faq`, `research`, `principle`, `reference`. **(Proposal)** these, plus Seshat's (`document`, `decision`, `fact`, `convention`, `architecture`, `lesson`) mapped onto them for the migration.
 - **Tags** (free-form, normalized) and **categories** (a shallow, curated tree).
-- **(Proposal)** a **metadata schema per knowledge type** (a JSON Schema in Episteme's configuration, e.g. a policy's `effectiveFrom` and `regulatoryReference`), validated on write.
+- **Built:** a **metadata schema per knowledge type and organization** (Decisions, Taxonomy): typed fields, checked whenever a resource's metadata is written, e.g. a policy's `effectiveFrom` and `regulatoryReference`.
 - **Decided:** no ontology engine, no reasoner, no RDF store. A flat vocabulary, a shallow category tree and tags, until a concrete requirement needs more. The organization's own terms are **concepts** (Concepts, below): SKOS's model in JSON, exported as JSON-LD or Turtle, still without a store.
-- Global, per-organization or both is Open questions, 8.
+- **Built:** categories per organization, two levels deep (Decisions, Taxonomy).
 
 ### ResourceRelationship
 
@@ -282,7 +286,7 @@ Where a resource came from: `sourceType` (`internal`, `import`, `sync`, `derived
 
 ## The contracts (built)
 
-`../contracts/episteme.openapi.yaml` (0.6.0) and `../contracts/episteme.asyncapi.yaml` (0.4.0), generated in `libs/core` (`pnpm generate:api`). Beyond the Decisions above, they settle:
+`../contracts/episteme.openapi.yaml` (0.7.0) and `../contracts/episteme.asyncapi.yaml` (0.5.0), generated in `libs/core` (`pnpm generate:api`). Beyond the Decisions above, they settle:
 
 - **Paths:** `/v1/organizations/{organizationId}/knowledge/resources[/{resourceId}]`, with its `archive`, `scopes`, `stewards`, `audit`, and `versions[/{versionId}]` with `diff?against=`, `submit`, `withdraw`, `decisions`, `reviews` and `publish`. Everything else in the endpoint table below is still a proposal.
 - **One open version:** a resource has at most one version in `draft` or `in_review` (`DRAFT_EXISTS`), so a request for changes never leaves two drafts. Creating a resource creates its first draft.
@@ -302,7 +306,13 @@ Where a resource came from: `sourceType` (`internal`, `import`, `sync`, `derived
   - Attachments on a version: `POST …/versions/{id}/attachments`, `DELETE …/{attachmentId}`, `POST …/{attachmentId}/complete`, `GET …/{attachmentId}/download`; every version carries `attachments`.
   - Codes `UNKNOWN_RESOURCE`, `RELATIONSHIP_EXISTS`, `RELATIONSHIP_CYCLE`, `ATTACHMENTS_PENDING`, `TOO_MANY_ATTACHMENTS`, `NOT_READY`, `UPLOAD_INCOMPLETE`.
   - Events `knowledge-resource.review-due`, `.reviewed`, `.expired`, `.superseded` and `knowledge-relationship.added` / `.removed`; `knowledge-version.withdrawn` gains the reasons `resource_expired` and `resource_superseded`.
-- **Left for later:** scheduled publication (`at`); re-indexing on request (`knowledge.reindex`).
+- **Taxonomy, conversion and re-indexing** (0.7.0 / 0.5.0, Decisions):
+  - `GET`/`POST …/knowledge/categories`, `PUT`/`DELETE …/categories/{id}` (`If-Match`); `GET …/knowledge/type-schemas`, `PUT`/`DELETE …/type-schemas/{knowledgeType}`; `categoryId` and `metadata` on the create and update requests and on every resource (left out of an update, they stay); the list's `categoryId` filter takes a category's children too.
+  - `POST …/versions/{id}/attachments/{attachmentId}/convert` (`mode`: `replace` or `append`, the draft's `revision` as `If-Match`).
+  - `POST …/resources/{id}/reindex` (202, `NOT_PUBLISHED`), `POST …/knowledge/reindex` (`only`: `failed` or `all`, at most 1,000, `truncated`), `GET …/knowledge/indexing?status=failed|pending`.
+  - Codes `NOT_PUBLISHED`, `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`, `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`, `UNSUPPORTED_FORMAT`, `FILE_TOO_LARGE`; audit action `reindex_requested`.
+  - Events `knowledge-version.reindex-requested`, `knowledge-category.created` / `.updated` / `.deleted` and `knowledge-type-schema.updated` / `.deleted` (the category or the kind as aggregate, no project); the resource snapshot carries `categoryId`, and `changedFields` `category` and `metadata`.
+- **Left for later:** scheduled publication (`at`).
 
 ## Lifecycle
 
@@ -402,7 +412,7 @@ sequenceDiagram
 
 ### Proposed
 
-- **Both events and a command.** Episteme publishes `knowledge-version.published`, `knowledge-version.withdrawn` and the resource events on `episteme.events`. Seshat consumes them through its inbox and indexes. Re-indexing is a command, `knowledge.reindex` on `seshat.commands` (`../docs/events.md`, Commands), carrying the scope to re-index. Seshat reports `knowledge-indexing.completed` / `.failed` on `seshat.events`, and Episteme keeps the status from them. Rationale: events survive either service being down (the outbox and inbox), and Seshat already consumes other services' events (Polis's, Proxenos's).
+- **Events** (built). Episteme publishes `knowledge-version.published`, `knowledge-version.withdrawn` and the resource events on `episteme.events`. Seshat consumes them through its inbox and indexes. Re-indexing turned out an event too (Decisions, Re-indexing): `knowledge-version.reindex-requested`, one per version, rather than a `knowledge.reindex` command. Seshat reports `knowledge-indexing.completed` / `.failed` on `seshat.events`, and Episteme keeps the status from them. Rationale: events survive either service being down (the outbox and inbox), and Seshat already consumes other services' events (Polis's, Proxenos's).
 - **The index request carries a reference, not the content** for files (the Loculus file ID; Seshat reads it with its own token as it does today). Inline content travels in the event only below a size limit, above it as a reference Seshat fetches from Episteme's API.
 - **Access information travels with the index request:** the organization, the scopes, and the resource's access restriction (Security, below), so Seshat can filter without calling Episteme on every search. Seshat updates it when Episteme's events say it changed.
 
@@ -611,7 +621,7 @@ The core of these is now in the contracts (The contracts, above); the rest stays
 
 ### Events (Proposal)
 
-The contracts publish these (with `knowledge-version.returned`, `knowledge-resource.deleted`, `.reviewed` and `knowledge-relationship.*` added), but `knowledge-indexing.requested`, which waits for re-indexing on request.
+The contracts publish these (with `knowledge-version.returned`, `knowledge-resource.deleted`, `.reviewed`, `knowledge-relationship.*`, `knowledge-category.*` and `knowledge-type-schema.*` added); the proposed `knowledge-indexing.requested` became `knowledge-version.reindex-requested`.
 
 On `episteme.events`, described in `../contracts/episteme.asyncapi.yaml`, IDs only (no content, no personal data), published through the outbox. Names follow the repository's convention, `<aggregate>.<past-tense verb>` with kebab-case aggregates (`knowledge-item.accepted`, `team-member.added`), not the brief's `knowledge.resource.created` (decided, **Decisions**).
 
@@ -625,7 +635,7 @@ On `episteme.events`, described in `../contracts/episteme.asyncapi.yaml`, IDs on
 | `knowledge-version.withdrawn` | A version stops being current (superseded, or its resource expired or archived), for Seshat |
 | `knowledge-resource.review-due` | A scheduled review comes due |
 | `knowledge-resource.expired` / `.superseded` / `.archived` | The resource stops being authoritative |
-| `knowledge-indexing.requested` | Episteme asked for (re-)indexing |
+| `knowledge-version.reindex-requested` | Someone asked for a published version to be indexed again (built) |
 
 Seshat answers with `knowledge-indexing.completed` and `knowledge-indexing.failed` on `seshat.events` (resource, version, checksum, reason).
 
@@ -707,14 +717,23 @@ Settle each one before the code that depends on it, and record the answer here (
 
 1. ~~**Names.**~~ **Settled** (Decisions): the repository's names and event convention.
 2. **Seshat migration: the import's details.** The order is settled (Decisions): new kinds of knowledge first, Seshat's items later with their IDs and versions. Still open, for when the import comes: what happens to the `knowledge:*` permissions, Seshat's `knowledge-item.*` events, Iris's Knowledge page, Hephaestus's `propose_knowledge`, and `../docs/knowledge.md`? And when is Episteme's model "proven"?
+
+   **Proposed answers, to confirm** (2026-12-25; nothing built):
+   - **Proven** when an organization has run on Episteme for a quarter with reviews, schedules and re-indexing in use, and the vocabulary experiment has its first results; then the import is its own pull request.
+   - **What moves:** written items (`decision`, `fact`, `convention`, `architecture`, `lesson`) become resources of a project's or department's, with **the same IDs** (resource ID = item ID) and each item version a version (number kept, the current accepted one published, earlier ones `superseded`, proposals the open draft, rejected and retired ones archived), types mapped (`decision` → `architecture_decision`, `architecture` → `technical_documentation`, `lesson` → `research`, `fact` and `convention` → `reference` and `guideline`, the original type kept as a tag). Provenance (`person`, `task`, `session`, `council`) is kept. A pinned item version resolves to the version with its ID.
+   - **What stays in Seshat:** documents (Loculus files and repository documents) stay Seshat's items, indexed and searched, never governed: they're sources, not authoritative knowledge. Their passages, embeddings and search are Seshat's throughout.
+   - **Lifecycle:** Open question 15's lighter lifecycle, as a setting per type: a project's `fact`, `convention` and `lesson` written by a person are published at once (approved by their author); an agent's are drafts submitted for review, as `proposed` items are today. Policies and procedures keep the full review.
+   - **Permissions:** the project's `knowledge:read`, `knowledge:propose` and `knowledge:approve` already map onto Episteme's actions (Decisions, Permissions by owner); `knowledge:write` becomes draft-and-publish-at-once for the lighter types, then goes. `org:knowledge:write` (department items) gives way to `org:knowledge:draft` and `:publish`.
+   - **Events:** Seshat stops publishing `knowledge-item.*` for written items once they're Episteme's (consumers move to `knowledge-resource.*` / `knowledge-version.*`; Kerykes, Mnemon and Ergon's artifact links are the ones to check); `knowledge-item.indexed` stays for documents.
+   - **Tools and pages:** Hephaestus's `propose_knowledge` creates an Episteme draft (its `ai_generated` provenance with the task or session), `search_knowledge` and `read_knowledge` stay Seshat's; Iris's project Knowledge page keeps search and documents and links written knowledge to Episteme's pages; `../docs/knowledge.md` is rewritten around the split.
 3. ~~**Drafts and versions.**~~ **Settled** (Decisions): a draft is a `draft` version, one per resource, title and description unversioned.
 4. **Ownership across departments.** *Partly settled (Decisions): stewards are Polis persons.* Who owns a resource shared by several departments: one owner, co-owners, or a team or department as owner? Can a Polis person without a Pistis account be an owner (accountable but unable to act)? What happens when an owner leaves the organization (a person deleted, a membership revoked)? Who reviews a resource shared by several departments: every department's approver, or one?
 5. ~~**Content format.**~~ **Settled** (Decisions): Markdown; files are attachments.
 6. **Approval workflows per type.** *Partly settled (Decisions): one approval, for every type, for now.* Do the lifecycle and approval rules differ per knowledge type? For example, a policy needing two approvers and a fact needing none. Is that configuration Episteme's (per organization and type) or a policy in Themis?
 7. **External sources.** How are external platforms synchronized through Proxenos: a one-time import, periodic pull, or webhook-driven? Is the external system or Episteme authoritative after import? How are conflicts and deletions upstream handled? Is Kairos (once it supports schedules) the scheduler, or Episteme's poller?
-8. **Taxonomy.** Is it global, per organization, or a platform vocabulary with per-organization extensions? Can organizations define knowledge types of their own, with metadata schemas?
+8. ~~**Taxonomy.**~~ **Settled** (Decisions, Taxonomy): per organization, categories two levels deep, a metadata schema per type. Still open: knowledge types an organization defines itself.
 9. **Relationships.** Do relationships link resources only, or also specific versions? Which types does the lifecycle maintain automatically? How deep do impact queries go, and when, if ever, would a graph store be justified?
-10. **Indexing status and failures.** What does Episteme show and to whom: per version, per resource, an organization-wide dashboard in Atlas? Who is told about failures (Kerykes)? When is a version that failed to index still considered published? It is authoritative but not findable: is that acceptable, and for how long?
+10. **Indexing status and failures.** *Partly settled (Decisions, Indexing status): per version, an organization's list in Atlas for governors, re-indexing on request, and a failed version stays published.* Still open: who is told about failures (Kerykes), and for how long being authoritative but not findable is acceptable before it's escalated.
 11. **Access restrictions and Themis.** How are restrictions represented: an access list per resource, classification levels, or policy rules? How are they enforced consistently in Episteme and in Seshat's search before Themis exists, and how do they move to Themis once it does? Does being assigned as a reviewer grant read access to a restricted draft?
 12. **AI-generated knowledge.** How do agents' drafts enter the lifecycle: as proposals that a person adopts, or as drafts an agent may submit for review? Are there knowledge types an agent may never draft (policies)? How is the agent, its Agora version and its task recorded? May a policy ever allow an agent to approve or publish?
 13. **Retention and expiration.** What happens when a resource expires: flagged, hidden from search, or archived after a grace period? How long are superseded versions and audit entries kept, and who decides: an organization setting, a type's setting, or a policy? Is a hard delete ever allowed (a legal request), and how does it reach Seshat and Loculus?
@@ -728,21 +747,21 @@ Settle each one before the code that depends on it, and record the answer here (
 2. **KnowledgeResource and KnowledgeVersion** (built) with Markdown content, the version and resource transition tables, publication, the audit log and the outbox.
 3. **Scopes and stewardship** (built) with Polis's IDs; checked against Polis's API on writes for now, no copy of their statuses.
 4. **Reviews and approvals** (built), with the "people approve, agents propose" rule.
-5. **The Seshat contract** (built, but re-indexing on request): indexing on publication, withdrawal, status back. Seshat keeps search.
-6. **Taxonomy and metadata schemas** (not yet), then **relationships** (built, with supersession: What's built, Governance over time).
+5. **The Seshat contract** (built): indexing on publication, withdrawal, status back, re-indexing on request. Seshat keeps search.
+6. **Taxonomy and metadata schemas** (built: What's built, Taxonomy, conversion and re-indexing), and **relationships** (built, with supersession: What's built, Governance over time).
 7. **Concepts** (Concepts, above; built up to the experiment): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, the export, imports, missed lookups, the four arms, the experiment's script and its demo organization (`pnpm vocabulary-seed`). Next: running it with a model on the demo, then on a real organization's suite, then making the winning arm the default.
-8. **Attachments** through Loculus (built; converting files into a version's Markdown on import, not yet).
+8. **Attachments** through Loculus (built), and converting one into a draft's Markdown (built).
 9. **Scheduled reviews and expiry** (built: the poller, with Kerykes telling a resource's owners).
 10. **The migration from Seshat** (open question 2), with Iris, Atlas and Hephaestus's tools moved over.
 11. **Provenance for imports**, then **external sources** through Proxenos.
 
-Later: templates, restricted resources through Themis, organization-specific taxonomies, an Episteme MCP tool server (its first tools could be the concepts', step 7), Ergon links.
+Later: templates, restricted resources through Themis, knowledge types of an organization's own, an Episteme MCP tool server (its first tools could be the concepts', step 7), Ergon links.
 
 Done before step 2: the package, `../pnpm-workspace.yaml`, the root `CLAUDE.md` (component table, ports, workspace list), `../infra/postgres/init/`, Uptime Kuma and Pistis's development clients (What's built).
 
 ## What's built
 
-Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contracts (The contracts, above) and the service behind them, on port `3014`.
+Roadmap steps 1 to 6, 8 and 9, and 7 up to the experiment: the contracts (The contracts, above) and the service behind them, on port `3014`.
 
 - **`libs/knowledge`:**
   - `domain/`, pure and unit-tested: the version and resource transition tables (`version-lifecycle.ts`, `resource-lifecycle.ts`, tested exhaustively), content (canonical Markdown, SHA-256 checksum, unified diff with `diff`), stewardship (owners required, normalized stewards, scopes and tags).
@@ -753,7 +772,7 @@ Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contra
 - **`libs/persons`:** Episteme's copy of Polis's persons (`person.created`, `.updated`, `.deleted`, version-guarded), who can be stewards; the caller is a steward when Polis links one of these persons to their user. A deleted person stays a steward where they were (open question 4). Persons created before Episteme subscribed are unknown until an operator runs Polis's `POST /v1/persons/announce`.
 - **`libs/tenancy`:** Polis behind `PolisClient` (Episteme's own client `episteme`, `platform:read`): the organization accepts writes (`ORGANIZATION_SUSPENDED`), and new scopes are active departments, teams or projects of it (`400`, pointing at the scope).
 - **Krepis:** `org:knowledge:read`, `:draft`, `:review`, `:publish` and `:govern`; review and publish for users only; sessions may read and draft.
-- **`src/`:** `main.ts` (telemetry first), `server.ts`, `app.module.ts`: configuration (`POLIS_URL`, `LOCULUS_URL` (attachments), `KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS` and `KNOWLEDGE_FILE_SWEEP_INTERVAL_MS` (60 s; 0 turns the poller or the sweep off), `PISTIS_CLIENT_ID` / `_SECRET` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis), events (publishes every event of `../contracts/episteme.asyncapi.yaml` to `episteme.events`; consumes Polis's `person.*` on `episteme.polis-events` and Seshat's `knowledge-indexing.*` on `episteme.seshat-events`), tokens. Migrations `Initial` (the outbox and inbox), `KnowledgeResources`, `ResourceOwners`, `VersionIndexing`, `ConceptFields`, `ConceptLookupMisses` and `GovernanceOverTime`.
+- **`src/`:** `main.ts` (telemetry first), `server.ts`, `app.module.ts`: configuration (`POLIS_URL`, `LOCULUS_URL` (attachments), `KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS` and `KNOWLEDGE_FILE_SWEEP_INTERVAL_MS` (60 s; 0 turns the poller or the sweep off), `PISTIS_CLIENT_ID` / `_SECRET` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis), events (publishes every event of `../contracts/episteme.asyncapi.yaml` to `episteme.events`; consumes Polis's `person.*` on `episteme.polis-events` and Seshat's `knowledge-indexing.*` on `episteme.seshat-events`), tokens. Migrations `Initial` (the outbox and inbox), `KnowledgeResources`, `ResourceOwners`, `VersionIndexing`, `ConceptFields`, `ConceptLookupMisses`, `GovernanceOverTime` and `Taxonomy`.
 - **Indexing:** `KnowledgeIndexingListener` keeps Seshat's answers (`seshat.knowledge-indexing.completed` / `.failed`, on `episteme.seshat-events`) on the version: publishing sets it `pending`, an answer `indexed` or `failed`; a failure never replaces a success, and an answer for a version that was never published is ignored. It's Seshat's state, so it's neither audited nor published. Migration `VersionIndexing`. Seshat's side: `../seshat/CLAUDE.md`, Episteme's knowledge.
 - **Tests:** `pnpm test` (the domain, the configuration); `pnpm test:e2e` against Postgres and RabbitMQ (`test/knowledge.e2e-spec.ts`: creating and filtering, stewards and scopes, a draft through review to publication and supersession, approval without approvers, agents and platform reads, archiving and deleting, a project's resource under the project's permissions, a department's owner checks, Seshat's indexing answers, a suspended organization; `test/health.e2e-spec.ts`).
 - **Concepts** (roadmap step 7's first slice, Concepts above; contracts 0.4.0):
@@ -774,7 +793,15 @@ Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contra
   - **Attachments** (`knowledge_attachments`, `KnowledgeAttachmentsService`, `AttachmentFiles`): files on a draft, at most 20, declared in Loculus as the organization's files (`LoculusAttachmentFiles`, `LOCULUS_URL`, Episteme's token with `files:manage`; unconfigured, every call is a 503), uploaded by the browser to the signed `PUT`, then completed. A pending file blocks submitting (`ATTACHMENTS_PENDING`); a ready one's name and SHA-256 are part of the version's checksum (`checksumOf(content, fields, files)`; versions without files keep theirs), so approvals cover them. A new draft based on a version copies its ready files. Downloads are a fresh signed URL for anyone who may read the resource. A file nothing refers to any more (removed from a draft, its resource deleted) is queued (`knowledge_file_deletions`) and deleted in Loculus by `KnowledgeFileSweeper` every `KNOWLEDGE_FILE_SWEEP_INTERVAL_MS`, backing off up to 6 hours when Loculus fails.
   - Every change audited (`review_schedule_changed`, `review_due`, `review_confirmed`, `resource_expired`, `resource_superseded`, `relationship_added` / `_removed`, `attachment_added` / `_removed`) and published. Kerykes tells a resource's owners of a review due and an expiry (`../kerykes/CLAUDE.md`). Iris shows and changes all of it on a resource's page and settings; Atlas lists reviews due, expiries and resources expiring within 14 days among what needs attention.
   - Tests: `test/governance.e2e-spec.ts` (Loculus faked: `test/fake-attachment-files.ts`).
-- **Not yet:** re-indexing on request, taxonomy beyond the fixed types, restrictions, and Atlas's taxonomy, review configuration, external sources and re-indexing (Atlas's Knowledge resources and Reviews & approvals pages are built, 2026-12-24: `../ui/atlas/CLAUDE.md`).
+- **Taxonomy, conversion and re-indexing** (contracts 0.7.0 / 0.5.0, Decisions; migration `Taxonomy`):
+  - **Categories** (`knowledge_categories`, `KnowledgeTaxonomyStore`, `KnowledgeTaxonomyService`): created, renamed, moved and deleted with `govern` and `If-Match`; a parent must be top-level and a category with children stays at the top (`CATEGORY_TOO_DEEP`); names unique among siblings, ignoring case (a unique expression index, `CATEGORY_EXISTS`); only an empty one is deleted (`CATEGORY_IN_USE`); listed (at most 500) with each one's non-archived resources. A resource's `categoryId` must name one (`UNKNOWN_CATEGORY`), and the list's filter includes its children.
+  - **Metadata schemas** (`knowledge_type_schemas`, one per organization and type; `domain/taxonomy.ts`, pure and tested: `normalizeFields`, `fieldProblems`, `checkMetadata`): set whole with `govern` (`If-Match` the schema's version, 0 when there's none; the same fields again change nothing) and deleted (204 even when absent). A resource's metadata is checked against its type's fields on create and whenever an update gives it (unknown keys, required fields, real dates, `http(s)` links, the list's choices, finite numbers, text up to 2,000 characters; trimmed, empty values dropped; `400` pointing at `/metadata/<key>`); without a schema a type takes none. Deleting a schema leaves what resources hold until they're next changed.
+  - `KnowledgeStewardship` now holds the scope and steward checks (Polis's departments, teams, projects and persons), so `KnowledgeResourcesService` keeps seven dependencies with the taxonomy added.
+  - **Converting attachments** (`KnowledgeConversionService`, `attachment-conversion.ts`, tested with `test/fixtures/`): the file read from Loculus outside the transaction (`AttachmentFiles.read`: a fresh signed download, 30 s, at most 10 MB) and checked against its SHA-256, then the draft changed under its lock (checked again, `If-Match` on its `revision`); Markdown and text as they are, HTML and Word as Markdown through `turndown` (with GFM tables; scripts, styles and frames dropped, images as their alt text), Word first through `mammoth`, PDF pages through `unpdf`; a file with no text, or not what it says, is `UNSUPPORTED_FORMAT`.
+  - **Re-indexing** (`KnowledgeIndexingService`): one resource (its owners' `govern`, or the organization's; only an `active` or `under_review` one with a published version, else `NOT_PUBLISHED`) or the organization's failed or all authoritative published versions (at most 1,000, the oldest answers first, locked), each set `pending`, audited (`reindex_requested`) and announced (`knowledge-version.reindex-requested`, bumping the resource's `version`); `GET …/knowledge/indexing` pages the failed or pending ones, the longest waiting first. Seshat makes the version's passages anew even when nothing changed (`../seshat/CLAUDE.md`).
+  - Atlas's **Taxonomy** page (categories and each kind's fields) and re-indexing on its Knowledge resources pages; Iris's category and metadata fields on a new resource and its settings, **Use as content** / **Add to content** on a draft's files, and **Index it again** (`../ui/atlas/CLAUDE.md`, `../ui/iris/CLAUDE.md`).
+  - Tests: `domain/taxonomy.spec.ts`, `attachment-conversion.spec.ts`, `test/taxonomy.e2e-spec.ts` (categories, schemas and metadata, re-indexing), `test/governance.e2e-spec.ts` (converting).
+- **Not yet:** restrictions, review configuration per type, external sources, knowledge types of an organization's own, telling people about indexing failures, and the migration from Seshat (open question 2, with proposed answers).
 
 ```bash
 pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3014)

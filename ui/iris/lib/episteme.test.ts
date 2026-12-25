@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  categoryChoices,
+  metadataFromForm,
+  metadataStart,
+  type Category,
+  type MetadataField,
   fileSize,
   RELATIONSHIP_TYPES,
   relationshipLabel,
@@ -368,5 +373,31 @@ describe("governance over time", () => {
         () => undefined,
       ),
     ).toBe("Episteme marked it due for review.");
+  });
+});
+
+describe("taxonomy in forms", () => {
+  const schema = [
+    { key: "effectiveFrom", label: "Effective from", type: "date", required: true, options: null, description: null },
+    { key: "pages", label: "Pages", type: "number", required: false, options: null, description: null },
+    { key: "external", label: "External", type: "boolean", required: false, options: null, description: null },
+  ] as MetadataField[];
+
+  it("reads metadata from the form by type", () => {
+    expect(
+      metadataFromForm({ "meta:effectiveFrom": "2027-01-01", "meta:pages": "12", "meta:external": "on" }, schema),
+    ).toEqual({ metadata: { effectiveFrom: "2027-01-01", pages: 12, external: true } });
+    expect(metadataFromForm({ "meta:pages": " " }, schema)).toEqual({ metadata: { external: false } });
+    expect(metadataFromForm({ "meta:pages": "many" }, schema)).toEqual({ error: "Pages must be a number." });
+    expect(metadataStart({ pages: 12, external: true })).toEqual({ "meta:pages": "12", "meta:external": "true" });
+  });
+
+  it("names child categories after their parents", () => {
+    const category = (id: string, name: string, parentId: string | null) =>
+      ({ id, name, parentId, description: null, resourceCount: 0, createdAt: "", updatedAt: "", version: 1 }) as Category;
+    expect(categoryChoices([category("h", "Hiring", "p"), category("p", "People", null)])).toEqual([
+      { id: "p", name: "People" },
+      { id: "h", name: "People › Hiring" },
+    ]);
   });
 });

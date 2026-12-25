@@ -2,10 +2,18 @@ import { ActionButton } from "@/app/components/action-forms";
 import type { KnowledgeAttachment } from "@/lib/api/episteme";
 import { fileSize } from "@/lib/episteme";
 
-import { removeAttachmentAction, type VersionRef } from "../actions";
+import {
+  convertAttachmentAction,
+  removeAttachmentAction,
+  type VersionRef,
+} from "../actions";
 import { AttachFilesForm } from "../knowledge-forms";
 
-/** A version's files: downloads, and on a draft the upload and remove buttons. */
+/**
+ * A version's files: downloads, and on a draft the upload and remove
+ * buttons and turning a ready file (Markdown, text, HTML, Word, PDF) into
+ * the draft's Markdown, replacing it or added at the end.
+ */
 export function Attachments({
   version,
   attachments,
@@ -36,6 +44,29 @@ export function Attachments({
                 {fileSize(attachment.sizeBytes)}
                 {attachment.status === "pending" ? " · not uploaded yet" : ""}
               </span>
+              {editable && attachment.status === "ready" ? (
+                <>
+                  <ActionButton
+                    action={convertAttachmentAction.bind(null, {
+                      ...version,
+                      attachmentId: attachment.id,
+                      mode: "replace",
+                    })}
+                    label="Use as content"
+                    pendingLabel="Converting…"
+                    confirmText={`Replace the draft's content with the text of ${attachment.fileName}? The file stays attached.`}
+                  />
+                  <ActionButton
+                    action={convertAttachmentAction.bind(null, {
+                      ...version,
+                      attachmentId: attachment.id,
+                      mode: "append",
+                    })}
+                    label="Add to content"
+                    pendingLabel="Converting…"
+                  />
+                </>
+              ) : null}
               {editable ? (
                 <ActionButton
                   action={removeAttachmentAction.bind(null, {

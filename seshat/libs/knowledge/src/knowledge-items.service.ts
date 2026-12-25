@@ -749,6 +749,7 @@ export class KnowledgeItemsService {
   @Transactional()
   async syncEpistemeItem(
     published: EpistemePublished,
+    reindex = false,
   ): Promise<KnowledgeItemEntity> {
     const item = await this.currentEpistemeItem(published.resourceId);
     if (!item) {
@@ -763,6 +764,10 @@ export class KnowledgeItemsService {
       item.epistemeResourceVersion !== null &&
       item.epistemeResourceVersion >= published.resourceVersion
     ) {
+      // Asked to index it again: the same version's passages made anew.
+      if (reindex && item.epistemeVersionId === published.versionId) {
+        await this.indexText(item);
+      }
       return item;
     }
     const changed =
@@ -774,6 +779,8 @@ export class KnowledgeItemsService {
     setEpistemeVersion(item, published);
     if (changed) {
       await this.newVersion(item, EPISTEME_ACTOR);
+      await this.indexText(item);
+    } else if (reindex) {
       await this.indexText(item);
     } else {
       await this.items.save(item);

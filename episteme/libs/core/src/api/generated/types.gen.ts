@@ -26,7 +26,11 @@ export type Problem = CommonOpenapiProblem;
  * `RELATIONSHIP_CYCLE`; `ATTACHMENTS_PENDING` (submitting a draft with
  * an attachment not completed); `TOO_MANY_ATTACHMENTS`; `NOT_READY`
  * (downloading an attachment not completed); `UPLOAD_INCOMPLETE`
- * (completing one the storage doesn't hold as declared).
+ * (completing one the storage doesn't hold as declared);
+ * `NOT_PUBLISHED` (re-indexing a resource with no authoritative
+ * published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
+ * `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
+ * `FILE_TOO_LARGE` (converting an attachment).
  *
  */
 export type DomainErrorCode =
@@ -53,7 +57,14 @@ export type DomainErrorCode =
   | 'ATTACHMENTS_PENDING'
   | 'TOO_MANY_ATTACHMENTS'
   | 'NOT_READY'
-  | 'UPLOAD_INCOMPLETE';
+  | 'UPLOAD_INCOMPLETE'
+  | 'NOT_PUBLISHED'
+  | 'UNKNOWN_CATEGORY'
+  | 'CATEGORY_EXISTS'
+  | 'CATEGORY_TOO_DEEP'
+  | 'CATEGORY_IN_USE'
+  | 'UNSUPPORTED_FORMAT'
+  | 'FILE_TOO_LARGE';
 
 /**
  * Problem details for a business-rule violation.
@@ -177,6 +188,11 @@ export type KnowledgeResourceCreateRequest = {
    */
   scopes?: Array<KnowledgeScope>;
   stewards: Array<KnowledgeSteward>;
+  /**
+   * One of the organization's categories (`UNKNOWN_CATEGORY`).
+   */
+  categoryId?: string | null;
+  metadata?: KnowledgeMetadata;
   content: MarkdownContent;
   fields?: VersionFields;
   changeSummary?: string | null;
@@ -186,6 +202,14 @@ export type KnowledgeResourceUpdateRequest = {
   title: string;
   description?: string | null;
   tags?: Array<Tag>;
+  /**
+   * Left out, it stays; null takes it out of its category.
+   */
+  categoryId?: string | null;
+  /**
+   * Left out, it stays.
+   */
+  metadata?: KnowledgeMetadata;
 };
 
 export type KnowledgeResourceResponse = {
@@ -203,6 +227,8 @@ export type KnowledgeResourceResponse = {
   title: string;
   description: string | null;
   tags: Array<string>;
+  categoryId: string | null;
+  metadata: KnowledgeMetadata;
   status: KnowledgeResourceStatus;
   scopes: Array<KnowledgeScope>;
   stewards: Array<KnowledgeSteward>;
@@ -315,7 +341,7 @@ export type KnowledgeVersionIndexing = {
   chunkCount: number | null;
   error: string | null;
   /**
-   * When it was published.
+   * When it was published, or re-indexing was last requested.
    */
   requestedAt: string;
   /**
@@ -450,7 +476,8 @@ export type KnowledgeAuditAction =
   | 'relationship_added'
   | 'relationship_removed'
   | 'attachment_added'
-  | 'attachment_removed';
+  | 'attachment_removed'
+  | 'reindex_requested';
 
 /**
  * One governance change, written in the transaction that made it.
@@ -822,6 +849,110 @@ export type KnowledgeAttachmentDownload = {
   expiresAt: string;
 };
 
+export type KnowledgeReindexRequest = {
+  only?: 'failed' | 'all';
+};
+
+export type KnowledgeReindexResponse = {
+  /**
+   * How many versions were asked for again.
+   */
+  requested: number;
+  truncated: boolean;
+};
+
+export type KnowledgeIndexingEntry = {
+  resource: KnowledgeResourceReference;
+  versionId: string;
+  versionNumber: number;
+  indexing: KnowledgeVersionIndexing;
+};
+
+export type KnowledgeIndexingPage = {
+  items: Array<KnowledgeIndexingEntry>;
+  nextCursor: CommonOpenapiNextCursor;
+};
+
+export type KnowledgeCategoryRequest = {
+  name: string;
+  description?: string | null;
+  /**
+   * A top-level category; null or left out for the top.
+   */
+  parentId?: string | null;
+};
+
+export type KnowledgeCategory = {
+  id: string;
+  parentId: string | null;
+  name: string;
+  description: string | null;
+  /**
+   * Resources in it (not its children's), archived ones left out.
+   */
+  resourceCount: number;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+};
+
+export type KnowledgeCategoryList = {
+  items: Array<KnowledgeCategory>;
+};
+
+/**
+ * `text` (at most 2,000 characters), `number`, `date` (`YYYY-MM-DD`),
+ * `boolean`, `select` (one of `options`), `url` (http or https).
+ *
+ */
+export type KnowledgeMetadataFieldType =
+  'text' | 'number' | 'date' | 'boolean' | 'select' | 'url';
+
+export type KnowledgeMetadataField = {
+  /**
+   * The name in `metadata`; unique in the schema.
+   */
+  key: string;
+  label: string;
+  description?: string | null;
+  type: KnowledgeMetadataFieldType;
+  required?: boolean;
+  /**
+   * The choices of a `select` (required for it, not for the others).
+   */
+  options?: Array<string> | null;
+};
+
+export type KnowledgeTypeSchemaRequest = {
+  fields: Array<KnowledgeMetadataField>;
+};
+
+export type KnowledgeTypeSchema = {
+  knowledgeType: KnowledgeType;
+  fields: Array<KnowledgeMetadataField>;
+  updatedBy: Actor;
+  updatedAt: string;
+  version: number;
+};
+
+export type KnowledgeTypeSchemaList = {
+  items: Array<KnowledgeTypeSchema>;
+};
+
+/**
+ * Values for the fields of its type's schema (`type-schemas`); empty when the type has none.
+ */
+export type KnowledgeMetadata = {
+  [key: string]: string | number | boolean;
+};
+
+export type KnowledgeConvertRequest = {
+  /**
+   * Replace the draft's content, or add the file's after it.
+   */
+  mode?: 'replace' | 'append';
+};
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -904,6 +1035,8 @@ export type RelationshipId = string;
 
 export type AttachmentId = string;
 
+export type CategoryId = string;
+
 /**
  * The draft's `revision` as read; leave it out to skip the check.
  */
@@ -968,6 +1101,10 @@ export type ListKnowledgeResourcesData = {
      */
     stewardPersonId?: string;
     tag?: Tag;
+    /**
+     * Only resources in this category or one of its children.
+     */
+    categoryId?: string;
     /**
      * Words in the title (not the content; search the content in Seshat).
      */
@@ -3097,3 +3234,596 @@ export type GetConceptGraphResponses = {
 
 export type GetConceptGraphResponse =
   GetConceptGraphResponses[keyof GetConceptGraphResponses];
+
+export type ReindexKnowledgeResourceData = {
+  body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    resourceId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/reindex';
+};
+
+export type ReindexKnowledgeResourceErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type ReindexKnowledgeResourceError =
+  ReindexKnowledgeResourceErrors[keyof ReindexKnowledgeResourceErrors];
+
+export type ReindexKnowledgeResourceResponses = {
+  /**
+   * Requested
+   */
+  202: KnowledgeResourceResponse;
+};
+
+export type ReindexKnowledgeResourceResponse =
+  ReindexKnowledgeResourceResponses[keyof ReindexKnowledgeResourceResponses];
+
+export type ReindexKnowledgeData = {
+  body?: KnowledgeReindexRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/reindex';
+};
+
+export type ReindexKnowledgeErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type ReindexKnowledgeError =
+  ReindexKnowledgeErrors[keyof ReindexKnowledgeErrors];
+
+export type ReindexKnowledgeResponses = {
+  /**
+   * Requested
+   */
+  202: KnowledgeReindexResponse;
+};
+
+export type ReindexKnowledgeResponse =
+  ReindexKnowledgeResponses[keyof ReindexKnowledgeResponses];
+
+export type ListKnowledgeIndexingData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    status?: 'failed' | 'pending';
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/knowledge/indexing';
+};
+
+export type ListKnowledgeIndexingErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListKnowledgeIndexingError =
+  ListKnowledgeIndexingErrors[keyof ListKnowledgeIndexingErrors];
+
+export type ListKnowledgeIndexingResponses = {
+  /**
+   * The versions
+   */
+  200: KnowledgeIndexingPage;
+};
+
+export type ListKnowledgeIndexingResponse =
+  ListKnowledgeIndexingResponses[keyof ListKnowledgeIndexingResponses];
+
+export type ListKnowledgeCategoriesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/categories';
+};
+
+export type ListKnowledgeCategoriesErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListKnowledgeCategoriesError =
+  ListKnowledgeCategoriesErrors[keyof ListKnowledgeCategoriesErrors];
+
+export type ListKnowledgeCategoriesResponses = {
+  /**
+   * The categories
+   */
+  200: KnowledgeCategoryList;
+};
+
+export type ListKnowledgeCategoriesResponse =
+  ListKnowledgeCategoriesResponses[keyof ListKnowledgeCategoriesResponses];
+
+export type CreateKnowledgeCategoryData = {
+  body: KnowledgeCategoryRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/categories';
+};
+
+export type CreateKnowledgeCategoryErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type CreateKnowledgeCategoryError =
+  CreateKnowledgeCategoryErrors[keyof CreateKnowledgeCategoryErrors];
+
+export type CreateKnowledgeCategoryResponses = {
+  /**
+   * Created
+   */
+  201: KnowledgeCategory;
+};
+
+export type CreateKnowledgeCategoryResponse =
+  CreateKnowledgeCategoryResponses[keyof CreateKnowledgeCategoryResponses];
+
+export type DeleteKnowledgeCategoryData = {
+  body?: never;
+  headers?: {
+    /**
+     * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    categoryId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/categories/{categoryId}';
+};
+
+export type DeleteKnowledgeCategoryErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type DeleteKnowledgeCategoryError =
+  DeleteKnowledgeCategoryErrors[keyof DeleteKnowledgeCategoryErrors];
+
+export type DeleteKnowledgeCategoryResponses = {
+  /**
+   * Deleted
+   */
+  204: void;
+};
+
+export type DeleteKnowledgeCategoryResponse =
+  DeleteKnowledgeCategoryResponses[keyof DeleteKnowledgeCategoryResponses];
+
+export type UpdateKnowledgeCategoryData = {
+  body: KnowledgeCategoryRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    categoryId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/categories/{categoryId}';
+};
+
+export type UpdateKnowledgeCategoryErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type UpdateKnowledgeCategoryError =
+  UpdateKnowledgeCategoryErrors[keyof UpdateKnowledgeCategoryErrors];
+
+export type UpdateKnowledgeCategoryResponses = {
+  /**
+   * Updated
+   */
+  200: KnowledgeCategory;
+};
+
+export type UpdateKnowledgeCategoryResponse =
+  UpdateKnowledgeCategoryResponses[keyof UpdateKnowledgeCategoryResponses];
+
+export type ListKnowledgeTypeSchemasData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/type-schemas';
+};
+
+export type ListKnowledgeTypeSchemasErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListKnowledgeTypeSchemasError =
+  ListKnowledgeTypeSchemasErrors[keyof ListKnowledgeTypeSchemasErrors];
+
+export type ListKnowledgeTypeSchemasResponses = {
+  /**
+   * The schemas
+   */
+  200: KnowledgeTypeSchemaList;
+};
+
+export type ListKnowledgeTypeSchemasResponse =
+  ListKnowledgeTypeSchemasResponses[keyof ListKnowledgeTypeSchemasResponses];
+
+export type DeleteKnowledgeTypeSchemaData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    knowledgeType: KnowledgeType;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/type-schemas/{knowledgeType}';
+};
+
+export type DeleteKnowledgeTypeSchemaErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type DeleteKnowledgeTypeSchemaError =
+  DeleteKnowledgeTypeSchemaErrors[keyof DeleteKnowledgeTypeSchemaErrors];
+
+export type DeleteKnowledgeTypeSchemaResponses = {
+  /**
+   * Deleted
+   */
+  204: void;
+};
+
+export type DeleteKnowledgeTypeSchemaResponse =
+  DeleteKnowledgeTypeSchemaResponses[keyof DeleteKnowledgeTypeSchemaResponses];
+
+export type SetKnowledgeTypeSchemaData = {
+  body: KnowledgeTypeSchemaRequest;
+  headers?: {
+    /**
+     * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    knowledgeType: KnowledgeType;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/type-schemas/{knowledgeType}';
+};
+
+export type SetKnowledgeTypeSchemaErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+};
+
+export type SetKnowledgeTypeSchemaError =
+  SetKnowledgeTypeSchemaErrors[keyof SetKnowledgeTypeSchemaErrors];
+
+export type SetKnowledgeTypeSchemaResponses = {
+  /**
+   * Set
+   */
+  200: KnowledgeTypeSchema;
+};
+
+export type SetKnowledgeTypeSchemaResponse =
+  SetKnowledgeTypeSchemaResponses[keyof SetKnowledgeTypeSchemaResponses];
+
+export type ConvertKnowledgeAttachmentData = {
+  body?: KnowledgeConvertRequest;
+  headers?: {
+    /**
+     * The draft's `revision` as read; leave it out to skip the check.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+    resourceId: string;
+    versionId: string;
+    attachmentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/convert';
+};
+
+export type ConvertKnowledgeAttachmentErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `VERSION_MISMATCH`: `If-Match` isn't the current `version` (or `revision`).
+   */
+  412: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ConvertKnowledgeAttachmentError =
+  ConvertKnowledgeAttachmentErrors[keyof ConvertKnowledgeAttachmentErrors];
+
+export type ConvertKnowledgeAttachmentResponses = {
+  /**
+   * The draft with its new content
+   */
+  200: KnowledgeVersionResponse;
+};
+
+export type ConvertKnowledgeAttachmentResponse =
+  ConvertKnowledgeAttachmentResponses[keyof ConvertKnowledgeAttachmentResponses];

@@ -13,6 +13,9 @@ export type AuditEntry = Schemas["KnowledgeAuditEntry"];
 export type ReviewState = Schemas["KnowledgeReviewState"];
 type Resource = Schemas["KnowledgeResourceResponse"];
 export type ConceptFields = Schemas["ConceptFields"];
+export type MetadataField = Schemas["KnowledgeMetadataField"];
+export type Metadata = Schemas["KnowledgeMetadata"];
+export type Category = Schemas["KnowledgeCategory"];
 
 /** A form's fields, as text (`valuesOf`). */
 export type Fields = Record<string, string | undefined>;
@@ -258,8 +261,10 @@ export function resourceFromForm(
     return { error: "Write its content (Markdown)." };
   const description = value(fields, "description");
   const changeSummary = value(fields, "changeSummary");
+  const categoryId = value(fields, "categoryId");
   return {
     request: {
+      ...(categoryId ? { categoryId } : {}),
       knowledgeType,
       title,
       description: description || null,
@@ -438,7 +443,7 @@ export function versionActions(
 
 const AUDIT_SENTENCES: Record<AuditEntry["action"], string> = {
   resource_created: "created it",
-  resource_updated: "changed its title, description or tags",
+  resource_updated: "changed its title, description, tags, category or details",
   scopes_changed: "changed where it applies",
   stewards_changed: "changed its stewards",
   resource_archived: "archived it",
@@ -461,6 +466,7 @@ const AUDIT_SENTENCES: Record<AuditEntry["action"], string> = {
   relationship_removed: "removed a link",
   attachment_added: "attached a file to a draft",
   attachment_removed: "removed a file from a draft",
+  reindex_requested: "asked Seshat to index it again",
 };
 
 /** An audit entry as a sentence: who did what (with the version's number when known). */
@@ -657,3 +663,53 @@ export function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+// --- Taxonomy: categories and a kind's metadata fields ---
+
+/** A metadata field's input is named `meta:<key>`. */
+export const META_PREFIX = "meta:";
+
+/** Categories for a select, parents first, children as "Parent › Child". */
+export function categoryChoices(categories: Category[]): { id: string; name: string }[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return categories
+    .map((category) => {
+      const parent = category.parentId ? byId.get(category.parentId) : undefined;
+      return { id: category.id, name: parent ? `${parent.name} › ${category.name}` : category.name };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The metadata a form holds for a kind's fields: numbers as numbers, a
+ * checkbox as true or false, the rest as text; empty ones left out
+ * (Episteme checks required fields, dates, links and choices).
+ */
+export function metadataFromForm(
+  fields: Fields,
+  schema: MetadataField[],
+): { metadata: Metadata } | { error: string } {
+  const metadata: Metadata = {};
+  for (const field of schema) {
+    const raw = value(fields, `${META_PREFIX}${field.key}`);
+    if (field.type === "boolean") {
+      metadata[field.key] = raw === "on" || raw === "true";
+      continue;
+    }
+    if (!raw) continue;
+    if (field.type === "number") {
+      const number = Number(raw);
+      if (!Number.isFinite(number)) return { error: `${field.label} must be a number.` };
+      metadata[field.key] = number;
+    } else {
+      metadata[field.key] = raw;
+    }
+  }
+  return { metadata };
+}
+
+/** What a resource's metadata puts in the form, by input name. */
+export const metadataStart = (metadata: Metadata | undefined): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(metadata ?? {}).map(([key, entry]) => [`${META_PREFIX}${key}`, String(entry)]),
+  );
