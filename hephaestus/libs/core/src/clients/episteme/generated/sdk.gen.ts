@@ -9,9 +9,21 @@ import type {
   TDataShape,
 } from './client/index.js';
 import type {
+  AddKnowledgeRelationshipData,
+  AddKnowledgeRelationshipErrors,
+  AddKnowledgeRelationshipResponses,
   ArchiveKnowledgeResourceData,
   ArchiveKnowledgeResourceErrors,
   ArchiveKnowledgeResourceResponses,
+  CompleteKnowledgeAttachmentData,
+  CompleteKnowledgeAttachmentErrors,
+  CompleteKnowledgeAttachmentResponses,
+  ConfirmKnowledgeReviewData,
+  ConfirmKnowledgeReviewErrors,
+  ConfirmKnowledgeReviewResponses,
+  CreateKnowledgeAttachmentData,
+  CreateKnowledgeAttachmentErrors,
+  CreateKnowledgeAttachmentResponses,
   CreateKnowledgeResourceData,
   CreateKnowledgeResourceErrors,
   CreateKnowledgeResourceResponses,
@@ -21,6 +33,9 @@ import type {
   DecideKnowledgeVersionData,
   DecideKnowledgeVersionErrors,
   DecideKnowledgeVersionResponses,
+  DeleteKnowledgeAttachmentData,
+  DeleteKnowledgeAttachmentErrors,
+  DeleteKnowledgeAttachmentResponses,
   DeleteKnowledgeResourceData,
   DeleteKnowledgeResourceErrors,
   DeleteKnowledgeResourceResponses,
@@ -36,6 +51,9 @@ import type {
   GetConceptGraphErrors,
   GetConceptGraphResponses,
   GetConceptResponses,
+  GetKnowledgeAttachmentDownloadData,
+  GetKnowledgeAttachmentDownloadErrors,
+  GetKnowledgeAttachmentDownloadResponses,
   GetKnowledgeResourceData,
   GetKnowledgeResourceErrors,
   GetKnowledgeResourceResponses,
@@ -54,6 +72,12 @@ import type {
   ListKnowledgeAuditData,
   ListKnowledgeAuditErrors,
   ListKnowledgeAuditResponses,
+  ListKnowledgeDependentsData,
+  ListKnowledgeDependentsErrors,
+  ListKnowledgeDependentsResponses,
+  ListKnowledgeRelationshipsData,
+  ListKnowledgeRelationshipsErrors,
+  ListKnowledgeRelationshipsResponses,
   ListKnowledgeResourcesData,
   ListKnowledgeResourcesErrors,
   ListKnowledgeResourcesResponses,
@@ -66,15 +90,24 @@ import type {
   PublishKnowledgeVersionData,
   PublishKnowledgeVersionErrors,
   PublishKnowledgeVersionResponses,
+  RemoveKnowledgeRelationshipData,
+  RemoveKnowledgeRelationshipErrors,
+  RemoveKnowledgeRelationshipResponses,
   SetKnowledgeResourceScopesData,
   SetKnowledgeResourceScopesErrors,
   SetKnowledgeResourceScopesResponses,
   SetKnowledgeResourceStewardsData,
   SetKnowledgeResourceStewardsErrors,
   SetKnowledgeResourceStewardsResponses,
+  SetKnowledgeReviewScheduleData,
+  SetKnowledgeReviewScheduleErrors,
+  SetKnowledgeReviewScheduleResponses,
   SubmitKnowledgeVersionData,
   SubmitKnowledgeVersionErrors,
   SubmitKnowledgeVersionResponses,
+  SupersedeKnowledgeResourceData,
+  SupersedeKnowledgeResourceErrors,
+  SupersedeKnowledgeResourceResponses,
   UpdateKnowledgeResourceData,
   UpdateKnowledgeResourceErrors,
   UpdateKnowledgeResourceResponses,
@@ -541,6 +574,316 @@ export const publishKnowledgeVersion = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * How often it's reviewed and when it stops being authoritative.
+ * Every `reviewIntervalDays` after it was last published or confirmed
+ * (`reviewDueAt`), Episteme marks it `under_review` (still authoritative,
+ * flagged; `knowledge-resource.review-due`) until a version is
+ * published or its review is confirmed. At `expiresAt` it becomes
+ * `expired`: no longer authoritative, withdrawn from Seshat
+ * (`knowledge-resource.expired`), until a new version is published,
+ * which clears the expiry. Null for either turns it off. `expiresAt` must be in the future.
+ *
+ */
+export const setKnowledgeReviewSchedule = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<SetKnowledgeReviewScheduleData, ThrowOnError>,
+): RequestResult<
+  SetKnowledgeReviewScheduleResponses,
+  SetKnowledgeReviewScheduleErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetKnowledgeReviewScheduleResponses,
+    SetKnowledgeReviewScheduleErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/review-schedule',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A person confirms its published version is still right: it's
+ * `active` again (from `under_review`), `lastReviewedAt` is now and the
+ * next review is due `reviewIntervalDays` later
+ * (`knowledge-resource.reviewed`). Only for a resource with a
+ * published version that is `active` or `under_review`
+ * (`INVALID_TRANSITION`); an expired one needs a new version. People
+ * only (a token of an agent or a session is refused, 403).
+ *
+ */
+export const confirmKnowledgeReview = <ThrowOnError extends boolean = false>(
+  options: Options<ConfirmKnowledgeReviewData, ThrowOnError>,
+): RequestResult<
+  ConfirmKnowledgeReviewResponses,
+  ConfirmKnowledgeReviewErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ConfirmKnowledgeReviewResponses,
+    ConfirmKnowledgeReviewErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/confirm-review',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Another resource replaces it: it becomes `superseded` (no longer
+ * authoritative, withdrawn from Seshat, its published version still
+ * readable), with `supersededBy` set and a `supersedes` relationship
+ * from the replacement to it (`knowledge-resource.superseded`). The
+ * replacement must be another resource of the organization with a
+ * published version, `active` or `under_review`, that the caller may
+ * read (`UNKNOWN_RESOURCE`). Only an `active`, `under_review` or
+ * `expired` resource can be superseded (`INVALID_TRANSITION`); after
+ * that it can only be archived. Superseding it again by the same
+ * resource returns it unchanged. People only (403 for agents and
+ * sessions).
+ *
+ */
+export const supersedeKnowledgeResource = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<SupersedeKnowledgeResourceData, ThrowOnError>,
+): RequestResult<
+  SupersedeKnowledgeResourceResponses,
+  SupersedeKnowledgeResourceErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    SupersedeKnowledgeResourceResponses,
+    SupersedeKnowledgeResourceErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/supersede',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Its links to other resources (`outgoing`), theirs to it
+ * (`incoming`), or both, newest first, at most 500; links to resources
+ * the caller can't read are left out.
+ *
+ */
+export const listKnowledgeRelationships = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ListKnowledgeRelationshipsData, ThrowOnError>,
+): RequestResult<
+  ListKnowledgeRelationshipsResponses,
+  ListKnowledgeRelationshipsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListKnowledgeRelationshipsResponses,
+    ListKnowledgeRelationshipsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/relationships',
+    ...options,
+  });
+
+/**
+ * Links it to another resource of the organization the caller may
+ * read, not archived (`UNKNOWN_RESOURCE`), optionally to one of its
+ * versions. `supersedes` is set by superseding, not here (400). The
+ * same link twice is `RELATIONSHIP_EXISTS`; a `depends_on` or
+ * `part_of` chain leading back to it is `RELATIONSHIP_CYCLE`.
+ * `knowledge-relationship.added`.
+ *
+ */
+export const addKnowledgeRelationship = <ThrowOnError extends boolean = false>(
+  options: Options<AddKnowledgeRelationshipData, ThrowOnError>,
+): RequestResult<
+  AddKnowledgeRelationshipResponses,
+  AddKnowledgeRelationshipErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AddKnowledgeRelationshipResponses,
+    AddKnowledgeRelationshipErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/relationships',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Removes one of its outgoing links (`knowledge-relationship.removed`).
+ * A `supersedes` link stays while the resource it points to is
+ * superseded (`INVALID_TRANSITION`).
+ *
+ */
+export const removeKnowledgeRelationship = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<RemoveKnowledgeRelationshipData, ThrowOnError>,
+): RequestResult<
+  RemoveKnowledgeRelationshipResponses,
+  RemoveKnowledgeRelationshipErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    RemoveKnowledgeRelationshipResponses,
+    RemoveKnowledgeRelationshipErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/relationships/{relationshipId}',
+    ...options,
+  });
+
+/**
+ * What would be affected if it changed: the resources that link to it
+ * with `depends_on`, `implements`, `part_of` or `derived_from`, and
+ * those linking to them, up to `depth` steps (at most 200 resources,
+ * `truncated` beyond), each once at its shortest distance; resources
+ * the caller can't read are left out (and not followed).
+ *
+ */
+export const listKnowledgeDependents = <ThrowOnError extends boolean = false>(
+  options: Options<ListKnowledgeDependentsData, ThrowOnError>,
+): RequestResult<
+  ListKnowledgeDependentsResponses,
+  ListKnowledgeDependentsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListKnowledgeDependentsResponses,
+    ListKnowledgeDependentsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/dependents',
+    ...options,
+  });
+
+/**
+ * Declares a file (a PDF, a `.docx`, an image) attached to a draft,
+ * kept in Loculus: upload it to `upload.url` with `upload.method` and
+ * `upload.headers` (the storage checks the size, type and SHA-256),
+ * then `complete` it. A draft can't be submitted while one is
+ * `pending` (`ATTACHMENTS_PENDING`). At most 20 per version
+ * (`TOO_MANY_ATTACHMENTS`); the size limit is Loculus's (400). Only on a
+ * draft (`NOT_A_DRAFT`). Loculus not answering is a 503.
+ *
+ */
+export const createKnowledgeAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<CreateKnowledgeAttachmentData, ThrowOnError>,
+): RequestResult<
+  CreateKnowledgeAttachmentResponses,
+  CreateKnowledgeAttachmentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateKnowledgeAttachmentResponses,
+    CreateKnowledgeAttachmentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Removes it from a draft (`NOT_A_DRAFT` otherwise). Its file in
+ * Loculus is deleted once no version refers to it any more.
+ *
+ */
+export const deleteKnowledgeAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteKnowledgeAttachmentData, ThrowOnError>,
+): RequestResult<
+  DeleteKnowledgeAttachmentResponses,
+  DeleteKnowledgeAttachmentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteKnowledgeAttachmentResponses,
+    DeleteKnowledgeAttachmentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}',
+    ...options,
+  });
+
+/**
+ * Loculus checks the storage holds what was declared, then the
+ * attachment is `ready` and counts in the version's checksum (what an
+ * approval is recorded against). Completing a ready one returns it
+ * unchanged. An upload that isn't there yet is Loculus's `409`.
+ *
+ */
+export const completeKnowledgeAttachment = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CompleteKnowledgeAttachmentData, ThrowOnError>,
+): RequestResult<
+  CompleteKnowledgeAttachmentResponses,
+  CompleteKnowledgeAttachmentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CompleteKnowledgeAttachmentResponses,
+    CompleteKnowledgeAttachmentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/complete',
+    ...options,
+  });
+
+/**
+ * A short-lived signed URL to download a `ready` attachment
+ * (`NOT_READY` otherwise), from Loculus; ask again once it expires.
+ *
+ */
+export const getKnowledgeAttachmentDownload = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<GetKnowledgeAttachmentDownloadData, ThrowOnError>,
+): RequestResult<
+  GetKnowledgeAttachmentDownloadResponses,
+  GetKnowledgeAttachmentDownloadErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetKnowledgeAttachmentDownloadResponses,
+    GetKnowledgeAttachmentDownloadErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/download',
+    ...options,
   });
 
 export const listKnowledgeAudit = <ThrowOnError extends boolean = false>(

@@ -38,7 +38,14 @@ const zClient = z
      * Zod: Faber imports it).
      */
     platform_permissions: z
-      .array(z.enum(['platform:read', 'platform:manage', 'model:invoke']))
+      .array(
+        z.enum([
+          'platform:read',
+          'platform:manage',
+          'model:invoke',
+          'files:manage',
+        ]),
+      )
       .optional(),
     token_endpoint_auth_method: z.enum([
       'none',
@@ -209,7 +216,8 @@ const DEV_CLIENTS = [
     response_types: [],
     grant_types: ['client_credentials'],
     token_endpoint_auth_method: 'client_secret_basic',
-    platform_permissions: ['platform:read'],
+    // files:manage: its attachments, organization files in Loculus.
+    platform_permissions: ['platform:read', 'files:manage'],
   },
   // Themis's own token (client credentials): organizations and projects
   // from Polis.

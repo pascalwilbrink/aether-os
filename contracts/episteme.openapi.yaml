@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Episteme API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Knowledge governance (`../episteme/CLAUDE.md`): the organization's
     authoritative knowledge as **resources** (a policy, a procedure, a
@@ -55,6 +55,15 @@ info:
     `concepts` paths read their published versions: lookup by label, one
     concept with its broader, narrower and related ones.
 
+    **Keeping it current:** a resource may have a review schedule (every
+    so many days it's flagged `under_review` until a person confirms it or
+    a new version is published) and an expiry (then `expired`: no longer
+    authoritative). Another resource can **supersede** it. Resources link
+    to each other with typed **relationships** (`depends_on`, `part_of`,
+    …), and `dependents` answers "what depends on this?". A version may
+    carry **attachments**: files kept in Loculus, uploaded with signed
+    URLs, part of the checksum an approval is recorded against.
+
     Content is untrusted input: stored and served as data, redacted of
     secrets before it is stored, never instructions.
 
@@ -74,6 +83,8 @@ tags:
   - name: stewardship
   - name: audit
   - name: concepts
+  - name: relationships
+  - name: attachments
 
 paths:
   /v1/organizations/{organizationId}/knowledge/resources:
@@ -630,6 +641,359 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
 
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/review-schedule:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    put:
+      tags: [reviews]
+      operationId: setKnowledgeReviewSchedule
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
+      description: |
+        How often it's reviewed and when it stops being authoritative.
+        Every `reviewIntervalDays` after it was last published or confirmed
+        (`reviewDueAt`), Episteme marks it `under_review` (still authoritative,
+        flagged; `knowledge-resource.review-due`) until a version is
+        published or its review is confirmed. At `expiresAt` it becomes
+        `expired`: no longer authoritative, withdrawn from Seshat
+        (`knowledge-resource.expired`), until a new version is published,
+        which clears the expiry. Null for either turns it off. `expiresAt` must be in the future.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: "#/components/schemas/KnowledgeReviewScheduleRequest" }
+      responses:
+        "200":
+          description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/confirm-review:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    post:
+      tags: [reviews]
+      operationId: confirmKnowledgeReview
+      x-permission: "`org:knowledge:publish`, or `org:knowledge:draft` as one of its owners or approvers"
+      description: |
+        A person confirms its published version is still right: it's
+        `active` again (from `under_review`), `lastReviewedAt` is now and the
+        next review is due `reviewIntervalDays` later
+        (`knowledge-resource.reviewed`). Only for a resource with a
+        published version that is `active` or `under_review`
+        (`INVALID_TRANSITION`); an expired one needs a new version. People
+        only (a token of an agent or a session is refused, 403).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentRequest" }
+      responses:
+        "200":
+          description: Confirmed
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/supersede:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    post:
+      tags: [resources]
+      operationId: supersedeKnowledgeResource
+      x-permission: "`org:knowledge:publish`, or `org:knowledge:draft` as one of its owners"
+      description: |
+        Another resource replaces it: it becomes `superseded` (no longer
+        authoritative, withdrawn from Seshat, its published version still
+        readable), with `supersededBy` set and a `supersedes` relationship
+        from the replacement to it (`knowledge-resource.superseded`). The
+        replacement must be another resource of the organization with a
+        published version, `active` or `under_review`, that the caller may
+        read (`UNKNOWN_RESOURCE`). Only an `active`, `under_review` or
+        `expired` resource can be superseded (`INVALID_TRANSITION`); after
+        that it can only be archived. Superseding it again by the same
+        resource returns it unchanged. People only (403 for agents and
+        sessions).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeSupersedeRequest" }
+      responses:
+        "200":
+          description: Superseded
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeResourceResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/relationships:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [relationships]
+      operationId: listKnowledgeRelationships
+      x-permission: "`org:knowledge:read`"
+      description: |
+        Its links to other resources (`outgoing`), theirs to it
+        (`incoming`), or both, newest first, at most 500; links to resources
+        the caller can't read are left out.
+      parameters:
+        - name: direction
+          in: query
+          required: false
+          schema:
+            { type: string, enum: [outgoing, incoming, both], default: both }
+        - name: type
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/KnowledgeRelationshipType" }
+      responses:
+        "200":
+          description: The relationships
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeRelationshipList" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [relationships]
+      operationId: addKnowledgeRelationship
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
+      description: |
+        Links it to another resource of the organization the caller may
+        read, not archived (`UNKNOWN_RESOURCE`), optionally to one of its
+        versions. `supersedes` is set by superseding, not here (400). The
+        same link twice is `RELATIONSHIP_EXISTS`; a `depends_on` or
+        `part_of` chain leading back to it is `RELATIONSHIP_CYCLE`.
+        `knowledge-relationship.added`.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              { $ref: "#/components/schemas/KnowledgeRelationshipRequest" }
+      responses:
+        "201":
+          description: Linked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeRelationship" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/relationships/{relationshipId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/RelationshipId"
+    delete:
+      tags: [relationships]
+      operationId: removeKnowledgeRelationship
+      x-permission: "`org:knowledge:govern`, or `org:knowledge:draft` as one of its owners"
+      description: |
+        Removes one of its outgoing links (`knowledge-relationship.removed`).
+        A `supersedes` link stays while the resource it points to is
+        superseded (`INVALID_TRANSITION`).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/dependents:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [relationships]
+      operationId: listKnowledgeDependents
+      x-permission: "`org:knowledge:read`"
+      description: |
+        What would be affected if it changed: the resources that link to it
+        with `depends_on`, `implements`, `part_of` or `derived_from`, and
+        those linking to them, up to `depth` steps (at most 200 resources,
+        `truncated` beyond), each once at its shortest distance; resources
+        the caller can't read are left out (and not followed).
+      parameters:
+        - name: depth
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 5, default: 3 }
+      responses:
+        "200":
+          description: The dependents, nearest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeDependents" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
+    post:
+      tags: [attachments]
+      operationId: createKnowledgeAttachment
+      x-permission: "`org:knowledge:draft` (its author, or one of the resource's owners or maintainers)"
+      description: |
+        Declares a file (a PDF, a `.docx`, an image) attached to a draft,
+        kept in Loculus: upload it to `upload.url` with `upload.method` and
+        `upload.headers` (the storage checks the size, type and SHA-256),
+        then `complete` it. A draft can't be submitted while one is
+        `pending` (`ATTACHMENTS_PENDING`). At most 20 per version
+        (`TOO_MANY_ATTACHMENTS`); the size limit is Loculus's (400). Only on a
+        draft (`NOT_A_DRAFT`). Loculus not answering is a 503.
+      parameters:
+        - $ref: "#/components/parameters/IfMatchRevision"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KnowledgeAttachmentRequest" }
+      responses:
+        "201":
+          description: Declared
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/KnowledgeAttachmentCreated" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
+      - $ref: "#/components/parameters/AttachmentId"
+    delete:
+      tags: [attachments]
+      operationId: deleteKnowledgeAttachment
+      x-permission: "`org:knowledge:draft` (its author, or one of the resource's owners or maintainers)"
+      description: |
+        Removes it from a draft (`NOT_A_DRAFT` otherwise). Its file in
+        Loculus is deleted once no version refers to it any more.
+      parameters:
+        - $ref: "#/components/parameters/IfMatchRevision"
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
+      - $ref: "#/components/parameters/AttachmentId"
+    post:
+      tags: [attachments]
+      operationId: completeKnowledgeAttachment
+      x-permission: "`org:knowledge:draft` (its author, or one of the resource's owners or maintainers)"
+      description: |
+        Loculus checks the storage holds what was declared, then the
+        attachment is `ready` and counts in the version's checksum (what an
+        approval is recorded against). Completing a ready one returns it
+        unchanged. An upload that isn't there yet is Loculus's `409`.
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KnowledgeAttachment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/download:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ResourceId"
+      - $ref: "#/components/parameters/VersionId"
+      - $ref: "#/components/parameters/AttachmentId"
+    get:
+      tags: [attachments]
+      operationId: getKnowledgeAttachmentDownload
+      x-permission: "`org:knowledge:read`"
+      description: |
+        A short-lived signed URL to download a `ready` attachment
+        (`NOT_READY` otherwise), from Loculus; ask again once it expires.
+      responses:
+        "200":
+          description: The download
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/KnowledgeAttachmentDownload" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/organizations/{organizationId}/knowledge/resources/{resourceId}/audit:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -871,6 +1235,16 @@ components:
       required: false
       description: The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
       schema: { type: string, maxLength: 32 }
+    RelationshipId:
+      name: relationshipId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     IfMatchRevision:
       name: If-Match
       in: header
@@ -926,7 +1300,13 @@ components:
         `CONCEPT_CYCLE` (`broader` would lead back to it),
         `CONCEPT_LABEL_TAKEN` (a concept of the same owner, applying where
         it does, has the same preferred label), and on archive
-        `CONCEPT_IN_USE` (published concepts name it as broader).
+        `CONCEPT_IN_USE` (published concepts name it as broader);
+        `UNKNOWN_RESOURCE` (a resource to link to or be superseded by isn't
+        one the caller may read, or can't be); `RELATIONSHIP_EXISTS`;
+        `RELATIONSHIP_CYCLE`; `ATTACHMENTS_PENDING` (submitting a draft with
+        an attachment not completed); `TOO_MANY_ATTACHMENTS`; `NOT_READY`
+        (downloading an attachment not completed); `UPLOAD_INCOMPLETE`
+        (completing one the storage doesn't hold as declared).
       enum:
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
@@ -945,6 +1325,13 @@ components:
         - CONCEPT_CYCLE
         - CONCEPT_LABEL_TAKEN
         - CONCEPT_IN_USE
+        - UNKNOWN_RESOURCE
+        - RELATIONSHIP_EXISTS
+        - RELATIONSHIP_CYCLE
+        - ATTACHMENTS_PENDING
+        - TOO_MANY_ATTACHMENTS
+        - NOT_READY
+        - UPLOAD_INCOMPLETE
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1124,6 +1511,11 @@ components:
           latestVersionNumber,
           publishedAt,
           archivedAt,
+          reviewIntervalDays,
+          reviewDueAt,
+          lastReviewedAt,
+          expiresAt,
+          supersededBy,
           createdBy,
           createdAt,
           updatedAt,
@@ -1154,7 +1546,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/KnowledgeSteward" }
         publishedVersion:
-          description: The authoritative version, or null (never published, or archived).
+          description: Its published version, authoritative while the resource is `active` or `under_review` (still readable, not authoritative, when it is `expired` or `superseded`); null when never published or archived.
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/KnowledgeVersionSummary"
@@ -1169,6 +1561,27 @@ components:
           format: date-time
           description: When its current published version was published.
         archivedAt: { type: [string, "null"], format: date-time }
+        reviewIntervalDays:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 1095
+          description: Days between reviews (`PUT …/review-schedule`); null for none.
+        reviewDueAt:
+          type: [string, "null"]
+          format: date-time
+          description: When its next review is due; null without a schedule or a published version.
+        lastReviewedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When a person last confirmed it (`confirm-review`) or a version was last published.
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
+          description: When it stops being authoritative; null for never.
+        supersededBy:
+          type: [string, "null"]
+          format: uuid
+          description: The resource that replaced it, when it's `superseded`.
         createdBy: { $ref: "#/components/schemas/Actor" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -1279,10 +1692,14 @@ components:
       allOf:
         - $ref: "#/components/schemas/KnowledgeVersionSummary"
         - type: object
-          required: [content, fields]
+          required: [content, fields, attachments]
           properties:
             content: { $ref: "#/components/schemas/MarkdownContent" }
             fields: { $ref: "#/components/schemas/VersionFields" }
+            attachments:
+              type: array
+              description: Its files, oldest first (a new draft starts with those of the version it's based on).
+              items: { $ref: "#/components/schemas/KnowledgeAttachment" }
     KnowledgeVersionPage:
       type: object
       required: [items, nextCursor]
@@ -1426,6 +1843,15 @@ components:
         - changes_requested
         - version_published
         - version_superseded
+        - review_schedule_changed
+        - review_due
+        - review_confirmed
+        - resource_expired
+        - resource_superseded
+        - relationship_added
+        - relationship_removed
+        - attachment_added
+        - attachment_removed
     KnowledgeAuditEntry:
       type: object
       description: One governance change, written in the transaction that made it.
@@ -1548,7 +1974,13 @@ components:
               resourceId: { type: string, format: uuid }
               prefLabel: { type: string }
               definition: { type: string }
-              depth: { type: integer, minimum: 0, maximum: 3, description: Steps from the root. }
+              depth:
+                {
+                  type: integer,
+                  minimum: 0,
+                  maximum: 3,
+                  description: Steps from the root.,
+                }
         edges:
           type: array
           items:
@@ -1604,7 +2036,11 @@ components:
             properties:
               resourceId: { type: string, format: uuid }
               prefLabel: { type: string }
-              source: { type: string, description: The CSV's line or the JSON-LD node's `@id`. }
+              source:
+                {
+                  type: string,
+                  description: The CSV's line or the JSON-LD node's `@id`.,
+                }
               unresolved:
                 type: array
                 description: Broader concepts named that were left out (no such published concept or import entry).
@@ -1621,7 +2057,12 @@ components:
       type: object
       required: [label, term, projectId, count, firstSeenAt, lastSeenAt]
       properties:
-        label: { type: string, description: The term normalized, as lookup compares it. }
+        label:
+          {
+            type: string,
+            description: The term normalized,
+            as lookup compares it.,
+          }
         term: { type: string, description: The term as last asked. }
         projectId: { type: [string, "null"], format: uuid }
         count: { type: integer, minimum: 1 }
@@ -1657,7 +2098,8 @@ components:
         ]
       properties:
         resourceId: { type: string, format: uuid }
-        versionId: { type: string, format: uuid, description: Its published version. }
+        versionId:
+          { type: string, format: uuid, description: Its published version. }
         versionNumber: { type: integer, minimum: 1 }
         projectId: { type: [string, "null"], format: uuid }
         departmentId: { type: [string, "null"], format: uuid }
@@ -1736,3 +2178,195 @@ components:
             related:
               type: array
               items: { $ref: "#/components/schemas/ConceptRef" }
+    # ---------- review schedules, supersession ----------
+    KnowledgeReviewScheduleRequest:
+      type: object
+      additionalProperties: false
+      required: [reviewIntervalDays, expiresAt]
+      properties:
+        reviewIntervalDays:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 1095
+          description: Days between reviews, counted from the last publication or confirmation; null for none.
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
+          description: When it stops being authoritative; null for never.
+    KnowledgeSupersedeRequest:
+      type: object
+      additionalProperties: false
+      required: [byResourceId]
+      properties:
+        byResourceId:
+          type: string
+          format: uuid
+          description: The resource that replaces it.
+        reason: { type: [string, "null"], maxLength: 2000 }
+
+    # ---------- relationships ----------
+    KnowledgeRelationshipType:
+      type: string
+      description: |
+        From the resource to the other: it `depends_on`, `implements`,
+        `describes`, `references`, is `part_of`, `derived_from` or
+        `related_to` it, or `supersedes` it (set by superseding only).
+      enum:
+        [
+          related_to,
+          depends_on,
+          supersedes,
+          implements,
+          describes,
+          references,
+          part_of,
+          derived_from,
+        ]
+    KnowledgeRelationshipRequest:
+      type: object
+      additionalProperties: false
+      required: [toResourceId, type]
+      properties:
+        toResourceId: { type: string, format: uuid }
+        toVersionId:
+          type: [string, "null"]
+          format: uuid
+          description: One of its versions, for a link to that exact content ("derived from version 3"); a version that isn't its is `UNKNOWN_VERSION`.
+        type: { $ref: "#/components/schemas/KnowledgeRelationshipType" }
+    KnowledgeResourceReference:
+      type: object
+      description: The other end of a link, as much as the list needs.
+      required: [id, title, knowledgeType, status, projectId, departmentId]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        knowledgeType: { $ref: "#/components/schemas/KnowledgeType" }
+        status: { $ref: "#/components/schemas/KnowledgeResourceStatus" }
+        projectId: { type: [string, "null"], format: uuid }
+        departmentId: { type: [string, "null"], format: uuid }
+    KnowledgeRelationship:
+      type: object
+      required:
+        [
+          id,
+          fromResourceId,
+          toResourceId,
+          toVersionId,
+          type,
+          direction,
+          other,
+          createdBy,
+          createdAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        fromResourceId: { type: string, format: uuid }
+        toResourceId: { type: string, format: uuid }
+        toVersionId: { type: [string, "null"], format: uuid }
+        type: { $ref: "#/components/schemas/KnowledgeRelationshipType" }
+        direction:
+          type: string
+          enum: [outgoing, incoming]
+          description: Seen from the resource in the path.
+        other: { $ref: "#/components/schemas/KnowledgeResourceReference" }
+        createdBy: { $ref: "#/components/schemas/Actor" }
+        createdAt: { type: string, format: date-time }
+    KnowledgeRelationshipList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeRelationship" }
+    KnowledgeDependent:
+      type: object
+      required: [resource, distance, type, via]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResourceReference" }
+        distance:
+          type: integer
+          minimum: 1
+          description: Links away from the resource in the path.
+        type:
+          description: The link through which it depends on the step before.
+          allOf:
+            - $ref: "#/components/schemas/KnowledgeRelationshipType"
+        via:
+          type: string
+          format: uuid
+          description: The resource it links to, one step nearer (the one in the path at distance 1).
+    KnowledgeDependents:
+      type: object
+      required: [resourceId, depth, items, truncated]
+      properties:
+        resourceId: { type: string, format: uuid }
+        depth: { type: integer, minimum: 1, maximum: 5 }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/KnowledgeDependent" }
+        truncated: { type: boolean }
+
+    # ---------- attachments ----------
+    KnowledgeAttachmentRequest:
+      type: object
+      additionalProperties: false
+      required: [fileName, contentType, sizeBytes, sha256]
+      properties:
+        fileName: { type: string, minLength: 1, maxLength: 255 }
+        contentType: { type: string, minLength: 3, maxLength: 255 }
+        sizeBytes: { type: integer, minimum: 1 }
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: SHA-256 of the file (hex), checked by the storage.
+    KnowledgeAttachment:
+      type: object
+      required:
+        [
+          id,
+          versionId,
+          fileId,
+          fileName,
+          contentType,
+          sizeBytes,
+          sha256,
+          status,
+          createdBy,
+          createdAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        versionId: { type: string, format: uuid }
+        fileId:
+          type: string
+          format: uuid
+          description: Loculus's file (shared by the versions a draft was copied from).
+        fileName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer, minimum: 1 }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        status: { type: string, enum: [pending, ready] }
+        createdBy: { $ref: "#/components/schemas/Actor" }
+        createdAt: { type: string, format: date-time }
+    KnowledgeAttachmentUpload:
+      type: object
+      required: [url, method, headers, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        method: { type: string, enum: [PUT] }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+        expiresAt: { type: string, format: date-time }
+    KnowledgeAttachmentCreated:
+      type: object
+      required: [attachment, upload]
+      properties:
+        attachment: { $ref: "#/components/schemas/KnowledgeAttachment" }
+        upload: { $ref: "#/components/schemas/KnowledgeAttachmentUpload" }
+    KnowledgeAttachmentDownload:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }

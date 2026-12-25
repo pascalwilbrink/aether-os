@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Episteme events
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Events Episteme publishes to the `episteme.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -66,6 +66,18 @@ channels:
         { $ref: "#/components/messages/knowledgeVersionPublished" }
       knowledgeVersionWithdrawn:
         { $ref: "#/components/messages/knowledgeVersionWithdrawn" }
+      knowledgeResourceReviewDue:
+        { $ref: "#/components/messages/knowledgeResourceReviewDue" }
+      knowledgeResourceReviewed:
+        { $ref: "#/components/messages/knowledgeResourceReviewed" }
+      knowledgeResourceExpired:
+        { $ref: "#/components/messages/knowledgeResourceExpired" }
+      knowledgeResourceSuperseded:
+        { $ref: "#/components/messages/knowledgeResourceSuperseded" }
+      knowledgeRelationshipAdded:
+        { $ref: "#/components/messages/knowledgeRelationshipAdded" }
+      knowledgeRelationshipRemoved:
+        { $ref: "#/components/messages/knowledgeRelationshipRemoved" }
 
 operations:
   publishEpistemeEvents:
@@ -83,6 +95,12 @@ operations:
       - $ref: "#/channels/epistemeEvents/messages/knowledgeVersionReturned"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeVersionPublished"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeVersionWithdrawn"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeResourceReviewDue"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeResourceReviewed"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeResourceExpired"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeResourceSuperseded"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeRelationshipAdded"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeRelationshipRemoved"
 
 components:
   messages:
@@ -200,6 +218,71 @@ components:
               payload:
                 { $ref: "#/components/schemas/KnowledgeVersionWithdrawn" }
 
+    knowledgeResourceReviewDue:
+      name: knowledge-resource.review-due
+      summary: "Its scheduled review came due: it is `under_review`, still authoritative."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-resource.review-due }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeResourceReviewDue" }
+    knowledgeResourceReviewed:
+      name: knowledge-resource.reviewed
+      summary: "A person confirmed its published version is still right; it is `active` again."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-resource.reviewed }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeResourceReviewed" }
+    knowledgeResourceExpired:
+      name: knowledge-resource.expired
+      summary: "Its `expiresAt` passed: no longer authoritative; its published version is withdrawn too."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-resource.expired }
+              payload: { $ref: "#/components/schemas/KnowledgeResourceExpired" }
+    knowledgeResourceSuperseded:
+      name: knowledge-resource.superseded
+      summary: "Another resource replaced it; its published version is withdrawn too."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-resource.superseded }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeResourceSuperseded" }
+    knowledgeRelationshipAdded:
+      name: knowledge-relationship.added
+      summary: "It was linked to another resource (the aggregate is the resource the link starts from)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-relationship.added }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeRelationshipChanged" }
+    knowledgeRelationshipRemoved:
+      name: knowledge-relationship.removed
+      summary: "One of its links to another resource was removed."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-relationship.removed }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeRelationshipChanged" }
   schemas:
     Uuid: { type: string, format: uuid }
     Envelope:
@@ -341,7 +424,11 @@ components:
         changedFields:
           type: array
           items:
-            { type: string, enum: [title, description, tags, scopes, stewards] }
+            {
+              type: string,
+              enum:
+                [title, description, tags, scopes, stewards, reviewSchedule],
+            }
     KnowledgeResourceArchived:
       type: object
       additionalProperties: false
@@ -353,6 +440,78 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Uuid"
             - type: "null"
+    KnowledgeResourceReviewDue:
+      type: object
+      additionalProperties: false
+      required: [resource, reviewDueAt]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResource" }
+        reviewDueAt: { type: string, format: date-time }
+    KnowledgeResourceReviewed:
+      type: object
+      additionalProperties: false
+      required: [resource, nextReviewDueAt]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResource" }
+        nextReviewDueAt:
+          description: When the next review is due; null without a review schedule.
+          oneOf:
+            - { type: string, format: date-time }
+            - type: "null"
+    KnowledgeResourceExpired:
+      type: object
+      additionalProperties: false
+      required: [resource, expiresAt, withdrawnVersionId]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResource" }
+        expiresAt: { type: string, format: date-time }
+        withdrawnVersionId:
+          description: Its published version, no longer current.
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    KnowledgeResourceSuperseded:
+      type: object
+      additionalProperties: false
+      required: [resource, supersededBy, withdrawnVersionId]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResource" }
+        supersededBy: { $ref: "#/components/schemas/Uuid" }
+        withdrawnVersionId:
+          description: Its published version, no longer current; null when it was already withdrawn (expired).
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+    KnowledgeRelationshipChanged:
+      type: object
+      additionalProperties: false
+      required: [relationship]
+      properties:
+        relationship:
+          type: object
+          additionalProperties: false
+          required: [id, fromResourceId, toResourceId, toVersionId, type]
+          properties:
+            id: { $ref: "#/components/schemas/Uuid" }
+            fromResourceId: { $ref: "#/components/schemas/Uuid" }
+            toResourceId: { $ref: "#/components/schemas/Uuid" }
+            toVersionId:
+              oneOf:
+                - $ref: "#/components/schemas/Uuid"
+                - type: "null"
+            type:
+              type: string
+              enum:
+                [
+                  related_to,
+                  depends_on,
+                  supersedes,
+                  implements,
+                  describes,
+                  references,
+                  part_of,
+                  derived_from,
+                ]
     KnowledgeResourceDeleted:
       type: object
       additionalProperties: false
@@ -402,4 +561,14 @@ components:
       properties:
         resourceId: { $ref: "#/components/schemas/Uuid" }
         version: { $ref: "#/components/schemas/KnowledgeVersion" }
-        reason: { type: string, enum: [superseded, resource_archived] }
+        reason:
+          {
+            type: string,
+            enum:
+              [
+                superseded,
+                resource_archived,
+                resource_expired,
+                resource_superseded,
+              ],
+          }

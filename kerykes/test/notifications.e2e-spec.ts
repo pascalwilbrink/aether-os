@@ -500,6 +500,68 @@ describe('Notifications (e2e)', () => {
     });
   });
 
+  it("tells a knowledge resource's owners its review is due or it expired, once", async () => {
+    const olga = uuidv7();
+    const ada = uuidv7();
+    directory.persons.set(olga, OWNER);
+    directory.persons.set(ada, APPROVER);
+    const resourceId = uuidv7();
+    const resource = (projectId: string | null) => ({
+      id: resourceId,
+      organizationId,
+      projectId,
+      departmentId: null,
+      knowledgeType: 'runbook',
+      status: 'under_review',
+      stewards: [
+        { role: 'owner', personId: olga },
+        { role: 'approver', personId: ada },
+        { role: 'owner', personId: uuidv7() }, // not signed up
+      ],
+      publishedVersionId: uuidv7(),
+      latestVersionNumber: 2,
+    });
+    const due = event(
+      'knowledge-resource.review-due',
+      { resource: resource(null), reviewDueAt: '2027-01-31T09:00:00.000Z' },
+      { projectId: null },
+    );
+    await deliver('episteme', due);
+    await deliver('episteme', { ...due, eventId: uuidv7() });
+    expect(await inbox(OWNER)).toEqual([
+      expect.objectContaining({
+        type: 'knowledge_review_due',
+        title: 'A runbook you own is due for review',
+        link: `/orgs/${organizationId}/knowledge/${resourceId}`,
+      }),
+    ]);
+    expect(await inbox(APPROVER)).toEqual([]);
+
+    // A project's resource: only owners who can read the project's knowledge.
+    directory.persons.set(olga, VIEWER);
+    await deliver(
+      'episteme',
+      event('knowledge-resource.expired', {
+        resource: { ...resource(otherProjectId), status: 'expired' },
+        expiresAt: '2027-02-01T00:00:00.000Z',
+        withdrawnVersionId: uuidv7(),
+      }),
+    );
+    expect(await inbox(VIEWER)).toEqual([]);
+    await deliver(
+      'episteme',
+      event('knowledge-resource.expired', {
+        resource: { ...resource(projectId), status: 'expired' },
+        expiresAt: '2027-02-01T00:00:00.000Z',
+        withdrawnVersionId: uuidv7(),
+      }),
+    );
+    expect((await inbox(VIEWER)).map((n) => n.title)).toEqual([
+      'A runbook you own has expired',
+    ]);
+    expect(await app.get(EmailDispatcher).tick()).toBe(2);
+  });
+
   it('retries an email with backoff, then gives up', async () => {
     await deliver('hephaestus', failed(uuidv7()));
     const dispatcher = app.get(EmailDispatcher);

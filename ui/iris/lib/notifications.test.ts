@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { inboxFilter, notificationHref, unreadBadge } from "./notifications";
+import {
+  inboxFilter,
+  NOTIFICATION_TYPE_LABELS,
+  notificationHref,
+  unreadBadge,
+} from "./notifications";
 
 const ORG = "0193a1b2-c3d4-7e5f-8a9b-000000000001";
 const OTHER = "0193a1b2-c3d4-7e5f-8a9b-000000000002";
@@ -42,5 +47,13 @@ describe("notification helpers", () => {
     expect(inboxFilter(undefined)).toBe("unread");
     expect(inboxFilter("all")).toBe("all");
     expect(inboxFilter(["all"])).toBe("unread");
+  });
+});
+
+describe("knowledge notifications", () => {
+  it("label Episteme's and open the resource's page", () => {
+    expect(NOTIFICATION_TYPE_LABELS.knowledge_review_due).toBe("Knowledge");
+    const resource = `/orgs/${ORG}/knowledge/0193a1b2-c3d4-7e5f-8a9b-000000000010`;
+    expect(notificationHref({ link: resource }, ORG)).toBe(resource);
   });
 });

@@ -153,10 +153,13 @@ export interface components {
          *     `workflow-run.approval-requested`), and for whoever invited a person
          *     into the organization `invitation_accepted` (the person joined,
          *     `person-invitation.accepted`) and `invitation_expired`
-         *     (`person-invitation.expired`).
+         *     (`person-invitation.expired`); for a knowledge resource's owners
+         *     (Episteme), `knowledge_review_due` (its scheduled review came due,
+         *     `knowledge-resource.review-due`) and `knowledge_expired`
+         *     (`knowledge-resource.expired`).
          * @enum {string}
          */
-        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired";
+        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired";
         NotificationResponse: {
             /** Format: uuid */
             id: string;

@@ -13,6 +13,7 @@ import {
 
 import {
   nextResourceStatus,
+  nextReviewDue,
   nextVersionState,
   personsIn,
   type VersionAction,
@@ -26,6 +27,7 @@ import { assertMatches, KnowledgeAccess } from './knowledge-access.service.js';
 import { KnowledgeAudit } from './knowledge-audit.service.js';
 import { resourceEvent } from './knowledge-events.js';
 import {
+  attachmentsPending,
   invalidTransition,
   notApproved,
   notInReview,
@@ -105,13 +107,16 @@ export class KnowledgeReviewsService {
       versionId,
     );
     await this.access.assertCanEdit(resource, version);
-    if (version.state === 'in_review')
-      return this.mapper.toVersionResponse(version);
+    if (version.state === 'in_review') return this.respond(version);
     if (ifMatch !== undefined)
       assertMatches(ifMatch, version.revision, 'Version');
     await this.access.assertWritable(resource);
     if (version.state === 'draft') {
       await this.concepts.assertSubmittable(resource, version);
+      const attachments = await this.store.attachmentsOf(version.id);
+      if (attachments.some((attachment) => attachment.status === 'pending')) {
+        throw attachmentsPending();
+      }
     }
     const now = this.transition(resource, version, 'submit');
     version.submittedAt = now;
@@ -147,7 +152,7 @@ export class KnowledgeReviewsService {
         reviewId: review.id,
       }),
     );
-    return this.mapper.toVersionResponse(version);
+    return this.respond(version);
   }
 
   /** `in_review` → `draft`, by whoever submitted it or the resource's owners and maintainers. */
@@ -189,7 +194,7 @@ export class KnowledgeReviewsService {
         reason: 'withdrawn',
       }),
     );
-    return this.mapper.toVersionResponse(version);
+    return this.respond(version);
   }
 
   /**
@@ -282,7 +287,7 @@ export class KnowledgeReviewsService {
               reason: 'changes_requested',
             }),
     );
-    return this.mapper.toVersionResponse(version);
+    return this.respond(version);
   }
 
   /**
@@ -303,8 +308,7 @@ export class KnowledgeReviewsService {
       versionId,
     );
     this.access.assertCan(resource, 'publish');
-    if (version.state === 'published')
-      return this.mapper.toVersionResponse(version);
+    if (version.state === 'published') return this.respond(version);
     if (resource.status === 'archived') throw resourceArchived();
     if (version.state !== 'approved') throw notApproved();
     await this.access.assertWritable(resource);
@@ -340,9 +344,19 @@ export class KnowledgeReviewsService {
         at: now,
       });
     }
+    // A publication is a review: the next one is due an interval from now,
+    // and an expiry that has applied (or passed) no longer does.
+    if (
+      resource.status === 'expired' ||
+      (resource.expiresAt && resource.expiresAt <= now)
+    ) {
+      resource.expiresAt = null;
+    }
     resource.status = status;
     resource.publishedVersionId = version.id;
     resource.publishedAt = now;
+    resource.lastReviewedAt = now;
+    resource.reviewDueAt = nextReviewDue(now, resource.reviewIntervalDays);
     // A concept's title follows its published preferred label.
     const title = version.fields?.prefLabel;
     const retitled =
@@ -378,7 +392,7 @@ export class KnowledgeReviewsService {
         }),
       );
     }
-    return this.mapper.toVersionResponse(version);
+    return this.respond(version);
   }
 
   private async load(
@@ -434,5 +448,14 @@ export class KnowledgeReviewsService {
   ): Promise<void> {
     await this.store.saveVersion(version);
     await this.store.saveResource(resource);
+  }
+
+  private async respond(
+    version: KnowledgeVersionEntity,
+  ): Promise<ApiTypes.KnowledgeVersionResponse> {
+    return this.mapper.toVersionResponse(
+      version,
+      await this.store.attachmentsOf(version.id),
+    );
   }
 }

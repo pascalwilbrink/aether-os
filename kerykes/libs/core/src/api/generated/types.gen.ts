@@ -24,7 +24,10 @@ export type NextCursor = CommonOpenapiNextCursor;
  * `workflow-run.approval-requested`), and for whoever invited a person
  * into the organization `invitation_accepted` (the person joined,
  * `person-invitation.accepted`) and `invitation_expired`
- * (`person-invitation.expired`).
+ * (`person-invitation.expired`); for a knowledge resource's owners
+ * (Episteme), `knowledge_review_due` (its scheduled review came due,
+ * `knowledge-resource.review-due`) and `knowledge_expired`
+ * (`knowledge-resource.expired`).
  *
  */
 export type NotificationType =
@@ -39,7 +42,9 @@ export type NotificationType =
   | 'work_review_requested'
   | 'workflow_approval_requested'
   | 'invitation_accepted'
-  | 'invitation_expired';
+  | 'invitation_expired'
+  | 'knowledge_review_due'
+  | 'knowledge_expired';
 
 export type NotificationResponse = {
   id: string;

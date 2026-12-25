@@ -264,7 +264,7 @@ Typed, directed links between resources of the same organization: `related_to`, 
 - **Fields to consider:** `fromResourceId`, `toResourceId`, optionally `toVersionId` (a link to a specific version, e.g. "derived from version 3"), `type`, `createdBy`, `createdAt`.
 - **Decided:** relationships never cross organizations.
 - **Decided:** stored as rows in Episteme's Postgres and queried with SQL (recursive CTEs for impact analysis: "what depends on this policy?"). **No graph database** until a concrete requirement needs one.
-- **(Proposal)** `supersedes` is set by the lifecycle (a published resource replacing another), not freely, so "what's current" can't be contradicted by a hand-made link.
+- **Decided (built):** `supersedes` is set by the lifecycle (a published resource replacing another), not freely, so "what's current" can't be contradicted by a hand-made link.
 - Representation and query details are Open questions, 9.
 
 ### Provenance
@@ -282,7 +282,7 @@ Where a resource came from: `sourceType` (`internal`, `import`, `sync`, `derived
 
 ## The contracts (built)
 
-`../contracts/episteme.openapi.yaml` (0.5.0) and `../contracts/episteme.asyncapi.yaml` (0.3.0), generated in `libs/core` (`pnpm generate:api`). Beyond the Decisions above, they settle:
+`../contracts/episteme.openapi.yaml` (0.6.0) and `../contracts/episteme.asyncapi.yaml` (0.4.0), generated in `libs/core` (`pnpm generate:api`). Beyond the Decisions above, they settle:
 
 - **Paths:** `/v1/organizations/{organizationId}/knowledge/resources[/{resourceId}]`, with its `archive`, `scopes`, `stewards`, `audit`, and `versions[/{versionId}]` with `diff?against=`, `submit`, `withdraw`, `decisions`, `reviews` and `publish`. Everything else in the endpoint table below is still a proposal.
 - **One open version:** a resource has at most one version in `draft` or `in_review` (`DRAFT_EXISTS`), so a request for changes never leaves two drafts. Creating a resource creates its first draft.
@@ -296,7 +296,13 @@ Where a resource came from: `sourceType` (`internal`, `import`, `sync`, `derived
 - **Indexing** (0.3.0): every version has `indexing`, null until it's published, then `pending` until Seshat answers (`knowledge-indexing.completed` / `.failed` on `seshat.events`), then `indexed` (with Seshat's `itemId` and `chunkCount`) or `failed` (with `error`).
 - **Concepts** (0.4.0, Concepts below): the `concept` type, `fields` on the create and version requests and on every version (null for types without fields), `GET …/concepts` and `GET …/concepts/{resourceId}`, and the codes `UNKNOWN_CONCEPT`, `CONCEPT_CYCLE`, `CONCEPT_LABEL_TAKEN` and `CONCEPT_IN_USE`. Events don't carry `fields` (they carry IDs only, as every event here): Seshat reads them from the version.
 - **The vocabulary's tools** (0.5.0): `GET …/concepts/{resourceId}/related?depth=1..3` (`ConceptGraph`), `GET …/concepts/export?format=jsonld|turtle`, `POST …/concepts/imports` (`ConceptImportRequest` / `ConceptImportResponse`), `GET …/concepts/misses` (`ConceptMissList`), and `broaderIds` on every `ConceptSummary`.
-- **Left for later:** scheduled publication (`at`), which comes with the poller; re-indexing on request (`knowledge.reindex`).
+- **Governance over time** (0.6.0 / 0.4.0, What's built, Governance over time):
+  - `PUT …/review-schedule` (`reviewIntervalDays`, `expiresAt`) and `POST …/confirm-review`; the resource carries `reviewIntervalDays`, `reviewDueAt`, `lastReviewedAt`, `expiresAt` and `supersededBy`.
+  - `POST …/supersede` (`byResourceId`); `GET`/`POST …/relationships`, `DELETE …/relationships/{id}`, `GET …/dependents?depth=1..3`.
+  - Attachments on a version: `POST …/versions/{id}/attachments`, `DELETE …/{attachmentId}`, `POST …/{attachmentId}/complete`, `GET …/{attachmentId}/download`; every version carries `attachments`.
+  - Codes `UNKNOWN_RESOURCE`, `RELATIONSHIP_EXISTS`, `RELATIONSHIP_CYCLE`, `ATTACHMENTS_PENDING`, `TOO_MANY_ATTACHMENTS`, `NOT_READY`, `UPLOAD_INCOMPLETE`.
+  - Events `knowledge-resource.review-due`, `.reviewed`, `.expired`, `.superseded` and `knowledge-relationship.added` / `.removed`; `knowledge-version.withdrawn` gains the reasons `resource_expired` and `resource_superseded`.
+- **Left for later:** scheduled publication (`at`); re-indexing on request (`knowledge.reindex`).
 
 ## Lifecycle
 
@@ -525,6 +531,8 @@ Unless Kriterion's numbers show the gains, nothing past the two tools is built. 
    Terms looked up that had no concept are the vocabulary's to-do list.
 4. **A decision rule, agreed before running it:** an arm is kept only if it improves the vocabulary cases by a margin larger than the run-to-run spread, measured with Kriterion's repetitions, without making the control cases worse. Its cost has to be worth it: (d) has to beat (b) clearly to justify its tokens.
 
+**Running it** (`../e2e/CLAUDE.md`, The vocabulary experiment): `pnpm vocabulary-seed` makes a demo organization to run it on before a real one has a suite: a freight company's 20 concepts whose meanings a model can't guess (a *P1* is only tracking down for more than 15 minutes, a *credit* is never cash), published; a judge (Kriterion's evaluator, the criterion stating the right answer and the rule it follows from, since the judge doesn't see the vocabulary); and a suite of 12 `vocabulary.*` cases and 4 `control.*` ones (`../e2e/src/vocabulary/demo.ts`). With a model key and Hephaestus's `AGENT_RUNTIME=mastra`, `--run` gives the first numbers. No results are recorded yet.
+
 ### Export, events, Atlas and Iris
 
 - **Events:** nothing new. `knowledge-version.published` and the resource events carry concepts like any resource, with IDs only (built that way: Seshat reads a version's `fields` with `GET …/versions/{id}`, as it reads its content).
@@ -544,7 +552,7 @@ Every call carries a Pistis token, verified by Krepis's `AuthModule`. The princi
 
 ### Loculus
 
-Files and attachments are Loculus files of the organization (or project). Episteme stores file IDs and checksums and asks Loculus for a fresh signed URL when someone downloads. Loculus scopes files to projects today; organization-level files (for organization-wide knowledge) are a dependency to raise with Loculus (`../docs/files.md`), not to work around.
+Files and attachments are Loculus files of the organization: Loculus's organization files (`…/organizations/{id}/files`, no project, `@PlatformAccess('files:manage')`), which only platform services reach. Episteme declares, completes, signs downloads for and deletes them with its own token (`files:manage`), after checking the person's access itself. It stores file IDs and checksums and asks Loculus for a fresh signed URL when someone downloads; the bytes go straight between the browser and the storage.
 
 ### Seshat
 
@@ -603,7 +611,7 @@ The core of these is now in the contracts (The contracts, above); the rest stays
 
 ### Events (Proposal)
 
-The contracts publish the core of these (with `knowledge-version.returned` and `knowledge-resource.deleted` added); review-due, expiry, supersession by another resource and indexing come later.
+The contracts publish these (with `knowledge-version.returned`, `knowledge-resource.deleted`, `.reviewed` and `knowledge-relationship.*` added), but `knowledge-indexing.requested`, which waits for re-indexing on request.
 
 On `episteme.events`, described in `../contracts/episteme.asyncapi.yaml`, IDs only (no content, no personal data), published through the outbox. Names follow the repository's convention, `<aggregate>.<past-tense verb>` with kebab-case aggregates (`knowledge-item.accepted`, `team-member.added`), not the brief's `knowledge.resource.created` (decided, **Decisions**).
 
@@ -686,7 +694,7 @@ The pages are the UIs' to design. Episteme's job is an API that makes them simpl
 - **References, not copies:** entities owned elsewhere are referenced by stable ID. A local copy exists only where Episteme's own rules need it, kept from the owner's events and version-guarded.
 - **Small first:** explicit domain concepts over generic "entity" or "relation" tables, and no abstraction a second use hasn't asked for.
 
-- **Port `3014`**, the database `episteme` (`../infra/postgres/init/`), and the Pistis platform client `episteme` (`platform:read`; locally `episteme` / `episteme-dev-secret`) for calling Polis, Loculus and Seshat with its own token, once it does.
+- **Port `3014`**, the database `episteme` (`../infra/postgres/init/`), and the Pistis platform client `episteme` (`platform:read`, `files:manage`; locally `episteme` / `episteme-dev-secret`) for calling Polis, Loculus and Seshat with its own token, once it does.
 
 ### Proposed
 
@@ -721,10 +729,10 @@ Settle each one before the code that depends on it, and record the answer here (
 3. **Scopes and stewardship** (built) with Polis's IDs; checked against Polis's API on writes for now, no copy of their statuses.
 4. **Reviews and approvals** (built), with the "people approve, agents propose" rule.
 5. **The Seshat contract** (built, but re-indexing on request): indexing on publication, withdrawal, status back. Seshat keeps search.
-6. **Taxonomy and metadata schemas**, then **relationships**.
-7. **Concepts** (Concepts, above; built up to the experiment): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, the export, imports, missed lookups, the four arms and the experiment's script. Next: running it on a real organization's suite, then making the winning arm the default.
-8. **Attachments and file content** through Loculus.
-9. **Scheduled reviews and expiry** (the poller), with events for Kerykes.
+6. **Taxonomy and metadata schemas** (not yet), then **relationships** (built, with supersession: What's built, Governance over time).
+7. **Concepts** (Concepts, above; built up to the experiment): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, the export, imports, missed lookups, the four arms, the experiment's script and its demo organization (`pnpm vocabulary-seed`). Next: running it with a model on the demo, then on a real organization's suite, then making the winning arm the default.
+8. **Attachments** through Loculus (built; converting files into a version's Markdown on import, not yet).
+9. **Scheduled reviews and expiry** (built: the poller, with Kerykes telling a resource's owners).
 10. **The migration from Seshat** (open question 2), with Iris, Atlas and Hephaestus's tools moved over.
 11. **Provenance for imports**, then **external sources** through Proxenos.
 
@@ -745,7 +753,7 @@ Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contra
 - **`libs/persons`:** Episteme's copy of Polis's persons (`person.created`, `.updated`, `.deleted`, version-guarded), who can be stewards; the caller is a steward when Polis links one of these persons to their user. A deleted person stays a steward where they were (open question 4). Persons created before Episteme subscribed are unknown until an operator runs Polis's `POST /v1/persons/announce`.
 - **`libs/tenancy`:** Polis behind `PolisClient` (Episteme's own client `episteme`, `platform:read`): the organization accepts writes (`ORGANIZATION_SUSPENDED`), and new scopes are active departments, teams or projects of it (`400`, pointing at the scope).
 - **Krepis:** `org:knowledge:read`, `:draft`, `:review`, `:publish` and `:govern`; review and publish for users only; sessions may read and draft.
-- **`src/`:** `main.ts` (telemetry first), `server.ts`, `app.module.ts`: configuration (`POLIS_URL`, `PISTIS_CLIENT_ID` / `_SECRET` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis), events (publishes every event of `../contracts/episteme.asyncapi.yaml` to `episteme.events`; consumes Polis's `person.*` on `episteme.polis-events` and Seshat's `knowledge-indexing.*` on `episteme.seshat-events`), tokens. Migrations `Initial` (the outbox and inbox), `KnowledgeResources`, `ResourceOwners` and `VersionIndexing`.
+- **`src/`:** `main.ts` (telemetry first), `server.ts`, `app.module.ts`: configuration (`POLIS_URL`, `LOCULUS_URL` (attachments), `KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS` and `KNOWLEDGE_FILE_SWEEP_INTERVAL_MS` (60 s; 0 turns the poller or the sweep off), `PISTIS_CLIENT_ID` / `_SECRET` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis), events (publishes every event of `../contracts/episteme.asyncapi.yaml` to `episteme.events`; consumes Polis's `person.*` on `episteme.polis-events` and Seshat's `knowledge-indexing.*` on `episteme.seshat-events`), tokens. Migrations `Initial` (the outbox and inbox), `KnowledgeResources`, `ResourceOwners`, `VersionIndexing`, `ConceptFields`, `ConceptLookupMisses` and `GovernanceOverTime`.
 - **Indexing:** `KnowledgeIndexingListener` keeps Seshat's answers (`seshat.knowledge-indexing.completed` / `.failed`, on `episteme.seshat-events`) on the version: publishing sets it `pending`, an answer `indexed` or `failed`; a failure never replaces a success, and an answer for a version that was never published is ignored. It's Seshat's state, so it's neither audited nor published. Migration `VersionIndexing`. Seshat's side: `../seshat/CLAUDE.md`, Episteme's knowledge.
 - **Tests:** `pnpm test` (the domain, the configuration); `pnpm test:e2e` against Postgres and RabbitMQ (`test/knowledge.e2e-spec.ts`: creating and filtering, stewards and scopes, a draft through review to publication and supersession, approval without approvers, agents and platform reads, archiving and deleting, a project's resource under the project's permissions, a department's owner checks, Seshat's indexing answers, a suspended organization; `test/health.e2e-spec.ts`).
 - **Concepts** (roadmap step 7's first slice, Concepts above; contracts 0.4.0):
@@ -759,7 +767,14 @@ Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contra
   - Imports (`KnowledgeConceptImportsService`, `parseCsv`, `conceptsFromCsv`, `conceptsFromJsonLd`, `importOrder`): the owner's `draft` permission checked first, then at most 200 concepts, a draft each through `KnowledgeResourcesService.create` (one transaction), parents before children, broader resolved by label (CSV: made in this import, else a published concept the owner may name) or by `@id` within the file (JSON-LD), what can't be resolved reported as `unresolved`; repeated terms and terms the owner already published skipped with why.
   - Missed lookups (`concept_lookup_misses`, migration `ConceptLookupMisses`): a lookup by label with an agent's token (`agent_id`) that matches no published concept counts once (per organization, normalized label and project, `ON CONFLICT … count + 1`); `GET …/concepts/misses` lists the last 90 days, at most 100, the most asked first, leaving out labels a published concept now has and projects the caller can't read.
   - Tests: `domain/concepts.spec.ts`, `domain/concept-graph.spec.ts`, `domain/skos.spec.ts`, `domain/content.spec.ts`, `test/concepts.e2e-spec.ts`.
-- **Not yet:** attachments (Loculus), re-indexing on request, review schedules and expiry, relationships, taxonomy beyond the fixed types, restrictions, and Atlas's taxonomy, review configuration, external sources and re-indexing (Atlas's Knowledge resources and Reviews & approvals pages are built, 2026-12-24: `../ui/atlas/CLAUDE.md`).
+- **Governance over time** (roadmap steps 6's relationships, 8 and 9; contracts 0.6.0 / 0.4.0; migration `GovernanceOverTime`):
+  - **Review schedules and expiry** (`KnowledgeSchedulesService`): `PUT …/review-schedule` (its owners or `govern`; an expiry in the past is a 400) recomputes `reviewDueAt` from the last review (`lastReviewedAt`, set by every publication and confirmation); publishing sets the next one an interval on and clears an expiry that has passed or applied. A poller every `KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS` (60 s; `tick(now)` in tests) takes due resources a batch at a time (`FOR UPDATE SKIP LOCKED`, one transaction each): an `active` resource whose review is due becomes `under_review` (still authoritative, `knowledge-resource.review-due`), one whose `expiresAt` passed becomes `expired` (`knowledge-resource.expired`, and its published version `knowledge-version.withdrawn` for Seshat, reason `resource_expired`). Expired and superseded resources keep `publishedVersionId`: readable, no longer authoritative. `POST …/confirm-review` (people only: an owner or approver steward, or `publish`) returns it to `active` (`knowledge-resource.reviewed`). The transition table (`domain/resource-lifecycle.ts`) has the actions `review_due`, `confirm_review`, `expire` and `supersede`.
+  - **Relationships** (`knowledge_relationships`, `KnowledgeRelationshipStore`, `KnowledgeRelationshipsService`): typed links from a resource to another of the organization (`depends_on`, `implements`, `part_of`, `derived_from`, `describes`, `references`, `related_to`; optionally to a version), added and removed by its owners or with `govern`; the other end must be readable and not archived (`UNKNOWN_RESOURCE`), a duplicate is `RELATIONSHIP_EXISTS`, and a `depends_on` or `part_of` loop `RELATIONSHIP_CYCLE` (a recursive CTE). Lists leave out what the caller can't read. `GET …/dependents` walks incoming `depends_on`, `implements`, `part_of` and `derived_from` links up to 3 deep (at most 200, `truncated`). Deleting a never-published resource deletes its links.
+  - **Supersession** (`POST …/supersede`, people only, its owners or `publish`): replaced by another published, authoritative resource the caller can read; it becomes `superseded` (only archived from then on, no new version), gets `supersededBy`, its published version is withdrawn (`resource_superseded`), and the replacement gets a `supersedes` link that can't be removed while it stands. Repeating it is idempotent.
+  - **Attachments** (`knowledge_attachments`, `KnowledgeAttachmentsService`, `AttachmentFiles`): files on a draft, at most 20, declared in Loculus as the organization's files (`LoculusAttachmentFiles`, `LOCULUS_URL`, Episteme's token with `files:manage`; unconfigured, every call is a 503), uploaded by the browser to the signed `PUT`, then completed. A pending file blocks submitting (`ATTACHMENTS_PENDING`); a ready one's name and SHA-256 are part of the version's checksum (`checksumOf(content, fields, files)`; versions without files keep theirs), so approvals cover them. A new draft based on a version copies its ready files. Downloads are a fresh signed URL for anyone who may read the resource. A file nothing refers to any more (removed from a draft, its resource deleted) is queued (`knowledge_file_deletions`) and deleted in Loculus by `KnowledgeFileSweeper` every `KNOWLEDGE_FILE_SWEEP_INTERVAL_MS`, backing off up to 6 hours when Loculus fails.
+  - Every change audited (`review_schedule_changed`, `review_due`, `review_confirmed`, `resource_expired`, `resource_superseded`, `relationship_added` / `_removed`, `attachment_added` / `_removed`) and published. Kerykes tells a resource's owners of a review due and an expiry (`../kerykes/CLAUDE.md`). Iris shows and changes all of it on a resource's page and settings; Atlas lists reviews due, expiries and resources expiring within 14 days among what needs attention.
+  - Tests: `test/governance.e2e-spec.ts` (Loculus faked: `test/fake-attachment-files.ts`).
+- **Not yet:** re-indexing on request, taxonomy beyond the fixed types, restrictions, and Atlas's taxonomy, review configuration, external sources and re-indexing (Atlas's Knowledge resources and Reviews & approvals pages are built, 2026-12-24: `../ui/atlas/CLAUDE.md`).
 
 ```bash
 pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3014)

@@ -9,6 +9,9 @@ process.env.DATABASE_URL = inject('databaseUrl');
 process.env.RABBITMQ_URL = inject('rabbitmqUrl');
 // Tests run the relay themselves (OutboxRelay.relayBatch).
 process.env.OUTBOX_RELAY_INTERVAL_MS = '0';
+// And the schedule poller and the file sweep (tick, sweep).
+process.env.KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS = '0';
+process.env.KNOWLEDGE_FILE_SWEEP_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 // Test apps trust the run's test keys (test/tokens.ts) instead of Pistis.
 const { tokens } = await import('./tokens.js');

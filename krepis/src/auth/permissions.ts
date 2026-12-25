@@ -113,6 +113,8 @@ export const PLATFORM_PERMISSIONS = [
   'platform:manage',
   // Embeddings through Pylon charged to a project (Seshat; docs/pylon.md).
   'model:invoke',
+  // Organization files in Loculus, outside any project (Episteme's attachments).
+  'files:manage',
 ] as const;
 
 export type OrganizationPermission = keyof typeof ORGANIZATION_PERMISSIONS;

@@ -10,6 +10,9 @@ import {
   getConcept,
   getKnowledgeResource,
   getKnowledgeVersion,
+  listKnowledgeDependents,
+  listKnowledgeRelationships,
+  listKnowledgeResources,
   listKnowledgeReviews,
   listKnowledgeVersions,
 } from "@/lib/api/episteme";
@@ -29,12 +32,15 @@ import { formatTime } from "@/lib/tasks";
 import { restoreVersionAction } from "../actions";
 import { loadDirectory } from "../directory";
 import {
+  ConfirmReviewForm,
   DecideForm,
   PublishForm,
   SubmitForm,
   WithdrawForm,
 } from "../knowledge-forms";
+import { Attachments } from "./attachments";
 import { ConceptView } from "./concept-view";
+import { Relationships } from "./relationships";
 import { Reviews } from "./reviews";
 
 type Props = PageProps<"/orgs/[organizationId]/knowledge/[resourceId]">;
@@ -62,8 +68,17 @@ async function Resource({ params }: Props) {
     throw error;
   }
   const isConcept = resource.knowledgeType === "concept";
-  const [directory, versions, published, open, reviews, concept] =
-    await Promise.all([
+  const [
+    directory,
+    versions,
+    published,
+    open,
+    reviews,
+    concept,
+    relationships,
+    dependents,
+    others,
+  ] = await Promise.all([
       loadDirectory(token, organizationId),
       listKnowledgeVersions(token, organizationId, resourceId),
       resource.publishedVersion
@@ -94,6 +109,14 @@ async function Resource({ params }: Props) {
       isConcept && resource.publishedVersion
         ? getConcept(token, organizationId, resourceId).catch(() => null)
         : null,
+      listKnowledgeRelationships(token, organizationId, resourceId),
+      listKnowledgeDependents(token, organizationId, resourceId).catch(
+        () => null,
+      ),
+      // What a link can point at: the organization's other resources (first 50).
+      resource.status === "archived" || resource.status === "superseded"
+        ? null
+        : listKnowledgeResources(token, organizationId),
     ]);
   const ref = (versionId: string, revision?: number) => ({
     organizationId,
@@ -102,6 +125,14 @@ async function Resource({ params }: Props) {
     revision,
   });
   const owner = ownerOf(resource);
+  const supersededBy = resource.supersededBy
+    ? relationships.items.find(
+        (link) => link.type === "supersedes" && link.direction === "incoming",
+      )?.other
+    : undefined;
+  const candidates = (others?.items ?? [])
+    .filter((other) => other.id !== resourceId)
+    .map((other) => ({ id: other.id, name: other.title }));
   const openActions = open ? versionActions(open.state, resource) : [];
 
   return (
@@ -169,6 +200,43 @@ async function Resource({ params }: Props) {
             {directory.userName(resource.createdBy.sub) ??
               (resource.createdBy.agentId ? "an agent" : "someone")}
           </dd>
+          {resource.reviewIntervalDays || resource.reviewDueAt ? (
+            <>
+              <dt className="text-zinc-500">Review</dt>
+              <dd>
+                {resource.reviewIntervalDays
+                  ? `Every ${resource.reviewIntervalDays} days`
+                  : "No schedule"}
+                {resource.reviewDueAt
+                  ? `, next due ${formatTime(resource.reviewDueAt)}`
+                  : ""}
+                {resource.lastReviewedAt
+                  ? ` (last ${formatTime(resource.lastReviewedAt)})`
+                  : ""}
+              </dd>
+            </>
+          ) : null}
+          {resource.expiresAt ? (
+            <>
+              <dt className="text-zinc-500">
+                {resource.status === "expired" ? "Expired" : "Expires"}
+              </dt>
+              <dd>{formatTime(resource.expiresAt)}</dd>
+            </>
+          ) : null}
+          {resource.supersededBy ? (
+            <>
+              <dt className="text-zinc-500">Replaced by</dt>
+              <dd>
+                <Link
+                  href={`${base}/${resource.supersededBy}`}
+                  className="underline"
+                >
+                  {supersededBy?.title ?? "another resource"}
+                </Link>
+              </dd>
+            </>
+          ) : null}
           {resource.archivedAt ? (
             <>
               <dt className="text-zinc-500">Archived</dt>
@@ -177,7 +245,9 @@ async function Resource({ params }: Props) {
           ) : null}
         </dl>
         <p className="flex flex-wrap gap-2 pt-2 text-sm">
-          {resource.status !== "archived" && !resource.openVersion ? (
+          {resource.status !== "archived" &&
+          resource.status !== "superseded" &&
+          !resource.openVersion ? (
             <Link href={`${path}/edit`} className={secondaryButtonClass}>
               Write a new version
             </Link>
@@ -187,6 +257,30 @@ async function Resource({ params }: Props) {
           </Link>
         </p>
       </div>
+
+      {resource.status === "under_review" ? (
+        <section className="space-y-2 rounded-md border border-amber-200 p-4 dark:border-amber-900">
+          <h2 className="font-medium">Due for review</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Its scheduled review came due. It&apos;s still the authoritative
+            version: an approver or owner confirms it&apos;s still right, or
+            someone writes and publishes a new version.
+          </p>
+          <ConfirmReviewForm
+            resource={{ organizationId, resourceId, version: resource.version }}
+          />
+        </section>
+      ) : resource.status === "expired" ? (
+        <section className="rounded-md border border-red-200 p-4 text-sm dark:border-red-900">
+          It expired, so it&apos;s no longer authoritative and agents don&apos;t
+          find it. Publishing a new version brings it back.
+        </section>
+      ) : resource.status === "superseded" ? (
+        <section className="rounded-md border border-zinc-300 p-4 text-sm dark:border-zinc-700">
+          It was replaced by another resource: it&apos;s kept to read, no longer
+          authoritative, and can only be archived.
+        </section>
+      ) : null}
 
       {open ? (
         <section className="space-y-3 rounded-md border border-sky-200 p-4 dark:border-sky-900">
@@ -229,6 +323,11 @@ async function Resource({ params }: Props) {
             </Link>
             .
           </p>
+          <Attachments
+            version={ref(open.id, open.revision)}
+            attachments={open.attachments}
+            editable={openActions.includes("edit")}
+          />
           {openActions.includes("edit") ? (
             <p>
               <Link href={`${path}/edit`} className={secondaryButtonClass}>
@@ -295,6 +394,11 @@ async function Resource({ params }: Props) {
                 {published.content}
               </article>
             ) : null}
+            <Attachments
+              version={ref(published.id)}
+              attachments={published.attachments}
+              editable={false}
+            />
           </>
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -302,6 +406,14 @@ async function Resource({ params }: Props) {
           </p>
         )}
       </section>
+
+      <Relationships
+        resource={{ organizationId, resourceId, version: resource.version }}
+        relationships={relationships.items}
+        dependents={dependents}
+        candidates={candidates}
+        writable={others !== null}
+      />
 
       <section className="space-y-2">
         <h2 className="font-medium">Versions</h2>

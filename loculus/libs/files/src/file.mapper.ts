@@ -9,17 +9,19 @@ import type { SignedRequest } from './object-storage.js';
 /** Where a file's bytes are: Loculus's own IDs, never its name. */
 export function objectKeyOf(
   organizationId: string,
-  projectId: string,
+  projectId: string | null,
   fileId: string,
 ): string {
-  return `orgs/${organizationId}/projects/${projectId}/files/${fileId}`;
+  return projectId
+    ? `orgs/${organizationId}/projects/${projectId}/files/${fileId}`
+    : `orgs/${organizationId}/files/${fileId}`;
 }
 
 @Injectable()
 export class FileMapper {
   toEntity(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     request: ApiTypes.CreateFileRequest,
     createdBy: string,
   ): FileEntity {

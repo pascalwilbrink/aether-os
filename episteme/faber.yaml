@@ -13,8 +13,13 @@ resources:
   memory: 512Mi
 database: episteme
 bus: true
-pistisClient: episteme
+pistisClient:
+  id: episteme
+  permissions:
+    - platform:read
+    - files:manage
 calls:
+  - loculus
   - polis
 secrets:
   PISTIS_CLIENT_SECRET: platform/pistis-clients/episteme

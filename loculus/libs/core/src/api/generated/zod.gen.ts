@@ -51,7 +51,7 @@ export const zCreateFileRequest = z.object({
 export const zFileResponse = z.object({
   id: z.uuid(),
   organizationId: z.uuid(),
-  projectId: z.uuid(),
+  projectId: z.uuid().nullable(),
   fileName: z.string(),
   contentType: z.string(),
   sizeBytes: z.int().gte(0),
@@ -243,3 +243,64 @@ export const zGetFileDownloadPath = z.object({
  * OK
  */
 export const zGetFileDownloadResponse = zFileDownload;
+
+export const zCreateOrganizationFileBody = zCreateFileRequest;
+
+export const zCreateOrganizationFilePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created, with its upload
+ */
+export const zCreateOrganizationFileResponse = zCreatedFileResponse;
+
+export const zDeleteOrganizationFilePath = z.object({
+  organizationId: z.uuid(),
+  fileId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteOrganizationFileResponse = z.void();
+
+export const zGetOrganizationFilePath = z.object({
+  organizationId: z.uuid(),
+  fileId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetOrganizationFileResponse = zFileResponse;
+
+export const zGetOrganizationFileUploadPath = z.object({
+  organizationId: z.uuid(),
+  fileId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetOrganizationFileUploadResponse = zFileUpload;
+
+export const zCompleteOrganizationFilePath = z.object({
+  organizationId: z.uuid(),
+  fileId: z.uuid(),
+});
+
+/**
+ * Available
+ */
+export const zCompleteOrganizationFileResponse = zFileResponse;
+
+export const zGetOrganizationFileDownloadPath = z.object({
+  organizationId: z.uuid(),
+  fileId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetOrganizationFileDownloadResponse = zFileDownload;

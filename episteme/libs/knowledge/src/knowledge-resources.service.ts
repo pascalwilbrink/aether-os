@@ -16,6 +16,7 @@ import { TenancyService } from '@episteme/tenancy';
 
 import {
   canonicalContent,
+  AUTHORITATIVE,
   checksumOf,
   hasOwner,
   nextResourceStatus,
@@ -117,6 +118,11 @@ export class KnowledgeResourcesService {
       latestVersionNumber: 1,
       publishedAt: null,
       archivedAt: null,
+      reviewIntervalDays: null,
+      reviewDueAt: null,
+      lastReviewedAt: null,
+      expiresAt: null,
+      supersededBy: null,
       createdBy: actor,
       createdAt: now,
       updatedAt: now,
@@ -380,7 +386,10 @@ export class KnowledgeResourcesService {
     }
     const actor = this.access.actor();
     const now = this.touch(resource);
-    const withdrawnVersionId = resource.publishedVersionId;
+    // An expired or superseded resource's version was withdrawn already.
+    const withdrawnVersionId = AUTHORITATIVE.includes(resource.status)
+      ? resource.publishedVersionId
+      : null;
     if (resource.openVersionId) {
       const open = await this.store.version(
         organizationId,

@@ -25,7 +25,7 @@ export const { url } = await deployService({
     {
       id: 'episteme',
       kind: 'service',
-      permissions: ['platform:read'],
+      permissions: ['platform:read', 'files:manage'],
       secretPath: 'platform/pistis-clients/episteme',
     },
     {

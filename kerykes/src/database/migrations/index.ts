@@ -5,6 +5,7 @@ import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { WorkflowApprovalNotifications1798100000000 } from './1798100000000-WorkflowApprovalNotifications.js';
 import { InvitationEmails1798200000000 } from './1798200000000-InvitationEmails.js';
+import { KnowledgeNotifications1798300000000 } from './1798300000000-KnowledgeNotifications.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -15,4 +16,5 @@ export const migrations = [
   RateLimitWindows1797000000000,
   WorkflowApprovalNotifications1798100000000,
   InvitationEmails1798200000000,
+  KnowledgeNotifications1798300000000,
 ];

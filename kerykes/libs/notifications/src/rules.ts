@@ -1,5 +1,6 @@
 import type {
   DomainEvent,
+  EpistemeEvents,
   ErgonEvents,
   HephaestusEvents,
   KairosEvents,
@@ -16,6 +17,7 @@ type Pylon = PylonEvents.PylonEventPayloads;
 type Polis = PolisEvents.PolisEventPayloads;
 type Ergon = ErgonEvents.ErgonEventPayloads;
 type Kairos = KairosEvents.KairosEventPayloads;
+type Episteme = EpistemeEvents.EpistemeEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -27,6 +29,8 @@ export type Audience =
   | { kind: 'organization-admins' }
   /** A person of the organization (Polis), through the user they're linked to. */
   | { kind: 'person'; personId: string }
+  /** Persons of the organization (a resource's owners), each through their user. */
+  | { kind: 'persons'; personIds: string[] }
   /**
    * Who reviews a work item in a project (Ergon): its reviewers, else the
    * person responsible for it, else the project's approvers; at each step
@@ -155,6 +159,14 @@ export function planFor(
       return workReviewRequested(
         event as DomainEvent<Ergon['work-item.status-changed']>,
       );
+    case 'episteme.knowledge-resource.review-due':
+      return knowledgeReviewDue(
+        event as DomainEvent<Episteme['knowledge-resource.review-due']>,
+      );
+    case 'episteme.knowledge-resource.expired':
+      return knowledgeExpired(
+        event as DomainEvent<Episteme['knowledge-resource.expired']>,
+      );
     case 'kairos.workflow-run.approval-requested':
       return workflowApprovalRequested(
         event as DomainEvent<Kairos['workflow-run.approval-requested']>,
@@ -162,6 +174,87 @@ export function planFor(
     default:
       return null;
   }
+}
+
+type KnowledgeResource = Episteme['knowledge-resource.review-due']['resource'];
+
+/** "A policy", "A runbook": the resource's type, never its title (people and agents write those). */
+function aResource(resource: KnowledgeResource): string {
+  const type = resource.knowledgeType.replace(/_/g, ' ');
+  return `${/^[aeiou]/.test(type) ? 'An' : 'A'} ${type}`;
+}
+
+/** What a resource's owners need, and where it is in Iris. */
+function forOwners(
+  event: DomainEvent<unknown>,
+  resource: KnowledgeResource,
+): Pick<
+  NotificationPlan,
+  'organizationId' | 'projectId' | 'taskId' | 'audience' | 'requires' | 'link'
+> | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const owners = resource.stewards
+    .filter((steward) => steward.role === 'owner')
+    .map((steward) => steward.personId);
+  if (owners.length === 0) return null;
+  return {
+    organizationId,
+    projectId: resource.projectId,
+    taskId: null,
+    audience: { kind: 'persons', personIds: owners },
+    requires: resource.projectId
+      ? { project: 'knowledge:read' }
+      : { organization: 'org:knowledge:read' },
+    link: `/orgs/${organizationId}/knowledge/${resource.id}`,
+  };
+}
+
+const day = (iso: string) => iso.slice(0, 10);
+
+/**
+ * A resource's scheduled review came due (Episteme): its owners, once per
+ * due date. It stays authoritative until one confirms it or publishes a
+ * new version.
+ */
+function knowledgeReviewDue(
+  event: DomainEvent<Episteme['knowledge-resource.review-due']>,
+): NotificationPlan | null {
+  const { resource, reviewDueAt } = event.payload;
+  const target = forOwners(event, resource);
+  if (!target) return null;
+  return {
+    ...target,
+    type: 'knowledge_review_due',
+    groupKey: `knowledge-review:${resource.id}:${reviewDueAt}`,
+    email: true,
+    render: () => ({
+      title: `${aResource(resource)} you own is due for review`,
+      body: `${aResource(resource)} you own was due for its review on ${day(reviewDueAt)}. Confirm it's still right, or publish a new version.`,
+    }),
+  };
+}
+
+/**
+ * A resource expired (Episteme): no longer authoritative, and withdrawn
+ * from what agents search, until a new version is published.
+ */
+function knowledgeExpired(
+  event: DomainEvent<Episteme['knowledge-resource.expired']>,
+): NotificationPlan | null {
+  const { resource, expiresAt } = event.payload;
+  const target = forOwners(event, resource);
+  if (!target) return null;
+  return {
+    ...target,
+    type: 'knowledge_expired',
+    groupKey: `knowledge-expired:${resource.id}:${expiresAt}`,
+    email: true,
+    render: () => ({
+      title: `${aResource(resource)} you own has expired`,
+      body: `${aResource(resource)} you own expired on ${day(expiresAt)}: agents no longer find it. Publish a new version to bring it back.`,
+    }),
+  };
 }
 
 /**

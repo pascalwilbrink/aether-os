@@ -12,3 +12,6 @@ export type * as KairosEvents from './generated/kairos-events.gen.js';
 
 /** Ergon's events: assignments and work waiting for review (../contracts/ergon.asyncapi.yaml). */
 export type * as ErgonEvents from './generated/ergon-events.gen.js';
+
+/** Episteme's events: reviews due, resources expired (../contracts/episteme.asyncapi.yaml). */
+export type * as EpistemeEvents from './generated/episteme-events.gen.js';

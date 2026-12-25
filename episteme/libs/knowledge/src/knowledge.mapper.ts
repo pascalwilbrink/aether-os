@@ -8,7 +8,9 @@ import type {
 
 import type { ConceptMatch } from './domain/index.js';
 import type {
+  KnowledgeAttachmentEntity,
   KnowledgeAuditEntity,
+  KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
@@ -49,6 +51,11 @@ export class KnowledgeMapper {
       latestVersionNumber: entity.latestVersionNumber,
       publishedAt: iso(entity.publishedAt),
       archivedAt: iso(entity.archivedAt),
+      reviewIntervalDays: entity.reviewIntervalDays,
+      reviewDueAt: iso(entity.reviewDueAt),
+      lastReviewedAt: iso(entity.lastReviewedAt),
+      expiresAt: iso(entity.expiresAt),
+      supersededBy: entity.supersededBy,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
@@ -92,11 +99,32 @@ export class KnowledgeMapper {
 
   toVersionResponse(
     entity: KnowledgeVersionEntity,
+    attachments: readonly KnowledgeAttachmentEntity[],
   ): ApiTypes.KnowledgeVersionResponse {
     return {
       ...this.toVersionSummary(entity),
       content: entity.content,
       fields: entity.fields,
+      attachments: attachments.map((attachment) =>
+        this.toAttachment(attachment),
+      ),
+    };
+  }
+
+  toAttachment(
+    entity: KnowledgeAttachmentEntity,
+  ): ApiTypes.KnowledgeAttachment {
+    return {
+      id: entity.id,
+      versionId: entity.versionId,
+      fileId: entity.fileId,
+      fileName: entity.fileName,
+      contentType: entity.contentType,
+      sizeBytes: entity.sizeBytes,
+      sha256: entity.sha256,
+      status: entity.status,
+      createdBy: entity.createdBy,
+      createdAt: entity.createdAt.toISOString(),
     };
   }
 
@@ -127,6 +155,47 @@ export class KnowledgeMapper {
       reason: entity.reason,
       changes: entity.changes,
       occurredAt: entity.occurredAt.toISOString(),
+    };
+  }
+
+  toRelationship(
+    entity: KnowledgeRelationshipEntity,
+    direction: 'outgoing' | 'incoming',
+    other: KnowledgeResourceEntity,
+  ): ApiTypes.KnowledgeRelationship {
+    return {
+      id: entity.id,
+      fromResourceId: entity.fromResourceId,
+      toResourceId: entity.toResourceId,
+      toVersionId: entity.toVersionId,
+      type: entity.type,
+      direction,
+      other: this.toResourceReference(other),
+      createdBy: entity.createdBy,
+      createdAt: entity.createdAt.toISOString(),
+    };
+  }
+
+  toResourceReference(
+    resource: KnowledgeResourceEntity,
+  ): ApiTypes.KnowledgeResourceReference {
+    return {
+      id: resource.id,
+      title: resource.title,
+      knowledgeType: resource.knowledgeType,
+      status: resource.status,
+      projectId: resource.projectId,
+      departmentId: resource.departmentId,
+    };
+  }
+
+  toRelationshipSnapshot(entity: KnowledgeRelationshipEntity) {
+    return {
+      id: entity.id,
+      fromResourceId: entity.fromResourceId,
+      toResourceId: entity.toResourceId,
+      toVersionId: entity.toVersionId,
+      type: entity.type,
     };
   }
 

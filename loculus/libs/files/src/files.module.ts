@@ -8,6 +8,7 @@ import { TenancyModule } from '@loculus/tenancy';
 import { FileEntity } from './file.entity.js';
 import { FileMapper } from './file.mapper.js';
 import { FilesController } from './files.controller.js';
+import { OrganizationFilesController } from './organization-files.controller.js';
 import { FILES_OPTIONS, type FilesOptions } from './files.options.js';
 import { FilesService } from './files.service.js';
 import { ObjectStorage } from './object-storage.js';
@@ -16,7 +17,7 @@ import { S3ObjectStorage } from './s3-object-storage.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FileEntity]), TenancyModule],
-  controllers: [FilesController],
+  controllers: [FilesController, OrganizationFilesController],
   providers: [
     FilesService,
     FileMapper,

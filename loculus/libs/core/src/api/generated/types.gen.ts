@@ -59,7 +59,10 @@ export type CreateFileRequest = {
 export type FileResponse = {
   id: string;
   organizationId: string;
-  projectId: string;
+  /**
+   * Null for an organization's file (platform services').
+   */
+  projectId: string | null;
   fileName: string;
   contentType: string;
   sizeBytes: number;
@@ -609,3 +612,348 @@ export type GetFileDownloadResponses = {
 
 export type GetFileDownloadResponse =
   GetFileDownloadResponses[keyof GetFileDownloadResponses];
+
+export type CreateOrganizationFileData = {
+  body: CreateFileRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/files';
+};
+
+export type CreateOrganizationFileErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateOrganizationFileError =
+  CreateOrganizationFileErrors[keyof CreateOrganizationFileErrors];
+
+export type CreateOrganizationFileResponses = {
+  /**
+   * Created, with its upload
+   */
+  201: CreatedFileResponse;
+};
+
+export type CreateOrganizationFileResponse =
+  CreateOrganizationFileResponses[keyof CreateOrganizationFileResponses];
+
+export type DeleteOrganizationFileData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    fileId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/files/{fileId}';
+};
+
+export type DeleteOrganizationFileErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeleteOrganizationFileError =
+  DeleteOrganizationFileErrors[keyof DeleteOrganizationFileErrors];
+
+export type DeleteOrganizationFileResponses = {
+  /**
+   * Deleted
+   */
+  204: void;
+};
+
+export type DeleteOrganizationFileResponse =
+  DeleteOrganizationFileResponses[keyof DeleteOrganizationFileResponses];
+
+export type GetOrganizationFileData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    fileId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/files/{fileId}';
+};
+
+export type GetOrganizationFileErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetOrganizationFileError =
+  GetOrganizationFileErrors[keyof GetOrganizationFileErrors];
+
+export type GetOrganizationFileResponses = {
+  /**
+   * OK
+   */
+  200: FileResponse;
+};
+
+export type GetOrganizationFileResponse =
+  GetOrganizationFileResponses[keyof GetOrganizationFileResponses];
+
+export type GetOrganizationFileUploadData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    fileId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/files/{fileId}/upload';
+};
+
+export type GetOrganizationFileUploadErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type GetOrganizationFileUploadError =
+  GetOrganizationFileUploadErrors[keyof GetOrganizationFileUploadErrors];
+
+export type GetOrganizationFileUploadResponses = {
+  /**
+   * OK
+   */
+  200: FileUpload;
+};
+
+export type GetOrganizationFileUploadResponse =
+  GetOrganizationFileUploadResponses[keyof GetOrganizationFileUploadResponses];
+
+export type CompleteOrganizationFileData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    fileId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/files/{fileId}/complete';
+};
+
+export type CompleteOrganizationFileErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CompleteOrganizationFileError =
+  CompleteOrganizationFileErrors[keyof CompleteOrganizationFileErrors];
+
+export type CompleteOrganizationFileResponses = {
+  /**
+   * Available
+   */
+  200: FileResponse;
+};
+
+export type CompleteOrganizationFileResponse =
+  CompleteOrganizationFileResponses[keyof CompleteOrganizationFileResponses];
+
+export type GetOrganizationFileDownloadData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    fileId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/files/{fileId}/download';
+};
+
+export type GetOrganizationFileDownloadErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type GetOrganizationFileDownloadError =
+  GetOrganizationFileDownloadErrors[keyof GetOrganizationFileDownloadErrors];
+
+export type GetOrganizationFileDownloadResponses = {
+  /**
+   * OK
+   */
+  200: FileDownload;
+};
+
+export type GetOrganizationFileDownloadResponse =
+  GetOrganizationFileDownloadResponses[keyof GetOrganizationFileDownloadResponses];

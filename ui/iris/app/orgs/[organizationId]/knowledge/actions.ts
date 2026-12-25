@@ -4,7 +4,15 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  addKnowledgeRelationship,
   archiveKnowledgeResource,
+  attachKnowledgeFile,
+  confirmKnowledgeReview,
+  MAX_ATTACHMENT_BYTES,
+  removeKnowledgeAttachment,
+  removeKnowledgeRelationship,
+  setKnowledgeReviewSchedule,
+  supersedeKnowledgeResource,
   createKnowledgeResource,
   createKnowledgeVersion,
   decideKnowledgeVersion,
@@ -23,11 +31,14 @@ import { requireOrganization } from "@/lib/auth/current";
 import {
   conceptFieldsFromForm,
   conceptImportFromForm,
+  RELATIONSHIP_TYPES,
   resourceFromForm,
+  scheduleFromForm,
   scopesFromForm,
   stewardsFromForm,
   tagsFromText,
 } from "@/lib/episteme";
+import { contentTypeFor, pickedFiles } from "@/lib/files";
 import { valuesOf } from "@/lib/forms";
 
 /** What a form shows after a submit. */
@@ -86,6 +97,17 @@ const messageOf = (error: unknown) =>
       "Another concept with the same owner and an overlapping scope already has this term.",
     CONCEPT_IN_USE:
       "Published concepts name it as broader: their next versions have to drop it first.",
+    UNKNOWN_RESOURCE:
+      "That resource isn't one you can link to: it doesn't exist, is archived, isn't readable to you, or (to replace this one) isn't published.",
+    RELATIONSHIP_EXISTS: "That link is already there.",
+    RELATIONSHIP_CYCLE:
+      "That would make a loop: the other resource already depends on (or is part of) this one.",
+    ATTACHMENTS_PENDING:
+      "A file is still being uploaded: wait for it, or remove it, before submitting.",
+    TOO_MANY_ATTACHMENTS: "A version holds at most 20 files.",
+    UPLOAD_INCOMPLETE:
+      "The file storage didn't get the whole file. Remove it and try again.",
+    FILE_TOO_LARGE: "The file is too large.",
   });
 
 const text = (values: Record<string, string>, name: string) =>
@@ -481,4 +503,198 @@ export async function importConceptsAction(
   } catch (error) {
     return { error: messageOf(error), values };
   }
+}
+
+/** How often it's reviewed, and when it expires. */
+export async function setScheduleAction(
+  ref: ResourceRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    `${resourcePath(ref)}/settings`,
+  );
+  const values = valuesOf(form);
+  const parsed = scheduleFromForm(values);
+  if ("error" in parsed) return { error: parsed.error, values };
+  try {
+    await setKnowledgeReviewSchedule(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      parsed.request,
+      ref.version,
+    );
+  } catch (error) {
+    return { error: messageOf(error), values };
+  }
+  refresh();
+  return { notice: "Saved." };
+}
+
+/** The published version is still right: the review is done until the next one is due. */
+export async function confirmReviewAction(
+  ref: ResourceRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  try {
+    await confirmKnowledgeReview(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      text(valuesOf(form), "comment"),
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return { notice: "Confirmed: it's current until its next review." };
+}
+
+/** Replaced by another published resource. */
+export async function supersedeAction(
+  ref: ResourceRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    `${resourcePath(ref)}/settings`,
+  );
+  const values = valuesOf(form);
+  const byResourceId = text(values, "byResourceId");
+  if (!byResourceId)
+    return { error: "Choose the resource that replaces it.", values };
+  try {
+    await supersedeKnowledgeResource(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      { byResourceId, reason: text(values, "reason") },
+    );
+  } catch (error) {
+    return { error: messageOf(error), values };
+  }
+  redirect(resourcePath(ref));
+}
+
+/** A link from this resource to another. */
+export async function addRelationshipAction(
+  ref: ResourceRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  const values = valuesOf(form);
+  const toResourceId = text(values, "toResourceId");
+  const type = RELATIONSHIP_TYPES.find((t) => t.value === values.type)?.value;
+  if (!toResourceId || !type)
+    return { error: "Choose the kind of link and the resource.", values };
+  try {
+    await addKnowledgeRelationship(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      { toResourceId, toVersionId: null, type },
+    );
+  } catch (error) {
+    return { error: messageOf(error), values };
+  }
+  refresh();
+  return { notice: "Linked." };
+}
+
+export async function removeRelationshipAction(
+  ref: ResourceRef & { relationshipId: string },
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  try {
+    await removeKnowledgeRelationship(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      ref.relationshipId,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return {};
+}
+
+/** Files attached to a draft, through Loculus. */
+export async function attachFilesAction(
+  ref: VersionRef,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  const picked = pickedFiles<File>(form.getAll("files"));
+  if (picked.length === 0) return { error: "Choose a file." };
+  const tooLarge = picked.find((file) => file.size > MAX_ATTACHMENT_BYTES);
+  if (tooLarge)
+    return {
+      error: `${tooLarge.name} is larger than ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB.`,
+    };
+  // Each upload bumps the draft's revision, so only the first checks it.
+  let revision = ref.revision;
+  try {
+    for (const file of picked) {
+      await attachKnowledgeFile(
+        session.accessToken,
+        ref.organizationId,
+        ref.resourceId,
+        ref.versionId,
+        {
+          fileName: file.name,
+          contentType: contentTypeFor(file.type),
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        },
+        revision,
+      );
+      revision = undefined;
+    }
+  } catch (error) {
+    refresh();
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return { notice: picked.length === 1 ? "Attached." : "Attached them." };
+}
+
+export async function removeAttachmentAction(
+  ref: VersionRef & { attachmentId: string },
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  try {
+    await removeKnowledgeAttachment(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      ref.versionId,
+      ref.attachmentId,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return {};
 }

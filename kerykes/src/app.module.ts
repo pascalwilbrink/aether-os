@@ -52,6 +52,12 @@ export const KAIROS_SUBSCRIPTIONS = [
   'workflow-run.approval-requested',
 ] as const;
 
+/** Episteme's events that need people: a resource's review due, a resource expired. */
+export const EPISTEME_SUBSCRIPTIONS = [
+  'knowledge-resource.review-due',
+  'knowledge-resource.expired',
+] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -67,11 +73,9 @@ export const KAIROS_SUBSCRIPTIONS = [
         serviceCheck('ergon', config.get('ERGON_URL', { infer: true })),
       ],
     }),
-    // Consumes Polis's, Hephaestus's, Pylon's, Ergon's and Kairos's events
-    // (kerykes.polis-events, kerykes.hephaestus-events, kerykes.pylon-events,
-    // kerykes.ergon-events, kerykes.kairos-events: inbox, retries,
-    // dead-lettering). Kerykes
-    // publishes nothing yet.
+    // Consumes Polis's, Hephaestus's, Pylon's, Ergon's, Kairos's and
+    // Episteme's events (kerykes.<producer>-events: inbox, retries,
+    // dead-lettering). Kerykes publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
       publish: [],
@@ -81,6 +85,7 @@ export const KAIROS_SUBSCRIPTIONS = [
         pylon: PYLON_SUBSCRIPTIONS,
         ergon: ERGON_SUBSCRIPTIONS,
         kairos: KAIROS_SUBSCRIPTIONS,
+        episteme: EPISTEME_SUBSCRIPTIONS,
       },
       rabbitmq: {
         inject: [ConfigService],

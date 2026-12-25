@@ -122,6 +122,9 @@ export const REVIEW_WAIT_DAYS = 7;
  * an approval waiting to be published, an expiry. Empty when it's fine.
  * Archived ones never need anything.
  */
+/** How close an expiry has to be to need attention. */
+export const EXPIRY_WARNING_DAYS = 14;
+
 export function attentionOf(resource: KnowledgeResource, now: Date): string[] {
   if (resource.status === "archived") return [];
   const reasons: string[] = [];
@@ -137,6 +140,13 @@ export function attentionOf(resource: KnowledgeResource, now: Date): string[] {
   }
   if (resource.status === "expired") reasons.push("Expired");
   if (resource.status === "under_review") reasons.push("Its review is due");
+  if (
+    resource.expiresAt &&
+    (resource.status === "active" || resource.status === "under_review")
+  ) {
+    const days = Math.ceil((Date.parse(resource.expiresAt) - now.getTime()) / DAY);
+    if (days <= EXPIRY_WARNING_DAYS) reasons.push(`Expires in ${Math.max(days, 0)} days`);
+  }
   const open = resource.openVersion;
   if (open?.state === "in_review" && open.submittedAt) {
     const days = Math.floor((now.getTime() - Date.parse(open.submittedAt)) / DAY);
@@ -367,6 +377,15 @@ const AUDIT: Record<string, string> = {
   changes_requested: "asked for changes to a version",
   version_published: "published a version",
   version_superseded: "superseded a version",
+  review_schedule_changed: "changed its review schedule",
+  review_due: "marked it due for review",
+  review_confirmed: "confirmed it's still right",
+  resource_expired: "marked it expired",
+  resource_superseded: "replaced it with another resource",
+  relationship_added: "linked it to another resource",
+  relationship_removed: "removed a link",
+  attachment_added: "attached a file to a draft",
+  attachment_removed: "removed a file from a draft",
 };
 
 /** Who did it: a person's name, someone, an agent, a service, or Episteme itself. */

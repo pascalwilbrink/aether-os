@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  fileSize,
+  RELATIONSHIP_TYPES,
+  relationshipLabel,
+  scheduleFromForm,
   conceptImportFromForm,
   conceptFieldsFromForm,
   conceptFormValues,
@@ -316,5 +320,53 @@ describe("importing a glossary", () => {
     expect(
       conceptImportFromForm({ format: "jsonld", content: "{}", stewards: "[]" }),
     ).toHaveProperty("error");
+  });
+});
+
+describe("governance over time", () => {
+  const now = new Date("2027-01-10T12:00:00.000Z");
+
+  it("reads the review schedule's form", () => {
+    expect(scheduleFromForm({}, now)).toEqual({
+      request: { reviewIntervalDays: null, expiresAt: null },
+    });
+    expect(
+      scheduleFromForm({ reviewIntervalDays: "90", expiresAt: "2027-06-30" }, now),
+    ).toEqual({
+      request: {
+        reviewIntervalDays: 90,
+        expiresAt: "2027-06-30T23:59:59.000Z",
+      },
+    });
+    expect(scheduleFromForm({ reviewIntervalDays: "0" }, now)).toHaveProperty(
+      "error",
+    );
+    expect(scheduleFromForm({ reviewIntervalDays: "1.5" }, now)).toHaveProperty(
+      "error",
+    );
+    expect(scheduleFromForm({ expiresAt: "2027-01-09" }, now)).toEqual({
+      error: "The expiry has to be in the future.",
+    });
+    expect(scheduleFromForm({ expiresAt: "soon" }, now)).toHaveProperty("error");
+  });
+
+  it("names links from each side", () => {
+    expect(relationshipLabel("depends_on", "outgoing")).toBe("Depends on");
+    expect(relationshipLabel("depends_on", "incoming")).toBe("Depended on by");
+    expect(relationshipLabel("supersedes", "incoming")).toBe("Replaced by");
+    expect(RELATIONSHIP_TYPES.map((t) => t.value)).not.toContain("supersedes");
+  });
+
+  it("writes sizes and the record's new actions", () => {
+    expect(fileSize(820)).toBe("820 B");
+    expect(fileSize(14_000)).toBe("14 KB");
+    expect(fileSize(3_355_443)).toBe("3.2 MB");
+    expect(
+      auditSentence(
+        { action: "review_due", actor: null, versionId: null },
+        () => undefined,
+        () => undefined,
+      ),
+    ).toBe("Episteme marked it due for review.");
   });
 });

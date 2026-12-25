@@ -16,7 +16,13 @@ import * as z from 'zod';
  * `CONCEPT_CYCLE` (`broader` would lead back to it),
  * `CONCEPT_LABEL_TAKEN` (a concept of the same owner, applying where
  * it does, has the same preferred label), and on archive
- * `CONCEPT_IN_USE` (published concepts name it as broader).
+ * `CONCEPT_IN_USE` (published concepts name it as broader);
+ * `UNKNOWN_RESOURCE` (a resource to link to or be superseded by isn't
+ * one the caller may read, or can't be); `RELATIONSHIP_EXISTS`;
+ * `RELATIONSHIP_CYCLE`; `ATTACHMENTS_PENDING` (submitting a draft with
+ * an attachment not completed); `TOO_MANY_ATTACHMENTS`; `NOT_READY`
+ * (downloading an attachment not completed); `UPLOAD_INCOMPLETE`
+ * (completing one the storage doesn't hold as declared).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -37,6 +43,13 @@ export const zDomainErrorCode = z.enum([
   'CONCEPT_CYCLE',
   'CONCEPT_LABEL_TAKEN',
   'CONCEPT_IN_USE',
+  'UNKNOWN_RESOURCE',
+  'RELATIONSHIP_EXISTS',
+  'RELATIONSHIP_CYCLE',
+  'ATTACHMENTS_PENDING',
+  'TOO_MANY_ATTACHMENTS',
+  'NOT_READY',
+  'UPLOAD_INCOMPLETE',
 ]);
 
 /**
@@ -224,6 +237,11 @@ export const zKnowledgeResourceResponse = z.object({
   latestVersionNumber: z.int().gte(1),
   publishedAt: z.iso.datetime().nullable(),
   archivedAt: z.iso.datetime().nullable(),
+  reviewIntervalDays: z.int().gte(1).lte(1095).nullable(),
+  reviewDueAt: z.iso.datetime().nullable(),
+  lastReviewedAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso.datetime().nullable(),
+  supersededBy: z.uuid().nullable(),
   createdBy: zActor,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -295,6 +313,15 @@ export const zKnowledgeAuditAction = z.enum([
   'changes_requested',
   'version_published',
   'version_superseded',
+  'review_schedule_changed',
+  'review_due',
+  'review_confirmed',
+  'resource_expired',
+  'resource_superseded',
+  'relationship_added',
+  'relationship_removed',
+  'attachment_added',
+  'attachment_removed',
 ]);
 
 /**
@@ -355,13 +382,6 @@ export const zKnowledgeResourceCreateRequest = z.object({
   fields: zVersionFields.optional(),
   changeSummary: z.string().max(500).nullish(),
 });
-
-export const zKnowledgeVersionResponse = zKnowledgeVersionSummary.and(
-  z.object({
-    content: zMarkdownContent,
-    fields: zVersionFields,
-  }),
-);
 
 export const zKnowledgeVersionCreateRequest = z.object({
   basedOnVersionId: z.uuid().nullish(),
@@ -478,6 +498,126 @@ export const zConceptResponse = zConceptSummary.and(
   }),
 );
 
+export const zKnowledgeReviewScheduleRequest = z.object({
+  reviewIntervalDays: z.int().gte(1).lte(1095).nullable(),
+  expiresAt: z.iso.datetime().nullable(),
+});
+
+export const zKnowledgeSupersedeRequest = z.object({
+  byResourceId: z.uuid(),
+  reason: z.string().max(2000).nullish(),
+});
+
+/**
+ * From the resource to the other: it `depends_on`, `implements`,
+ * `describes`, `references`, is `part_of`, `derived_from` or
+ * `related_to` it, or `supersedes` it (set by superseding only).
+ *
+ */
+export const zKnowledgeRelationshipType = z.enum([
+  'related_to',
+  'depends_on',
+  'supersedes',
+  'implements',
+  'describes',
+  'references',
+  'part_of',
+  'derived_from',
+]);
+
+export const zKnowledgeRelationshipRequest = z.object({
+  toResourceId: z.uuid(),
+  toVersionId: z.uuid().nullish(),
+  type: zKnowledgeRelationshipType,
+});
+
+/**
+ * The other end of a link, as much as the list needs.
+ */
+export const zKnowledgeResourceReference = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  knowledgeType: zKnowledgeType,
+  status: zKnowledgeResourceStatus,
+  projectId: z.uuid().nullable(),
+  departmentId: z.uuid().nullable(),
+});
+
+export const zKnowledgeRelationship = z.object({
+  id: z.uuid(),
+  fromResourceId: z.uuid(),
+  toResourceId: z.uuid(),
+  toVersionId: z.uuid().nullable(),
+  type: zKnowledgeRelationshipType,
+  direction: z.enum(['outgoing', 'incoming']),
+  other: zKnowledgeResourceReference,
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+});
+
+export const zKnowledgeRelationshipList = z.object({
+  items: z.array(zKnowledgeRelationship),
+});
+
+export const zKnowledgeDependent = z.object({
+  resource: zKnowledgeResourceReference,
+  distance: z.int().gte(1),
+  type: zKnowledgeRelationshipType,
+  via: z.uuid(),
+});
+
+export const zKnowledgeDependents = z.object({
+  resourceId: z.uuid(),
+  depth: z.int().gte(1).lte(5),
+  items: z.array(zKnowledgeDependent),
+  truncated: z.boolean(),
+});
+
+export const zKnowledgeAttachmentRequest = z.object({
+  fileName: z.string().min(1).max(255),
+  contentType: z.string().min(3).max(255),
+  sizeBytes: z.int().gte(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export const zKnowledgeAttachment = z.object({
+  id: z.uuid(),
+  versionId: z.uuid(),
+  fileId: z.uuid(),
+  fileName: z.string(),
+  contentType: z.string(),
+  sizeBytes: z.int().gte(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  status: z.enum(['pending', 'ready']),
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+});
+
+export const zKnowledgeVersionResponse = zKnowledgeVersionSummary.and(
+  z.object({
+    content: zMarkdownContent,
+    fields: zVersionFields,
+    attachments: z.array(zKnowledgeAttachment),
+  }),
+);
+
+export const zKnowledgeAttachmentUpload = z.object({
+  url: z.url(),
+  method: z.enum(['PUT']),
+  headers: z.record(z.string(), z.string()),
+  expiresAt: z.iso.datetime(),
+});
+
+export const zKnowledgeAttachmentCreated = z.object({
+  attachment: zKnowledgeAttachment,
+  upload: zKnowledgeAttachmentUpload,
+});
+
+export const zKnowledgeAttachmentDownload = z.object({
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+});
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -558,6 +698,10 @@ export const zVersionId = z.uuid();
  * The resource's `version` as read (`"3"` or `3`); leave it out to skip the check.
  */
 export const zIfMatch = z.string().max(32);
+
+export const zRelationshipId = z.uuid();
+
+export const zAttachmentId = z.uuid();
 
 /**
  * The draft's `revision` as read; leave it out to skip the check.
@@ -858,6 +1002,175 @@ export const zPublishKnowledgeVersionPath = z.object({
  * Published
  */
 export const zPublishKnowledgeVersionResponse = zKnowledgeVersionResponse;
+
+export const zSetKnowledgeReviewScheduleBody = zKnowledgeReviewScheduleRequest;
+
+export const zSetKnowledgeReviewScheduleHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zSetKnowledgeReviewSchedulePath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * Updated
+ */
+export const zSetKnowledgeReviewScheduleResponse = zKnowledgeResourceResponse;
+
+export const zConfirmKnowledgeReviewBody = zCommentRequest;
+
+export const zConfirmKnowledgeReviewHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zConfirmKnowledgeReviewPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * Confirmed
+ */
+export const zConfirmKnowledgeReviewResponse = zKnowledgeResourceResponse;
+
+export const zSupersedeKnowledgeResourceBody = zKnowledgeSupersedeRequest;
+
+export const zSupersedeKnowledgeResourceHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zSupersedeKnowledgeResourcePath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * Superseded
+ */
+export const zSupersedeKnowledgeResourceResponse = zKnowledgeResourceResponse;
+
+export const zListKnowledgeRelationshipsPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+export const zListKnowledgeRelationshipsQuery = z.object({
+  direction: z
+    .enum(['outgoing', 'incoming', 'both'])
+    .optional()
+    .default('both'),
+  type: zKnowledgeRelationshipType.optional(),
+});
+
+/**
+ * The relationships
+ */
+export const zListKnowledgeRelationshipsResponse = zKnowledgeRelationshipList;
+
+export const zAddKnowledgeRelationshipBody = zKnowledgeRelationshipRequest;
+
+export const zAddKnowledgeRelationshipHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zAddKnowledgeRelationshipPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * Linked
+ */
+export const zAddKnowledgeRelationshipResponse = zKnowledgeRelationship;
+
+export const zRemoveKnowledgeRelationshipHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zRemoveKnowledgeRelationshipPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+  relationshipId: z.uuid(),
+});
+
+/**
+ * Removed
+ */
+export const zRemoveKnowledgeRelationshipResponse = z.void();
+
+export const zListKnowledgeDependentsPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+export const zListKnowledgeDependentsQuery = z.object({
+  depth: z.int().gte(1).lte(5).optional().default(3),
+});
+
+/**
+ * The dependents, nearest first
+ */
+export const zListKnowledgeDependentsResponse = zKnowledgeDependents;
+
+export const zCreateKnowledgeAttachmentBody = zKnowledgeAttachmentRequest;
+
+export const zCreateKnowledgeAttachmentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zCreateKnowledgeAttachmentPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * Declared
+ */
+export const zCreateKnowledgeAttachmentResponse = zKnowledgeAttachmentCreated;
+
+export const zDeleteKnowledgeAttachmentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zDeleteKnowledgeAttachmentPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+  versionId: z.uuid(),
+  attachmentId: z.uuid(),
+});
+
+/**
+ * Removed
+ */
+export const zDeleteKnowledgeAttachmentResponse = z.void();
+
+export const zCompleteKnowledgeAttachmentPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+  versionId: z.uuid(),
+  attachmentId: z.uuid(),
+});
+
+/**
+ * Ready
+ */
+export const zCompleteKnowledgeAttachmentResponse = zKnowledgeAttachment;
+
+export const zGetKnowledgeAttachmentDownloadPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+  versionId: z.uuid(),
+  attachmentId: z.uuid(),
+});
+
+/**
+ * The download
+ */
+export const zGetKnowledgeAttachmentDownloadResponse =
+  zKnowledgeAttachmentDownload;
 
 export const zListKnowledgeAuditPath = z.object({
   organizationId: z.uuid(),

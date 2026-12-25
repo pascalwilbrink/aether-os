@@ -32,6 +32,7 @@ export const PLATFORM_PERMISSIONS = [
   'platform:read',
   'platform:manage',
   'model:invoke',
+  'files:manage',
 ] as const;
 
 /** What a platform service's client may exchange tokens for (Pistis). */

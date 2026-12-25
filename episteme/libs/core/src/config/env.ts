@@ -14,6 +14,27 @@ export const zEnv = z.object({
   RABBITMQ_URL: z.url({ protocol: /^amqps?$/ }),
   /** How often the relay publishes waiting events; 0 turns it off. */
   OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).default(1000),
+  /**
+   * How often reviews coming due and resources expiring are looked for
+   * (`KnowledgeSchedulesService`); 0 turns it off.
+   */
+  KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(60_000),
+  /**
+   * Loculus's API, where attachments are kept as the organization's own
+   * files (Episteme's token with `files:manage`); without it attaching a
+   * file is a 503.
+   */
+  LOCULUS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** How often files no attachment refers to are deleted in Loculus; 0 turns it off. */
+  KNOWLEDGE_FILE_SWEEP_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(60_000),
   /** Pistis, whose access tokens every request needs. */
   ...zAuthEnv.shape,
   /**

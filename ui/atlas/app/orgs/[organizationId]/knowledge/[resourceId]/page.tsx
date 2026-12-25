@@ -166,6 +166,26 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                     resource.scopes.map((s) => directory.scopeName(s)).join(", ") ||
                       "Wherever its owner is",
                   ],
+                  [
+                    "Review",
+                    resource.reviewIntervalDays
+                      ? `Every ${resource.reviewIntervalDays} days${resource.reviewDueAt ? `, next due ${shortDate(resource.reviewDueAt)}` : ""}`
+                      : "No schedule",
+                  ],
+                  [
+                    resource.status === "expired" ? "Expired" : "Expires",
+                    resource.expiresAt ? shortDate(resource.expiresAt) : "Never",
+                  ],
+                  ...(resource.supersededBy
+                    ? [
+                        [
+                          "Replaced by",
+                          <Link key="r" href={`/orgs/${organizationId}/knowledge/${resource.supersededBy}`} className="underline">
+                            Its replacement
+                          </Link>,
+                        ] as [string, React.ReactNode],
+                      ]
+                    : []),
                   ["Tags", resource.tags.join(", ") || "None"],
                   [
                     "Created",

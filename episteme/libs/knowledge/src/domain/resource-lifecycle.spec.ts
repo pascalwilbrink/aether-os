@@ -1,5 +1,6 @@
 import {
   nextResourceStatus,
+  nextReviewDue,
   RESOURCE_ACTIONS,
   RESOURCE_STATUSES,
   type ResourceStatus,
@@ -10,10 +11,18 @@ const ALLOWED: Record<string, ResourceStatus> = {
   'draft:archive': 'archived',
   'active:publish': 'active',
   'active:archive': 'archived',
+  'active:review_due': 'under_review',
+  'active:confirm_review': 'active',
+  'active:expire': 'expired',
+  'active:supersede': 'superseded',
   'under_review:publish': 'active',
   'under_review:archive': 'archived',
+  'under_review:confirm_review': 'active',
+  'under_review:expire': 'expired',
+  'under_review:supersede': 'superseded',
   'expired:publish': 'active',
   'expired:archive': 'archived',
+  'expired:supersede': 'superseded',
   'superseded:archive': 'archived',
 };
 
@@ -26,4 +35,14 @@ describe('resource lifecycle', () => {
       });
     }
   }
+});
+
+describe('nextReviewDue', () => {
+  it('is the interval after the date, or null without one', () => {
+    const from = new Date('2026-01-31T10:00:00.000Z');
+    expect(nextReviewDue(from, 30)?.toISOString()).toBe(
+      '2026-03-02T10:00:00.000Z',
+    );
+    expect(nextReviewDue(from, null)).toBeNull();
+  });
 });

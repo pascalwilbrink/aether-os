@@ -180,6 +180,7 @@ Notes:
   | `platform:read` | Reading any organization, project or membership (Pistis building token claims, Hephaestus resolving an organization it hasn't seen) |
   | `platform:manage` | Creating, suspending and activating organizations, and Pistis's user administration; for operator tooling until platform operators have their own principals |
   | `model:invoke` | Embeddings through Pylon charged to a project named in the path (Seshat, `pylon.md`) |
+  | `files:manage` | An organization's own files in Loculus, outside any project (Episteme's attachments, after it checked the person's access) |
 
   An endpoint accepts them only where it says so (`@PlatformAccess`); everywhere else a platform service's own token is refused.
 - **Creating an organization:** any user may, and becomes its first `owner` in the same transaction; a platform service needs `platform:manage` and the organization then has no owner until one is granted. Service accounts can't.

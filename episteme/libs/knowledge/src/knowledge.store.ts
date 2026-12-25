@@ -1,6 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, type Repository, type SelectQueryBuilder } from 'typeorm';
+import {
+  In,
+  LessThanOrEqual,
+  type Repository,
+  type SelectQueryBuilder,
+} from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -15,6 +20,9 @@ import {
 
 import {
   ConceptLookupMissEntity,
+  KnowledgeAttachmentEntity,
+  KnowledgeFileDeletionEntity,
+  KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
@@ -62,6 +70,8 @@ export class KnowledgeStore {
     private readonly reviews: Repository<KnowledgeReviewEntity>,
     @InjectRepository(ConceptLookupMissEntity)
     private readonly misses: Repository<ConceptLookupMissEntity>,
+    @InjectRepository(KnowledgeAttachmentEntity)
+    private readonly attachments: Repository<KnowledgeAttachmentEntity>,
   ) {}
 
   /** 404 unless it's in the organization; `lock` takes it `FOR UPDATE`. */
@@ -78,6 +88,28 @@ export class KnowledgeStore {
       throw new NotFoundException(`Resource ${resourceId} not found`);
     }
     return entity;
+  }
+
+  /** The organization's resources with these IDs (any missing are left out). */
+  resourcesByIds(
+    organizationId: string,
+    ids: readonly string[],
+  ): Promise<KnowledgeResourceEntity[]> {
+    return ids.length === 0
+      ? Promise.resolve([])
+      : this.resources.findBy({ organizationId, id: In([...ids]) });
+  }
+
+  /** The resource, or null when it isn't one of the organization's; `lock` takes it `FOR UPDATE`. */
+  findResource(
+    organizationId: string,
+    resourceId: string,
+    lock = false,
+  ): Promise<KnowledgeResourceEntity | null> {
+    return this.resources.findOne({
+      where: { id: resourceId, organizationId },
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
   }
 
   /** The version, locked, or null when it isn't one of the resource (in the organization). */
@@ -156,11 +188,177 @@ export class KnowledgeStore {
     await this.versions.save(entity);
   }
 
-  /** The resource with its versions and reviews (never-published resources only). */
+  /**
+   * The resource with its versions, reviews, attachments and links
+   * (never-published resources only); files no attachment refers to any
+   * more are queued for deletion in Loculus.
+   */
   async deleteResource(resourceId: string): Promise<void> {
+    const attachments = await this.attachments.findBy({ resourceId });
+    await this.attachments.delete({ resourceId });
+    await this.queueUnusedFiles(attachments);
+    await this.resources.manager
+      .createQueryBuilder()
+      .delete()
+      .from(KnowledgeRelationshipEntity)
+      .where('from_resource_id = :resourceId OR to_resource_id = :resourceId', {
+        resourceId,
+      })
+      .execute();
     await this.reviews.delete({ resourceId });
     await this.versions.delete({ resourceId });
     await this.resources.delete({ id: resourceId });
+  }
+
+  // ---------- attachments ----------
+
+  /** The version's attachments, oldest first. */
+  attachmentsOf(versionId: string): Promise<KnowledgeAttachmentEntity[]> {
+    return this.attachments.find({
+      where: { versionId },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+  }
+
+  /** The version's attachments that are ready, as the checksum covers them. */
+  async readyFiles(
+    versionId: string,
+  ): Promise<{ fileName: string; sha256: string }[]> {
+    return (await this.attachmentsOf(versionId)).filter(
+      (attachment) => attachment.status === 'ready',
+    );
+  }
+
+  /** 404 unless it's an attachment of the version. */
+  async attachment(
+    versionId: string,
+    attachmentId: string,
+  ): Promise<KnowledgeAttachmentEntity> {
+    const entity = await this.attachments.findOneBy({
+      id: attachmentId,
+      versionId,
+    });
+    if (!entity) {
+      throw new NotFoundException(`Attachment ${attachmentId} not found`);
+    }
+    return entity;
+  }
+
+  async insertAttachment(entity: KnowledgeAttachmentEntity): Promise<void> {
+    await this.attachments.insert(entity);
+  }
+
+  async saveAttachment(entity: KnowledgeAttachmentEntity): Promise<void> {
+    await this.attachments.save(entity);
+  }
+
+  async deleteAttachment(id: string): Promise<void> {
+    await this.attachments.delete({ id });
+  }
+
+  /** The resource's attachments, all of its versions'. */
+  attachmentsOfResource(
+    resourceId: string,
+  ): Promise<KnowledgeAttachmentEntity[]> {
+    return this.attachments.findBy({ resourceId });
+  }
+
+  async deleteAttachmentsOfResource(resourceId: string): Promise<void> {
+    await this.attachments.delete({ resourceId });
+  }
+
+  /**
+   * Queues the files of these (removed) attachments that no attachment
+   * refers to any more, for `KnowledgeFileSweeper` to delete in Loculus.
+   */
+  async queueUnusedFiles(
+    removed: readonly { fileId: string; organizationId: string }[],
+  ): Promise<void> {
+    const now = new Date();
+    const seen = new Set<string>();
+    for (const { fileId, organizationId } of removed) {
+      if (seen.has(fileId)) continue;
+      seen.add(fileId);
+      if (await this.attachments.existsBy({ fileId })) continue;
+      await this.resources.manager
+        .createQueryBuilder()
+        .insert()
+        .into(KnowledgeFileDeletionEntity)
+        .values({
+          fileId,
+          organizationId,
+          requestedAt: now,
+          attempts: 0,
+          lastError: null,
+          nextAttemptAt: now,
+        })
+        .orIgnore()
+        .execute();
+    }
+  }
+
+  /**
+   * A new draft starts with the ready attachments of the version it's based
+   * on, sharing their files; returns the copies.
+   */
+  async copyAttachments(
+    from: KnowledgeVersionEntity,
+    to: KnowledgeVersionEntity,
+  ): Promise<KnowledgeAttachmentEntity[]> {
+    const ready = (await this.attachmentsOf(from.id)).filter(
+      (attachment) => attachment.status === 'ready',
+    );
+    const copies = ready.map((attachment) => ({
+      ...attachment,
+      id: uuidv7(),
+      versionId: to.id,
+      createdAt: to.createdAt,
+    }));
+    if (copies.length > 0) await this.attachments.insert(copies);
+    return copies;
+  }
+
+  /** Up to `limit` files waiting to be deleted in Loculus whose turn it is. */
+  dueFileDeletions(
+    now: Date,
+    limit: number,
+  ): Promise<KnowledgeFileDeletionEntity[]> {
+    return this.resources.manager.find(KnowledgeFileDeletionEntity, {
+      where: { nextAttemptAt: LessThanOrEqual(now) },
+      order: { nextAttemptAt: 'ASC' },
+      take: limit,
+    });
+  }
+
+  async deleteFileDeletion(fileId: string): Promise<void> {
+    await this.resources.manager.delete(KnowledgeFileDeletionEntity, {
+      fileId,
+    });
+  }
+
+  async saveFileDeletion(entity: KnowledgeFileDeletionEntity): Promise<void> {
+    await this.resources.manager.save(KnowledgeFileDeletionEntity, entity);
+  }
+
+  // ---------- schedules ----------
+
+  /**
+   * Up to `limit` resources whose review or expiry is due at `now`, locked
+   * (`SKIP LOCKED`, so instances share the work).
+   */
+  dueResources(now: Date, limit: number): Promise<KnowledgeResourceEntity[]> {
+    return this.resources
+      .createQueryBuilder('resource')
+      .where(
+        `(resource.status = 'active' AND resource.review_due_at <= :now)
+         OR (resource.status IN ('active', 'under_review') AND resource.expires_at <= :now)`,
+        { now },
+      )
+      .orderBy('resource.id')
+      .limit(limit)
+      .setLock('pessimistic_write')
+      .setOnLocked('skip_locked')
+      .getMany();
   }
 
   /** The version's open review, if any, locked. */
@@ -355,7 +553,7 @@ export class KnowledgeStore {
       )
       .where('resource.organization_id = :organizationId', { organizationId })
       .andWhere(`resource.knowledge_type = 'concept'`)
-      .andWhere(`resource.status <> 'archived'`)
+      .andWhere(`resource.status IN ('active', 'under_review')`)
       .andWhere('resource.id <> :exceptResourceId', { exceptResourceId })
       .andWhere('version.labels[1] = :label', { label });
     query.andWhere(
@@ -540,7 +738,7 @@ export class KnowledgeStore {
           JOIN knowledge_versions version ON version.id = resource.published_version_id
           WHERE resource.organization_id = miss.organization_id
             AND resource.knowledge_type = 'concept'
-            AND resource.status <> 'archived'
+            AND resource.status IN ('active', 'under_review')
             AND miss.label = ANY(version.labels))`,
       );
     if (filter.projectId) {
@@ -566,20 +764,24 @@ export class KnowledgeStore {
       .getMany();
   }
 
-  /** The organization's published, unarchived concepts, joined to their published versions as `version`. */
+  /** The organization's current concepts (active or under review), joined to their published versions as `version`. */
   private conceptsQuery(
     organizationId: string,
   ): SelectQueryBuilder<KnowledgeResourceEntity> {
-    return this.resources
-      .createQueryBuilder('resource')
-      .innerJoin(
-        KnowledgeVersionEntity,
-        'version',
-        'version.id = resource.published_version_id',
-      )
-      .where('resource.organization_id = :organizationId', { organizationId })
-      .andWhere(`resource.knowledge_type = 'concept'`)
-      .andWhere(`resource.status <> 'archived'`);
+    return (
+      this.resources
+        .createQueryBuilder('resource')
+        .innerJoin(
+          KnowledgeVersionEntity,
+          'version',
+          'version.id = resource.published_version_id',
+        )
+        .where('resource.organization_id = :organizationId', { organizationId })
+        .andWhere(`resource.knowledge_type = 'concept'`)
+        // Authoritative only: an expired or superseded concept keeps its
+        // published version, readable, but isn't current.
+        .andWhere(`resource.status IN ('active', 'under_review')`)
+    );
   }
 
   /** The query's resources, each with its published version. */

@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Loculus API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    Files (`../docs/files.md`): Loculus keeps each project's files in
+    Files (`../docs/files.md`): Loculus keeps each project's files, and
+    files of the organization in no project for platform services (Episteme's
+    attachments, `/v1/organizations/{organizationId}/files`), in
     S3-compatible storage and issues signed URLs to upload and download
     them; the bytes never pass through Loculus.
 
@@ -190,6 +192,145 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
 
+  /v1/organizations/{organizationId}/files:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [files]
+      operationId: createOrganizationFile
+      x-permission: "`files:manage`: platform services only (Episteme's attachments)"
+      description: |
+        Declares a file of the organization, in no project, and returns
+        where to upload it. Only platform services call these paths, with
+        their own token: they decide who may read and change the file
+        (Episteme's attachments: `../episteme/CLAUDE.md`) and hand on the
+        signed URLs. Otherwise as a project's file: `pending` until it's
+        completed, deleted if it isn't within `PENDING_FILE_TTL_HOURS`,
+        refused in a suspended organization (`ORGANIZATION_SUSPENDED`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFileRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created, with its upload
+          headers:
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedFileResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/files/{fileId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/FileId"
+    get:
+      tags: [files]
+      operationId: getOrganizationFile
+      x-permission: "`files:manage`: platform services only (Episteme's attachments)"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [files]
+      operationId: deleteOrganizationFile
+      x-permission: "`files:manage`: platform services only (Episteme's attachments)"
+      description: Removes the file and its object (idempotent).
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Deleted, or gone already }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/files/{fileId}/upload:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/FileId"
+    get:
+      tags: [files]
+      operationId: getOrganizationFileUpload
+      x-permission: "`files:manage`: platform services only (Episteme's attachments)"
+      description: A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available). Refused in a suspended organization, as declaring is.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileUpload" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/files/{fileId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/FileId"
+    post:
+      tags: [files]
+      operationId: completeOrganizationFile
+      x-permission: "`files:manage`: platform services only (Episteme's attachments)"
+      description: |
+        Checks the uploaded object against the declaration (size and
+        SHA-256) and makes the file `available` (idempotent).
+        `FILE_UPLOAD_INCOMPLETE` when the object isn't there or differs.
+        A pending file isn't completed in a suspended organization; one
+        already available is still answered.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Available
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/files/{fileId}/download:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/FileId"
+    get:
+      tags: [files]
+      operationId: getOrganizationFileDownload
+      x-permission: "`files:manage`: platform services only (Episteme's attachments)"
+      description: |
+        A signed URL that downloads the file as an attachment, with its
+        name. `FILE_NOT_AVAILABLE` while it's pending.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileDownload" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+
 components:
   parameters:
     OrganizationId:
@@ -311,7 +452,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         organizationId: { type: string, format: uuid }
-        projectId: { type: string, format: uuid }
+        projectId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for an organization's file (platform services').
         fileName: { type: string }
         contentType: { type: string }
         sizeBytes: { type: integer, minimum: 0 }

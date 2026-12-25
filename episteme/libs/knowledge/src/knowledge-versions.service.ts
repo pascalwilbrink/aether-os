@@ -19,7 +19,12 @@ import { assertMatches, KnowledgeAccess } from './knowledge-access.service.js';
 import { KnowledgeAudit } from './knowledge-audit.service.js';
 import { resourceEvent } from './knowledge-events.js';
 import { storedContent } from './knowledge-resources.service.js';
-import { draftExists, notADraft, unknownVersion } from './knowledge.errors.js';
+import {
+  draftExists,
+  invalidTransition,
+  notADraft,
+  unknownVersion,
+} from './knowledge.errors.js';
 import { KnowledgeMapper } from './knowledge.mapper.js';
 import { KnowledgeStore } from './knowledge.store.js';
 
@@ -68,7 +73,7 @@ export class KnowledgeVersionsService {
       await this.store.resource(organizationId, resourceId),
       'read',
     );
-    return this.mapper.toVersionResponse(
+    return this.respond(
       await this.store.version(organizationId, resourceId, versionId),
     );
   }
@@ -91,14 +96,16 @@ export class KnowledgeVersionsService {
     this.access.assertCan(resource, 'draft');
     await this.access.assertWritable(resource);
     if (resource.openVersionId) throw draftExists();
+    // A superseded resource can only be archived.
+    if (resource.status === 'superseded') {
+      throw invalidTransition('A new version', resource.status);
+    }
     let content = request.content ?? null;
     let requestedFields = request.fields;
     const basedOnVersionId = request.basedOnVersionId ?? null;
+    let basedOn: KnowledgeVersionEntity | null = null;
     if (basedOnVersionId) {
-      const basedOn = await this.store.findVersion(
-        resourceId,
-        basedOnVersionId,
-      );
+      basedOn = await this.store.findVersion(resourceId, basedOnVersionId);
       if (!basedOn) throw unknownVersion(basedOnVersionId);
       content ??= basedOn.content;
       if (requestedFields === undefined) requestedFields = basedOn.fields;
@@ -129,7 +136,12 @@ export class KnowledgeVersionsService {
       state: 'draft',
       content: stored,
       ...fields,
-      checksum: checksumOf(stored, fields.fields),
+      // The draft starts with the ready attachments of the version it's based on.
+      checksum: checksumOf(
+        stored,
+        fields.fields,
+        basedOn ? await this.store.readyFiles(basedOn.id) : [],
+      ),
       changeSummary: request.changeSummary ?? null,
       basedOnVersionId,
       authoredBy: actor,
@@ -146,6 +158,7 @@ export class KnowledgeVersionsService {
     resource.version += 1;
     resource.updatedAt = now;
     await this.store.insertVersion(version);
+    if (basedOn) await this.store.copyAttachments(basedOn, version);
     await this.store.saveResource(resource);
     await this.audit.record({
       organizationId,
@@ -164,7 +177,7 @@ export class KnowledgeVersionsService {
         version: this.mapper.toVersionSnapshot(version),
       }),
     );
-    return this.mapper.toVersionResponse(version);
+    return this.respond(version);
   }
 
   /** A draft's content and change summary, by its author or the resource's owners and maintainers. */
@@ -203,13 +216,17 @@ export class KnowledgeVersionsService {
       changeSummary === version.changeSummary &&
       canonicalJson(fields.fields) === canonicalJson(version.fields)
     ) {
-      return this.mapper.toVersionResponse(version);
+      return this.respond(version);
     }
     const now = new Date();
     version.content = content;
     version.fields = fields.fields;
     version.labels = fields.labels;
-    version.checksum = checksumOf(content, fields.fields);
+    version.checksum = checksumOf(
+      content,
+      fields.fields,
+      await this.store.readyFiles(version.id),
+    );
     version.changeSummary = changeSummary;
     version.revision += 1;
     version.updatedAt = now;
@@ -228,7 +245,15 @@ export class KnowledgeVersionsService {
       },
       at: now,
     });
-    return this.mapper.toVersionResponse(version);
+    return this.respond(version);
+  }
+
+  /** The version with its attachments. */
+  async respond(version: KnowledgeVersionEntity): Promise<Response> {
+    return this.mapper.toVersionResponse(
+      version,
+      await this.store.attachmentsOf(version.id),
+    );
   }
 
   async diff(
