@@ -8,6 +8,7 @@
   "scripts": {
     "flow": "node src/flow.ts",
     "vocabulary-experiment": "node src/vocabulary-experiment.ts",
+    "vocabulary-seed": "node src/vocabulary-seed.ts",
     "browser": "playwright test",
     "build": "tsc -p tsconfig.json",
     "lint": "oxlint --type-aware src/ browser/",

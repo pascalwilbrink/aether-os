@@ -24,6 +24,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 import { configFrom } from './config.ts';
 import { call, eventually } from './http.ts';
@@ -46,7 +47,8 @@ interface AgentVersion {
 interface Evaluation {
   id: string;
   status: 'running' | 'completed' | 'cancelled';
-  costUsd: number | null;
+  /** Kriterion's `Usd`: a decimal string. */
+  costUsd: string | null;
   suiteVersion: number;
 }
 
@@ -111,7 +113,8 @@ async function makeArms(
   return arms;
 }
 
-async function main(env = process.env) {
+/** Runs the experiment with the configuration in `env`; resolves to the report's path. */
+export async function runExperiment(env: NodeJS.ProcessEnv): Promise<string> {
   const config = configFrom(env);
   const kriterion = (env.KRITERION_URL ?? 'http://localhost:3018').replace(
     /\/+$/,
@@ -127,7 +130,11 @@ async function main(env = process.env) {
       'E2E_REPETITIONS must be 2 to 5: the rule needs the run-to-run spread',
     );
   }
-  const maxCostUsd = Number(env.E2E_MAX_COST_USD ?? 5);
+  // Kriterion takes dollars as a decimal string (`Usd`).
+  const maxCostUsd = env.E2E_MAX_COST_USD ?? '5';
+  if (!/^\d{1,9}(\.\d{1,6})?$/.test(maxCostUsd)) {
+    throw new Error('E2E_MAX_COST_USD must be dollars, such as 5 or 2.50');
+  }
   const prefix = env.E2E_VOCABULARY_CASE_PREFIX ?? 'vocabulary.';
   const timeoutMs = Number(env.E2E_EXPERIMENT_TIMEOUT_MS ?? 60 * 60_000);
   const reportPath = env.E2E_REPORT ?? 'vocabulary-experiment.json';
@@ -167,6 +174,9 @@ async function main(env = process.env) {
       );
     }
     arms = await makeArms(agora, token, agentId, source);
+    // Hephaestus copies Agora's versions from its events (within a second or
+    // so); a task for a version it doesn't know yet is refused.
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
   }
 
   // 2. One evaluation per arm on the same suite version.
@@ -217,7 +227,7 @@ async function main(env = process.env) {
         `! ${arm}: cancelled (its cost limit?); its results so far count`,
       );
     }
-    const usage = await call<{ costUsd: number | null }>(
+    const usage = await call<{ costUsd: string | null }>(
       'GET',
       `${evaluations}/${evaluation.id}/usage`,
       { token },
@@ -233,7 +243,11 @@ async function main(env = process.env) {
       results.push(...page.items);
       cursor = page.nextCursor;
     } while (cursor);
-    runs.push({ arm, results, costUsd: usage.costUsd });
+    runs.push({
+      arm,
+      results,
+      costUsd: usage.costUsd === null ? null : Number(usage.costUsd),
+    });
     evaluationIds[arm] = evaluation.id;
   }
 
@@ -253,6 +267,20 @@ async function main(env = process.env) {
     );
   }
   console.log(`\nRecommended: ${decision.recommended}`);
+  // A run where the platform failed (no model key, the judge refused) says
+  // nothing about the arms.
+  const broken = runs.flatMap((r) =>
+    r.results.filter(
+      (result) =>
+        (result as { failureReason?: string | null }).failureReason ===
+        'infrastructure',
+    ),
+  ).length;
+  if (broken > 0) {
+    console.warn(
+      `! ${broken} results failed for the platform's reasons (failureReason "infrastructure": a model key missing, the judge refused): the numbers above don't measure the arms. Look at one task's execution in Iris.`,
+    );
+  }
   await writeFile(
     reportPath,
     JSON.stringify(
@@ -270,9 +298,12 @@ async function main(env = process.env) {
     ),
   );
   console.log(`Report: ${reportPath}`);
+  return reportPath;
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  runExperiment(process.env).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

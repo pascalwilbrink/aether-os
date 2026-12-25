@@ -1,3 +1,5 @@
 test-results/
 playwright-report/
 vocabulary-experiment*.json
+vocabulary-seed.env
+vocabulary-seed.json

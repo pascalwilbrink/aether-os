@@ -525,6 +525,8 @@ Unless Kriterion's numbers show the gains, nothing past the two tools is built. 
    Terms looked up that had no concept are the vocabulary's to-do list.
 4. **A decision rule, agreed before running it:** an arm is kept only if it improves the vocabulary cases by a margin larger than the run-to-run spread, measured with Kriterion's repetitions, without making the control cases worse. Its cost has to be worth it: (d) has to beat (b) clearly to justify its tokens.
 
+**Running it** (`../e2e/CLAUDE.md`, The vocabulary experiment): `pnpm vocabulary-seed` makes a demo organization to run it on before a real one has a suite: a freight company's 20 concepts whose meanings a model can't guess (a *P1* is only tracking down for more than 15 minutes, a *credit* is never cash), published; a judge (Kriterion's evaluator, the criterion stating the right answer and the rule it follows from, since the judge doesn't see the vocabulary); and a suite of 12 `vocabulary.*` cases and 4 `control.*` ones (`../e2e/src/vocabulary/demo.ts`). With a model key and Hephaestus's `AGENT_RUNTIME=mastra`, `--run` gives the first numbers. No results are recorded yet.
+
 ### Export, events, Atlas and Iris
 
 - **Events:** nothing new. `knowledge-version.published` and the resource events carry concepts like any resource, with IDs only (built that way: Seshat reads a version's `fields` with `GET …/versions/{id}`, as it reads its content).
@@ -722,7 +724,7 @@ Settle each one before the code that depends on it, and record the answer here (
 4. **Reviews and approvals** (built), with the "people approve, agents propose" rule.
 5. **The Seshat contract** (built, but re-indexing on request): indexing on publication, withdrawal, status back. Seshat keeps search.
 6. **Taxonomy and metadata schemas**, then **relationships**.
-7. **Concepts** (Concepts, above; built up to the experiment): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, the export, imports, missed lookups, the four arms and the experiment's script. Next: running it on a real organization's suite, then making the winning arm the default.
+7. **Concepts** (Concepts, above; built up to the experiment): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, the export, imports, missed lookups, the four arms, the experiment's script and its demo organization (`pnpm vocabulary-seed`). Next: running it with a model on the demo, then on a real organization's suite, then making the winning arm the default.
 8. **Attachments and file content** through Loculus.
 9. **Scheduled reviews and expiry** (the poller), with events for Kerykes.
 10. **The migration from Seshat** (open question 2), with Iris, Atlas and Hephaestus's tools moved over.
