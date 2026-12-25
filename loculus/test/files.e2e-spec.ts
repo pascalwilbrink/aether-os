@@ -241,6 +241,48 @@ describe('Files (e2e)', () => {
     expect((await fetch(url)).status).toBe(404);
   });
 
+  it("keeps an organization's own files for platform services with files:manage", async () => {
+    const episteme = await asPlatform(app, ['platform:read', 'files:manage']);
+    const own = `/v1/organizations/${orgId}/files`;
+    const created = await episteme.post(own).send(declare(PAGE)).expect(201);
+    const { file, upload } = created.body;
+    expect(created.headers.location).toBe(`${own}/${file.id}`);
+    expect(file).toMatchObject({ organizationId: orgId, projectId: null });
+    expect(upload.url).toContain(`/orgs/${orgId}/files/${file.id}?`);
+
+    expect((await put(upload, PAGE)).status).toBe(200);
+    await episteme.post(`${own}/${file.id}/complete`).expect(200);
+    const link = await episteme.get(`${own}/${file.id}/download`).expect(200);
+    expect(
+      Buffer.from(await (await fetch(link.body.url)).arrayBuffer()),
+    ).toEqual(PAGE);
+    expect(
+      (await episteme.get(`${own}/${file.id}/upload`).expect(409)).body.code,
+    ).toBe('FILE_NOT_PENDING');
+
+    // Nobody else: not people, not tasks, not platform readers; and it's no
+    // project's file.
+    const owner = await asMember(app, orgId, ['owner']);
+    await owner.post(own).send(declare(PAGE)).expect(403);
+    await owner.get(`${own}/${file.id}`).expect(403);
+    await (
+      await asPlatform(app, ['platform:read'])
+    )
+      .get(`${own}/${file.id}`)
+      .expect(403);
+    await task.get(`${files}/${file.id}`).expect(404);
+    // A project's file isn't the organization's.
+    const projectFile = (await task.post(files).send(declare(PAGE)).expect(201))
+      .body.file;
+    await episteme.get(`${own}/${projectFile.id}`).expect(404);
+
+    await episteme.delete(`${own}/${file.id}`).expect(204);
+    await episteme.get(`${own}/${file.id}`).expect(404);
+    expect(
+      await app.get(ObjectStorage).inspect(`orgs/${orgId}/files/${file.id}`),
+    ).toBeNull();
+  });
+
   it("says so when the object store doesn't answer", async () => {
     await app.close();
     app = await createApp((builder) =>

@@ -5,10 +5,11 @@ import { ActionButton } from "@/app/components/action-forms";
 import {
   getKnowledgeResource,
   listKnowledgeAudit,
+  listKnowledgeResources,
   listKnowledgeVersions,
 } from "@/lib/api/episteme";
 import { requireOrganization } from "@/lib/auth/current";
-import { auditSentence, scopeFieldsOf } from "@/lib/episteme";
+import { auditSentence, dateValue, scopeFieldsOf } from "@/lib/episteme";
 import { formatTime } from "@/lib/tasks";
 
 import { deleteResourceAction } from "../../actions";
@@ -16,8 +17,10 @@ import { loadDirectory } from "../../directory";
 import {
   ArchiveForm,
   MetadataForm,
+  ScheduleForm,
   ScopesForm,
   StewardsForm,
+  SupersedeForm,
 } from "../../knowledge-forms";
 
 type Props =
@@ -39,14 +42,22 @@ async function Settings({ params }: Props) {
     organizationId,
     `${path}/settings`,
   );
-  const [resource, audit, versions, directory] = await Promise.all([
-    getKnowledgeResource(token, organizationId, resourceId),
-    listKnowledgeAudit(token, organizationId, resourceId),
-    listKnowledgeVersions(token, organizationId, resourceId),
-    loadDirectory(token, organizationId),
-  ]);
+  const [resource, audit, versions, directory, published] = await Promise.all(
+    [
+      getKnowledgeResource(token, organizationId, resourceId),
+      listKnowledgeAudit(token, organizationId, resourceId),
+      listKnowledgeVersions(token, organizationId, resourceId),
+      loadDirectory(token, organizationId),
+      // What can replace it: the organization's published resources.
+      listKnowledgeResources(token, organizationId, { status: "active" }),
+    ],
+  );
   const ref = { organizationId, resourceId, version: resource.version };
   const archived = resource.status === "archived";
+  const superseded = resource.status === "superseded";
+  const replacements = published.items
+    .filter((other) => other.id !== resourceId)
+    .map((other) => ({ id: other.id, name: other.title }));
   const numbers = new Map(versions.items.map((v) => [v.id, v.number]));
   // The forms start again from what's stored after every save (a new `version`).
   const key = String(resource.version);
@@ -103,6 +114,40 @@ async function Settings({ params }: Props) {
               stewards={resource.stewards}
             />
           </section>
+
+          {superseded ? null : (
+            <section className="space-y-3">
+              <h2 className="font-medium">Reviews and expiry</h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                Once published, it&apos;s due for review every so many days
+                (it stays authoritative, flagged, until someone confirms it or
+                publishes a new version), and expires after the date given (no
+                longer authoritative, until a new version is published). Its
+                owners are told.
+              </p>
+              <ScheduleForm
+                key={key}
+                resource={ref}
+                start={{
+                  reviewIntervalDays: resource.reviewIntervalDays
+                    ? String(resource.reviewIntervalDays)
+                    : "",
+                  expiresAt: dateValue(resource.expiresAt),
+                }}
+              />
+            </section>
+          )}
+
+          {superseded || !resource.publishedVersion ? null : (
+            <section className="space-y-3">
+              <h2 className="font-medium">Replace it</h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                When another published resource takes its place: this one
+                stops being authoritative and is linked from its replacement.
+              </p>
+              <SupersedeForm resource={ref} candidates={replacements} />
+            </section>
+          )}
 
           <section className="space-y-3">
             <h2 className="font-medium">

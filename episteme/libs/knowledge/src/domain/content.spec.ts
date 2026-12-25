@@ -34,6 +34,17 @@ describe('content with fields', () => {
     expect(checksumOf('x', { a: 1 })).not.toBe(checksumOf('x', { a: 2 }));
   });
 
+  it('covers ready attachments, in any order, only when there are some', () => {
+    const a = { fileName: 'a.pdf', sha256: 'a'.repeat(64) };
+    const b = { fileName: 'b.pdf', sha256: 'b'.repeat(64) };
+    expect(checksumOf('x', null, [])).toBe(checksumOf('x'));
+    expect(checksumOf('x', null, [a, b])).toBe(checksumOf('x', null, [b, a]));
+    expect(checksumOf('x', null, [a])).not.toBe(checksumOf('x'));
+    expect(checksumOf('x', null, [a])).not.toBe(
+      checksumOf('x', null, [{ ...a, fileName: 'renamed.pdf' }]),
+    );
+  });
+
   it('diffs fields above the Markdown', () => {
     const diff = unifiedDiff(
       { number: 1, content: 'same', fields: { definition: 'Old.' } },

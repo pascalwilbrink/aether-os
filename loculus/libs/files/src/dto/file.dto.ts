@@ -9,6 +9,8 @@ import {
   zGetFilePath,
   zListFilesPath,
   zListFilesQuery,
+  zCreateOrganizationFilePath,
+  zGetOrganizationFilePath,
 } from '@loculus/core';
 
 /** `:organizationId` and `:projectId`. */
@@ -22,3 +24,11 @@ export class FileResponse extends createZodDto(zFileResponse) {}
 export class FileUpload extends createZodDto(zFileUpload) {}
 export class FileDownload extends createZodDto(zFileDownload) {}
 export class FilePage extends createZodDto(zFilePage) {}
+/** `:organizationId` (the organization's own files). */
+export class OrganizationFilesParams extends createZodDto(
+  zCreateOrganizationFilePath,
+) {}
+/** `:organizationId` and `:fileId`. */
+export class OrganizationFileParams extends createZodDto(
+  zGetOrganizationFilePath,
+) {}

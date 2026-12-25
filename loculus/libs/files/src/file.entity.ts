@@ -11,7 +11,7 @@ const bigintAsNumber = {
 };
 
 /**
- * A project's file (docs/files.md): what was declared, where its bytes are
+ * A project's file, or the organization's own (docs/files.md): what was declared, where its bytes are
  * (`objectKey`, in the bucket), and whether its upload was completed.
  */
 @Entity({ name: 'files' })
@@ -41,10 +41,14 @@ export class FileEntity {
   @Column({ type: 'uuid' })
   organizationId: string;
 
-  @Column({ type: 'uuid' })
-  projectId: string;
+  /** Null for one of the organization's own files (Episteme's attachments). */
+  @Column({ type: 'uuid', nullable: true })
+  projectId: string | null;
 
-  /** `orgs/{organizationId}/projects/{projectId}/files/{id}`. */
+  /**
+   * `orgs/{organizationId}/projects/{projectId}/files/{id}`, or
+   * `orgs/{organizationId}/files/{id}` for the organization's own.
+   */
   @Column({ type: 'text', unique: true })
   objectKey: string;
 

@@ -83,3 +83,45 @@ export const conceptInUse = (ids: readonly string[]) =>
     `Published concepts name it as broader (${ids.join(', ')}): their next versions have to drop it first.`,
     'CONCEPT_IN_USE',
   );
+
+export const unknownResource = (id: string) =>
+  new KnowledgeError(
+    `Resource ${id} isn't one this resource can be linked to or superseded by.`,
+    'UNKNOWN_RESOURCE',
+  );
+
+export const relationshipExists = () =>
+  new KnowledgeError(
+    'The resource already has this link.',
+    'RELATIONSHIP_EXISTS',
+  );
+
+export const relationshipCycle = (type: string) =>
+  new KnowledgeError(
+    `The other resource already leads back to this one through ${type} links.`,
+    'RELATIONSHIP_CYCLE',
+  );
+
+export const attachmentsPending = () =>
+  new KnowledgeError(
+    'Complete or remove the attachments still being uploaded before submitting.',
+    'ATTACHMENTS_PENDING',
+  );
+
+export const tooManyAttachments = (max: number) =>
+  new KnowledgeError(
+    `A version has at most ${max} attachments.`,
+    'TOO_MANY_ATTACHMENTS',
+  );
+
+export const attachmentNotReady = () =>
+  new KnowledgeError(
+    "The attachment's upload hasn't been completed.",
+    'NOT_READY',
+  );
+
+export const uploadIncomplete = () =>
+  new KnowledgeError(
+    "The file hasn't been uploaded yet, or isn't what was declared.",
+    'UPLOAD_INCOMPLETE',
+  );

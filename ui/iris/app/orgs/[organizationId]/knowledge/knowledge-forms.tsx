@@ -11,6 +11,7 @@ import {
 
 import {
   KNOWLEDGE_TYPES,
+  RELATIONSHIP_TYPES,
   STEWARD_ROLES,
   type Steward,
   type StewardRole,
@@ -20,8 +21,13 @@ import {
   type FormState,
   type ResourceRef,
   type VersionRef,
+  addRelationshipAction,
   archiveResourceAction,
+  attachFilesAction,
+  confirmReviewAction,
   createResourceAction,
+  setScheduleAction,
+  supersedeAction,
   decideVersionAction,
   publishVersionAction,
   saveDraftAction,
@@ -830,6 +836,205 @@ export function ArchiveForm({ resource }: { resource: ResourceRef }) {
           className={secondaryButtonClass}
         >
           {pending ? "Archiving…" : "Archive"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The published version is still right (when its review is due). */
+export function ConfirmReviewForm({ resource }: { resource: ResourceRef }) {
+  return (
+    <CommentForm
+      action={confirmReviewAction.bind(null, resource)}
+      label="Confirm it's still right"
+      pendingLabel="Confirming…"
+      placeholder="A note for the record (optional)"
+      primary
+    />
+  );
+}
+
+/** How often it's reviewed, and when it expires. */
+export function ScheduleForm({
+  resource,
+  start,
+}: {
+  resource: ResourceRef;
+  start: { reviewIntervalDays: string; expiresAt: string };
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    setScheduleAction.bind(null, resource),
+    {},
+  );
+  const values = state.values ?? start;
+  return (
+    <form action={action} className="space-y-3">
+      <Notice state={state} />
+      <div className="flex flex-wrap gap-4">
+        <label className="space-y-1 text-sm">
+          <span className="block">Review every (days)</span>
+          <input
+            name="reviewIntervalDays"
+            type="number"
+            min={1}
+            max={3650}
+            defaultValue={values.reviewIntervalDays}
+            placeholder="Never"
+            className={`${inputClass} w-40`}
+          />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="block">Expires after</span>
+          <input
+            name="expiresAt"
+            type="date"
+            defaultValue={values.expiresAt}
+            className={`${inputClass} w-48`}
+          />
+        </label>
+      </div>
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving…" : "Save the schedule"}
+      </button>
+    </form>
+  );
+}
+
+/** Replaced by another published resource. */
+export function SupersedeForm({
+  resource,
+  candidates,
+}: {
+  resource: ResourceRef;
+  candidates: Choice[];
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    supersedeAction.bind(null, resource),
+    {},
+  );
+  const values = state.values ?? {};
+  if (candidates.length === 0)
+    return (
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        No other published resource of the organization to replace it with.
+      </p>
+    );
+  return (
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (
+          !confirm(
+            "Replace it? It stops being authoritative, Seshat stops returning it, and from then on it can only be archived.",
+          )
+        )
+          event.preventDefault();
+      }}
+      className="space-y-2"
+    >
+      <Notice state={state} />
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          name="byResourceId"
+          defaultValue={values.byResourceId ?? ""}
+          className={`${inputClass} max-w-xs`}
+        >
+          <option value="">Replaced by…</option>
+          {candidates.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.name}
+            </option>
+          ))}
+        </select>
+        <input
+          name="reason"
+          maxLength={2000}
+          defaultValue={values.reason}
+          placeholder="Why (optional)"
+          className={`${inputClass} max-w-xs`}
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          className={secondaryButtonClass}
+        >
+          {pending ? "Replacing…" : "Replace it"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** A link from this resource to another the person can read. */
+export function RelationshipForm({
+  resource,
+  candidates,
+}: {
+  resource: ResourceRef;
+  candidates: Choice[];
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    addRelationshipAction.bind(null, resource),
+    {},
+  );
+  const values = state.values ?? {};
+  return (
+    <form action={action} className="space-y-2">
+      <Notice state={state} />
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          name="type"
+          defaultValue={values.type ?? "depends_on"}
+          className={`${inputClass} w-44`}
+        >
+          {RELATIONSHIP_TYPES.map((type) => (
+            <option key={type.value} value={type.value}>
+              {type.outgoing}
+            </option>
+          ))}
+        </select>
+        <select
+          name="toResourceId"
+          defaultValue={values.toResourceId ?? ""}
+          className={`${inputClass} max-w-xs`}
+        >
+          <option value="">Which resource…</option>
+          {candidates.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={pending}
+          className={secondaryButtonClass}
+        >
+          {pending ? "Linking…" : "Add the link"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Files attached to a draft (kept in Loculus, part of what's reviewed). */
+export function AttachFilesForm({ version }: { version: VersionRef }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    attachFilesAction.bind(null, version),
+    {},
+  );
+  return (
+    <form action={action} className="space-y-2">
+      <Notice state={state} />
+      <div className="flex flex-wrap items-center gap-2">
+        <input name="files" type="file" multiple className="text-sm" />
+        <button
+          type="submit"
+          disabled={pending}
+          className={secondaryButtonClass}
+        >
+          {pending ? "Uploading…" : "Attach"}
         </button>
       </div>
     </form>

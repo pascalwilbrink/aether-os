@@ -7,7 +7,10 @@ import {
 
 import {
   ConceptLookupMissEntity,
+  KnowledgeAttachmentEntity,
   KnowledgeAuditEntity,
+  KnowledgeFileDeletionEntity,
+  KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
@@ -21,6 +24,9 @@ export const entities = [
   KnowledgeReviewEntity,
   KnowledgeAuditEntity,
   ConceptLookupMissEntity,
+  KnowledgeRelationshipEntity,
+  KnowledgeAttachmentEntity,
+  KnowledgeFileDeletionEntity,
   PersonEntity,
   OutboxMessageEntity,
   InboxMessageEntity,

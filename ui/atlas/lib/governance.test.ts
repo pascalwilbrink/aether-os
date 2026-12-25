@@ -90,6 +90,11 @@ describe("attentionOf", () => {
       "Approved, not published",
     ]);
     expect(attentionOf(resource("a", { status: "expired" }), NOW)).toEqual(["Expired"]);
+    const inDays = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString();
+    expect(attentionOf(resource("a", { status: "active", expiresAt: inDays(10) }), NOW)).toEqual([
+      "Expires in 10 days",
+    ]);
+    expect(attentionOf(resource("a", { status: "active", expiresAt: inDays(30) }), NOW)).toEqual([]);
   });
 
   it("never flags archived knowledge", () => {

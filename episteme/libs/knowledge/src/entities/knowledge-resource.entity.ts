@@ -22,6 +22,13 @@ export type Actor = ApiTypes.Actor;
   'ck_knowledge_resources_owner',
   'project_id IS NULL OR department_id IS NULL',
 )
+// The poller's work: reviews coming due, resources expiring.
+@Index('ix_knowledge_resources_review_due_at', ['reviewDueAt'], {
+  where: `status = 'active' AND review_due_at IS NOT NULL`,
+})
+@Index('ix_knowledge_resources_expires_at', ['expiresAt'], {
+  where: `status IN ('active', 'under_review') AND expires_at IS NOT NULL`,
+})
 // The organization's resources, most recently updated first.
 @Index('ix_knowledge_resources_organization_updated_at_id', [
   'organizationId',
@@ -83,6 +90,26 @@ export class KnowledgeResourceEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   archivedAt: Date | null;
+
+  /** Days between reviews; null for no schedule. */
+  @Column({ type: 'integer', nullable: true })
+  reviewIntervalDays: number | null;
+
+  /** When the next review is due: the interval after the last publication or confirmation. */
+  @Column({ type: 'timestamptz', nullable: true })
+  reviewDueAt: Date | null;
+
+  /** When a version was last published or a person last confirmed it. */
+  @Column({ type: 'timestamptz', nullable: true })
+  lastReviewedAt: Date | null;
+
+  /** When it stops being authoritative; null for never. */
+  @Column({ type: 'timestamptz', nullable: true })
+  expiresAt: Date | null;
+
+  /** The resource that replaced it, once `superseded`. */
+  @Column({ type: 'uuid', nullable: true })
+  supersededBy: string | null;
 
   @Column({ type: 'jsonb' })
   createdBy: Actor;

@@ -17,12 +17,13 @@ export class TenancyService {
   constructor(private readonly polis: PolisClient) {}
 
   /**
+   * For a project's file (or, with `projectId` null, the organization's):
    * 404 for an organization or project Polis doesn't know,
    * `ORGANIZATION_SUSPENDED` and `PROJECT_ARCHIVED`.
    */
-  async assertProjectAcceptsUploads(
+  async assertAcceptsUploads(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
   ): Promise<void> {
     const organization = await this.polis.getOrganization(organizationId);
     if (!organization) {
@@ -31,6 +32,8 @@ export class TenancyService {
     if (organization.status === 'suspended') {
       throw new OrganizationSuspendedError(organizationId);
     }
+    // The organization's own file.
+    if (projectId === null) return;
     const project = await this.polis.getProject(organizationId, projectId);
     if (!project || project.organizationId !== organizationId) {
       throw new NotFoundException(`Project ${projectId} not found`);

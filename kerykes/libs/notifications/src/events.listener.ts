@@ -46,6 +46,12 @@ export class EventsListener {
     await this.notifications.notify('kairos', event);
   }
 
+  @OnDomainEvent('episteme.knowledge-resource.review-due')
+  @OnDomainEvent('episteme.knowledge-resource.expired')
+  async onEpistemeEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('episteme', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   @OnDomainEvent('polis.person-invitation.accepted')

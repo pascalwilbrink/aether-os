@@ -24,4 +24,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Loculus's API: the organization's files behind AttachmentFiles
+  // (libs/knowledge), with Episteme's own token (`files:manage`).
+  {
+    input: 'node_modules/@aether-os/contracts/loculus.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/loculus/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

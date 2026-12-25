@@ -10,18 +10,42 @@ export function canonicalContent(content: string): string {
   return content.replace(/\r\n?/g, '\n');
 }
 
+/** An attachment as the checksum covers it. */
+export interface ChecksummedFile {
+  fileName: string;
+  sha256: string;
+}
+
 /**
  * SHA-256 of the canonical content, hex: what approvals and indexing are
  * keyed by. A version with fields (a concept's) covers their canonical JSON
- * too, before the Markdown; without fields it's the Markdown's alone, as it
- * always was.
+ * too, before the Markdown, and one with ready attachments their names and
+ * SHA-256s (sorted) after it; without either it's the Markdown's alone, as
+ * it always was.
  */
-export function checksumOf(content: string, fields: unknown = null): string {
+export function checksumOf(
+  content: string,
+  fields: unknown = null,
+  files: readonly ChecksummedFile[] = [],
+): string {
   const hash = createHash('sha256');
   if (fields !== null && fields !== undefined) {
     hash.update(canonicalJson(fields)).update('\n\u0000\n');
   }
-  return hash.update(canonicalContent(content)).digest('hex');
+  hash.update(canonicalContent(content));
+  if (files.length > 0) {
+    const sorted = files
+      .map(({ fileName, sha256 }) => ({ fileName, sha256 }))
+      .sort((a, b) =>
+        a.sha256 === b.sha256
+          ? a.fileName.localeCompare(b.fileName)
+          : a.sha256 < b.sha256
+            ? -1
+            : 1,
+      );
+    hash.update('\n\u0000\n').update(canonicalJson(sorted));
+  }
+  return hash.digest('hex');
 }
 
 /** JSON with object keys sorted, so equal values always serialize alike. */

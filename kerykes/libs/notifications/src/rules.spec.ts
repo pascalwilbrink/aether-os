@@ -466,4 +466,69 @@ describe('notification rules', () => {
     expect(planFor(event('task.created', {}), 'hephaestus')).toBeNull();
     expect(planFor(event('task.failed', {}), 'polis')).toBeNull();
   });
+
+  describe('knowledge in Episteme', () => {
+    const RESOURCE = '0193a1b2-c3d4-7e5f-8a9b-000000000010';
+    const resource = (projectId: string | null) => ({
+      id: RESOURCE,
+      organizationId: ORG,
+      projectId,
+      departmentId: null,
+      knowledgeType: 'architecture_decision',
+      status: 'under_review',
+      stewards: [
+        { role: 'owner', personId: 'p-owner' },
+        { role: 'approver', personId: 'p-approver' },
+        { role: 'owner', personId: 'p-owner-2' },
+      ],
+      publishedVersionId: 'v1',
+      latestVersionNumber: 1,
+    });
+
+    it("tells a resource's owners its review is due, once per due date, without its title", () => {
+      const plan = planFor(
+        event(
+          'knowledge-resource.review-due',
+          { resource: resource(null), reviewDueAt: '2027-01-31T09:00:00.000Z' },
+          { projectId: null },
+        ),
+        'episteme',
+      )!;
+      expect(plan).toMatchObject({
+        type: 'knowledge_review_due',
+        projectId: null,
+        audience: { kind: 'persons', personIds: ['p-owner', 'p-owner-2'] },
+        requires: { organization: 'org:knowledge:read' },
+        link: `/orgs/${ORG}/knowledge/${RESOURCE}`,
+        groupKey: `knowledge-review:${RESOURCE}:2027-01-31T09:00:00.000Z`,
+        email: true,
+      });
+      expect(plan.render(null)).toEqual({
+        title: 'An architecture decision you own is due for review',
+        body: "An architecture decision you own was due for its review on 2027-01-31. Confirm it's still right, or publish a new version.",
+      });
+    });
+
+    it("tells a project's resource's owners it expired, under the project's permission", () => {
+      const plan = planFor(
+        event('knowledge-resource.expired', {
+          resource: {
+            ...resource(PROJECT),
+            knowledgeType: 'policy',
+            status: 'expired',
+          },
+          expiresAt: '2027-02-01T00:00:00.000Z',
+          withdrawnVersionId: 'v1',
+        }),
+        'episteme',
+      )!;
+      expect(plan).toMatchObject({
+        type: 'knowledge_expired',
+        projectId: PROJECT,
+        requires: { project: 'knowledge:read' },
+        groupKey: `knowledge-expired:${RESOURCE}:2027-02-01T00:00:00.000Z`,
+      });
+      expect(plan.render('Website').title).toBe('A policy you own has expired');
+    });
+  });
 });

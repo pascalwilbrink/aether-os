@@ -32,6 +32,8 @@ const PROJECT_PERMISSIONS: Partial<
   work_assigned: 'work:read',
   work_review_requested: 'work:write',
   workflow_approval_requested: 'task:approve',
+  knowledge_review_due: 'knowledge:read',
+  knowledge_expired: 'knowledge:read',
 };
 
 /**
@@ -47,6 +49,8 @@ const ORGANIZATION_PERMISSIONS: Partial<
   work_assigned: 'org:work:read',
   invitation_accepted: 'member:manage',
   invitation_expired: 'member:manage',
+  knowledge_review_due: 'org:knowledge:read',
+  knowledge_expired: 'org:knowledge:read',
 };
 
 @Injectable()
@@ -205,6 +209,17 @@ export class NotificationsService {
           audience.personId,
         );
         return user ? [user] : [];
+      }
+      case 'persons': {
+        const users = new Set<string>();
+        for (const personId of new Set(audience.personIds)) {
+          const user = await this.directory.personUser(
+            organizationId,
+            personId,
+          );
+          if (user && user !== except) users.add(user);
+        }
+        return [...users];
       }
       case 'work-reviewers':
         return this.workReviewers(organizationId, audience, except);

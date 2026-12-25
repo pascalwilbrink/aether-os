@@ -1,12 +1,18 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { ClientCredentialsServiceTokens, type Env } from '@episteme/core';
 
 import { PersonsModule } from '@episteme/persons';
 import { TenancyModule } from '@episteme/tenancy';
 
 import {
   ConceptLookupMissEntity,
+  KnowledgeAttachmentEntity,
   KnowledgeAuditEntity,
+  KnowledgeFileDeletionEntity,
+  KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
   KnowledgeVersionEntity,
@@ -24,6 +30,26 @@ import { KnowledgeVersionsService } from './knowledge-versions.service.js';
 import { KnowledgeMapper } from './knowledge.mapper.js';
 import { KnowledgeIndexingListener } from './knowledge-indexing.listener.js';
 import { KnowledgeStore } from './knowledge.store.js';
+import {
+  AttachmentFiles,
+  LoculusAttachmentFiles,
+  UnconfiguredAttachmentFiles,
+} from './attachment-files.js';
+import { KnowledgeAttachmentsController } from './knowledge-attachments.controller.js';
+import { KnowledgeAttachmentsService } from './knowledge-attachments.service.js';
+import {
+  FILE_SWEEP_OPTIONS,
+  KnowledgeFileSweeper,
+  type FileSweepOptions,
+} from './knowledge-file-sweeper.js';
+import { KnowledgeGovernanceController } from './knowledge-governance.controller.js';
+import { KnowledgeRelationshipStore } from './knowledge-relationship.store.js';
+import { KnowledgeRelationshipsService } from './knowledge-relationships.service.js';
+import {
+  KnowledgeSchedulesService,
+  SCHEDULE_OPTIONS,
+  type ScheduleOptions,
+} from './knowledge-schedules.service.js';
 
 /** Knowledge resources, their versions, review, publication and audit; concepts. */
 @Module({
@@ -34,6 +60,9 @@ import { KnowledgeStore } from './knowledge.store.js';
       KnowledgeReviewEntity,
       KnowledgeAuditEntity,
       ConceptLookupMissEntity,
+      KnowledgeRelationshipEntity,
+      KnowledgeAttachmentEntity,
+      KnowledgeFileDeletionEntity,
     ]),
     PersonsModule,
     TenancyModule,
@@ -42,6 +71,8 @@ import { KnowledgeStore } from './knowledge.store.js';
     KnowledgeResourcesController,
     KnowledgeVersionsController,
     KnowledgeConceptsController,
+    KnowledgeGovernanceController,
+    KnowledgeAttachmentsController,
   ],
   providers: [
     KnowledgeStore,
@@ -54,6 +85,50 @@ import { KnowledgeStore } from './knowledge.store.js';
     KnowledgeConceptsService,
     KnowledgeConceptImportsService,
     KnowledgeIndexingListener,
+    KnowledgeRelationshipStore,
+    KnowledgeRelationshipsService,
+    KnowledgeSchedulesService,
+    {
+      provide: SCHEDULE_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): ScheduleOptions => ({
+        pollIntervalMs: config.get('KNOWLEDGE_SCHEDULE_POLL_INTERVAL_MS', {
+          infer: true,
+        }),
+      }),
+    },
+    KnowledgeAttachmentsService,
+    KnowledgeFileSweeper,
+    {
+      // Attachments in Loculus with Episteme's own token (files:manage).
+      provide: AttachmentFiles,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): AttachmentFiles => {
+        const url = config.get('LOCULUS_URL', { infer: true });
+        return url
+          ? new LoculusAttachmentFiles(
+              url,
+              new ClientCredentialsServiceTokens({
+                issuer: config.get('PISTIS_ISSUER', { infer: true }),
+                clientId: config.get('PISTIS_CLIENT_ID', { infer: true }),
+                clientSecret: config.get('PISTIS_CLIENT_SECRET', {
+                  infer: true,
+                }),
+                scope: 'files:manage',
+              }),
+            )
+          : new UnconfiguredAttachmentFiles();
+      },
+    },
+    {
+      provide: FILE_SWEEP_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): FileSweepOptions => ({
+        intervalMs: config.get('KNOWLEDGE_FILE_SWEEP_INTERVAL_MS', {
+          infer: true,
+        }),
+      }),
+    },
   ],
 })
 export class KnowledgeModule {}

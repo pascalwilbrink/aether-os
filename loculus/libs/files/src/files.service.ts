@@ -6,7 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, type Repository } from 'typeorm';
+import { IsNull, LessThan, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -30,7 +30,8 @@ import { FILES_OPTIONS, type FilesOptions } from './files.options.js';
 import { ObjectStorage, StorageUnavailableError } from './object-storage.js';
 
 /**
- * A project's files (docs/files.md): declared, uploaded straight to the
+ * A project's files, and the organization's own (`projectId` null: platform
+ * services' files outside any project, Episteme's attachments) (docs/files.md): declared, uploaded straight to the
  * storage with a signed URL, completed once the storage holds exactly what
  * was declared, downloaded with a signed URL. The route checks the
  * permission in the project; everything here is looked up within it, so
@@ -54,13 +55,13 @@ export class FilesService {
 
   async create(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     request: ApiTypes.CreateFileRequest,
   ): Promise<ApiTypes.CreatedFileResponse> {
     if (request.sizeBytes > this.options.maxBytes) {
       throw new FileTooLargeError(request.sizeBytes, this.options.maxBytes);
     }
-    await this.tenancy.assertProjectAcceptsUploads(organizationId, projectId);
+    await this.tenancy.assertAcceptsUploads(organizationId, projectId);
     const entity = this.mapper.toEntity(
       organizationId,
       projectId,
@@ -95,7 +96,7 @@ export class FilesService {
 
   async get(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     fileId: string,
   ): Promise<ApiTypes.FileResponse> {
     return this.mapper.toResponse(
@@ -106,14 +107,14 @@ export class FilesService {
   /** A fresh upload for a file still pending (the first one expired). */
   async upload(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     fileId: string,
   ): Promise<ApiTypes.FileUpload> {
     const entity = await this.find(organizationId, projectId, fileId);
     if (entity.status !== 'pending') {
       throw new FileNotPendingError(fileId);
     }
-    await this.tenancy.assertProjectAcceptsUploads(organizationId, projectId);
+    await this.tenancy.assertAcceptsUploads(organizationId, projectId);
     return this.signUpload(entity);
   }
 
@@ -123,14 +124,14 @@ export class FilesService {
    */
   async complete(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     fileId: string,
   ): Promise<ApiTypes.FileResponse> {
     const entity = await this.find(organizationId, projectId, fileId);
     if (entity.status === 'available') {
       return this.mapper.toResponse(entity);
     }
-    await this.tenancy.assertProjectAcceptsUploads(organizationId, projectId);
+    await this.tenancy.assertAcceptsUploads(organizationId, projectId);
     const stored = await this.unlessUnavailable(() =>
       this.storage.inspect(entity.objectKey),
     );
@@ -160,7 +161,7 @@ export class FilesService {
 
   async download(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     fileId: string,
   ): Promise<ApiTypes.FileDownload> {
     const entity = await this.find(organizationId, projectId, fileId);
@@ -179,13 +180,13 @@ export class FilesService {
   /** Removes the object, then the file (idempotent). */
   async delete(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     fileId: string,
   ): Promise<void> {
     const entity = await this.files.findOneBy({
       id: fileId,
       organizationId,
-      projectId,
+      projectId: projectId ?? IsNull(),
     });
     if (!entity) {
       return;
@@ -236,13 +237,13 @@ export class FilesService {
 
   private async find(
     organizationId: string,
-    projectId: string,
+    projectId: string | null,
     fileId: string,
   ): Promise<FileEntity> {
     const entity = await this.files.findOneBy({
       id: fileId,
       organizationId,
-      projectId,
+      projectId: projectId ?? IsNull(),
     });
     if (!entity) {
       throw new NotFoundException(`File ${fileId} not found`);

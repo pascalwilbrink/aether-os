@@ -330,3 +330,177 @@ export const importConcepts = (
     token,
     { method: "POST", body },
   );
+
+// --- Governance over time: schedules, supersession, relationships ---
+
+/** How often it's reviewed and when it expires (`null` turns either off). */
+export const setKnowledgeReviewSchedule = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  body: EpistemeSchema<"KnowledgeReviewScheduleRequest">,
+  version?: number,
+) =>
+  episteme<KnowledgeResource>(
+    `${resourceOf(organizationId, resourceId)}/review-schedule`,
+    token,
+    { method: "PUT", body, headers: ifMatch(version) },
+  );
+
+/** A person confirms the published version is still right; the next review is due an interval later. */
+export const confirmKnowledgeReview = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  comment: string | null,
+) =>
+  episteme<KnowledgeResource>(
+    `${resourceOf(organizationId, resourceId)}/confirm-review`,
+    token,
+    { method: "POST", body: { comment } },
+  );
+
+/** Replaced by another published resource: no longer authoritative, only archived from then on. */
+export const supersedeKnowledgeResource = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  body: EpistemeSchema<"KnowledgeSupersedeRequest">,
+) =>
+  episteme<KnowledgeResource>(
+    `${resourceOf(organizationId, resourceId)}/supersede`,
+    token,
+    { method: "POST", body },
+  );
+
+export type KnowledgeRelationship = EpistemeSchema<"KnowledgeRelationship">;
+
+/** Its links both ways, the ones to resources the person can't read left out. */
+export const listKnowledgeRelationships = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+) =>
+  episteme<EpistemeSchema<"KnowledgeRelationshipList">>(
+    `${resourceOf(organizationId, resourceId)}/relationships`,
+    token,
+  );
+
+export const addKnowledgeRelationship = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  body: EpistemeSchema<"KnowledgeRelationshipRequest">,
+  version?: number,
+) =>
+  episteme<KnowledgeRelationship>(
+    `${resourceOf(organizationId, resourceId)}/relationships`,
+    token,
+    { method: "POST", body, headers: ifMatch(version) },
+  );
+
+export const removeKnowledgeRelationship = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  relationshipId: string,
+) =>
+  episteme<void>(
+    `${resourceOf(organizationId, resourceId)}/relationships/${relationshipId}`,
+    token,
+    { method: "DELETE" },
+  );
+
+/** What depends on it, implements it, is part of it or derives from it, up to three links away. */
+export const listKnowledgeDependents = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+) =>
+  episteme<EpistemeSchema<"KnowledgeDependents">>(
+    `${resourceOf(organizationId, resourceId)}/dependents`,
+    token,
+  );
+
+// --- Attachments (files in Loculus, on a version) ---
+
+export type KnowledgeAttachment = EpistemeSchema<"KnowledgeAttachment">;
+
+/** Max size of an attachment uploaded through Iris. */
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Attaches a file to a draft with the person's token: declares it in
+ * Episteme (which declares it in Loculus), sends the bytes to the signed
+ * `PUT`, and completes it.
+ */
+export async function attachKnowledgeFile(
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  versionId: string,
+  file: { fileName: string; contentType: string; bytes: Uint8Array<ArrayBuffer> },
+  revision?: number,
+): Promise<KnowledgeAttachment> {
+  const attachments = `${versionOf(organizationId, resourceId, versionId)}/attachments`;
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", file.bytes),
+  );
+  const sha256 = Array.from(digest, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const { attachment, upload } = await episteme<
+    EpistemeSchema<"KnowledgeAttachmentCreated">
+  >(attachments, token, {
+    method: "POST",
+    headers: ifMatch(revision),
+    body: {
+      fileName: file.fileName,
+      contentType: file.contentType,
+      sizeBytes: file.bytes.length,
+      sha256,
+    },
+  });
+  const uploaded = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: file.bytes,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!uploaded.ok) {
+    throw new Error(
+      `The file storage refused ${file.fileName} (HTTP ${uploaded.status})`,
+    );
+  }
+  return episteme<KnowledgeAttachment>(
+    `${attachments}/${attachment.id}/complete`,
+    token,
+    { method: "POST" },
+  );
+}
+
+export const removeKnowledgeAttachment = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  versionId: string,
+  attachmentId: string,
+) =>
+  episteme<void>(
+    `${versionOf(organizationId, resourceId, versionId)}/attachments/${attachmentId}`,
+    token,
+    { method: "DELETE" },
+  );
+
+/** A fresh signed URL for an attachment (ready ones only). */
+export const knowledgeAttachmentDownload = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  versionId: string,
+  attachmentId: string,
+) =>
+  episteme<EpistemeSchema<"KnowledgeAttachmentDownload">>(
+    `${versionOf(organizationId, resourceId, versionId)}/attachments/${attachmentId}/download`,
+    token,
+  );

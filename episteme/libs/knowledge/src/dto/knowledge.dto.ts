@@ -33,6 +33,20 @@ import {
   zListKnowledgeResourcesPath,
   zListKnowledgeResourcesQuery,
   zReasonRequest,
+  zKnowledgeReviewScheduleRequest,
+  zKnowledgeSupersedeRequest,
+  zKnowledgeRelationshipRequest,
+  zKnowledgeRelationship,
+  zKnowledgeRelationshipList,
+  zKnowledgeDependents,
+  zListKnowledgeRelationshipsQuery,
+  zListKnowledgeDependentsQuery,
+  zRemoveKnowledgeRelationshipPath,
+  zKnowledgeAttachmentRequest,
+  zKnowledgeAttachment,
+  zKnowledgeAttachmentCreated,
+  zKnowledgeAttachmentDownload,
+  zDeleteKnowledgeAttachmentPath,
 } from '@episteme/core';
 
 export class OrganizationParams extends createZodDto(
@@ -87,3 +101,43 @@ export class ConceptImportResponse extends createZodDto(
 ) {}
 export class ConceptMissesQuery extends createZodDto(zListConceptMissesQuery) {}
 export class ConceptMissList extends createZodDto(zConceptMissList) {}
+
+export class ReviewScheduleRequest extends createZodDto(
+  zKnowledgeReviewScheduleRequest,
+) {}
+export class SupersedeRequest extends createZodDto(
+  zKnowledgeSupersedeRequest,
+) {}
+export class RelationshipRequest extends createZodDto(
+  zKnowledgeRelationshipRequest,
+) {}
+export class RelationshipResponse extends createZodDto(
+  zKnowledgeRelationship,
+) {}
+export class RelationshipList extends createZodDto(
+  zKnowledgeRelationshipList,
+) {}
+export class RelationshipsQuery extends createZodDto(
+  zListKnowledgeRelationshipsQuery,
+) {}
+export class RelationshipParams extends createZodDto(
+  zRemoveKnowledgeRelationshipPath,
+) {}
+export class DependentsQuery extends createZodDto(
+  zListKnowledgeDependentsQuery,
+) {}
+export class Dependents extends createZodDto(zKnowledgeDependents) {}
+
+export class AttachmentRequest extends createZodDto(
+  zKnowledgeAttachmentRequest,
+) {}
+export class AttachmentParams extends createZodDto(
+  zDeleteKnowledgeAttachmentPath,
+) {}
+export class AttachmentResponse extends createZodDto(zKnowledgeAttachment) {}
+export class AttachmentCreated extends createZodDto(
+  zKnowledgeAttachmentCreated,
+) {}
+export class AttachmentDownload extends createZodDto(
+  zKnowledgeAttachmentDownload,
+) {}

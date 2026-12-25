@@ -19,6 +19,7 @@ import {
 import { formatTime } from "@/lib/tasks";
 
 import { loadDirectory } from "../../../directory";
+import { Attachments } from "../../attachments";
 import { Reviews } from "../../reviews";
 
 type Props =
@@ -132,6 +133,11 @@ async function Version({ params, searchParams }: Props) {
         <article className="whitespace-pre-wrap rounded-md border border-zinc-200 p-4 text-sm leading-relaxed dark:border-zinc-800">
           {version.content}
         </article>
+        <Attachments
+          version={{ organizationId, resourceId, versionId }}
+          attachments={version.attachments}
+          editable={false}
+        />
       </section>
 
       {compareTo && diff ? (

@@ -452,6 +452,15 @@ const AUDIT_SENTENCES: Record<AuditEntry["action"], string> = {
   changes_requested: "asked for changes to a version",
   version_published: "published a version",
   version_superseded: "superseded a version",
+  review_schedule_changed: "changed its review schedule",
+  review_due: "marked it due for review",
+  review_confirmed: "confirmed it's still right",
+  resource_expired: "marked it expired",
+  resource_superseded: "replaced it with another resource",
+  relationship_added: "linked it to another resource",
+  relationship_removed: "removed a link",
+  attachment_added: "attached a file to a draft",
+  attachment_removed: "removed a file from a draft",
 };
 
 /** An audit entry as a sentence: who did what (with the version's number when known). */
@@ -573,4 +582,78 @@ export function conceptImportFromForm(
       ...(owner.kind === "department" ? { departmentId: owner.id } : {}),
     },
   };
+}
+
+// --- Governance over time ---
+
+export type RelationshipType = Schemas["KnowledgeRelationshipType"];
+
+/** The links people make (`supersedes` comes from replacing a resource), outgoing and incoming wording. */
+export const RELATIONSHIP_TYPES: {
+  value: Exclude<RelationshipType, "supersedes">;
+  outgoing: string;
+  incoming: string;
+}[] = [
+  { value: "depends_on", outgoing: "Depends on", incoming: "Depended on by" },
+  { value: "implements", outgoing: "Implements", incoming: "Implemented by" },
+  { value: "part_of", outgoing: "Part of", incoming: "Has part" },
+  { value: "derived_from", outgoing: "Derived from", incoming: "Source of" },
+  { value: "describes", outgoing: "Describes", incoming: "Described by" },
+  { value: "references", outgoing: "References", incoming: "Referenced by" },
+  { value: "related_to", outgoing: "Related to", incoming: "Related to" },
+];
+
+/** "Depends on", "Replaced by", from this resource's side of the link. */
+export function relationshipLabel(
+  type: RelationshipType,
+  direction: "outgoing" | "incoming",
+): string {
+  if (type === "supersedes")
+    return direction === "outgoing" ? "Replaces" : "Replaced by";
+  const known = RELATIONSHIP_TYPES.find((t) => t.value === type);
+  return known ? known[direction] : type;
+}
+
+/** The review schedule's form: an interval in days and an expiry date, either left empty. */
+export function scheduleFromForm(
+  fields: Fields,
+  now = new Date(),
+):
+  | {
+      request: {
+        reviewIntervalDays: number | null;
+        expiresAt: string | null;
+      };
+    }
+  | { error: string } {
+  const interval = (fields.reviewIntervalDays ?? "").trim();
+  let reviewIntervalDays: number | null = null;
+  if (interval) {
+    const days = Number(interval);
+    if (!Number.isInteger(days) || days < 1 || days > 3650)
+      return { error: "Review it every 1 to 3,650 days, or leave it empty." };
+    reviewIntervalDays = days;
+  }
+  const date = (fields.expiresAt ?? "").trim();
+  let expiresAt: string | null = null;
+  if (date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
+      return { error: "Give the expiry as a date." };
+    // The end of that day, UTC: it applies through the date given.
+    const at = new Date(`${date}T23:59:59.000Z`);
+    if (Number.isNaN(at.getTime())) return { error: "Give the expiry as a date." };
+    if (at <= now) return { error: "The expiry has to be in the future." };
+    expiresAt = at.toISOString();
+  }
+  return { request: { reviewIntervalDays, expiresAt } };
+}
+
+/** A timestamp as the date input's value. */
+export const dateValue = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
+
+/** A byte count for people: "820 B", "14 KB", "3.2 MB". */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

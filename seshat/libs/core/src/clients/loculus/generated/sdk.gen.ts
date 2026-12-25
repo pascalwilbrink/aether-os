@@ -12,12 +12,21 @@ import type {
   CompleteFileData,
   CompleteFileErrors,
   CompleteFileResponses,
+  CompleteOrganizationFileData,
+  CompleteOrganizationFileErrors,
+  CompleteOrganizationFileResponses,
   CreateFileData,
   CreateFileErrors,
   CreateFileResponses,
+  CreateOrganizationFileData,
+  CreateOrganizationFileErrors,
+  CreateOrganizationFileResponses,
   DeleteFileData,
   DeleteFileErrors,
   DeleteFileResponses,
+  DeleteOrganizationFileData,
+  DeleteOrganizationFileErrors,
+  DeleteOrganizationFileResponses,
   GetFileData,
   GetFileDownloadData,
   GetFileDownloadErrors,
@@ -27,6 +36,15 @@ import type {
   GetFileUploadData,
   GetFileUploadErrors,
   GetFileUploadResponses,
+  GetOrganizationFileData,
+  GetOrganizationFileDownloadData,
+  GetOrganizationFileDownloadErrors,
+  GetOrganizationFileDownloadResponses,
+  GetOrganizationFileErrors,
+  GetOrganizationFileResponses,
+  GetOrganizationFileUploadData,
+  GetOrganizationFileUploadErrors,
+  GetOrganizationFileUploadResponses,
   ListFilesData,
   ListFilesErrors,
   ListFilesResponses,
@@ -172,5 +190,142 @@ export const getFileDownload = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/files/{fileId}/download',
+    ...options,
+  });
+
+/**
+ * Declares a file of the organization, in no project, and returns
+ * where to upload it. Only platform services call these paths, with
+ * their own token: they decide who may read and change the file
+ * (Episteme's attachments: `../episteme/CLAUDE.md`) and hand on the
+ * signed URLs. Otherwise as a project's file: `pending` until it's
+ * completed, deleted if it isn't within `PENDING_FILE_TTL_HOURS`,
+ * refused in a suspended organization (`ORGANIZATION_SUSPENDED`).
+ *
+ */
+export const createOrganizationFile = <ThrowOnError extends boolean = false>(
+  options: Options<CreateOrganizationFileData, ThrowOnError>,
+): RequestResult<
+  CreateOrganizationFileResponses,
+  CreateOrganizationFileErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateOrganizationFileResponses,
+    CreateOrganizationFileErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/files',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Removes the file and its object (idempotent).
+ */
+export const deleteOrganizationFile = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteOrganizationFileData, ThrowOnError>,
+): RequestResult<
+  DeleteOrganizationFileResponses,
+  DeleteOrganizationFileErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteOrganizationFileResponses,
+    DeleteOrganizationFileErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/files/{fileId}',
+    ...options,
+  });
+
+export const getOrganizationFile = <ThrowOnError extends boolean = false>(
+  options: Options<GetOrganizationFileData, ThrowOnError>,
+): RequestResult<
+  GetOrganizationFileResponses,
+  GetOrganizationFileErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetOrganizationFileResponses,
+    GetOrganizationFileErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/files/{fileId}',
+    ...options,
+  });
+
+/**
+ * A fresh upload for a file still `pending` (`FILE_NOT_PENDING` once it's available). Refused in a suspended organization, as declaring is.
+ */
+export const getOrganizationFileUpload = <ThrowOnError extends boolean = false>(
+  options: Options<GetOrganizationFileUploadData, ThrowOnError>,
+): RequestResult<
+  GetOrganizationFileUploadResponses,
+  GetOrganizationFileUploadErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetOrganizationFileUploadResponses,
+    GetOrganizationFileUploadErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/files/{fileId}/upload',
+    ...options,
+  });
+
+/**
+ * Checks the uploaded object against the declaration (size and
+ * SHA-256) and makes the file `available` (idempotent).
+ * `FILE_UPLOAD_INCOMPLETE` when the object isn't there or differs.
+ * A pending file isn't completed in a suspended organization; one
+ * already available is still answered.
+ *
+ */
+export const completeOrganizationFile = <ThrowOnError extends boolean = false>(
+  options: Options<CompleteOrganizationFileData, ThrowOnError>,
+): RequestResult<
+  CompleteOrganizationFileResponses,
+  CompleteOrganizationFileErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CompleteOrganizationFileResponses,
+    CompleteOrganizationFileErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/files/{fileId}/complete',
+    ...options,
+  });
+
+/**
+ * A signed URL that downloads the file as an attachment, with its
+ * name. `FILE_NOT_AVAILABLE` while it's pending.
+ *
+ */
+export const getOrganizationFileDownload = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<GetOrganizationFileDownloadData, ThrowOnError>,
+): RequestResult<
+  GetOrganizationFileDownloadResponses,
+  GetOrganizationFileDownloadErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetOrganizationFileDownloadResponses,
+    GetOrganizationFileDownloadErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/files/{fileId}/download',
     ...options,
   });
