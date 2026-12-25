@@ -4,6 +4,12 @@ Status: **design** (2026-12-25), nothing built. Archeion is the catalog of an or
 
 The *archeion* was the record office of a Greek city, where its documents were kept and copied from.
 
+**What it's for:** the predictable part of a piece of work is done from a template, and agents start from that instead of writing boilerplate:
+
+- **A new project from a starter kit:** choose a kit (a Laravel application, a NestJS service, a customer support team), fill in its parameters, and the project gets its resources (agents, a team, automations) and its base code, scaffolded in its repository, without an agent writing either.
+- **A task from a template with a scaffold:** "a new feature in a Laravel project" first writes the controller, service, repository and test skeletons from a template, then the agent implements the feature in those files.
+- **A deliverable from a kit:** "a presentation" scaffolds a basic Slidev app with the kit's theme, and the agent writes the slides.
+
 ## What it is, and what it isn't
 
 | Archeion does | Archeion doesn't |
@@ -12,12 +18,12 @@ The *archeion* was the record office of a Greek city, where its documents were k
 | Check a template's rendered resource against the owning service's own request schema | Redefine what an agent, a team or a workflow is |
 | Render files from a template (Handlebars), deterministically and safely | Run code from a template, reach the network or the filesystem |
 | Resolve a starter kit's dependencies to exact versions and check them (cycles, conflicts, compatibility) | Pick "latest" at apply time: a plan names exact versions |
-| Produce a provisioning plan: steps for the owning services, their order, the rendered files | Apply the plan: **Initium** does that, with the person's own token (Decisions) |
+| Produce a provisioning plan: steps for the owning services, their order, the rendered files | Apply the plan: **Initium** creates the resources with the person's own token, **Hephaestus** writes the files into a task's sandbox (Decisions) |
 
 ### Beside what exists
 
 - **Agora, Kairos, Themis** already keep versioned agents, councils, workflows and policy sets. An Archeion template for one of them is **a parameterized request to that service** (Agora's create-agent request, for example), not a second kind of agent. The service stays the owner and checks it again when the plan is applied.
-- **Hephaestus's task templates** and **Ergon's work templates** stay where they are: a task template is filled in each time a task starts, a work template each time work is made. Archeion creates them (a step can make a task template), it doesn't replace them.
+- **Hephaestus's task templates** and **Ergon's work templates** stay where they are: a task template is filled in each time a task starts, a work template each time work is made. Archeion doesn't replace them; a task template can name an Archeion file template as its **scaffold** (Scaffolds on tasks, below), its inputs filling in the scaffold's parameters, and a plan can create task templates.
 - **Initium** sets up a new organization step by step, today with steps written in code. It becomes the one that **applies** provisioning plans (Applying plans, below); later its onboarding can offer starter kits ("a software team", "customer support").
 - **Faber** generates deployment programs for Aether-os itself. Unrelated: Archeion's files are for the organization's own work (a Laravel application, a NestJS service), not for deploying the platform.
 
@@ -27,7 +33,9 @@ The *archeion* was the record office of a Greek city, where its documents were k
 |---|---|
 | **Concepts** | Two: **templates** (one resource, or a set of files) and **starter kits** (templates and other starter kits composed, with parameters passed down). **Blueprints are left out** of the first slices: as described they're starter kits with an order, which kits already have. They come back if a real case needs something kits can't say. |
 | **Whose catalog** | **The organization's.** Every template and starter kit belongs to one organization (`/v1/organizations/{organizationId}/…`), like everything else. A platform-wide catalog doesn't fit tenancy or Loculus; examples are seeded into an organization (`pnpm seed` in `archeion/`) and organizations can import a package. A shared catalog is an open question. |
-| **Who applies a plan** | **Initium, with the person's own token.** It already creates things in Polis and Pylon as the person, step by step, resuming a failed step, and taking over what a lost answer already made. Kairos runs as service accounts, which mustn't hold the roles that make departments or teams, and has no step that calls another service's API; adding one per service is a larger piece (open question). |
+| **Who applies a plan's resources** | **Initium, with the person's own token.** It already creates things in Polis and Pylon as the person, step by step, resuming a failed step, and taking over what a lost answer already made. Kairos runs as service accounts, which mustn't hold the roles that make departments or teams, and has no step that calls another service's API; adding one per service is a larger piece (open question). |
+| **Who writes files** | **Hephaestus, as the first step of a task** (Scaffolds on tasks). Files belong in a repository or a task's workspace, not in Archeion, and Hephaestus already checks repositories out into sandboxes, commits as Aether-os, pushes to the task tree's branch and opens the pull request. Archeion renders; Hephaestus unpacks the result into the sandbox and commits it before the agent runs. A new project's base code is a task too: the plan's `hephaestus` / `task` step with a scaffold. |
+| **Scaffolds are versioned and pinned** | A task records the exact template version and parameters of its scaffold when it's created (as it pins its agent version), so every run of it scaffolds the same files. |
 | **Archeion's authority** | Reads and writes only its own data. It writes package contents to Loculus with its **own** token (`files:manage`, the organization's own files, as Episteme's attachments) and rendered files to a project with the **caller's** token. It never calls Agora, Polis or the others to create anything. |
 | **Resources are checked against their owners' contracts** | A resource template renders the owning service's request body; Archeion checks it with that service's Zod schema, generated from `@aether-os/contracts` (Agora's `zCreateAgentRequest`, Polis's `zCreateTeamRequest`, …). A contract change in the owner shows up as a failed check in Archeion's CI, not as a broken plan. |
 | **Identifiers** | Templates, starter kits, versions and plans by UUID (`api.md`). A version also has its `version` (semver, unique per template) as a field; `?version=1.2.0` finds one, but paths take the version's ID. |
@@ -117,6 +125,8 @@ spec:
 
 **References between steps.** A resource can name another step's result with `{{ref "steps.<key>.id"}}`, rendered as a placeholder (`"$ref:steps.<key>.id"`) that Initium fills in when it applies the plan. Archeion turns every reference into a dependency of the step (ordering) and refuses a reference to a step that isn't in the plan.
 
+**Files that exist already.** A scaffold is often written into an existing repository (a feature into a Laravel application), so each file says what happens when its path exists: `spec.files.conflicts` sets the default and `spec.files.rules` overrides it by path (glob): `refuse` (the default: the scaffold fails, naming the files, and nothing is written), `skip` (the existing file stays), `replace`. Files are never merged or appended to: changing existing code is the agent's work. A scaffold's paths are relative to where it's written (`path`, below) and may not leave it.
+
 **Limits** (refused when a version is created): 500 files, 10 MiB in all, 1 MiB per file to render, paths of at most 255 characters without `..`, absolute paths, symbolic links or hidden files outside `templates/` and `assets/`; the manifest at most 64 KiB; the parameter schema at most 64 KiB.
 
 ## Starter kits
@@ -201,11 +211,13 @@ Handlebars (`handlebars`), with what a template can reach kept small. **Packages
   ],
   "steps": [                         // in the order they can be applied (a topological order, ties by key)
     { "key": "team", "service": "polis", "type": "team", "request": { "name": "Platform", "slug": "platform" }, "dependsOn": [] },
-    { "key": "lead", "service": "agora", "type": "agent", "request": { "…": "…", "teamId": "$ref:steps.team.id" }, "dependsOn": ["team"] }
+    { "key": "lead", "service": "agora", "type": "agent", "request": { "…": "…", "teamId": "$ref:steps.team.id" }, "dependsOn": ["team"] },
+    { "key": "app", "service": "hephaestus", "type": "task", "request": {
+        "title": "Set up the Laravel application", "agentId": "$ref:steps.builder.id",
+        "repository": { "linkId": "$ref:steps.repository.id" },
+        "scaffold": { "templateVersionId": "…", "parameters": { "appName": "billing" } } },
+      "dependsOn": ["builder", "repository"] }
   ],
-  "files": {                         // a file template's output, kept in the project in Loculus
-    "fileId": "…", "sha256": "…", "entries": 42, "bytes": 183211
-  },
   "inputsSha256": "…",               // the composition and the parameters: the same plan again has the same value
   "createdBy": "…",
   "createdAt": "…"
@@ -213,17 +225,33 @@ Handlebars (`handlebars`), with what a template can reach kept small. **Packages
 ```
 
 - **Parameters** are kept with the plan, since a plan must be reproducible; the parameter schemas can mark ones as `writeOnly` (a secret), which are refused: Archeion keeps no secrets, and resources that need one (a model key) take it when applied.
-- **Files** are one zip in the plan's project in Loculus, uploaded with the **caller's** token (`file:write` in the project), so a person who can't write files there can't make a plan that does. A plan with files needs a project.
+- **Files** aren't rendered into a plan: a file template in a kit becomes a `hephaestus` / `task` step with a `scaffold` (the template version and its merged parameters), which Hephaestus renders and commits when the task runs (Scaffolds on tasks). The kit names the agent that task runs (one that installs the dependencies, runs the tests and opens the pull request, say) and its instructions.
 - A plan is checked, never applied, by Archeion. Creating the same plan again (same `inputsSha256`) with an `Idempotency-Key` returns the first.
 
-### Applying plans (Initium; step 3)
+### Applying plans (Initium)
 
-Initium gets plan applications: `POST /v1/organizations/{organizationId}/plan-applications` with a plan's ID, as the signed-in person, applying each step in order with the person's token (each owner checks its own permission), recording each created ID, filling in `$ref`s, resuming a failed step and taking over what a lost answer already made, exactly as its onboarding steps do. A step the person may not do stops there with the owner's refusal; nothing is rolled back (as onboarding). Files are applied by a `files` step: the zip is unpacked into the project's files (and later, with Proxenos's repository creation, pushed to a new repository). Kerykes tells the person when an application stops on a refusal.
+Initium gets plan applications: `POST /v1/organizations/{organizationId}/plan-applications` with a plan's ID, as the signed-in person, applying each step in order with the person's token (each owner checks its own permission), recording each created ID, filling in `$ref`s, resuming a failed step and taking over what a lost answer already made, exactly as its onboarding steps do. A step the person may not do stops there with the owner's refusal; nothing is rolled back (as onboarding). The `hephaestus` / `task` step creates the scaffolding task (run as a service account the person chooses when applying, as on the new-task form). Kerykes tells the person when an application stops on a refusal.
+
+## Scaffolds on tasks (Hephaestus)
+
+A task can start from files rendered by an Archeion file template, before its agent runs.
+
+- **Creating:** `scaffold: { templateVersionId, parameters, path? }` on a task (the HTTP API, `task.create` commands, task templates, plan steps). Hephaestus asks Archeion to check it (`POST …/compositions` with the task's own caller's token: the version exists and is usable, the parameters satisfy its schema) and pins it on the task (`TASK_SCAFFOLD_INVALID` otherwise). The agent version must have a sandbox (`runtime.sandboxRequired`). A task template's `scaffold` takes its parameters from the template's inputs (`{{feature}}`), so "a new Laravel feature" is a task template whose inputs are the feature's name and description.
+- **Running** (in `ExecutionPreparer`, after the checkout and input files, before the agent): Hephaestus asks Archeion to render it (`POST …/renders` with the **task's own token**, `?as=zip`), which puts the output in the task's project in Loculus as one zip (the task token's `file:write`) and returns its file ID and SHA-256; Hephaestus fetches it as it fetches input files and unpacks it into the sandbox at `path` (relative to `/workspace/repo` when the task has a repository, else to `/workspace`; `app` by default without one), applying the template's conflict rules against what's there. In a repository it's committed as Aether-os (`Scaffold <name>@<version>`, with `Aether-Task` and `Aether-Scaffold: <templateVersionId>` trailers), so the agent's commits come after it and the pull request carries both; a later execution whose checkout already has the scaffold commit (from the tree's branch) doesn't apply it again.
+- **The agent** is told what was scaffolded (the template, its parameters, the files written and skipped) in a "Starting point" section of its prompt, and to build on those files rather than write them again.
+- **Failures:** a refused render (parameters no longer valid, a conflict with existing files) fails the execution without retrying (`scaffold_failed`); Archeion not answering is a retryable infrastructure failure.
+- **Without a repository** (the presentation): the files are in the sandbox's `/workspace/app` for the run only; the task's deliverables say what comes out (a `file` deliverable such as the built slides, through `submit_file`), as for any task without a repository.
+
+## Where it's used
+
+1. **A new project from a starter kit** (Atlas's new project, later Initium's onboarding): choose a kit, fill in its parameters (a form from its JSON Schema), choose the repository its code goes to (one of the GitHub installation's repositories; a new one once Proxenos can create repositories) and the service account its tasks run as, see the plan, apply it. Initium creates the project, links the repository, creates the kit's agents, team and automations, and starts the scaffolding task; its pull request is the project's base code.
+2. **A task with a scaffold** (Iris's new-task form and task templates): "New Laravel feature" from a task template whose scaffold is `laravel-feature` (a controller, service, repository, request, test and route file for the feature's name); the agent implements it in those files.
+3. **A deliverable from a kit**: "A presentation" from a task template whose scaffold is `slidev-presentation` with the organization's theme as a parameter (`theme`, a default in the template or the kit); the agent writes the slides and submits the built output.
 
 ## Storage
 
 - **Postgres** (`archeion` database): `templates` (organization, name, kind `resource` | `files`, category, tags, status `active` | `archived`), `template_versions` (template, `version` with a unique index per template, status, the manifest as `jsonb`, the parameter schema as `jsonb`, the package's file ID, size and SHA-256, who published it and when), `starter_kits` and `starter_kit_versions` (the same, with `dependencies` as `jsonb`), `provisioning_plans` (everything above, `steps` and `composition` as `jsonb`, parameters as `jsonb`). Keyset pagination indexes on each list.
-- **Loculus:** each version's package as one zip, an organization file written with Archeion's own token (`files:manage`); plans' files in the project, written with the caller's. `PackageStore` is the port (Loculus behind it, a local directory in tests), so Archeion doesn't depend on Loculus's API in its services.
+- **Loculus:** each version's package as one zip, an organization file written with Archeion's own token (`files:manage`); a render's output (`?as=zip`) as a file of the caller's project, written with the caller's token, which Hephaestus fetches. `PackageStore` is the port (Loculus behind it, a local directory in tests), so Archeion doesn't depend on Loculus's API in its services.
 - A draft's package is replaced when the draft changes; a published one never changes. Archiving a template keeps its versions and packages (plans name them).
 
 ## API (sketch; the contract will be `contracts/archeion.openapi.yaml`)
@@ -241,7 +269,7 @@ Everything under `/v1/organizations/{organizationId}`, cursor pagination, proble
 | `GET …/versions/{versionId}/package` | a signed download URL for the package (Loculus) | `org:template:read` |
 | the same under `/starter-kits` | | |
 | `POST /validations` | checks a package or a manifest without keeping anything | `org:template:read` |
-| `POST /renders` | renders one version with parameters (Rendering) | `org:template:read` |
+| `POST /renders` | renders one version with parameters (Rendering); `?as=zip` with a `projectId` keeps the output as a file of that project in Loculus and returns its ID and SHA-256 (Hephaestus's scaffolds) | `org:template:read`, and `file:write` in the project for a zip (checked by Loculus) |
 | `POST /compositions` | resolves and checks, returns the manifest | `org:template:read` |
 | `POST /provisioning-plans`, `GET /provisioning-plans`, `GET …/{planId}` | make a plan (`Idempotency-Key`), list, read | `org:template:read`, and `file:write` in the project for files (checked by Loculus) |
 
@@ -257,13 +285,16 @@ Everything under `/v1/organizations/{organizationId}`, cursor pagination, proble
 ## Iris and Atlas
 
 - **Atlas** (owners and admins): the organization's catalog: templates and starter kits by category, their versions, publishing and deprecating, archiving; importing a package (a folder or zip, as Iris's skills form reads one).
-- **Iris:** a project's **Start from a kit**: choose a starter kit, fill in its parameters (a form from its JSON Schema: strings, numbers, booleans, enums, arrays of strings; anything else as JSON), see the plan (its steps in sentences, its files as a tree), and apply it (through Initium). Writing packages stays a developer's job for now: a package is files, edited in a repository and imported.
+- **Atlas** also gets **New project from a kit** (projects are created in Atlas): the kit, its parameters (a form from its JSON Schema: strings, numbers, booleans, enums, arrays of strings; anything else as JSON), the repository and service account, the plan (its steps in sentences, the scaffold's files as a tree), then applying it through Initium and following it.
+- **Iris:** the new-task form and task templates get a **scaffold** (a file template, its parameters, where it goes), and a task's page shows its scaffold and the files it wrote. Writing packages stays a developer's job for now: a package is files, edited in a repository and imported.
 
 ## Examples and the end-to-end check
 
 Seeded into an organization (`pnpm seed`), kept in `archeion/examples/`:
 
 - `laravel-application` (a file template: `composer.json`, `README.md`, `.env.example`, a service provider under a namespace path, a logo),
+- `laravel-feature` (a file template for an existing Laravel application: a controller, service, repository, form request, feature test and route file for a feature's name, `refuse` on conflicts),
+- `slidev-presentation` (a file template: a Slidev app with `theme`, title and author as parameters),
 - `nestjs-service` (a file template, following `engineering.md`'s layout),
 - `technical-lead`, `backend-developer` (Agora agent templates), `software-team` (a Polis team template),
 - `software-development-team` (a starter kit of the team, both agents and, optionally, `laravel-service`),
@@ -274,14 +305,17 @@ The end-to-end check (`test/plans.e2e-spec.ts`): register the Laravel template f
 ## Build order
 
 1. **Contract and catalog:** `contracts/archeion.openapi.yaml` and `.asyncapi.yaml`; the service shell (as Kriterion's), Krepis's permissions, tenancy; templates and starter kits, versions, publishing and deprecating; packages in Loculus; events. Iris and Atlas don't change yet.
-2. **Rendering, composition and plans:** the Handlebars engine in a worker, parameters, the resource checks against the owners' schemas, composition, plans with their files; the examples, the seed and the end-to-end check.
-3. **Applying plans in Initium:** plan applications for the four first resource types and files; Iris's **Start from a kit**; Atlas's catalog pages.
-4. **More resource types** (councils, policy sets, workflows, automations, task and work templates, Episteme resources), and Initium's onboarding offering starter kits.
+2. **Rendering and composition:** the Handlebars engine in a worker, parameters, conflict rules, renders (inline and as a zip in Loculus), composition; the `laravel-application`, `laravel-feature` and `slidev-presentation` examples and the seed.
+3. **Scaffolds on tasks** (the most direct use): Hephaestus's `scaffold` on tasks and task templates, rendered, unpacked and committed before the agent runs; Iris's new-task form, template form and task page; the end-to-end check (a Laravel feature scaffolded into a repository, then a task on it).
+4. **Provisioning plans and new projects from kits:** resource templates checked against their owners' schemas, plans, Initium's plan applications (project, repository link, agents, team, automation, the scaffolding task), Atlas's **New project from a kit** and catalog pages.
+5. **More resource types** (councils, policy sets, workflows, task and work templates, Episteme resources), Initium's onboarding offering starter kits, and repositories created by Proxenos.
 
 ## Open questions
 
 1. **A shared catalog.** Templates every organization can use (published by the platform, or one organization sharing with others). Needs a home outside tenancy and in Loculus; until then, examples are seeded and packages imported.
 2. **Unattended plans.** Applying a plan from Kairos (an automation making a project from a kit) needs a service account allowed to create what the plan creates and a Kairos step per service. Worth it once there's a case.
 3. **Updating what a plan made.** A newer template version could produce a plan that changes existing resources (a new agent version, a changed team). Today a plan only creates. Diffing against what exists would need each owner's read API and a notion of "the resource this template made".
-4. **Repositories.** Pushing a file template's output to a new GitHub repository needs repository creation in Proxenos (`../docs/git.md`); until then the files go to the project in Loculus.
+4. **New repositories.** A new project's code goes to a repository the GitHub installation already has (empty, or with only a README) until Proxenos can create repositories: a GitHub App can create one in an organization it's installed on (`administration: write`), not in a personal account, so the person might still have to make it.
 5. **Blueprints.** Back in if a case needs more than a starter kit's order and parameters, such as describing how already-existing resources fit together.
+6. **A scaffold without an agent.** A new project's base code is a task with an agent (it installs dependencies, checks and opens the pull request). A scaffold applied and pushed with no agent at all would be cheaper for kits that need nothing more; Hephaestus has no agentless task yet.
+7. **Parameters from the repository.** A feature scaffold needs facts about the application (its namespace, its PHP version); for now the person or the template's defaults give them. Reading them from the repository (`composer.json`) when the task is created could come later.
