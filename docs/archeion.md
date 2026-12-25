@@ -43,6 +43,7 @@ The *archeion* was the record office of a Greek city, where its documents were k
 | **Determinism** | Same packages (by checksum), same parameters, same resolution → the same plan, byte for byte (sorted keys, sorted steps by their order then key, no timestamps or random IDs inside the rendered content). The plan records the checksum of its inputs. |
 | **Code layout** | Like every service: controller → service → TypeORM repository with mappers, Zod DTOs generated from `contracts/archeion.openapi.yaml`, at most 7 injected dependencies. The prompt's bounded contexts become libraries: `catalog`, `packages`, `rendering`, `composition`, `plans`. Validation lives where it belongs (the manifest in `packages`, parameters and resources in `rendering`, the graph in `composition`). |
 | **Events** | Through Krepis's outbox on `archeion.events`, so Mnemon records them: `template.created`, `.archived`, `template-version.created`, `.published`, `.deprecated`, the same for `starter-kit.*`, and `provisioning-plan.created`. IDs, names and versions only, never parameters (they may hold anything a person typed). |
+| **One schema per package** | (2026-12-25) A template or starter kit has **one** parameter schema, the root of everything it renders. Files don't carry schemas of their own: a file that renders from part of the model points into it (`each`, `context`) and is included on a condition (`when`), with JSON pointers that are checked against the root schema; the schema of what such a file sees is the root schema's at that pointer. A file may state it, for documentation and editors, only as a `$ref` into the root schema, never as a separate document, so two schemas can't drift apart. |
 | **Package contents** | Never in Postgres beyond the manifest: the package is one archive in Loculus (an organization file), recorded by file ID and SHA-256. |
 
 ## Templates
@@ -125,13 +126,36 @@ spec:
 
 **References between steps.** A resource can name another step's result with `{{ref "steps.<key>.id"}}`, rendered as a placeholder (`"$ref:steps.<key>.id"`) that Initium fills in when it applies the plan. Archeion turns every reference into a dependency of the step (ordering) and refuses a reference to a step that isn't in the plan.
 
+**Files rendered from part of the model.** By default every file under `templates/` is rendered once, with the whole model (the parameters, merged and checked). `spec.files.entries` changes that for the files it names, by their path under `templates/`:
+
+```yaml
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json   # the root schema: appName, namespace, entities[], withTests, …
+  files:
+    source: templates/
+    entries:
+      - source: "app/Http/Controllers/{{pascal name}}Controller.php.hbs"
+        each: /entities                      # rendered once per entity, with that entity as its context
+      - source: "tests/Feature/{{pascal name}}Test.php.hbs"
+        each: /entities
+        when: /withTests                     # only when withTests is true
+      - source: config/features.php.hbs
+        context: /features                   # rendered once, with the model's `features` as its context
+        schema: { $ref: "schemas/parameters.schema.json#/properties/features" }   # optional, documentation only
+```
+
+- **`each`** (a JSON pointer to a list) renders the file once per item, the item as its context; **`context`** (a JSON pointer) renders it once with that part of the model; at most one of the two. In both, `@root` is the whole model and, with `each`, `@index` the item's position. The file's path is rendered with the same context, and two items rendering the same path are refused (`RESOURCE_CONFLICT`).
+- **`when`** (a JSON pointer to a boolean) leaves the file out unless the value is true; with `each`, it's read from the root, not the item.
+- **Checked when the version is created** (problems of `PACKAGE_INVALID`): each pointer resolves in the root schema (through `properties`, `items` and local `$ref`s), `each` to an `array`, `when` to a `boolean`; an entry names a file that exists under `templates/`; `schema` is only a `$ref` to the root schema's own file and, if given, must be the schema at the entry's pointer.
+
 **Files that exist already.** A scaffold is often written into an existing repository (a feature into a Laravel application), so each file says what happens when its path exists: `spec.files.conflicts` sets the default and `spec.files.rules` overrides it by path (glob): `refuse` (the default: the scaffold fails, naming the files, and nothing is written), `skip` (the existing file stays), `replace`. Files are never merged or appended to: changing existing code is the agent's work. A scaffold's paths are relative to where it's written (`path`, below) and may not leave it.
 
 **Limits** (refused when a version is created): 500 files, 10 MiB in all, 1 MiB per file to render, paths of at most 255 characters without `..`, absolute paths, symbolic links or hidden files outside `templates/` and `assets/`; the manifest at most 64 KiB; the parameter schema at most 64 KiB.
 
 ## Starter kits
 
-A starter kit composes templates and other starter kits and passes its parameters down. It has no files of its own, only a manifest and a parameter schema.
+A starter kit composes templates and other starter kits and passes its parameters down. It may also have **files of its own** (`spec.files`, exactly as a file template's: `templates/`, `partials/`, `assets/`, `entries`, conflicts), rendered with the kit's own parameters, so a small kit (a Slidev presentation with its theme) needs no separate template. Files used by more than one kit belong in a file template the kits depend on, not copied into each.
 
 ```yaml
 apiVersion: archeion.aether-os.dev/v1
@@ -189,7 +213,7 @@ Handlebars (`handlebars`), with what a template can reach kept small. **Packages
 - Compiled with `strict: true` (a missing parameter is an error, not an empty string), `knownHelpersOnly: true`, `noEscape: true` for files (they aren't HTML), prototype access off (Handlebars's default since 4.6, never turned on).
 - **Helpers:** only those in Archeion's code, an allowlist: `eq`, `ne`, `and`, `or`, `not`, `default`, `json`, `yaml`, `kebab`, `camel`, `pascal`, `snake`, `upper`, `lower`, `indent`, `join`, `ref`. A package can't register helpers or decorators.
 - **Partials:** only the package's own `partials/`; no dynamic partial names.
-- **The context** is the merged parameters and nothing else (no environment, no IDs of the caller, no services).
+- **The context** is the merged parameters and nothing else (no environment, no IDs of the caller, no services): the whole model, or for a file with `each` or `context` the part it points at, with the whole model as `@root`.
 - **Limits:** rendering runs in a worker thread (Node's `worker_threads`) with a 5 s time limit per template and 64 MiB of heap; at most 20 MiB of output per composition. A template that runs over is an error naming it.
 - **Binary files:** anything under `assets/`, and any file in `templates/` that doesn't end in `.hbs`, is copied byte for byte. Text is UTF-8; a `.hbs` file that isn't valid UTF-8 is refused.
 - **Errors** say which template, which file and line, and what was missing or wrong (`RENDER_FAILED`, with a list like a `400`'s problems).
@@ -305,7 +329,7 @@ The end-to-end check (`test/plans.e2e-spec.ts`): register the Laravel template f
 ## Build order
 
 1. **Contract and catalog** (built, 2026-12-25; `../archeion/CLAUDE.md`): `contracts/archeion.openapi.yaml` and `.asyncapi.yaml`; the service shell (as Kriterion's), Krepis's permissions, tenancy; templates and starter kits, versions, publishing and deprecating; packages in Loculus; events. Iris and Atlas don't change yet.
-2. **Rendering and composition:** the Handlebars engine in a worker, parameters, conflict rules, renders (inline and as a zip in Loculus), composition; the `laravel-application`, `laravel-feature` and `slidev-presentation` examples and the seed.
+2. **Rendering and composition:** the package format's files on starter kits and `spec.files.entries` (`each`, `context`, `when`, checked against the root schema: the catalog's check refuses them until then), the Handlebars engine in a worker, parameters, conflict rules, renders (inline and as a zip in Loculus), composition; the `laravel-application`, `laravel-feature` and `slidev-presentation` examples and the seed.
 3. **Scaffolds on tasks** (the most direct use): Hephaestus's `scaffold` on tasks and task templates, rendered, unpacked and committed before the agent runs; Iris's new-task form, template form and task page; the end-to-end check (a Laravel feature scaffolded into a repository, then a task on it).
 4. **Provisioning plans and new projects from kits:** resource templates checked against their owners' schemas, plans, Initium's plan applications (project, repository link, agents, team, automation, the scaffolding task), Atlas's **New project from a kit** and catalog pages.
 5. **More resource types** (councils, policy sets, workflows, task and work templates, Episteme resources), Initium's onboarding offering starter kits, and repositories created by Proxenos.
