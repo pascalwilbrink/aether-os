@@ -40,11 +40,12 @@ async function NewAutomation({ params }: Props) {
         </p>
         <h1 className="text-2xl font-semibold">New automation</h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
-          When something happens on GitHub, start a task: e.g. an agent that
-          fixes every issue labelled “aether” and opens a pull request. Issues
-          come from the repositories linked to this project. Or, when an agent
-          is made responsible for work in this project, start it on that
-          work.
+          When something happens, start a task or a workflow: e.g. an agent
+          that fixes every issue labelled “aether” in the repositories linked
+          to this project, a report every weekday morning, an agent that looks
+          into every failed task, or a review whenever work moves to review.
+          Or, when an agent is made responsible for work in this project,
+          start it on that work.
         </p>
       </div>
       {options.repositoriesUnavailable ? (

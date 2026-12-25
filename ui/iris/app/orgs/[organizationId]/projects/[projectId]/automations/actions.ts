@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import {
   changeAutomationStatus,
   createAutomation,
+  listAutomationEvents,
   updateAutomation,
 } from "@/lib/api/kairos";
 import { messageOf } from "@/lib/api/messages";
@@ -29,6 +30,21 @@ const kairosMessageOf = (error: unknown) =>
       "Some fields aren't valid: a task's text can only use the fields listed under it.",
   });
 
+/**
+ * The request from the form; for an event trigger checked against Kairos's
+ * catalogue (left to Kairos when the catalogue can't be read).
+ */
+async function parsedRequest(token: string, values: Record<string, string>) {
+  const catalogue =
+    values.trigger === "event"
+      ? await listAutomationEvents(token).then(
+          (list) => list.items,
+          () => [],
+        )
+      : [];
+  return requestOf(values, catalogue);
+}
+
 /** Creates an automation (`automation:manage`), then opens it. */
 export async function createAutomationAction(
   ref: ProjectRef,
@@ -44,7 +60,7 @@ export async function createAutomationAction(
     // Checkboxes: every checked one, not just the last.
     context: form.getAll("context").join(","),
   };
-  const parsed = requestOf(values);
+  const parsed = await parsedRequest(session.accessToken, values);
   if ("error" in parsed) {
     return { error: parsed.error, values };
   }
@@ -79,7 +95,7 @@ export async function updateAutomationAction(
     // Checkboxes: every checked one, not just the last.
     context: form.getAll("context").join(","),
   };
-  const parsed = requestOf(values);
+  const parsed = await parsedRequest(session.accessToken, values);
   if ("error" in parsed) {
     return { error: parsed.error, values };
   }

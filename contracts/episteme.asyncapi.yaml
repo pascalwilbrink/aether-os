@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Episteme events
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Events Episteme publishes to the `episteme.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -82,6 +82,8 @@ channels:
         { $ref: "#/components/messages/knowledgeRelationshipRemoved" }
       knowledgeVersionReindexRequested:
         { $ref: "#/components/messages/knowledgeVersionReindexRequested" }
+      knowledgeVersionIndexingFailed:
+        { $ref: "#/components/messages/knowledgeVersionIndexingFailed" }
       knowledgeCategoryCreated:
         { $ref: "#/components/messages/knowledgeCategoryCreated" }
       knowledgeCategoryUpdated:
@@ -116,6 +118,7 @@ operations:
       - $ref: "#/channels/epistemeEvents/messages/knowledgeRelationshipAdded"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeRelationshipRemoved"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeVersionReindexRequested"
+      - $ref: "#/channels/epistemeEvents/messages/knowledgeVersionIndexingFailed"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryCreated"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryUpdated"
       - $ref: "#/channels/epistemeEvents/messages/knowledgeCategoryDeleted"
@@ -314,6 +317,17 @@ components:
               eventType: { const: knowledge-version.reindex-requested }
               payload:
                 { $ref: "#/components/schemas/KnowledgeVersionReindexRequested" }
+    knowledgeVersionIndexingFailed:
+      name: knowledge-version.indexing-failed
+      summary: "Seshat couldn't index its published version (its answer, `seshat.knowledge-indexing.failed`): agents don't find it until it's indexed again. Once per failure: not again for a failure already recorded, nor after the version was indexed."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: knowledge-version.indexing-failed }
+              payload:
+                { $ref: "#/components/schemas/KnowledgeVersionIndexingFailed" }
     knowledgeCategoryCreated:
       name: knowledge-category.created
       summary: "A category was added to the organization's taxonomy."
@@ -680,6 +694,17 @@ components:
       properties:
         resource: { $ref: "#/components/schemas/KnowledgeResource" }
         version: { $ref: "#/components/schemas/KnowledgeVersion" }
+    KnowledgeVersionIndexingFailed:
+      type: object
+      additionalProperties: false
+      required: [resource, versionId, error, failedAt]
+      properties:
+        resource: { $ref: "#/components/schemas/KnowledgeResource" }
+        versionId: { $ref: "#/components/schemas/Uuid" }
+        error:
+          type: string
+          description: Seshat's reason, for the people who govern the resource (never shown to agents).
+        failedAt: { type: string, format: date-time }
     KnowledgeCategoryChanged:
       type: object
       additionalProperties: false

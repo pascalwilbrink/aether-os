@@ -500,7 +500,7 @@ describe('Notifications (e2e)', () => {
     });
   });
 
-  it("tells a knowledge resource's owners its review is due or it expired, once", async () => {
+  it("tells a knowledge resource's owners its review is due, it expired or it couldn't be indexed, once", async () => {
     const olga = uuidv7();
     const ada = uuidv7();
     directory.persons.set(olga, OWNER);
@@ -559,7 +559,21 @@ describe('Notifications (e2e)', () => {
     expect((await inbox(VIEWER)).map((n) => n.title)).toEqual([
       'A runbook you own has expired',
     ]);
-    expect(await app.get(EmailDispatcher).tick()).toBe(2);
+
+    // Its published version couldn't be indexed: once per failure.
+    const failed = event('knowledge-version.indexing-failed', {
+      resource: { ...resource(projectId), status: 'active' },
+      versionId: uuidv7(),
+      error: 'Seshat could not read it',
+      failedAt: '2027-02-02T00:00:00.000Z',
+    });
+    await deliver('episteme', failed);
+    await deliver('episteme', { ...failed, eventId: uuidv7() });
+    expect((await inbox(VIEWER)).map((n) => n.type)).toEqual([
+      'knowledge_indexing_failed',
+      'knowledge_expired',
+    ]);
+    expect(await app.get(EmailDispatcher).tick()).toBe(3);
   });
 
   it('retries an email with backoff, then gives up', async () => {

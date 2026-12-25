@@ -167,6 +167,10 @@ export function planFor(
       return knowledgeExpired(
         event as DomainEvent<Episteme['knowledge-resource.expired']>,
       );
+    case 'episteme.knowledge-version.indexing-failed':
+      return knowledgeIndexingFailed(
+        event as DomainEvent<Episteme['knowledge-version.indexing-failed']>,
+      );
     case 'kairos.workflow-run.approval-requested':
       return workflowApprovalRequested(
         event as DomainEvent<Kairos['workflow-run.approval-requested']>,
@@ -253,6 +257,30 @@ function knowledgeExpired(
     render: () => ({
       title: `${aResource(resource)} you own has expired`,
       body: `${aResource(resource)} you own expired on ${day(expiresAt)}: agents no longer find it. Publish a new version to bring it back.`,
+    }),
+  };
+}
+
+/**
+ * Seshat couldn't index a resource's published version (Episteme): it stays
+ * authoritative, but agents and searches don't find it. Its owners, once
+ * per failure (Episteme announces a failure once, and again only after a
+ * re-index fails too). Never Seshat's reason: the page shows it.
+ */
+function knowledgeIndexingFailed(
+  event: DomainEvent<Episteme['knowledge-version.indexing-failed']>,
+): NotificationPlan | null {
+  const { resource, versionId, failedAt } = event.payload;
+  const target = forOwners(event, resource);
+  if (!target) return null;
+  return {
+    ...target,
+    type: 'knowledge_indexing_failed',
+    groupKey: `knowledge-indexing:${versionId}:${failedAt}`,
+    email: true,
+    render: () => ({
+      title: `${aResource(resource)} you own couldn't be indexed`,
+      body: `${aResource(resource)} you own is published, but it couldn't be indexed: agents and searches don't find it. Its page says why; ask for it to be indexed again once that's fixed.`,
     }),
   };
 }

@@ -699,6 +699,19 @@ describe('Knowledge (e2e)', () => {
       status: 'failed',
       error: 'Episteme answered 403',
     });
+    // Announced once, for Kerykes to tell its owners; not again for the same failure.
+    const failures = async () =>
+      (await outboxEvents(app)).filter(
+        (e) => e.eventType === 'knowledge-version.indexing-failed',
+      );
+    expect(await failures()).toHaveLength(1);
+    expect((await failures())[0].payload).toMatchObject({
+      resource: { id: resource.id },
+      versionId,
+      error: 'Episteme answered 403',
+    });
+    await answer('knowledge-indexing.failed', { error: 'again' });
+    expect(await failures()).toHaveLength(1);
 
     const itemId = uuidv7();
     await answer('knowledge-indexing.completed', {

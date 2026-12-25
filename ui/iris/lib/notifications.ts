@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   invitation_expired: "Invitation",
   knowledge_review_due: "Knowledge",
   knowledge_expired: "Knowledge",
+  knowledge_indexing_failed: "Knowledge",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;

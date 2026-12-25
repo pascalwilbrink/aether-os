@@ -3,19 +3,23 @@
 import { useActionState, useState } from "react";
 
 import { buttonClass, FormError, inputClass } from "@aether-os/design";
+import { ConditionEditor } from "@/app/components/condition-editor";
 import {
   KnowledgePicker,
   type KnowledgeOption,
 } from "@/app/components/knowledge-picker";
 import {
   CONCURRENCY_POLICIES,
+  CRON_PRESETS,
   EVENTS,
-  FIELDS,
+  FAILURE_REASONS,
   FORM_TRIGGERS,
+  OUTCOMES,
   PERMISSIONS,
-  WORK_FIELDS,
   concurrencyKeyFor,
+  fieldsFor,
   type AutomationFields,
+  type CatalogueEvent,
   type FormTrigger,
 } from "@/lib/automations";
 
@@ -34,13 +38,21 @@ export interface AutomationOptions {
   repositories: Option[];
   /** The project's accepted knowledge (Seshat), to pin on its tasks. */
   knowledge: KnowledgeOption[];
+  /** The project's workflows that aren't archived. */
+  workflows: Option[];
+  /** Kairos's catalogue of events an automation may fire on. */
+  events: CatalogueEvent[];
+  /** IANA time zones, for a schedule. */
+  timezones: string[];
 }
 
 /**
- * An automation's trigger and the task it starts, for a new one or to
- * change one: a GitHub issue event (the task's text can use the event's
- * fields), or an agent made responsible for work in Ergon (the task is the
- * work item's).
+ * An automation's trigger and what it starts, for a new one or to change
+ * one. The trigger: a GitHub issue event, an agent made responsible for
+ * work in Ergon (the task is the work item's), a schedule, a task of the
+ * project ending, or one of the platform's events (with a condition over
+ * its fields). What it starts: a task written here, a template's task or
+ * a workflow. The texts can use the trigger's fields.
  */
 export function AutomationForm({
   action,
@@ -55,15 +67,27 @@ export function AutomationForm({
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const values = state.values ?? defaults;
-  const [kind, setKind] = useState(
-    values.kind === "template" ? "template" : "task",
+  const [kind, setKind] = useState<"task" | "template" | "workflow">(
+    values.kind === "template" || values.kind === "workflow"
+      ? values.kind
+      : "task",
   );
   const [trigger, setTrigger] = useState<FormTrigger>(
-    values.trigger === "ergon.work-assigned"
-      ? "ergon.work-assigned"
+    FORM_TRIGGERS.some((entry) => entry.value === values.trigger)
+      ? (values.trigger as FormTrigger)
       : "github.issue",
   );
+  const [eventName, setEventName] = useState(values.eventName ?? "");
   const work = trigger === "ergon.work-assigned";
+  const event = options.events.find((entry) => entry.event === eventName);
+  const fieldNames = fieldsFor(trigger, event);
+  // A work trigger starts the work item's task or a workflow.
+  const kinds = work
+    ? (["task", "workflow"] as const)
+    : (["task", "template", "workflow"] as const);
+  // Switching to a work trigger, a template's task becomes the work item's.
+  const shownKind = work && kind === "template" ? "task" : kind;
+  const workflow = shownKind === "workflow";
   const select = (
     name: string,
     choices: { value: string; label: string }[],
@@ -164,6 +188,166 @@ export function AutomationForm({
               work item&apos;s brief. Done or cancelled work is skipped.
             </p>
           </div>
+        ) : trigger === "schedule" ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+              When it fires (cron)
+              <input
+                name="cron"
+                required
+                maxLength={100}
+                list="cron-presets"
+                defaultValue={values.cron}
+                placeholder="0 9 * * 1-5"
+                className={`${inputClass} font-mono`}
+              />
+              <datalist id="cron-presets">
+                {CRON_PRESETS.map((preset) => (
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </option>
+                ))}
+              </datalist>
+              <span className="mt-1 block text-xs text-zinc-500">
+                Minute, hour, day of the month, month, day of the week (e.g.
+                0 9 * * 1-5 is weekdays at 9:00), or @daily; at most every 5
+                minutes. Times missed while it&apos;s paused don&apos;t fire.
+              </span>
+            </label>
+            <label className="block text-sm">
+              Time zone
+              <input
+                name="timezone"
+                list="timezones"
+                maxLength={64}
+                defaultValue={values.timezone || "UTC"}
+                className={inputClass}
+              />
+              <datalist id="timezones">
+                {options.timezones.map((zone) => (
+                  <option key={zone} value={zone} />
+                ))}
+              </datalist>
+            </label>
+            <label className="block text-sm">
+              Repository its tasks work in
+              {select(
+                "repositoryLinkId",
+                options_(options.repositories),
+                "None",
+              )}
+            </label>
+          </div>
+        ) : trigger === "hephaestus.task" ? (
+          <>
+            <div className="space-y-1 text-sm">
+              <p>When a task of this project</p>
+              <div className="flex flex-wrap gap-4">
+                {OUTCOMES.map(({ value, label }) => (
+                  <span key={value}>{checkbox(`outcome:${value}`, label)}</span>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                Ran by
+                {select(
+                  "taskAgentId",
+                  options_(options.agents),
+                  "Any agent",
+                )}
+              </label>
+            <label className="block text-sm">
+              Repository its tasks work in
+              {select(
+                "repositoryLinkId",
+                options_(options.repositories),
+                "None",
+              )}
+            </label>
+            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer">
+                Only failures for these reasons{" "}
+                <span className="text-zinc-500">(none checked: any)</span>
+              </summary>
+              <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                {FAILURE_REASONS.map(({ value, label }) => (
+                  <span key={value}>{checkbox(`reason:${value}`, label)}</span>
+                ))}
+              </div>
+            </details>
+            {checkbox("includeSubtasks", "Subtasks too, not only top-level tasks")}
+            {checkbox(
+              "includeAutomationTasks",
+              "Tasks other automations started too (never its own)",
+            )}
+          </>
+        ) : trigger === "event" ? (
+          <>
+            {options.events.length === 0 ? (
+              <p className="text-sm text-amber-700 dark:text-amber-300">
+                Kairos&apos;s list of events can&apos;t be read right now: type
+                the event&apos;s name, and Kairos checks it when it&apos;s saved.
+              </p>
+            ) : null}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                Event
+                {options.events.length ? (
+                  <select
+                    name="eventName"
+                    value={eventName}
+                    onChange={(change) => setEventName(change.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="" disabled>
+                      Choose an event
+                    </option>
+                    {eventGroups(options.events).map(([service, entries]) => (
+                      <optgroup key={service} label={service}>
+                        {entries.map((entry) => (
+                          <option key={entry.event} value={entry.event}>
+                            {entry.summary}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    name="eventName"
+                    value={eventName}
+                    onChange={(change) => setEventName(change.target.value)}
+                    placeholder="ergon.work-item.status-changed"
+                    className={`${inputClass} font-mono`}
+                  />
+                )}
+                {event ? (
+                  <span className="mt-1 block font-mono text-xs text-zinc-500">
+                    {event.event}
+                  </span>
+                ) : null}
+              </label>
+            <label className="block text-sm">
+              Repository its tasks work in
+              {select(
+                "repositoryLinkId",
+                options_(options.repositories),
+                "None",
+              )}
+            </label>
+            </div>
+            <EventConditionEditor
+              key={`when:${eventName}:${values.when}`}
+              start={values.trigger === "event" && values.eventName === eventName ? values.when : ""}
+              fields={event?.fields ?? []}
+            />
+            {checkbox(
+              "includeServiceAccounts",
+              "Also what service accounts did (agents' tasks, other automations; never its own)",
+            )}
+          </>
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -221,8 +405,45 @@ export function AutomationForm({
       </fieldset>
 
       <fieldset className="space-y-3">
-        <legend className="font-medium">Start a task</legend>
-        {work ? (
+        <legend className="font-medium">Start</legend>
+        <div className="flex flex-wrap gap-4 text-sm">
+          {kinds.map((value) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="kind"
+                value={value}
+                checked={shownKind === value}
+                onChange={() => setKind(value)}
+              />
+              {value === "workflow"
+                ? "A workflow"
+                : value === "template"
+                  ? "A task from a template"
+                  : work
+                    ? "The work item's task"
+                    : "A task written here"}
+            </label>
+          ))}
+        </div>
+        {workflow ? (
+          options.workflows.length === 0 ? (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              This project has no workflows yet: make one on its Workflows tab.
+            </p>
+          ) : (
+            <label className="block text-sm">
+              Workflow
+              {select("workflowId", options_(options.workflows))}
+              <span className="mt-1 block text-xs text-zinc-500">
+                Each time it fires, a run of the workflow&apos;s published
+                version starts{work ? ", carrying the work item" : ""}; it sees
+                the trigger&apos;s fields as trigger.&lt;name&gt;. Its steps say
+                which results need review.
+              </span>
+            </label>
+          )
+        ) : work ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             The work item&apos;s: its title, description, requirements, expected
             outcome, constraints and acceptance criteria, run by the agent made
@@ -230,20 +451,6 @@ export function AutomationForm({
           </p>
         ) : (
           <>
-            <div className="flex gap-4 text-sm">
-              {(["task", "template"] as const).map((value) => (
-                <label key={value} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="kind"
-                    value={value}
-                    checked={kind === value}
-                    onChange={() => setKind(value)}
-                  />
-                  {value === "task" ? "Written here" : "From a template"}
-                </label>
-              ))}
-            </div>
             {kind === "task" ? (
               options.agents.length === 0 ? (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -315,10 +522,7 @@ export function AutomationForm({
                 </label>
               </>
             )}
-            <p className="text-xs text-zinc-500">
-              The text can use{" "}
-              {FIELDS.map((field) => `{{${field}}}`).join(", ")}.
-            </p>
+            <FieldsHint fields={fieldNames} />
           </>
         )}
         {defaults.account === "own" ? (
@@ -343,12 +547,40 @@ export function AutomationForm({
             )}
           </label>
         )}
-        {work
-          ? null
-          : checkbox(
+        {trigger === "github.issue" && !workflow
+          ? checkbox(
               "workInRepository",
               "Works in the issue's repository (its commits come back as a pull request)",
-            )}
+            )
+          : trigger === "event" && eventName.startsWith("proxenos.git.") && !workflow
+            ? checkbox(
+                "workInRepository",
+                "Works in the repository the event came from",
+              )
+            : null}
+        <label className="block text-sm">
+          At most this many of its tasks at once{" "}
+          <span className="text-zinc-500">(optional, 1 to 100)</span>
+          <input
+            name="maxActiveTasks"
+            type="number"
+            min={1}
+            max={100}
+            defaultValue={values.maxActiveTasks}
+            className={`${inputClass} w-32`}
+          />
+          <span className="mt-1 block text-xs text-zinc-500">
+            More wait, queued, until one finishes; empty for no limit beyond
+            the project&apos;s.
+          </span>
+        </label>
+        <KnowledgePicker
+          knowledge={options.knowledge}
+          checked={(values.context ?? "").split(",")}
+          hint="Pinned on every task it starts, at that day's version (e.g. the project's conventions)."
+        />
+        {workflow ? null : (
+          <>
         {checkbox("review", "Everything it produces needs approval", "all")}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
@@ -378,11 +610,6 @@ export function AutomationForm({
             </span>
           </label>
         </div>
-        <KnowledgePicker
-          knowledge={options.knowledge}
-          checked={(values.context ?? "").split(",")}
-          hint="Pinned on every task it starts, at that day's version (e.g. the project's conventions)."
-        />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">
             Concurrency key <span className="text-zinc-500">(optional)</span>
@@ -393,15 +620,19 @@ export function AutomationForm({
               maxLength={150}
               defaultValue={concurrencyKeyFor(trigger, values)}
               placeholder={
-                work ? "{{workItem.id}}" : "{{repository}}#{{issue.number}}"
+                work
+                  ? "{{workItem.id}}"
+                  : trigger === "github.issue"
+                    ? "{{repository}}#{{issue.number}}"
+                    : undefined
               }
               className={`${inputClass} font-mono`}
             />
             <span className="mt-1 block text-xs text-zinc-500">
               Tasks of this automation with the same key don&apos;t run side by
               side; empty for no limit.
-              {work
-                ? ` It can use ${WORK_FIELDS.map((field) => `{{${field}}}`).join(", ")}.`
+              {fieldNames.length
+                ? ` It can use ${fieldNames.map((field) => `{{${field}}}`).join(", ")}.`
                 : ""}
             </span>
           </label>
@@ -416,11 +647,64 @@ export function AutomationForm({
             )}
           </label>
         </div>
+          </>
+        )}
       </fieldset>
 
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving…" : submitLabel}
       </button>
     </form>
+  );
+}
+
+/** The catalogue by service, in its order. */
+function eventGroups(events: CatalogueEvent[]): [string, CatalogueEvent[]][] {
+  const groups = new Map<string, CatalogueEvent[]>();
+  for (const entry of events)
+    groups.set(entry.service, [...(groups.get(entry.service) ?? []), entry]);
+  return [...groups];
+}
+
+/** The `{{field}}`s the texts can use, or that the trigger has none. */
+function FieldsHint({ fields }: { fields: string[] }) {
+  return (
+    <p className="text-xs text-zinc-500">
+      {fields.length
+        ? `The text can use ${fields.map((field) => `{{${field}}}`).join(", ")}.`
+        : "This trigger has no fields for the text."}
+    </p>
+  );
+}
+
+/**
+ * An event trigger's condition (`when`), sent as Kairos's condition in
+ * JSON in a hidden field.
+ */
+function EventConditionEditor({
+  start,
+  fields,
+}: {
+  start: string;
+  fields: CatalogueEvent["fields"];
+}) {
+  const [when, setWhen] = useState(start);
+  return (
+    <>
+      <input type="hidden" name="when" value={when} />
+      <ConditionEditor
+        start={start}
+        onChange={setWhen}
+        fields={fields}
+        listId="event-fields"
+        legend="Only when"
+        emptyHint="on every such event"
+        fieldsHint={
+          fields.length
+            ? `Its fields: ${fields.map((field) => field.name).join(", ")}. Values are compared as text.`
+            : undefined
+        }
+      />
+    </>
   );
 }

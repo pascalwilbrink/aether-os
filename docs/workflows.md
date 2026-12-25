@@ -2,7 +2,7 @@
 
 How Kairos runs work in steps: tasks one after another, waits, approvals by people, and branches that choose what comes next. Ergon (`../ergon/CLAUDE.md`) and Episteme (`../episteme/CLAUDE.md`) both leave configurable processes to Kairos.
 
-Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), cancelling a run; Iris's pages (2026-12-24). Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
+Status: **built in its first form** (Kairos, `../kairos`): definitions and their versions, runs started by automations (Ergon's work assignments included) and by hand, `task`, `wait`, `event`, `approval`, `branch`, `end` and `work` steps (creating and moving Ergon's work, 2026-12-18), cancelling a run; Iris's pages (2026-12-24), with a step-by-step editor, a form per step type beside the JSON (2026-12-25). Statements without a marker are decided; **(Proposal)** marks what is still to confirm. Related: `automations.md` (what starts a run), `tasks.md` (the tasks steps start), `identity.md` (who may approve), `events.md`.
 
 ## Decisions
 
@@ -149,7 +149,6 @@ Read is `automation:read`, manage `automation:manage`. Changes take `If-Match` (
 
 ## Not yet
 
-- A form for each step in Iris: its pages (2026-12-24: the project's Workflows tab) edit a version's definition as JSON, with buttons adding a step of each type and the steps read back as sentences.
 - Waiting for any of several events in one step, and for events outside the catalogue. Running steps in parallel, a task step that takes the work item's own brief.
 - Work steps that assign work, comment on it or link artifacts to it (Ergon has commands for creating and moving work only).
 - Events for the definitions (`workflow.*`), as Agora's.

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   type Automation,
+  type CatalogueEvent,
+  conditionOf,
+  conditionRows,
   concurrencyKeyFor,
   fieldsOf,
-  isApiOnlyTrigger,
   requestOf,
   triggerSummary,
 } from "./automations";
@@ -49,6 +51,7 @@ describe("automations", () => {
             policy: "queue",
           },
           context: [],
+          maxActiveTasks: null,
         },
       },
     });
@@ -154,7 +157,6 @@ describe("automations", () => {
     ).toBe(
       "On the schedule “0 9 * * 1-5” (Europe/Amsterdam), working in acme/api.",
     );
-    expect(isApiOnlyTrigger({ type: "schedule", cron: "@daily" })).toBe(true);
     expect(
       triggerSummary(
         { type: "hephaestus.task", outcomes: ["failed", "paused"] },
@@ -163,18 +165,11 @@ describe("automations", () => {
     ).toBe(
       "When a task of an agent in this project has failed or paused, it starts a task.",
     );
-    expect(
-      isApiOnlyTrigger({ type: "hephaestus.task", outcomes: ["failed"] }),
-    ).toBe(true);
-    expect(
-      isApiOnlyTrigger({ type: "github.issue", event: "github.issue.opened" }),
-    ).toBe(false);
     const onEvent = {
       type: "event" as const,
       event: "ergon.work-item.status-changed",
       when: { field: "to", equals: "in_review" },
     };
-    expect(isApiOnlyTrigger(onEvent)).toBe(true);
     expect(triggerSummary(onEvent, null)).toBe(
       "On ergon.work-item.status-changed in this project, when its condition holds.",
     );
@@ -205,6 +200,7 @@ describe("automations", () => {
           reviewAgent: null,
           concurrency: { key: "{{workItem.id}}", policy: "queue" },
           context: [],
+          maxActiveTasks: null,
         },
       },
     });
@@ -231,7 +227,6 @@ describe("automations", () => {
     ).toMatchObject({
       request: { trigger: { agentId: null, repositoryLinkId: null } },
     });
-    expect(isApiOnlyTrigger({ type: "ergon.work-assigned" })).toBe(false);
     expect(
       requestOf(
         fields({
@@ -241,7 +236,7 @@ describe("automations", () => {
       ),
     ).toEqual({
       error:
-        "The concurrency key can use {{workItem.id}}, {{workItem.type}}, {{agent.id}}, not {{repository}}.",
+        "{{repository}} isn't one of its fields: use {{workItem.id}}, {{workItem.type}}, {{agent.id}}.",
     });
   });
 
@@ -334,5 +329,236 @@ describe("automations", () => {
         concurrencyKey: "{{workItem.id}}",
       }),
     ).toHaveProperty("request");
+  });
+
+  it("builds a schedule and reads it back", () => {
+    const result = requestOf(
+      fields({
+        trigger: "schedule",
+        cron: " 0 9  * * 1-5 ",
+        timezone: "Europe/Amsterdam",
+        title: "Report for {{schedule.date}}",
+        instructions: "Sum up yesterday's tasks.",
+        concurrencyKey: "",
+        maxActiveTasks: "1",
+      }),
+    );
+    expect(result).toMatchObject({
+      request: {
+        trigger: {
+          type: "schedule",
+          cron: "0 9 * * 1-5",
+          timezone: "Europe/Amsterdam",
+          repositoryLinkId: null,
+        },
+        action: { maxActiveTasks: 1, concurrency: null },
+      },
+    });
+    // No `workInRepository`: a schedule names its repository itself.
+    expect(
+      "request" in result ? result.request.action.workInRepository : "x",
+    ).toBeUndefined();
+    const automation = {
+      ...("request" in result ? result.request : {}),
+      id: "a-1",
+      status: "active",
+    } as unknown as Automation;
+    expect(fieldsOf(automation)).toMatchObject({
+      trigger: "schedule",
+      cron: "0 9 * * 1-5",
+      timezone: "Europe/Amsterdam",
+      maxActiveTasks: "1",
+    });
+    expect(requestOf(fields({ trigger: "schedule", cron: "every day" }))).toEqual({
+      error:
+        "Write the schedule as five fields (minute, hour, day of the month, month, day of the week), e.g. 0 9 * * 1-5.",
+    });
+    expect(
+      requestOf(fields({ trigger: "schedule", cron: "@daily", concurrencyKey: "" })),
+    ).toEqual({
+      error:
+        "{{issue.number}} isn't one of its fields: use {{schedule.time}}, {{schedule.date}}.",
+    });
+    expect(
+      requestOf(fields({ trigger: "schedule", cron: "@daily", maxActiveTasks: "500" })),
+    ).toEqual({
+      error:
+        "At most this many tasks at once: a whole number from 1 to 100, or empty.",
+    });
+  });
+
+  it("builds a task outcome trigger with its outcomes and reasons", () => {
+    const result = requestOf(
+      fields({
+        trigger: "hephaestus.task",
+        "outcome:failed": "on",
+        "reason:timeout": "on",
+        taskAgentId: "agent-3",
+        includeSubtasks: "on",
+        title: "Look into {{task.id}}",
+        instructions: "It failed: {{task.failureReason}}.",
+        concurrencyKey: "{{task.topLevelId}}",
+      }),
+    );
+    expect(result).toMatchObject({
+      request: {
+        trigger: {
+          type: "hephaestus.task",
+          outcomes: ["failed"],
+          agentId: "agent-3",
+          failureReasons: ["timeout"],
+          includeSubtasks: true,
+          includeAutomationTasks: false,
+        },
+      },
+    });
+    const automation = {
+      ...("request" in result ? result.request : {}),
+      id: "a-1",
+      status: "active",
+    } as unknown as Automation;
+    expect(fieldsOf(automation)).toMatchObject({
+      trigger: "hephaestus.task",
+      "outcome:failed": "on",
+      "reason:timeout": "on",
+      taskAgentId: "agent-3",
+      includeSubtasks: "on",
+    });
+    expect(requestOf(fields({ trigger: "hephaestus.task" }))).toEqual({
+      error: "Choose at least one way a task ends.",
+    });
+    expect(
+      requestOf(
+        fields({
+          trigger: "hephaestus.task",
+          "outcome:succeeded": "on",
+          "reason:timeout": "on",
+        }),
+      ),
+    ).toEqual({
+      error:
+        "Failure reasons narrow failures: check “Failed” too, or clear them.",
+    });
+  });
+
+  it("builds an event trigger with its condition, checked against the catalogue", () => {
+    const catalogue: CatalogueEvent[] = [
+      {
+        event: "ergon.work-item.status-changed",
+        service: "ergon",
+        summary: "A work item moved",
+        fields: [
+          { name: "workItem.title", description: "" },
+          { name: "to", description: "" },
+        ],
+      },
+    ];
+    const when = conditionOf({
+      mode: "all",
+      rows: [{ field: "to", test: "in", value: "in_review, done" }],
+    });
+    expect(when).toEqual({ field: "to", in: ["in_review", "done"] });
+    const result = requestOf(
+      fields({
+        trigger: "event",
+        eventName: "ergon.work-item.status-changed",
+        when: JSON.stringify(when),
+        title: "Check {{workItem.title}}",
+        instructions: "It moved to {{to}}.",
+        concurrencyKey: "",
+      }),
+      catalogue,
+    );
+    expect(result).toMatchObject({
+      request: {
+        trigger: {
+          type: "event",
+          event: "ergon.work-item.status-changed",
+          when: { field: "to", in: ["in_review", "done"] },
+          includeServiceAccounts: false,
+        },
+      },
+    });
+    expect(
+      requestOf(
+        fields({
+          trigger: "event",
+          eventName: "ergon.work-item.status-changed",
+          when: '{"field":"from","equals":"todo"}',
+          title: "x",
+          instructions: "y",
+          concurrencyKey: "",
+        }),
+        catalogue,
+      ),
+    ).toEqual({
+      error:
+        "The condition tests from, which ergon.work-item.status-changed doesn't have: use workItem.title, to.",
+    });
+    expect(
+      requestOf(fields({ trigger: "event", eventName: "x.y", when: "{" }), catalogue),
+    ).toEqual({ error: "The condition isn't valid JSON." });
+  });
+
+  it("reads a condition back into rows, or not when it's deeper", () => {
+    const rows = {
+      mode: "any" as const,
+      rows: [
+        { field: "to", test: "equals" as const, value: "done" },
+        { field: "from", test: "not-equals" as const, value: "todo" },
+        { field: "agent.id", test: "exists" as const, value: "" },
+      ],
+    };
+    const condition = conditionOf(rows);
+    expect(condition).toEqual({
+      any: [
+        { field: "to", equals: "done" },
+        { not: { field: "from", equals: "todo" } },
+        { field: "agent.id", exists: true },
+      ],
+    });
+    expect(conditionRows(condition)).toEqual(rows);
+    expect(conditionRows(null)).toEqual({ mode: "all", rows: [] });
+    expect(conditionOf({ mode: "all", rows: [{ field: " ", test: "equals", value: "" }] })).toBeNull();
+    expect(
+      conditionRows({ all: [{ any: [{ field: "a", equals: "b" }] }] }),
+    ).toBeNull();
+  });
+
+  it("starts a workflow, without review or concurrency", () => {
+    const result = requestOf(
+      fields({
+        kind: "workflow",
+        workflowId: "wf-1",
+        review: "all",
+      }),
+    );
+    expect(result).toEqual({
+      request: expect.objectContaining({
+        action: {
+          workflow: { workflowId: "wf-1" },
+          serviceAccountId: "sa-1",
+          context: [],
+          maxActiveTasks: null,
+        },
+      }),
+    });
+    const automation = {
+      ...("request" in result ? result.request : {}),
+      id: "a-1",
+      status: "active",
+    } as unknown as Automation;
+    expect(fieldsOf(automation)).toMatchObject({
+      kind: "workflow",
+      workflowId: "wf-1",
+    });
+    expect(requestOf(fields({ kind: "workflow" }))).toEqual({
+      error: "Choose a workflow.",
+    });
+    expect(
+      requestOf(
+        fields({ trigger: "ergon.work-assigned", kind: "workflow", workflowId: "wf-1" }),
+      ),
+    ).toMatchObject({ request: { action: { workflow: { workflowId: "wf-1" } } } });
   });
 });

@@ -306,54 +306,278 @@ export function stepOutline(definition: WorkflowDefinition): StepOutline[] {
       key,
       type: step.type,
       summary: stepSummary(step),
-      exits: exitsOf(step),
+      exits: exitsOf(step).map(({ label, to }) => ({ label, to })),
       reachable: seen.has(key),
     };
   });
 }
 
-function exitsOf(step: WorkflowStep): { label: string; to: string | null }[] {
+/** Where a step goes: the field it's written in, a branch's case by its index. */
+export type ExitField =
+  | "next"
+  | "onFailure"
+  | "onRejected"
+  | "onTimeout"
+  | "otherwise"
+  | `case:${number}`;
+
+export interface StepExit {
+  label: string;
+  field: ExitField;
+  to: string | null;
+}
+
+/** A step's exits: each with its label, the field it's written in and the step it goes to. */
+export function stepExits(step: WorkflowStep): StepExit[] {
   const or = (to: string | null | undefined) => to ?? null;
   switch (step.type) {
     case "task":
       return [
-        { label: "succeeded", to: or(step.next) },
-        { label: "failed", to: or(step.onFailure) },
+        { label: "succeeded", field: "next", to: or(step.next) },
+        { label: "failed", field: "onFailure", to: or(step.onFailure) },
       ];
     case "approval":
       return [
-        { label: "approved", to: or(step.next) },
-        { label: "rejected", to: or(step.onRejected) },
+        { label: "approved", field: "next", to: or(step.next) },
+        { label: "rejected", field: "onRejected", to: or(step.onRejected) },
         ...(step.timeout
-          ? [{ label: "timed out", to: or(step.onTimeout) }]
+          ? [
+              {
+                label: "timed out",
+                field: "onTimeout" as const,
+                to: or(step.onTimeout),
+              },
+            ]
           : []),
       ];
     case "event":
       return [
-        { label: "received", to: or(step.next) },
+        { label: "received", field: "next", to: or(step.next) },
         ...(step.timeout
-          ? [{ label: "timed out", to: or(step.onTimeout) }]
+          ? [
+              {
+                label: "timed out",
+                field: "onTimeout" as const,
+                to: or(step.onTimeout),
+              },
+            ]
           : []),
       ];
     case "wait":
-      return [{ label: "then", to: or(step.next) }];
+      return [{ label: "then", field: "next", to: or(step.next) }];
     case "branch":
       return [
-        ...step.cases.map((branchCase) => ({
+        ...step.cases.map((branchCase, index) => ({
           label: `when ${conditionText(branchCase.when)}`,
+          field: `case:${index}` as const,
           to: or(branchCase.next),
         })),
-        { label: "otherwise", to: or(step.otherwise) },
+        { label: "otherwise", field: "otherwise", to: or(step.otherwise) },
       ];
     case "work":
       return [
-        { label: "done", to: or(step.next) },
-        { label: "refused", to: or(step.onFailure) },
+        { label: "done", field: "next", to: or(step.next) },
+        { label: "refused", field: "onFailure", to: or(step.onFailure) },
       ];
     case "end":
       return [];
   }
 }
+
+const exitsOf = stepExits;
+
+/**
+ * The step with one exit changed: `null` (or "") ends the run there, left
+ * out of the step. A branch's case always names a step, so it keeps `""`
+ * for Kairos to refuse until one is chosen.
+ */
+export function withExit(
+  step: WorkflowStep,
+  field: ExitField,
+  to: string | null,
+): WorkflowStep {
+  if (field.startsWith("case:")) {
+    if (step.type !== "branch") return step;
+    const index = Number(field.slice(5));
+    return {
+      ...step,
+      cases: step.cases.map((branchCase, at) =>
+        at === index ? { ...branchCase, next: to ?? "" } : branchCase,
+      ),
+    };
+  }
+  const next = { ...step } as Record<string, unknown>;
+  if (to) next[field] = to;
+  else delete next[field];
+  return next as unknown as WorkflowStep;
+}
+
+/** Every exit of every step that goes to `from` sent to `to` instead (or ended, with null). */
+function redirect(
+  steps: WorkflowDefinition["steps"],
+  from: string,
+  to: string | null,
+): WorkflowDefinition["steps"] {
+  return Object.fromEntries(
+    Object.entries(steps).map(([key, step]) => [
+      key,
+      stepExits(step).reduce(
+        (changed, exit) =>
+          exit.to === from ? withExit(changed, exit.field, to) : changed,
+        step,
+      ),
+    ]),
+  );
+}
+
+const STEP_KEY = /^[a-z][a-zA-Z0-9_-]{0,63}$/;
+
+/** Renames a step, and every exit that goes to it and the start with it (order kept). */
+export function renameStep(
+  definition: WorkflowDefinition,
+  from: string,
+  to: string,
+): { definition: WorkflowDefinition } | { error: string } {
+  if (from === to) return { definition };
+  if (!STEP_KEY.test(to)) {
+    return {
+      error:
+        "A step's name starts with a small letter, then letters, digits, - or _ (at most 64).",
+    };
+  }
+  if (to in definition.steps) return { error: `There's already a step ${to}.` };
+  const renamed = Object.fromEntries(
+    Object.entries(definition.steps).map(([key, step]) => [
+      key === from ? to : key,
+      step,
+    ]),
+  );
+  return {
+    definition: {
+      start: definition.start === from ? to : definition.start,
+      steps: redirect(renamed, from, to),
+    },
+  };
+}
+
+/**
+ * Removes a step. What went to it goes where it went on success (its
+ * first exit), so a chain stays a chain; the start moves on the same way,
+ * or to the first step left.
+ */
+export function removeStep(
+  definition: WorkflowDefinition,
+  key: string,
+): WorkflowDefinition {
+  const step = definition.steps[key];
+  if (!step) return definition;
+  const onward = stepExits(step)[0]?.to ?? null;
+  const then = onward === key ? null : onward;
+  const rest = Object.fromEntries(
+    Object.entries(definition.steps).filter(([other]) => other !== key),
+  );
+  const steps = redirect(rest, key, then);
+  const start =
+    definition.start === key
+      ? then && then in steps
+        ? then
+        : (Object.keys(steps)[0] ?? "")
+      : definition.start;
+  return { start, steps };
+}
+
+/**
+ * Adds a step of a type under a fresh key. After a step, it takes that
+ * step's first exit (`next`, a branch's `otherwise`) and goes on where that
+ * went, so it slots into the chain; with no steps yet, it's the start.
+ */
+export function addStepAfter(
+  definition: WorkflowDefinition,
+  type: StepType,
+  after: string | null,
+  agentId?: string,
+): { definition: WorkflowDefinition; key: string } {
+  const key = freshStepKey(definition, type);
+  let step = newStep(type, agentId);
+  const steps = { ...definition.steps };
+  const before = after ? steps[after] : undefined;
+  if (after && before) {
+    const exit =
+      before.type === "branch"
+        ? stepExits(before).find(({ field }) => field === "otherwise")
+        : stepExits(before)[0];
+    if (exit) {
+      const first = stepExits(step)[0];
+      if (exit.to && first && type !== "branch") {
+        step = withExit(step, first.field, exit.to);
+      }
+      steps[after] = withExit(before, exit.field, key);
+    }
+  }
+  steps[key] = step;
+  return {
+    definition: { start: definition.start || key, steps },
+    key,
+  };
+}
+
+/** A step's fields changed, keeping its key and type. */
+export function replaceStep(
+  definition: WorkflowDefinition,
+  key: string,
+  step: WorkflowStep,
+): WorkflowDefinition {
+  return { ...definition, steps: { ...definition.steps, [key]: step } };
+}
+
+export type DurationUnit = "M" | "H" | "D";
+
+export const DURATION_UNITS: { unit: DurationUnit; label: string }[] = [
+  { unit: "M", label: "minutes" },
+  { unit: "H", label: "hours" },
+  { unit: "D", label: "days" },
+];
+
+/**
+ * A duration as an amount and one unit for the form (`PT90M` → 90
+ * minutes, `P2D` → 2 days), or null when one unit can't say it
+ * (`PT1H30M`, seconds): the form then keeps it as text.
+ */
+export function durationParts(
+  duration: string | null | undefined,
+): { amount: number; unit: DurationUnit } | null {
+  if (!duration) return null;
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
+    duration,
+  );
+  if (!match) return null;
+  const [, days, hours, minutes, seconds] = match.map((part) =>
+    part === undefined ? 0 : Number(part),
+  );
+  if (seconds) return null;
+  const set = [days, hours, minutes].filter((n) => n > 0).length;
+  if (set !== 1) return null;
+  if (days) return { amount: days, unit: "D" };
+  if (hours) return { amount: hours, unit: "H" };
+  return { amount: minutes, unit: "M" };
+}
+
+/** An amount of one unit as Kairos's duration (`90`, `M` → `PT90M`), or null for none. */
+export function durationOf(amount: number, unit: DurationUnit): string | null {
+  if (!Number.isInteger(amount) || amount <= 0) return null;
+  return unit === "D" ? `P${amount}D` : `PT${amount}${unit}`;
+}
+
+/** The fields a step's texts and conditions can use, from the steps before it: for hints. */
+export const RESULT_FIELDS: Record<StepType, string[]> = {
+  task: ["outcome", "taskId", "primaryArtifactId", "failureReason"],
+  approval: ["outcome", "decidedBy", "comment"],
+  wait: ["outcome"],
+  event: ["outcome", "eventId", "<the event's fields>"],
+  branch: ["outcome"],
+  work: ["outcome", "workItemId", "status", "failureReason"],
+  end: [],
+};
 
 /** What a step does, in a sentence. */
 export function stepSummary(step: WorkflowStep): string {
@@ -382,6 +606,50 @@ export function stepSummary(step: WorkflowStep): string {
     case "end":
       return `Ends the run, ${step.outcome}${step.message ? `: “${step.message}”` : ""}.`;
   }
+}
+
+/**
+ * The fields a step's texts and conditions can name, for suggestions: the
+ * start by hand's inputs the definition already uses, the other steps'
+ * results (an event step's event's fields too), and the run's IDs. The
+ * automation's `trigger.*` fields depend on what starts it, so they're left
+ * to the hint.
+ */
+export function fieldSuggestions(
+  definition: WorkflowDefinition,
+  except: string | null,
+  events: { event: string; fields: { name: string }[] }[] = [],
+): { name: string; description?: string }[] {
+  const inputs = inputNamesOf(definition).map((name) => ({
+    name: `trigger.input.${name}`,
+    description: "an input of a start by hand",
+  }));
+  const results = Object.entries(definition.steps).flatMap(([key, step]) => {
+    if (key === except) return [];
+    const own = RESULT_FIELDS[step.type]
+      .filter((field) => !field.startsWith("<"))
+      .map((field) => ({
+        name: `steps.${key}.${field}`,
+        description: `${key}'s result`,
+      }));
+    const eventFields =
+      step.type === "event"
+        ? (events
+            .find(({ event }) => event === step.event)
+            ?.fields.map(({ name }) => ({
+              name: `steps.${key}.${name}`,
+              description: `the event ${key} received`,
+            })) ?? [])
+        : [];
+    return [...own, ...eventFields];
+  });
+  return [
+    ...inputs,
+    ...results,
+    { name: "run.id" },
+    { name: "workflow.id" },
+    { name: "automation.id" },
+  ];
 }
 
 /** The `trigger.input.<name>` fields a definition uses: what a start by hand asks for. */

@@ -4,12 +4,14 @@ import { Suspense } from "react";
 
 import { ActionButton } from "@/app/components/action-forms";
 import { listAgents } from "@/lib/api/agora";
+import { listTaskTemplates } from "@/lib/api/hephaestus";
 import { ApiError, orUnavailable } from "@/lib/api/http";
 import {
   getWorkflow,
   listAutomations,
   listWorkflowRuns,
   listWorkflowVersions,
+  listAutomationEvents,
 } from "@/lib/api/kairos";
 import { listServiceAccounts } from "@/lib/api/pistis";
 import { listProjectMemberships } from "@/lib/api/polis";
@@ -76,8 +78,17 @@ async function WorkflowView({ params }: Props) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   });
-  const [versions, runs, automations, agents, accounts, grants, links] =
-    await Promise.all([
+  const [
+    versions,
+    runs,
+    automations,
+    agents,
+    accounts,
+    grants,
+    links,
+    templates,
+    events,
+  ] = await Promise.all([
       listWorkflowVersions(token, organizationId, projectId, workflowId),
       listWorkflowRuns(token, organizationId, projectId, workflowId),
       orUnavailable(listAutomations(token, organizationId, projectId)),
@@ -85,6 +96,12 @@ async function WorkflowView({ params }: Props) {
       orUnavailable(listServiceAccounts(token, organizationId)),
       orUnavailable(listProjectMemberships(token, organizationId, projectId)),
       orUnavailable(listRepositoryLinks(token, organizationId, projectId)),
+      orUnavailable(listTaskTemplates(token, organizationId, projectId)),
+      // Kairos's catalogue for event steps: none when it can't be read (the form says so).
+      listAutomationEvents(token).then(
+        (list) => list.items,
+        () => [],
+      ),
     ]);
 
   const ref = { organizationId, projectId, workflowId };
@@ -309,6 +326,10 @@ async function WorkflowView({ params }: Props) {
                 (agent) => agent.status === "active" && agent.latestVersionId,
               )
               .map(({ id, name }) => ({ id, name }))}
+            templates={templates.items
+              .filter((template) => template.status === "active")
+              .map(({ id, name }) => ({ id, name }))}
+            events={events}
             isDraft={editor.draft !== null}
           />
         </section>

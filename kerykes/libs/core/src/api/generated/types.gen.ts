@@ -26,8 +26,10 @@ export type NextCursor = CommonOpenapiNextCursor;
  * `person-invitation.accepted`) and `invitation_expired`
  * (`person-invitation.expired`); for a knowledge resource's owners
  * (Episteme), `knowledge_review_due` (its scheduled review came due,
- * `knowledge-resource.review-due`) and `knowledge_expired`
- * (`knowledge-resource.expired`).
+ * `knowledge-resource.review-due`), `knowledge_expired`
+ * (`knowledge-resource.expired`) and `knowledge_indexing_failed`
+ * (Seshat couldn't index its published version,
+ * `knowledge-version.indexing-failed`).
  *
  */
 export type NotificationType =
@@ -44,7 +46,8 @@ export type NotificationType =
   | 'invitation_accepted'
   | 'invitation_expired'
   | 'knowledge_review_due'
-  | 'knowledge_expired';
+  | 'knowledge_expired'
+  | 'knowledge_indexing_failed';
 
 export type NotificationResponse = {
   id: string;

@@ -9,7 +9,6 @@ import {
   CONCURRENCY_POLICIES,
   fieldsOf,
   runStatusLabel,
-  isApiOnlyTrigger,
   triggerSummary,
 } from "@/lib/automations";
 import { formatTime } from "@/lib/tasks";
@@ -258,14 +257,7 @@ async function AutomationDetails({ params }: Props) {
         )}
       </section>
 
-      {automation.status === "archived" ? null : isApiOnlyTrigger(
-          automation.trigger,
-        ) ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          This automation starts agents on work assigned to them in Ergon; it is
-          changed through Kairos&apos;s API for now.
-        </p>
-      ) : (
+      {automation.status === "archived" ? null : (
         <section className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
           <h2 className="font-medium">Change it</h2>
           <AutomationForm

@@ -2,7 +2,7 @@
 
 How people work with agents directly, beyond creating tasks: a copilot in Iris (CopilotKit over AG-UI), talking to it (Echo, a Pipecat server over WebRTC), and an agent that joins meetings and takes notes (Recall.ai). All three go through the same place agents run (Hephaestus), so model calls, budgets, policies, tools and traces work the same as for tasks.
 
-Status: **sessions are built** (Hephaestus's sessions and their AG-UI endpoint, Pistis's session tokens, Pylon metering per session; below). The copilot in Iris, voice (Echo) and the meeting agent are proposals.
+Status: **sessions are built** (Hephaestus's sessions and their AG-UI endpoint, Pistis's session tokens, Pylon metering per session; below). The copilot in Iris is built (below, with its actions); voice (Echo) and the meeting agent are proposals.
 
 ## Decisions
 
@@ -47,8 +47,11 @@ Built (`hephaestus/libs/sessions`):
   - `draft_knowledge`: a decision, convention, fact, architecture note or lesson, shown as a card with its kind, title, body and tags; **Save** writes it to Seshat with the person's own token (a person's item is accepted at once, as on the Knowledge page; Seshat refuses without `knowledge:write`, and the card says so), **Discard** tells the agent it wasn't saved.
   - `draft_task`: a task's title, description, expected outcome, requirements and constraints, shown as a card; **Open in the new-task form** opens the project page with the form filled in (`?draft=`, `#new-task`), where the person picks the agent and service account and submits it. The copilot never creates a task itself.
 
-  Each answer goes back to the agent as the tool's result (saved or not, opened or not, and why), so it can carry on.
-- **Not yet:** approving or rejecting drafts, cancelling or retrying tasks from the copilot (they'd be the same kind of card, with the person's click); an inline variant on the task page; the copilot outside projects (sessions belong to a project).
+  - `cancel_task` and `retry_task` (built 2026-12-25): a task of the project, by ID, with its title and why, shown as a card; **Cancel the task** / **Retry the task** calls Hephaestus with the person's own token (`task:cancel`, `task:create`; the task's state decides too, and the card shows a refusal), **Don't** tells the agent it wasn't done. A task's page tells the agent whether its state allows either (`canCancel`, `canRetry`), and the project page lists its latest tasks with their IDs.
+  - `review_draft` (built 2026-12-25): a decision on one of a task's drafts waiting for review (a task's page lists them, `draftsWaitingForReview`): approve, request changes or reject, with a comment. The card shows the agent's proposal, and the person may change the decision and the comment before confirming it (requesting changes needs a comment); it's sent as the person's own review (`task:approve`), as on the task page. The agent never decides; the person's click does.
+
+  Each answer goes back to the agent as the tool's result (saved, opened or done or not, the decision taken, the task's or draft's status after, and why), so it can carry on. A confirmed action refreshes the page.
+- **Not yet:** an inline variant on the task page; the copilot outside projects (sessions belong to a project).
 
 ### Session tokens (Pistis)
 

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { listAgents } from "@/lib/api/agora";
+import { listAutomationEvents, listWorkflows } from "@/lib/api/kairos";
 import { listTaskTemplates } from "@/lib/api/hephaestus";
 import { ApiError } from "@/lib/api/http";
 import { listServiceAccounts } from "@/lib/api/pistis";
@@ -15,15 +16,24 @@ import type { AutomationOptions } from "./automation-form";
 /**
  * What an automation's form offers: agents with a published version,
  * service accounts with a role in the project, the project's active
- * templates and repository links (none when Proxenos can't answer).
+ * templates and repository links (none when Proxenos can't answer), its
+ * workflows, Kairos's catalogue of events and the time zones.
  */
 export async function automationOptions(
   token: string,
   organizationId: string,
   projectId: string,
 ): Promise<AutomationOptions & { repositoriesUnavailable: boolean }> {
-  const [agents, templates, serviceAccounts, grants, links, knowledge] =
-    await Promise.all([
+  const [
+    agents,
+    templates,
+    serviceAccounts,
+    grants,
+    links,
+    knowledge,
+    workflows,
+    events,
+  ] = await Promise.all([
       listAgents(token, organizationId),
       listTaskTemplates(token, organizationId, projectId),
       listServiceAccounts(token, organizationId).catch((error: unknown) => {
@@ -37,6 +47,14 @@ export async function automationOptions(
         listKnowledgeItems(token, organizationId, projectId, {
           status: "accepted",
         }),
+      ),
+      listWorkflows(token, organizationId, projectId).then(
+        (page) => page.items.filter((workflow) => workflow.status !== "archived"),
+      ),
+      // Kairos's catalogue: none when it can't be read (the form says so).
+      listAutomationEvents(token).then(
+        (list) => list.items,
+        () => [],
       ),
     ]);
   return {
@@ -57,5 +75,11 @@ export async function automationOptions(
       title,
       type,
     })),
+    workflows: workflows.map(({ id, name, publishedVersionId }) => ({
+      id,
+      name: publishedVersionId ? name : `${name} (nothing published yet)`,
+    })),
+    events,
+    timezones: Intl.supportedValuesOf("timeZone"),
   };
 }

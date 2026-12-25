@@ -5,7 +5,8 @@
  * created, moved and archived, members,
  * the budget, a tool server, a council of two agents, the settings), then
  * works in Iris, whose
- * organization pages send them back to Atlas where Atlas owns them.
+ * organization pages send them back to Atlas where Atlas owns them, and
+ * writes a workflow there step by step.
  *
  * The tests run in order on one page, each going on from where the one
  * before left off. Each run makes its own person and organization.
@@ -32,6 +33,8 @@ const project = { name: `Portal ${run}`, slug: `portal-${run}` };
 let page: Page;
 /** The organization's ID, from Atlas's address once it's made. */
 let organizationId = '';
+/** The onboarding's project's ID, from Iris's address once it's opened. */
+let projectId = '';
 
 test.beforeAll(async ({ browser }) => {
   const operator = await clientToken(
@@ -324,7 +327,7 @@ test("shows the onboarding's project, its budget and where its roles are", async
     .getByRole('link', { name: new RegExp(project.name) })
     .click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-  const projectId = new URL(page.url()).pathname.split('/')[4];
+  projectId = new URL(page.url()).pathname.split('/')[4];
 
   await page
     .getByRole('navigation', { name: 'Project' })
@@ -337,6 +340,58 @@ test("shows the onboarding's project, its budget and where its roles are", async
   await expect(page.getByRole('link', { name: 'a budget' })).toHaveAttribute(
     'href',
     atlas('/models'),
+  );
+});
+
+test('writes a workflow step by step and publishes it (Workflows)', async () => {
+  await page.goto(iris(`/projects/${projectId}`));
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Workflows' })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Workflows', exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Name').fill(`Release ${run}`);
+  await page.getByRole('button', { name: 'Create workflow' }).click();
+  await expect(page).toHaveURL(/\/workflows\/[0-9a-f-]{36}$/);
+
+  // The editor opens step by step, on the example: an approval, then the end.
+  await expect(page.getByRole('tab', { name: 'Step by step' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  const approval = page
+    .getByRole('listitem')
+    .filter({ hasText: 'Asks for approval' });
+  await expect(approval.getByLabel('Its name')).toHaveValue('approve');
+
+  // A wait after the approval, slotted in before where it went.
+  await approval
+    .getByLabel('Step type')
+    .selectOption({ label: 'Wait: for a while' });
+  await approval.getByRole('button', { name: '+ Add' }).click();
+  const wait = page.getByRole('listitem').filter({ hasText: /^2\./ });
+  await expect(wait.getByText('Waits 1 hour.')).toBeVisible();
+  await wait.getByLabel('Wait for').fill('2');
+  await expect(wait.getByText('Waits 2 hours.')).toBeVisible();
+
+  await page
+    .getByLabel('Publish it (runs start the published version)')
+    .check();
+  await page.getByRole('button', { name: 'Save as a new version' }).click();
+
+  const version = page.getByRole('group').filter({ hasText: 'Version 1' });
+  await expect(version).toContainText('Published');
+  await expect(version.getByText('Waits 2 hours.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Start a run' }),
+  ).toBeVisible();
+
+  // The next version starts from it, and its JSON has the wait.
+  await page.getByRole('tab', { name: 'JSON' }).click();
+  await expect(page.getByLabel('Definition (JSON)')).toHaveValue(
+    /"type": "wait"/,
   );
 });
 
