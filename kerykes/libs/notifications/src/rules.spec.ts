@@ -530,5 +530,27 @@ describe('notification rules', () => {
       });
       expect(plan.render('Website').title).toBe('A policy you own has expired');
     });
+
+    it("tells a resource's owners its published version couldn't be indexed, never why", () => {
+      const plan = planFor(
+        event('knowledge-version.indexing-failed', {
+          resource: { ...resource(null), knowledgeType: 'runbook' },
+          versionId: 'v2',
+          error: 'Seshat could not read secret-file.pdf',
+          failedAt: '2027-03-01T10:00:00.000Z',
+        }),
+        'episteme',
+      )!;
+      expect(plan).toMatchObject({
+        type: 'knowledge_indexing_failed',
+        projectId: null,
+        requires: { organization: 'org:knowledge:read' },
+        groupKey: 'knowledge-indexing:v2:2027-03-01T10:00:00.000Z',
+        email: true,
+      });
+      const { title, body } = plan.render(null);
+      expect(title).toBe("A runbook you own couldn't be indexed");
+      expect(body).not.toContain('secret-file');
+    });
   });
 });

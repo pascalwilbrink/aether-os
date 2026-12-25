@@ -34,6 +34,7 @@ const PROJECT_PERMISSIONS: Partial<
   workflow_approval_requested: 'task:approve',
   knowledge_review_due: 'knowledge:read',
   knowledge_expired: 'knowledge:read',
+  knowledge_indexing_failed: 'knowledge:read',
 };
 
 /**
@@ -51,6 +52,7 @@ const ORGANIZATION_PERMISSIONS: Partial<
   invitation_expired: 'member:manage',
   knowledge_review_due: 'org:knowledge:read',
   knowledge_expired: 'org:knowledge:read',
+  knowledge_indexing_failed: 'org:knowledge:read',
 };
 
 @Injectable()

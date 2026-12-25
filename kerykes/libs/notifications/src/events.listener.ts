@@ -48,6 +48,7 @@ export class EventsListener {
 
   @OnDomainEvent('episteme.knowledge-resource.review-due')
   @OnDomainEvent('episteme.knowledge-resource.expired')
+  @OnDomainEvent('episteme.knowledge-version.indexing-failed')
   async onEpistemeEvent(event: DomainEvent<unknown>): Promise<void> {
     await this.notifications.notify('episteme', event);
   }

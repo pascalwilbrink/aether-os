@@ -549,6 +549,64 @@ export interface KnowledgeVersionCreated {
 }
 
 /**
+ * Payload of `knowledge-version.indexing-failed`.
+ */
+export interface KnowledgeVersionIndexingFailed {
+  /**
+   * The resource as it is after the change, without its title, description or content.
+   */
+  resource: {
+    id: string;
+    /**
+     * The project that owns it; null for the organization's or a department's.
+     */
+    projectId: string | null;
+    /**
+     * The department that owns it; null for the organization's or a project's.
+     */
+    departmentId: string | null;
+    /**
+     * The API's `KnowledgeType`.
+     */
+    knowledgeType: string;
+    status:
+      | 'draft'
+      | 'active'
+      | 'under_review'
+      | 'expired'
+      | 'superseded'
+      | 'archived';
+    tags: string[];
+    /**
+     * Its category in the organization's taxonomy, or null.
+     */
+    categoryId: string | null;
+    /**
+     * Departments, teams and projects of Polis; empty for the whole organization.
+     */
+    scopes: {
+      type: 'department' | 'team' | 'project';
+      id: string;
+    }[];
+    /**
+     * Persons of Polis, by ID.
+     */
+    stewards: {
+      role: 'owner' | 'maintainer' | 'reviewer' | 'approver';
+      personId: string;
+    }[];
+    publishedVersionId: string | null;
+    latestVersionNumber: number;
+  };
+  versionId: string;
+  /**
+   * Seshat's reason, for the people who govern the resource (never shown to agents).
+   */
+  error: string;
+  failedAt: string;
+}
+
+/**
  * Payload of `knowledge-version.published`.
  */
 export interface KnowledgeVersionPublished {
@@ -808,6 +866,7 @@ export interface EpistemeEventPayloads {
   'knowledge-type-schema.updated': KnowledgeTypeSchemaUpdated;
   'knowledge-version.approved': KnowledgeVersionApproved;
   'knowledge-version.created': KnowledgeVersionCreated;
+  'knowledge-version.indexing-failed': KnowledgeVersionIndexingFailed;
   'knowledge-version.published': KnowledgeVersionPublished;
   'knowledge-version.reindex-requested': KnowledgeVersionReindexRequested;
   'knowledge-version.rejected': KnowledgeVersionRejected;
@@ -837,6 +896,7 @@ export const EPISTEME_EVENT_TYPES = [
   'knowledge-type-schema.updated',
   'knowledge-version.approved',
   'knowledge-version.created',
+  'knowledge-version.indexing-failed',
   'knowledge-version.published',
   'knowledge-version.reindex-requested',
   'knowledge-version.rejected',

@@ -52,10 +52,11 @@ export const KAIROS_SUBSCRIPTIONS = [
   'workflow-run.approval-requested',
 ] as const;
 
-/** Episteme's events that need people: a resource's review due, a resource expired. */
+/** Episteme's events that need people: a resource's review due, a resource expired, its indexing failed. */
 export const EPISTEME_SUBSCRIPTIONS = [
   'knowledge-resource.review-due',
   'knowledge-resource.expired',
+  'knowledge-version.indexing-failed',
 ] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
