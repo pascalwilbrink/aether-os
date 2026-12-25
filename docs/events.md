@@ -265,6 +265,20 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 
 Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`), and `task.cancel` for an evaluation's unfinished tasks when it's cancelled.
 
+### Archeion (`archeion.events`)
+
+The aggregate is the template or starter kit (`aggregateVersion` its `version`); `projectId` is null. IDs, names, semantic versions and checksums only, never a package's content (`../contracts/archeion.asyncapi.yaml`, `archeion.md`).
+
+| Event | Payload | Consumers |
+|---|---|---|
+| `template.created` | `templateId`, `name`, `type` (`resource` or `files`), `createdBy`, `createdAt` | Mnemon |
+| `template.updated` / `.archived` | `templateId`, `name` | Mnemon |
+| `template-version.created` / `.updated` / `.published` | `templateId`, `templateVersionId`, `version` (semver), `sha256` (the package's) | Mnemon (later Hephaestus's scaffolds, Initium) |
+| `template-version.deprecated` | `templateId`, `templateVersionId`, `version` | Mnemon |
+| `starter-kit.*` and `starter-kit-version.*` | the same, with `starterKitId` and `starterKitVersionId` (no `type`) | Mnemon |
+
+Archeion consumes Polis's `membership.*` (access changes) only.
+
 ## Commands
 
 **Built:** Hephaestus accepts `task.create` on `hephaestus.commands` (`../contracts/hephaestus.asyncapi.yaml`, the `receive` operation; Krepis's `EventsModule` `commands` option), with `task` (a `CreateTaskRequest`) or `template` (`templateId` plus a `CreateTaskFromTemplateRequest`) and `automationId`. Only platform services (`actor.sub_type: service`) may send it. Differences from the table below: `concurrencyKey` is `concurrency: { key, policy }` inside `task` or `template` (`tasks.md`, Concurrency; a skip is `task.create-rejected` with `TASK_CONCURRENCY_SKIPPED`), and no `automationId` on the task itself. `task.cancel` is built too: Hephaestus cancels the task (and its unfinished subtasks, as `POST …/cancel`) only for the service that requested it (`requestedBy` = `actor.sub`), in the envelope's organization and project, and logs and drops any other (an unknown task, another sender's, one that finished); Kriterion sends it for a cancelled evaluation's tasks. Kairos and Kriterion (an evaluation's tasks, `../kriterion/CLAUDE.md`) send it (`DomainEvents.send` in Krepis: an outbox row for `hephaestus.commands`, with the sending service as `actor`; `EventsModule`'s `send` option declares the receiver's exchange) with a run's ID as its `eventId`.

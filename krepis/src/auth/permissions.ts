@@ -59,6 +59,11 @@ const ORGANIZATION_PERMISSIONS = {
   'org:knowledge:govern': ['owner', 'admin'],
   // The organization's audit log in Mnemon (docs/audit.md): reading it.
   'org:audit:read': ['owner', 'admin'],
+  // Templates and starter kits in Archeion (docs/archeion.md): every member
+  // reads the catalog, members write drafts, owners and admins publish.
+  'org:template:read': ['owner', 'admin', 'member', 'viewer'],
+  'org:template:write': ['owner', 'admin', 'member'],
+  'org:template:publish': ['owner', 'admin'],
 } as const satisfies Record<string, readonly OrganizationRole[]>;
 
 const PROJECT_PERMISSIONS = {
@@ -253,6 +258,11 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
   'org:knowledge:govern':
     'Manage governed knowledge’s stewards, scopes and metadata.',
   'org:audit:read': 'Read the organization’s audit log.',
+  'org:template:read': 'Read the organization’s templates and starter kits.',
+  'org:template:write':
+    'Create templates and starter kits and write their draft versions.',
+  'org:template:publish':
+    'Publish and deprecate versions of templates and starter kits.',
   'project:read': 'Read the project.',
   'project:manage': 'Change and archive the project.',
   'project-member:manage': 'Give, change and remove roles in the project.',

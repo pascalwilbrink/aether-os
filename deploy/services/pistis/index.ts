@@ -15,6 +15,12 @@ export const { url } = await deployService({
       secretPath: 'platform/pistis-clients/agora',
     },
     {
+      id: 'archeion',
+      kind: 'service',
+      permissions: ['platform:read', 'files:manage'],
+      secretPath: 'platform/pistis-clients/archeion',
+    },
+    {
       id: 'atlas',
       kind: 'app',
       route: {

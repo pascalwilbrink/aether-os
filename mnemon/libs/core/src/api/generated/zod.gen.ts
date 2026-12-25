@@ -9,6 +9,7 @@ export const zTimestamp = z.iso.datetime();
  */
 export const zAuditService = z.enum([
   'agora',
+  'archeion',
   'episteme',
   'ergon',
   'hephaestus',

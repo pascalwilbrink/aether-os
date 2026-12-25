@@ -147,6 +147,7 @@ components:
       type: string
       enum:
         - agora
+        - archeion
         - episteme
         - ergon
         - hephaestus

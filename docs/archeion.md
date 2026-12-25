@@ -1,6 +1,6 @@
 # Archeion: templates, starter kits and provisioning plans
 
-Status: **design** (2026-12-25), nothing built. Archeion is the catalog of an organization's reusable, versioned definitions (templates and starter kits) and the engine that turns them, with parameters, into a **provisioning plan**: the resources to create in the services that own them, in order, and the files to write. It never creates those resources itself. Read the root `../CLAUDE.md`, `api.md`, `engineering.md` and `identity.md` first; `../archeion/CLAUDE.md` is the service's own page.
+Status: **design** (2026-12-25); build step 1, the catalog, is built (Build order). Archeion is the catalog of an organization's reusable, versioned definitions (templates and starter kits) and the engine that turns them, with parameters, into a **provisioning plan**: the resources to create in the services that own them, in order, and the files to write. It never creates those resources itself. Read the root `../CLAUDE.md`, `api.md`, `engineering.md` and `identity.md` first; `../archeion/CLAUDE.md` is the service's own page.
 
 The *archeion* was the record office of a Greek city, where its documents were kept and copied from.
 
@@ -167,7 +167,7 @@ spec:
 **Parameters** (one rule each, no guessing):
 
 1. A dependency's parameters are its own schema's defaults, then the kit's parameters named in `inherit` (same name), then `with` (each value a template over the kit's parameters; a value that's a single `{{name}}` keeps the parameter's type, anything else is text).
-2. A name both in `inherit` and in `with` is refused when the kit's version is created (`ARCHEION_PARAMETER_CONFLICT`).
+2. A name both in `inherit` and in `with` is refused when the kit's version is created (a problem of `PACKAGE_INVALID`).
 3. A dependency's parameters are checked against its own schema after merging; the kit's parameters against the kit's schema before. Errors name the path through the kit (`app.lead.model`).
 4. Nothing is inherited implicitly: a kit's parameter reaches a dependency only through `inherit` or `with`.
 
@@ -176,9 +176,9 @@ spec:
 `POST …/compositions` takes a template or starter kit version, or a name with a constraint, and parameters, and returns the **composition manifest**: every dependency resolved to an exact version, with its package's checksum and its merged parameters. Nothing is rendered yet.
 
 - **Version constraints:** npm's semver ranges (`^1.2`, `~1.2.3`, `>=1 <2`, `1.2.3`), with the `semver` package. A range picks the highest **published** version that satisfies it; deprecated versions only when named exactly; drafts never (only the draft itself, when it's what is composed, to try it out).
-- **One version per template in a composition.** Two dependencies asking for the same template with ranges that overlap get the highest version in both; ranges that don't overlap are refused (`ARCHEION_VERSION_CONFLICT`, naming both paths). No two versions side by side: resources would clash.
-- **Cycles:** a kit reaching itself, directly or through others, is refused when its version is published and again when composed (`ARCHEION_DEPENDENCY_CYCLE`, with the cycle).
-- **Conflicts:** two steps with the same key, or two files with the same path, are refused (`ARCHEION_RESOURCE_CONFLICT`). Keys in a plan are the path of dependency keys (`app.lead`), so the same template twice under different keys is fine.
+- **One version per template in a composition.** Two dependencies asking for the same template with ranges that overlap get the highest version in both; ranges that don't overlap are refused (`VERSION_CONFLICT`, naming both paths). No two versions side by side: resources would clash.
+- **Cycles:** a kit reaching itself, directly or through others, is refused when its version is published and again when composed (`DEPENDENCY_CYCLE`, with the cycle).
+- **Conflicts:** two steps with the same key, or two files with the same path, are refused (`RESOURCE_CONFLICT`). Keys in a plan are the path of dependency keys (`app.lead`), so the same template twice under different keys is fine.
 - **Compatibility:** each package's `requires.archeion` against the format versions Archeion reads.
 - **Limits:** 8 levels of nesting, 200 templates in a composition.
 
@@ -192,7 +192,7 @@ Handlebars (`handlebars`), with what a template can reach kept small. **Packages
 - **The context** is the merged parameters and nothing else (no environment, no IDs of the caller, no services).
 - **Limits:** rendering runs in a worker thread (Node's `worker_threads`) with a 5 s time limit per template and 64 MiB of heap; at most 20 MiB of output per composition. A template that runs over is an error naming it.
 - **Binary files:** anything under `assets/`, and any file in `templates/` that doesn't end in `.hbs`, is copied byte for byte. Text is UTF-8; a `.hbs` file that isn't valid UTF-8 is refused.
-- **Errors** say which template, which file and line, and what was missing or wrong (`ARCHEION_RENDER_FAILED`, with a list like a `400`'s problems).
+- **Errors** say which template, which file and line, and what was missing or wrong (`RENDER_FAILED`, with a list like a `400`'s problems).
 
 `POST …/renders` renders one template version with parameters and returns its output: a resource template's request body, checked against the owner's schema; a file template's files (text inline, binary as base64), up to 5 MiB, for trying a template out.
 
@@ -250,11 +250,11 @@ A task can start from files rendered by an Archeion file template, before its ag
 
 ## Storage
 
-- **Postgres** (`archeion` database): `templates` (organization, name, kind `resource` | `files`, category, tags, status `active` | `archived`), `template_versions` (template, `version` with a unique index per template, status, the manifest as `jsonb`, the parameter schema as `jsonb`, the package's file ID, size and SHA-256, who published it and when), `starter_kits` and `starter_kit_versions` (the same, with `dependencies` as `jsonb`), `provisioning_plans` (everything above, `steps` and `composition` as `jsonb`, parameters as `jsonb`). Keyset pagination indexes on each list.
+- **Postgres** (`archeion` database): templates and starter kits share `catalog_items` (organization, `kind` `template` | `starter_kit`, name unique per organization and kind, a template's type `resource` | `files`, the display fields from the latest version, status `active` | `archived`) and `catalog_versions` (item, `version` unique per item, status, the manifest and the parameter schema as `jsonb`, the file list, a kit's `dependencies` and their resolution as `jsonb`, the package's file ID, size and SHA-256, who published it and when; at most one draft per item, a partial unique index), `provisioning_plans` (everything above, `steps` and `composition` as `jsonb`, parameters as `jsonb`). Keyset pagination indexes on each list.
 - **Loculus:** each version's package as one zip, an organization file written with Archeion's own token (`files:manage`); a render's output (`?as=zip`) as a file of the caller's project, written with the caller's token, which Hephaestus fetches. `PackageStore` is the port (Loculus behind it, a local directory in tests), so Archeion doesn't depend on Loculus's API in its services.
 - A draft's package is replaced when the draft changes; a published one never changes. Archiving a template keeps its versions and packages (plans name them).
 
-## API (sketch; the contract will be `contracts/archeion.openapi.yaml`)
+## API (the catalog's in `contracts/archeion.openapi.yaml`; renders, compositions and plans still a sketch)
 
 Everything under `/v1/organizations/{organizationId}`, cursor pagination, problem details, only `GET`, `POST`, `PUT`, `DELETE`.
 
@@ -277,7 +277,7 @@ Everything under `/v1/organizations/{organizationId}`, cursor pagination, proble
 
 ## Tenancy, health, operations
 
-- Organizations and projects from Polis's events (a copy of their status, as Hephaestus's `libs/tenancy`): writes refused while an organization is suspended, plans refused for an archived project.
+- Organizations from Polis, asked on every write with Archeion's own token (`libs/tenancy`, as Kriterion does): writes refused while an organization is suspended; plans will be refused for an archived project.
 - Port **3020**, database `archeion`, package `@aether-os/archeion`, exchange `archeion.events`. `/health`: the database, RabbitMQ, Pistis, Loculus.
 - Faber's `faber.yaml`, its Dockerfile written by `faber image`, the all-in-one image, Uptime Kuma, Dashy, `pnpm env:sync`, CI: as every NestJS service.
 - Krepis's `RateLimitModule`, with named limits on renders, compositions and plans (they're the expensive routes).
@@ -304,7 +304,7 @@ The end-to-end check (`test/plans.e2e-spec.ts`): register the Laravel template f
 
 ## Build order
 
-1. **Contract and catalog:** `contracts/archeion.openapi.yaml` and `.asyncapi.yaml`; the service shell (as Kriterion's), Krepis's permissions, tenancy; templates and starter kits, versions, publishing and deprecating; packages in Loculus; events. Iris and Atlas don't change yet.
+1. **Contract and catalog** (built, 2026-12-25; `../archeion/CLAUDE.md`): `contracts/archeion.openapi.yaml` and `.asyncapi.yaml`; the service shell (as Kriterion's), Krepis's permissions, tenancy; templates and starter kits, versions, publishing and deprecating; packages in Loculus; events. Iris and Atlas don't change yet.
 2. **Rendering and composition:** the Handlebars engine in a worker, parameters, conflict rules, renders (inline and as a zip in Loculus), composition; the `laravel-application`, `laravel-feature` and `slidev-presentation` examples and the seed.
 3. **Scaffolds on tasks** (the most direct use): Hephaestus's `scaffold` on tasks and task templates, rendered, unpacked and committed before the agent runs; Iris's new-task form, template form and task page; the end-to-end check (a Laravel feature scaffolded into a repository, then a task on it).
 4. **Provisioning plans and new projects from kits:** resource templates checked against their owners' schemas, plans, Initium's plan applications (project, repository link, agents, team, automation, the scaffolding task), Atlas's **New project from a kit** and catalog pages.

@@ -73,6 +73,7 @@ Aether OS is a set of independently deployable services, each owning its own dom
 | <a href="echo/README.md"><img src="echo/assets/logo.webp" width="48" alt="Echo" /></a> | [**Echo**](echo/README.md) | 3017 | Voice: talking to agents over WebRTC, in the same session as the chat (Python) | Scaffold |
 | <a href="kriterion/README.md"><img src="kriterion/assets/logo.webp" width="48" alt="Kriterion" /></a> | [**Kriterion**](kriterion/README.md) | 3018 | Evaluation of agent quality: versioned LLM-judge evaluators per organization, judging tasks' `judge` acceptance criteria through Pylon | Active (first slice) |
 |  | [**Mnemon**](mnemon/README.md) | 3019 | The audit log: every organization's changes, recorded from every service's events, read in Atlas | Active (first form) |
+|  | [**Archeion**](archeion/README.md) | 3020 | Templates and starter kits: an organization's catalog of versioned packages, turned into scaffolds and provisioning plans | Catalog built |
 
 The API of each service is specified in [`contracts/`](contracts/) (OpenAPI and AsyncAPI). Every service serves `/health/live` and `/health`.
 
@@ -93,6 +94,7 @@ flowchart TB
         Pistis["Pistis<br/>sign-in, tokens"]
         Polis["Polis<br/>organizations, projects, people"]
         Initium["Initium<br/>onboarding"]
+        Archeion["Archeion<br/>templates, starter kits"]
     end
 
     subgraph agents["Agents and their runs"]
@@ -127,6 +129,7 @@ flowchart TB
     apps --> agents
     apps --> work
     Initium --> Polis
+    Archeion -->|packages| Loculus
     Pistis <-->|memberships as claims| Polis
     Agora -->|published versions| Hephaestus
     Kairos -->|task.create| Hephaestus

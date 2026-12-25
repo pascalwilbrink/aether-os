@@ -14,6 +14,7 @@ export const AUDIT_SERVICES: { service: AuditServiceName; label: string }[] = [
   { service: "seshat", label: "Seshat: project knowledge" },
   { service: "proxenos", label: "Proxenos: GitHub" },
   { service: "initium", label: "Initium: onboarding" },
+  { service: "archeion", label: "Archeion: templates, starter kits" },
   { service: "pistis", label: "Pistis: sign-ins, service accounts, API keys" },
 ];
 

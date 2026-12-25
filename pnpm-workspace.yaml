@@ -17,6 +17,7 @@ packages:
   - themis
   - kriterion
   - mnemon
+  - archeion
   - faber
   - deploy
   - e2e

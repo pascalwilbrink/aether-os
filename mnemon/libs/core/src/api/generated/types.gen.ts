@@ -11,6 +11,7 @@ export type Timestamp = string;
  */
 export type AuditService =
   | 'agora'
+  | 'archeion'
   | 'episteme'
   | 'ergon'
   | 'hephaestus'
