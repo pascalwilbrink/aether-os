@@ -86,7 +86,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 - ~~Comments, artifacts, workflow runs as executions, handoffs, tools for agents and the `work-item.create` command, queues and templates~~: done (2026-12-17). Kairos's workflow steps that create and move work done (2026-12-18: the `work-item.transition` command, work steps). Still: work steps that assign work, cancelling an agent's task on a takeover, notifications for handoffs and queues (Kerykes), configurable types (`../ergon/CLAUDE.md`). Iris's pages for them built (2026-12-17).
 
 **Episteme**
-- ~~Attachments, review schedules, taxonomy, converting files, re-indexing, and its pages in Iris and Atlas~~: done (2026-12-25). Still: moving Seshat's governance over (open question 2, answers proposed), restricted resources, review rules per type, external sources (`../episteme/CLAUDE.md`). Telling owners about indexing failures done (2026-12-25).
+- ~~Attachments, review schedules, taxonomy, converting files, re-indexing, and its pages in Iris and Atlas~~: done (2026-12-25). Still: moving Seshat's governance over (open question 2, decided 2026-12-25; the import waits until Episteme's model is proven), restricted resources, review rules per type, external sources (`../episteme/CLAUDE.md`). Telling owners about indexing failures done (2026-12-25).
 
 **Seshat**
 - Organization-wide items written in Seshat, more Office formats, OCR for scanned PDFs (`../seshat/CLAUDE.md`).
