@@ -282,7 +282,7 @@ Where a resource came from: `sourceType` (`internal`, `import`, `sync`, `derived
 
 ## The contracts (built)
 
-`../contracts/episteme.openapi.yaml` (0.4.0) and `../contracts/episteme.asyncapi.yaml` (0.3.0), generated in `libs/core` (`pnpm generate:api`). Beyond the Decisions above, they settle:
+`../contracts/episteme.openapi.yaml` (0.5.0) and `../contracts/episteme.asyncapi.yaml` (0.3.0), generated in `libs/core` (`pnpm generate:api`). Beyond the Decisions above, they settle:
 
 - **Paths:** `/v1/organizations/{organizationId}/knowledge/resources[/{resourceId}]`, with its `archive`, `scopes`, `stewards`, `audit`, and `versions[/{versionId}]` with `diff?against=`, `submit`, `withdraw`, `decisions`, `reviews` and `publish`. Everything else in the endpoint table below is still a proposal.
 - **One open version:** a resource has at most one version in `draft` or `in_review` (`DRAFT_EXISTS`), so a request for changes never leaves two drafts. Creating a resource creates its first draft.
@@ -295,6 +295,7 @@ Where a resource came from: `sourceType` (`internal`, `import`, `sync`, `derived
 - **Events** have the resource as aggregate and carry IDs, states and checksums only (no titles, content or personal data); Seshat reads a published version's content from `GET …/versions/{id}` with `platform:read`. The review withdrawal is `knowledge-version.returned` (`withdrawn`), so `knowledge-version.withdrawn` keeps its meaning: no longer current.
 - **Indexing** (0.3.0): every version has `indexing`, null until it's published, then `pending` until Seshat answers (`knowledge-indexing.completed` / `.failed` on `seshat.events`), then `indexed` (with Seshat's `itemId` and `chunkCount`) or `failed` (with `error`).
 - **Concepts** (0.4.0, Concepts below): the `concept` type, `fields` on the create and version requests and on every version (null for types without fields), `GET …/concepts` and `GET …/concepts/{resourceId}`, and the codes `UNKNOWN_CONCEPT`, `CONCEPT_CYCLE`, `CONCEPT_LABEL_TAKEN` and `CONCEPT_IN_USE`. Events don't carry `fields` (they carry IDs only, as every event here): Seshat reads them from the version.
+- **The vocabulary's tools** (0.5.0): `GET …/concepts/{resourceId}/related?depth=1..3` (`ConceptGraph`), `GET …/concepts/export?format=jsonld|turtle`, `POST …/concepts/imports` (`ConceptImportRequest` / `ConceptImportResponse`), `GET …/concepts/misses` (`ConceptMissList`), and `broaderIds` on every `ConceptSummary`.
 - **Left for later:** scheduled publication (`at`), which comes with the poller; re-indexing on request (`knowledge.reindex`).
 
 ## Lifecycle
@@ -401,7 +402,7 @@ sequenceDiagram
 
 ## Concepts: the organization's vocabulary (Proposal, first slice built)
 
-The whole section is a **proposal**. It's written so the smallest useful part (concepts as resources, lookup by label, the two agent tools) can be built first and the rest added once Kriterion shows it helps (Does it help agents, below). **That first slice is built (2026-12-24, What's built, Concepts):** versioned fields, the `concept` type and its checks, the lookup, Hephaestus's two tools, Seshat's passage and Iris's form and page. Not yet: the `broader` / `related_concept` relationship rows (the hierarchy is read from the published versions' fields, `jsonb @>`), `…/related?depth=`, the export, imports, pinned concepts, the brief's terms, Atlas's Vocabulary view, and Kriterion's experiment.
+The whole section is a **proposal**. It's written so the smallest useful part (concepts as resources, lookup by label, the two agent tools) can be built first and the rest added once Kriterion shows it helps (Does it help agents, below). **That first slice is built (2026-12-24, What's built, Concepts):** versioned fields, the `concept` type and its checks, the lookup, Hephaestus's two tools, Seshat's passage and Iris's form and page. **So is the rest needed to run the experiment (2026-12-25):** `…/related?depth=`, the export, CSV and JSON-LD imports, agents' missed lookups, an agent version's vocabulary setting (the four arms: `none`, `tools`, `brief`, `glossary`), Atlas's Vocabulary page, Iris's import and the experiment's script (`../e2e/CLAUDE.md`, The vocabulary experiment). Not yet: the `broader` / `related_concept` relationship rows (the hierarchy is read from the published versions' fields, `jsonb @>`), Turtle imports, pinned concepts, and the experiment's first results, which decide which arm becomes the default.
 
 **What it's for.** Every organization has words whose meaning a model can't know: what *customer* means in sales versus support, what a *P1* is, what *the platform* or *Atlas* refers to here, which product names are the same thing. Agents misusing them is a quiet failure: the work looks right and isn't. A **concept** is one such term, governed like any other knowledge: defined, reviewed, published, versioned, owned and scoped.
 
@@ -476,7 +477,8 @@ The resources API creates and versions concepts as it does any resource (`knowle
 - `GET …/concepts/export`: the organization's published concepts as JSON-LD (`application/ld+json`) or Turtle (`text/turtle`), one `skos:ConceptScheme` per owner.
   - Each concept's IRI is `urn:aether-os:org:{organizationId}:concept:{resourceId}`, or under an organization's own base URL once there's a setting for it.
   - The export reads published versions only and never includes restricted resources the caller can't read (Security, below).
-- **Later:** `POST …/concepts/imports` for a SKOS file (Turtle or JSON-LD) or a CSV glossary (`label, synonyms, definition, broader`). Each concept would become a draft with `import` provenance, reviewed as usual.
+- `POST …/concepts/imports` (built for CSV and SKOS in JSON-LD; Turtle later): a CSV glossary (`label, definition`, optionally `synonyms, broader, examples`) or a SKOS file. Each concept becomes a draft, tagged `imported`, reviewed as usual.
+- `GET …/concepts/misses` (built): terms agents looked up without a match (`define_term` with an agent's token), counted per project for 90 days, leaving the list once a published concept has the label.
 
 Search stays Seshat's: a concept's published version is indexed like any other, with a passage built from its labels, definition and examples, so "how do we classify an outage" finds *P1 incident* by meaning. Exact lookup, the hierarchy and the export are Episteme's, because they're about what's authoritative, not about ranking.
 
@@ -710,7 +712,7 @@ Settle each one before the code that depends on it, and record the answer here (
 13. **Retention and expiration.** What happens when a resource expires: flagged, hidden from search, or archived after a grace period? How long are superseded versions and audit entries kept, and who decides: an organization setting, a type's setting, or a policy? Is a hard delete ever allowed (a legal request), and how does it reach Seshat and Loculus?
 14. **Templates.** Should Episteme offer templates for policies, procedures and other types (structure, required metadata, default reviewers)? Are they Episteme's own, or a knowledge type of their own?
 15. **Project knowledge.** Is a project's knowledge (Seshat's items today, written mostly by agents during work) governed by the same lifecycle as a policy, or by a lighter one? Today a person's item is accepted at once.
-16. **Concepts** (Concepts, above). Are concepts the organization's only, or may projects and departments own them, as other resources do (the design says yes)? May an agent draft a concept from a term it couldn't define, and is that worth a notification (Kerykes)? Which of the agent options earn their place: the tools alone, pinned concepts, terms spotted in the brief? That's for the experiment to decide. Do organizations get their own IRI base for the export? Is a CSV or SKOS import needed for the first organizations?
+16. **Concepts** (Concepts, above). Are concepts the organization's only, or may projects and departments own them, as other resources do (the design says yes)? May an agent draft a concept from a term it couldn't define, and is that worth a notification (Kerykes)? Which of the agent options earn their place: the tools alone, pinned concepts, terms spotted in the brief? That's for the experiment to decide. Do organizations get their own IRI base for the export? Is a Turtle import needed beside CSV and JSON-LD?
 
 ## Roadmap (Proposal)
 
@@ -720,7 +722,7 @@ Settle each one before the code that depends on it, and record the answer here (
 4. **Reviews and approvals** (built), with the "people approve, agents propose" rule.
 5. **The Seshat contract** (built, but re-indexing on request): indexing on publication, withdrawal, status back. Seshat keeps search.
 6. **Taxonomy and metadata schemas**, then **relationships**.
-7. **Concepts** (Concepts, above; the first slice built, up to the tools and Iris): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, then Kriterion's experiment; export, imports and the brief's terms only if it says so.
+7. **Concepts** (Concepts, above; built up to the experiment): versioned fields for a type, the `concept` type and its checks, lookup by label, the two agent tools, the export, imports, missed lookups, the four arms and the experiment's script. Next: running it on a real organization's suite, then making the winning arm the default.
 8. **Attachments and file content** through Loculus.
 9. **Scheduled reviews and expiry** (the poller), with events for Kerykes.
 10. **The migration from Seshat** (open question 2), with Iris, Atlas and Hephaestus's tools moved over.
@@ -752,7 +754,11 @@ Roadmap steps 1 to 5 for the core (5 without re-indexing on request): the contra
   - Submitting a concept (`KnowledgeConceptsService.assertSubmittable`) refuses a `broader` or `related` concept that isn't published or that the owner can't name (`UNKNOWN_CONCEPT`), a `broader` chain back to it (`CONCEPT_CYCLE`, up to 50 levels) and another published concept of the same owner with an overlapping scope and the same term (`CONCEPT_LABEL_TAKEN`). Publishing retitles the resource with the term (audited). Archiving refuses while published concepts name it as broader (`CONCEPT_IN_USE`).
   - `GET …/concepts` (`org:read`, then what the caller may read): with `label`, at most 50 matches of any label, those applying in `projectId` / `departmentId` first, then by how they matched, the owner (a project's or department's before the organization's) and the term; without it, a page at a time by term. `GET …/concepts/{resourceId}`: the published version's fields with broader, narrower (derived) and related as references the caller may read; a concept never published is a 404.
   - Hephaestus's `define_term` and `related_concepts` (`../hephaestus/CLAUDE.md`, Knowledge tools), Seshat's passage (`withFields`), and Iris's **New concept** form and the concept on a resource's page (`../ui/iris/CLAUDE.md`).
-  - Tests: `domain/concepts.spec.ts`, `domain/content.spec.ts`, `test/concepts.e2e-spec.ts`.
+  - The neighbourhood (`domain/concept-graph.ts`, `neighbourhood`): a breadth-first walk through broader, narrower, related and related-from, up to `depth` 3 and 100 concepts (`truncated`), over what the caller may read (`GET …/concepts/{resourceId}/related`).
+  - The export (`domain/skos.ts`, `toJsonLd`, `toTurtle`): the published concepts the caller may read (at most 5,000), one `skos:ConceptScheme` per owner (`urn:aether-os:org:{org}:scheme:organization|project:{id}|department:{id}`), each concept `urn:aether-os:org:{org}:concept:{id}` with its labels, definition, examples (`aether:counterexample` for the ones it isn't), broader and derived narrower, matches, `aether:schema`, `owl:versionInfo` and `dct:modified`; Turtle written from the same graph.
+  - Imports (`KnowledgeConceptImportsService`, `parseCsv`, `conceptsFromCsv`, `conceptsFromJsonLd`, `importOrder`): the owner's `draft` permission checked first, then at most 200 concepts, a draft each through `KnowledgeResourcesService.create` (one transaction), parents before children, broader resolved by label (CSV: made in this import, else a published concept the owner may name) or by `@id` within the file (JSON-LD), what can't be resolved reported as `unresolved`; repeated terms and terms the owner already published skipped with why.
+  - Missed lookups (`concept_lookup_misses`, migration `ConceptLookupMisses`): a lookup by label with an agent's token (`agent_id`) that matches no published concept counts once (per organization, normalized label and project, `ON CONFLICT … count + 1`); `GET …/concepts/misses` lists the last 90 days, at most 100, the most asked first, leaving out labels a published concept now has and projects the caller can't read.
+  - Tests: `domain/concepts.spec.ts`, `domain/concept-graph.spec.ts`, `domain/skos.spec.ts`, `domain/content.spec.ts`, `test/concepts.e2e-spec.ts`.
 - **Not yet:** attachments (Loculus), re-indexing on request, review schedules and expiry, relationships, taxonomy beyond the fixed types, restrictions, and Atlas's taxonomy, review configuration, external sources and re-indexing (Atlas's Knowledge resources and Reviews & approvals pages are built, 2026-12-24: `../ui/atlas/CLAUDE.md`).
 
 ```bash

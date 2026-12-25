@@ -622,6 +622,7 @@ describe('MastraAgentRuntime (Postgres)', () => {
       resourceId: `0193a1b2-c3d4-7e5f-8a9b-00000000c0${n}0`,
       versionId: `0193a1b2-c3d4-7e5f-8a9b-00000000c0${n}1`,
       versionNumber: 3,
+      broaderIds: [],
       projectId: null,
       departmentId: null,
       scopes: [],

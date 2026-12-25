@@ -453,6 +453,7 @@ export const zConceptSummary = z.object({
   definition: z.string(),
   match: zConceptMatch.nullable(),
   appliesHere: z.boolean().nullable(),
+  broaderIds: z.array(z.uuid()),
 });
 
 /**

@@ -1653,6 +1653,7 @@ components:
           definition,
           match,
           appliesHere,
+          broaderIds,
         ]
       properties:
         resourceId: { type: string, format: uuid }
@@ -1676,6 +1677,10 @@ components:
         appliesHere:
           type: [boolean, "null"]
           description: Whether it applies in the `projectId` or `departmentId` given; null without either.
+        broaderIds:
+          type: array
+          description: The concepts its published version names as broader, as written (some may be ones the caller can't read).
+          items: { type: string, format: uuid }
     ConceptPage:
       type: object
       required: [items, nextCursor]

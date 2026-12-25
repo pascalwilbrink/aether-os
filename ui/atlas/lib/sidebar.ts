@@ -71,6 +71,8 @@ export const SIDEBAR: SidebarGroup[] = [
     items: [
       // Episteme's governed knowledge, overseen (written and reviewed in Iris).
       { label: "Knowledge resources", icon: "book", path: "/knowledge" },
+      // Episteme's concepts: the organization's own terms.
+      { label: "Vocabulary", icon: "tag", path: "/vocabulary" },
       // Episteme has no taxonomy beyond its fixed kinds yet.
       { label: "Taxonomy", icon: "tag" },
       { label: "Reviews & approvals", icon: "clipboard-check", path: "/reviews" },

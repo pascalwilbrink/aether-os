@@ -100,3 +100,33 @@ export const archiveKnowledgeResource = (
     token,
     { method: "POST", body: { reason }, headers: ifMatch(version) },
   );
+
+// Concepts: the organization's vocabulary, overseen on the Vocabulary page.
+
+export type ConceptSummary = Schemas["ConceptSummary"];
+export type ConceptMiss = Schemas["ConceptMiss"];
+
+const concepts = (organizationId: string) => `/v1/organizations/${organizationId}/concepts`;
+
+/** Every published concept the caller may read, by term (owners and admins: all). */
+export const listConcepts = (token: string, organizationId: string) =>
+  paged<ConceptSummary>(token, concepts(organizationId));
+
+/** Terms agents looked up without a match in the last 90 days, the most asked first. */
+export const listConceptMisses = (token: string, organizationId: string) =>
+  call<Schemas["ConceptMissList"]>(
+    config.epistemeUrl,
+    `${concepts(organizationId)}/misses`,
+    token,
+  ).then((list) => list.items);
+
+/** The SKOS export, as Episteme sends it (JSON-LD or Turtle), for Atlas's download route. */
+export const exportConcepts = (
+  token: string,
+  organizationId: string,
+  format: "jsonld" | "turtle",
+) =>
+  fetch(new URL(`${concepts(organizationId)}/export?format=${format}`, config.epistemeUrl), {
+    headers: { authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });

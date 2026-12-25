@@ -531,3 +531,46 @@ What this is for, and who it applies to.
 
 When it doesn't apply, and who decides.
 `;
+
+// --- Importing a glossary ---
+
+export type ConceptImportRequest = Schemas["ConceptImportRequest"];
+
+/** At most what Episteme takes (`ConceptImportRequest.content`). */
+export const MAX_IMPORT_CHARACTERS = 2_000_000;
+
+/**
+ * The import's request from its form: the format, the file's text (pasted,
+ * or read from the chosen file by the page), the owner, where the concepts
+ * apply, their stewards and tags (`imported` is added by Episteme).
+ */
+export function conceptImportFromForm(
+  fields: Fields,
+): { request: ConceptImportRequest } | { error: string } {
+  const format = value(fields, "format");
+  if (format !== "csv" && format !== "jsonld")
+    return { error: "Choose the file's format: CSV or SKOS in JSON-LD." };
+  const content = fields.content ?? "";
+  if (!content.trim()) return { error: "Choose a file or paste its content." };
+  if (content.length > MAX_IMPORT_CHARACTERS)
+    return { error: "The file is too large: at most 2,000,000 characters." };
+  const owner = parseOwner(value(fields, "owner") || "organization");
+  if (!owner) return { error: "Choose who owns the concepts." };
+  const tags = tagsFromText(fields.tags);
+  if ("error" in tags) return tags;
+  if (tags.tags.length > 19)
+    return { error: "At most 19 tags (Episteme adds “imported”)." };
+  const stewards = stewardsFromForm(fields);
+  if ("error" in stewards) return stewards;
+  return {
+    request: {
+      format,
+      content,
+      scopes: scopesFromForm(fields),
+      stewards: stewards.stewards,
+      tags: tags.tags,
+      ...(owner.kind === "project" ? { projectId: owner.id } : {}),
+      ...(owner.kind === "department" ? { departmentId: owner.id } : {}),
+    },
+  };
+}

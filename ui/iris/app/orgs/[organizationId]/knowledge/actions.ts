@@ -9,6 +9,7 @@ import {
   createKnowledgeVersion,
   decideKnowledgeVersion,
   deleteKnowledgeResource,
+  importConcepts,
   publishKnowledgeVersion,
   setKnowledgeScopes,
   setKnowledgeStewards,
@@ -21,6 +22,7 @@ import { messageOf as baseMessageOf } from "@/lib/api/messages";
 import { requireOrganization } from "@/lib/auth/current";
 import {
   conceptFieldsFromForm,
+  conceptImportFromForm,
   resourceFromForm,
   scopesFromForm,
   stewardsFromForm,
@@ -440,4 +442,43 @@ export async function deleteResourceAction(
     return { error: messageOf(error) };
   }
   redirect(listPath(ref.organizationId));
+}
+
+/** What the import made: drafts created and entries skipped. */
+export interface ImportState extends FormState {
+  created?: { resourceId: string; prefLabel: string; source: string; unresolved?: string[] }[];
+  skipped?: { source: string; detail: string }[];
+}
+
+/** A glossary (CSV or SKOS in JSON-LD) as concept drafts, each reviewed as usual. */
+export async function importConceptsAction(
+  organizationId: string,
+  _state: ImportState,
+  form: FormData,
+): Promise<ImportState> {
+  const session = await requireOrganization(
+    organizationId,
+    `${listPath(organizationId)}/concepts/import`,
+  );
+  const values = valuesOf(form);
+  const parsed = conceptImportFromForm(values);
+  if ("error" in parsed) return { error: parsed.error, values };
+  try {
+    const result = await importConcepts(
+      session.accessToken,
+      organizationId,
+      parsed.request,
+    );
+    refresh();
+    return {
+      notice: `${result.created.length} concept draft${result.created.length === 1 ? "" : "s"} made, ${result.skipped.length} skipped.`,
+      created: result.created.map((entry) => ({
+        ...entry,
+        unresolved: entry.unresolved ?? undefined,
+      })),
+      skipped: result.skipped,
+    };
+  } catch (error) {
+    return { error: messageOf(error), values };
+  }
 }

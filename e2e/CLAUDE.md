@@ -42,6 +42,10 @@ Without one the run fails at the model call, with Pylon's reason in the executio
 
 Configuration (`src/config.ts`): `PISTIS_URL`, `POLIS_URL`, `AGORA_URL`, `PYLON_URL`, `HEPHAESTUS_URL`, `KAIROS_URL`, `ERGON_URL` (the local ports by default), `E2E_OPERATOR_CLIENT_ID` / `E2E_OPERATOR_CLIENT_SECRET` (`operator` / `operator-dev-secret`), `E2E_CLIENT_ID` and `E2E_REDIRECT_URI` (Iris's public client), `E2E_MODEL_PROVIDER`, `E2E_MODEL`, `E2E_PROVIDER_KEY`, `E2E_TASK_TIMEOUT_MS` (5 minutes, for each task).
 
+## The vocabulary experiment
+
+`pnpm vocabulary-experiment` (`src/vocabulary-experiment.ts`) runs Episteme's experiment (`../episteme/CLAUDE.md`, Concepts, Does it help agents) against a running Aether-os, as a person of an existing organization (`E2E_LOGIN`, `E2E_PASSWORD`, `E2E_ORGANIZATION_ID`): it copies an agent's published version (`E2E_AGENT_ID`, or `E2E_AGENT_VERSION_ID`) into four versions of a new agent, one per `runtime.vocabulary` (`none`, `tools`, `brief`, `glossary`; published in turn, so three end deprecated, which Kriterion still evaluates), starts a Kriterion evaluation of each on the same suite version (`E2E_SUITE_ID`, `E2E_SUITE_VERSION`) in a project (`E2E_PROJECT_ID`) as a service account (`E2E_SERVICE_ACCOUNT_ID`), with `E2E_REPETITIONS` (3; at least 2, for the spread) and `E2E_MAX_COST_USD` each (5), waits (`E2E_EXPERIMENT_TIMEOUT_MS`, an hour), and applies the decision rule agreed beforehand (`src/vocabulary/decide.ts`, tested): vocabulary cases are those whose key starts with `E2E_VOCABULARY_CASE_PREFIX` (`vocabulary.`), the rest are the control; an arm is kept when its vocabulary pass rate beats `none`'s by more than the larger run-to-run spread (at least 5 points) without the control cases getting worse by as much, `glossary` only when it also beats `tools` that way, and the cheapest kept arm per result is recommended. It prints a table and writes `vocabulary-experiment.json` (`E2E_REPORT`, ignored by git); `E2E_ARMS` (the report's `arms`) evaluates the same versions again. The suite is the organization's to write (Iris's Suites): tasks phrased in its own terms, with `judge` criteria checking they were understood. `KRITERION_URL` defaults to `localhost:3018`.
+
 ## Browser
 
 `pnpm browser` (`playwright test`, `playwright.config.ts`, `browser/*.pw.ts`) runs **Atlas and Iris in Chromium** against the same running Aether-os, one person in one browser, the tests in order (each goes on from the one before; `test.describe.configure({ mode: 'serial' })`):
@@ -68,6 +72,7 @@ Plain TypeScript run by Node's type stripping (`node src/flow.ts`; Node 22.18 or
 - `src/sign-in.ts`: `signIn` (the browser's side of Pistis's sign-in, with a `CookieJar`), `clientToken` (client credentials).
 - `src/http.ts`: `call` (JSON, `ApiError` with the problem's status, code, detail and errors; no answer names the URL), `eventually` (tries until there's an answer).
 - `src/config.ts`: the configuration from the environment.
+- `src/vocabulary-experiment.ts` and `src/vocabulary/decide.ts`: the vocabulary experiment and its decision rule.
 - `browser/management.pw.ts`: the browser suite; `browser/config.ts` where Atlas, Iris and Pistis are.
 
 ```bash

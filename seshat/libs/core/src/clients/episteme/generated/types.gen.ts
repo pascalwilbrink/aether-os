@@ -599,6 +599,10 @@ export type ConceptSummary = {
    * Whether it applies in the `projectId` or `departmentId` given; null without either.
    */
   appliesHere: boolean | null;
+  /**
+   * The concepts its published version names as broader, as written (some may be ones the caller can't read).
+   */
+  broaderIds: Array<string>;
 };
 
 export type ConceptPage = {

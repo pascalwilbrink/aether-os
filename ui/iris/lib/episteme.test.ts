@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  conceptImportFromForm,
   conceptFieldsFromForm,
   conceptFormValues,
   auditSentence,
@@ -275,5 +276,45 @@ describe("concepts", () => {
         fields: { prefLabel: "P1 incident", broader: [BROADER] },
       },
     });
+  });
+});
+
+describe("importing a glossary", () => {
+  const stewards = JSON.stringify([
+    { personId: "0196a1b2-0000-7000-8000-000000000001", role: "owner" },
+  ]);
+  const project = "0196a1b2-0000-7000-8000-000000000009";
+
+  it("builds the request with its owner, scopes and tags", () => {
+    expect(
+      conceptImportFromForm({
+        format: "csv",
+        content: "label,definition\nP1,Worst.",
+        owner: `project:${project}`,
+        tags: "ops, on-call",
+        stewards,
+      }),
+    ).toEqual({
+      request: {
+        format: "csv",
+        content: "label,definition\nP1,Worst.",
+        scopes: [],
+        stewards: [
+          { personId: "0196a1b2-0000-7000-8000-000000000001", role: "owner" },
+        ],
+        tags: ["ops", "on-call"],
+        projectId: project,
+      },
+    });
+  });
+
+  it("refuses what Episteme would", () => {
+    expect(conceptImportFromForm({ format: "xml", content: "x", stewards })).toEqual({
+      error: "Choose the file's format: CSV or SKOS in JSON-LD.",
+    });
+    expect(conceptImportFromForm({ format: "csv", content: " ", stewards })).toHaveProperty("error");
+    expect(
+      conceptImportFromForm({ format: "jsonld", content: "{}", stewards: "[]" }),
+    ).toHaveProperty("error");
   });
 });

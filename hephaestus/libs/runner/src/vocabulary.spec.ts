@@ -16,6 +16,7 @@ const concept = (
   resourceId: `00000000-0000-7000-8000-00000000000${n}`,
   versionId: `00000000-0000-7000-8000-00000000010${n}`,
   versionNumber: 2,
+  broaderIds: [],
   projectId: null,
   departmentId: null,
   scopes: [],

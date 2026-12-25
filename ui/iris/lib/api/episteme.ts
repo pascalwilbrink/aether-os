@@ -318,3 +318,15 @@ export function getConcept(
     token,
   );
 }
+
+/** A CSV glossary or a SKOS file (JSON-LD) as concept drafts (`POST …/concepts/imports`). */
+export const importConcepts = (
+  token: string,
+  organizationId: string,
+  body: EpistemeSchema<"ConceptImportRequest">,
+) =>
+  episteme<EpistemeSchema<"ConceptImportResponse">>(
+    `${conceptsOf(organizationId)}/imports`,
+    token,
+    { method: "POST", body },
+  );

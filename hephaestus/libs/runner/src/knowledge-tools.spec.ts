@@ -74,6 +74,7 @@ describe('conceptTools', () => {
   ): Concept => ({
     versionId: 'v-1',
     versionNumber: 1,
+    broaderIds: [],
     projectId: null,
     departmentId: null,
     scopes: [],

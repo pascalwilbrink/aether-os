@@ -130,6 +130,7 @@ export class FakeKnowledgeBase extends KnowledgeBase {
           prefLabel,
           altLabels,
           definition,
+          broaderIds,
         }) => ({
           resourceId,
           versionId,
@@ -140,6 +141,7 @@ export class FakeKnowledgeBase extends KnowledgeBase {
           prefLabel,
           altLabels,
           definition,
+          broaderIds,
           match: (prefLabel.toLowerCase() === key
             ? 'prefLabel'
             : 'altLabel') as 'prefLabel' | 'altLabel',

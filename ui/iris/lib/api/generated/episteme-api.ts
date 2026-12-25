@@ -1022,6 +1022,8 @@ export interface components {
             match: null | components["schemas"]["ConceptMatch"];
             /** @description Whether it applies in the `projectId` or `departmentId` given; null without either. */
             appliesHere: boolean | null;
+            /** @description The concepts its published version names as broader, as written (some may be ones the caller can't read). */
+            broaderIds: string[];
         };
         ConceptPage: {
             items: components["schemas"]["ConceptSummary"][];
