@@ -44,6 +44,7 @@ describe("SIDEBAR", () => {
       "/evaluations",
       "/knowledge",
       "/vocabulary",
+      "/taxonomy",
       "/reviews",
       "/workflows",
       "/triggers",

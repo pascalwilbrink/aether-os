@@ -9,10 +9,12 @@ import {
   ConceptLookupMissEntity,
   KnowledgeAttachmentEntity,
   KnowledgeAuditEntity,
+  KnowledgeCategoryEntity,
   KnowledgeFileDeletionEntity,
   KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
+  KnowledgeTypeSchemaEntity,
   KnowledgeVersionEntity,
 } from '../../libs/knowledge/src/entities/index.js';
 import { PersonEntity } from '../../libs/persons/src/person.entity.js';
@@ -27,6 +29,8 @@ export const entities = [
   KnowledgeRelationshipEntity,
   KnowledgeAttachmentEntity,
   KnowledgeFileDeletionEntity,
+  KnowledgeCategoryEntity,
+  KnowledgeTypeSchemaEntity,
   PersonEntity,
   OutboxMessageEntity,
   InboxMessageEntity,

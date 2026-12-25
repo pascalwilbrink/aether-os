@@ -11,7 +11,7 @@ import {
   inputClass,
 } from "@aether-os/design";
 
-import { listKnowledgeResources } from "@/lib/api/episteme";
+import { listKnowledgeIndexing, listKnowledgeResources } from "@/lib/api/episteme";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import {
@@ -34,6 +34,8 @@ import { orgPath } from "@/lib/pages";
 
 import { Chip } from "../../../components/chip";
 import { DetailSkeleton, Empty, Panel, StatTiles } from "../../../components/detail";
+import { reindexAction } from "./actions";
+import { ReindexButton } from "./reindex-button";
 
 type Props = PageProps<"/orgs/[organizationId]/knowledge">;
 
@@ -56,9 +58,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
   const path = orgPath(organizationId, "/knowledge");
   const { accessToken: token } = await requireAdmin(organizationId, path);
   const filter = filterFrom(await searchParams);
-  const [resources, directory] = await Promise.all([
+  const [resources, directory, failed, pending] = await Promise.all([
     listKnowledgeResources(token, organizationId, filter.status === "archived"),
     loadKnowledgeDirectory(token, organizationId),
+    listKnowledgeIndexing(token, organizationId, "failed"),
+    listKnowledgeIndexing(token, organizationId, "pending"),
   ]);
   const now = new Date();
   // Totals and the breakdown are over the current knowledge, whatever the filter.
@@ -100,6 +104,49 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           { label: "Need attention", value: String(totals.attention), Icon: AlertIcon },
         ]}
       />
+
+      <Panel
+        title="Searchable by agents and people"
+        description="Seshat indexes every published version. Ask it again after a failure, or for everything after its indexing changed."
+        aside={
+          <div className="flex flex-wrap gap-2">
+            {failed.length > 0 ? (
+              <ReindexButton action={reindexAction.bind(null, organizationId, "failed")} label="Index the failed again" />
+            ) : null}
+            <ReindexButton
+              action={reindexAction.bind(null, organizationId, "all")}
+              label="Index everything again"
+              confirm="Ask Seshat to index every published version again (at most 1,000 at a time)? Search keeps working meanwhile."
+            />
+          </div>
+        }
+      >
+        {failed.length === 0 && pending.length === 0 ? (
+          <Empty>Every published version is searchable.</Empty>
+        ) : (
+          <ul className="divide-y divide-zinc-200 border-t border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+            {[...failed, ...pending].map((entry) => (
+              <li key={entry.versionId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-6 py-3">
+                <Link href={`${path}/${entry.resource.id}`} className="font-medium hover:underline">
+                  {entry.resource.title}
+                </Link>
+                <span className="text-xs text-zinc-500">version {entry.versionNumber}</span>
+                <span
+                  className={
+                    entry.indexing.status === "failed"
+                      ? "text-red-700 dark:text-red-300"
+                      : "text-zinc-500"
+                  }
+                >
+                  {entry.indexing.status === "failed"
+                    ? `Failed: ${entry.indexing.error ?? "no reason given"}`
+                    : `Waiting for Seshat since ${new Date(entry.indexing.requestedAt).toLocaleString("en-GB", { timeZone: "UTC" })} UTC`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
       {owners.length > 0 || teams.length > 0 ? (
         <div className="grid gap-6 lg:grid-cols-2">

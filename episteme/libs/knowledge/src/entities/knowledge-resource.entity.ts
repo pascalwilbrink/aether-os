@@ -2,7 +2,12 @@ import { Check, Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 import type { ApiTypes } from '@episteme/core';
 
-import type { ResourceStatus, Scope, Steward } from '../domain/index.js';
+import type {
+  Metadata,
+  ResourceStatus,
+  Scope,
+  Steward,
+} from '../domain/index.js';
 
 export type Actor = ApiTypes.Actor;
 
@@ -61,6 +66,17 @@ export class KnowledgeResourceEntity {
 
   @Column({ type: 'text', array: true })
   tags: string[];
+
+  /** Its category in the organization's taxonomy, if any. */
+  @Index('ix_knowledge_resources_category_id', {
+    where: 'category_id IS NOT NULL',
+  })
+  @Column({ type: 'uuid', nullable: true })
+  categoryId: string | null;
+
+  /** Values for its type's metadata fields (`knowledge_type_schemas`). */
+  @Column({ type: 'jsonb', default: () => "'{}'" })
+  metadata: Metadata;
 
   @Column({ type: 'text' })
   status: ResourceStatus;

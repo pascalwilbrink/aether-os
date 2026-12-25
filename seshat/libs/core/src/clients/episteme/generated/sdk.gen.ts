@@ -21,9 +21,15 @@ import type {
   ConfirmKnowledgeReviewData,
   ConfirmKnowledgeReviewErrors,
   ConfirmKnowledgeReviewResponses,
+  ConvertKnowledgeAttachmentData,
+  ConvertKnowledgeAttachmentErrors,
+  ConvertKnowledgeAttachmentResponses,
   CreateKnowledgeAttachmentData,
   CreateKnowledgeAttachmentErrors,
   CreateKnowledgeAttachmentResponses,
+  CreateKnowledgeCategoryData,
+  CreateKnowledgeCategoryErrors,
+  CreateKnowledgeCategoryResponses,
   CreateKnowledgeResourceData,
   CreateKnowledgeResourceErrors,
   CreateKnowledgeResourceResponses,
@@ -36,9 +42,15 @@ import type {
   DeleteKnowledgeAttachmentData,
   DeleteKnowledgeAttachmentErrors,
   DeleteKnowledgeAttachmentResponses,
+  DeleteKnowledgeCategoryData,
+  DeleteKnowledgeCategoryErrors,
+  DeleteKnowledgeCategoryResponses,
   DeleteKnowledgeResourceData,
   DeleteKnowledgeResourceErrors,
   DeleteKnowledgeResourceResponses,
+  DeleteKnowledgeTypeSchemaData,
+  DeleteKnowledgeTypeSchemaErrors,
+  DeleteKnowledgeTypeSchemaResponses,
   DiffKnowledgeVersionsData,
   DiffKnowledgeVersionsErrors,
   DiffKnowledgeVersionsResponses,
@@ -72,9 +84,15 @@ import type {
   ListKnowledgeAuditData,
   ListKnowledgeAuditErrors,
   ListKnowledgeAuditResponses,
+  ListKnowledgeCategoriesData,
+  ListKnowledgeCategoriesErrors,
+  ListKnowledgeCategoriesResponses,
   ListKnowledgeDependentsData,
   ListKnowledgeDependentsErrors,
   ListKnowledgeDependentsResponses,
+  ListKnowledgeIndexingData,
+  ListKnowledgeIndexingErrors,
+  ListKnowledgeIndexingResponses,
   ListKnowledgeRelationshipsData,
   ListKnowledgeRelationshipsErrors,
   ListKnowledgeRelationshipsResponses,
@@ -84,12 +102,21 @@ import type {
   ListKnowledgeReviewsData,
   ListKnowledgeReviewsErrors,
   ListKnowledgeReviewsResponses,
+  ListKnowledgeTypeSchemasData,
+  ListKnowledgeTypeSchemasErrors,
+  ListKnowledgeTypeSchemasResponses,
   ListKnowledgeVersionsData,
   ListKnowledgeVersionsErrors,
   ListKnowledgeVersionsResponses,
   PublishKnowledgeVersionData,
   PublishKnowledgeVersionErrors,
   PublishKnowledgeVersionResponses,
+  ReindexKnowledgeData,
+  ReindexKnowledgeErrors,
+  ReindexKnowledgeResourceData,
+  ReindexKnowledgeResourceErrors,
+  ReindexKnowledgeResourceResponses,
+  ReindexKnowledgeResponses,
   RemoveKnowledgeRelationshipData,
   RemoveKnowledgeRelationshipErrors,
   RemoveKnowledgeRelationshipResponses,
@@ -102,12 +129,18 @@ import type {
   SetKnowledgeReviewScheduleData,
   SetKnowledgeReviewScheduleErrors,
   SetKnowledgeReviewScheduleResponses,
+  SetKnowledgeTypeSchemaData,
+  SetKnowledgeTypeSchemaErrors,
+  SetKnowledgeTypeSchemaResponses,
   SubmitKnowledgeVersionData,
   SubmitKnowledgeVersionErrors,
   SubmitKnowledgeVersionResponses,
   SupersedeKnowledgeResourceData,
   SupersedeKnowledgeResourceErrors,
   SupersedeKnowledgeResourceResponses,
+  UpdateKnowledgeCategoryData,
+  UpdateKnowledgeCategoryErrors,
+  UpdateKnowledgeCategoryResponses,
   UpdateKnowledgeResourceData,
   UpdateKnowledgeResourceErrors,
   UpdateKnowledgeResourceResponses,
@@ -229,8 +262,11 @@ export const getKnowledgeResource = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Its title, description and tags, which aren't versioned with the
- * content: they change in place, recorded in the audit.
+ * Its title, description, tags, category and metadata, which aren't
+ * versioned with the content: they change in place, recorded in the
+ * audit. `categoryId` and `metadata` left out stay as they are;
+ * `metadata` is checked against its type's schema (400, pointing at
+ * the field) and replaces what was there.
  *
  */
 export const updateKnowledgeResource = <ThrowOnError extends boolean = false>(
@@ -1054,4 +1090,273 @@ export const getConceptGraph = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/concepts/{resourceId}/related',
     ...options,
+  });
+
+/**
+ * Asks Seshat to index its published version again
+ * (`knowledge-version.reindex-requested`): the version's `indexing`
+ * goes back to `pending` until Seshat answers. Only for a resource
+ * whose published version is authoritative (`active` or
+ * `under_review`; `NOT_PUBLISHED` otherwise). Audited.
+ *
+ */
+export const reindexKnowledgeResource = <ThrowOnError extends boolean = false>(
+  options: Options<ReindexKnowledgeResourceData, ThrowOnError>,
+): RequestResult<
+  ReindexKnowledgeResourceResponses,
+  ReindexKnowledgeResourceErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ReindexKnowledgeResourceResponses,
+    ReindexKnowledgeResourceErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/reindex',
+    ...options,
+  });
+
+/**
+ * Asks Seshat to index the organization's authoritative published
+ * versions again (its projects' and departments' included): those
+ * whose indexing `failed` (the default), or `all` of them (after
+ * Seshat changed how it indexes). At most 1,000 per call, the oldest
+ * answers first (`truncated` when more are left: call again).
+ *
+ */
+export const reindexKnowledge = <ThrowOnError extends boolean = false>(
+  options: Options<ReindexKnowledgeData, ThrowOnError>,
+): RequestResult<
+  ReindexKnowledgeResponses,
+  ReindexKnowledgeErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ReindexKnowledgeResponses,
+    ReindexKnowledgeErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/reindex',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The authoritative published versions Seshat hasn't made searchable:
+ * `failed` (with Seshat's error), or `pending` (published or re-index
+ * requested, no answer yet), the longest waiting first.
+ *
+ */
+export const listKnowledgeIndexing = <ThrowOnError extends boolean = false>(
+  options: Options<ListKnowledgeIndexingData, ThrowOnError>,
+): RequestResult<
+  ListKnowledgeIndexingResponses,
+  ListKnowledgeIndexingErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListKnowledgeIndexingResponses,
+    ListKnowledgeIndexingErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/indexing',
+    ...options,
+  });
+
+/**
+ * Every category of the organization (at most 500), parents before their children, by name.
+ */
+export const listKnowledgeCategories = <ThrowOnError extends boolean = false>(
+  options: Options<ListKnowledgeCategoriesData, ThrowOnError>,
+): RequestResult<
+  ListKnowledgeCategoriesResponses,
+  ListKnowledgeCategoriesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListKnowledgeCategoriesResponses,
+    ListKnowledgeCategoriesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/categories',
+    ...options,
+  });
+
+/**
+ * A category at the top, or under a top-level one (two levels:
+ * `CATEGORY_TOO_DEEP`). Names are unique among siblings, ignoring case
+ * (`CATEGORY_EXISTS`); `UNKNOWN_CATEGORY` for a parent that isn't one
+ * of the organization's.
+ *
+ */
+export const createKnowledgeCategory = <ThrowOnError extends boolean = false>(
+  options: Options<CreateKnowledgeCategoryData, ThrowOnError>,
+): RequestResult<
+  CreateKnowledgeCategoryResponses,
+  CreateKnowledgeCategoryErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateKnowledgeCategoryResponses,
+    CreateKnowledgeCategoryErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/categories',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Only one with no children and no resource in it, archived ones included (`CATEGORY_IN_USE`).
+ */
+export const deleteKnowledgeCategory = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteKnowledgeCategoryData, ThrowOnError>,
+): RequestResult<
+  DeleteKnowledgeCategoryResponses,
+  DeleteKnowledgeCategoryErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteKnowledgeCategoryResponses,
+    DeleteKnowledgeCategoryErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/categories/{categoryId}',
+    ...options,
+  });
+
+/**
+ * Its name, description and parent (a category with children stays at the top).
+ */
+export const updateKnowledgeCategory = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateKnowledgeCategoryData, ThrowOnError>,
+): RequestResult<
+  UpdateKnowledgeCategoryResponses,
+  UpdateKnowledgeCategoryErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateKnowledgeCategoryResponses,
+    UpdateKnowledgeCategoryErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/categories/{categoryId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The organization's metadata schemas, one per knowledge type that has one.
+ */
+export const listKnowledgeTypeSchemas = <ThrowOnError extends boolean = false>(
+  options: Options<ListKnowledgeTypeSchemasData, ThrowOnError>,
+): RequestResult<
+  ListKnowledgeTypeSchemasResponses,
+  ListKnowledgeTypeSchemasErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListKnowledgeTypeSchemasResponses,
+    ListKnowledgeTypeSchemasErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/type-schemas',
+    ...options,
+  });
+
+/**
+ * Resources of the type carry no metadata from now on (what they have is dropped when it next changes). Deleting one that isn't there is a 204.
+ */
+export const deleteKnowledgeTypeSchema = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteKnowledgeTypeSchemaData, ThrowOnError>,
+): RequestResult<
+  DeleteKnowledgeTypeSchemaResponses,
+  DeleteKnowledgeTypeSchemaErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteKnowledgeTypeSchemaResponses,
+    DeleteKnowledgeTypeSchemaErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/type-schemas/{knowledgeType}',
+    ...options,
+  });
+
+/**
+ * The fields resources of this type carry in `metadata`. Resources
+ * already written aren't checked again until their metadata next
+ * changes; a field removed is dropped from them then.
+ *
+ */
+export const setKnowledgeTypeSchema = <ThrowOnError extends boolean = false>(
+  options: Options<SetKnowledgeTypeSchemaData, ThrowOnError>,
+): RequestResult<
+  SetKnowledgeTypeSchemaResponses,
+  SetKnowledgeTypeSchemaErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetKnowledgeTypeSchemaResponses,
+    SetKnowledgeTypeSchemaErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/type-schemas/{knowledgeType}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Turns a ready attachment of a draft into Markdown and puts it in
+ * the draft's content, replacing it or appended to it: Markdown and
+ * plain text as they are, HTML and Word (`.docx`) as Markdown
+ * (headings, lists, links, tables), PDF as its text
+ * (`UNSUPPORTED_FORMAT` for anything else; at most 10 MB,
+ * `FILE_TOO_LARGE`). The attachment stays. Redacted as any content
+ * is, and recorded as an edit of the draft.
+ *
+ */
+export const convertKnowledgeAttachment = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ConvertKnowledgeAttachmentData, ThrowOnError>,
+): RequestResult<
+  ConvertKnowledgeAttachmentResponses,
+  ConvertKnowledgeAttachmentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ConvertKnowledgeAttachmentResponses,
+    ConvertKnowledgeAttachmentErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/knowledge/resources/{resourceId}/versions/{versionId}/attachments/{attachmentId}/convert',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });

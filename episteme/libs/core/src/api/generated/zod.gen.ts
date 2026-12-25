@@ -22,7 +22,11 @@ import * as z from 'zod';
  * `RELATIONSHIP_CYCLE`; `ATTACHMENTS_PENDING` (submitting a draft with
  * an attachment not completed); `TOO_MANY_ATTACHMENTS`; `NOT_READY`
  * (downloading an attachment not completed); `UPLOAD_INCOMPLETE`
- * (completing one the storage doesn't hold as declared).
+ * (completing one the storage doesn't hold as declared);
+ * `NOT_PUBLISHED` (re-indexing a resource with no authoritative
+ * published version); `UNKNOWN_CATEGORY`, `CATEGORY_EXISTS`,
+ * `CATEGORY_TOO_DEEP`, `CATEGORY_IN_USE`; `UNSUPPORTED_FORMAT` and
+ * `FILE_TOO_LARGE` (converting an attachment).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -50,6 +54,13 @@ export const zDomainErrorCode = z.enum([
   'TOO_MANY_ATTACHMENTS',
   'NOT_READY',
   'UPLOAD_INCOMPLETE',
+  'NOT_PUBLISHED',
+  'UNKNOWN_CATEGORY',
+  'CATEGORY_EXISTS',
+  'CATEGORY_TOO_DEEP',
+  'CATEGORY_IN_USE',
+  'UNSUPPORTED_FORMAT',
+  'FILE_TOO_LARGE',
 ]);
 
 /**
@@ -159,12 +170,6 @@ export const zKnowledgeStewardsRequest = z.object({
   stewards: z.array(zKnowledgeSteward).min(1).max(100),
 });
 
-export const zKnowledgeResourceUpdateRequest = z.object({
-  title: z.string().min(1).max(200),
-  description: z.string().max(2000).nullish(),
-  tags: z.array(zTag).max(20).optional(),
-});
-
 /**
  * Markdown, at most 1 MiB. Secrets are redacted before it is stored.
  */
@@ -218,34 +223,6 @@ export const zKnowledgeVersionSummary = z.object({
   approvedAt: z.iso.datetime().nullable(),
   publishedAt: z.iso.datetime().nullable(),
   indexing: zKnowledgeVersionIndexing.nullable(),
-});
-
-export const zKnowledgeResourceResponse = z.object({
-  id: z.uuid(),
-  organizationId: z.uuid(),
-  projectId: z.uuid().nullable(),
-  departmentId: z.uuid().nullable(),
-  knowledgeType: zKnowledgeType,
-  title: z.string(),
-  description: z.string().nullable(),
-  tags: z.array(z.string()),
-  status: zKnowledgeResourceStatus,
-  scopes: z.array(zKnowledgeScope),
-  stewards: z.array(zKnowledgeSteward),
-  publishedVersion: zKnowledgeVersionSummary.nullable(),
-  openVersion: zKnowledgeVersionSummary.nullable(),
-  latestVersionNumber: z.int().gte(1),
-  publishedAt: z.iso.datetime().nullable(),
-  archivedAt: z.iso.datetime().nullable(),
-  reviewIntervalDays: z.int().gte(1).lte(1095).nullable(),
-  reviewDueAt: z.iso.datetime().nullable(),
-  lastReviewedAt: z.iso.datetime().nullable(),
-  expiresAt: z.iso.datetime().nullable(),
-  supersededBy: z.uuid().nullable(),
-  createdBy: zActor,
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-  version: z.int().gte(1),
 });
 
 export const zKnowledgeVersionDiff = z.object({
@@ -322,6 +299,7 @@ export const zKnowledgeAuditAction = z.enum([
   'relationship_removed',
   'attachment_added',
   'attachment_removed',
+  'reindex_requested',
 ]);
 
 /**
@@ -368,20 +346,6 @@ export const zConceptFields = z.object({
  *
  */
 export const zVersionFields = zConceptFields.nullable();
-
-export const zKnowledgeResourceCreateRequest = z.object({
-  projectId: z.uuid().nullish(),
-  departmentId: z.uuid().nullish(),
-  knowledgeType: zKnowledgeType,
-  title: z.string().min(1).max(200),
-  description: z.string().max(2000).nullish(),
-  tags: z.array(zTag).max(20).optional(),
-  scopes: z.array(zKnowledgeScope).max(100).optional(),
-  stewards: z.array(zKnowledgeSteward).min(1).max(100),
-  content: zMarkdownContent,
-  fields: zVersionFields.optional(),
-  changeSummary: z.string().max(500).nullish(),
-});
 
 export const zKnowledgeVersionCreateRequest = z.object({
   basedOnVersionId: z.uuid().nullish(),
@@ -618,6 +582,148 @@ export const zKnowledgeAttachmentDownload = z.object({
   expiresAt: z.iso.datetime(),
 });
 
+export const zKnowledgeReindexRequest = z.object({
+  only: z.enum(['failed', 'all']).optional().default('failed'),
+});
+
+export const zKnowledgeReindexResponse = z.object({
+  requested: z.int().gte(0),
+  truncated: z.boolean(),
+});
+
+export const zKnowledgeIndexingEntry = z.object({
+  resource: zKnowledgeResourceReference,
+  versionId: z.uuid(),
+  versionNumber: z.int().gte(1),
+  indexing: zKnowledgeVersionIndexing,
+});
+
+export const zKnowledgeCategoryRequest = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).nullish(),
+  parentId: z.uuid().nullish(),
+});
+
+export const zKnowledgeCategory = z.object({
+  id: z.uuid(),
+  parentId: z.uuid().nullable(),
+  name: z.string(),
+  description: z.string().nullable(),
+  resourceCount: z.int().gte(0),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+export const zKnowledgeCategoryList = z.object({
+  items: z.array(zKnowledgeCategory),
+});
+
+/**
+ * `text` (at most 2,000 characters), `number`, `date` (`YYYY-MM-DD`),
+ * `boolean`, `select` (one of `options`), `url` (http or https).
+ *
+ */
+export const zKnowledgeMetadataFieldType = z.enum([
+  'text',
+  'number',
+  'date',
+  'boolean',
+  'select',
+  'url',
+]);
+
+export const zKnowledgeMetadataField = z.object({
+  key: z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/),
+  label: z.string().min(1).max(100),
+  description: z.string().max(500).nullish(),
+  type: zKnowledgeMetadataFieldType,
+  required: z.boolean().optional().default(false),
+  options: z.array(z.string().min(1).max(100)).min(1).max(50).nullish(),
+});
+
+export const zKnowledgeTypeSchemaRequest = z.object({
+  fields: z.array(zKnowledgeMetadataField).max(30),
+});
+
+export const zKnowledgeTypeSchema = z.object({
+  knowledgeType: zKnowledgeType,
+  fields: z.array(zKnowledgeMetadataField),
+  updatedBy: zActor,
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+export const zKnowledgeTypeSchemaList = z.object({
+  items: z.array(zKnowledgeTypeSchema),
+});
+
+/**
+ * Values for the fields of its type's schema (`type-schemas`); empty when the type has none.
+ */
+export const zKnowledgeMetadata = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+
+export const zKnowledgeResourceCreateRequest = z.object({
+  projectId: z.uuid().nullish(),
+  departmentId: z.uuid().nullish(),
+  knowledgeType: zKnowledgeType,
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).nullish(),
+  tags: z.array(zTag).max(20).optional(),
+  scopes: z.array(zKnowledgeScope).max(100).optional(),
+  stewards: z.array(zKnowledgeSteward).min(1).max(100),
+  categoryId: z.uuid().nullish(),
+  metadata: zKnowledgeMetadata.optional(),
+  content: zMarkdownContent,
+  fields: zVersionFields.optional(),
+  changeSummary: z.string().max(500).nullish(),
+});
+
+export const zKnowledgeResourceUpdateRequest = z.object({
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).nullish(),
+  tags: z.array(zTag).max(20).optional(),
+  categoryId: z.uuid().nullish(),
+  metadata: zKnowledgeMetadata.optional(),
+});
+
+export const zKnowledgeResourceResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid().nullable(),
+  departmentId: z.uuid().nullable(),
+  knowledgeType: zKnowledgeType,
+  title: z.string(),
+  description: z.string().nullable(),
+  tags: z.array(z.string()),
+  categoryId: z.uuid().nullable(),
+  metadata: zKnowledgeMetadata,
+  status: zKnowledgeResourceStatus,
+  scopes: z.array(zKnowledgeScope),
+  stewards: z.array(zKnowledgeSteward),
+  publishedVersion: zKnowledgeVersionSummary.nullable(),
+  openVersion: zKnowledgeVersionSummary.nullable(),
+  latestVersionNumber: z.int().gte(1),
+  publishedAt: z.iso.datetime().nullable(),
+  archivedAt: z.iso.datetime().nullable(),
+  reviewIntervalDays: z.int().gte(1).lte(1095).nullable(),
+  reviewDueAt: z.iso.datetime().nullable(),
+  lastReviewedAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso.datetime().nullable(),
+  supersededBy: z.uuid().nullable(),
+  createdBy: zActor,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.int().gte(1),
+});
+
+export const zKnowledgeConvertRequest = z.object({
+  mode: z.enum(['replace', 'append']).optional().default('replace'),
+});
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -647,6 +753,11 @@ export const zKnowledgeAuditPage = z.object({
 
 export const zConceptPage = z.object({
   items: z.array(zConceptSummary),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
+export const zKnowledgeIndexingPage = z.object({
+  items: z.array(zKnowledgeIndexingEntry),
   nextCursor: zCommonOpenapiNextCursor,
 });
 
@@ -703,6 +814,8 @@ export const zRelationshipId = z.uuid();
 
 export const zAttachmentId = z.uuid();
 
+export const zCategoryId = z.uuid();
+
 /**
  * The draft's `revision` as read; leave it out to skip the check.
  */
@@ -748,6 +861,7 @@ export const zListKnowledgeResourcesQuery = z.object({
   owner: z.enum(['organization', 'project', 'department']).optional(),
   stewardPersonId: z.uuid().optional(),
   tag: zTag.optional(),
+  categoryId: z.uuid().optional(),
   q: z.string().min(1).max(200).optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().min(1).max(1024).optional(),
@@ -1264,3 +1378,146 @@ export const zGetConceptGraphQuery = z.object({
  * The neighbourhood
  */
 export const zGetConceptGraphResponse = zConceptGraph;
+
+export const zReindexKnowledgeResourceHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zReindexKnowledgeResourcePath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+});
+
+/**
+ * Requested
+ */
+export const zReindexKnowledgeResourceResponse = zKnowledgeResourceResponse;
+
+export const zReindexKnowledgeBody = zKnowledgeReindexRequest;
+
+export const zReindexKnowledgePath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Requested
+ */
+export const zReindexKnowledgeResponse = zKnowledgeReindexResponse;
+
+export const zListKnowledgeIndexingPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListKnowledgeIndexingQuery = z.object({
+  status: z.enum(['failed', 'pending']).optional().default('failed'),
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * The versions
+ */
+export const zListKnowledgeIndexingResponse = zKnowledgeIndexingPage;
+
+export const zListKnowledgeCategoriesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The categories
+ */
+export const zListKnowledgeCategoriesResponse = zKnowledgeCategoryList;
+
+export const zCreateKnowledgeCategoryBody = zKnowledgeCategoryRequest;
+
+export const zCreateKnowledgeCategoryPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Created
+ */
+export const zCreateKnowledgeCategoryResponse = zKnowledgeCategory;
+
+export const zDeleteKnowledgeCategoryHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zDeleteKnowledgeCategoryPath = z.object({
+  organizationId: z.uuid(),
+  categoryId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteKnowledgeCategoryResponse = z.void();
+
+export const zUpdateKnowledgeCategoryBody = zKnowledgeCategoryRequest;
+
+export const zUpdateKnowledgeCategoryHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zUpdateKnowledgeCategoryPath = z.object({
+  organizationId: z.uuid(),
+  categoryId: z.uuid(),
+});
+
+/**
+ * Updated
+ */
+export const zUpdateKnowledgeCategoryResponse = zKnowledgeCategory;
+
+export const zListKnowledgeTypeSchemasPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The schemas
+ */
+export const zListKnowledgeTypeSchemasResponse = zKnowledgeTypeSchemaList;
+
+export const zDeleteKnowledgeTypeSchemaPath = z.object({
+  organizationId: z.uuid(),
+  knowledgeType: zKnowledgeType,
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteKnowledgeTypeSchemaResponse = z.void();
+
+export const zSetKnowledgeTypeSchemaBody = zKnowledgeTypeSchemaRequest;
+
+export const zSetKnowledgeTypeSchemaHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zSetKnowledgeTypeSchemaPath = z.object({
+  organizationId: z.uuid(),
+  knowledgeType: zKnowledgeType,
+});
+
+/**
+ * Set
+ */
+export const zSetKnowledgeTypeSchemaResponse = zKnowledgeTypeSchema;
+
+export const zConvertKnowledgeAttachmentBody = zKnowledgeConvertRequest;
+
+export const zConvertKnowledgeAttachmentHeaders = z.object({
+  'If-Match': z.string().max(32).optional(),
+});
+
+export const zConvertKnowledgeAttachmentPath = z.object({
+  organizationId: z.uuid(),
+  resourceId: z.uuid(),
+  versionId: z.uuid(),
+  attachmentId: z.uuid(),
+});
+
+/**
+ * The draft with its new content
+ */
+export const zConvertKnowledgeAttachmentResponse = zKnowledgeVersionResponse;

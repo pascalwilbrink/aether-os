@@ -29,7 +29,7 @@ import {
 } from "@/lib/episteme";
 import { formatTime } from "@/lib/tasks";
 
-import { restoreVersionAction } from "../actions";
+import { reindexResourceAction, restoreVersionAction } from "../actions";
 import { loadDirectory } from "../directory";
 import {
   ConfirmReviewForm,
@@ -382,6 +382,19 @@ async function Resource({ params }: Props) {
                     : "Being indexed in Seshat."
                 : ""}
             </p>
+            {published.indexing?.status !== "pending" &&
+            (resource.status === "active" ||
+              resource.status === "under_review") ? (
+              <ActionButton
+                action={reindexResourceAction.bind(null, {
+                  organizationId,
+                  resourceId,
+                  version: resource.version,
+                })}
+                label="Index it again"
+                pendingLabel="Asking Seshat…"
+              />
+            ) : null}
             {published.fields ? (
               <ConceptView
                 fields={published.fields}

@@ -11,10 +11,12 @@ import {
   ConceptLookupMissEntity,
   KnowledgeAttachmentEntity,
   KnowledgeAuditEntity,
+  KnowledgeCategoryEntity,
   KnowledgeFileDeletionEntity,
   KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
+  KnowledgeTypeSchemaEntity,
   KnowledgeVersionEntity,
 } from './entities/index.js';
 import { KnowledgeAccess } from './knowledge-access.service.js';
@@ -43,6 +45,12 @@ import {
   type FileSweepOptions,
 } from './knowledge-file-sweeper.js';
 import { KnowledgeGovernanceController } from './knowledge-governance.controller.js';
+import { KnowledgeConversionService } from './knowledge-conversion.service.js';
+import { KnowledgeIndexingService } from './knowledge-indexing.service.js';
+import { KnowledgeStewardship } from './knowledge-stewardship.service.js';
+import { KnowledgeTaxonomyController } from './knowledge-taxonomy.controller.js';
+import { KnowledgeTaxonomyService } from './knowledge-taxonomy.service.js';
+import { KnowledgeTaxonomyStore } from './knowledge-taxonomy.store.js';
 import { KnowledgeRelationshipStore } from './knowledge-relationship.store.js';
 import { KnowledgeRelationshipsService } from './knowledge-relationships.service.js';
 import {
@@ -63,6 +71,8 @@ import {
       KnowledgeRelationshipEntity,
       KnowledgeAttachmentEntity,
       KnowledgeFileDeletionEntity,
+      KnowledgeCategoryEntity,
+      KnowledgeTypeSchemaEntity,
     ]),
     PersonsModule,
     TenancyModule,
@@ -73,12 +83,18 @@ import {
     KnowledgeConceptsController,
     KnowledgeGovernanceController,
     KnowledgeAttachmentsController,
+    KnowledgeTaxonomyController,
   ],
   providers: [
     KnowledgeStore,
     KnowledgeAudit,
     KnowledgeAccess,
     KnowledgeMapper,
+    KnowledgeStewardship,
+    KnowledgeTaxonomyStore,
+    KnowledgeTaxonomyService,
+    KnowledgeIndexingService,
+    KnowledgeConversionService,
     KnowledgeResourcesService,
     KnowledgeVersionsService,
     KnowledgeReviewsService,

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
@@ -573,5 +575,122 @@ describe('Governance over time (e2e)', () => {
     expect(await sweeper.sweep()).toBe(0);
     expect(await sweeper.sweep(new Date(Date.now() + 3_600_000))).toBe(1);
     expect(files.removed).toEqual([lonely.fileId]);
+  });
+
+  it("turns an attachment into the draft's Markdown, replacing or appending", async () => {
+    const created = await create();
+    const path = `${versions(created.id)}/${created.openVersion.id}`;
+    const attach = async (
+      fileName: string,
+      contentType: string,
+      text: string,
+      ready = true,
+    ) => {
+      const bytes = new TextEncoder().encode(text);
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      const { attachment } = (
+        await olga
+          .post(`${path}/attachments`)
+          .send({ fileName, contentType, sizeBytes: bytes.length, sha256 })
+          .expect(201)
+      ).body;
+      files.contents.set(attachment.fileId, bytes);
+      if (ready) {
+        files.uploaded.add(attachment.fileId);
+        await olga
+          .post(`${path}/attachments/${attachment.id}/complete`)
+          .expect(200);
+      }
+      return attachment as { id: string; fileId: string };
+    };
+
+    const html = await attach(
+      'travel.html',
+      'text/html',
+      '<h1>Travel</h1><p>Book <b>trains</b>. Mail ops@example.com.</p><script>x()</script>',
+    );
+    const notes = await attach('notes.txt', 'text/plain', 'Ask first.\n');
+    const image = await attach('map.png', 'image/png', 'png');
+    const pending = await attach('later.md', 'text/markdown', '# x', false);
+
+    const current = (await olga.get(path).expect(200)).body;
+    await olga
+      .post(`${path}/attachments/${html.id}/convert`)
+      .set('if-match', `"${current.revision - 1}"`)
+      .send({})
+      .expect(412);
+    await mia
+      .post(`${path}/attachments/${html.id}/convert`)
+      .send({})
+      .expect(403);
+    const replaced = (
+      await olga
+        .post(`${path}/attachments/${html.id}/convert`)
+        .set('if-match', `"${current.revision}"`)
+        .send({})
+        .expect(200)
+    ).body;
+    expect(replaced.content).toBe(
+      '# Travel\n\nBook **trains**. Mail ops@example.com.',
+    );
+    expect(replaced.revision).toBe(current.revision + 1);
+    expect(replaced.checksum).not.toBe(current.checksum);
+    expect(replaced.attachments).toHaveLength(4);
+
+    const appended = (
+      await olga
+        .post(`${path}/attachments/${notes.id}/convert`)
+        .send({ mode: 'append' })
+        .expect(200)
+    ).body;
+    expect(appended.content).toBe(
+      '# Travel\n\nBook **trains**. Mail ops@example.com.\n\nAsk first.',
+    );
+
+    const unsupported = await olga
+      .post(`${path}/attachments/${image.id}/convert`)
+      .send({})
+      .expect(409);
+    expect(unsupported.body.code).toBe('UNSUPPORTED_FORMAT');
+    expect(
+      (
+        await olga
+          .post(`${path}/attachments/${pending.id}/convert`)
+          .send({})
+          .expect(409)
+      ).body.code,
+    ).toBe('NOT_READY');
+    // Bytes that aren't what was attached are refused.
+    files.contents.set(notes.fileId, new TextEncoder().encode('changed'));
+    await olga
+      .post(`${path}/attachments/${notes.id}/convert`)
+      .send({})
+      .expect(409);
+
+    const audit = (await olga.get(`${resource(created.id)}/audit`).expect(200))
+      .body.items as { action: string; changes: Record<string, unknown> }[];
+    expect(
+      audit
+        .filter((entry) => entry.changes?.convertedFrom)
+        .map((entry) => entry.changes.convertedFrom),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fileName: 'travel.html', mode: 'replace' }),
+        expect.objectContaining({ fileName: 'notes.txt', mode: 'append' }),
+      ]),
+    );
+
+    // Not on a version in review.
+    await olga.post(`${path}/submit`).send({}).expect(409); // the pending attachment still blocks it
+    await olga.delete(`${path}/attachments/${pending.id}`).expect(204);
+    await olga.post(`${path}/submit`).send({}).expect(200);
+    expect(
+      (
+        await olga
+          .post(`${path}/attachments/${html.id}/convert`)
+          .send({})
+          .expect(409)
+      ).body.code,
+    ).toBe('NOT_A_DRAFT');
   });
 });

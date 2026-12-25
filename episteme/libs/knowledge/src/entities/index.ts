@@ -6,3 +6,5 @@ export * from './knowledge-version.entity.js';
 export * from './knowledge-attachment.entity.js';
 export * from './knowledge-relationship.entity.js';
 export * from './knowledge-file-deletion.entity.js';
+export * from './knowledge-category.entity.js';
+export * from './knowledge-type-schema.entity.js';

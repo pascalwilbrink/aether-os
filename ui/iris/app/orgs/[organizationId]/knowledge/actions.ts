@@ -8,6 +8,9 @@ import {
   archiveKnowledgeResource,
   attachKnowledgeFile,
   confirmKnowledgeReview,
+  convertKnowledgeAttachment,
+  listKnowledgeTypeSchemas,
+  reindexKnowledgeResource,
   MAX_ATTACHMENT_BYTES,
   removeKnowledgeAttachment,
   removeKnowledgeRelationship,
@@ -31,6 +34,7 @@ import { requireOrganization } from "@/lib/auth/current";
 import {
   conceptFieldsFromForm,
   conceptImportFromForm,
+  metadataFromForm,
   RELATIONSHIP_TYPES,
   resourceFromForm,
   scheduleFromForm,
@@ -108,7 +112,26 @@ const messageOf = (error: unknown) =>
     UPLOAD_INCOMPLETE:
       "The file storage didn't get the whole file. Remove it and try again.",
     FILE_TOO_LARGE: "The file is too large.",
+    UNKNOWN_CATEGORY: "That category doesn't exist any more. Reload the page.",
+    UNSUPPORTED_FORMAT:
+      "That file can't be turned into Markdown: Markdown, text, HTML, Word (.docx) and PDF files with text can.",
+    NOT_READY: "The file hasn't finished uploading.",
+    NOT_PUBLISHED: "Only a published, current version is indexed.",
   });
+
+/** The kind's metadata from the form (`meta:<key>`), when the kind has fields. */
+async function metadataOf(
+  token: string,
+  organizationId: string,
+  knowledgeType: string,
+  values: Record<string, string>,
+) {
+  const schema = (await listKnowledgeTypeSchemas(token, organizationId)).find(
+    (entry) => entry.knowledgeType === knowledgeType,
+  );
+  if (!schema) return { metadata: {} };
+  return metadataFromForm(values, schema.fields);
+}
 
 const text = (values: Record<string, string>, name: string) =>
   (values[name] ?? "").trim() || null;
@@ -128,12 +151,18 @@ export async function createResourceAction(
   if ("error" in parsed) return { error: parsed.error, values };
   let resourceId: string;
   try {
+    const metadata = await metadataOf(
+      session.accessToken,
+      organizationId,
+      parsed.request.knowledgeType,
+      values,
+    );
+    if ("error" in metadata) return { error: metadata.error, values };
     resourceId = (
-      await createKnowledgeResource(
-        session.accessToken,
-        organizationId,
-        parsed.request,
-      )
+      await createKnowledgeResource(session.accessToken, organizationId, {
+        ...parsed.request,
+        metadata: metadata.metadata,
+      })
     ).id;
   } catch (error) {
     return { error: messageOf(error), values };
@@ -697,4 +726,93 @@ export async function removeAttachmentAction(
   }
   refresh();
   return {};
+}
+
+/** Its category and its kind's metadata; title, description and tags as they are. */
+export async function classifyResourceAction(
+  ref: ResourceRef & {
+    knowledgeType: string;
+    title: string;
+    description: string | null;
+    tags: string[];
+  },
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    `${resourcePath(ref)}/settings`,
+  );
+  const values = valuesOf(form);
+  try {
+    const metadata = await metadataOf(
+      session.accessToken,
+      ref.organizationId,
+      ref.knowledgeType,
+      values,
+    );
+    if ("error" in metadata) return { error: metadata.error, values };
+    await updateKnowledgeResource(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      {
+        title: ref.title,
+        description: ref.description,
+        tags: ref.tags,
+        categoryId: text(values, "categoryId"),
+        metadata: metadata.metadata,
+      },
+      ref.version,
+    );
+  } catch (error) {
+    return { error: messageOf(error), values };
+  }
+  refresh();
+  return { notice: "Saved." };
+}
+
+/** A ready attachment turned into the draft's Markdown. */
+export async function convertAttachmentAction(
+  ref: VersionRef & { attachmentId: string; mode: "replace" | "append" },
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  try {
+    await convertKnowledgeAttachment(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      ref.versionId,
+      ref.attachmentId,
+      ref.mode,
+      ref.revision,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return { notice: "The draft's content now holds the file's text." };
+}
+
+/** Asks Seshat to index the published version again. */
+export async function reindexResourceAction(ref: ResourceRef): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    resourcePath(ref),
+  );
+  try {
+    await reindexKnowledgeResource(
+      session.accessToken,
+      ref.organizationId,
+      ref.resourceId,
+      ref.version,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  refresh();
+  return { notice: "Asked Seshat to index it again." };
 }

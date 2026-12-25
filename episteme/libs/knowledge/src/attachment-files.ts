@@ -8,6 +8,8 @@ import {
   type ServiceTokens,
 } from '@episteme/core';
 
+import { fileTooLarge } from './knowledge.errors.js';
+
 /** A file declared in the store: where to upload it. */
 export interface DeclaredFile {
   fileId: string;
@@ -48,6 +50,16 @@ export abstract class AttachmentFiles {
     fileId: string,
   ): Promise<{ url: string; expiresAt: string }>;
 
+  /**
+   * The file's bytes, through a fresh signed download; 503 when the store
+   * doesn't answer, `FILE_TOO_LARGE` beyond `maxBytes`.
+   */
+  abstract read(
+    organizationId: string,
+    fileId: string,
+    maxBytes: number,
+  ): Promise<Uint8Array>;
+
   /** Deletes the file; one already gone is fine. */
   abstract remove(organizationId: string, fileId: string): Promise<void>;
 }
@@ -66,6 +78,9 @@ export class UnconfiguredAttachmentFiles extends AttachmentFiles {
     return Promise.reject(unavailable('LOCULUS_URL is not set'));
   }
   download(): Promise<{ url: string; expiresAt: string }> {
+    return Promise.reject(unavailable('LOCULUS_URL is not set'));
+  }
+  read(): Promise<Uint8Array> {
     return Promise.reject(unavailable('LOCULUS_URL is not set'));
   }
   remove(): Promise<void> {
@@ -92,6 +107,7 @@ export class LoculusAttachmentFiles extends AttachmentFiles {
     baseUrl: string,
     private readonly tokens: ServiceTokens,
     timeoutMs = 5000,
+    private readonly readTimeoutMs = 30_000,
   ) {
     super();
     this.client = createLoculusHttpClient({
@@ -160,6 +176,34 @@ export class LoculusAttachmentFiles extends AttachmentFiles {
         }),
       ),
     );
+  }
+
+  async read(
+    organizationId: string,
+    fileId: string,
+    maxBytes: number,
+  ): Promise<Uint8Array> {
+    const { url } = await this.download(organizationId, fileId);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(this.readTimeoutMs),
+      });
+    } catch (error) {
+      throw unavailable(`the storage didn't answer: ${fetchFailure(error)}`);
+    }
+    if (!response.ok) {
+      this.logger.warn(`The storage answered ${response.status}`);
+      throw unavailable(`the storage answered ${response.status}`);
+    }
+    const length = Number(response.headers.get('content-length') ?? 0);
+    if (length > maxBytes) {
+      await response.body?.cancel();
+      throw fileTooLarge(maxBytes);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) throw fileTooLarge(maxBytes);
+    return bytes;
   }
 
   async remove(organizationId: string, fileId: string): Promise<void> {

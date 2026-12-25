@@ -5,17 +5,26 @@ import { ActionButton } from "@/app/components/action-forms";
 import {
   getKnowledgeResource,
   listKnowledgeAudit,
+  listKnowledgeCategories,
   listKnowledgeResources,
+  listKnowledgeTypeSchemas,
   listKnowledgeVersions,
 } from "@/lib/api/episteme";
 import { requireOrganization } from "@/lib/auth/current";
-import { auditSentence, dateValue, scopeFieldsOf } from "@/lib/episteme";
+import {
+  auditSentence,
+  categoryChoices,
+  dateValue,
+  metadataStart,
+  scopeFieldsOf,
+} from "@/lib/episteme";
 import { formatTime } from "@/lib/tasks";
 
 import { deleteResourceAction } from "../../actions";
 import { loadDirectory } from "../../directory";
 import {
   ArchiveForm,
+  ClassifyForm,
   MetadataForm,
   ScheduleForm,
   ScopesForm,
@@ -42,7 +51,7 @@ async function Settings({ params }: Props) {
     organizationId,
     `${path}/settings`,
   );
-  const [resource, audit, versions, directory, published] = await Promise.all(
+  const [resource, audit, versions, directory, published, categories, schemas] = await Promise.all(
     [
       getKnowledgeResource(token, organizationId, resourceId),
       listKnowledgeAudit(token, organizationId, resourceId),
@@ -50,8 +59,13 @@ async function Settings({ params }: Props) {
       loadDirectory(token, organizationId),
       // What can replace it: the organization's published resources.
       listKnowledgeResources(token, organizationId, { status: "active" }),
+      // The taxonomy (Atlas's): none when Episteme can't list it.
+      listKnowledgeCategories(token, organizationId).then(categoryChoices, () => []),
+      listKnowledgeTypeSchemas(token, organizationId).catch(() => []),
     ],
   );
+  const metadataFields =
+    schemas.find((schema) => schema.knowledgeType === resource.knowledgeType)?.fields ?? [];
   const ref = { organizationId, resourceId, version: resource.version };
   const archived = resource.status === "archived";
   const superseded = resource.status === "superseded";
@@ -92,6 +106,28 @@ async function Settings({ params }: Props) {
               }}
             />
           </section>
+
+          {categories.length || metadataFields.length ? (
+            <section className="space-y-3">
+              <h2 className="font-medium">Category and details</h2>
+              <ClassifyForm
+                key={key}
+                resource={{
+                  ...ref,
+                  knowledgeType: resource.knowledgeType,
+                  title: resource.title,
+                  description: resource.description,
+                  tags: resource.tags,
+                }}
+                categories={categories}
+                fields={metadataFields}
+                start={{
+                  categoryId: resource.categoryId ?? "",
+                  ...metadataStart(resource.metadata),
+                }}
+              />
+            </section>
+          ) : null}
 
           <section className="space-y-3">
             <h2 className="font-medium">Where it applies</h2>

@@ -130,3 +130,123 @@ export const exportConcepts = (
     headers: { authorization: `Bearer ${token}` },
     cache: "no-store",
   });
+
+// Taxonomy (categories, metadata schemas per kind) and indexing, governed
+// on the Taxonomy and Knowledge resources pages (`org:knowledge:govern`).
+
+export type KnowledgeCategory = Schemas["KnowledgeCategory"];
+export type KnowledgeTypeSchema = Schemas["KnowledgeTypeSchema"];
+export type KnowledgeMetadataField = Schemas["KnowledgeMetadataField"];
+export type KnowledgeIndexingEntry = Schemas["KnowledgeIndexingEntry"];
+
+const knowledge = (organizationId: string) => `/v1/organizations/${organizationId}/knowledge`;
+
+/** Every category, parents first, with how many resources each holds. */
+export const listKnowledgeCategories = (token: string, organizationId: string) =>
+  call<Schemas["KnowledgeCategoryList"]>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/categories`,
+    token,
+  ).then((list) => list.items);
+
+export const createKnowledgeCategory = (
+  token: string,
+  organizationId: string,
+  body: Schemas["KnowledgeCategoryRequest"],
+) =>
+  call<KnowledgeCategory>(config.epistemeUrl, `${knowledge(organizationId)}/categories`, token, {
+    method: "POST",
+    body,
+  });
+
+export const updateKnowledgeCategory = (
+  token: string,
+  organizationId: string,
+  categoryId: string,
+  body: Schemas["KnowledgeCategoryRequest"],
+  version: number,
+) =>
+  call<KnowledgeCategory>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/categories/${categoryId}`,
+    token,
+    { method: "PUT", body, headers: ifMatch(version) },
+  );
+
+/** Only an empty one: no resources, no children (`CATEGORY_IN_USE`). */
+export const deleteKnowledgeCategory = (
+  token: string,
+  organizationId: string,
+  categoryId: string,
+  version: number,
+) =>
+  call<void>(config.epistemeUrl, `${knowledge(organizationId)}/categories/${categoryId}`, token, {
+    method: "DELETE",
+    headers: ifMatch(version),
+  });
+
+/** The kinds that have a metadata schema, each with its fields. */
+export const listKnowledgeTypeSchemas = (token: string, organizationId: string) =>
+  call<Schemas["KnowledgeTypeSchemaList"]>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/type-schemas`,
+    token,
+  ).then((list) => list.items);
+
+/** A kind's fields, all at once; `version` 0 for a kind without a schema yet. */
+export const setKnowledgeTypeSchema = (
+  token: string,
+  organizationId: string,
+  knowledgeType: string,
+  fields: KnowledgeMetadataField[],
+  version: number,
+) =>
+  call<KnowledgeTypeSchema>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/type-schemas/${knowledgeType}`,
+    token,
+    { method: "PUT", body: { fields }, headers: ifMatch(version) },
+  );
+
+export const deleteKnowledgeTypeSchema = (
+  token: string,
+  organizationId: string,
+  knowledgeType: string,
+) =>
+  call<void>(config.epistemeUrl, `${knowledge(organizationId)}/type-schemas/${knowledgeType}`, token, {
+    method: "DELETE",
+  });
+
+/** Published versions Seshat hasn't made searchable: failed, or still pending. */
+export const listKnowledgeIndexing = (
+  token: string,
+  organizationId: string,
+  status: "failed" | "pending",
+) => paged<KnowledgeIndexingEntry>(token, `${knowledge(organizationId)}/indexing`, { status });
+
+/** Asks Seshat to index the organization's knowledge again: the failed versions, or all. */
+export const reindexKnowledge = (
+  token: string,
+  organizationId: string,
+  only: "failed" | "all",
+) =>
+  call<Schemas["KnowledgeReindexResponse"]>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/reindex`,
+    token,
+    { method: "POST", body: { only } },
+  );
+
+/** Asks Seshat to index one resource's published version again. */
+export const reindexKnowledgeResource = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  version: number,
+) =>
+  call<KnowledgeResource>(
+    config.epistemeUrl,
+    `${resource(organizationId, resourceId)}/reindex`,
+    token,
+    { method: "POST", headers: ifMatch(version) },
+  );

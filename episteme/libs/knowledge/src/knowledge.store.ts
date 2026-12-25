@@ -39,6 +39,8 @@ export interface ResourceFilters {
   scope?: { type: ApiTypes.KnowledgeScopeType; id: string };
   stewardPersonId?: string;
   tag?: string;
+  /** In this category or one of its children. */
+  categoryId?: string;
   q?: string;
 }
 
@@ -478,6 +480,14 @@ export class KnowledgeStore {
         tag: filters.tag.toLowerCase(),
       });
     }
+    if (filters.categoryId) {
+      query.andWhere(
+        `resource.category_id IN (SELECT category.id FROM knowledge_categories category
+          WHERE category.organization_id = :organizationId
+            AND (category.id = :categoryId OR category.parent_id = :categoryId))`,
+        { categoryId: filters.categoryId },
+      );
+    }
     if (filters.q) {
       query.andWhere(`resource.title ILIKE :q ESCAPE '\\'`, {
         q: `%${filters.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
@@ -504,6 +514,114 @@ export class KnowledgeStore {
           ? encodeCursor({ key: last.updatedAt, id: last.id }, binding)
           : null,
     };
+  }
+
+  // ---------- indexing ----------
+
+  /**
+   * Authoritative published versions (their resource `active` or
+   * `under_review`) whose indexing is in `status`, the longest waiting
+   * first, with their resources.
+   */
+  async pageIndexing(
+    organizationId: string,
+    status: 'failed' | 'pending',
+    page: { limit?: number; cursor?: string },
+  ): Promise<
+    Page<{ resource: KnowledgeResourceEntity; version: KnowledgeVersionEntity }>
+  > {
+    const limit = page.limit ?? 50;
+    const binding = cursorBinding({
+      sort: 'indexingUpdatedAt',
+      direction: 'ASC',
+      filters: { organizationId, status },
+    });
+    const query = this.authoritativeVersions(organizationId).andWhere(
+      'version.indexing_status = :status',
+      { status },
+    );
+    if (page.cursor) {
+      const position = decodeCursor(page.cursor, binding);
+      query.andWhere(
+        '(version.indexing_updated_at, version.id) > (:key, :id)',
+        {
+          key: new Date(position.key),
+          id: position.id,
+        },
+      );
+    }
+    const rows = await query
+      .orderBy('version.indexing_updated_at', 'ASC')
+      .addOrderBy('version.id', 'ASC')
+      .limit(limit + 1)
+      .getMany();
+    const versions = rows.slice(0, limit);
+    const last = versions.at(-1);
+    return {
+      items: await this.withResources(organizationId, versions),
+      nextCursor:
+        rows.length > limit && last?.indexingUpdatedAt
+          ? encodeCursor({ key: last.indexingUpdatedAt, id: last.id }, binding)
+          : null,
+    };
+  }
+
+  /**
+   * Authoritative published versions to index again, locked: those whose
+   * indexing failed, or all; the oldest answers first, at most `limit`.
+   */
+  async versionsToReindex(
+    organizationId: string,
+    only: 'failed' | 'all',
+    limit: number,
+  ): Promise<
+    { resource: KnowledgeResourceEntity; version: KnowledgeVersionEntity }[]
+  > {
+    const query = this.authoritativeVersions(organizationId);
+    if (only === 'failed') {
+      query.andWhere(`version.indexing_status = 'failed'`);
+    }
+    const versions = await query
+      .orderBy('version.indexing_updated_at', 'ASC', 'NULLS FIRST')
+      .addOrderBy('version.id', 'ASC')
+      .limit(limit)
+      .setLock('pessimistic_write')
+      .getMany();
+    return this.withResources(organizationId, versions);
+  }
+
+  private authoritativeVersions(
+    organizationId: string,
+  ): SelectQueryBuilder<KnowledgeVersionEntity> {
+    return this.versions
+      .createQueryBuilder('version')
+      .innerJoin(
+        KnowledgeResourceEntity,
+        'resource',
+        'resource.published_version_id = version.id',
+      )
+      .where('version.organization_id = :organizationId', { organizationId })
+      .andWhere(`resource.status IN ('active', 'under_review')`);
+  }
+
+  private async withResources(
+    organizationId: string,
+    versions: KnowledgeVersionEntity[],
+  ): Promise<
+    { resource: KnowledgeResourceEntity; version: KnowledgeVersionEntity }[]
+  > {
+    const resources = new Map(
+      (
+        await this.resourcesByIds(
+          organizationId,
+          versions.map((version) => version.resourceId),
+        )
+      ).map((resource) => [resource.id, resource]),
+    );
+    return versions.flatMap((version) => {
+      const resource = resources.get(version.resourceId);
+      return resource ? [{ resource, version }] : [];
+    });
   }
 
   // ---------- concepts ----------

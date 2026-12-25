@@ -10,9 +10,11 @@ import type { ConceptMatch } from './domain/index.js';
 import type {
   KnowledgeAttachmentEntity,
   KnowledgeAuditEntity,
+  KnowledgeCategoryEntity,
   KnowledgeRelationshipEntity,
   KnowledgeResourceEntity,
   KnowledgeReviewEntity,
+  KnowledgeTypeSchemaEntity,
   KnowledgeVersionEntity,
 } from './entities/index.js';
 import type { PublishedConcept } from './knowledge.store.js';
@@ -43,6 +45,8 @@ export class KnowledgeMapper {
       title: entity.title,
       description: entity.description,
       tags: entity.tags,
+      categoryId: entity.categoryId,
+      metadata: entity.metadata,
       status: entity.status,
       scopes: entity.scopes,
       stewards: entity.stewards,
@@ -207,6 +211,7 @@ export class KnowledgeMapper {
       knowledgeType: entity.knowledgeType,
       status: entity.status,
       tags: entity.tags,
+      categoryId: entity.categoryId,
       scopes: entity.scopes,
       stewards: entity.stewards,
       publishedVersionId: entity.publishedVersionId,
@@ -271,6 +276,53 @@ export class KnowledgeMapper {
       closeMatch: fields.closeMatch,
       schemaRef: fields.schemaRef,
       ...neighbours,
+    };
+  }
+
+  toCategory(
+    entity: KnowledgeCategoryEntity,
+    resourceCount: number,
+  ): ApiTypes.KnowledgeCategory {
+    return {
+      id: entity.id,
+      parentId: entity.parentId,
+      name: entity.name,
+      description: entity.description,
+      resourceCount,
+      createdAt: entity.createdAt.toISOString(),
+      updatedAt: entity.updatedAt.toISOString(),
+      version: entity.version,
+    };
+  }
+
+  toTypeSchema(
+    entity: KnowledgeTypeSchemaEntity,
+  ): ApiTypes.KnowledgeTypeSchema {
+    return {
+      knowledgeType: entity.knowledgeType,
+      fields: entity.fields,
+      updatedBy: entity.updatedBy,
+      updatedAt: entity.updatedAt.toISOString(),
+      version: entity.version,
+    };
+  }
+
+  toIndexingEntry(
+    resource: KnowledgeResourceEntity,
+    version: KnowledgeVersionEntity,
+  ): ApiTypes.KnowledgeIndexingEntry {
+    return {
+      resource: {
+        id: resource.id,
+        title: resource.title,
+        knowledgeType: resource.knowledgeType,
+        status: resource.status,
+        projectId: resource.projectId,
+        departmentId: resource.departmentId,
+      },
+      versionId: version.id,
+      versionNumber: version.number,
+      indexing: this.toVersionSummary(version).indexing!,
     };
   }
 }

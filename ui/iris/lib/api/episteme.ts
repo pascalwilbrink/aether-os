@@ -504,3 +504,51 @@ export const knowledgeAttachmentDownload = (
     `${versionOf(organizationId, resourceId, versionId)}/attachments/${attachmentId}/download`,
     token,
   );
+
+// --- Taxonomy, conversion and re-indexing ---
+
+const knowledgeOf = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/knowledge`;
+
+/** The organization's categories (governed in Atlas), parents first. */
+export const listKnowledgeCategories = (token: string, organizationId: string) =>
+  episteme<EpistemeSchema<"KnowledgeCategoryList">>(
+    `${knowledgeOf(organizationId)}/categories`,
+    token,
+  ).then((list) => list.items);
+
+/** Each kind's metadata fields (governed in Atlas). */
+export const listKnowledgeTypeSchemas = (token: string, organizationId: string) =>
+  episteme<EpistemeSchema<"KnowledgeTypeSchemaList">>(
+    `${knowledgeOf(organizationId)}/type-schemas`,
+    token,
+  ).then((list) => list.items);
+
+/** A ready attachment's text as the draft's Markdown, replacing it or appended. */
+export const convertKnowledgeAttachment = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  versionId: string,
+  attachmentId: string,
+  mode: "replace" | "append",
+  revision?: number,
+) =>
+  episteme<KnowledgeVersion>(
+    `${versionOf(organizationId, resourceId, versionId)}/attachments/${attachmentId}/convert`,
+    token,
+    { method: "POST", body: { mode }, headers: ifMatch(revision) },
+  );
+
+/** Asks Seshat to index the published version again (its owners, or governors). */
+export const reindexKnowledgeResource = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+  version?: number,
+) =>
+  episteme<KnowledgeResource>(
+    `${resourceOf(organizationId, resourceId)}/reindex`,
+    token,
+    { method: "POST", headers: ifMatch(version) },
+  );

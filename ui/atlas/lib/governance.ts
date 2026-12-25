@@ -363,7 +363,7 @@ export function scopesFrom(form: Iterable<[string, unknown]>): KnowledgeScope[] 
 
 const AUDIT: Record<string, string> = {
   resource_created: "created it",
-  resource_updated: "changed its title, description or tags",
+  resource_updated: "changed its title, description, tags, category or details",
   scopes_changed: "changed where it applies",
   stewards_changed: "changed its stewards",
   resource_archived: "archived it",
@@ -386,6 +386,7 @@ const AUDIT: Record<string, string> = {
   relationship_removed: "removed a link",
   attachment_added: "attached a file to a draft",
   attachment_removed: "removed a file from a draft",
+  reindex_requested: "asked Seshat to index it again",
 };
 
 /** Who did it: a person's name, someone, an agent, a service, or Episteme itself. */

@@ -6,6 +6,7 @@ import { ArrowUpRightIcon, BookIcon } from "@aether-os/design";
 import {
   getKnowledgeResource,
   listKnowledgeAudit,
+  listKnowledgeCategories,
   listKnowledgeVersions,
 } from "@/lib/api/episteme";
 import { requireAdmin } from "@/lib/auth/current";
@@ -38,6 +39,8 @@ import {
   shortDate,
   Tabs,
 } from "../../../../components/detail";
+import { reindexResourceAction } from "../actions";
+import { ReindexButton } from "../reindex-button";
 import { archiveAction, setScopesAction, setStewardsAction } from "./actions";
 import { ArchiveForm, ScopesForm, StewardsForm } from "./governance-forms";
 
@@ -63,13 +66,15 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
   const base = orgPath(organizationId, `/knowledge/${resourceId}`);
   const { accessToken: token } = await requireAdmin(organizationId, base);
   const resource = await orNotFound(getKnowledgeResource(token, organizationId, resourceId));
-  const [directory, versions, audit] = await Promise.all([
+  const [directory, versions, audit, categories] = await Promise.all([
     loadKnowledgeDirectory(token, organizationId),
     tab === "versions" || tab === "record"
       ? listKnowledgeVersions(token, organizationId, resourceId)
       : Promise.resolve([]),
     tab === "record" ? listKnowledgeAudit(token, organizationId, resourceId) : Promise.resolve([]),
+    resource.categoryId ? listKnowledgeCategories(token, organizationId) : Promise.resolve([]),
   ]);
+  const categoryName = new Map(categories.map((category) => [category.id, category.name]));
   const now = new Date();
   const archived = resource.status === "archived";
   const status = resourceStatus(resource.status);
@@ -186,6 +191,7 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                         ] as [string, React.ReactNode],
                       ]
                     : []),
+                  ["Category", resource.categoryId ? (categoryName.get(resource.categoryId) ?? "A deleted category") : "None"],
                   ["Tags", resource.tags.join(", ") || "None"],
                   [
                     "Created",
@@ -197,10 +203,23 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             </div>
           </Panel>
           {indexing?.error ? (
-            <Panel title="Why it isn't searchable" description="Seshat's answer when it indexed the published version. Publishing a new version indexes it again.">
+            <Panel title="Why it isn't searchable" description="Seshat's answer when it indexed the published version.">
               <pre className="mx-6 mb-6 overflow-x-auto rounded-lg bg-zinc-100 p-3 text-xs dark:bg-zinc-900">
                 {indexing.error}
               </pre>
+            </Panel>
+          ) : null}
+          {resource.publishedVersion && (resource.status === "active" || resource.status === "under_review") ? (
+            <Panel
+              title="Index it again"
+              description="Asks Seshat to make the published version's passages anew, as after a failure or a change to how Seshat indexes."
+            >
+              <div className="px-6 pb-6">
+                <ReindexButton
+                  action={reindexResourceAction.bind(null, organizationId, resourceId, resource.version)}
+                  label="Index it again"
+                />
+              </div>
             </Panel>
           ) : null}
           {archived ? null : (
