@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -22,8 +22,15 @@ info:
     problem in `problems`) and kept as one zip in Loculus; only its manifest,
     parameter schema and file list are returned here.
 
-    Rendering, composition and provisioning plans come with the next steps
-    (`../docs/archeion.md`, Build order).
+    **Rendering and composition** (`POST …/renders`, `POST …/compositions`):
+    a template or starter kit version with parameters is resolved (every
+    dependency to the highest published version of an active item that
+    satisfies every range asking for it), its parameters merged and checked
+    against each package's schema, and everything rendered with
+    locked-down Handlebars in a worker thread. A composition returns what
+    would be made (resources and files, each file's size and checksum); a
+    render returns the files' contents too. Nothing is kept. Provisioning
+    plans come with the next steps (`../docs/archeion.md`, Build order).
 
     Everything belongs to an organization (`/v1/organizations/{organizationId}`):
     another organization's `{organizationId}` is a 404. Writes are refused
@@ -45,6 +52,7 @@ tags:
   - name: templates
   - name: starter-kits
   - name: validations
+  - name: rendering
 
 paths:
   /v1/organizations/{organizationId}/templates:
@@ -768,6 +776,74 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/compositions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [rendering]
+      operationId: composeVersion
+      x-permission: "`org:template:read`"
+      description: |
+        Resolves a template or starter kit version with parameters and
+        checks everything it would make, without keeping anything: the
+        versions chosen for every dependency (`nodes`), each one's merged
+        parameters, the resources in order of the dependency tree with the
+        steps they reference, and the files with their sizes and checksums
+        (no contents: `POST …/renders`). The root may be any version,
+        a draft included, by ID or by reference (`template:<name>@<range>`:
+        the highest published version satisfying it); dependencies resolve
+        only to published versions. Refused with `DEPENDENCY_UNRESOLVED`,
+        `VERSION_CONFLICT`, `DEPENDENCY_CYCLE`, `PARAMETERS_INVALID`,
+        `RENDER_FAILED` or `RESOURCE_CONFLICT`, each with every problem
+        found. Rate limited (`renders`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenderRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Composed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompositionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/renders:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [rendering]
+      operationId: renderVersion
+      x-permission: "`org:template:read`"
+      description: |
+        Composes as `POST …/compositions` does and returns the files'
+        contents too (text as `utf8`, anything else as `base64`), for trying
+        a template or kit out: at most 5 MiB of files
+        (`RENDER_TOO_LARGE`). Nothing is kept. Rate limited (`renders`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenderRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Rendered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompositionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
 components:
   parameters:
     OrganizationId:
@@ -867,6 +943,11 @@ components:
         - DEPENDENCY_UNRESOLVED
         - ORGANIZATION_SUSPENDED
         - PACKAGE_INVALID
+        - PARAMETERS_INVALID
+        - RENDER_FAILED
+        - RENDER_TOO_LARGE
+        - RESOURCE_CONFLICT
+        - VERSION_CONFLICT
     PackageProblem:
       type: object
       additionalProperties: false
@@ -886,7 +967,7 @@ components:
             code: { $ref: "#/components/schemas/DomainErrorCode" }
             problems:
               type: array
-              description: "`PACKAGE_INVALID`, `DEPENDENCY_UNRESOLVED`, `DEPENDENCY_CYCLE`: everything found."
+              description: "`PACKAGE_INVALID`, `DEPENDENCY_UNRESOLVED`, `DEPENDENCY_CYCLE`, `VERSION_CONFLICT`, `PARAMETERS_INVALID`, `RENDER_FAILED`, `RESOURCE_CONFLICT`: everything found. When composing, `path` starts with the dependency's key path (`app.lead`), then where in it (`app.lead:/model`, `app:templates/composer.json.hbs:3`)."
               items: { $ref: "#/components/schemas/PackageProblem" }
 
     # ---------- shared ----------
@@ -1071,6 +1152,11 @@ components:
           allOf:
             - $ref: "#/components/schemas/ConflictMode"
           default: refuse
+        entries:
+          type: array
+          maxItems: 100
+          description: Files rendered otherwise than once with the whole model (`../docs/archeion.md`, Files rendered from part of the model).
+          items: { $ref: "#/components/schemas/FileEntry" }
         rules:
           type: array
           maxItems: 100
@@ -1082,6 +1168,44 @@ components:
             properties:
               path: { type: string, minLength: 1, maxLength: 255 }
               conflicts: { $ref: "#/components/schemas/ConflictMode" }
+    JsonPointer:
+      type: string
+      maxLength: 500
+      pattern: "^(/([^~/]|~[01])*)+$"
+      description: A JSON pointer into the package's parameters (`/entities`), checked against its schema.
+    FileEntry:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The file's path under `source` (`app/Http/Controllers/{{pascal name}}Controller.php.hbs`).
+        each:
+          allOf:
+            - $ref: "#/components/schemas/JsonPointer"
+          description: A list in the parameters; the file is rendered once per item, the item as its context (`@root` the whole model, `@index` its position).
+        context:
+          allOf:
+            - $ref: "#/components/schemas/JsonPointer"
+          description: The part of the parameters the file is rendered with (`@root` the whole model). Not with `each`.
+        when:
+          allOf:
+            - $ref: "#/components/schemas/JsonPointer"
+          description: A boolean in the parameters (read from the root); the file is left out unless it's true.
+        schema:
+          type: object
+          additionalProperties: false
+          required: [$ref]
+          description: What the file sees, for documentation and editors only, as a reference into the package's own schema; it must be the schema at the entry's pointer.
+          properties:
+            $ref:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: "`schemas/parameters.schema.json#/properties/entities/items`."
     ResourceService:
       type: string
       enum: [polis, agora, kairos, themis, hephaestus, ergon, episteme]
@@ -1149,20 +1273,28 @@ components:
           description: The dependency's parameters, each a value or a template over the kit's parameters (`{{teamName}}`).
           additionalProperties: true
         when:
+          allOf:
+            - $ref: "#/components/schemas/JsonPointer"
+          description: A boolean among the kit's parameters; the dependency is left out unless it's true.
+        path:
           type: string
-          maxLength: 500
-          description: A template over the kit's parameters; the dependency is left out when it renders as `false` or empty.
+          minLength: 1
+          maxLength: 255
+          pattern: "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\]+$"
+          description: The directory the dependency's files are written under, relative to where the kit's are (`app/`); none means the same place.
     StarterKitSpec:
       type: object
       additionalProperties: false
-      required: [parameters, dependencies]
+      required: [parameters]
+      description: "Dependencies, files of its own (as a file template's), or both: at least one of them."
       properties:
         parameters: { $ref: "#/components/schemas/ManifestParameters" }
         dependencies:
           type: array
-          minItems: 1
           maxItems: 100
+          default: []
           items: { $ref: "#/components/schemas/KitDependency" }
+        files: { $ref: "#/components/schemas/FilesSpec" }
         requires: { $ref: "#/components/schemas/ManifestRequires" }
     StarterKitManifest:
       type: object
@@ -1192,6 +1324,121 @@ components:
         problems:
           type: array
           items: { $ref: "#/components/schemas/PackageProblem" }
+
+    # ---------- rendering and composition ----------
+    RenderRequest:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          type: object
+          additionalProperties: false
+          description: "The template or starter kit version: exactly one of `versionId` and `ref`."
+          properties:
+            versionId:
+              type: string
+              format: uuid
+              description: A template's or starter kit's version, in any status.
+            ref:
+              type: string
+              minLength: 1
+              maxLength: 300
+              description: "`template:<name>@<range>` or `starter-kit:<name>@<range>`: the highest published version of the active item satisfying it."
+        parameters:
+          type: object
+          additionalProperties: true
+          default: {}
+          description: The root's parameters, checked against its schema after its defaults.
+    CompositionNode:
+      type: object
+      additionalProperties: false
+      required: [key, parentKey, kind, name, version, versionId, status, sha256, parameters]
+      properties:
+        key:
+          type: string
+          description: The path of dependency keys from the root (`app.lead`); empty for the root.
+        parentKey: { type: [string, "null"] }
+        kind: { type: string, enum: [template, starter-kit] }
+        name: { $ref: "#/components/schemas/CatalogName" }
+        version: { $ref: "#/components/schemas/Semver" }
+        versionId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/VersionStatus" }
+        sha256:
+          allOf:
+            - $ref: "#/components/schemas/Sha256"
+          description: The package's checksum.
+        parameters:
+          type: object
+          additionalProperties: true
+          description: Its parameters, merged (defaults, `inherit`, `with`) and checked against its schema.
+    ComposedResource:
+      type: object
+      additionalProperties: false
+      required: [key, origin, service, type, request, dependsOn]
+      properties:
+        key:
+          type: string
+          description: The step's key, unique in the composition (the dependency's key path; a template composed alone, its rendered `resource.key`).
+        origin:
+          type: string
+          description: The node it came from (its `key`).
+        service: { $ref: "#/components/schemas/ResourceService" }
+        type: { type: string }
+        request:
+          type: object
+          additionalProperties: true
+          description: The rendered request body; references to other steps' results are placeholders (`$ref:steps.<key>.<field>`) that whoever applies it fills in.
+        dependsOn:
+          type: array
+          description: The steps it references, which must be made first.
+          items: { type: string }
+    ComposedFile:
+      type: object
+      additionalProperties: false
+      required: [path, origin, sizeBytes, sha256, encoding, conflicts]
+      properties:
+        path:
+          type: string
+          description: Where it's written, relative to the place the composition is written to.
+        origin: { type: string, description: The node it came from (its `key`). }
+        sizeBytes: { type: integer, minimum: 0 }
+        sha256: { $ref: "#/components/schemas/Sha256" }
+        encoding:
+          type: string
+          enum: [utf8, base64]
+          description: How `content` is given (text, or anything else).
+        conflicts:
+          allOf:
+            - $ref: "#/components/schemas/ConflictMode"
+          description: What happens when the path exists where it's written.
+        content:
+          type: string
+          description: Only from `POST …/renders`.
+    CompositionResponse:
+      type: object
+      additionalProperties: false
+      required: [nodes, resources, files, inputsSha256, outputSha256]
+      properties:
+        nodes:
+          type: array
+          description: The root first, then every dependency, depth first in the order the kits list them.
+          items: { $ref: "#/components/schemas/CompositionNode" }
+        resources:
+          type: array
+          items: { $ref: "#/components/schemas/ComposedResource" }
+        files:
+          type: array
+          description: Sorted by path.
+          items: { $ref: "#/components/schemas/ComposedFile" }
+        inputsSha256:
+          allOf:
+            - $ref: "#/components/schemas/Sha256"
+          description: Of the packages chosen (by checksum) and the root's parameters; the same inputs always compose the same output.
+        outputSha256:
+          allOf:
+            - $ref: "#/components/schemas/Sha256"
+          description: Of every resource and file made.
 
     # ---------- templates ----------
     CreateTemplateRequest:

@@ -9,8 +9,8 @@
   "scripts": {
     "build": "nest build",
     "deploy": "nest deploy",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"libs/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"libs/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"libs/**/*.ts\" \"scripts/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"libs/**/*.ts\" \"scripts/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest build && pnpm migration:run && nest start --watch",
     "start:debug": "nest start --debug --watch",
@@ -18,13 +18,14 @@
     "migration:run": "typeorm migration:run -d dist/src/database/data-source.js",
     "migration:show": "typeorm migration:show -d dist/src/database/data-source.js",
     "migration:generate": "typeorm migration:generate -p -d dist/src/database/data-source.js",
-    "lint": "oxlint --type-aware --ignore-pattern \"libs/core/src/api/generated/**\" --ignore-pattern \"libs/core/src/clients/*/generated/**\" src/ libs/ test/",
+    "lint": "oxlint --type-aware --ignore-pattern \"libs/core/src/api/generated/**\" --ignore-pattern \"libs/core/src/clients/*/generated/**\" src/ libs/ test/ scripts/",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "generate:api": "openapi-ts --no-log-file && aether-asyncapi-types node_modules/@aether-os/contracts/archeion.asyncapi.yaml libs/core/src/events/generated/archeion-events.gen.ts --name Archeion && prettier --log-level warn --write libs/core/src/api/generated libs/core/src/clients/polis/generated libs/core/src/clients/loculus/generated libs/core/src/events/generated"
+    "seed": "node scripts/seed.ts",
+    "generate:api": "openapi-ts --no-log-file && aether-asyncapi-types node_modules/@aether-os/contracts/archeion.asyncapi.yaml libs/core/src/events/generated/archeion-events.gen.ts --name Archeion && prettier --log-level warn --write libs/core/src/api/generated libs/core/src/clients/polis/generated libs/core/src/clients/loculus/generated libs/core/src/clients/agora/generated libs/core/src/events/generated"
   },
   "dependencies": {
     "@aether-os/krepis": "workspace:*",
@@ -38,6 +39,7 @@
     "@opentelemetry/api": "^1.10.0",
     "ajv": "^8.20.0",
     "fflate": "^0.8.3",
+    "handlebars": "^4.7.10",
     "jose": "^6.2.17",
     "nestjs-zod": "^5.6.0",
     "pg": "^8.23.1",

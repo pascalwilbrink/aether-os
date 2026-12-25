@@ -1,0 +1,27 @@
+{{> php-header}}namespace {{namespace}}\Repositories;
+
+/**
+ * {{pascal feature}}: storage. Fields: {{#each fields}}{{name}} ({{type}}){{#unless @last}}, {{/unless}}{{else}}none yet{{/each}}.
+ */
+class {{pascal feature}}Repository
+{
+    /** @return array<int, array<string, mixed>> */
+    public function all(): array
+    {
+        // TODO: read the {{lower feature}}s.
+        return [];
+    }
+
+    /** @param array<string, mixed> $attributes */
+    public function create(array $attributes): array
+    {
+        // TODO: store the {{lower feature}}.
+        return $attributes;
+    }
+
+    public function findOrFail(int $id): array
+    {
+        // TODO: read one {{lower feature}}.
+        abort(404);
+    }
+}

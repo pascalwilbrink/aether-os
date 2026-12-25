@@ -16,7 +16,12 @@ export type DomainErrorCode =
   | 'DEPENDENCY_CYCLE'
   | 'DEPENDENCY_UNRESOLVED'
   | 'ORGANIZATION_SUSPENDED'
-  | 'PACKAGE_INVALID';
+  | 'PACKAGE_INVALID'
+  | 'PARAMETERS_INVALID'
+  | 'RENDER_FAILED'
+  | 'RENDER_TOO_LARGE'
+  | 'RESOURCE_CONFLICT'
+  | 'VERSION_CONFLICT';
 
 export type PackageProblem = {
   /**
@@ -32,7 +37,7 @@ export type PackageProblem = {
 export type DomainProblem = CommonOpenapiProblem & {
   code: DomainErrorCode;
   /**
-   * `PACKAGE_INVALID`, `DEPENDENCY_UNRESOLVED`, `DEPENDENCY_CYCLE`: everything found.
+   * `PACKAGE_INVALID`, `DEPENDENCY_UNRESOLVED`, `DEPENDENCY_CYCLE`, `VERSION_CONFLICT`, `PARAMETERS_INVALID`, `RENDER_FAILED`, `RESOURCE_CONFLICT`: everything found. When composing, `path` starts with the dependency's key path (`app.lead`), then where in it (`app.lead:/model`, `app:templates/composer.json.hbs:3`).
    */
   problems?: Array<PackageProblem>;
 };
@@ -171,12 +176,49 @@ export type FilesSpec = {
   assets?: string;
   conflicts?: ConflictMode;
   /**
+   * Files rendered otherwise than once with the whole model (`../docs/archeion.md`, Files rendered from part of the model).
+   */
+  entries?: Array<FileEntry>;
+  /**
    * Conflict modes for paths matching a glob (relative to where the files are written), the first match winning.
    */
   rules?: Array<{
     path: string;
     conflicts: ConflictMode;
   }>;
+};
+
+/**
+ * A JSON pointer into the package's parameters (`/entities`), checked against its schema.
+ */
+export type JsonPointer = string;
+
+export type FileEntry = {
+  /**
+   * The file's path under `source` (`app/Http/Controllers/{{pascal name}}Controller.php.hbs`).
+   */
+  source: string;
+  /**
+   * A list in the parameters; the file is rendered once per item, the item as its context (`@root` the whole model, `@index` its position).
+   */
+  each?: JsonPointer;
+  /**
+   * The part of the parameters the file is rendered with (`@root` the whole model). Not with `each`.
+   */
+  context?: JsonPointer;
+  /**
+   * A boolean in the parameters (read from the root); the file is left out unless it's true.
+   */
+  when?: JsonPointer;
+  /**
+   * What the file sees, for documentation and editors only, as a reference into the package's own schema; it must be the schema at the entry's pointer.
+   */
+  schema?: {
+    /**
+     * `schemas/parameters.schema.json#/properties/entities/items`.
+     */
+    $ref: string;
+  };
 };
 
 export type ResourceService =
@@ -235,14 +277,22 @@ export type KitDependency = {
     [key: string]: unknown;
   };
   /**
-   * A template over the kit's parameters; the dependency is left out when it renders as `false` or empty.
+   * A boolean among the kit's parameters; the dependency is left out unless it's true.
    */
-  when?: string;
+  when?: JsonPointer;
+  /**
+   * The directory the dependency's files are written under, relative to where the kit's are (`app/`); none means the same place.
+   */
+  path?: string;
 };
 
+/**
+ * Dependencies, files of its own (as a file template's), or both: at least one of them.
+ */
 export type StarterKitSpec = {
   parameters: ManifestParameters;
-  dependencies: Array<KitDependency>;
+  dependencies?: Array<KitDependency>;
+  files?: FilesSpec;
   requires?: ManifestRequires;
 };
 
@@ -269,6 +319,119 @@ export type ValidationResponse = {
   name: string | null;
   version: string | null;
   problems: Array<PackageProblem>;
+};
+
+export type RenderRequest = {
+  /**
+   * The template or starter kit version: exactly one of `versionId` and `ref`.
+   */
+  source: {
+    /**
+     * A template's or starter kit's version, in any status.
+     */
+    versionId?: string;
+    /**
+     * `template:<name>@<range>` or `starter-kit:<name>@<range>`: the highest published version of the active item satisfying it.
+     */
+    ref?: string;
+  };
+  /**
+   * The root's parameters, checked against its schema after its defaults.
+   */
+  parameters?: {
+    [key: string]: unknown;
+  };
+};
+
+export type CompositionNode = {
+  /**
+   * The path of dependency keys from the root (`app.lead`); empty for the root.
+   */
+  key: string;
+  parentKey: string | null;
+  kind: 'template' | 'starter-kit';
+  name: CatalogName;
+  version: Semver;
+  versionId: string;
+  status: VersionStatus;
+  /**
+   * The package's checksum.
+   */
+  sha256: Sha256;
+  /**
+   * Its parameters, merged (defaults, `inherit`, `with`) and checked against its schema.
+   */
+  parameters: {
+    [key: string]: unknown;
+  };
+};
+
+export type ComposedResource = {
+  /**
+   * The step's key, unique in the composition (the dependency's key path; a template composed alone, its rendered `resource.key`).
+   */
+  key: string;
+  /**
+   * The node it came from (its `key`).
+   */
+  origin: string;
+  service: ResourceService;
+  type: string;
+  /**
+   * The rendered request body; references to other steps' results are placeholders (`$ref:steps.<key>.<field>`) that whoever applies it fills in.
+   */
+  request: {
+    [key: string]: unknown;
+  };
+  /**
+   * The steps it references, which must be made first.
+   */
+  dependsOn: Array<string>;
+};
+
+export type ComposedFile = {
+  /**
+   * Where it's written, relative to the place the composition is written to.
+   */
+  path: string;
+  /**
+   * The node it came from (its `key`).
+   */
+  origin: string;
+  sizeBytes: number;
+  sha256: Sha256;
+  /**
+   * How `content` is given (text, or anything else).
+   */
+  encoding: 'utf8' | 'base64';
+  /**
+   * What happens when the path exists where it's written.
+   */
+  conflicts: ConflictMode;
+  /**
+   * Only from `POST …/renders`.
+   */
+  content?: string;
+};
+
+export type CompositionResponse = {
+  /**
+   * The root first, then every dependency, depth first in the order the kits list them.
+   */
+  nodes: Array<CompositionNode>;
+  resources: Array<ComposedResource>;
+  /**
+   * Sorted by path.
+   */
+  files: Array<ComposedFile>;
+  /**
+   * Of the packages chosen (by checksum) and the root's parameters; the same inputs always compose the same output.
+   */
+  inputsSha256: Sha256;
+  /**
+   * Of every resource and file made.
+   */
+  outputSha256: Sha256;
 };
 
 export type CreateTemplateRequest = {
@@ -2250,3 +2413,122 @@ export type ValidatePackageResponses = {
 
 export type ValidatePackageResponse =
   ValidatePackageResponses[keyof ValidatePackageResponses];
+
+export type ComposeVersionData = {
+  body: RenderRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/compositions';
+};
+
+export type ComposeVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ComposeVersionError =
+  ComposeVersionErrors[keyof ComposeVersionErrors];
+
+export type ComposeVersionResponses = {
+  /**
+   * Composed
+   */
+  200: CompositionResponse;
+};
+
+export type ComposeVersionResponse =
+  ComposeVersionResponses[keyof ComposeVersionResponses];
+
+export type RenderVersionData = {
+  body: RenderRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/renders';
+};
+
+export type RenderVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RenderVersionError = RenderVersionErrors[keyof RenderVersionErrors];
+
+export type RenderVersionResponses = {
+  /**
+   * Rendered
+   */
+  200: CompositionResponse;
+};
+
+export type RenderVersionResponse =
+  RenderVersionResponses[keyof RenderVersionResponses];

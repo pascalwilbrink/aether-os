@@ -34,6 +34,9 @@ export abstract class PackageStore {
 
   /** Deletes it; one already gone is fine. */
   abstract remove(organizationId: string, fileId: string): Promise<void>;
+
+  /** Its bytes (rendering and composing read packages). */
+  abstract get(organizationId: string, fileId: string): Promise<Uint8Array>;
 }
 
 const unavailable = (reason: string) =>
@@ -50,6 +53,9 @@ export class UnconfiguredPackageStore extends PackageStore {
     return Promise.reject(unavailable('LOCULUS_URL is not set'));
   }
   remove(): Promise<void> {
+    return Promise.reject(unavailable('LOCULUS_URL is not set'));
+  }
+  get(): Promise<Uint8Array> {
     return Promise.reject(unavailable('LOCULUS_URL is not set'));
   }
 }
@@ -148,6 +154,23 @@ export class LoculusPackageStore extends PackageStore {
       ),
     );
     return { url: answer.url, expiresAt: answer.expiresAt };
+  }
+
+  async get(organizationId: string, fileId: string): Promise<Uint8Array> {
+    const { url } = await this.download(organizationId, fileId);
+    let answer: Response;
+    try {
+      answer = await fetch(url, {
+        signal: AbortSignal.timeout(this.uploadTimeoutMs),
+      });
+    } catch (error) {
+      throw unavailable(`the storage didn't answer: ${fetchFailure(error)}`);
+    }
+    if (!answer.ok) {
+      this.logger.warn(`The storage answered ${answer.status}`);
+      throw unavailable(`the storage answered ${answer.status}`);
+    }
+    return new Uint8Array(await answer.arrayBuffer());
   }
 
   async remove(organizationId: string, fileId: string): Promise<void> {

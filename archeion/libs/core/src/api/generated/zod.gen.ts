@@ -13,6 +13,11 @@ export const zDomainErrorCode = z.enum([
   'DEPENDENCY_UNRESOLVED',
   'ORGANIZATION_SUSPENDED',
   'PACKAGE_INVALID',
+  'PARAMETERS_INVALID',
+  'RENDER_FAILED',
+  'RENDER_TOO_LARGE',
+  'RESOURCE_CONFLICT',
+  'VERSION_CONFLICT',
 ]);
 
 export const zPackageProblem = z.object({
@@ -133,11 +138,32 @@ export const zManifestRequires = z.object({
  */
 export const zConflictMode = z.enum(['refuse', 'skip', 'replace']);
 
+/**
+ * A JSON pointer into the package's parameters (`/entities`), checked against its schema.
+ */
+export const zJsonPointer = z
+  .string()
+  .max(500)
+  .regex(/^(\/([^~\/]|~[01])*)+$/);
+
+export const zFileEntry = z.object({
+  source: z.string().min(1).max(255),
+  each: zJsonPointer.optional(),
+  context: zJsonPointer.optional(),
+  when: zJsonPointer.optional(),
+  schema: z
+    .object({
+      $ref: z.string().min(1).max(500),
+    })
+    .optional(),
+});
+
 export const zFilesSpec = z.object({
   source: z.string().min(1).max(255),
   partials: z.string().min(1).max(255).optional(),
   assets: z.string().min(1).max(255).optional(),
   conflicts: zConflictMode.optional().default('refuse'),
+  entries: z.array(zFileEntry).max(100).optional(),
   rules: z
     .array(
       z.object({
@@ -188,12 +214,22 @@ export const zKitDependency = z.object({
   ref: z.string().min(1).max(300),
   inherit: z.array(z.string().min(1).max(100)).max(50).optional(),
   with: z.record(z.string(), z.unknown()).optional(),
-  when: z.string().max(500).optional(),
+  when: zJsonPointer.optional(),
+  path: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\\]+$/)
+    .optional(),
 });
 
+/**
+ * Dependencies, files of its own (as a file template's), or both: at least one of them.
+ */
 export const zStarterKitSpec = z.object({
   parameters: zManifestParameters,
-  dependencies: z.array(zKitDependency).min(1).max(100),
+  dependencies: z.array(zKitDependency).max(100).optional().default([]),
+  files: zFilesSpec.optional(),
   requires: zManifestRequires.optional(),
 });
 
@@ -215,6 +251,53 @@ export const zValidationResponse = z.object({
   name: z.string().nullable(),
   version: z.string().nullable(),
   problems: z.array(zPackageProblem),
+});
+
+export const zRenderRequest = z.object({
+  source: z.object({
+    versionId: z.uuid().optional(),
+    ref: z.string().min(1).max(300).optional(),
+  }),
+  parameters: z.record(z.string(), z.unknown()).optional().default({}),
+});
+
+export const zCompositionNode = z.object({
+  key: z.string(),
+  parentKey: z.string().nullable(),
+  kind: z.enum(['template', 'starter-kit']),
+  name: zCatalogName,
+  version: zSemver,
+  versionId: z.uuid(),
+  status: zVersionStatus,
+  sha256: zSha256,
+  parameters: z.record(z.string(), z.unknown()),
+});
+
+export const zComposedResource = z.object({
+  key: z.string(),
+  origin: z.string(),
+  service: zResourceService,
+  type: z.string(),
+  request: z.record(z.string(), z.unknown()),
+  dependsOn: z.array(z.string()),
+});
+
+export const zComposedFile = z.object({
+  path: z.string(),
+  origin: z.string(),
+  sizeBytes: z.int().gte(0),
+  sha256: zSha256,
+  encoding: z.enum(['utf8', 'base64']),
+  conflicts: zConflictMode,
+  content: z.string().optional(),
+});
+
+export const zCompositionResponse = z.object({
+  nodes: z.array(zCompositionNode),
+  resources: z.array(zComposedResource),
+  files: z.array(zComposedFile),
+  inputsSha256: zSha256,
+  outputSha256: zSha256,
 });
 
 export const zCreateTemplateRequest = z.object({
@@ -813,3 +896,25 @@ export const zValidatePackagePath = z.object({
  * Checked
  */
 export const zValidatePackageResponse = zValidationResponse;
+
+export const zComposeVersionBody = zRenderRequest;
+
+export const zComposeVersionPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Composed
+ */
+export const zComposeVersionResponse = zCompositionResponse;
+
+export const zRenderVersionBody = zRenderRequest;
+
+export const zRenderVersionPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Rendered
+ */
+export const zRenderVersionResponse = zCompositionResponse;

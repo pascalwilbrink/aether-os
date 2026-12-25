@@ -15,7 +15,9 @@ export default defineConfig([
     plugins: ['@hey-api/typescript', 'zod'],
   },
   // Polis's API: a typed HTTP client, used behind PolisClient (libs/tenancy:
-  // refusing writes in a suspended organization).
+  // refusing writes in a suspended organization), and its Zod schemas, which
+  // rendered department, team and project requests are checked against
+  // (libs/rendering).
   {
     input: 'node_modules/@aether-os/contracts/polis.openapi.yaml',
     output: {
@@ -23,7 +25,23 @@ export default defineConfig([
       importFileExtension: '.js',
       clean: true,
     },
-    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+    plugins: [
+      '@hey-api/typescript',
+      '@hey-api/client-fetch',
+      '@hey-api/sdk',
+      'zod',
+    ],
+  },
+  // Agora's API: only its Zod schemas, which rendered agent requests are
+  // checked against (libs/rendering). Archeion never calls Agora.
+  {
+    input: 'node_modules/@aether-os/contracts/agora.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/agora/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', 'zod'],
   },
   // Loculus's API: a typed HTTP client for the organization's own files,
   // where packages are kept (libs/packages, LoculusPackageStore).

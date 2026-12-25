@@ -1,7 +1,9 @@
 import { checkPackage, packageArchive, parseRef } from './check-package.js';
 import { unzipPackage } from './package-zip.js';
 import {
+  entitiesTemplate,
   filesTemplate,
+  kitWithFiles,
   resourceTemplate,
   starterKit,
   withFile,
@@ -233,6 +235,90 @@ describe('checkPackage', () => {
 });
 
 describe('parseRef', () => {
+  it('reads file entries pointing into the root schema', () => {
+    const check = checkPackage(entitiesTemplate());
+    expect(check.problems).toEqual([]);
+    expect(check.manifest?.spec.files?.entries).toHaveLength(3);
+  });
+
+  it('checks every entry’s pointers against the root schema', () => {
+    const check = checkPackage(
+      entitiesTemplate('laravel-entities', '1.0.0', [
+        '      - source: "app/{{pascal name}}Controller.php.hbs"',
+        '        each: /appName',
+        '        context: /features',
+        '      - source: "tests/{{pascal name}}Test.php.hbs"',
+        '        each: /entities',
+        '        when: /entities',
+        '        schema: { $ref: "schema.json#/properties/entities" }',
+        '      - source: config/features.php.hbs',
+        '        context: /nowhere',
+        '      - source: config/missing.php.hbs',
+        '      - source: config/features.php.hbs',
+        '        schema: { $ref: "other.json#/properties/features" }',
+      ]),
+    );
+    const at = (index: number) => `${MANIFEST}#spec.files.entries.${index}`;
+    expect(messages(check)).toEqual([
+      `${at(0)}: each or context, not both.`,
+      `${at(0)}: each: /appName must be a list in the parameter schema (\`"type": "array"\`).`,
+      `${at(1)}: when: /entities must be a boolean in the parameter schema (\`"type": "boolean"\`).`,
+      `${at(1)}: schema: the file sees schema.json#/$defs/entity, not schema.json#/properties/entities.`,
+      `${at(2)}: context: /nowhere isn't in the parameter schema.`,
+      `${at(3)}: templates/config/missing.php.hbs isn't in the package.`,
+      `${at(4)}: config/features.php.hbs has two entries.`,
+      `${at(4)}: schema: only a $ref into the package's own schema (schema.json#…).`,
+    ]);
+  });
+
+  it('refuses a file to render over 1 MiB', () => {
+    const check = checkPackage(
+      withFile(
+        filesTemplate(),
+        'templates/big.txt.hbs',
+        'x'.repeat(1024 * 1024 + 1),
+      ),
+    );
+    expect(messages(check)).toEqual([
+      'templates/big.txt.hbs: A file rendered is at most 1048576 bytes (1 MiB); this one is 1048577.',
+    ]);
+  });
+
+  it('lets a starter kit have files of its own, and needs files or dependencies', () => {
+    expect(checkPackage(kitWithFiles()).problems).toEqual([]);
+    const bare = kitWithFiles()[0].content.replace(
+      '  files:\n    source: templates/\n',
+      '',
+    );
+    expect(
+      messages(
+        checkPackage([
+          { path: MANIFEST, content: bare },
+          ...kitWithFiles().slice(1, 2),
+        ]),
+      ),
+    ).toEqual([
+      `${MANIFEST}#spec: A starter kit has dependencies, files of its own (spec.files), or both.`,
+    ]);
+  });
+
+  it('checks a dependency’s when against the kit’s schema', () => {
+    const check = checkPackage(
+      kitWithFiles('slides', '1.0.0', [
+        '    - key: deck',
+        "      ref: 'template:deck@^1'",
+        '      when: /theme',
+        '    - key: other',
+        "      ref: 'template:other@^1'",
+        '      when: /nope',
+      ]),
+    );
+    expect(messages(check)).toEqual([
+      'dependencies.deck: when: /theme must be a boolean in the parameter schema (`"type": "boolean"`).',
+      "dependencies.other: when: /nope isn't in the parameter schema.",
+    ]);
+  });
+
   it('reads template and starter-kit refs with ranges', () => {
     expect(parseRef('template:project@^1.2.0')).toEqual({
       kind: 'template',

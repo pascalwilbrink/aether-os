@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: laravel-feature
+  displayName: Laravel feature
+  description: A feature for an existing Laravel application, a controller, service, repository, form request, routes and a feature test, for an agent to implement.
+  version: 1.0.0
+  category: laravel
+  tags: [php, laravel, feature]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  files:
+    source: templates/
+    partials: partials/
+    conflicts: refuse
+    entries:
+      - source: "tests/Feature/{{pascal feature}}Test.php.hbs"
+        when: /withTests
+  requires:
+    archeion: ^1.0.0

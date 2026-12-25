@@ -49,6 +49,15 @@ export class FakePackageStore extends PackageStore {
     });
   }
 
+  get(organizationId: string, fileId: string): Promise<Uint8Array> {
+    if (this.down) return Promise.reject(this.unavailable());
+    const file = this.files.get(fileId);
+    if (!file || file.organizationId !== organizationId) {
+      return Promise.reject(new Error(`No file ${fileId}`));
+    }
+    return Promise.resolve(file.zip);
+  }
+
   remove(_organizationId: string, fileId: string): Promise<void> {
     if (this.down) return Promise.reject(this.unavailable());
     this.files.delete(fileId);

@@ -41,6 +41,18 @@
       "@archeion/packages/*": [
         "./libs/packages/src/*"
       ],
+      "@archeion/rendering": [
+        "./libs/rendering/src/index.ts"
+      ],
+      "@archeion/rendering/*": [
+        "./libs/rendering/src/*"
+      ],
+      "@archeion/composition": [
+        "./libs/composition/src/index.ts"
+      ],
+      "@archeion/composition/*": [
+        "./libs/composition/src/*"
+      ],
       "@archeion/catalog": [
         "./libs/catalog/src/index.ts"
       ],

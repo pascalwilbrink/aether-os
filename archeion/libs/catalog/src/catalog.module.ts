@@ -9,11 +9,13 @@ import { CatalogVersionEntity } from './catalog-version.entity.js';
 import { CatalogVersionsService } from './catalog-versions.service.js';
 import { CatalogMapper } from './catalog.mapper.js';
 import { CatalogService } from './catalog.service.js';
+import { CompositionsController } from './compositions.controller.js';
+import { CompositionsService } from './compositions.service.js';
 import { StarterKitsController } from './starter-kits.controller.js';
 import { TemplatesController } from './templates.controller.js';
 import { ValidationsController } from './validations.controller.js';
 
-/** Templates, starter kits and their versions. */
+/** Templates, starter kits and their versions; composing and rendering them. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([CatalogItemEntity, CatalogVersionEntity]),
@@ -24,8 +26,14 @@ import { ValidationsController } from './validations.controller.js';
     TemplatesController,
     StarterKitsController,
     ValidationsController,
+    CompositionsController,
   ],
-  providers: [CatalogService, CatalogVersionsService, CatalogMapper],
+  providers: [
+    CatalogService,
+    CatalogVersionsService,
+    CatalogMapper,
+    CompositionsService,
+  ],
   exports: [CatalogService, CatalogVersionsService],
 })
 export class CatalogModule {}

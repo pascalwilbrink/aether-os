@@ -82,7 +82,8 @@ export function resourceTemplate(
     { path: 'schema.json', content: SCHEMA, encoding: 'utf8' },
     {
       path: 'request.json.hbs',
-      content: '{ "name": "{{name}}", "slug": "{{name}}" }',
+      content:
+        '{ "name": "{{name}}", "slug": "{{kebab name}}", "description": "" }',
       encoding: 'utf8',
     },
   ];
@@ -131,5 +132,127 @@ export function withFile(
   return [
     ...files.filter((file) => file.path !== path),
     { path, content, encoding: 'utf8' },
+  ];
+}
+
+const ENTITIES_SCHEMA = JSON.stringify({
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  type: 'object',
+  properties: {
+    appName: { type: 'string', minLength: 1 },
+    withTests: { type: 'boolean', default: true },
+    entities: {
+      type: 'array',
+      items: { $ref: '#/$defs/entity' },
+      default: [],
+    },
+    features: {
+      type: 'object',
+      properties: { cache: { type: 'boolean', default: false } },
+      default: {},
+    },
+  },
+  required: ['appName'],
+  additionalProperties: false,
+  $defs: {
+    entity: {
+      type: 'object',
+      properties: { name: { type: 'string', minLength: 1 } },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+});
+
+/**
+ * A files template rendering one controller per entity (`each`), tests only
+ * when asked (`when`) and a config file from part of the model (`context`).
+ */
+export function entitiesTemplate(
+  name = 'laravel-entities',
+  version = '1.0.0',
+  entries: string[] = [
+    '      - source: "app/{{pascal name}}Controller.php.hbs"',
+    '        each: /entities',
+    '        schema: { $ref: "schema.json#/$defs/entity" }',
+    '      - source: "tests/{{pascal name}}Test.php.hbs"',
+    '        each: /entities',
+    '        when: /withTests',
+    '      - source: config/features.php.hbs',
+    '        context: /features',
+  ],
+  extra: Partial<Record<string, string>> = {},
+): PackageFileInput[] {
+  const files: Record<string, string> = {
+    'archeion.yaml': [
+      'apiVersion: archeion.aether-os.dev/v1',
+      'kind: Template',
+      'metadata:',
+      `  name: ${name}`,
+      `  version: ${version}`,
+      'spec:',
+      '  parameters:',
+      '    schema: schema.json',
+      '  files:',
+      '    source: templates/',
+      '    partials: partials/',
+      '    conflicts: refuse',
+      '    rules:',
+      '      - path: "README.md"',
+      '        conflicts: skip',
+      ...(entries.length > 0 ? ['    entries:', ...entries] : []),
+      '',
+    ].join('\n'),
+    'schema.json': ENTITIES_SCHEMA,
+    'templates/README.md.hbs':
+      '# {{appName}}\n{{#each entities}}- {{name}}\n{{/each}}',
+    'templates/app/{{pascal name}}Controller.php.hbs':
+      '<?php\n{{> header}}\nclass {{pascal name}}Controller {} // {{@index}} of {{@root.appName}}\n',
+    'templates/tests/{{pascal name}}Test.php.hbs':
+      '<?php // test {{kebab name}}\n',
+    'templates/config/features.php.hbs':
+      "<?php return ['cache' => {{json cache}}];\n",
+    'templates/public/favicon.ico': 'not really an icon',
+    'partials/header.hbs': '// {{@root.appName}}\n',
+    ...extra,
+  };
+  return Object.entries(files)
+    .filter((entry): entry is [string, string] => entry[1] !== undefined)
+    .map(([path, content]) => ({ path, content, encoding: 'utf8' as const }));
+}
+
+/** A starter kit with files of its own and, optionally, dependencies. */
+export function kitWithFiles(
+  name = 'slides',
+  version = '1.0.0',
+  dependencies: string[] = [],
+): PackageFileInput[] {
+  return [
+    {
+      path: 'archeion.yaml',
+      content: [
+        'apiVersion: archeion.aether-os.dev/v1',
+        'kind: StarterKit',
+        'metadata:',
+        `  name: ${name}`,
+        `  version: ${version}`,
+        'spec:',
+        '  parameters:',
+        '    schema: schema.json',
+        '  files:',
+        '    source: templates/',
+        ...(dependencies.length > 0
+          ? ['  dependencies:', ...dependencies]
+          : []),
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+    { path: 'schema.json', content: SCHEMA, encoding: 'utf8' },
+    {
+      path: 'templates/slides.md.hbs',
+      content: '---\ntheme: {{theme}}\n---\n# {{name}}\n',
+      encoding: 'utf8',
+    },
   ];
 }

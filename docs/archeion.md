@@ -1,6 +1,6 @@
 # Archeion: templates, starter kits and provisioning plans
 
-Status: **design** (2026-12-25); build step 1, the catalog, is built (Build order). Archeion is the catalog of an organization's reusable, versioned definitions (templates and starter kits) and the engine that turns them, with parameters, into a **provisioning plan**: the resources to create in the services that own them, in order, and the files to write. It never creates those resources itself. Read the root `../CLAUDE.md`, `api.md`, `engineering.md` and `identity.md` first; `../archeion/CLAUDE.md` is the service's own page.
+Status: **design** (2026-12-25); build steps 1 and 2, the catalog and rendering and composition, are built (Build order). Archeion is the catalog of an organization's reusable, versioned definitions (templates and starter kits) and the engine that turns them, with parameters, into a **provisioning plan**: the resources to create in the services that own them, in order, and the files to write. It never creates those resources itself. Read the root `../CLAUDE.md`, `api.md`, `engineering.md` and `identity.md` first; `../archeion/CLAUDE.md` is the service's own page.
 
 The *archeion* was the record office of a Greek city, where its documents were kept and copied from.
 
@@ -124,7 +124,7 @@ spec:
 | `agora` / `agent` | `CreateAgentRequest`, with its first version (`CreateAgentVersionRequest`) | `agent:write`, `agent:publish` |
 | `agora` / `council`, `themis` / `policy-set`, `kairos` / `workflow`, `kairos` / `automation`, `hephaestus` / `task-template`, `ergon` / `work-template`, `episteme` / `resource` | their create requests | their permissions |
 
-**References between steps.** A resource can name another step's result with `{{ref "steps.<key>.id"}}`, rendered as a placeholder (`"$ref:steps.<key>.id"`) that Initium fills in when it applies the plan. Archeion turns every reference into a dependency of the step (ordering) and refuses a reference to a step that isn't in the plan.
+**References between steps.** A resource can name another step's result with `{{ref "<key>" "id"}}` (the key of a dependency of the same kit: a sibling in a resource template, one of the kit's own dependencies in its `with`), rendered as a placeholder (`$ref:steps.<key path>.id`, the whole value) that Initium fills in when it applies the plan. Archeion turns every reference into a dependency of the step (ordering, a loop refused as `DEPENDENCY_CYCLE`) and refuses a reference to a step that isn't in the plan (`RENDER_FAILED`). While a request is checked against its owner's schema, references stand in for IDs.
 
 **Files rendered from part of the model.** By default every file under `templates/` is rendered once, with the whole model (the parameters, merged and checked). `spec.files.entries` changes that for the files it names, by their path under `templates/`:
 
@@ -177,13 +177,14 @@ spec:
       ref: template:technical-lead@^1.0
       inherit: [model]                       # passes the kit's own `model` parameter down as is
       with:
-        teamId: "{{ref 'team.steps.team.id'}}"
+        teamId: '{{ref "team" "id"}}'
     - key: backend
       ref: template:backend-developer@~1.2
       inherit: [model]
     - key: app
       ref: starter-kit:laravel-service@^2    # a kit inside a kit
-      when: "{{includeApplication}}"         # left out when false
+      path: app/                             # its files under app/
+      when: /includeApplication              # a boolean among the kit's parameters; left out unless true
       with:
         appName: "{{teamName}}-app"
 ```
@@ -192,8 +193,9 @@ spec:
 
 1. A dependency's parameters are its own schema's defaults, then the kit's parameters named in `inherit` (same name), then `with` (each value a template over the kit's parameters; a value that's a single `{{name}}` keeps the parameter's type, anything else is text).
 2. A name both in `inherit` and in `with` is refused when the kit's version is created (a problem of `PACKAGE_INVALID`).
-3. A dependency's parameters are checked against its own schema after merging; the kit's parameters against the kit's schema before. Errors name the path through the kit (`app.lead.model`).
+3. A dependency's parameters are checked against its own schema after merging; the kit's parameters against the kit's schema before. Errors name the path through the kit and where in the parameters (`app.lead:/model`).
 4. Nothing is inherited implicitly: a kit's parameter reaches a dependency only through `inherit` or `with`.
+5. `when` is a JSON pointer to a boolean among the kit's parameters (checked against its schema when the version is created); the dependency is left out, and never resolved, unless it's `true`. `path` puts the dependency's files under a directory of the kit's.
 
 ## Composition
 
@@ -278,7 +280,7 @@ A task can start from files rendered by an Archeion file template, before its ag
 - **Loculus:** each version's package as one zip, an organization file written with Archeion's own token (`files:manage`); a render's output (`?as=zip`) as a file of the caller's project, written with the caller's token, which Hephaestus fetches. `PackageStore` is the port (Loculus behind it, a local directory in tests), so Archeion doesn't depend on Loculus's API in its services.
 - A draft's package is replaced when the draft changes; a published one never changes. Archiving a template keeps its versions and packages (plans name them).
 
-## API (the catalog's in `contracts/archeion.openapi.yaml`; renders, compositions and plans still a sketch)
+## API (the catalog, renders and compositions in `contracts/archeion.openapi.yaml`; plans still a sketch)
 
 Everything under `/v1/organizations/{organizationId}`, cursor pagination, problem details, only `GET`, `POST`, `PUT`, `DELETE`.
 
@@ -293,8 +295,8 @@ Everything under `/v1/organizations/{organizationId}`, cursor pagination, proble
 | `GET …/versions/{versionId}/package` | a signed download URL for the package (Loculus) | `org:template:read` |
 | the same under `/starter-kits` | | |
 | `POST /validations` | checks a package or a manifest without keeping anything | `org:template:read` |
-| `POST /renders` | renders one version with parameters (Rendering); `?as=zip` with a `projectId` keeps the output as a file of that project in Loculus and returns its ID and SHA-256 (Hephaestus's scaffolds) | `org:template:read`, and `file:write` in the project for a zip (checked by Loculus) |
-| `POST /compositions` | resolves and checks, returns the manifest | `org:template:read` |
+| `POST /renders` | composes one version (`source`: a version ID, a draft included, or a ref) with parameters and returns what it makes with the files' contents, up to 5 MiB (built); still to come with scaffolds: `?as=zip` with a `projectId` keeps the output as a file of that project in Loculus and returns its ID and SHA-256 | `org:template:read`, and `file:write` in the project for a zip (checked by Loculus) |
+| `POST /compositions` | resolves and checks: every node (version, checksum, merged parameters), the resources in order with their references, the files with sizes and checksums, `inputsSha256` and `outputSha256` (built) | `org:template:read` |
 | `POST /provisioning-plans`, `GET /provisioning-plans`, `GET …/{planId}` | make a plan (`Idempotency-Key`), list, read | `org:template:read`, and `file:write` in the project for files (checked by Loculus) |
 
 **Permissions** (Krepis's table): `org:template:read` (every member), `org:template:write` (owner, admin, member), `org:template:publish` (owner, admin). Whether a person may apply a plan is decided by each owning service when Initium applies it, never by Archeion.
@@ -314,11 +316,11 @@ Everything under `/v1/organizations/{organizationId}`, cursor pagination, proble
 
 ## Examples and the end-to-end check
 
-Seeded into an organization (`pnpm seed`), kept in `archeion/examples/`:
+Seeded into an organization (`pnpm seed` in `archeion/`, with an owner's or admin's token), kept in `archeion/examples/` and rendered by its unit tests (`libs/composition/src/examples.spec.ts`):
 
-- `laravel-application` (a file template: `composer.json`, `README.md`, `.env.example`, a service provider under a namespace path, a logo),
-- `laravel-feature` (a file template for an existing Laravel application: a controller, service, repository, form request, feature test and route file for a feature's name, `refuse` on conflicts),
-- `slidev-presentation` (a file template: a Slidev app with `theme`, title and author as parameters),
+- `laravel-application` (built: a file template: `composer.json`, `README.md`, `.env.example`, the bootstrap, a service provider in the chosen namespace, a database queue's configuration when asked for (`when`), a model per entry of `models` (`each`), a logo (an asset)),
+- `laravel-feature` (built: a file template for an existing Laravel application: a controller, service, repository, form request with rules from `fields`, route file and feature test (`when: /withTests`) for a feature's name, `refuse` on conflicts, `TODO`s for the agent),
+- `slidev-presentation` (built: a starter kit with files of its own and no dependencies: a Slidev app with `theme` (or any theme's package), title, author and slides as parameters),
 - `nestjs-service` (a file template, following `engineering.md`'s layout),
 - `technical-lead`, `backend-developer` (Agora agent templates), `software-team` (a Polis team template),
 - `software-development-team` (a starter kit of the team, both agents and, optionally, `laravel-service`),
@@ -329,7 +331,7 @@ The end-to-end check (`test/plans.e2e-spec.ts`): register the Laravel template f
 ## Build order
 
 1. **Contract and catalog** (built, 2026-12-25; `../archeion/CLAUDE.md`): `contracts/archeion.openapi.yaml` and `.asyncapi.yaml`; the service shell (as Kriterion's), Krepis's permissions, tenancy; templates and starter kits, versions, publishing and deprecating; packages in Loculus; events. Iris and Atlas don't change yet.
-2. **Rendering and composition:** the package format's files on starter kits and `spec.files.entries` (`each`, `context`, `when`, checked against the root schema: the catalog's check refuses them until then), the Handlebars engine in a worker, parameters, conflict rules, renders (inline and as a zip in Loculus), composition; the `laravel-application`, `laravel-feature` and `slidev-presentation` examples and the seed.
+2. **Rendering and composition** (built, 2026-12-25): the package format's files on starter kits and `spec.files.entries` (`each`, `context`, `when`, checked against the root schema: the catalog's check refuses them until then), the Handlebars engine in a worker, parameters, conflict rules, renders (inline and as a zip in Loculus), composition; the `laravel-application`, `laravel-feature` and `slidev-presentation` examples and the seed. Renders kept as a zip in Loculus moved to step 3, which is what needs them.
 3. **Scaffolds on tasks** (the most direct use): Hephaestus's `scaffold` on tasks and task templates, rendered, unpacked and committed before the agent runs; Iris's new-task form, template form and task page; the end-to-end check (a Laravel feature scaffolded into a repository, then a task on it).
 4. **Provisioning plans and new projects from kits:** resource templates checked against their owners' schemas, plans, Initium's plan applications (project, repository link, agents, team, automation, the scaffolding task), Atlas's **New project from a kit** and catalog pages.
 5. **More resource types** (councils, policy sets, workflows, task and work templates, Episteme resources), Initium's onboarding offering starter kits, and repositories created by Proxenos.

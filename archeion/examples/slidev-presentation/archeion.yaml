@@ -1,0 +1,17 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: StarterKit
+metadata:
+  name: slidev-presentation
+  displayName: Slidev presentation
+  description: A Slidev presentation with the kit's theme, a title slide and a slide per entry.
+  version: 1.0.0
+  category: presentations
+  tags: [slidev, presentation, markdown]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  files:
+    source: templates/
+    conflicts: refuse
+  requires:
+    archeion: ^1.0.0

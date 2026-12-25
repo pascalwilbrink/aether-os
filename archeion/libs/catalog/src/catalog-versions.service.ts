@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import {
@@ -515,6 +515,31 @@ export class CatalogVersionsService {
       shown.tags.join('\n') !== item.tags.join('\n');
     Object.assign(item, shown);
     return different;
+  }
+
+  /** A version of the organization's in any status, with its item (composing a version by ID); 404 otherwise. */
+  async findInOrganization(
+    organizationId: string,
+    versionId: string,
+  ): Promise<{ version: CatalogVersionEntity; item: CatalogItemEntity }> {
+    const version = await this.versions.findOneBy({
+      id: versionId,
+      organizationId,
+    });
+    if (!version) throw new NotFoundException(`Version ${versionId} not found`);
+    const item = await this.catalog.assertExists(
+      version.kind,
+      organizationId,
+      version.itemId,
+    );
+    return { version, item };
+  }
+
+  /** An item's published and deprecated versions, which compositions choose from. */
+  offered(itemId: string): Promise<CatalogVersionEntity[]> {
+    return this.versions.find({
+      where: { itemId, status: In(['published', 'deprecated']) },
+    });
   }
 
   /** The catalog for resolving a starter kit's dependencies. */

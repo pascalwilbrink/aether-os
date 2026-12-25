@@ -34,6 +34,24 @@
         "tsConfigPath": "libs/packages/tsconfig.lib.json"
       }
     },
+    "rendering": {
+      "type": "library",
+      "root": "libs/rendering",
+      "entryFile": "index",
+      "sourceRoot": "libs/rendering/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/rendering/tsconfig.lib.json"
+      }
+    },
+    "composition": {
+      "type": "library",
+      "root": "libs/composition",
+      "entryFile": "index",
+      "sourceRoot": "libs/composition/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/composition/tsconfig.lib.json"
+      }
+    },
     "catalog": {
       "type": "library",
       "root": "libs/catalog",

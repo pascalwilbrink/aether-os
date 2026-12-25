@@ -1,0 +1,31 @@
+{{> php-header}}namespace {{namespace}}\Http\Controllers;
+
+use {{namespace}}\Http\Requests\Store{{pascal feature}}Request;
+use {{namespace}}\Services\\{{pascal feature}}Service;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * {{pascal feature}}: the HTTP side. Validation is in Store{{pascal feature}}Request,
+ * the work in {{pascal feature}}Service.
+ */
+class {{pascal feature}}Controller extends Controller
+{
+    public function __construct(private readonly {{pascal feature}}Service $service)
+    {
+    }
+
+    public function index(): JsonResponse
+    {
+        return response()->json($this->service->list());
+    }
+
+    public function store(Store{{pascal feature}}Request $request): JsonResponse
+    {
+        return response()->json($this->service->create($request->validated()), 201);
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        return response()->json($this->service->find($id));
+    }
+}

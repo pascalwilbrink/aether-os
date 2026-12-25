@@ -17,6 +17,7 @@ export const LIMITS = {
   pathLength: 255,
   manifestBytes: 64 * 1024,
   schemaBytes: 64 * 1024,
+  renderedFileBytes: 1024 * 1024,
 } as const;
 
 /** One problem with a package: where, and what. */

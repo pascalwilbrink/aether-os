@@ -54,7 +54,7 @@ export async function checkDependencies(
   const cycles: PackageProblem[] = [];
   const root = manifest.metadata.name;
 
-  for (const dependency of manifest.spec.dependencies) {
+  for (const dependency of manifest.spec.dependencies ?? []) {
     const ref = parseRef(dependency.ref);
     if (!ref) continue; // The package check refused it already.
     const resolved = await resolve(ref.kind, ref.name, ref.range);
@@ -90,7 +90,7 @@ async function findCycle(
   resolve: ResolveVersion,
 ): Promise<string[] | null> {
   if (trail.length > MAX_DEPTH) return null;
-  for (const dependency of manifest.spec.dependencies) {
+  for (const dependency of manifest.spec.dependencies ?? []) {
     const ref = parseRef(dependency.ref);
     if (!ref || ref.kind !== 'starter-kit') continue;
     if (ref.name === root) return [...trail, root];

@@ -25,12 +25,20 @@ import {
   type PackageProblem,
 } from './package-format.js';
 import { sha256, zipPackage } from './package-zip.js';
+import {
+  hasType,
+  itemsTarget,
+  pointerSegments,
+  schemaTarget,
+} from './pointers.js';
 
 export type TemplateManifest = ApiTypes.TemplateManifest;
 export type StarterKitManifest = ApiTypes.StarterKitManifest;
 export type Manifest = TemplateManifest | StarterKitManifest;
 export type PackageFileRole = ApiTypes.PackageFileRole;
 export type PackageKind = Manifest['kind'];
+export type FilesSpec = ApiTypes.FilesSpec;
+export type FileEntry = ApiTypes.FileEntry;
 
 export interface PackageFileSummary {
   path: string;
@@ -107,6 +115,16 @@ export function checkPackage(input: readonly PackageFileInput[]): PackageCheck {
     checkTemplate(manifest, files, problems);
   } else {
     checkStarterKit(manifest, parametersSchema, problems);
+  }
+  if (manifest.spec.files) {
+    checkFiles(
+      manifest.spec.files,
+      files,
+      roles,
+      schemaPath,
+      parametersSchema,
+      problems,
+    );
   }
 
   if (problems.length > 0) return empty(manifest);
@@ -325,8 +343,8 @@ function assignRoles(
     [MANIFEST_PATH, 'manifest'],
     [manifest.spec.parameters.schema, 'schema'],
   ]);
-  if (manifest.kind === 'Template') {
-    const { files: spec, resource } = manifest.spec;
+  const spec = manifest.spec.files;
+  {
     if (spec) {
       const named: [string | undefined, PackageFileRole, string][] = [
         [spec.source, 'template', 'source'],
@@ -356,7 +374,9 @@ function assignRoles(
         }
       }
     }
-    if (resource) singles.set(resource.request, 'template');
+    if (manifest.kind === 'Template' && manifest.spec.resource) {
+      singles.set(manifest.spec.resource.request, 'template');
+    }
   }
 
   for (const path of files.keys()) {
@@ -368,8 +388,8 @@ function assignRoles(
       problems.push({
         path,
         message:
-          manifest.kind === 'StarterKit'
-            ? 'A starter kit holds only its manifest, its parameter schema and documents (README, LICENSE, CHANGELOG).'
+          manifest.kind === 'StarterKit' && !spec
+            ? 'A starter kit without files of its own (spec.files) holds only its manifest, its parameter schema and documents (README, LICENSE, CHANGELOG).'
             : "The file isn't part of the package: it's in none of the manifest's directories.",
       });
       continue;
@@ -456,8 +476,16 @@ function checkStarterKit(
   const parameters = isObject(parametersSchema?.properties)
     ? Object.keys(parametersSchema.properties)
     : null;
+  const dependencies = manifest.spec.dependencies ?? [];
+  if (dependencies.length === 0 && !manifest.spec.files) {
+    problems.push({
+      path: `${MANIFEST_PATH}#spec`,
+      message:
+        'A starter kit has dependencies, files of its own (spec.files), or both.',
+    });
+  }
   const keys = new Set<string>();
-  for (const dependency of manifest.spec.dependencies) {
+  for (const dependency of dependencies) {
     const at = `dependencies.${dependency.key}`;
     if (keys.has(dependency.key)) {
       problems.push({ path: at, message: 'Two dependencies have this key.' });
@@ -493,5 +521,108 @@ function checkStarterKit(
         });
       }
     }
+    if (dependency.when !== undefined && parametersSchema) {
+      const problem = pointerProblem(
+        parametersSchema,
+        dependency.when,
+        'boolean',
+      );
+      if (problem) {
+        problems.push({ path: at, message: `when: ${problem}` });
+      }
+    }
   }
+}
+
+/**
+ * Why a pointer doesn't name a value of the type in the schema, or null.
+ */
+function pointerProblem(
+  schema: Record<string, unknown>,
+  pointer: string,
+  type: 'array' | 'boolean' | null,
+): string | null {
+  if (!pointerSegments(pointer)) return `${pointer} isn't a JSON pointer.`;
+  const target = schemaTarget(schema, pointer);
+  if (!target) return `${pointer} isn't in the parameter schema.`;
+  if (type && !hasType(target.schema, type)) {
+    return `${pointer} must be ${type === 'array' ? 'a list' : 'a boolean'} in the parameter schema (\`"type": "${type}"\`).`;
+  }
+  return null;
+}
+
+/** A file template's or a kit's own files: what each entry points at, and the size of what's rendered. */
+function checkFiles(
+  spec: FilesSpec,
+  files: ReadonlyMap<string, Uint8Array>,
+  roles: ReadonlyMap<string, PackageFileRole>,
+  schemaPath: string,
+  parametersSchema: Record<string, unknown> | null,
+  problems: PackageProblem[],
+): void {
+  for (const [path, bytes] of files) {
+    if (
+      roles.get(path) === 'template' &&
+      path.endsWith('.hbs') &&
+      bytes.byteLength > LIMITS.renderedFileBytes
+    ) {
+      problems.push({
+        path,
+        message: `A file rendered is at most ${LIMITS.renderedFileBytes} bytes (1 MiB); this one is ${bytes.byteLength}.`,
+      });
+    }
+  }
+  const prefix = directoryPrefix(spec.source);
+  const seen = new Set<string>();
+  (spec.entries ?? []).forEach((entry, index) => {
+    const at = `${MANIFEST_PATH}#spec.files.entries.${index}`;
+    if (seen.has(entry.source)) {
+      problems.push({ path: at, message: `${entry.source} has two entries.` });
+    }
+    seen.add(entry.source);
+    if (prefix && !files.has(`${prefix}${entry.source}`)) {
+      problems.push({
+        path: at,
+        message: `${prefix}${entry.source} isn't in the package.`,
+      });
+    }
+    if (entry.each !== undefined && entry.context !== undefined) {
+      problems.push({
+        path: at,
+        message: 'each or context, not both.',
+      });
+    }
+    if (!parametersSchema) return;
+    const checks: [string | undefined, 'array' | 'boolean' | null, string][] = [
+      [entry.each, 'array', 'each'],
+      [entry.context, null, 'context'],
+      [entry.when, 'boolean', 'when'],
+    ];
+    for (const [pointer, type, field] of checks) {
+      if (pointer === undefined) continue;
+      const problem = pointerProblem(parametersSchema, pointer, type);
+      if (problem) problems.push({ path: at, message: `${field}: ${problem}` });
+    }
+    if (entry.schema) {
+      const pointer = entry.each ?? entry.context;
+      const target = entry.each
+        ? itemsTarget(parametersSchema, entry.each)
+        : pointer
+          ? schemaTarget(parametersSchema, pointer)
+          : { schema: parametersSchema, location: '#' };
+      const [file, fragment = ''] = entry.schema.$ref.split('#');
+      const expected = target ? target.location : null;
+      if (file !== schemaPath) {
+        problems.push({
+          path: at,
+          message: `schema: only a $ref into the package's own schema (${schemaPath}#…).`,
+        });
+      } else if (expected !== null && `#${fragment}` !== expected) {
+        problems.push({
+          path: at,
+          message: `schema: the file sees ${schemaPath}${expected}, not ${entry.schema.$ref}.`,
+        });
+      }
+    }
+  });
 }

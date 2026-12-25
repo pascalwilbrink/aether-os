@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Laravel feature",
+  "type": "object",
+  "properties": {
+    "feature": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9 ]*$",
+      "maxLength": 60,
+      "description": "The feature's resource, singular (Invoice, Order line)."
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "default": "App"
+    },
+    "routePrefix": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-/]*$",
+      "description": "The routes' prefix; the feature's name in kebab case when left out."
+    },
+    "fields": {
+      "type": "array",
+      "maxItems": 50,
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "integer",
+              "boolean",
+              "date",
+              "decimal"
+            ],
+            "default": "string"
+          },
+          "required": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "withTests": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "feature"
+  ],
+  "additionalProperties": false
+}
