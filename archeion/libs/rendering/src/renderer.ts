@@ -34,6 +34,9 @@ export const RENDER_LIMITS: RendererLimits = {
   maxOutput: 20 * 1024 * 1024,
 };
 
+/** How long a worker may take to start and take a job. */
+const STARTUP_MS = 30_000;
+
 /** A template that ran over the time or memory it's allowed: the whole render stops. */
 export class RenderAborted extends Error {
   constructor(
@@ -74,16 +77,14 @@ export class Renderer {
     return new Promise<RenderResult[]>((resolve, reject) => {
       let current = 0;
       let timer: NodeJS.Timeout | undefined;
-      const arm = () => {
+      // Each template's time starts with its own 'start' message, so a new
+      // worker's boot never counts against the first one; until then, the
+      // worker has STARTUP_MS to answer.
+      const arm = (ms: number, reason: string) => {
         clearTimeout(timer);
         timer = setTimeout(() => {
-          fail(
-            new RenderAborted(
-              job.items[current].name,
-              `It took longer than ${this.limits.templateMs / 1000} s to render.`,
-            ),
-          );
-        }, this.limits.templateMs);
+          fail(new RenderAborted(job.items[current].name, reason));
+        }, ms);
       };
       const cleanup = () => {
         clearTimeout(timer);
@@ -100,7 +101,10 @@ export class Renderer {
         if (message.id !== id) return;
         if (message.type === 'start') {
           current = message.item;
-          arm();
+          arm(
+            this.limits.templateMs,
+            `It took longer than ${this.limits.templateMs / 1000} s to render.`,
+          );
         } else {
           cleanup();
           resolve(message.results);
@@ -126,7 +130,7 @@ export class Renderer {
       worker.on('message', onMessage);
       worker.on('error', onError);
       worker.on('exit', onExit);
-      arm();
+      arm(STARTUP_MS, 'The renderer did not start.');
       const message: WorkerJob = {
         type: 'job',
         id,
