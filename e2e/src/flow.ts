@@ -8,7 +8,9 @@
  *   an automation starting the agent on work assigned to it (Kairos) → a
  *   work item (Ergon) the agent is made responsible for → the task Kairos
  *   starts for it, finished (Hephaestus) → the work waiting for review,
- *   approved by the person, done (Ergon).
+ *   approved by the person, done (Ergon) → a task whose result needs
+ *   approval, approved (Hephaestus) → a workflow, a task then an approval,
+ *   started by hand, approved, succeeded (Kairos).
  *
  * Every call goes to a service's public API with the token a person or
  * client would have, so what fails here fails for people too. Each run makes
@@ -63,6 +65,20 @@ interface WorkItem {
 interface WorkExecution {
   taskId: string | null;
   status: string;
+}
+interface StepRun {
+  id: string;
+  key: string;
+  type: string;
+  status: string;
+  taskId?: string | null;
+}
+interface WorkflowRun {
+  id: string;
+  status: string;
+  currentStep?: string | null;
+  failure?: { code: string; message: string; stepKey: string | null } | null;
+  steps: StepRun[];
 }
 interface AutomationRun {
   status: string;
@@ -525,7 +541,230 @@ export async function runFlow(config: FlowConfig): Promise<void> {
     }
   });
 
-  console.log('\nThe agent completed the task, and the work assigned to it.');
+  // A person reviews an agent's result before it's delivered (docs/tasks.md).
+  const reviewKey = randomUUID();
+  const reviewed = await step(
+    'Create a task whose results need approval (Hephaestus)',
+    () =>
+      call<Task>('POST', tasks, {
+        token,
+        headers: { 'idempotency-key': reviewKey },
+        body: {
+          title: 'Draft a release note',
+          description:
+            'Write one sentence announcing that workflows can be edited step by step.',
+          expectedOutcome: 'A one-sentence release note.',
+          agentId,
+          serviceAccountId,
+          review: { artifactKinds: ['*'] },
+        },
+      }),
+  );
+
+  const draft = await step(
+    'The agent finishes: its result waits for review as a draft (Hephaestus)',
+    async () => {
+      const task = await followedTask(config, token, tasks, reviewed.id);
+      if (task.status !== 'awaiting_review') {
+        throw new Error(
+          `The task is ${task.status}${task.failureReason ? ` (${task.failureReason})` : ''}, not waiting for review`,
+        );
+      }
+      const artifacts = await call<Page<Artifact & { version: number }>>(
+        'GET',
+        `${tasks}/${reviewed.id}/artifacts?limit=50`,
+        { token },
+      );
+      const waiting = artifacts.items.find((item) => item.status === 'draft');
+      if (!waiting) {
+        throw new Error('The task waits for review but has no draft');
+      }
+      return waiting;
+    },
+  );
+
+  await step(
+    'The person approves the draft: the task succeeds (Hephaestus)',
+    async () => {
+      await call(
+        'POST',
+        `${tasks}/${reviewed.id}/artifacts/${draft.id}/approve`,
+        {
+          token,
+          headers: { 'if-match': `"${draft.version}"` },
+          body: { comment: 'Good to go.' },
+        },
+      );
+      await finishedTask(config, token, tasks, reviewed.id);
+    },
+  );
+  console.log(`  reviewed task ${reviewed.id}, draft ${draft.id}`);
+
+  // A workflow: the agent's task, then a person's approval (docs/workflows.md).
+  const workflows = `${config.kairos}/v1/organizations/${organizationId}/projects/${projectId}/workflows`;
+  const workflowId = await step(
+    'Create a workflow and publish its first version: a task, then an approval (Kairos)',
+    async () => {
+      const workflow = await call<Created>('POST', workflows, {
+        token,
+        body: {
+          name: `Release ${run}`,
+          description: 'Made by the end-to-end flow.',
+        },
+      });
+      const version = await call<Created>(
+        'POST',
+        `${workflows}/${workflow.id}/versions`,
+        {
+          token,
+          body: {
+            definition: {
+              start: 'write',
+              steps: {
+                write: {
+                  type: 'task',
+                  task: {
+                    agentId,
+                    title: 'Announce {{trigger.input.topic}}',
+                    instructions:
+                      'Write one sentence announcing {{trigger.input.topic}}.',
+                  },
+                  workInRepository: false,
+                  next: 'approve',
+                  onFailure: 'failed',
+                },
+                approve: {
+                  type: 'approval',
+                  title: 'Publish the announcement of {{trigger.input.topic}}?',
+                  instructions: 'Its task is {{steps.write.taskId}}.',
+                  timeout: 'P1D',
+                  next: 'done',
+                  onRejected: 'failed',
+                },
+                done: {
+                  type: 'end',
+                  outcome: 'succeeded',
+                  message: 'Published',
+                },
+                failed: {
+                  type: 'end',
+                  outcome: 'failed',
+                  message: 'Not published',
+                },
+              },
+            },
+          },
+        },
+      );
+      await call(
+        'POST',
+        `${workflows}/${workflow.id}/versions/${version.id}/publish`,
+        { token },
+      );
+      return workflow.id;
+    },
+  );
+
+  const started = await step(
+    'Start a run by hand, its tasks as the service account (Kairos)',
+    () =>
+      call<WorkflowRun>('POST', `${workflows}/${workflowId}/runs`, {
+        token,
+        body: { inputs: { topic: 'the step editor' }, serviceAccountId },
+      }),
+  );
+  const runPath = `${workflows}/${workflowId}/runs/${started.id}`;
+
+  const writeTaskId = await step(
+    'The run’s task step starts a task for the agent (Kairos, Hephaestus)',
+    () =>
+      eventually(
+        'the task step to start a task',
+        async () => {
+          const current = await call<WorkflowRun>('GET', runPath, { token });
+          if (current.status !== 'running') {
+            throw new Error(runEnded(current));
+          }
+          return (
+            current.steps.find((item) => item.key === 'write')?.taskId ??
+            undefined
+          );
+        },
+        { timeoutMs: 60_000 },
+      ),
+  );
+
+  await step('The agent finishes the run’s task (Hephaestus)', () =>
+    finishedTask(config, token, tasks, writeTaskId),
+  );
+
+  const approval = await step(
+    'The run moves on and waits for a person’s approval (Kairos)',
+    () =>
+      eventually(
+        'the run to wait at its approval',
+        async () => {
+          const current = await call<WorkflowRun>('GET', runPath, { token });
+          if (current.status !== 'running') {
+            throw new Error(runEnded(current));
+          }
+          return current.steps.find(
+            (item) => item.key === 'approve' && item.status === 'waiting',
+          );
+        },
+        { timeoutMs: 60_000 },
+      ),
+  );
+
+  await step('The person approves: the run succeeds (Kairos)', async () => {
+    await call('POST', `${runPath}/steps/${approval.id}/approve`, {
+      token,
+      body: { comment: 'Publish it.' },
+    });
+    const ended = await eventually(
+      'the run to end',
+      async () => {
+        const current = await call<WorkflowRun>('GET', runPath, { token });
+        return current.status === 'running' ? undefined : current;
+      },
+      { timeoutMs: 30_000 },
+    );
+    if (ended.status !== 'succeeded') {
+      throw new Error(runEnded(ended));
+    }
+  });
+  console.log(
+    `  workflow ${workflowId}, run ${started.id}, task ${writeTaskId}`,
+  );
+
+  console.log(
+    '\nThe agent completed the task, the work assigned to it, a reviewed task and a workflow run.',
+  );
+}
+
+/** Why a workflow run isn't running any more, in a line. */
+function runEnded(run: WorkflowRun): string {
+  return `The run is ${run.status}${run.failure ? ` at ${run.failure.stepKey ?? 'its start'}: ${run.failure.code} ${run.failure.message}` : ''}`;
+}
+
+/** Follows a task until it ends or waits for a person or a budget. */
+async function followedTask(
+  config: FlowConfig,
+  token: string,
+  tasks: string,
+  taskId: string,
+): Promise<Task> {
+  return eventually(
+    'the task to finish',
+    async () => {
+      const task = await call<Task>('GET', `${tasks}/${taskId}`, { token });
+      if (FINISHED.has(task.status) || STUCK.has(task.status)) {
+        return task;
+      }
+      return undefined;
+    },
+    { timeoutMs: config.taskTimeoutMs, everyMs: 2000 },
+  );
 }
 
 /**
@@ -539,17 +778,7 @@ async function finishedTask(
   tasks: string,
   taskId: string,
 ): Promise<Task> {
-  const finished = await eventually(
-    'the task to finish',
-    async () => {
-      const task = await call<Task>('GET', `${tasks}/${taskId}`, { token });
-      if (FINISHED.has(task.status) || STUCK.has(task.status)) {
-        return task;
-      }
-      return undefined;
-    },
-    { timeoutMs: config.taskTimeoutMs, everyMs: 2000 },
-  );
+  const finished = await followedTask(config, token, tasks, taskId);
   const executions = await call<Page<Execution>>(
     'GET',
     `${tasks}/${taskId}/executions`,
