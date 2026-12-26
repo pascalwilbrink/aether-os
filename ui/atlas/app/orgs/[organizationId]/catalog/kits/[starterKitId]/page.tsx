@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getUsableStarterKit } from "@/lib/api/archeion";
 import { listDepartments, listProjects } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
+import { kitModelChoices } from "@/lib/kit-models";
 import { parameterFields } from "@/lib/kits";
 import { orgPath, orNotFound } from "@/lib/pages";
 import { loadPublishedAgents } from "@/lib/published-agents";
@@ -48,10 +49,11 @@ async function Content({
   const { kit, versions } = await orNotFound(
     getUsableStarterKit(token, organizationId, starterKitId),
   );
-  const [projects, departments, agents] = await Promise.all([
+  const [projects, departments, agents, models] = await Promise.all([
     listProjects(token, organizationId),
     listDepartments(token, organizationId),
     loadPublishedAgents(token, organizationId),
+    kitModelChoices(token),
   ]);
   // A published version by default; a draft or deprecated one only when chosen.
   const version =
@@ -129,6 +131,7 @@ async function Content({
                 crypto.randomUUID(),
               )}
               fields={parameterFields(version.parametersSchema)}
+              models={models}
               projects={projects
                 .filter((project) => project.status === "active")
                 .map((project) => ({ id: project.id, name: project.name }))}

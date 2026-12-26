@@ -1,0 +1,8 @@
+name: >-
+  {{agentName}} on assigned work
+description: >-
+  Starts {{agentName}} on the work it's made responsible for in this project.
+trigger:
+  type: ergon.work-assigned
+  agentId: '{{ref "agent" "id"}}'
+action: {}

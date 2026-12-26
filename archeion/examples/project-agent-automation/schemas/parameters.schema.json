@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Start the agent on assigned work",
+  "type": "object",
+  "properties": {
+    "agentName": { "type": "string", "minLength": 1, "maxLength": 60 }
+  },
+  "required": ["agentName"],
+  "additionalProperties": false
+}

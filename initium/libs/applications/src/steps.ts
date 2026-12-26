@@ -20,9 +20,11 @@ export interface StepRecord {
 export class ApplicationPlanError extends Error {}
 
 const REF = /^\$ref:steps\.([^.]+(?:\.[^.]+)*)\.id$/;
+/** Any field of another step's result: `$ref:steps.<key>.<field>`. */
+const FIELD_REF = /^\$ref:steps\.(.+)\.([A-Za-z][A-Za-z0-9_]*)$/;
 const APPLIED: Record<string, string[]> = {
   polis: ['department', 'team', 'project'],
-  agora: ['agent'],
+  agora: ['agent', 'skill'],
   hephaestus: ['task'],
   kairos: ['automation'],
 };
@@ -156,15 +158,31 @@ export function applicationSteps(
   return steps;
 }
 
-/** A step's request with every reference filled in from the steps done. */
+/**
+ * Where a step's result is kept for `filled`: its ID under its key, any
+ * other field (a skill's `name`) under `<key>.<field>`.
+ */
+export const resultKey = (key: string, field = 'id'): string =>
+  field === 'id' ? key : `${key}.${field}`;
+
+/**
+ * A step's request with every reference filled in from the steps done:
+ * `$ref:steps.<key>.id` with its resource's ID, another field (a skill
+ * step's `name`) with what was recorded for it.
+ */
 export function filled<T>(value: T, results: ReadonlyMap<string, string>): T {
-  const key = referencedStep(value);
-  if (key !== null) {
-    const id = results.get(key);
-    if (!id) {
-      throw new Error(`Step ${key} isn't done: it's referenced before it.`);
+  const match = typeof value === 'string' ? FIELD_REF.exec(value) : null;
+  if (match) {
+    const [, key, field] = match;
+    const result = results.get(resultKey(key, field));
+    if (result === undefined) {
+      throw new Error(
+        results.has(key)
+          ? `Step ${key} has no ${field} to refer to.`
+          : `Step ${key} isn't done: it's referenced before it.`,
+      );
     }
-    return id as T;
+    return result as T;
   }
   if (Array.isArray(value)) {
     return value.map((item) => filled(item, results)) as T;

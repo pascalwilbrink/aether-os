@@ -8,6 +8,7 @@
 import {
   zCreateAgentRequest,
   zCreateAgentVersionRequest,
+  zCreateSkillRequest,
 } from './agora/generated/zod.gen.js';
 import { zAutomationRequest } from './kairos/generated/zod.gen.js';
 import {
@@ -27,6 +28,9 @@ export const OWNER_REQUESTS = {
     agent: zCreateAgentRequest
       .extend({ version: zCreateAgentVersionRequest.strict().optional() })
       .strict(),
+    // A skill with its first version (`1`), which an agent version pins by
+    // name: `{{ref "<skill>" "name"}}` orders the agent after it.
+    skill: zCreateSkillRequest.strict(),
   },
   kairos: {
     // An automation in the plan's project (its step's `projectId`).

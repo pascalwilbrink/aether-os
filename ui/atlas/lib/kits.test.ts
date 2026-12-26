@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  modelValue,
   parameterFields,
   parameterInput,
   parametersFrom,
@@ -76,12 +77,81 @@ describe("parametersFrom", () => {
   });
 });
 
+describe("a kit's model", () => {
+  const schema = {
+    type: "object",
+    required: ["agentName", "modelProvider", "model"],
+    properties: {
+      agentName: { type: "string" },
+      modelProvider: { type: "string" },
+      model: { type: "string" },
+    },
+  };
+  const fields = parameterFields(schema);
+  const form = (values: Record<string, string>) => (name: string) =>
+    values[name] ?? "";
+
+  it("asks for modelProvider and model as one choice", () => {
+    expect(fields.map((f) => [f.name, f.kind, f.required])).toEqual([
+      ["agentName", "text", true],
+      ["model", "model", true],
+    ]);
+    expect(
+      parameterFields({
+        type: "object",
+        properties: {
+          modelProvider: { type: "string", default: "ollama" },
+          model: { type: "string", default: "llama3" },
+        },
+      })[0].initial,
+    ).toBe(modelValue("ollama", "llama3"));
+    // Only both: a lone model stays a text field.
+    expect(
+      parameterFields({
+        type: "object",
+        properties: { model: { type: "string" } },
+      })[0].kind,
+    ).toBe("text");
+  });
+
+  it("reads the choice back as both parameters", () => {
+    expect(
+      parametersFrom(
+        fields,
+        form({
+          [parameterInput("agentName")]: "Ada",
+          [parameterInput("model")]: "ollama/library/llama3",
+        }),
+      ),
+    ).toEqual({
+      parameters: {
+        agentName: "Ada",
+        modelProvider: "ollama",
+        model: "library/llama3",
+      },
+    });
+    expect(
+      parametersFrom(fields, form({ [parameterInput("agentName")]: "Ada" })),
+    ).toEqual({ error: "Model is required." });
+    expect(
+      parametersFrom(
+        fields,
+        form({
+          [parameterInput("agentName")]: "Ada",
+          [parameterInput("model")]: "llama3",
+        }),
+      ),
+    ).toEqual({ error: "Choose a model." });
+  });
+});
+
 describe("plans", () => {
   it("says what each step makes", () => {
     expect(stepLabel({ service: "polis", type: "project" })).toBe("Project");
     expect(stepLabel({ service: "polis", type: "project-role" })).toMatch(
       /editor/,
     );
+    expect(stepLabel({ service: "agora", type: "skill" })).toMatch(/Skill/);
     expect(stepLabel({ service: "x", type: "y" })).toBe("x y");
     expect(stepName({ title: "Set up", name: "" })).toBe("Set up");
     expect(stepName({})).toBeNull();

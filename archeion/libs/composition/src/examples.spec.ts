@@ -74,6 +74,52 @@ async function render(name: string, parameters: Record<string, unknown>) {
   }
 }
 
+/** A kit composed with the other examples as its catalog: its resources. */
+async function resources(name: string, parameters: Record<string, unknown>) {
+  const checks = new Map<string, PackageCheck>();
+  const version = (example: string, status: 'draft' | 'published') => {
+    const check = checks.get(example) ?? exampleCheck(example);
+    checks.set(example, check);
+    return {
+      versionId: `00000000-0000-4000-8000-${String(checks.size).padStart(12, '0')}`,
+      kind:
+        check.kind === 'StarterKit'
+          ? ('starter-kit' as const)
+          : ('template' as const),
+      name: example,
+      version: check.version as string,
+      status,
+      sha256: packageArchive(check).sha256,
+    };
+  };
+  const root = version(name, 'draft');
+  const renderer = new Renderer();
+  try {
+    return await compose(
+      {
+        versions: (_kind, item) =>
+          Promise.resolve(
+            readdirSync(EXAMPLES).includes(item)
+              ? [version(item, 'published')]
+              : [],
+          ),
+        load: (found) => Promise.resolve(checks.get(found.name)!),
+      },
+      renderer,
+      root,
+      parameters,
+    );
+  } finally {
+    await renderer.close();
+  }
+}
+
+function exampleCheck(name: string): PackageCheck {
+  const check = example(name);
+  expect({ name, problems: check.problems }).toEqual({ name, problems: [] });
+  return check;
+}
+
 describe('the examples', () => {
   it('are every folder in examples/, each a valid package', () => {
     const names = readdirSync(EXAMPLES, { withFileTypes: true })
@@ -83,6 +129,10 @@ describe('the examples', () => {
     expect(names).toEqual([
       'laravel-application',
       'laravel-feature',
+      'project-agent',
+      'project-agent-agent',
+      'project-agent-automation',
+      'project-agent-skill',
       'slidev-presentation',
     ]);
     for (const name of names) {
@@ -247,5 +297,82 @@ describe('the examples', () => {
       JSON.parse(themed.get('package.json') as string).dependencies,
     ).toHaveProperty('slidev-theme-acme');
     expect(themed.get('slides.md')).toContain('theme: slidev-theme-acme\n');
+  });
+
+  it('project-agent makes the skill, then the agent pinning it, then its automation', async () => {
+    const composed = await resources('project-agent', {
+      agentName: 'Research assistant',
+      purpose: 'Finds and sums up\nwhat the project knows.',
+      instructions: 'Cite your sources.\nNever guess: say what you don’t know.',
+      modelProvider: 'ollama',
+      model: 'llama3',
+    });
+    expect(composed.files).toEqual([]);
+    expect(
+      composed.resources.map((r) => [r.key, r.service, r.type, r.dependsOn]),
+    ).toEqual([
+      ['skill', 'agora', 'skill', []],
+      ['agent', 'agora', 'agent', ['skill']],
+      ['work', 'kairos', 'automation', ['agent']],
+    ]);
+    const [skill, agent, work] = composed.resources.map((r) => r.request);
+    expect(skill).toMatchObject({ name: 'research-assistant-work-items' });
+    const files = skill.files as { path: string; content: string }[];
+    expect(files.map((file) => file.path)).toEqual(['SKILL.md']);
+    expect(files[0].content).toMatch(
+      /^---\nname: research-assistant-work-items\ndescription: /,
+    );
+    expect(agent).toMatchObject({
+      name: 'Research assistant',
+      description: 'Finds and sums up\nwhat the project knows.',
+      version: {
+        model: { provider: 'ollama', model: 'llama3' },
+        skills: [
+          { name: '$ref:steps.skill.name', version: '1', enabled: true },
+        ],
+        runtime: {
+          provider: 'mastra',
+          executionMode: 'standard',
+          sandboxRequired: false,
+        },
+      },
+    });
+    const instructions = (agent.version as { instructions: string })
+      .instructions;
+    expect(instructions).toContain(
+      'Finds and sums up\nwhat the project knows.',
+    );
+    expect(instructions).toContain('Cite your sources.\nNever guess');
+    expect(instructions).toContain(
+      'follow the skill\nresearch-assistant-work-items',
+    );
+    expect(work).toEqual({
+      name: 'Research assistant on assigned work',
+      description:
+        "Starts Research assistant on the work it's made responsible for in this project.",
+      trigger: { type: 'ergon.work-assigned', agentId: '$ref:steps.agent.id' },
+      action: {},
+    });
+  });
+
+  it('project-agent with a sandbox, and without its automation', async () => {
+    const composed = await resources('project-agent', {
+      agentName: 'Builder',
+      purpose: 'Builds what the work asks for.',
+      modelProvider: 'ollama',
+      model: 'llama3',
+      sandbox: true,
+      startOnAssignedWork: false,
+    });
+    expect(composed.resources.map((r) => r.key)).toEqual(['skill', 'agent']);
+    expect(composed.resources[1].request).toMatchObject({
+      version: {
+        runtime: {
+          executionMode: 'coding',
+          sandboxRequired: true,
+          networkAccess: 'restricted',
+        },
+      },
+    });
   });
 });

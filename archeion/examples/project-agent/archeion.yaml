@@ -1,0 +1,26 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: StarterKit
+metadata:
+  name: project-agent
+  displayName: An agent for the project's work
+  description: An agent of your own, with a skill for working through work items and an automation that starts it on the work it's made responsible for.
+  version: 1.0.0
+  category: agents
+  tags: [agent, skill, automation, work]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # The skill first: the agent's version pins it by name.
+  dependencies:
+    - key: skill
+      ref: "template:project-agent-skill@^1"
+      inherit: [agentName]
+    - key: agent
+      ref: "template:project-agent-agent@^1"
+      inherit: [agentName, purpose, instructions, modelProvider, model, sandbox]
+    - key: work
+      ref: "template:project-agent-automation@^1"
+      inherit: [agentName]
+      when: /startOnAssignedWork
+  requires:
+    archeion: ^1.0.0

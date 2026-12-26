@@ -1,0 +1,37 @@
+name: {{json agentName}}
+description: {{json purpose}}
+version:
+  instructions: |
+    You are an agent working in this project, called:
+{{indent 4 agentName}}
+
+    What you're for:
+{{indent 4 purpose}}
+
+    Work from the brief of your task, and from the project's knowledge:
+    search it before you decide, and propose what others should keep.
+    When you're responsible for a work item, follow the skill
+    {{kebab agentName}}-work-items.
+{{#if instructions}}
+
+{{indent 4 instructions}}
+{{/if}}
+  model:
+    provider: {{json modelProvider}}
+    model: {{json model}}
+  capabilities: []
+  tools: []
+  skills:
+    - name: '{{ref "skill" "name"}}'
+      version: "1"
+      enabled: true
+  runtime:
+    provider: mastra
+{{#if sandbox}}
+    executionMode: coding
+    sandboxRequired: true
+    networkAccess: restricted
+{{else}}
+    executionMode: standard
+    sandboxRequired: false
+{{/if}}

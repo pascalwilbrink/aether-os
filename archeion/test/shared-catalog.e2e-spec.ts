@@ -79,19 +79,30 @@ describe('The shared catalog (e2e)', () => {
     expect(await loader.load(examples as string)).toEqual({
       'laravel-application': 'added',
       'laravel-feature': 'added',
+      'project-agent': 'added',
+      'project-agent-agent': 'added',
+      'project-agent-automation': 'added',
+      'project-agent-skill': 'added',
       'slidev-presentation': 'added',
     });
     expect(await loader.load(examples as string)).toEqual({
       'laravel-application': 'unchanged',
       'laravel-feature': 'unchanged',
+      'project-agent': 'unchanged',
+      'project-agent-agent': 'unchanged',
+      'project-agent-automation': 'unchanged',
+      'project-agent-skill': 'unchanged',
       'slidev-presentation': 'unchanged',
     });
     // Kept in Archeion's database, not Loculus, and without events.
     expect(store.files.size).toBe(0);
     expect(await outboxEvents(app)).toEqual([]);
 
-    const kits = (await member.get('/v1/shared/starter-kits').expect(200))
-      .body as {
+    const kits = (
+      await member
+        .get('/v1/shared/starter-kits?name=slidev-presentation')
+        .expect(200)
+    ).body as {
       items: {
         id: string;
         name: string;
@@ -156,6 +167,49 @@ describe('The shared catalog (e2e)', () => {
     ).body as { nodes: { versionId: string }[]; files: { path: string }[] };
     expect(composed.nodes[0].versionId).toBe(kit.latestVersion.id);
     expect(composed.files.map((f) => f.path)).toContain('slides.md');
+
+    // The agent kit: a plan for a new project, with no setup task (no files).
+    const agentKit = (
+      await member.get('/v1/shared/starter-kits?name=project-agent').expect(200)
+    ).body as { items: { latestVersion: { id: string } }[] };
+    const plan = (
+      await member
+        .post(`${base()}/provisioning-plans`)
+        .set('Idempotency-Key', uuidv7())
+        .send({
+          source: { versionId: agentKit.items[0].latestVersion.id },
+          parameters: {
+            agentName: 'Research assistant',
+            purpose: 'Finds what the project knows.',
+            modelProvider: 'ollama',
+            model: 'llama3',
+          },
+          project: { name: 'Research', slug: 'research' },
+        })
+        .expect(201)
+    ).body as {
+      steps: {
+        key: string;
+        service: string;
+        type: string;
+        projectId: string | null;
+      }[];
+      files: unknown[];
+    };
+    expect(plan.files).toEqual([]);
+    expect(
+      plan.steps.map((step) => [
+        step.key,
+        step.service,
+        step.type,
+        step.projectId,
+      ]),
+    ).toEqual([
+      ['project', 'polis', 'project', null],
+      ['skill', 'agora', 'skill', null],
+      ['agent', 'agora', 'agent', null],
+      ['work', 'kairos', 'automation', '$ref:steps.project.id'],
+    ]);
   });
 
   it('waits for a dependency, then publishes a kit once it’s there', async () => {

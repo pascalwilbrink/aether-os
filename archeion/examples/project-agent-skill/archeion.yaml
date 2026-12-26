@@ -1,0 +1,19 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: project-agent-skill
+  displayName: Working through work items (skill)
+  description: A skill for an agent made responsible for work items, named after the agent.
+  version: 1.0.0
+  category: agents
+  tags: [skill, work]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  resource:
+    service: agora
+    type: skill
+    key: skill
+    request: templates/skill.yaml.hbs
+  requires:
+    archeion: ^1.0.0

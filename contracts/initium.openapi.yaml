@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -187,13 +187,22 @@ paths:
     post:
       tags: [steps]
       operationId: createOnboardingProject
-      x-permission: "the person who started it, with a token for its organization (Polis checks `project:create`)"
+      x-permission: "the person who started it, with a token for its organization (Polis checks `project:create`; with a kit, each owner its own, as for a plan application)"
       description: |
         Creates the first project in Polis; `departmentKey` puts it in a
         department of the `structure` step, which must be done. The project
         starts with an automation in Kairos (`automation:manage`) that starts
         an agent made responsible for work in it, its results waiting for
         approval; when Kairos can't make it, the step is done without.
+
+        With `starterKit`, the project is made from a starter kit instead:
+        Archeion's provisioning plan for it (the project and the kit's
+        resources: agents, skills, automations), applied as a plan
+        application with the person's token. When the plan makes an
+        automation of its own, the step makes none. A step that stops half
+        way answers with the step's refusal; sending it again resumes the
+        application. A kit whose plan has a setup task is refused
+        (`KIT_NEEDS_SETUP`).
       requestBody:
         required: true
         content:
@@ -699,6 +708,31 @@ components:
             - $ref: "#/components/schemas/Key"
             - type: "null"
           default: null
+        starterKit:
+          oneOf:
+            - $ref: "#/components/schemas/ProjectStarterKit"
+            - type: "null"
+          default: null
+    ProjectStarterKit:
+      type: object
+      additionalProperties: false
+      required: [versionId]
+      description: |
+        The project made from a starter kit's version (the organization's or
+        the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
+        for a provisioning plan making the project with its name, slug,
+        description and department, then applies it as a plan application
+        (`/plan-applications`). Only a kit whose plan has no setup task
+        (one writing no files): a setup task needs a service account and an
+        agent able to run, which a new organization has neither of
+        (`KIT_NEEDS_SETUP`).
+      properties:
+        versionId: { type: string, format: uuid }
+        parameters:
+          type: object
+          additionalProperties: true
+          default: {}
+          description: The kit's parameters, checked by Archeion.
     ModelKeyStepRequest:
       type: object
       additionalProperties: false
@@ -822,13 +856,23 @@ components:
                   teamId: { type: [string, "null"], format: uuid }
         project:
           type: object
-          required: [status, projectId, name, slug, departmentKey]
+          required: [status, projectId, name, slug, departmentKey, starterKit]
           properties:
             status: { $ref: "#/components/schemas/StepStatus" }
             projectId: { type: [string, "null"], format: uuid }
             name: { type: [string, "null"] }
             slug: { type: [string, "null"] }
             departmentKey: { type: [string, "null"] }
+            starterKit:
+              description: The kit it's made from, with the plan and its application; null for an empty project.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [versionId, planId, planApplicationId]
+                  properties:
+                    versionId: { type: string, format: uuid }
+                    planId: { type: [string, "null"], format: uuid }
+                    planApplicationId: { type: [string, "null"], format: uuid }
         modelKey:
           type: object
           required: [status, provider]

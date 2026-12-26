@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -1532,7 +1532,7 @@ components:
         type:
           type: string
           pattern: "^[a-z][a-z-]{0,40}$"
-          description: "The resource: `department`, `team`, `project` (Polis), `agent` (Agora) for now (`../docs/archeion.md`, Resource types)."
+          description: "The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types)."
         key:
           type: string
           minLength: 1
@@ -1853,11 +1853,11 @@ components:
         service: { $ref: "#/components/schemas/ResourceService" }
         type:
           type: string
-          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying)."
+          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying)."
         request:
           type: object
           additionalProperties: true
-          description: The request body; `$ref:steps.<key>.id` stands for another step's result.
+          description: The request body; `$ref:steps.<key>.id` stands for another step's result (a skill step's `$ref:steps.<key>.name` for its name).
         dependsOn:
           type: array
           items: { type: string }

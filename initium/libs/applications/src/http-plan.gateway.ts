@@ -88,6 +88,61 @@ export class HttpPlanGateway extends PlanGateway {
     return agent.id;
   }
 
+  async createSkill(
+    token: string,
+    principal: string,
+    organizationId: string,
+    body: { name: string; files: { path: string; content: string }[] },
+  ): Promise<string> {
+    try {
+      const skill = await this.call('Agora', token, (client, auth) =>
+        AgoraApi.createSkill({
+          client,
+          auth,
+          path: { organizationId },
+          // Checked against Agora's schema by Archeion when the plan was made.
+          body: body as unknown as AgoraApi.CreateSkillRequest,
+        }),
+      );
+      return skill.id;
+    } catch (error) {
+      if (!isUpstreamProblem(error, 'SKILL_ALREADY_EXISTS')) throw error;
+      for (let cursor: string | undefined; ;) {
+        const page = await this.call('Agora', token, (client, auth) =>
+          AgoraApi.listSkills({
+            client,
+            auth,
+            path: { organizationId },
+            query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          }),
+        );
+        const made = page.items.find(
+          (item) => item.name === body.name && item.createdBy === principal,
+        );
+        if (made) return made.id;
+        if (!page.nextCursor) throw error;
+        cursor = page.nextCursor;
+      }
+    }
+  }
+
+  createPlan(
+    token: string,
+    organizationId: string,
+    body: ArcheionApi.CreateProvisioningPlanRequest,
+    idempotencyKey: string,
+  ): Promise<ProvisioningPlan> {
+    return this.call('Archeion', token, (client, auth) =>
+      ArcheionApi.createProvisioningPlan({
+        client,
+        auth,
+        path: { organizationId },
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body,
+      }),
+    );
+  }
+
   async createAgentVersion(
     token: string,
     organizationId: string,

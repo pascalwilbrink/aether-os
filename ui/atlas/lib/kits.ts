@@ -10,7 +10,11 @@ export interface ParameterField {
   label: string;
   description: string | null;
   required: boolean;
-  kind: "text" | "number" | "integer" | "boolean" | "choice" | "json";
+  /**
+   * `model`: a kit's `modelProvider` and `model` parameters, offered as one
+   * choice of Pylon's catalogue (`provider/model`, `modelValue`).
+   */
+  kind: "text" | "number" | "integer" | "boolean" | "choice" | "json" | "model";
   choices: string[];
   /** What the field starts with, as text ("on" for a checked box). */
   initial: string;
@@ -26,33 +30,78 @@ type Schema = {
   required?: unknown;
 };
 
-/** The kit's top-level parameters, in the schema's order. */
+/** A model of Pylon's catalogue as a kit's model field's value. */
+export const modelValue = (provider: string, model: string) =>
+  `${provider}/${model}`;
+
+/** A model the model field offers. */
+export interface ModelChoice {
+  value: string;
+  label: string;
+  provider: string;
+}
+
+/**
+ * The kit's top-level parameters, in the schema's order. A kit with string
+ * parameters `modelProvider` and `model` (the agents it makes run on one)
+ * gets one `model` field instead, where `model` was.
+ */
 export function parameterFields(schema: unknown): ParameterField[] {
   const root = (schema ?? {}) as Schema;
   const required = new Set(Array.isArray(root.required) ? root.required : []);
-  return Object.entries(root.properties ?? {}).map(([name, property]) => {
-    const kind = kindOf(property);
-    const fallback = property.default;
-    return {
-      name,
-      label: typeof property.title === "string" ? property.title : name,
-      description:
-        typeof property.description === "string" ? property.description : null,
-      required: required.has(name),
-      kind,
-      choices: kind === "choice" ? (property.enum as string[]) : [],
-      initial:
-        fallback === undefined
-          ? ""
-          : kind === "boolean"
-            ? fallback === true
-              ? "on"
-              : ""
-            : kind === "json"
-              ? JSON.stringify(fallback, null, 2)
-              : String(fallback),
-    };
-  });
+  const properties = root.properties ?? {};
+  const withModel =
+    properties.modelProvider?.type === "string" &&
+    properties.model?.type === "string";
+  return Object.entries(properties).flatMap(
+    ([name, property]): ParameterField[] => {
+      if (withModel && name === "modelProvider") return [];
+      if (withModel && name === "model") {
+        const provider = properties.modelProvider.default;
+        return [
+          {
+            name,
+            label: "Model",
+            description:
+              "What its agents run on, from the platform's model catalogue.",
+            required: required.has("model") || required.has("modelProvider"),
+            kind: "model",
+            choices: [],
+            initial:
+              typeof provider === "string" &&
+              typeof property.default === "string"
+                ? modelValue(provider, property.default)
+                : "",
+          },
+        ];
+      }
+      const kind = kindOf(property);
+      const fallback = property.default;
+      return [
+        {
+          name,
+          label: typeof property.title === "string" ? property.title : name,
+          description:
+            typeof property.description === "string"
+              ? property.description
+              : null,
+          required: required.has(name),
+          kind,
+          choices: kind === "choice" ? (property.enum as string[]) : [],
+          initial:
+            fallback === undefined
+              ? ""
+              : kind === "boolean"
+                ? fallback === true
+                  ? "on"
+                  : ""
+                : kind === "json"
+                  ? JSON.stringify(fallback, null, 2)
+                  : String(fallback),
+        },
+      ];
+    },
+  );
 }
 
 function kindOf(property: Schema): ParameterField["kind"] {
@@ -99,7 +148,14 @@ export function parametersFrom(
       if (field.required) return { error: `${field.label} is required.` };
       continue;
     }
-    if (field.kind === "number" || field.kind === "integer") {
+    if (field.kind === "model") {
+      const at = raw.indexOf("/");
+      if (at <= 0 || at === raw.length - 1) {
+        return { error: "Choose a model." };
+      }
+      parameters.modelProvider = raw.slice(0, at);
+      parameters.model = raw.slice(at + 1);
+    } else if (field.kind === "number" || field.kind === "integer") {
       const number = Number(raw);
       if (
         !Number.isFinite(number) ||
@@ -130,6 +186,7 @@ export function stepLabel(step: { service: string; type: string }): string {
     "polis/department": "Department",
     "polis/team": "Team",
     "agora/agent": "Agent, its first version published",
+    "agora/skill": "Skill, with its first version",
     "hephaestus/task":
       "Setup task: writes the files, then an agent finishes the work",
     "proxenos/repository-link": "Repository linked to the project",

@@ -1,35 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import {
+  parametersFrom,
+  type ModelChoice,
+  type ParameterField,
+} from "@/lib/kits";
 import { namedError } from "@/lib/onboarding";
 
+import { KitParameter } from "../components/kit-parameter";
 import { projectAction } from "./actions";
 import { NameFields } from "./name-fields";
 import { StepForm, type StepProps } from "./step-form";
 import { FIELD, LABEL } from "./styles";
 
+/** A kit the first project can start from (one without a setup task). */
+export interface KitOption {
+  versionId: string;
+  name: string;
+  version: string;
+  description: string;
+  shared: boolean;
+  fields: ParameterField[];
+}
+
+/**
+ * The first project: its name, slug, description and department, and what
+ * it starts from: nothing, or a starter kit (its parameters as fields), whose
+ * plan Initium applies with the person's token (an agent with its skill and
+ * automation, say). Only kits that write no files are offered: their setup
+ * task would need a service account and an agent able to run.
+ */
 export function ProjectStep({
   id,
   back,
   maySkip,
   departments,
-}: StepProps & { departments: { key: string; name: string }[] }) {
+  kits,
+  models,
+}: StepProps & {
+  departments: { key: string; name: string }[];
+  /** Null when Archeion doesn't answer: the project starts empty. */
+  kits: KitOption[] | null;
+  models: ModelChoice[] | null;
+}) {
   const [named, setNamed] = useState({ name: "", slug: "" });
   const [description, setDescription] = useState("");
   const [departmentKey, setDepartmentKey] = useState("");
+  const [kitId, setKitId] = useState("");
+  const parameters = useRef<HTMLFieldSetElement>(null);
+  const kit = kits?.find((k) => k.versionId === kitId) ?? null;
+
+  const readParameters = () => {
+    if (!kit) return { parameters: {} };
+    const form = parameters.current?.form;
+    const data = form ? new FormData(form) : new FormData();
+    return parametersFrom(kit.fields, (name) => String(data.get(name) ?? ""));
+  };
+
   return (
     <StepForm
-      check={() => namedError("project", named)}
-      submit={() =>
-        projectAction(id, {
+      check={() => {
+        const read = readParameters();
+        return (
+          namedError("project", named) ?? ("error" in read ? read.error : null)
+        );
+      }}
+      submit={() => {
+        const read = readParameters();
+        return projectAction(id, {
           name: named.name.trim(),
           slug: named.slug,
           description: description.trim(),
           departmentKey: departmentKey || null,
-        })
+          starterKit:
+            kit && "parameters" in read
+              ? { versionId: kit.versionId, parameters: read.parameters }
+              : null,
+        });
+      }}
+      pendingLabel={
+        kit ? "Creating the project and the kit’s resources…" : "Creating…"
       }
-      pendingLabel="Creating…"
       back={back}
       skip={maySkip ? { id, step: "project" } : undefined}
     >
@@ -66,6 +119,46 @@ export function ProjectStep({
             ))}
           </select>
         </label>
+      ) : null}
+      {kits && kits.length > 0 ? (
+        <div className="space-y-4">
+          <label className={LABEL}>
+            Start from
+            <select
+              value={kitId}
+              onChange={(event) => setKitId(event.target.value)}
+              className={FIELD}
+            >
+              <option value="">An empty project</option>
+              {kits.map((option) => (
+                <option key={option.versionId} value={option.versionId}>
+                  {option.name} ({option.version}
+                  {option.shared ? ", shared" : ""})
+                </option>
+              ))}
+            </select>
+          </label>
+          {kit ? (
+            <fieldset
+              ref={parameters}
+              key={kit.versionId}
+              className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+            >
+              <legend className="px-1 text-sm font-medium">{kit.name}</legend>
+              {kit.description ? (
+                <p className="text-sm text-zinc-500">{kit.description}</p>
+              ) : null}
+              {kit.fields.map((field) => (
+                <KitParameter
+                  key={field.name}
+                  field={field}
+                  initial={field.initial}
+                  models={models}
+                />
+              ))}
+            </fieldset>
+          ) : null}
+        </div>
       ) : null}
     </StepForm>
   );

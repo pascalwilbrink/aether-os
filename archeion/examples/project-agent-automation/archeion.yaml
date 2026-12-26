@@ -1,0 +1,20 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: project-agent-automation
+  displayName: Start the agent on assigned work
+  description: A Kairos automation in the project starting the kit's agent on work it's made responsible for.
+  version: 1.0.0
+  category: agents
+  tags: [automation, work]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with an `agent` step (project-agent).
+  resource:
+    service: kairos
+    type: automation
+    key: work
+    request: templates/automation.yaml.hbs
+  requires:
+    archeion: ^1.0.0

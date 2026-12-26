@@ -9,6 +9,7 @@ import { FakePylon } from '../../../test/fake-pylon.js';
 import { newSteps } from './domain/index.js';
 import type { OnboardingEntity } from './onboarding.entity.js';
 import { OnboardingMapper } from './onboarding.mapper.js';
+import type { KitProjects } from './kit-projects.js';
 import { OnboardingService, type Caller } from './onboarding.service.js';
 import type {
   Mutation,
@@ -121,6 +122,9 @@ describe('OnboardingService', () => {
       polis,
       pylon,
       kairos,
+      {
+        make: () => Promise.reject(new Error('No kits in these tests')),
+      } as KitProjects,
     );
   });
 

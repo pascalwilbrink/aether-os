@@ -127,3 +127,43 @@ export const getPlan = (
     `${organization(organizationId)}/provisioning-plans/${encodeURIComponent(planId)}`,
     token,
   );
+
+/** A kit's latest published version, the organization's or a shared one. */
+const latestVersionOf = (
+  token: string,
+  organizationId: string,
+  kit: StarterKit,
+) =>
+  call<StarterKitVersion>(
+    config.archeionUrl,
+    kit.organizationId === null
+      ? `/v1/shared/starter-kits/${encodeURIComponent(kit.id)}/versions/${encodeURIComponent(kit.latestVersion!.id)}`
+      : `${organization(organizationId)}/starter-kits/${encodeURIComponent(kit.id)}/versions/${encodeURIComponent(kit.latestVersion!.id)}`,
+    token,
+  );
+
+/**
+ * The kits a project can start from without a setup task (none writes
+ * files, so nothing needs a service account or a running agent yet): the
+ * organization's, then the shared ones it doesn't replace by name, each at
+ * its latest published version. What the onboarding's project step offers.
+ */
+export async function kitsWithoutSetup(
+  token: string,
+  organizationId: string,
+): Promise<{ kit: StarterKit; version: StarterKitVersion }[]> {
+  const [own, shared] = await Promise.all([
+    listStarterKits(token, organizationId),
+    listSharedStarterKits(token),
+  ]);
+  const names = new Set(own.map((kit) => kit.name));
+  const kits = [...own, ...shared.filter((kit) => !names.has(kit.name))].filter(
+    (kit) => kit.latestVersion !== null && kit.status === "active",
+  );
+  const versions = await Promise.all(
+    kits.map((kit) => latestVersionOf(token, organizationId, kit)),
+  );
+  return kits
+    .map((kit, index) => ({ kit, version: versions[index] }))
+    .filter(({ version }) => !version.manifest.spec.setup);
+}

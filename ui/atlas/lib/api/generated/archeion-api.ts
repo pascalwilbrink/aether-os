@@ -874,7 +874,7 @@ export interface components {
         ResourceService: "polis" | "agora" | "kairos" | "themis" | "hephaestus" | "ergon" | "episteme";
         ResourceSpec: {
             service: components["schemas"]["ResourceService"];
-            /** @description The resource: `department`, `team`, `project` (Polis), `agent` (Agora) for now (`../docs/archeion.md`, Resource types). */
+            /** @description The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types). */
             type: string;
             /** @description The step's key in a plan, rendered (`{{name}}`). */
             key: string;
@@ -1098,9 +1098,9 @@ export interface components {
             /** @description The composition's node it came from (its `key`); `project` and `setup` come from the plan itself. */
             origin: string;
             service: components["schemas"]["ResourceService"];
-            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying). */
+            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying). */
             type: string;
-            /** @description The request body; `$ref:steps.<key>.id` stands for another step's result. */
+            /** @description The request body; `$ref:steps.<key>.id` stands for another step's result (a skill step's `$ref:steps.<key>.name` for its name). */
             request: {
                 [key: string]: unknown;
             };

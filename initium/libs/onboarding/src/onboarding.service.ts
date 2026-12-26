@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 
 import {
@@ -13,6 +15,7 @@ import {
   assertDepartmentKeys,
   assertMayAbandon,
   assertOpen,
+  canonicalJson,
   complete,
   departmentIds,
   invitationsPlan,
@@ -20,6 +23,7 @@ import {
   mayRun,
   OnboardingRuleError,
   PlanError,
+  sameKit,
   samePlan,
   skip,
   STEPS,
@@ -30,6 +34,7 @@ import {
   type SkippableStep,
   type Step,
 } from './domain/index.js';
+import { KitProjects } from './kit-projects.js';
 import { OnboardingError } from './onboarding.errors.js';
 import type { OnboardingEntity } from './onboarding.entity.js';
 import { OnboardingMapper } from './onboarding.mapper.js';
@@ -73,6 +78,7 @@ export class OnboardingService {
     private readonly polis: PolisGateway,
     private readonly pylon: PylonGateway,
     private readonly kairos: KairosGateway,
+    private readonly kitProjects: KitProjects,
   ) {}
 
   async start(
@@ -265,6 +271,12 @@ export class OnboardingService {
       description: body.description ?? '',
       departmentKey: body.departmentKey ?? null,
     };
+    const kit = body.starterKit
+      ? {
+          versionId: body.starterKit.versionId,
+          parameters: body.starterKit.parameters ?? {},
+        }
+      : null;
     const before = await this.change(id, sub, (o) => {
       this.assertOrganizationStep(o, caller.principal);
       const step = o.steps.project;
@@ -272,7 +284,8 @@ export class OnboardingService {
         step.name === plan.name &&
         step.slug === plan.slug &&
         step.description === plan.description &&
-        step.departmentKey === plan.departmentKey;
+        step.departmentKey === plan.departmentKey &&
+        sameKit(step.starterKit, kit);
       if (!mayRun(o.steps, 'project', same)) return false;
       if (plan.departmentKey) {
         asValidation(() =>
@@ -291,28 +304,60 @@ export class OnboardingService {
       ? departmentIds(before.steps, [plan.departmentKey])[0]
       : null;
 
-    const projectId = await this.createOrAdopt(
-      caller,
-      organizationId,
-      'project',
-      plan.slug,
-      () =>
-        this.polis.createProject(caller.token, organizationId, {
-          name: plan.name,
-          slug: plan.slug,
-          description: plan.description,
-          departmentId,
-        }),
-    );
+    let projectId: string;
+    let starterKit: OnboardingSteps['project']['starterKit'] = null;
+    let makesAutomation = false;
+    if (kit) {
+      // The same request gives the same plan, whose application resumes.
+      const made = await this.kitProjects.make(
+        organizationId,
+        caller,
+        {
+          ...kit,
+          project: {
+            name: plan.name,
+            slug: plan.slug,
+            description: plan.description,
+            departmentId,
+          },
+        },
+        `onboarding:${id}:project:${createHash('sha256')
+          .update(canonicalJson({ plan, kit }))
+          .digest('hex')
+          .slice(0, 32)}`,
+      );
+      projectId = made.projectId;
+      makesAutomation = made.makesAutomation;
+      starterKit = {
+        ...kit,
+        planId: made.planId,
+        planApplicationId: made.planApplicationId,
+      };
+    } else {
+      projectId = await this.createOrAdopt(
+        caller,
+        organizationId,
+        'project',
+        plan.slug,
+        () =>
+          this.polis.createProject(caller.token, organizationId, {
+            name: plan.name,
+            slug: plan.slug,
+            description: plan.description,
+            departmentId,
+          }),
+      );
+    }
 
     let finishedHere = false;
     const after = await this.change(id, sub, (o) => {
       finishedHere = o.steps.project.status !== 'done';
       if (!finishedHere) return false;
-      o.steps.project = { status: 'done', projectId, ...plan };
+      o.steps.project = { status: 'done', projectId, ...plan, starterKit };
       return [finished(o, 'project', 'done', [projectId])];
     });
-    if (finishedHere) {
+    // A kit's own automation starts its agents; a second would start them twice.
+    if (finishedHere && !makesAutomation) {
       await this.startAgentsOnWork(caller, organizationId, projectId);
     }
     return this.respond(after);

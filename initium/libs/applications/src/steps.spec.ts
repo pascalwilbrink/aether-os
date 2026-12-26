@@ -4,6 +4,7 @@ import {
   applicationSteps,
   filled,
   planProject,
+  resultKey,
 } from './steps.js';
 
 const step = (
@@ -106,5 +107,18 @@ describe('filled', () => {
       ),
     ).toEqual({ x: 'id-1', list: ['id-1', 2], y: 'text' });
     expect(() => filled('$ref:steps.c.id', results)).toThrow(/isn't done/);
+  });
+
+  it('fills in another field recorded for a step (a skill’s name)', () => {
+    const results = new Map([
+      ['skill', 'id-1'],
+      [resultKey('skill', 'name'), 'research-work-items'],
+    ]);
+    expect(
+      filled({ skills: [{ name: '$ref:steps.skill.name' }] }, results),
+    ).toEqual({ skills: [{ name: 'research-work-items' }] });
+    expect(() => filled('$ref:steps.skill.slug', results)).toThrow(
+      /has no slug/,
+    );
   });
 });
