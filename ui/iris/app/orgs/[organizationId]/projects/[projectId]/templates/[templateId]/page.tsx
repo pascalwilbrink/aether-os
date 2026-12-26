@@ -222,6 +222,7 @@ async function Template({ params }: Pick<Props, "params">) {
             defaults={fieldsFromContent(version.content)}
             creating={false}
             agents={options.agents}
+            scaffolds={options.scaffolds}
             organizationTemplates={options.organizationTemplates}
             knowledge={options.knowledge}
             submitLabel="Save as a new version"

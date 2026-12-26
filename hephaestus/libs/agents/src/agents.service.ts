@@ -108,6 +108,23 @@ export class AgentsService {
     return versionId;
   }
 
+  /** Whether a version's runs get a sandbox (`runtime.sandboxRequired`; never a routine's). */
+  async hasSandbox(
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<boolean> {
+    const version = await this.versions.findById(
+      organizationId,
+      agentId,
+      versionId,
+    );
+    return (
+      version.runtime.engine !== 'routine' &&
+      version.runtime.sandboxRequired === true
+    );
+  }
+
   /**
    * The Claude Code routine a version runs on (../docs/routines.md), with
    * its owner; null for a version of Hephaestus's own runtime.

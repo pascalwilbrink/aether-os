@@ -61,6 +61,11 @@ export interface AgentRunInput {
    */
   inputFiles?: AgentInputFile[];
   /**
+   * What the task's scaffold wrote before the agent ran (docs/archeion.md,
+   * Scaffolds on tasks): the prompt's "Starting point". Absent without one.
+   */
+  scaffold?: ApiTypes.ExecutionScaffold | null;
+  /**
    * Project knowledge pinned on the task (docs/tasks.md, `context`): reference
    * material for the prompt, at the versions the task got. Absent or empty
    * without any.

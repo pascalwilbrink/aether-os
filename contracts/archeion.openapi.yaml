@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -782,7 +782,7 @@ paths:
     post:
       tags: [rendering]
       operationId: composeVersion
-      x-permission: "`org:template:read`"
+      x-permission: "`org:template:read`, or `platform:read` for platform services (Hephaestus checking a task's scaffold)"
       description: |
         Resolves a template or starter kit version with parameters and
         checks everything it would make, without keeping anything: the
@@ -826,6 +826,19 @@ paths:
         contents too (text as `utf8`, anything else as `base64`), for trying
         a template or kit out: at most 5 MiB of files
         (`RENDER_TOO_LARGE`). Nothing is kept. Rate limited (`renders`).
+
+        With `as=zip` (a task's scaffold, Hephaestus with the task's own
+        token) the files are kept instead, as one zip (paths sorted, a fixed
+        time: the same output gives the same bytes) in the project
+        `projectId` names, in Loculus, uploaded with the caller's own token
+        (Loculus checks `file:write` there); the answer has the file
+        (`archive`) and the files without their contents. A composition that
+        makes resources can't be kept as files (`RENDER_FAILED`).
+      parameters:
+        - name: as
+          in: query
+          description: "`json` (the default): the contents in the answer; `zip`: kept as a file of the project (`projectId`)."
+          schema: { type: string, enum: [json, zip], default: json }
       requestBody:
         required: true
         content:
@@ -1350,6 +1363,20 @@ components:
           additionalProperties: true
           default: {}
           description: The root's parameters, checked against its schema after its defaults.
+        projectId:
+          type: string
+          format: uuid
+          description: "With `POST …/renders?as=zip` only (and required there): the project the zip is kept in."
+    RenderArchive:
+      type: object
+      additionalProperties: false
+      required: [fileId, projectId, fileName, sizeBytes, sha256]
+      properties:
+        fileId: { type: string, format: uuid, description: The zip, a file of the project in Loculus. }
+        projectId: { type: string, format: uuid }
+        fileName: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        sha256: { $ref: "#/components/schemas/Sha256" }
     CompositionNode:
       type: object
       additionalProperties: false
@@ -1439,6 +1466,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/Sha256"
           description: Of every resource and file made.
+        archive:
+          allOf:
+            - $ref: "#/components/schemas/RenderArchive"
+          description: "Only from `POST …/renders?as=zip`: the zip the files were kept in."
 
     # ---------- templates ----------
     CreateTemplateRequest:

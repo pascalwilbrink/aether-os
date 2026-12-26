@@ -152,6 +152,7 @@ describe('Tasks (e2e)', () => {
       primaryArtifactId: null,
       review: { artifactKinds: [], agent: null },
       reviewRound: 0,
+      scaffold: null,
       acceptanceCriteria: [],
       taskTemplateId: null,
       taskTemplateVersion: null,

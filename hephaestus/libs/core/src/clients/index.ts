@@ -5,3 +5,4 @@ export * from './pylon/index.js';
 export * from './seshat/index.js';
 export * from './episteme/index.js';
 export * from './kriterion/index.js';
+export * from './archeion/index.js';

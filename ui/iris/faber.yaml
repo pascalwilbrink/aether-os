@@ -15,6 +15,7 @@ bus: false
 pistisClient: iris
 calls:
   - agora
+  - archeion
   - atlas
   - episteme
   - ergon

@@ -21,6 +21,7 @@ import {
   sha256,
   textOf,
   unzipPackage,
+  zipPackage,
   type PackageCheck,
 } from '@archeion/packages';
 import { RenderAborted, Renderer } from '@archeion/rendering';
@@ -56,11 +57,25 @@ export class CompositionsService {
     private readonly store: PackageStore,
   ) {}
 
+  /**
+   * `output`: `composition` (no contents), `inline` (the contents in the
+   * answer) or `zip` (kept as a file of `request.projectId` with the
+   * caller's token).
+   */
   async compose(
     organizationId: string,
     request: ApiTypes.RenderRequest,
-    withContents: boolean,
+    output: 'composition' | 'inline' | 'zip',
+    callerToken?: string,
   ): Promise<ApiTypes.CompositionResponse> {
+    if ((output === 'zip') !== (request.projectId !== undefined)) {
+      throw new BadRequestException(
+        output === 'zip'
+          ? 'projectId: a zip is kept in a project.'
+          : 'projectId: only with as=zip.',
+      );
+    }
+    const withContents = output === 'inline';
     const root = await this.root(organizationId, request.source);
     const renderer = new Renderer();
     let composition: Composition;
@@ -103,7 +118,18 @@ export class CompositionsService {
         );
       }
     }
+    const archive =
+      output === 'zip'
+        ? await this.keep(
+            organizationId,
+            request.projectId as string,
+            root,
+            composition,
+            callerToken as string,
+          )
+        : undefined;
     return {
+      ...(archive ? { archive } : {}),
       nodes: composition.nodes,
       resources: composition.resources.map((resource) => ({
         key: resource.key,
@@ -131,6 +157,49 @@ export class CompositionsService {
       }),
       inputsSha256: composition.inputsSha256,
       outputSha256: composition.outputSha256,
+    };
+  }
+
+  /** The files as one zip in the project, with the caller's token. */
+  private async keep(
+    organizationId: string,
+    projectId: string,
+    root: CatalogVersion,
+    composition: Composition,
+    callerToken: string,
+  ): Promise<ApiTypes.RenderArchive> {
+    if (composition.resources.length > 0) {
+      throw new ProblemException(
+        409,
+        'RENDER_FAILED',
+        `${root.name}@${root.version} makes resources, which only a provisioning plan creates: it can't be kept as files.`,
+        {
+          problems: composition.resources.map((resource) => ({
+            path: resource.origin,
+            message: `It makes a ${resource.service} ${resource.type} (${resource.key}).`,
+          })),
+        },
+      );
+    }
+    const zip = zipPackage(
+      new Map(composition.files.map((file) => [file.path, file.bytes])),
+    );
+    const checksum = sha256(zip);
+    const fileName = `${root.name}-${root.version}.zip`;
+    const { fileId } = await this.store.putInProject(
+      organizationId,
+      projectId,
+      fileName,
+      zip,
+      checksum,
+      callerToken,
+    );
+    return {
+      fileId,
+      projectId,
+      fileName,
+      sizeBytes: zip.byteLength,
+      sha256: checksum,
     };
   }
 

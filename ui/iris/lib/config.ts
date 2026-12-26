@@ -86,6 +86,10 @@ export const config = {
   get kriterionUrl() {
     return value("KRITERION_URL", "http://localhost:3018");
   },
+  /** Templates and starter kits: what tasks' scaffolds come from. */
+  get archeionUrl() {
+    return value("ARCHEION_URL", "http://localhost:3020");
+  },
   /** Knowledge governance: the organization's policies, procedures, runbooks and the like. */
   get epistemeUrl() {
     return value("EPISTEME_URL", "http://localhost:3014");

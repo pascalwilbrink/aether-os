@@ -33,6 +33,8 @@ export interface NewTask {
   brief: TaskBrief;
   /** A council plan's task. */
   origin?: ApiTypes.TaskOrigin | null;
+  /** Its scaffold, pinned (`ScaffoldPins`, before). */
+  scaffold?: ApiTypes.TaskScaffold | null;
 }
 
 /** The template version a task comes from, and the criteria it brings. */
@@ -106,6 +108,7 @@ export class TaskMapper {
             teamId: task.dto.workContext.teamId ?? null,
           }
         : null,
+      scaffold: task.scaffold ?? null,
       attempt: 1,
       nextAttemptAt: null,
       deliveryAttempts: 0,
@@ -184,6 +187,7 @@ export class TaskMapper {
       },
       planFailure: entity.planFailure,
       workContext: entity.workContext,
+      scaffold: (entity.scaffold as ApiTypes.TaskScaffold | null) ?? null,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       finishedAt: entity.finishedAt?.toISOString() ?? null,

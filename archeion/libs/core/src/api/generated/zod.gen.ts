@@ -259,6 +259,15 @@ export const zRenderRequest = z.object({
     ref: z.string().min(1).max(300).optional(),
   }),
   parameters: z.record(z.string(), z.unknown()).optional().default({}),
+  projectId: z.uuid().optional(),
+});
+
+export const zRenderArchive = z.object({
+  fileId: z.uuid(),
+  projectId: z.uuid(),
+  fileName: z.string(),
+  sizeBytes: z.int().gte(0),
+  sha256: zSha256,
 });
 
 export const zCompositionNode = z.object({
@@ -298,6 +307,7 @@ export const zCompositionResponse = z.object({
   files: z.array(zComposedFile),
   inputsSha256: zSha256,
   outputSha256: zSha256,
+  archive: zRenderArchive.optional(),
 });
 
 export const zCreateTemplateRequest = z.object({
@@ -912,6 +922,10 @@ export const zRenderVersionBody = zRenderRequest;
 
 export const zRenderVersionPath = z.object({
   organizationId: z.uuid(),
+});
+
+export const zRenderVersionQuery = z.object({
+  as: z.enum(['json', 'zip']).optional().default('json'),
 });
 
 /**

@@ -4,15 +4,20 @@ import type { App } from 'supertest/types.js';
 
 import { configureHttpApp, EventConsumer } from '@hephaestus/core';
 import { Pylon, PylonModels } from '@hephaestus/models';
-import { Judges, KnowledgeBase } from '@hephaestus/runner';
+import { Judges, KnowledgeBase, ScaffoldRenderer } from '@hephaestus/runner';
 import { SessionTokens } from '@hephaestus/sessions';
-import { EvaluatorPins, TaskContextSource } from '@hephaestus/tasks';
+import {
+  EvaluatorPins,
+  ScaffoldPins,
+  TaskContextSource,
+} from '@hephaestus/tasks';
 import { PolisClient } from '@hephaestus/tenancy';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakePylon, ScriptedPylonModels } from './fake-models.js';
 import { FakeKnowledgeBase, FakeTaskContextSource } from './fake-knowledge.js';
+import { FakeScaffoldPins, FakeScaffoldRenderer } from './fake-archeion.js';
 import { FakeEvaluatorPins, FakeJudges } from './fake-kriterion.js';
 import { FakeSessionTokens } from './fake-session-tokens.js';
 import { FakePolis } from './fake-polis.js';
@@ -22,7 +27,8 @@ import { FakePolis } from './fake-polis.js';
  * consuming from the run's RabbitMQ, with a fake Polis behind PolisClient
  * and a fake Pylon (budgets, usage) and scripted models behind Pylon's ports,
  * Seshat's items for pinning knowledge on tasks (`knowledge`), and
- * Kriterion's evaluators (`evaluators`) and judges (`judges`).
+ * Kriterion's evaluators (`evaluators`) and judges (`judges`), and
+ * Archeion's scaffolds (`scaffolds`, pinned; `renders`, for the runner).
  */
 export async function createApp(
   override: (builder: TestingModuleBuilder) => TestingModuleBuilder = (
@@ -38,6 +44,8 @@ export async function createApp(
   knowledgeBase: FakeKnowledgeBase;
   evaluators: FakeEvaluatorPins;
   judges: FakeJudges;
+  scaffolds: FakeScaffoldPins;
+  renders: FakeScaffoldRenderer;
 }> {
   const polis = new FakePolis();
   const knowledge = new FakeTaskContextSource();
@@ -47,6 +55,8 @@ export async function createApp(
   const knowledgeBase = new FakeKnowledgeBase();
   const evaluators = new FakeEvaluatorPins();
   const judges = new FakeJudges();
+  const scaffolds = new FakeScaffoldPins();
+  const renders = new FakeScaffoldRenderer();
   const moduleRef = await override(
     Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PolisClient)
@@ -64,7 +74,11 @@ export async function createApp(
       .overrideProvider(EvaluatorPins)
       .useValue(evaluators)
       .overrideProvider(Judges)
-      .useValue(judges),
+      .useValue(judges)
+      .overrideProvider(ScaffoldPins)
+      .useValue(scaffolds)
+      .overrideProvider(ScaffoldRenderer)
+      .useValue(renders),
   ).compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -84,6 +98,8 @@ export async function createApp(
     knowledgeBase,
     evaluators,
     judges,
+    scaffolds,
+    renders,
   };
 }
 

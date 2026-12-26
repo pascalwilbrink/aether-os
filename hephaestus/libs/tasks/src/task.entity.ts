@@ -16,6 +16,11 @@ export type ConcurrencyPolicy = ApiTypes.TaskConcurrency['policy'];
 /** A task's work context as stored: the optional owners filled in. */
 export type StoredWorkContext = Required<ApiTypes.TaskWorkContext>;
 
+/** `ApiTypes.TaskScaffold`, with its parameters as a plain object for TypeORM. */
+export type StoredScaffold = Omit<ApiTypes.TaskScaffold, 'parameters'> & {
+  parameters: object;
+};
+
 @Entity({ name: 'tasks' })
 @Unique('uq_tasks_organization_id_idempotency_key', [
   'organizationId',
@@ -35,7 +40,7 @@ export type StoredWorkContext = Required<ApiTypes.TaskWorkContext>;
 )
 @Check(
   'ck_tasks_failure_reason',
-  `failure_reason IS NULL OR failure_reason IN ('agent_failed', 'verification_failed', 'rejected', 'timeout', 'budget_exceeded', 'infrastructure', 'subtask_failed', 'access_denied', 'policy_denied')`,
+  `failure_reason IS NULL OR failure_reason IN ('agent_failed', 'verification_failed', 'rejected', 'timeout', 'budget_exceeded', 'infrastructure', 'subtask_failed', 'access_denied', 'policy_denied', 'scaffold_failed')`,
 )
 // Keyset pagination: a project's tasks, newest first.
 @Index('ix_tasks_project_id_created_at_id', ['projectId', 'createdAt', 'id'])
@@ -237,6 +242,13 @@ export class TaskEntity {
    */
   @Column({ type: 'jsonb', nullable: true })
   workContext: StoredWorkContext | null;
+
+  /**
+   * Its scaffold (../docs/archeion.md, Scaffolds on tasks), pinned when it
+   * was created: Archeion's exact version and parameters.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  scaffold: StoredScaffold | null;
 
   /** A succeeded task's outcome (docs/tasks.md, Primary artifact). */
   @Column({ type: 'uuid', nullable: true })

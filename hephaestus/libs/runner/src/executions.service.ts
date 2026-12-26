@@ -55,6 +55,7 @@ const TASK_FAILURE: Record<
   access_denied: 'access_denied',
   verification_failed: 'verification_failed',
   policy_denied: 'policy_denied',
+  scaffold_failed: 'scaffold_failed',
 };
 
 /**
@@ -558,6 +559,14 @@ export class ExecutionsService {
     repository: ApiTypes.ExecutionRepository,
   ): Promise<void> {
     await this.executions.update({ id: executionId }, { repository });
+  }
+
+  /** What the task's scaffold wrote (docs/archeion.md, Scaffolds on tasks). */
+  async recordScaffold(
+    executionId: string,
+    scaffold: ApiTypes.ExecutionScaffold,
+  ): Promise<void> {
+    await this.executions.update({ id: executionId }, { scaffold });
   }
 
   /** The trace the execution runs in (once its span started). */

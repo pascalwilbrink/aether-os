@@ -152,6 +152,7 @@ describe('Task templates (e2e)', () => {
       inputs: [{ name: 'issue', description: 'The issue', required: true }],
       acceptanceCriteria: [TESTS_PASS],
       review: { artifactKinds: ['json'], agent: null },
+      scaffold: null,
     });
     await owner
       .get(`${templates}/${created.id}`)

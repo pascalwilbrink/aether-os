@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Transactional, type ApiTypes } from '@hephaestus/core';
 import {
   EvaluatorPins,
+  ScaffoldPins,
   TaskContextSource,
   TasksService,
   type TaskResponse,
@@ -22,7 +23,9 @@ import { TaskTemplatesService } from './task-templates.service.js';
  * task's title, description, requirements, expected outcome,
  * constraints and deliverables, its agent the task's agent, and its
  * acceptance criteria and review kinds the task's, plus any the request
- * adds; it can't remove any. The version is pinned on the task.
+ * adds; it can't remove any. The version is pinned on the task, and so
+ * is its scaffold (an Archeion template, its parameters filled in from the
+ * inputs).
  */
 @Injectable()
 export class TemplatedTasksService {
@@ -31,6 +34,7 @@ export class TemplatedTasksService {
     private readonly tasks: TasksService,
     private readonly contextSource: TaskContextSource,
     private readonly evaluatorPins: EvaluatorPins,
+    private readonly scaffoldPins: ScaffoldPins,
   ) {}
 
   @Transactional()
@@ -81,6 +85,11 @@ export class TemplatedTasksService {
         : this.evaluatorPins.pin(organizationId, criteria);
     const templateCriteria = await pins(effective.acceptanceCriteria);
     const requestCriteria = await pins(request.acceptanceCriteria);
+    // Its scaffold, with the inputs filled in, pinned (docs/archeion.md).
+    const scaffold =
+      rendered.scaffold && !repeated
+        ? await this.scaffoldPins.pin(organizationId, rendered.scaffold)
+        : null;
     return this.tasks.create(
       organizationId,
       projectId,
@@ -125,6 +134,8 @@ export class TemplatedTasksService {
         acceptanceCriteria: templateCriteria,
       },
       pinned,
+      undefined,
+      scaffold,
     );
   }
 }

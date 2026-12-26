@@ -1,4 +1,7 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 import {
   unzipPackage,
@@ -18,6 +21,19 @@ export class FakePackageStore extends PackageStore {
     }
   >();
   readonly removed: string[] = [];
+  /** Renders kept in projects, with the token they were uploaded with. */
+  readonly projectFiles = new Map<
+    string,
+    {
+      organizationId: string;
+      projectId: string;
+      fileName: string;
+      zip: Uint8Array;
+      token: string;
+    }
+  >();
+  /** Loculus refusing the caller (no `file:write` in the project). */
+  refuseProjectFiles = false;
   down = false;
   private next = 0;
 
@@ -56,6 +72,30 @@ export class FakePackageStore extends PackageStore {
       return Promise.reject(new Error(`No file ${fileId}`));
     }
     return Promise.resolve(file.zip);
+  }
+
+  putInProject(
+    organizationId: string,
+    projectId: string,
+    fileName: string,
+    zip: Uint8Array,
+    _sha256: string,
+    token: string,
+  ): Promise<StoredPackage> {
+    if (this.down) return Promise.reject(this.unavailable());
+    if (this.refuseProjectFiles) {
+      return Promise.reject(new ForbiddenException('Loculus: refused (test).'));
+    }
+    this.next += 1;
+    const fileId = `00000000-0000-4000-9000-${String(this.next).padStart(12, '0')}`;
+    this.projectFiles.set(fileId, {
+      organizationId,
+      projectId,
+      fileName,
+      zip,
+      token,
+    });
+    return Promise.resolve({ fileId });
   }
 
   remove(_organizationId: string, fileId: string): Promise<void> {

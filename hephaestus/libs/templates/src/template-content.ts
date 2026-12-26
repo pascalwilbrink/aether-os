@@ -85,9 +85,18 @@ export function effectiveTemplate(
     );
   }
 
+  // One scaffold (../docs/archeion.md): the project's or the one it extends.
+  if (content.scaffold && base?.scaffold) {
+    throw new TemplateProblem(
+      'The template it extends has a scaffold already: a project template can’t name another',
+    );
+  }
+  const scaffold = content.scaffold ?? base?.scaffold ?? null;
+
   const declared = new Set(inputs.map((input) => input.name));
   const undeclared = [
     title,
+    ...(scaffold ? scaffoldTexts(scaffold) : []),
     ...textsOf({
       description,
       expectedOutcome,
@@ -130,6 +139,7 @@ export function effectiveTemplate(
       ],
       agent: content.review?.agent ?? base?.review.agent ?? null,
     },
+    scaffold,
   };
 }
 
@@ -142,6 +152,7 @@ export type RenderedTemplate = Pick<
   | 'expectedOutcome'
   | 'constraints'
   | 'deliverables'
+  | 'scaffold'
 >;
 
 /**
@@ -187,8 +198,58 @@ export function render(
       ...deliverable,
       description: fill(deliverable.description),
     })),
+    ...(template.scaffold
+      ? { scaffold: fillScaffold(template.scaffold, fill) }
+      : {}),
   };
 }
+
+/** A scaffold's text: its `path` and every string in its parameters. */
+function scaffoldTexts(scaffold: ApiTypes.TemplateScaffold): string[] {
+  const strings: string[] = scaffold.path ? [scaffold.path] : [];
+  const walk = (value: unknown): void => {
+    if (typeof value === 'string') strings.push(value);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') {
+      Object.values(value).forEach(walk);
+    }
+  };
+  walk(scaffold.parameters ?? {});
+  return strings;
+}
+
+/** The scaffold with its placeholders filled in (strings stay strings). */
+function fillScaffold(
+  scaffold: ApiTypes.TemplateScaffold,
+  fill: (text: string) => string,
+): ApiTypes.TaskScaffoldRequest {
+  const walk = (value: unknown): unknown => {
+    if (typeof value === 'string') return fill(value);
+    if (Array.isArray(value)) return value.map(walk);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, walk(item)]),
+      );
+    }
+    return value;
+  };
+  const path = scaffold.path ? fill(scaffold.path) : undefined;
+  if (path !== undefined && !SCAFFOLD_PATH.test(path)) {
+    throw new TemplateProblem(
+      `The scaffold's path with its inputs filled in (${path}) must be a relative path without ..`,
+    );
+  }
+  return {
+    ...scaffold,
+    ...(scaffold.parameters
+      ? { parameters: walk(scaffold.parameters) as Record<string, unknown> }
+      : {}),
+    ...(path ? { path } : {}),
+  };
+}
+
+/** `TaskScaffoldRequest.path`'s pattern in the contract. */
+const SCAFFOLD_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._/-]{1,200}$/;
 
 /** `second` after `first`, as paragraphs; whichever is given alone. */
 function appended(

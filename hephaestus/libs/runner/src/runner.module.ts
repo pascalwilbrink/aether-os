@@ -64,6 +64,12 @@ import { RepositoryCheckouts } from './repository-checkouts.js';
 import { SandboxFiles } from './sandbox-files.js';
 import { TaskInputs } from './task-inputs.js';
 import {
+  ArcheionScaffoldRenderer,
+  NoScaffoldRenderer,
+  ScaffoldRenderer,
+  TaskScaffolds,
+} from './task-scaffolds.js';
+import {
   HttpRepositoryTokens,
   NoRepositoryTokens,
   RepositoryTokens,
@@ -295,18 +301,33 @@ import {
       },
     },
     {
+      // Tasks' scaffolds are rendered by Archeion (docs/archeion.md).
+      provide: ScaffoldRenderer,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => {
+        const url = config.get('ARCHEION_URL', { infer: true });
+        return url
+          ? new ArcheionScaffoldRenderer(url)
+          : new NoScaffoldRenderer();
+      },
+    },
+    {
       provide: TaskInputs,
-      inject: [FileStore, ConfigService, TasksService],
+      inject: [FileStore, ConfigService, TasksService, ScaffoldRenderer],
       useFactory: (
         files: FileStore,
         config: ConfigService<Env, true>,
         tasks: TasksService,
-      ) =>
-        new TaskInputs(
+        renderer: ScaffoldRenderer,
+      ) => {
+        const maxBytes = config.get('TASK_FILE_MAX_BYTES', { infer: true });
+        return new TaskInputs(
           files,
-          config.get('TASK_FILE_MAX_BYTES', { infer: true }),
+          maxBytes,
           tasks,
-        ),
+          new TaskScaffolds(renderer, files, maxBytes),
+        );
+      },
     },
     { provide: GitClient, useFactory: () => new GitClient() },
     RepositoryCheckouts,

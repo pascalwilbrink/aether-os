@@ -21,6 +21,11 @@ import {
   KriterionEvaluatorPins,
   NoEvaluatorPins,
 } from './evaluator-pins.js';
+import {
+  ArcheionScaffoldPins,
+  NoScaffoldPins,
+  ScaffoldPins,
+} from './scaffold-pins.js';
 import { TaskQueue } from './task-queue.js';
 import { TasksService } from './tasks.service.js';
 
@@ -59,6 +64,17 @@ import { TasksService } from './tasks.service.js';
           : new NoEvaluatorPins();
       },
     },
+    {
+      // Scaffolds are Archeion's templates (../docs/archeion.md).
+      provide: ScaffoldPins,
+      inject: [ConfigService, ServiceTokens],
+      useFactory: (config: ConfigService<Env, true>, tokens: ServiceTokens) => {
+        const url = config.get('ARCHEION_URL', { infer: true });
+        return url
+          ? new ArcheionScaffoldPins(url, tokens)
+          : new NoScaffoldPins();
+      },
+    },
   ],
   exports: [
     TaskBudgetsService,
@@ -66,6 +82,7 @@ import { TasksService } from './tasks.service.js';
     TaskQueue,
     TaskContextSource,
     EvaluatorPins,
+    ScaffoldPins,
   ],
 })
 export class TasksModule {}

@@ -11,6 +11,7 @@ import { ProjectsService } from '@hephaestus/tenancy';
 import type { CreateTaskRequest } from './dto/create-task.request.js';
 import type { TaskResponse } from './dto/task.response.js';
 import { EvaluatorPins } from './evaluator-pins.js';
+import { ScaffoldPins } from './scaffold-pins.js';
 import { TaskBudgetInvalidError } from './task.errors.js';
 import { TaskContextSource, type PinnedKnowledge } from './task-context.js';
 import { TasksService } from './tasks.service.js';
@@ -31,6 +32,7 @@ export class TaskBudgetsService {
     private readonly projects: ProjectsService,
     private readonly contextSource: TaskContextSource,
     private readonly evaluatorPins: EvaluatorPins,
+    private readonly scaffoldPins: ScaffoldPins,
   ) {}
 
   /**
@@ -67,6 +69,11 @@ export class TaskBudgetsService {
     const acceptanceCriteria = repeated
       ? dto.acceptanceCriteria
       : await this.evaluatorPins.pin(organizationId, dto.acceptanceCriteria);
+    // A scaffold pins its exact version and parameters (docs/archeion.md).
+    const scaffold =
+      repeated || !dto.scaffold
+        ? null
+        : await this.scaffoldPins.pin(organizationId, dto.scaffold);
     const result = await this.tasks.create(
       organizationId,
       projectId,
@@ -75,6 +82,8 @@ export class TaskBudgetsService {
       idempotencyKey,
       undefined,
       context,
+      undefined,
+      scaffold,
     );
     if (result.created && budgetUsd !== null && callerToken) {
       // Pylon refusing or not answering rolls the task back.

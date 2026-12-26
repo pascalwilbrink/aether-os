@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { listAgents } from "@/lib/api/agora";
+import { scaffoldChoices } from "@/lib/api/archeion";
 import { listTaskTemplates } from "@/lib/api/hephaestus";
 import { ApiError } from "@/lib/api/http";
 import { listServiceAccounts } from "@/lib/api/pistis";
@@ -44,20 +45,29 @@ async function NewTask({ params, searchParams }: Props) {
     organizationId,
     `${path}/tasks/new`,
   );
-  const [agents, templates, serviceAccounts, grants, links, knowledge] =
-    await Promise.all([
-      listAgents(token, organizationId),
-      listTaskTemplates(token, organizationId, projectId),
-      orEmpty(listServiceAccounts(token, organizationId)),
-      listProjectMemberships(token, organizationId, projectId),
-      orUnavailable(listRepositoryLinks(token, organizationId, projectId)),
-      // What a new task can pin (Seshat); none when Seshat doesn't answer.
-      orUnavailable(
-        listKnowledgeItems(token, organizationId, projectId, {
-          status: "accepted",
-        }),
-      ),
-    ]);
+  const [
+    agents,
+    templates,
+    serviceAccounts,
+    grants,
+    links,
+    knowledge,
+    scaffolds,
+  ] = await Promise.all([
+    listAgents(token, organizationId),
+    listTaskTemplates(token, organizationId, projectId),
+    orEmpty(listServiceAccounts(token, organizationId)),
+    listProjectMemberships(token, organizationId, projectId),
+    orUnavailable(listRepositoryLinks(token, organizationId, projectId)),
+    // What a new task can pin (Seshat); none when Seshat doesn't answer.
+    orUnavailable(
+      listKnowledgeItems(token, organizationId, projectId, {
+        status: "accepted",
+      }),
+    ),
+    // What a task can be scaffolded from (Archeion); none when it doesn't answer.
+    scaffoldChoices(token, organizationId),
+  ]);
   const runnable = agents.items.filter(
     (agent) => agent.status === "active" && agent.latestVersionId,
   );
@@ -132,6 +142,7 @@ async function NewTask({ params, searchParams }: Props) {
             title,
             type,
           }))}
+          scaffolds={scaffolds}
           idempotencyKey={crypto.randomUUID()}
         />
       </section>

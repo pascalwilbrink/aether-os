@@ -2,6 +2,7 @@ import type { components as AgoraComponents } from "./generated/agora-api";
 import type { components, operations, paths } from "./generated/hephaestus-api";
 import type { components as EpistemeComponents } from "./generated/episteme-api";
 import type { components as KriterionComponents } from "./generated/kriterion-api";
+import type { components as ArcheionComponents } from "./generated/archeion-api";
 import type { components as PylonComponents } from "./generated/pylon-api";
 import type { components as ThemisComponents } from "./generated/themis-api";
 
@@ -30,6 +31,8 @@ export type Workspace = ApiSchema<"WorkspaceResponse">;
 export type Task = ApiSchema<"TaskResponse">;
 export type TaskStatus = ApiSchema<"TaskStatus">;
 export type Execution = ApiSchema<"ExecutionResponse">;
+export type TaskScaffold = ApiSchema<"TaskScaffold">;
+export type ExecutionScaffold = ApiSchema<"ExecutionScaffold">;
 /** A person's session with an agent or a council (docs/interaction.md, docs/councils.md). */
 export type AgentSession = ApiSchema<"SessionResponse">;
 export type AgentSessionMessage = ApiSchema<"SessionMessage">;
@@ -90,3 +93,8 @@ export type KnowledgeReview = EpistemeSchema<"KnowledgeReviewResponse">;
 export type KnowledgeAuditEntry = EpistemeSchema<"KnowledgeAuditEntry">;
 export type ConceptSummary = EpistemeSchema<"ConceptSummary">;
 export type Concept = EpistemeSchema<"ConceptResponse">;
+
+/** Archeion's types (templates and starter kits), from ../contracts/archeion.openapi.yaml. */
+export type ArcheionSchemas = ArcheionComponents["schemas"];
+export type CatalogTemplate = ArcheionSchemas["TemplateResponse"];
+export type CatalogStarterKit = ArcheionSchemas["StarterKitResponse"];

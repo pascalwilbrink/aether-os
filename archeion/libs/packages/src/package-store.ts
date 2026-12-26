@@ -1,9 +1,15 @@
-import { Logger, ServiceUnavailableException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 import {
   createLoculusHttpClient,
   fetchFailure,
   LoculusApi,
+  ProblemException,
   type ServiceTokens,
 } from '@archeion/core';
 
@@ -37,6 +43,20 @@ export abstract class PackageStore {
 
   /** Its bytes (rendering and composing read packages). */
   abstract get(organizationId: string, fileId: string): Promise<Uint8Array>;
+
+  /**
+   * Keeps a render's zip as a file of a project, uploaded with the
+   * caller's own token (Loculus checks `file:write` there): its refusals
+   * are passed on (403, 404, its 409s).
+   */
+  abstract putInProject(
+    organizationId: string,
+    projectId: string,
+    fileName: string,
+    zip: Uint8Array,
+    sha256: string,
+    callerToken: string,
+  ): Promise<StoredPackage>;
 }
 
 const unavailable = (reason: string) =>
@@ -58,6 +78,9 @@ export class UnconfiguredPackageStore extends PackageStore {
   get(): Promise<Uint8Array> {
     return Promise.reject(unavailable('LOCULUS_URL is not set'));
   }
+  putInProject(): Promise<StoredPackage> {
+    return Promise.reject(unavailable('LOCULUS_URL is not set'));
+  }
 }
 
 interface Answer<T> {
@@ -77,9 +100,9 @@ export class LoculusPackageStore extends PackageStore {
   private readonly client: ReturnType<typeof createLoculusHttpClient>;
 
   constructor(
-    baseUrl: string,
+    private readonly baseUrl: string,
     private readonly tokens: ServiceTokens,
-    timeoutMs = 5000,
+    private readonly timeoutMs = 5000,
     private readonly uploadTimeoutMs = 60_000,
   ) {
     super();
@@ -139,6 +162,102 @@ export class LoculusPackageStore extends PackageStore {
       throw unavailable("Loculus didn't keep the upload");
     }
     return { fileId };
+  }
+
+  async putInProject(
+    organizationId: string,
+    projectId: string,
+    fileName: string,
+    zip: Uint8Array,
+    sha256: string,
+    callerToken: string,
+  ): Promise<StoredPackage> {
+    const client = createLoculusHttpClient({
+      baseUrl: this.baseUrl,
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: AbortSignal.timeout(this.timeoutMs) }),
+      auth: () => callerToken,
+    });
+    const path = { organizationId, projectId };
+    const declared = this.passedOn(
+      await this.attempt(() =>
+        LoculusApi.createFile({
+          client,
+          path,
+          body: {
+            fileName,
+            contentType: 'application/zip',
+            sizeBytes: zip.byteLength,
+            sha256,
+          },
+        }),
+      ),
+    );
+    await this.upload(declared.upload, zip);
+    const completed = this.passedOn(
+      await this.attempt(() =>
+        LoculusApi.completeFile({
+          client,
+          path: { ...path, fileId: declared.file.id },
+        }),
+      ),
+    );
+    if (completed.status !== 'available') {
+      throw unavailable("Loculus didn't keep the upload");
+    }
+    return { fileId: declared.file.id };
+  }
+
+  private async upload(
+    upload: { url: string; method: string; headers?: Record<string, string> },
+    zip: Uint8Array,
+  ): Promise<void> {
+    let uploaded: Response;
+    try {
+      uploaded = await fetch(upload.url, {
+        method: upload.method,
+        headers: upload.headers,
+        body: new Blob([zip as Uint8Array<ArrayBuffer>]),
+        signal: AbortSignal.timeout(this.uploadTimeoutMs),
+      });
+    } catch (error) {
+      throw unavailable(`the storage didn't answer: ${fetchFailure(error)}`);
+    }
+    if (!uploaded.ok) {
+      this.logger.warn(`The storage answered ${uploaded.status}`);
+      throw unavailable(`the storage answered ${uploaded.status}`);
+    }
+  }
+
+  /** One request with the caller's token: no renewing it, no retry. */
+  private async attempt<T>(
+    request: () => Promise<Answer<T>>,
+  ): Promise<Answer<T> & { response: Response }> {
+    const answer = await request().catch((error: unknown): Answer<T> => ({
+      error,
+    }));
+    if (!answer.response) {
+      const reason = fetchFailure(answer.error);
+      this.logger.warn(`Loculus didn't answer: ${reason}`);
+      throw unavailable(reason);
+    }
+    return { ...answer, response: answer.response };
+  }
+
+  /** Loculus's answer, its refusals of the caller passed on. */
+  private passedOn<T>(answer: Answer<T> & { response: Response }): T {
+    const { status } = answer.response;
+    if (answer.response.ok && answer.data !== undefined) {
+      return answer.data;
+    }
+    const problem = (answer.error ?? {}) as { code?: string; detail?: string };
+    const detail = `Loculus: ${problem.detail ?? `it answered ${status}`}`;
+    if (status === 401 || status === 403) throw new ForbiddenException(detail);
+    if (status === 404) throw new NotFoundException(detail);
+    if (status === 409 && problem.code) {
+      throw new ProblemException(409, problem.code, detail);
+    }
+    return this.fail(status);
   }
 
   async download(

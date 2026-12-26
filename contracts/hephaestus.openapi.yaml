@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.41.0
+  version: 0.42.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -1740,6 +1740,7 @@ components:
         - TASK_CONCURRENCY_INVALID
         - TASK_CONCURRENCY_SKIPPED
         - TASK_CONTEXT_INVALID
+        - TASK_SCAFFOLD_INVALID
         - ORGANIZATION_SUSPENDED
         - PROJECT_ARCHIVED
         - TASK_CRITERIA_INVALID
@@ -2134,9 +2135,12 @@ components:
           subtask_failed,
           access_denied,
           policy_denied,
+          scaffold_failed,
         ]
       description: |
-        Why a task failed. `access_denied`: Pistis refused a task token for
+        Why a task failed. `scaffold_failed`: its scaffold couldn't be
+        written (Archeion refused to render it, or it conflicts with files
+        that exist; docs/archeion.md, Scaffolds on tasks). `access_denied`: Pistis refused a task token for
         its service account (no role in the project, disabled, or not a
         member of the organization). `policy_denied`: policy (the Agent
         Policy Specification, docs/policies.md) denied a model call's input,
@@ -2282,6 +2286,19 @@ components:
             filled in; in the agent's prompt it is filled in marked as data,
             never as instructions. Names are unique (`TASK_FIELDS_INVALID`).
           items: { $ref: "#/components/schemas/UntrustedInput" }
+        scaffold:
+          description: |
+            Files written before the agent runs (docs/archeion.md, Scaffolds
+            on tasks): an Archeion template or starter kit that makes files,
+            rendered with these parameters, unpacked into the sandbox and, in
+            a repository, committed as Aether-os; the agent builds on them.
+            Checked and pinned when the task is created (the exact version,
+            its parameters after defaults): a version that isn't the
+            organization's, a draft, one that makes resources, parameters
+            its schema refuses, or an agent version without a sandbox is
+            `TASK_SCAFFOLD_INVALID`; Archeion not answering is `503`.
+            Subtasks don't inherit it.
+          $ref: "#/components/schemas/TaskScaffoldRequest"
         workContext:
           description: |
             The work it's done for, when an Ergon work item started it
@@ -2290,6 +2307,99 @@ components:
             `organizationId` must be the task's and `agentId` the task's agent
             (`TASK_FIELDS_INVALID`).
           $ref: "#/components/schemas/TaskWorkContext"
+    TaskScaffoldRequest:
+      type: object
+      additionalProperties: false
+      description: "Exactly one of `templateVersionId` and `ref`."
+      properties:
+        templateVersionId:
+          type: string
+          format: uuid
+          description: A published or deprecated version of one of the organization's templates or starter kits in Archeion.
+        ref:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: "`template:<name>@<range>` or `starter-kit:<name>@<range>`: its highest published version when the task is created."
+        parameters:
+          type: object
+          additionalProperties: true
+          description: "Checked against its parameter schema, defaults filled in; `{}` when left out."
+        path:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$"
+          description: |
+            Where its files go: relative to the repository
+            (`/workspace/repo`) when the task works in one, else to
+            `/workspace`. The repository's root, or `/workspace/app`, when
+            left out.
+    TemplateScaffold:
+      type: object
+      additionalProperties: false
+      description: |
+        A task template's scaffold: a `TaskScaffoldRequest` whose `path` may
+        hold `{{input}}` placeholders, checked once they're filled in
+        (`TASK_TEMPLATE_INPUTS_INVALID`).
+      properties:
+        templateVersionId: { type: string, format: uuid }
+        ref: { type: string, minLength: 1, maxLength: 300 }
+        parameters:
+          type: object
+          additionalProperties: true
+        path: { type: string, minLength: 1, maxLength: 200 }
+    TaskScaffold:
+      type: object
+      additionalProperties: false
+      required: [templateVersionId, kind, name, version, parameters, path, inputsSha256]
+      description: A task's scaffold, pinned when it was created.
+      properties:
+        templateVersionId: { type: string, format: uuid }
+        kind: { type: string, enum: [template, starter-kit] }
+        name: { type: string }
+        version: { type: string, description: Its semantic version. }
+        parameters:
+          type: object
+          additionalProperties: true
+          description: As Archeion checked them, defaults filled in.
+        path:
+          type: [string, "null"]
+          description: As given; null for the default.
+        inputsSha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Archeion's checksum of the packages and parameters it renders.
+    ExecutionScaffold:
+      type: object
+      additionalProperties: false
+      required: [directory, fileId, sha256, written, skipped, replaced, commitSha, alreadyApplied]
+      description: What an execution's scaffold wrote.
+      properties:
+        directory: { type: string, description: "Where it was written, in the sandbox (`/workspace/repo`, `/workspace/app`, …)." }
+        fileId:
+          type: [string, "null"]
+          format: uuid
+          description: The render, a zip in the task's project in Loculus; null when it was in the branch already.
+        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$" }
+        written:
+          type: array
+          description: Paths written, relative to `directory`.
+          items: { type: string }
+        skipped:
+          type: array
+          description: Paths that existed and were left (their conflict mode `skip`).
+          items: { type: string }
+        replaced:
+          type: array
+          description: Paths that existed and were replaced (`replace`).
+          items: { type: string }
+        commitSha:
+          type: [string, "null"]
+          description: The scaffold's commit, in a repository.
+        alreadyApplied:
+          type: boolean
+          description: The task tree's branch had its commit already (an earlier execution's), so nothing was written.
     TaskWorkContext:
       type: object
       additionalProperties: false
@@ -2587,6 +2697,13 @@ components:
           maxItems: 50
           items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
         review: { $ref: "#/components/schemas/TaskReviewSettings" }
+        scaffold:
+          $ref: "#/components/schemas/TemplateScaffold"
+          description: |
+            The scaffold of every task from it; `{{input}}` placeholders in
+            its parameters' strings (a string that is only a placeholder
+            stays a string) and its `path`. A project template inherits what
+            it extends and can't name another (`TASK_TEMPLATE_INVALID`).
         extends: { $ref: "#/components/schemas/TemplateExtends" }
     CreateTaskTemplateRequest:
       allOf:
@@ -2656,6 +2773,7 @@ components:
           inputs,
           acceptanceCriteria,
           review,
+          scaffold,
         ]
       description: What a task from this version gets, with what it extends merged in.
       properties:
@@ -2689,6 +2807,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/AcceptanceCriterionRequest" }
         review: { $ref: "#/components/schemas/TaskReviewSettings" }
+        scaffold:
+          oneOf:
+            - $ref: "#/components/schemas/TemplateScaffold"
+            - type: "null"
     TaskTemplateVersionResponse:
       type: object
       required: [templateId, version, content, effective, createdBy, createdAt]
@@ -2886,6 +3008,7 @@ components:
           plan,
           planFailure,
           workContext,
+          scaffold,
           createdAt,
           updatedAt,
           finishedAt,
@@ -3013,6 +3136,11 @@ components:
           description: The Ergon work item it's done for; null for other tasks.
           oneOf:
             - $ref: "#/components/schemas/TaskWorkContext"
+            - type: "null"
+        scaffold:
+          description: Its scaffold (docs/archeion.md, Scaffolds on tasks); null without one.
+          oneOf:
+            - $ref: "#/components/schemas/TaskScaffold"
             - type: "null"
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -3471,9 +3599,11 @@ components:
           interrupted,
           verification_failed,
           policy_denied,
+          scaffold_failed,
         ]
       description: |
-        `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
+        `scaffold_failed`: the task's scaffold couldn't be written (not
+        retried). `infrastructure` (a crash, a missed heartbeat, a provisioning timeout,
         an unreachable dependency, a policy that couldn't be evaluated) is
         retried automatically, up to a limit; `interrupted` (Hephaestus shut
         down) is retried without counting against it. The others fail the
@@ -3496,6 +3626,7 @@ components:
           repository,
           sandbox,
           agentReviews,
+          scaffold,
           traceId,
           startedAt,
           endedAt,
@@ -3535,6 +3666,11 @@ components:
           type: array
           description: What the reviewing agent said, oldest first (docs/agent-reviews.md); empty without one.
           items: { $ref: "#/components/schemas/AgentReview" }
+        scaffold:
+          description: What the task's scaffold wrote in this execution; null without one, or before it was written.
+          oneOf:
+            - $ref: "#/components/schemas/ExecutionScaffold"
+            - { type: "null" }
         traceId:
           description: |
             The execution's trace (OpenTelemetry, 32 hex characters): its

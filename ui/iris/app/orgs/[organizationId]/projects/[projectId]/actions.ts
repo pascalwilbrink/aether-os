@@ -24,6 +24,7 @@ import { parseLimit } from "@/lib/budgets";
 import { contentTypeFor, inputFilesProblem, pickedFiles } from "@/lib/files";
 import { valuesOf } from "@/lib/forms";
 import { briefFromForm } from "@/lib/task-brief";
+import { scaffoldFromForm } from "@/lib/scaffolds";
 import { taskContextOf } from "@/lib/tasks";
 
 /** What a form shows after a failed submit. */
@@ -78,6 +79,10 @@ export async function createTaskAction(
   if ("error" in brief) {
     return { error: brief.error, values };
   }
+  const scaffold = scaffoldFromForm(values as Record<string, string>);
+  if ("error" in scaffold) {
+    return { error: scaffold.error, values };
+  }
   const picked = pickedFiles<File>(form.getAll("inputFiles"));
   const problem = inputFilesProblem(picked);
   if (problem) {
@@ -116,6 +121,7 @@ export async function createTaskAction(
           ...(budget.limitUsd === null ? {} : { budgetUsd: budget.limitUsd }),
           ...(inputFiles.length > 0 ? { inputFiles } : {}),
           ...(context.context.length > 0 ? { context: context.context } : {}),
+          ...scaffold,
         },
         text(form, "idempotencyKey"),
       )

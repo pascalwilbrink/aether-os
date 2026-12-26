@@ -8,11 +8,13 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
+import { unzipPackage } from '@archeion/packages';
+
 import {
   entitiesTemplate,
   resourceTemplate,
 } from '../libs/packages/src/testing/packages.js';
-import { asMember, createApp, type Client } from './app.js';
+import { asMember, asPlatform, createApp, type Client } from './app.js';
 import type { FakePackageStore } from './fake-package-store.js';
 import { tokens } from './tokens.js';
 
@@ -334,6 +336,102 @@ describe('Compositions and renders (e2e)', () => {
         source: { versionId: kit.versionId, ref: 'template:project@^1' },
       })
       .expect(400);
+  });
+
+  it('keeps a render as a zip in a project, with the caller’s token (a scaffold)', async () => {
+    const { kit, entities } = await catalog();
+    const projectId = uuidv7();
+    const rendered = await member
+      .post(`${base()}/renders?as=zip`)
+      .send({
+        source: { versionId: entities.versionId },
+        parameters: { appName: 'Shop', withTests: false },
+        projectId,
+      })
+      .expect(200);
+    const archive = rendered.body.archive as {
+      fileId: string;
+      sha256: string;
+      fileName: string;
+    };
+    expect(archive).toEqual({
+      fileId: expect.any(String),
+      projectId,
+      fileName: 'laravel-entities-1.0.0.zip',
+      sizeBytes: expect.any(Number),
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+    expect(rendered.body.files[0]).not.toHaveProperty('content');
+    const kept = store.projectFiles.get(archive.fileId);
+    expect(kept).toMatchObject({ organizationId, projectId });
+    // Uploaded as the caller: Loculus checks file:write in the project.
+    expect(kept?.token).toMatch(/^ey[\w-]+\.[\w-]+\.[\w-]+$/);
+    expect([...unzipPackage(kept!.zip).keys()].sort()).toEqual(
+      (rendered.body.files as { path: string }[]).map((f) => f.path).sort(),
+    );
+
+    // The same render twice is the same zip.
+    const again = await member
+      .post(`${base()}/renders?as=zip`)
+      .send({
+        source: { versionId: entities.versionId },
+        parameters: { appName: 'Shop', withTests: false },
+        projectId,
+      })
+      .expect(200);
+    expect(again.body.archive.sha256).toBe(archive.sha256);
+
+    // A kit making resources isn't files.
+    const withResources = await member
+      .post(`${base()}/renders?as=zip`)
+      .send({
+        source: { versionId: kit.versionId },
+        parameters: { name: 'web shop' },
+        projectId,
+      })
+      .expect(409);
+    expect(withResources.body.code).toBe('RENDER_FAILED');
+
+    // projectId only with as=zip, and as=zip needs one.
+    await member
+      .post(`${base()}/renders?as=zip`)
+      .send({ source: { versionId: entities.versionId } })
+      .expect(400);
+    await member
+      .post(`${base()}/renders`)
+      .send({ source: { versionId: entities.versionId }, projectId })
+      .expect(400);
+
+    // Loculus refusing the caller is passed on.
+    store.refuseProjectFiles = true;
+    await member
+      .post(`${base()}/renders?as=zip`)
+      .send({
+        source: { versionId: entities.versionId },
+        parameters: { appName: 'Shop' },
+        projectId,
+      })
+      .expect(403);
+  });
+
+  it('lets platform services compose (Hephaestus checking a scaffold), not render', async () => {
+    const { entities } = await catalog();
+    const hephaestus = await asPlatform(app, ['platform:read']);
+    const composed = await hephaestus
+      .post(`${base()}/compositions`)
+      .send({
+        source: { versionId: entities.versionId },
+        parameters: { appName: 'Shop' },
+      })
+      .expect(200);
+    expect(composed.body.nodes[0]).toMatchObject({
+      versionId: entities.versionId,
+      status: 'published',
+    });
+    await hephaestus
+      .post(`${base()}/renders`)
+      .send({ source: { versionId: entities.versionId } })
+      .expect(403);
   });
 
   it('is a 503 when Loculus doesn’t answer', async () => {

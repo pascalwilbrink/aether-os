@@ -86,6 +86,7 @@ const FAILURE_REASONS: Record<
   subtask_failed: 'one of its subtasks failed',
   access_denied: "its service account isn't allowed to run it",
   policy_denied: 'a policy stopped it',
+  scaffold_failed: "its scaffold couldn't be written",
 };
 
 const BUDGET_SCOPES: Record<Hephaestus['task.paused']['scope'], string> = {
