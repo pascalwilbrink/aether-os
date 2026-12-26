@@ -78,7 +78,7 @@ describe('applicationSteps', () => {
       }),
     ).toThrow(/nothing to link/);
     expect(() =>
-      applicationSteps(plan([step('x', 'kairos', 'automation')]), {}),
+      applicationSteps(plan([step('x', 'themis', 'policy-set')]), {}),
     ).toThrow(/can't apply/);
   });
 });

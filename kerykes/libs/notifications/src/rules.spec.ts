@@ -553,4 +553,37 @@ describe('notification rules', () => {
       expect(body).not.toContain('secret-file');
     });
   });
+
+  describe('plan applications', () => {
+    it('tells whoever applied a plan it stopped, with the step and code only', () => {
+      const plan = planFor(
+        {
+          ...event('plan-application.stopped', {
+            applicationId: 'app-1',
+            planId: 'plan-1',
+            userId: 'olga',
+            projectId: null,
+            taskId: null,
+            stoppedAt: 'builder',
+            code: 'AGENT_VERSION_INVALID',
+          }),
+          projectId: null,
+          aggregateVersion: 3,
+        },
+        'initium',
+      )!;
+      expect(plan).toMatchObject({
+        type: 'plan_application_stopped',
+        projectId: null,
+        audience: { kind: 'user', sub: 'olga' },
+        requires: { organization: 'org:template:read' },
+        groupKey: 'plan-application:app-1:3',
+        email: true,
+      });
+      expect(plan.link).toMatch(/\/catalog\/plans\/plan-1$/);
+      expect(plan.render(null).body).toContain(
+        'builder step (AGENT_VERSION_INVALID)',
+      );
+    });
+  });
 });

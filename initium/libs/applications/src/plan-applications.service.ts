@@ -349,6 +349,16 @@ export class PlanApplicationsService {
         );
         return;
       }
+      case 'kairos/automation': {
+        step.resourceId = await this.gateway.createAutomation(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          request,
+        );
+        return;
+      }
       case 'proxenos/repository-link': {
         step.resourceId = await this.gateway.linkRepository(
           token,

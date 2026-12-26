@@ -36,6 +36,12 @@ export class FakePlanGateway implements PlanGateway {
     serviceAccountId: string;
     role: string;
   }[] = [];
+  readonly automations: {
+    id: string;
+    projectId: string;
+    createdBy: string;
+    body: Record<string, unknown>;
+  }[] = [];
   readonly tokens: string[] = [];
   agentCopyLag = 0;
   private readonly failures = new Map<Method, ProblemException | 'down'>();
@@ -157,6 +163,27 @@ export class FakePlanGateway implements PlanGateway {
       const granted = { id: randomUUID(), projectId, serviceAccountId, role };
       this.roles.push(granted);
       return granted.id;
+    });
+  }
+
+  createAutomation(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createAutomation', token, () => {
+      const existing = this.automations.find(
+        (a) =>
+          a.projectId === projectId &&
+          a.createdBy === principal &&
+          a.body.name === body.name,
+      );
+      if (existing) return existing.id;
+      const made = { id: randomUUID(), projectId, createdBy: principal, body };
+      this.automations.push(made);
+      return made.id;
     });
   }
 

@@ -60,7 +60,7 @@ export const zApplicationStepStatus = z.enum(['pending', 'done', 'failed']);
 
 export const zApplicationStep = z.object({
   key: z.string(),
-  service: z.enum(['polis', 'agora', 'hephaestus', 'proxenos']),
+  service: z.enum(['polis', 'agora', 'hephaestus', 'proxenos', 'kairos']),
   type: z.string(),
   status: zApplicationStepStatus,
   resourceId: z.string().nullable(),

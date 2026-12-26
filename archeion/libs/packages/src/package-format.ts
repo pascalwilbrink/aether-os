@@ -35,4 +35,5 @@ export interface PackageProblem {
 export const RESOURCE_TYPES: Readonly<Record<string, readonly string[]>> = {
   polis: ['department', 'team', 'project'],
   agora: ['agent'],
+  kairos: ['automation'],
 };

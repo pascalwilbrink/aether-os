@@ -344,3 +344,74 @@ export function kitWithSetup(
     },
   ];
 }
+
+/** An automation starting the builder agent on work it's made responsible for. */
+export function automationTemplate(
+  name = 'builder-work',
+  version = '1.0.0',
+): PackageFileInput[] {
+  return [
+    {
+      path: 'archeion.yaml',
+      content: [
+        'apiVersion: archeion.aether-os.dev/v1',
+        'kind: Template',
+        'metadata:',
+        `  name: ${name}`,
+        `  version: ${version}`,
+        'spec:',
+        '  parameters:',
+        '    schema: schema.json',
+        '  resource:',
+        '    service: kairos',
+        '    type: automation',
+        '    key: work',
+        '    request: automation.yaml.hbs',
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+    { path: 'schema.json', content: SCHEMA, encoding: 'utf8' },
+    {
+      path: 'automation.yaml.hbs',
+      content: [
+        'name: Work for the {{name}} builder',
+        'trigger:',
+        '  type: ergon.work-assigned',
+        '  agentId: \'{{ref "builder" "id"}}\'',
+        'action: {}',
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+  ];
+}
+
+/** A starter kit with the builder agent and the automation starting it on work. */
+export function kitWithAutomation(name = 'team'): PackageFileInput[] {
+  return [
+    {
+      path: 'archeion.yaml',
+      content: [
+        'apiVersion: archeion.aether-os.dev/v1',
+        'kind: StarterKit',
+        'metadata:',
+        `  name: ${name}`,
+        '  version: 1.0.0',
+        'spec:',
+        '  parameters:',
+        '    schema: schema.json',
+        '  dependencies:',
+        '    - key: builder',
+        "      ref: 'template:builder-agent@^1'",
+        '      inherit: [name]',
+        '    - key: work',
+        "      ref: 'template:builder-work@^1'",
+        '      inherit: [name]',
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+    { path: 'schema.json', content: SCHEMA, encoding: 'utf8' },
+  ];
+}

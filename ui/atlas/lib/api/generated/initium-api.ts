@@ -403,10 +403,10 @@ export interface components {
             /** @description The plan's step key; `repository` for the repository link. */
             key: string;
             /** @enum {string} */
-            service: "polis" | "agora" | "hephaestus" | "proxenos";
+            service: "polis" | "agora" | "hephaestus" | "proxenos" | "kairos";
             type: string;
             status: components["schemas"]["ApplicationStepStatus"];
-            /** @description What it made (the department, team, project, agent, task or repository link); null until it's done. */
+            /** @description What it made (the department, team, project, agent, automation, task or repository link); null until it's done. */
             resourceId: string | null;
             /** @description An agent step's first version, once made. */
             versionId?: string | null;

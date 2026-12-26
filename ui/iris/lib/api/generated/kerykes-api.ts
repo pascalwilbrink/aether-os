@@ -185,10 +185,12 @@ export interface components {
          *     `knowledge-resource.review-due`), `knowledge_expired`
          *     (`knowledge-resource.expired`) and `knowledge_indexing_failed`
          *     (Seshat couldn't index its published version,
-         *     `knowledge-version.indexing-failed`).
+         *     `knowledge-version.indexing-failed`); and for whoever applied a
+         *     provisioning plan (Initium), `plan_application_stopped` (it stopped
+         *     at a step, `plan-application.stopped`).
          * @enum {string}
          */
-        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed";
+        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped";
         NotificationResponse: {
             /** Format: uuid */
             id: string;

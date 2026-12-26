@@ -59,6 +59,9 @@ export const EPISTEME_SUBSCRIPTIONS = [
   'knowledge-version.indexing-failed',
 ] as const;
 
+/** Initium's events that need people: a plan application that stopped (docs/archeion.md). */
+export const INITIUM_SUBSCRIPTIONS = ['plan-application.stopped'] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -75,7 +78,7 @@ export const EPISTEME_SUBSCRIPTIONS = [
       ],
     }),
     // Consumes Polis's, Hephaestus's, Pylon's, Ergon's, Kairos's and
-    // Episteme's events (kerykes.<producer>-events: inbox, retries,
+    // Episteme's and Initium's events (kerykes.<producer>-events: inbox, retries,
     // dead-lettering). Kerykes publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
@@ -87,6 +90,7 @@ export const EPISTEME_SUBSCRIPTIONS = [
         ergon: ERGON_SUBSCRIPTIONS,
         kairos: KAIROS_SUBSCRIPTIONS,
         episteme: EPISTEME_SUBSCRIPTIONS,
+        initium: INITIUM_SUBSCRIPTIONS,
       },
       rabbitmq: {
         inject: [ConfigService],

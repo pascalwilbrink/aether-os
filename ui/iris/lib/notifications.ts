@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   knowledge_review_due: "Knowledge",
   knowledge_expired: "Knowledge",
   knowledge_indexing_failed: "Knowledge",
+  plan_application_stopped: "Plan",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;
@@ -56,7 +57,8 @@ export function inboxFilter(
 }
 
 type EmailDelivery = components["schemas"]["EmailDelivery"];
-type SetPreferences = components["schemas"]["SetNotificationPreferencesRequest"];
+type SetPreferences =
+  components["schemas"]["SetNotificationPreferencesRequest"];
 
 /** Each type, in a sentence, for the preferences page. */
 export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
@@ -66,7 +68,8 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
     task_succeeded: "A task you started finished",
     task_paused: "A task paused because a budget ran out",
     budget_threshold: "A budget is nearly used",
-    membership_granted: "You were given access to the organization or a project",
+    membership_granted:
+      "You were given access to the organization or a project",
     plan_review_requested: "A council's plan waits for you",
     work_assigned: "You were assigned work",
     work_review_requested: "Work waits for your review",
@@ -76,6 +79,7 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
     knowledge_review_due: "Knowledge you own is due for review",
     knowledge_expired: "Knowledge you own expired",
     knowledge_indexing_failed: "Knowledge you own couldn't be indexed",
+    plan_application_stopped: "A provisioning plan you applied stopped",
   };
 
 /** Every type, in the contract's order. */

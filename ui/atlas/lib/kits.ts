@@ -133,6 +133,7 @@ export function stepLabel(step: { service: string; type: string }): string {
     "hephaestus/task":
       "Setup task: writes the files, then an agent finishes the work",
     "proxenos/repository-link": "Repository linked to the project",
+    "kairos/automation": "Automation in the project",
     "polis/project-role":
       "The setup task’s service account made an editor of the project",
   };

@@ -69,4 +69,17 @@ export abstract class PlanGateway {
     serviceAccountId: string,
     role: string,
   ): Promise<string>;
+
+  /**
+   * The automation's ID, in the project (Kairos has no idempotency key):
+   * one with the same name that `principal` made there is taken over, so a
+   * step whose answer was lost doesn't make a second.
+   */
+  abstract createAutomation(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string>;
 }

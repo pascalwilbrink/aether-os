@@ -9,6 +9,7 @@ import {
   zCreateAgentRequest,
   zCreateAgentVersionRequest,
 } from './agora/generated/zod.gen.js';
+import { zAutomationRequest } from './kairos/generated/zod.gen.js';
 import {
   zCreateDepartmentRequest,
   zCreateProjectRequest,
@@ -27,4 +28,13 @@ export const OWNER_REQUESTS = {
       .extend({ version: zCreateAgentVersionRequest.strict().optional() })
       .strict(),
   },
+  kairos: {
+    // An automation in the plan's project (its step's `projectId`).
+    automation: zAutomationRequest.strict(),
+  },
 } as const;
+
+/** Resources that belong to a project: their steps carry the plan's. */
+export const PROJECT_RESOURCES: Readonly<Record<string, readonly string[]>> = {
+  kairos: ['automation'],
+};

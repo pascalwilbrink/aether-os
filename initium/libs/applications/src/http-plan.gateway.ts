@@ -11,9 +11,11 @@ import {
   createAgoraHttpClient,
   createArcheionHttpClient,
   createHephaestusHttpClient,
+  createKairosHttpClient,
   createPolisHttpClient,
   createProxenosHttpClient,
   HephaestusApi,
+  KairosApi,
   PolisApi,
   ProxenosApi,
 } from '@initium/core';
@@ -57,6 +59,7 @@ export class HttpPlanGateway extends PlanGateway {
       Hephaestus: timed(options.hephaestusUrl, createHephaestusHttpClient),
       Proxenos: timed(options.proxenosUrl, createProxenosHttpClient),
       Polis: timed(options.polisUrl, createPolisHttpClient),
+      Kairos: timed(options.kairosUrl, createKairosHttpClient),
     };
   }
 
@@ -213,6 +216,41 @@ export class HttpPlanGateway extends PlanGateway {
         cursor = page.nextCursor;
       }
     }
+  }
+
+  async createAutomation(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const name = (body as { name?: unknown }).name;
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Kairos', token, (client, auth) =>
+        KairosApi.listAutomations({
+          client,
+          auth,
+          path: { organizationId, projectId },
+          query: { limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) => item.name === name && item.createdBy === principal,
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const automation = await this.call('Kairos', token, (client, auth) =>
+      KairosApi.createAutomation({
+        client,
+        auth,
+        path: { organizationId, projectId },
+        body: body as unknown as KairosApi.AutomationRequest,
+      }),
+    );
+    return automation.id;
   }
 
   private call<T>(

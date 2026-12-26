@@ -69,11 +69,11 @@ export type ApplicationStep = {
    * The plan's step key; `repository` for the repository link.
    */
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos';
+  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos';
   type: string;
   status: ApplicationStepStatus;
   /**
-   * What it made (the department, team, project, agent, task or repository link); null until it's done.
+   * What it made (the department, team, project, agent, automation, task or repository link); null until it's done.
    */
   resourceId: string | null;
   /**

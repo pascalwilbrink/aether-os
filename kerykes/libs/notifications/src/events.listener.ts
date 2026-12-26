@@ -53,6 +53,11 @@ export class EventsListener {
     await this.notifications.notify('episteme', event);
   }
 
+  @OnDomainEvent('initium.plan-application.stopped')
+  async onInitiumEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('initium', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   @OnDomainEvent('polis.person-invitation.accepted')

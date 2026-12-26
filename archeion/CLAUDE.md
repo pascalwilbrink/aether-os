@@ -81,8 +81,8 @@ Validated at startup (`libs/core/src/config/env.ts`, `archeionConfigModule()`); 
 1. Contract and catalog (templates, starter kits, versions, packages in Loculus, events). **Built.**
 2. Rendering and composition, the examples (`examples/`) and the seed. **Built** (renders kept as a zip in Loculus come with step 3).
 3. Scaffolds on tasks in Hephaestus and Iris (renders kept as a project's zip in Loculus). **Built**; the whole-flow check in `e2e/` still to come.
-4. Provisioning plans, Initium applying them, Atlas's **New project from a kit**. **Built**; teams and automations in plans, and Kerykes telling the person when an application stops, are left for step 5.
-5. More resource types; Initium's onboarding offering starter kits; repositories created by Proxenos.
+4. Provisioning plans, Initium applying them, Atlas's **New project from a kit**. **Built.**
+5. More resource types: **begun** (Kairos's automations: `kairos` / `automation`, checked against Kairos's `AutomationRequest`, `PROJECT_RESOURCES` putting it in the plan's project, `inOrder` moving it behind a project the composition makes later; Kerykes telling the person when an application stops); left: councils, policy sets, workflows, task and work templates, Episteme resources, Initium's onboarding offering starter kits (a new organization's catalog is empty), repositories created by Proxenos.
 
 ## Open questions
 

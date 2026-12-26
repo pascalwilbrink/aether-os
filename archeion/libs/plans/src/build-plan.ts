@@ -1,4 +1,4 @@
-import type { ApiTypes } from '@archeion/core';
+import { PROJECT_RESOURCES, type ApiTypes } from '@archeion/core';
 import type { Composition } from '@archeion/composition';
 import type { PackageProblem } from '@archeion/packages';
 
@@ -44,9 +44,10 @@ export function defaultInstructions(root: PlanRoot): string {
  * A composition turned into a provisioning plan's steps, in the order they
  * can be applied (`../../docs/archeion.md`, Provisioning plans): a new
  * project first when asked for, then the composition's resources (already
- * ordered by their references), then, when it makes files, the setup task:
- * Hephaestus scaffolds the root version in the project and the agent
- * builds on it. Every problem at once (`PLAN_INVALID`).
+ * ordered by their references; those belonging to a project, such as
+ * Kairos's automations, in the plan's), then, when it makes files, the
+ * setup task: Hephaestus scaffolds the root version in the project and the
+ * agent builds on it. Every problem at once (`PLAN_INVALID`).
  */
 export function buildPlan(
   composition: Composition,
@@ -59,6 +60,35 @@ export function buildPlan(
   const resources = composition.resources;
   const keys = new Set(resources.map((resource) => resource.key));
   const steps: ApiTypes.PlanStep[] = [];
+  const projects = resources.filter(
+    (resource) => resource.service === 'polis' && resource.type === 'project',
+  );
+  /** The plan's project, for what's made in one; a problem without one. */
+  let planProject: string | null | undefined;
+  const projectFor = (what: string): string | null => {
+    if (planProject !== undefined) return planProject;
+    planProject = target.projectId
+      ? target.projectId
+      : target.project
+        ? stepRef('project')
+        : projects.length === 1
+          ? stepRef(projects[0].key)
+          : null;
+    if (!planProject) {
+      problems.push({
+        path: 'projectId',
+        message:
+          projects.length === 0
+            ? `${what} belong in a project: name one (projectId) or make one (project).`
+            : `The composition makes ${projects.length} projects (${projects.map((p) => p.key).join(', ')}): name the one ${what.toLowerCase()} go in (projectId) or make one (project).`,
+      });
+    }
+    return planProject;
+  };
+  const referenced = (ids: (string | null)[]) =>
+    ids
+      .filter((id): id is string => !!id && id.startsWith('$ref:steps.'))
+      .map((id) => id.slice('$ref:steps.'.length, -'.id'.length));
 
   if (target.project) {
     if (keys.has('project')) {
@@ -86,14 +116,21 @@ export function buildPlan(
     });
   }
   for (const resource of resources) {
+    const inProject =
+      PROJECT_RESOURCES[resource.service]?.includes(resource.type) ?? false;
+    const projectId = inProject
+      ? projectFor(`${resource.service} ${resource.type}s`)
+      : null;
     steps.push({
       key: resource.key,
       origin: resource.origin,
       service: resource.service,
       type: resource.type,
       request: resource.request,
-      dependsOn: resource.dependsOn,
-      projectId: null,
+      dependsOn: [
+        ...new Set([...referenced([projectId]), ...resource.dependsOn]),
+      ],
+      projectId,
     });
   }
 
@@ -112,22 +149,7 @@ export function buildPlan(
           'The composition makes a step called setup, the key of the setup task.',
       });
     }
-    const projects = resources.filter(
-      (resource) => resource.service === 'polis' && resource.type === 'project',
-    );
-    let projectId: string | null = null;
-    if (target.projectId) projectId = target.projectId;
-    else if (target.project) projectId = stepRef('project');
-    else if (projects.length === 1) projectId = stepRef(projects[0].key);
-    else {
-      problems.push({
-        path: 'projectId',
-        message:
-          projects.length === 0
-            ? 'The files are written in a project: name one (projectId) or make one (project).'
-            : `The composition makes ${projects.length} projects (${projects.map((p) => p.key).join(', ')}): name the one the files go in (projectId) or make one (project).`,
-      });
-    }
+    const projectId = projectFor('Files');
     let agentId: string | null = null;
     if (setup?.agent) {
       const agent = resources.find((resource) => resource.key === setup.agent);
@@ -149,9 +171,7 @@ export function buildPlan(
       });
     }
     if (projectId && agentId) {
-      const dependsOn = [projectId, agentId]
-        .filter((id) => id.startsWith('$ref:steps.'))
-        .map((id) => id.slice('$ref:steps.'.length, -'.id'.length));
+      const dependsOn = referenced([projectId, agentId]);
       steps.push({
         key: 'setup',
         origin: '',
@@ -182,5 +202,29 @@ export function buildPlan(
     }
   }
 
-  return problems.length > 0 ? { problems } : { steps, files };
+  return problems.length > 0 ? { problems } : { steps: inOrder(steps), files };
+}
+
+/**
+ * The steps in an order they can be applied: each after the steps it
+ * depends on, otherwise as they came (a resource in a project the
+ * composition makes after it moves behind that project).
+ */
+export function inOrder(steps: ApiTypes.PlanStep[]): ApiTypes.PlanStep[] {
+  const keys = new Set(steps.map((step) => step.key));
+  const placed = new Set<string>();
+  const ordered: ApiTypes.PlanStep[] = [];
+  const waiting = [...steps];
+  while (waiting.length > 0) {
+    const next = waiting.findIndex((step) =>
+      step.dependsOn.every((key) => placed.has(key) || !keys.has(key)),
+    );
+    // The composition refuses cycles, so there's always one ready; keep the
+    // rest as they are if not.
+    if (next === -1) return [...ordered, ...waiting];
+    const [step] = waiting.splice(next, 1);
+    placed.add(step.key);
+    ordered.push(step);
+  }
+  return ordered;
 }

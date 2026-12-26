@@ -180,6 +180,67 @@ describe('Plan applications (e2e)', () => {
     });
   });
 
+  it('makes a plan’s automation in its project, for its agent, once', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const base = plan();
+    const p = plan({
+      steps: [
+        base.steps[0],
+        base.steps[1],
+        {
+          key: 'work',
+          service: 'kairos',
+          type: 'automation',
+          request: {
+            name: 'Work for the builder',
+            trigger: {
+              type: 'ergon.work-assigned',
+              agentId: '$ref:steps.builder.id',
+            },
+            action: {},
+          },
+          dependsOn: ['project', 'builder'],
+          projectId: '$ref:steps.project.id',
+        },
+      ],
+    } as Partial<ProvisioningPlan>);
+    owners.add(p);
+    // Kairos doesn't answer the first time: the step stops, and resumes.
+    owners.down('createAutomation');
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    expect(stopped.body.steps[2]).toMatchObject({
+      key: 'work',
+      service: 'kairos',
+      status: 'failed',
+    });
+    const resumed = await olga
+      .post(
+        `/v1/organizations/${ORG}/plan-applications/${stopped.body.id}/resume`,
+      )
+      .expect(200);
+    expect(resumed.body.status).toBe('completed');
+    const project = polis.groups.find((g) => g.slug === 'site')!;
+    expect(owners.automations).toEqual([
+      {
+        id: resumed.body.steps[2].resourceId,
+        projectId: project.id,
+        createdBy: OLGA,
+        body: {
+          name: 'Work for the builder',
+          trigger: {
+            type: 'ergon.work-assigned',
+            agentId: owners.agents[0].id,
+          },
+          action: {},
+        },
+      },
+    ]);
+  });
+
   it('stops at a refused step and resumes from it', async () => {
     const olga = await asPerson(app, OLGA, ORG);
     const p = plan();

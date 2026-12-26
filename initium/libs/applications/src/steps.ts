@@ -3,7 +3,7 @@ import type { ProvisioningPlan } from './plan-gateway.js';
 /** What an application does at one step, and how far it got. */
 export interface StepRecord {
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos';
+  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos';
   type: string;
   /** The plan's request, `$ref:steps.<key>.id` still in it. */
   request: Record<string, unknown>;
@@ -24,6 +24,7 @@ const APPLIED: Record<string, string[]> = {
   polis: ['department', 'team', 'project'],
   agora: ['agent'],
   hephaestus: ['task'],
+  kairos: ['automation'],
 };
 
 /** The step a value refers to, or null. */
