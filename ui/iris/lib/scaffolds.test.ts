@@ -32,6 +32,19 @@ describe("scaffoldOptions", () => {
       "slidev (starter kit slidev@2.0.0)",
     ]);
   });
+
+  it("offers the shared catalog's after the organization's, unless it has its own of the name", () => {
+    expect(
+      scaffoldOptions([item("laravel-feature", "1.2.0")], [], {
+        templates: [item("laravel-feature", "1.0.0"), item("readme", "1.0.0")],
+        kits: [item("slidev", "1.0.0"), item("draft-only", null)],
+      }).map((option) => option.label),
+    ).toEqual([
+      "laravel-feature (template laravel-feature@1.2.0)",
+      "readme (shared template readme@1.0.0)",
+      "slidev (shared starter kit slidev@1.0.0)",
+    ]);
+  });
 });
 
 describe("scaffoldFromForm", () => {

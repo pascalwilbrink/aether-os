@@ -29,6 +29,7 @@ import {
   CatalogArchivedError,
   CatalogNameTakenError,
 } from './catalog.errors.js';
+import { isShared, SHARED_CATALOG } from './shared-catalog.js';
 
 export interface ItemFilters {
   status: 'active' | 'archived' | 'all';
@@ -68,7 +69,7 @@ export class CatalogService {
     organizationId: string,
     dto: NewItem,
   ): Promise<ItemResponse> {
-    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    await this.assertAcceptsWrites(organizationId);
     const entity = this.mapper.toItemEntity(
       kind,
       dto,
@@ -209,7 +210,7 @@ export class CatalogService {
     if (entity.status === 'archived') {
       return this.mapper.toItemResponse(entity);
     }
-    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    await this.assertAcceptsWrites(organizationId);
     entity.status = 'archived';
     await this.recordChange(entity);
     await this.emit(entity, 'archived', {
@@ -226,6 +227,21 @@ export class CatalogService {
     id: string,
   ): Promise<CatalogItemEntity> {
     return this.load(kind, organizationId, id);
+  }
+
+  /**
+   * The active template or kit a reference's name finds for an
+   * organization: its own, else the shared catalog's (a shared kit's
+   * dependencies only the shared catalog's); null when neither has one.
+   */
+  async findOffered(
+    kind: CatalogKind,
+    organizationId: string,
+    name: string,
+  ): Promise<CatalogItemEntity | null> {
+    const own = await this.findActiveByName(kind, organizationId, name);
+    if (own || isShared(organizationId)) return own;
+    return this.findActiveByName(kind, SHARED_CATALOG, name);
   }
 
   /** An active template or kit by name, or null (resolving dependencies). */
@@ -254,7 +270,7 @@ export class CatalogService {
     id: string,
   ): Promise<CatalogItemEntity> {
     const entity = await this.load(kind, organizationId, id, true);
-    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
+    await this.assertAcceptsWrites(organizationId);
     if (entity.status !== 'active') {
       throw new CatalogArchivedError(CATALOG_KINDS[kind].label, id);
     }
@@ -279,6 +295,9 @@ export class CatalogService {
     what: string,
     payload: Record<string, unknown>,
   ): Promise<void> {
+    // The shared catalog is the platform's configuration, not an
+    // organization's change: no events (Mnemon records organizations').
+    if (isShared(entity.organizationId)) return;
     const prefix = CATALOG_KINDS[entity.kind].events;
     const eventType = (
       what.startsWith('version-')
@@ -295,6 +314,12 @@ export class CatalogService {
       projectId: null,
       payload: payload as never,
     });
+  }
+
+  /** Polis's organization accepts writes; the shared catalog always does. */
+  private async assertAcceptsWrites(organizationId: string): Promise<void> {
+    if (isShared(organizationId)) return;
+    await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
   }
 
   /** Scoped to the organization and kind: anything else is a 404. */

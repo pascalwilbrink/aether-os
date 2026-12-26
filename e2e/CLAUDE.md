@@ -70,14 +70,14 @@ At the default 3 repetitions that's 4 × 48 tasks, each with a judge's call, cap
 
 1. a user with a password (Pistis's operator API, as the flow makes one);
 2. signing in to Atlas on Pistis's own form;
-3. Atlas's onboarding: the organization, structure skipped, a project, the model key and colleagues skipped, finished (Initium);
+3. Atlas's onboarding: the organization, structure skipped, a project, the model key and colleagues skipped, finished (Initium), ending on the catalog with its welcome and the shared starter kits;
 4. a department (its dialog), a project created in it (its dialog, the slug following the name, the department chosen, with its automation for assigned work), moved out of it and archived (its page), the person on Members as the owner, the monthly budget on Models & providers, a tool server added (its page says nothing answers at its URL) and removed (Capabilities), a council (two agents made and published through Agora's API, the council created in its dialog, version 1 written with a facilitator and a member and published, its members, then archived), the verified email requirement turned off and on (Settings) and the Invitations page's link to it;
 5. signing in to Iris (Pistis remembers the person, or its form again), `/orgs` linking to Atlas's onboarding, the organization, its first-visit tour skipped;
 6. the onboarding's project in Iris, its Settings tab linking to Atlas for its roles and the organization's budget;
 7. the project's Workflows tab: a new workflow, its editor step by step on the example (an approval, then the end), a wait added after the approval and made 2 hours, saved and published (version 1's steps read "Waits 2 hours."), then the JSON tab with the wait;
 8. Iris's old addresses of what Atlas owns (`/members`, `/budget`, `/model-keys`, `/tool-servers`) arriving in Atlas.
 
-It needs Pistis, Polis, Initium, Pylon, Hephaestus, Agora, Kairos (a new project's automation) and Themis with OPA (Agora checks the agents' versions), Atlas (`ATLAS_URL`, `localhost:3012`) and Iris (`IRIS_URL`, `localhost:3010`, as `pnpm start:dev` runs it), and Chromium for Playwright (`pnpm exec playwright install chromium` once). Failures keep a screenshot and Playwright's page snapshot in `test-results/` (ignored by git); traces are off (`--trace on` to debug one). Selectors are what a person sees (roles, labels, headings), never classes; a page's text changing breaks them on purpose.
+It needs Pistis, Polis, Initium, Pylon, Hephaestus, Agora, Kairos (a new project's automation), Archeion (the catalog the onboarding ends on) and Themis with OPA (Agora checks the agents' versions), Atlas (`ATLAS_URL`, `localhost:3012`) and Iris (`IRIS_URL`, `localhost:3010`, as `pnpm start:dev` runs it), and Chromium for Playwright (`pnpm exec playwright install chromium` once). Failures keep a screenshot and Playwright's page snapshot in `test-results/` (ignored by git); traces are off (`--trace on` to debug one). Selectors are what a person sees (roles, labels, headings), never classes; a page's text changing breaks them on purpose.
 
 ```bash
 pnpm browser                       # against pnpm start:dev

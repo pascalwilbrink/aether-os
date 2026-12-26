@@ -409,7 +409,7 @@ export const zUpdateTemplateRequest = z.object({
 
 export const zTemplateResponse = z.object({
   id: z.uuid(),
-  organizationId: z.uuid(),
+  organizationId: z.uuid().nullable(),
   name: zCatalogName,
   type: zTemplateType,
   displayName: z.string(),
@@ -428,7 +428,7 @@ export const zTemplateResponse = z.object({
 export const zTemplateVersionResponse = z.object({
   id: z.uuid(),
   templateId: z.uuid(),
-  organizationId: z.uuid(),
+  organizationId: z.uuid().nullable(),
   version: zSemver,
   status: zVersionStatus,
   manifest: zTemplateManifest,
@@ -461,7 +461,7 @@ export const zUpdateStarterKitRequest = z.object({
 
 export const zStarterKitResponse = z.object({
   id: z.uuid(),
-  organizationId: z.uuid(),
+  organizationId: z.uuid().nullable(),
   name: zCatalogName,
   displayName: z.string(),
   description: z.string(),
@@ -479,7 +479,7 @@ export const zStarterKitResponse = z.object({
 export const zStarterKitVersionResponse = z.object({
   id: z.uuid(),
   starterKitId: z.uuid(),
-  organizationId: z.uuid(),
+  organizationId: z.uuid().nullable(),
   version: zSemver,
   status: zVersionStatus,
   manifest: zStarterKitManifest,
@@ -982,6 +982,107 @@ export const zGetStarterKitVersionPackagePath = z.object({
  * OK
  */
 export const zGetStarterKitVersionPackageResponse = zPackageDownload;
+
+export const zListSharedTemplatesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  status: z.enum(['active', 'archived', 'all']).optional().default('active'),
+  name: zCatalogName.optional(),
+  category: z.string().min(1).max(100).optional(),
+  tag: z.string().min(1).max(50).optional(),
+  q: z.string().min(1).max(200).optional(),
+  type: zTemplateType.optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListSharedTemplatesResponse = zTemplatePage;
+
+export const zGetSharedTemplatePath = z.object({
+  templateId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSharedTemplateResponse = zTemplateResponse;
+
+export const zListSharedTemplateVersionsPath = z.object({
+  templateId: z.uuid(),
+});
+
+export const zListSharedTemplateVersionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  status: zVersionStatus.optional(),
+  version: zSemver.optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListSharedTemplateVersionsResponse = zTemplateVersionPage;
+
+export const zGetSharedTemplateVersionPath = z.object({
+  templateId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSharedTemplateVersionResponse = zTemplateVersionResponse;
+
+export const zListSharedStarterKitsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  status: z.enum(['active', 'archived', 'all']).optional().default('active'),
+  name: zCatalogName.optional(),
+  category: z.string().min(1).max(100).optional(),
+  tag: z.string().min(1).max(50).optional(),
+  q: z.string().min(1).max(200).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListSharedStarterKitsResponse = zStarterKitPage;
+
+export const zGetSharedStarterKitPath = z.object({
+  starterKitId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSharedStarterKitResponse = zStarterKitResponse;
+
+export const zListSharedStarterKitVersionsPath = z.object({
+  starterKitId: z.uuid(),
+});
+
+export const zListSharedStarterKitVersionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  status: zVersionStatus.optional(),
+  version: zSemver.optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListSharedStarterKitVersionsResponse = zStarterKitVersionPage;
+
+export const zGetSharedStarterKitVersionPath = z.object({
+  starterKitId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetSharedStarterKitVersionResponse = zStarterKitVersionResponse;
 
 export const zValidatePackageBody = zPackageRequest;
 

@@ -12,10 +12,18 @@ export interface ScaffoldOption {
   description: string;
 }
 
-/** What can scaffold a task: published file templates, then starter kits, by name. */
+/**
+ * What can scaffold a task: published file templates, then starter kits, by
+ * name; then the shared catalog's (the platform's own), each marked
+ * "shared" and left out when the organization has its own of that name.
+ */
 export function scaffoldOptions(
   templates: CatalogTemplate[],
   kits: CatalogStarterKit[],
+  shared: { templates: CatalogTemplate[]; kits: CatalogStarterKit[] } = {
+    templates: [],
+    kits: [],
+  },
 ): ScaffoldOption[] {
   const of = (
     kind: string,
@@ -32,9 +40,21 @@ export function scaffoldOptions(
       : [];
   const byLabel = (a: ScaffoldOption, b: ScaffoldOption) =>
     a.label.localeCompare(b.label);
+  const own = (names: { name: string }[]) =>
+    new Set(names.map((item) => item.name));
+  const ownTemplates = own(templates);
+  const ownKits = own(kits);
   return [
     ...templates.flatMap((t) => of("template", t)).sort(byLabel),
     ...kits.flatMap((k) => of("starter kit", k)).sort(byLabel),
+    ...shared.templates
+      .filter((t) => !ownTemplates.has(t.name))
+      .flatMap((t) => of("shared template", t))
+      .sort(byLabel),
+    ...shared.kits
+      .filter((k) => !ownKits.has(k.name))
+      .flatMap((k) => of("shared starter kit", k))
+      .sort(byLabel),
   ];
 }
 

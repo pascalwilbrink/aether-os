@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { getStarterKit, listStarterKitVersions } from "@/lib/api/archeion";
+import { getUsableStarterKit } from "@/lib/api/archeion";
 import { listDepartments, listProjects } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { parameterFields } from "@/lib/kits";
@@ -20,7 +20,8 @@ import { KitForm } from "./kit-form";
 type Props = PageProps<"/orgs/[organizationId]/catalog/kits/[starterKitId]">;
 
 /**
- * A starter kit: what it is, its versions, and **New project from this
+ * A starter kit, the organization's or the shared catalog's (marked
+ * "Shared"): what it is, its versions, and **New project from this
  * kit**: the version (`?version=`, its latest published by default), its
  * parameters (from the version's schema), the project (new, or an existing
  * one) and, when the kit names no agent for its setup task, the agent that
@@ -44,11 +45,10 @@ async function Content({
   const base = orgPath(organizationId, `/catalog/kits/${starterKitId}`);
   const session = await requireAdmin(organizationId, base);
   const token = session.accessToken;
-  const kit = await orNotFound(
-    getStarterKit(token, organizationId, starterKitId),
+  const { kit, versions } = await orNotFound(
+    getUsableStarterKit(token, organizationId, starterKitId),
   );
-  const [versions, projects, departments, agents] = await Promise.all([
-    listStarterKitVersions(token, organizationId, starterKitId),
+  const [projects, departments, agents] = await Promise.all([
     listProjects(token, organizationId),
     listDepartments(token, organizationId),
     loadPublishedAgents(token, organizationId),
@@ -64,7 +64,16 @@ async function Content({
     <div className="space-y-8">
       <PageHeader
         title={kit.displayName}
-        description={kit.description || undefined}
+        description={
+          [
+            kit.organizationId === null
+              ? "Shared: one of the platform's own kits, every organization's to use."
+              : null,
+            kit.description || null,
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         back={{
           href: orgPath(organizationId, "/catalog"),
           label: "Templates & kits",

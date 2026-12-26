@@ -6,6 +6,7 @@ import type { ApiTypes } from '@archeion/core';
 import { CatalogItemEntity } from './catalog-item.entity.js';
 import type { CatalogKind } from './catalog-kind.js';
 import type { CatalogVersionEntity } from './catalog-version.entity.js';
+import { isShared } from './shared-catalog.js';
 
 export type ItemResponse =
   ApiTypes.TemplateResponse | ApiTypes.StarterKitResponse;
@@ -55,7 +56,7 @@ export class CatalogMapper {
   toItemResponse(entity: CatalogItemEntity): ItemResponse {
     const common = {
       id: entity.id,
-      organizationId: entity.organizationId,
+      organizationId: shownOrganization(entity.organizationId),
       name: entity.name,
       displayName: entity.displayName,
       description: entity.description,
@@ -80,7 +81,7 @@ export class CatalogMapper {
   toVersionResponse(entity: CatalogVersionEntity): VersionResponse {
     const common = {
       id: entity.id,
-      organizationId: entity.organizationId,
+      organizationId: shownOrganization(entity.organizationId),
       version: entity.version,
       status: entity.status,
       parametersSchema: entity.parametersSchema,
@@ -111,3 +112,7 @@ export class CatalogMapper {
         };
   }
 }
+
+/** The API shows the shared catalog's as a null `organizationId`. */
+const shownOrganization = (organizationId: string): string | null =>
+  isShared(organizationId) ? null : organizationId;

@@ -97,7 +97,12 @@ test('sets up an organization with a project (Atlas onboarding)', async () => {
   await page.getByRole('button', { name: 'Skip' }).click(); // people
   await page.getByRole('button', { name: 'Finish and open Atlas' }).click();
 
-  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}$/);
+  // On to the catalog, its project's kits (the shared ones Archeion loads).
+  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}\/catalog\?welcome=1$/);
+  await expect(page.getByText('Your organization is set up.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Shared starter kits' }),
+  ).toBeVisible();
   organizationId = new URL(page.url()).pathname.split('/')[2];
 });
 

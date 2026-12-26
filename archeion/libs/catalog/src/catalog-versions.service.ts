@@ -17,7 +17,6 @@ import {
 import {
   checkPackage,
   packageArchive,
-  PackageStore,
   type PackageCheck,
   type PackageFileInput,
   type PackageProblem,
@@ -25,6 +24,7 @@ import {
 } from '@archeion/packages';
 
 import { CatalogItemEntity } from './catalog-item.entity.js';
+import { CatalogPackages } from './catalog-packages.service.js';
 import { CATALOG_KINDS, kindOfRef, type CatalogKind } from './catalog-kind.js';
 import { CatalogVersionEntity } from './catalog-version.entity.js';
 import {
@@ -42,6 +42,7 @@ import {
   highestVersion,
   type ResolveVersion,
 } from './dependencies.js';
+import { SHARED_CATALOG } from './shared-catalog.js';
 import { nextVersionStatus } from './version-transitions.js';
 
 export interface VersionFilters {
@@ -74,7 +75,7 @@ export class CatalogVersionsService {
     private readonly mapper: CatalogMapper,
     private readonly catalog: CatalogService,
     private readonly access: AccessControl,
-    private readonly store: PackageStore,
+    private readonly store: CatalogPackages,
   ) {}
 
   /** Checks a package without keeping anything (`POST …/validations`). */
@@ -517,19 +518,29 @@ export class CatalogVersionsService {
     return different;
   }
 
-  /** A version of the organization's in any status, with its item (composing a version by ID); 404 otherwise. */
+  /**
+   * A version of the organization's in any status, or a published or
+   * deprecated one of the shared catalog, with its item (composing a
+   * version by ID); 404 otherwise.
+   */
   async findInOrganization(
     organizationId: string,
     versionId: string,
   ): Promise<{ version: CatalogVersionEntity; item: CatalogItemEntity }> {
-    const version = await this.versions.findOneBy({
-      id: versionId,
-      organizationId,
+    const version = await this.versions.findOne({
+      where: [
+        { id: versionId, organizationId },
+        {
+          id: versionId,
+          organizationId: SHARED_CATALOG,
+          status: In(['published', 'deprecated']),
+        },
+      ],
     });
     if (!version) throw new NotFoundException(`Version ${versionId} not found`);
     const item = await this.catalog.assertExists(
       version.kind,
-      organizationId,
+      version.organizationId,
       version.itemId,
     );
     return { version, item };
@@ -545,7 +556,7 @@ export class CatalogVersionsService {
   /** The catalog for resolving a starter kit's dependencies. */
   private resolver(organizationId: string): ResolveVersion {
     return async (refKind, name, range) => {
-      const item = await this.catalog.findActiveByName(
+      const item = await this.catalog.findOffered(
         kindOfRef(refKind),
         organizationId,
         name,

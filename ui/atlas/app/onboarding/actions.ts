@@ -106,9 +106,13 @@ export async function skipAction(
   return run((token) => skipStep(token, id, step));
 }
 
+/**
+ * Completes it, then on to the catalog (`?welcome=1`): its project can
+ * start from a starter kit, the shared catalog's for a new organization.
+ */
 export async function completeAction(id: string): Promise<StepState> {
   return run(
     (token) => completeOnboarding(token, id),
-    ({ organizationId }) => `/orgs/${organizationId}`,
+    ({ organizationId }) => `/orgs/${organizationId}/catalog?welcome=1`,
   );
 }

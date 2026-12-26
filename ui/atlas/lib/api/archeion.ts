@@ -2,11 +2,13 @@ import "server-only";
 
 import { config } from "../config";
 import type { components } from "./generated/archeion-api";
-import { all, call, type Page } from "./http";
+import { all, ApiError, call, type Page } from "./http";
 
 /**
  * Archeion's catalog of templates and starter kits, read for the Templates &
- * kits pages (written and published with its API, or `pnpm seed`), and its
+ * kits pages (written and published with its API, or `pnpm seed`), the
+ * shared catalog every organization can use (`/v1/shared/…`, the platform's
+ * own kits, `organizationId` null), and its
  * provisioning plans: what a kit would make, before Initium applies it.
  * Types generated from contracts/archeion.openapi.yaml (`pnpm generate:api`).
  */
@@ -58,6 +60,48 @@ export const listStarterKitVersions = (
     token,
     `${organization(organizationId)}/starter-kits/${encodeURIComponent(starterKitId)}/versions`,
   );
+
+/** The shared catalog's starter kits (the platform's, every organization's to use). */
+export const listSharedStarterKits = (token: string) =>
+  paged<StarterKit>(token, "/v1/shared/starter-kits");
+
+export const listSharedTemplates = (token: string) =>
+  paged<Template>(token, "/v1/shared/templates");
+
+/**
+ * A kit the organization may use: its own, else the shared catalog's
+ * (`organizationId` null), with its versions (a shared kit's are all
+ * published or deprecated). A 404 when neither has it.
+ */
+export async function getUsableStarterKit(
+  token: string,
+  organizationId: string,
+  starterKitId: string,
+): Promise<{ kit: StarterKit; versions: StarterKitVersion[] }> {
+  const id = encodeURIComponent(starterKitId);
+  try {
+    const kit = await getStarterKit(token, organizationId, starterKitId);
+    return {
+      kit,
+      versions: await listStarterKitVersions(
+        token,
+        organizationId,
+        starterKitId,
+      ),
+    };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+  }
+  const [kit, versions] = await Promise.all([
+    call<StarterKit>(
+      config.archeionUrl,
+      `/v1/shared/starter-kits/${id}`,
+      token,
+    ),
+    paged<StarterKitVersion>(token, `/v1/shared/starter-kits/${id}/versions`),
+  ]);
+  return { kit, versions };
+}
 
 /** Made once per Idempotency-Key: a form sent twice gives the same plan. */
 export const createPlan = (

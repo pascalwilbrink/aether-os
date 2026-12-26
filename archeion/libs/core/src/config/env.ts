@@ -40,6 +40,13 @@ export const zEnv = z.object({
    */
   PISTIS_CLIENT_ID: z.string().min(1).default('archeion'),
   PISTIS_CLIENT_SECRET: z.string().min(16),
+  /**
+   * The shared catalog's packages (`../docs/archeion.md`, The shared
+   * catalog), loaded when Archeion starts: a directory of package
+   * directories, relative to the working directory. Unset, the examples
+   * Archeion ships with (`examples/`); `none` loads nothing.
+   */
+  SHARED_CATALOG_DIR: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof zEnv>;

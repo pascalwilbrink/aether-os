@@ -24,11 +24,30 @@ export const listStarterKits = (token: string, organizationId: string) =>
     token,
   );
 
-/** What a task can be scaffolded from; none when Archeion doesn't answer. */
+/** The shared catalog's file templates (the platform's own; one page of 100). */
+export const listSharedFileTemplates = (token: string) =>
+  archeion<Page<CatalogTemplate>>(
+    "/v1/shared/templates?type=files&limit=100",
+    token,
+  );
+
+/** The shared catalog's starter kits (one page of 100). */
+export const listSharedStarterKits = (token: string) =>
+  archeion<Page<CatalogStarterKit>>("/v1/shared/starter-kits?limit=100", token);
+
+/**
+ * What a task can be scaffolded from: the organization's, then the shared
+ * catalog's; none when Archeion doesn't answer.
+ */
 export async function scaffoldChoices(token: string, organizationId: string) {
-  const [templates, kits] = await Promise.all([
+  const [templates, kits, sharedTemplates, sharedKits] = await Promise.all([
     orUnavailable(listFileTemplates(token, organizationId)),
     orUnavailable(listStarterKits(token, organizationId)),
+    orUnavailable(listSharedFileTemplates(token)),
+    orUnavailable(listSharedStarterKits(token)),
   ]);
-  return scaffoldOptions(templates.items, kits.items);
+  return scaffoldOptions(templates.items, kits.items, {
+    templates: sharedTemplates.items,
+    kits: sharedKits.items,
+  });
 }

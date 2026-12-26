@@ -26,17 +26,37 @@ import {
 } from '@archeion/packages';
 import { RenderAborted, Renderer } from '@archeion/rendering';
 
+import { CatalogPackages } from './catalog-packages.service.js';
 import { kindOfRef, type CatalogKind } from './catalog-kind.js';
 import type { CatalogVersionEntity } from './catalog-version.entity.js';
 import { CatalogVersionsService } from './catalog-versions.service.js';
 import { CatalogService } from './catalog.service.js';
 import { highestSatisfying } from './dependencies.js';
+import { SHARED_CATALOG } from './shared-catalog.js';
 
 /** The files a render returns inline: 5 MiB. */
 export const INLINE_RENDER_BYTES = 5 * 1024 * 1024;
 
 /** Packages read from Loculus, kept by checksum (they never change). */
 const CACHED_PACKAGES = 50;
+
+/** A version as composing sees it, with where its package is kept. */
+type StoredVersion = CatalogVersion & {
+  fileId: string;
+  /** The organization it belongs to, or the shared catalog. */
+  scope: string;
+};
+
+/**
+ * Whose catalog a root's dependencies resolve in: the organization's
+ * (falling back to the shared catalog), or only the shared catalog for a
+ * shared root, so an organization's items never stand in for a shared
+ * kit's own.
+ */
+const scopeOf = (root: CatalogVersion, organizationId: string): string =>
+  (root as Partial<StoredVersion>).scope === SHARED_CATALOG
+    ? SHARED_CATALOG
+    : organizationId;
 
 /** What a provisioning plan is made from. */
 export interface PlanComposition {
@@ -81,6 +101,7 @@ export class CompositionsService {
     private readonly versions: CatalogVersionsService,
     private readonly catalog: CatalogService,
     private readonly store: PackageStore,
+    private readonly catalogPackages: CatalogPackages,
   ) {}
 
   /**
@@ -107,7 +128,7 @@ export class CompositionsService {
     let composition: Composition;
     try {
       composition = await compose(
-        this.offer(organizationId),
+        this.offer(scopeOf(root, organizationId)),
         renderer,
         root,
         request.parameters ?? {},
@@ -187,12 +208,12 @@ export class CompositionsService {
     const renderer = new Renderer();
     try {
       const composition = await compose(
-        this.offer(organizationId),
+        this.offer(scopeOf(root, organizationId)),
         renderer,
         root,
         parameters,
       );
-      const manifest = (await this.load(organizationId, root)).manifest;
+      const manifest = (await this.load(root)).manifest;
       const spec = manifest?.spec as { setup?: ApiTypes.SetupSpec } | undefined;
       let setup: PlanComposition['setup'] = null;
       if (spec?.setup) {
@@ -288,11 +309,11 @@ export class CompositionsService {
     };
   }
 
-  /** The version composed: by ID (any status, the organization's), or a ref's highest published version. */
+  /** The version composed: by ID (any status, the organization's; a shared one published or deprecated), or a ref's highest published version. */
   private async root(
     organizationId: string,
     source: ApiTypes.RenderRequest['source'],
-  ): Promise<CatalogVersion> {
+  ): Promise<StoredVersion> {
     if ((source.versionId === undefined) === (source.ref === undefined)) {
       throw new BadRequestException(
         'source: exactly one of versionId and ref.',
@@ -325,13 +346,13 @@ export class CompositionsService {
         `No published version of ${ref.kind} ${ref.name} satisfies ${ref.range}.`,
       );
     }
-    return version;
+    return version as StoredVersion;
   }
 
   private offer(organizationId: string): CompositionCatalog {
     return {
       versions: async (kind, name) => {
-        const item = await this.catalog.findActiveByName(
+        const item = await this.catalog.findOffered(
           kindOfRef(kind),
           organizationId,
           name,
@@ -340,15 +361,13 @@ export class CompositionsService {
         const found = await this.versions.offered(item.id);
         return found.map((entity) => this.toVersion(entity, item.name));
       },
-      load: (version) => this.load(organizationId, version),
+      load: (version) => this.load(version),
     };
   }
 
-  private toVersion(
-    entity: CatalogVersionEntity,
-    name: string,
-  ): CatalogVersion & { fileId: string } {
+  private toVersion(entity: CatalogVersionEntity, name: string): StoredVersion {
     return {
+      scope: entity.organizationId,
       versionId: entity.id,
       kind: refKind(entity.kind),
       name,
@@ -360,23 +379,20 @@ export class CompositionsService {
   }
 
   /** A package read from Loculus and checked again; kept by checksum. */
-  private async load(
-    organizationId: string,
-    version: CatalogVersion,
-  ): Promise<PackageCheck> {
+  private async load(version: CatalogVersion): Promise<PackageCheck> {
     const cached = this.packages.get(version.sha256);
     if (cached) {
       this.packages.delete(version.sha256);
       this.packages.set(version.sha256, cached);
       return cached;
     }
-    const fileId = (version as CatalogVersion & { fileId?: string }).fileId;
-    if (!fileId) {
+    const { fileId, scope } = version as Partial<StoredVersion>;
+    if (!fileId || !scope) {
       throw new ServiceUnavailableException(
         `The package of ${version.name}@${version.version} can't be found.`,
       );
     }
-    const zip = await this.store.get(organizationId, fileId);
+    const zip = await this.catalogPackages.get(scope, fileId);
     if (sha256(zip) !== version.sha256) {
       throw new ServiceUnavailableException(
         `The package of ${version.name}@${version.version} doesn't match its checksum.`,
