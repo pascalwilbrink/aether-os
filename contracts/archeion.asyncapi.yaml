@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Archeion events
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Events Archeion publishes to the `archeion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -57,6 +57,8 @@ channels:
         { $ref: "#/components/messages/starterKitVersionPublished" }
       starterKitVersionDeprecated:
         { $ref: "#/components/messages/starterKitVersionDeprecated" }
+      provisioningPlanCreated:
+        { $ref: "#/components/messages/provisioningPlanCreated" }
 
 operations:
   publishArcheionEvents:
@@ -77,9 +79,20 @@ operations:
       - $ref: "#/channels/archeionEvents/messages/starterKitVersionUpdated"
       - $ref: "#/channels/archeionEvents/messages/starterKitVersionPublished"
       - $ref: "#/channels/archeionEvents/messages/starterKitVersionDeprecated"
+      - $ref: "#/channels/archeionEvents/messages/provisioningPlanCreated"
 
 components:
   messages:
+    provisioningPlanCreated:
+      name: provisioning-plan.created
+      summary: "A provisioning plan was made (the plan is the aggregate; IDs, names and versions only, never its parameters)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: provisioning-plan.created }
+              payload: { $ref: "#/components/schemas/ProvisioningPlanCreated" }
     templateCreated:
       name: template.created
       summary: "A template was created (without versions)."
@@ -252,13 +265,13 @@ components:
         aggregateId:
           {
             $ref: "#/components/schemas/Uuid",
-            description: "The template or the starter kit.",
+            description: "The template, the starter kit or the provisioning plan.",
           }
         aggregateVersion: { type: integer, minimum: 1 }
         occurredAt: { type: string, format: date-time }
         organizationId: { $ref: "#/components/schemas/Uuid" }
         projectId:
-          description: Always null.
+          description: "The existing project a provisioning plan was made for; otherwise null."
           oneOf:
             - $ref: "#/components/schemas/Uuid"
             - type: "null"
@@ -271,6 +284,20 @@ components:
                 sub: { type: string }
                 sub_type: { enum: [user, service_account, service] }
         payload: { type: object }
+    ProvisioningPlanCreated:
+      type: object
+      additionalProperties: false
+      required: [planId, sourceKind, sourceName, sourceVersionId, sourceVersion, steps, files, inputsSha256, createdBy]
+      properties:
+        planId: { $ref: "#/components/schemas/Uuid" }
+        sourceKind: { type: string, enum: [template, starter-kit] }
+        sourceName: { type: string }
+        sourceVersionId: { $ref: "#/components/schemas/Uuid" }
+        sourceVersion: { type: string }
+        steps: { type: integer, minimum: 0, description: "How many steps." }
+        files: { type: integer, minimum: 0, description: "How many files the setup task writes." }
+        inputsSha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        createdBy: { type: string }
     TemplateCreated:
       type: object
       additionalProperties: false

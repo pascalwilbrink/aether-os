@@ -3,6 +3,7 @@ export * from './catalog.errors.js';
 export * from './catalog.module.js';
 export * from './catalog.service.js';
 export * from './catalog-versions.service.js';
+export * from './compositions.service.js';
 export * from './dependencies.js';
 export * from './version-transitions.js';
 export * from './catalog-item.entity.js';

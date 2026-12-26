@@ -15,6 +15,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string | undefined,
     detail: string,
+    /** The problem's `problems` (a field and what's wrong with it), when it lists any. */
+    readonly problems: { path: string; message: string }[] = [],
   ) {
     super(detail);
   }
@@ -37,7 +39,11 @@ export async function call<T>(
   base: string,
   path: string,
   token: string,
-  init: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -70,6 +76,7 @@ export async function call<T>(
     const problem = (await response.json().catch(() => ({}))) as {
       code?: string;
       detail?: string;
+      problems?: unknown;
     };
     throw new ApiError(
       UNAVAILABLE_STATUSES.has(response.status) ? 503 : response.status,
@@ -78,11 +85,26 @@ export async function call<T>(
           ? SERVICE_UNAVAILABLE
           : undefined),
       problem.detail ?? `${response.status} ${response.statusText}`,
+      problemsOf(problem.problems),
     );
   }
   return response.status === 204
     ? (undefined as T)
     : ((await response.json()) as T);
+}
+
+/** A problem's `problems`, those shaped as `{ path, message }`. */
+function problemsOf(value: unknown): { path: string; message: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    const { path, message } = (item ?? {}) as {
+      path?: unknown;
+      message?: unknown;
+    };
+    return typeof path === "string" && typeof message === "string"
+      ? [{ path, message }]
+      : [];
+  });
 }
 
 /** Which service a base URL is, for messages. */
@@ -96,6 +118,7 @@ function serviceName(base: string): string {
   if (base === config.pylonUrl) return "Pylon";
   if (base === config.hephaestusUrl) return "Hephaestus";
   if (base === config.initiumUrl) return "Initium";
+  if (base === config.archeionUrl) return "Archeion";
   if (base === config.proxenosUrl) return "Proxenos";
   if (base === config.themisUrl) return "Themis";
   if (base === config.kriterionUrl) return "Kriterion";

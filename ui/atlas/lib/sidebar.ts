@@ -54,6 +54,8 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Teams", icon: "users", path: "/teams" },
       { label: "People", icon: "id-badge", path: "/people" },
       { label: "Projects", icon: "briefcase", path: "/projects" },
+      // Archeion's starter kits and templates; new projects from a kit.
+      { label: "Templates & kits", icon: "layers", path: "/catalog" },
       { label: "Applications", icon: "window" },
     ],
   },
@@ -76,7 +78,11 @@ export const SIDEBAR: SidebarGroup[] = [
       { label: "Vocabulary", icon: "tag", path: "/vocabulary" },
       // Episteme's categories and each kind's metadata fields.
       { label: "Taxonomy", icon: "layers", path: "/taxonomy" },
-      { label: "Reviews & approvals", icon: "clipboard-check", path: "/reviews" },
+      {
+        label: "Reviews & approvals",
+        icon: "clipboard-check",
+        path: "/reviews",
+      },
     ],
   },
   {

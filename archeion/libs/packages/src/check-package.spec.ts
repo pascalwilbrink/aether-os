@@ -1,9 +1,11 @@
 import { checkPackage, packageArchive, parseRef } from './check-package.js';
 import { unzipPackage } from './package-zip.js';
 import {
+  agentTemplate,
   entitiesTemplate,
   filesTemplate,
   kitWithFiles,
+  kitWithSetup,
   resourceTemplate,
   starterKit,
   withFile,
@@ -330,5 +332,40 @@ describe('parseRef', () => {
     });
     expect(parseRef('template:project@not a range')).toBeNull();
     expect(parseRef('agent:x@1')).toBeNull();
+  });
+});
+
+describe('checkPackage: setup tasks', () => {
+  it('accepts a kit’s setup naming one of its dependencies, and an agent request with a version', () => {
+    expect(checkPackage(kitWithSetup()).problems).toEqual([]);
+    expect(checkPackage(agentTemplate()).problems).toEqual([]);
+  });
+
+  it('refuses an agent that isn’t a dependency, and a setup on a resource template', () => {
+    const kit = kitWithSetup().map((file) =>
+      file.path === 'archeion.yaml'
+        ? {
+            ...file,
+            content: file.content.replace('agent: builder', 'agent: lead'),
+          }
+        : file,
+    );
+    expect(checkPackage(kit).problems).toEqual([
+      {
+        path: 'archeion.yaml#spec.setup.agent',
+        message: "lead isn't one of the kit's dependencies.",
+      },
+    ]);
+    const resource = agentTemplate().map((file) =>
+      file.path === 'archeion.yaml'
+        ? {
+            ...file,
+            content: `${file.content}  setup:\n    title: x\n    instructions: y\n`,
+          }
+        : file,
+    );
+    expect(checkPackage(resource).problems.map((p) => p.path)).toEqual([
+      'archeion.yaml#spec.setup',
+    ]);
   });
 });

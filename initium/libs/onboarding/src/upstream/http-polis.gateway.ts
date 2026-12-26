@@ -17,6 +17,11 @@ export interface UpstreamOptions {
   polisUrl: string;
   pylonUrl: string;
   kairosUrl: string;
+  /** Plan applications' owners (libs/applications); without one, its steps are `503`. */
+  archeionUrl?: string;
+  agoraUrl?: string;
+  hephaestusUrl?: string;
+  proxenosUrl?: string;
   /** Per call; docs/engineering.md's default is 5 seconds. */
   timeoutMs: number;
 }

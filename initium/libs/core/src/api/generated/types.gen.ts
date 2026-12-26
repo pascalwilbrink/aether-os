@@ -12,7 +12,9 @@ export type Problem = CommonOpenapiProblem;
  * `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
  * finished with the plan it started with). A `403` with
  * `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
- * onboarding's organization.
+ * onboarding's (or the route's) organization. Plan applications:
+ * `APPLICATION_INVALID` (what applying the plan needs is missing),
+ * `APPLICATION_RUNNING` (being applied).
  *
  */
 export type DomainErrorCode =
@@ -22,7 +24,9 @@ export type DomainErrorCode =
   | 'STEP_DONE'
   | 'STEP_IN_PROGRESS'
   | 'STEP_PLAN_CHANGED'
-  | 'ORGANIZATION_TOKEN_REQUIRED';
+  | 'ORGANIZATION_TOKEN_REQUIRED'
+  | 'APPLICATION_INVALID'
+  | 'APPLICATION_RUNNING';
 
 export type NextCursor = CommonOpenapiNextCursor;
 
@@ -37,6 +41,84 @@ export type Slug = string;
  * The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists.
  */
 export type Key = string;
+
+export type ApplyPlanRequest = {
+  /**
+   * One of the organization's provisioning plans in Archeion.
+   */
+  planId: string;
+  /**
+   * The Pistis service account the setup task runs as.
+   */
+  serviceAccountId?: string;
+  /**
+   * One of the organization's repositories in Proxenos, linked to the plan's project.
+   */
+  repositoryId?: string;
+};
+
+/**
+ * `running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done.
+ */
+export type ApplicationStatus = 'running' | 'stopped' | 'completed';
+
+export type ApplicationStepStatus = 'pending' | 'done' | 'failed';
+
+export type ApplicationStep = {
+  /**
+   * The plan's step key; `repository` for the repository link.
+   */
+  key: string;
+  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos';
+  type: string;
+  status: ApplicationStepStatus;
+  /**
+   * What it made (the department, team, project, agent, task or repository link); null until it's done.
+   */
+  resourceId: string | null;
+  /**
+   * An agent step's first version, once made.
+   */
+  versionId?: string | null;
+  /**
+   * Why it stopped here.
+   */
+  error: null | {
+    status: number;
+    code: string;
+    detail: string;
+  };
+};
+
+export type PlanApplicationResponse = {
+  id: string;
+  organizationId: string;
+  planId: string;
+  status: ApplicationStatus;
+  /**
+   * The plan's project, once known (made or existing).
+   */
+  projectId: string | null;
+  /**
+   * The setup task, once made (Hephaestus).
+   */
+  taskId: string | null;
+  serviceAccountId: string | null;
+  repositoryId: string | null;
+  /**
+   * In the order they're applied.
+   */
+  steps: Array<ApplicationStep>;
+  createdBy: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  completedAt: Timestamp | null;
+};
+
+export type PlanApplicationPage = {
+  items: Array<PlanApplicationResponse>;
+  nextCursor: CommonOpenapiNextCursor;
+};
 
 /**
  * `in_progress`: started and not finished (send the same request again).
@@ -284,6 +366,10 @@ export type ProblemFieldError = {
 };
 
 export type OnboardingId = string;
+
+export type OrganizationId = string;
+
+export type ApplicationId = string;
 
 /**
  * Page size.
@@ -959,3 +1045,232 @@ export type AbandonOnboardingResponses = {
 
 export type AbandonOnboardingResponse =
   AbandonOnboardingResponses[keyof AbandonOnboardingResponses];
+
+export type ListPlanApplicationsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    planId?: string;
+  };
+  url: '/v1/organizations/{organizationId}/plan-applications';
+};
+
+export type ListPlanApplicationsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListPlanApplicationsError =
+  ListPlanApplicationsErrors[keyof ListPlanApplicationsErrors];
+
+export type ListPlanApplicationsResponses = {
+  /**
+   * OK
+   */
+  200: PlanApplicationPage;
+};
+
+export type ListPlanApplicationsResponse =
+  ListPlanApplicationsResponses[keyof ListPlanApplicationsResponses];
+
+export type ApplyPlanData = {
+  body: ApplyPlanRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/plan-applications';
+};
+
+export type ApplyPlanErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`), or Polis
+   * or Pylon refused it: their problem's status and `code` are passed on
+   * (e.g. `ORGANIZATION_SLUG_TAKEN`, `PERSON_EMAIL_TAKEN`,
+   * `MODEL_KEY_INVALID`).
+   *
+   */
+  409: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ApplyPlanError = ApplyPlanErrors[keyof ApplyPlanErrors];
+
+export type ApplyPlanResponses = {
+  /**
+   * The application
+   */
+  200: PlanApplicationResponse;
+  /**
+   * The application
+   */
+  201: PlanApplicationResponse;
+};
+
+export type ApplyPlanResponse = ApplyPlanResponses[keyof ApplyPlanResponses];
+
+export type GetPlanApplicationData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    applicationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/plan-applications/{applicationId}';
+};
+
+export type GetPlanApplicationErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetPlanApplicationError =
+  GetPlanApplicationErrors[keyof GetPlanApplicationErrors];
+
+export type GetPlanApplicationResponses = {
+  /**
+   * The application
+   */
+  200: PlanApplicationResponse;
+};
+
+export type GetPlanApplicationResponse =
+  GetPlanApplicationResponses[keyof GetPlanApplicationResponses];
+
+export type ResumePlanApplicationData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    applicationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/plan-applications/{applicationId}/resume';
+};
+
+export type ResumePlanApplicationErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`), or Polis
+   * or Pylon refused it: their problem's status and `code` are passed on
+   * (e.g. `ORGANIZATION_SLUG_TAKEN`, `PERSON_EMAIL_TAKEN`,
+   * `MODEL_KEY_INVALID`).
+   *
+   */
+  409: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ResumePlanApplicationError =
+  ResumePlanApplicationErrors[keyof ResumePlanApplicationErrors];
+
+export type ResumePlanApplicationResponses = {
+  /**
+   * The application
+   */
+  200: PlanApplicationResponse;
+};
+
+export type ResumePlanApplicationResponse =
+  ResumePlanApplicationResponses[keyof ResumePlanApplicationResponses];

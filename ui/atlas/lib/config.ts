@@ -92,7 +92,11 @@ export const config = {
   get mnemonUrl() {
     return value("MNEMON_URL", "http://localhost:3019");
   },
-  /** Onboarding: creating an organization and setting it up, step by step. */
+  /** The catalog of templates and starter kits, and their provisioning plans. */
+  get archeionUrl() {
+    return value("ARCHEION_URL", "http://localhost:3020");
+  },
+  /** Onboarding: creating an organization and setting it up, step by step; applying plans. */
   get initiumUrl() {
     return value("INITIUM_URL", "http://localhost:3015");
   },

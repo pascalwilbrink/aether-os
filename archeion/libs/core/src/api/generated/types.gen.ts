@@ -18,6 +18,7 @@ export type DomainErrorCode =
   | 'ORGANIZATION_SUSPENDED'
   | 'PACKAGE_INVALID'
   | 'PARAMETERS_INVALID'
+  | 'PLAN_INVALID'
   | 'RENDER_FAILED'
   | 'RENDER_TOO_LARGE'
   | 'RESOURCE_CONFLICT'
@@ -247,7 +248,31 @@ export type TemplateSpec = {
   parameters: ManifestParameters;
   files?: FilesSpec;
   resource?: ResourceSpec;
+  setup?: SetupSpec;
   requires?: ManifestRequires;
+};
+
+/**
+ * The task that writes the files when this package is the root of a
+ * provisioning plan (`../docs/archeion.md`, Provisioning plans):
+ * Hephaestus scaffolds the composed version and the agent builds on it
+ * (installs dependencies, runs the checks, opens the pull request).
+ * Only a file template's or a starter kit's; only the root's is used.
+ *
+ */
+export type SetupSpec = {
+  /**
+   * The task's title, a template over the parameters (`Set up {{appName}}`).
+   */
+  title: string;
+  /**
+   * What the agent does with the files (the task's description), a template over the parameters.
+   */
+  instructions: string;
+  /**
+   * A starter kit's only: the key path of a dependency (`builder`, `team.lead`) whose step makes the Agora agent the task runs. Without it, whoever makes the plan names one (`setupAgentId`).
+   */
+  agent?: string;
 };
 
 export type TemplateManifest = {
@@ -293,6 +318,7 @@ export type StarterKitSpec = {
   parameters: ManifestParameters;
   dependencies?: Array<KitDependency>;
   files?: FilesSpec;
+  setup?: SetupSpec;
   requires?: ManifestRequires;
 };
 
@@ -451,6 +477,119 @@ export type CompositionResponse = {
    * Only from `POST …/renders?as=zip`: the zip the files were kept in.
    */
   archive?: RenderArchive;
+};
+
+export type CreateProvisioningPlanRequest = {
+  /**
+   * The template or starter kit version: exactly one of `versionId` and `ref`.
+   */
+  source: {
+    versionId?: string;
+    ref?: string;
+  };
+  /**
+   * The root's parameters, kept with the plan.
+   */
+  parameters?: {
+    [key: string]: unknown;
+  };
+  /**
+   * An existing project the plan's project resources and setup task belong to. Not with `project`.
+   */
+  projectId?: string;
+  /**
+   * A new project, made first (a `polis` / `project` step `project`, Polis's create request). Not with `projectId`.
+   */
+  project?: {
+    name: string;
+    slug: string;
+    description?: string;
+    departmentId?: string | null;
+  };
+  /**
+   * The agent that runs the setup task when the root's `spec.setup` names none (or it has none).
+   */
+  setupAgentId?: string;
+};
+
+export type PlanStep = {
+  /**
+   * Unique in the plan: a dependency's key path (`app.lead`), `project` or `setup`.
+   */
+  key: string;
+  /**
+   * The composition's node it came from (its `key`); `project` and `setup` come from the plan itself.
+   */
+  origin: string;
+  service: ResourceService;
+  /**
+   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying).
+   */
+  type: string;
+  /**
+   * The request body; `$ref:steps.<key>.id` stands for another step's result.
+   */
+  request: {
+    [key: string]: unknown;
+  };
+  /**
+   * The steps it references (made first).
+   */
+  dependsOn: Array<string>;
+  /**
+   * The project a project-scoped step (a task) is made in: a project's ID or `$ref:steps.<key>.id`; null for the others.
+   */
+  projectId: string | null;
+};
+
+export type PlanFile = {
+  path: string;
+  origin: string;
+  sizeBytes: number;
+  sha256: Sha256;
+  conflicts: ConflictMode;
+};
+
+export type ProvisioningPlanResponse = {
+  id: string;
+  organizationId: string;
+  /**
+   * The existing project it was made for; null for a new project or none.
+   */
+  projectId: string | null;
+  source: {
+    kind: 'template' | 'starter-kit';
+    name: CatalogName;
+    displayName?: string | null;
+    versionId: string;
+    version: Semver;
+  };
+  /**
+   * The root's parameters, as given.
+   */
+  parameters: {
+    [key: string]: unknown;
+  };
+  /**
+   * Every template and kit, its exact version and checksum, the root first.
+   */
+  composition: Array<CompositionNode>;
+  /**
+   * In the order they can be applied.
+   */
+  steps: Array<PlanStep>;
+  /**
+   * What the setup task writes, sorted by path; none without a setup step.
+   */
+  files: Array<PlanFile>;
+  inputsSha256: Sha256;
+  outputSha256: Sha256;
+  createdBy: string;
+  createdAt: Timestamp;
+};
+
+export type ProvisioningPlanPage = PageMeta & {
+  items: Array<ProvisioningPlanResponse>;
 };
 
 export type CreateTemplateRequest = {
@@ -2556,3 +2695,181 @@ export type RenderVersionResponses = {
 
 export type RenderVersionResponse =
   RenderVersionResponses[keyof RenderVersionResponses];
+
+export type ListProvisioningPlansData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    /**
+     * `me`: only the caller's plans.
+     */
+    createdBy?: 'me';
+  };
+  url: '/v1/organizations/{organizationId}/provisioning-plans';
+};
+
+export type ListProvisioningPlansErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListProvisioningPlansError =
+  ListProvisioningPlansErrors[keyof ListProvisioningPlansErrors];
+
+export type ListProvisioningPlansResponses = {
+  /**
+   * OK
+   */
+  200: ProvisioningPlanPage;
+};
+
+export type ListProvisioningPlansResponse =
+  ListProvisioningPlansResponses[keyof ListProvisioningPlansResponses];
+
+export type CreateProvisioningPlanData = {
+  body: CreateProvisioningPlanRequest;
+  headers: {
+    'Idempotency-Key': string;
+  };
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/provisioning-plans';
+};
+
+export type CreateProvisioningPlanErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateProvisioningPlanError =
+  CreateProvisioningPlanErrors[keyof CreateProvisioningPlanErrors];
+
+export type CreateProvisioningPlanResponses = {
+  /**
+   * Already made with this `Idempotency-Key`
+   */
+  200: ProvisioningPlanResponse;
+  /**
+   * Made
+   */
+  201: ProvisioningPlanResponse;
+};
+
+export type CreateProvisioningPlanResponse =
+  CreateProvisioningPlanResponses[keyof CreateProvisioningPlanResponses];
+
+export type GetProvisioningPlanData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    planId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/provisioning-plans/{planId}';
+};
+
+export type GetProvisioningPlanErrors = {
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetProvisioningPlanError =
+  GetProvisioningPlanErrors[keyof GetProvisioningPlanErrors];
+
+export type GetProvisioningPlanResponses = {
+  /**
+   * OK
+   */
+  200: ProvisioningPlanResponse;
+};
+
+export type GetProvisioningPlanResponse =
+  GetProvisioningPlanResponses[keyof GetProvisioningPlanResponses];

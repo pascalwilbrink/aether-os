@@ -2,7 +2,7 @@
 
 What people do with Aether-os, and what each service does along the way. Each journey has a short description, a sequence diagram, and what isn't built yet. The diagrams leave out what every call does anyway: Krepis checks every token and permission, every change is published as an event through an outbox, and every request is traced.
 
-Status: documentation of what's built (2026-12-17). Each journey links to the design that owns it; when a journey changes, change it here too. The parts not built yet are marked in each journey.
+Status: documentation of what's built (2026-12-26). Each journey links to the design that owns it; when a journey changes, change it here too. The parts not built yet are marked in each journey.
 
 | # | Journey | Who | Services |
 |---|---|---|---|
@@ -17,6 +17,7 @@ Status: documentation of what's built (2026-12-17). Each journey links to the de
 | 9 | [A policy stops an agent](#9-a-policy-stops-an-agent) | A security or compliance owner | Themis, OPA, Hephaestus, Pylon |
 | 10 | [Evaluating an agent version](#10-evaluating-an-agent-version) | A developer comparing versions | Kriterion, Hephaestus, Pylon |
 | 11 | [A task that starts from a scaffold](#11-a-task-that-starts-from-a-scaffold) | A project member | Iris, Hephaestus, Archeion, Loculus |
+| 12 | [A new project from a starter kit](#12-a-new-project-from-a-starter-kit) | An organization's owner or admin | Atlas, Archeion, Initium, Polis, Agora, Proxenos, Hephaestus |
 
 ## 1. Starting an organization
 
@@ -441,4 +442,41 @@ sequenceDiagram
     Note over Heph: the agent runs, told the starting point
 ```
 
-**Not built yet:** the whole flow with a scaffold in `../e2e/`, a form for the parameters from the template's JSON Schema in Iris (they're JSON for now), plan steps with scaffolds (Archeion's build step 4).
+**Not built yet:** the whole flow with a scaffold in `../e2e/`, a form for the parameters from the template's JSON Schema in Iris (they're JSON for now), and a form for the parameters in Iris like Atlas's for kits.
+
+## 12. A new project from a starter kit
+
+An owner or admin starts a project from a starter kit, so its agents and first files are made from the kit instead of by hand (`archeion.md`, Provisioning plans and Applying plans): a Laravel application with its builder agent, or a Slidev presentation with the organization's theme.
+
+1. **The kit.** In Atlas's **Templates & kits** (or **New project from a kit** on the Projects page), the person opens a kit, chooses a version, fills in its parameters (a form from its JSON Schema), names the new project (or picks an existing one) and, when the kit names none, the agent for its setup task.
+2. **The plan.** Atlas asks Archeion for a provisioning plan with the person's token: Archeion composes the kit, checks every resource against its owner's create request, renders the setup task's title and instructions, and keeps the plan: a project step, the kit's agents, and a setup task with the scaffold and its `inputsSha256`. Nothing is made yet; Atlas shows the steps and the files the setup task will write.
+3. **Applying it.** The person chooses the service account the setup task runs as and, optionally, a repository; Atlas asks Initium to apply the plan. Initium makes each step with the person's token, recording each result: the project in Polis, the repository link in Proxenos, each agent and its first version in Agora (published), then the setup task in Hephaestus, which pins the scaffold (checking it still composes to the plan's `inputsSha256`). A refused step stops the application there with the owner's reason; **Resume** goes on from it.
+4. **The setup task** runs as in journey 11: the files are written and committed before the agent runs, and the agent finishes the setup (installs, builds, checks) and opens the pull request.
+
+```mermaid
+sequenceDiagram
+    actor A as Owner or admin
+    participant Atlas
+    participant Archeion
+    participant Initium
+    participant Polis
+    participant Proxenos
+    participant Agora
+    participant Heph as Hephaestus
+
+    A->>Atlas: a kit, its parameters, the project
+    Atlas->>Archeion: POST …/provisioning-plans (person's token)
+    Archeion-->>Atlas: the plan: steps and files
+    A->>Atlas: apply (service account, repository)
+    Atlas->>Initium: POST …/plan-applications (person's token)
+    Initium->>Archeion: GET …/provisioning-plans/{id}
+    Initium->>Polis: POST …/projects
+    Initium->>Proxenos: POST …/projects/{id}/repositories
+    Initium->>Agora: POST …/agents, …/versions, …/publish
+    Initium->>Heph: POST …/tasks (scaffold, inputsSha256)
+    Heph->>Archeion: POST …/compositions (its own token)
+    Initium-->>Atlas: completed (or stopped at a step)
+    Note over Heph: the setup task runs as in journey 11
+```
+
+**Not built yet:** teams and automations in a plan, Kerykes telling the person when an application stops, Initium's onboarding offering starter kits, repositories created by Proxenos, and the whole flow in `../e2e/`.

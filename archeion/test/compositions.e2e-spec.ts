@@ -339,7 +339,7 @@ describe('Compositions and renders (e2e)', () => {
   });
 
   it('keeps a render as a zip in a project, with the caller’s token (a scaffold)', async () => {
-    const { kit, entities } = await catalog();
+    const { kit, entities, project } = await catalog();
     const projectId = uuidv7();
     const rendered = await member
       .post(`${base()}/renders?as=zip`)
@@ -381,7 +381,7 @@ describe('Compositions and renders (e2e)', () => {
       .expect(200);
     expect(again.body.archive.sha256).toBe(archive.sha256);
 
-    // A kit making resources isn't files.
+    // A kit making resources keeps only its files: resources are a plan's.
     const withResources = await member
       .post(`${base()}/renders?as=zip`)
       .send({
@@ -389,8 +389,25 @@ describe('Compositions and renders (e2e)', () => {
         parameters: { name: 'web shop' },
         projectId,
       })
+      .expect(200);
+    expect(withResources.body.resources).toHaveLength(1);
+    const kitZip = store.projectFiles.get(withResources.body.archive.fileId);
+    expect([...unzipPackage(kitZip!.zip).keys()].sort()).toEqual(
+      (withResources.body.files as { path: string }[])
+        .map((f) => f.path)
+        .sort(),
+    );
+
+    // Nothing but resources: nothing to keep.
+    const onlyResources = await member
+      .post(`${base()}/renders?as=zip`)
+      .send({
+        source: { versionId: project.versionId },
+        parameters: { name: 'web shop' },
+        projectId,
+      })
       .expect(409);
-    expect(withResources.body.code).toBe('RENDER_FAILED');
+    expect(onlyResources.body.code).toBe('RENDER_FAILED');
 
     // projectId only with as=zip, and as=zip needs one.
     await member

@@ -60,6 +60,15 @@
       "compilerOptions": {
         "tsConfigPath": "libs/catalog/tsconfig.lib.json"
       }
+    },
+    "plans": {
+      "type": "library",
+      "root": "libs/plans",
+      "entryFile": "index",
+      "sourceRoot": "libs/plans/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/plans/tsconfig.lib.json"
+      }
     }
   }
 }

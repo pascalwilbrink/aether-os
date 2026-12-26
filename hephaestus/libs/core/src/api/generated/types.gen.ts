@@ -393,8 +393,9 @@ export type CreateTaskRequest = {
      * a repository, committed as Aether-os; the agent builds on them.
      * Checked and pinned when the task is created (the exact version,
      * its parameters after defaults): a version that isn't the
-     * organization's, a draft, one that makes resources, parameters
-     * its schema refuses, or an agent version without a sandbox is
+     * organization's, a draft, one that makes no files, parameters
+     * its schema refuses, an `inputsSha256` it no longer composes to,
+     * or an agent version without a sandbox is
      * `TASK_SCAFFOLD_INVALID`; Archeion not answering is `503`.
      * Subtasks don't inherit it.
      *
@@ -437,6 +438,16 @@ export type TaskScaffoldRequest = {
      *
      */
     path?: string;
+    /**
+     * What it must compose to (Archeion's checksum of the packages and
+     * parameters): a provisioning plan's setup task sends the one its
+     * plan was made with, so the task writes the files the plan
+     * showed; another is `TASK_SCAFFOLD_INVALID`. Only resources are
+     * left out of a scaffold: a starter kit making them writes its
+     * files here, and a plan makes its resources.
+     *
+     */
+    inputsSha256?: string;
 };
 
 /**

@@ -2,6 +2,27 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `provisioning-plan.created`.
+ */
+export interface ProvisioningPlanCreated {
+  planId: string;
+  sourceKind: 'template' | 'starter-kit';
+  sourceName: string;
+  sourceVersionId: string;
+  sourceVersion: string;
+  /**
+   * How many steps.
+   */
+  steps: number;
+  /**
+   * How many files the setup task writes.
+   */
+  files: number;
+  inputsSha256: string;
+  createdBy: string;
+}
+
+/**
  * Payload of `starter-kit-version.created`.
  */
 export interface StarterKitVersionCreated {
@@ -152,6 +173,7 @@ export interface TemplateUpdated {
 
 /** Every Archeion event type, mapped to its payload. */
 export interface ArcheionEventPayloads {
+  'provisioning-plan.created': ProvisioningPlanCreated;
   'starter-kit-version.created': StarterKitVersionCreated;
   'starter-kit-version.deprecated': StarterKitVersionDeprecated;
   'starter-kit-version.published': StarterKitVersionPublished;
@@ -172,6 +194,7 @@ export type ArcheionEventType = keyof ArcheionEventPayloads;
 
 /** Every Archeion event type in the spec. */
 export const ARCHEION_EVENT_TYPES = [
+  'provisioning-plan.created',
   'starter-kit-version.created',
   'starter-kit-version.deprecated',
   'starter-kit-version.published',

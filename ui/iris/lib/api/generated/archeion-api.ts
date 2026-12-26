@@ -475,9 +475,74 @@ export interface paths {
          *     `projectId` names, in Loculus, uploaded with the caller's own token
          *     (Loculus checks `file:write` there); the answer has the file
          *     (`archive`) and the files without their contents. A composition that
-         *     makes resources can't be kept as files (`RENDER_FAILED`).
+         *     makes resources keeps only its files (resources are made by a
+         *     provisioning plan); one that makes no files is `RENDER_FAILED`.
          */
         post: operations["renderVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/provisioning-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description The organization's plans, newest first; `createdBy=me` for the caller's own. */
+        get: operations["listProvisioningPlans"];
+        put?: never;
+        /**
+         * @description Composes a template or starter kit version with parameters, as
+         *     `POST …/compositions` does, and keeps the result as an immutable
+         *     plan: every version chosen and its checksum (`composition`), the
+         *     steps in the order they can be applied (`steps`: each resource as
+         *     its owner's create request, references to other steps as
+         *     `$ref:steps.<key>.id`), and the files the setup task writes
+         *     (`files`, no contents). Nothing is created anywhere but here:
+         *     Initium applies a plan, with the person's token.
+         *
+         *     - `project` adds a step `project` making a new project (Polis's
+         *       create request) before the others; `projectId` names an existing
+         *       one instead. A plan whose composition makes files needs one of
+         *       them, or exactly one `polis` / `project` step, for its setup task.
+         *     - Files become one `hephaestus` / `task` step `setup`: the root
+         *       package's `spec.setup` (its title and instructions rendered with
+         *       the root's parameters) run by the agent its `agent` names (a
+         *       dependency making an Agora agent) or `setupAgentId`, an agent of
+         *       the organization's, with the composed version as its scaffold
+         *       (`templateVersionId`, the root's parameters, `inputsSha256`).
+         *       Without `spec.setup` the title and instructions are Archeion's
+         *       own; without an agent the plan is refused.
+         *     - Refusals: as composing, and `PLAN_INVALID` with every problem.
+         *     - `Idempotency-Key` required: a repeated key returns the plan it
+         *       made (`200`). Rate limited (`renders`).
+         */
+        post: operations["createProvisioningPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/provisioning-plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getProvisioningPlan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -521,7 +586,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "CATALOG_ARCHIVED" | "CATALOG_DRAFT_EXISTS" | "CATALOG_NAME_TAKEN" | "CATALOG_VERSION_INVALID_TRANSITION" | "CATALOG_VERSION_NOT_DRAFT" | "CATALOG_VERSION_TAKEN" | "DEPENDENCY_CYCLE" | "DEPENDENCY_UNRESOLVED" | "ORGANIZATION_SUSPENDED" | "PACKAGE_INVALID" | "PARAMETERS_INVALID" | "RENDER_FAILED" | "RENDER_TOO_LARGE" | "RESOURCE_CONFLICT" | "VERSION_CONFLICT";
+        DomainErrorCode: "CATALOG_ARCHIVED" | "CATALOG_DRAFT_EXISTS" | "CATALOG_NAME_TAKEN" | "CATALOG_VERSION_INVALID_TRANSITION" | "CATALOG_VERSION_NOT_DRAFT" | "CATALOG_VERSION_TAKEN" | "DEPENDENCY_CYCLE" | "DEPENDENCY_UNRESOLVED" | "ORGANIZATION_SUSPENDED" | "PACKAGE_INVALID" | "PARAMETERS_INVALID" | "PLAN_INVALID" | "RENDER_FAILED" | "RENDER_TOO_LARGE" | "RESOURCE_CONFLICT" | "VERSION_CONFLICT";
         PackageProblem: {
             /** @description Where: a file (`templates/README.md.hbs`), a place in the manifest (`archeion.yaml#spec.files.source`), or a dependency (`dependencies.lead`); empty for the package as a whole. */
             path: string;
@@ -672,7 +737,23 @@ export interface components {
             parameters: components["schemas"]["ManifestParameters"];
             files?: components["schemas"]["FilesSpec"];
             resource?: components["schemas"]["ResourceSpec"];
+            setup?: components["schemas"]["SetupSpec"];
             requires?: components["schemas"]["ManifestRequires"];
+        };
+        /**
+         * @description The task that writes the files when this package is the root of a
+         *     provisioning plan (`../docs/archeion.md`, Provisioning plans):
+         *     Hephaestus scaffolds the composed version and the agent builds on it
+         *     (installs dependencies, runs the checks, opens the pull request).
+         *     Only a file template's or a starter kit's; only the root's is used.
+         */
+        SetupSpec: {
+            /** @description The task's title, a template over the parameters (`Set up {{appName}}`). */
+            title: string;
+            /** @description What the agent does with the files (the task's description), a template over the parameters. */
+            instructions: string;
+            /** @description A starter kit's only: the key path of a dependency (`builder`, `team.lead`) whose step makes the Agora agent the task runs. Without it, whoever makes the plan names one (`setupAgentId`). */
+            agent?: string;
         };
         TemplateManifest: {
             /** @enum {string} */
@@ -704,6 +785,7 @@ export interface components {
             /** @default [] */
             dependencies: components["schemas"]["KitDependency"][];
             files?: components["schemas"]["FilesSpec"];
+            setup?: components["schemas"]["SetupSpec"];
             requires?: components["schemas"]["ManifestRequires"];
         };
         StarterKitManifest: {
@@ -826,6 +908,101 @@ export interface components {
             outputSha256: components["schemas"]["Sha256"];
             /** @description Only from `POST …/renders?as=zip`: the zip the files were kept in. */
             archive?: components["schemas"]["RenderArchive"];
+        };
+        CreateProvisioningPlanRequest: {
+            /** @description The template or starter kit version: exactly one of `versionId` and `ref`. */
+            source: {
+                /** Format: uuid */
+                versionId?: string;
+                ref?: string;
+            };
+            /**
+             * @description The root's parameters, kept with the plan.
+             * @default {}
+             */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uuid
+             * @description An existing project the plan's project resources and setup task belong to. Not with `project`.
+             */
+            projectId?: string;
+            /** @description A new project, made first (a `polis` / `project` step `project`, Polis's create request). Not with `projectId`. */
+            project?: {
+                name: string;
+                slug: string;
+                /** @default  */
+                description: string;
+                /** Format: uuid */
+                departmentId?: string | null;
+            };
+            /**
+             * Format: uuid
+             * @description The agent that runs the setup task when the root's `spec.setup` names none (or it has none).
+             */
+            setupAgentId?: string;
+        };
+        PlanStep: {
+            /** @description Unique in the plan: a dependency's key path (`app.lead`), `project` or `setup`. */
+            key: string;
+            /** @description The composition's node it came from (its `key`); `project` and `setup` come from the plan itself. */
+            origin: string;
+            service: components["schemas"]["ResourceService"];
+            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying). */
+            type: string;
+            /** @description The request body; `$ref:steps.<key>.id` stands for another step's result. */
+            request: {
+                [key: string]: unknown;
+            };
+            /** @description The steps it references (made first). */
+            dependsOn: string[];
+            /** @description The project a project-scoped step (a task) is made in: a project's ID or `$ref:steps.<key>.id`; null for the others. */
+            projectId: string | null;
+        };
+        PlanFile: {
+            path: string;
+            origin: string;
+            sizeBytes: number;
+            sha256: components["schemas"]["Sha256"];
+            conflicts: components["schemas"]["ConflictMode"];
+        };
+        ProvisioningPlanResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description The existing project it was made for; null for a new project or none.
+             */
+            projectId: string | null;
+            source: {
+                /** @enum {string} */
+                kind: "template" | "starter-kit";
+                name: components["schemas"]["CatalogName"];
+                displayName?: string | null;
+                /** Format: uuid */
+                versionId: string;
+                version: components["schemas"]["Semver"];
+            };
+            /** @description The root's parameters, as given. */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** @description Every template and kit, its exact version and checksum, the root first. */
+            composition: components["schemas"]["CompositionNode"][];
+            /** @description In the order they can be applied. */
+            steps: components["schemas"]["PlanStep"][];
+            /** @description What the setup task writes, sorted by path; none without a setup step. */
+            files: components["schemas"]["PlanFile"][];
+            inputsSha256: components["schemas"]["Sha256"];
+            outputSha256: components["schemas"]["Sha256"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        ProvisioningPlanPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ProvisioningPlanResponse"][];
         };
         CreateTemplateRequest: {
             name: components["schemas"]["CatalogName"];
@@ -2107,6 +2284,113 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listProvisioningPlans: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description `me`: only the caller's plans. */
+                createdBy?: "me";
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisioningPlanPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProvisioningPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProvisioningPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Already made with this `Idempotency-Key` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisioningPlanResponse"];
+                };
+            };
+            /** @description Made */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisioningPlanResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProvisioningPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvisioningPlanResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

@@ -45,4 +45,47 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Archeion's API: the provisioning plan applied, with the person's token
+  // (libs/applications).
+  {
+    input: 'node_modules/@aether-os/contracts/archeion.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/archeion/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
+  // Agora's API: a plan's agents and their first versions, with the person's
+  // token.
+  {
+    input: 'node_modules/@aether-os/contracts/agora.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/agora/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
+  // Hephaestus's API: a plan's setup task, with the person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/hephaestus.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/hephaestus/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
+  // Proxenos's API: the repository linked to a plan's project, with the
+  // person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/proxenos.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/proxenos/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

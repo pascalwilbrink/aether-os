@@ -241,6 +241,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/plan-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description The caller's applications in the organization, newest first; `planId` for a plan's. */
+        get: operations["listPlanApplications"];
+        put?: never;
+        /**
+         * @description Applies a provisioning plan of Archeion's (read with the person's
+         *     token): its steps in order, then answers with the application,
+         *     `completed` or `stopped` at the step that was refused (its `error`:
+         *     the owner's status, code and detail). One application per plan: a
+         *     plan applied already returns its application (`200`), unchanged
+         *     (`resume` goes on with a stopped one).
+         *
+         *     - `serviceAccountId`: the Pistis service account the setup task
+         *       runs as (required when the plan has one; `APPLICATION_INVALID`).
+         *     - `repositoryId`: one of the organization's repositories in
+         *       Proxenos, linked to the plan's project (a `repository` step after
+         *       the project's) and worked in by the setup task; refused for a
+         *       plan without a project (`APPLICATION_INVALID`).
+         */
+        post: operations["applyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/plan-applications/{applicationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                applicationId: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getPlanApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/plan-applications/{applicationId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                applicationId: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Goes on with a stopped application from the step that stopped it
+         *     (what's done stays done). A completed one is returned unchanged; one
+         *     still applying is `APPLICATION_RUNNING` (unless it has been for
+         *     over 10 minutes: an instance that stopped half way).
+         */
+        post: operations["resumePlanApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -283,10 +361,12 @@ export interface components {
          *     `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
          *     finished with the plan it started with). A `403` with
          *     `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
-         *     onboarding's organization.
+         *     onboarding's (or the route's) organization. Plan applications:
+         *     `APPLICATION_INVALID` (what applying the plan needs is missing),
+         *     `APPLICATION_RUNNING` (being applied).
          * @enum {string}
          */
-        DomainErrorCode: "ONBOARDING_CLOSED" | "INVALID_TRANSITION" | "ORGANIZATION_REQUIRED" | "STEP_DONE" | "STEP_IN_PROGRESS" | "STEP_PLAN_CHANGED" | "ORGANIZATION_TOKEN_REQUIRED";
+        DomainErrorCode: "ONBOARDING_CLOSED" | "INVALID_TRANSITION" | "ORGANIZATION_REQUIRED" | "STEP_DONE" | "STEP_IN_PROGRESS" | "STEP_PLAN_CHANGED" | "ORGANIZATION_TOKEN_REQUIRED" | "APPLICATION_INVALID" | "APPLICATION_RUNNING";
         /** @description Pass as `cursor` to get the next page; `null` on the last page. */
         NextCursor: string | null;
         /** Format: date-time */
@@ -295,6 +375,73 @@ export interface components {
         Slug: string;
         /** @description The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists. */
         Key: string;
+        ApplyPlanRequest: {
+            /**
+             * Format: uuid
+             * @description One of the organization's provisioning plans in Archeion.
+             */
+            planId: string;
+            /**
+             * Format: uuid
+             * @description The Pistis service account the setup task runs as.
+             */
+            serviceAccountId?: string;
+            /**
+             * Format: uuid
+             * @description One of the organization's repositories in Proxenos, linked to the plan's project.
+             */
+            repositoryId?: string;
+        };
+        /**
+         * @description `running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done.
+         * @enum {string}
+         */
+        ApplicationStatus: "running" | "stopped" | "completed";
+        /** @enum {string} */
+        ApplicationStepStatus: "pending" | "done" | "failed";
+        ApplicationStep: {
+            /** @description The plan's step key; `repository` for the repository link. */
+            key: string;
+            /** @enum {string} */
+            service: "polis" | "agora" | "hephaestus" | "proxenos";
+            type: string;
+            status: components["schemas"]["ApplicationStepStatus"];
+            /** @description What it made (the department, team, project, agent, task or repository link); null until it's done. */
+            resourceId: string | null;
+            /** @description An agent step's first version, once made. */
+            versionId?: string | null;
+            /** @description Why it stopped here. */
+            error: null | {
+                status: number;
+                code: string;
+                detail: string;
+            };
+        };
+        PlanApplicationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            planId: string;
+            status: components["schemas"]["ApplicationStatus"];
+            /** @description The plan's project, once known (made or existing). */
+            projectId: string | null;
+            /** @description The setup task, once made (Hephaestus). */
+            taskId: string | null;
+            serviceAccountId: string | null;
+            repositoryId: string | null;
+            /** @description In the order they're applied. */
+            steps: components["schemas"]["ApplicationStep"][];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+            completedAt: components["schemas"]["Timestamp"] | null;
+        };
+        PlanApplicationPage: {
+            items: components["schemas"]["PlanApplicationResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
         /**
          * @description `in_progress`: started and not finished (send the same request again).
          * @enum {string}
@@ -543,6 +690,15 @@ export interface components {
                 "application/json": components["schemas"]["OnboardingResponse"];
             };
         };
+        /** @description The application */
+        PlanApplication: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PlanApplicationResponse"];
+            };
+        };
         /**
          * @description A business rule forbids this (409, with a `DomainErrorCode`), or Polis
          *     or Pylon refused it: their problem's status and `code` are passed on
@@ -572,6 +728,8 @@ export interface components {
     };
     parameters: {
         OnboardingId: string;
+        OrganizationId: string;
+        ApplicationId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -867,6 +1025,104 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    listPlanApplications: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                planId?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanApplicationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    applyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyPlanRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanApplication"];
+            201: components["responses"]["PlanApplication"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPlanApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                applicationId: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PlanApplication"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resumePlanApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                applicationId: components["parameters"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PlanApplication"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

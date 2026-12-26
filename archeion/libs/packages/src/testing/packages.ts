@@ -256,3 +256,91 @@ export function kitWithFiles(
     },
   ];
 }
+
+/** A resource template making an Agora agent and its first version (`builder`). */
+export function agentTemplate(
+  name = 'builder-agent',
+  version = '1.0.0',
+): PackageFileInput[] {
+  return [
+    {
+      path: 'archeion.yaml',
+      content: [
+        'apiVersion: archeion.aether-os.dev/v1',
+        'kind: Template',
+        'metadata:',
+        `  name: ${name}`,
+        `  version: ${version}`,
+        'spec:',
+        '  parameters:',
+        '    schema: schema.json',
+        '  resource:',
+        '    service: agora',
+        '    type: agent',
+        '    key: builder',
+        '    request: agent.yaml.hbs',
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+    { path: 'schema.json', content: SCHEMA, encoding: 'utf8' },
+    {
+      path: 'agent.yaml.hbs',
+      content: [
+        'name: "{{name}} builder"',
+        'description: Sets up {{name}}.',
+        'version:',
+        '  instructions: Build on the scaffold.',
+        '  model: { provider: ollama, model: llama3 }',
+        '  capabilities: []',
+        '  tools: []',
+        '  skills: []',
+        '  runtime: { provider: mastra, executionMode: coding, sandboxRequired: true }',
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+  ];
+}
+
+/** A starter kit with files of its own, the builder agent, and a setup task it runs. */
+export function kitWithSetup(
+  name = 'site',
+  version = '1.0.0',
+  agentRange = '^1',
+): PackageFileInput[] {
+  return [
+    {
+      path: 'archeion.yaml',
+      content: [
+        'apiVersion: archeion.aether-os.dev/v1',
+        'kind: StarterKit',
+        'metadata:',
+        `  name: ${name}`,
+        `  version: ${version}`,
+        '  displayName: A site',
+        'spec:',
+        '  parameters:',
+        '    schema: schema.json',
+        '  files:',
+        '    source: templates/',
+        '  dependencies:',
+        '    - key: builder',
+        `      ref: 'template:builder-agent@${agentRange}'`,
+        '      inherit: [name]',
+        '  setup:',
+        '    title: Set up {{name}}',
+        '    instructions: Install and build {{name}} with the {{theme}} theme.',
+        '    agent: builder',
+        '',
+      ].join('\n'),
+      encoding: 'utf8',
+    },
+    { path: 'schema.json', content: SCHEMA, encoding: 'utf8' },
+    {
+      path: 'templates/index.md.hbs',
+      content: '# {{name}}\n',
+      encoding: 'utf8',
+    },
+  ];
+}

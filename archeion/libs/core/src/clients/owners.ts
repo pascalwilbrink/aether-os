@@ -1,10 +1,14 @@
 /**
  * The create requests of the services that own the resources a template may
  * render (`../docs/archeion.md`, Resource types), as their own Zod schemas,
- * generated from their specs (`pnpm generate:api`). Archeion only checks
- * rendered requests against them; it never calls these services.
+ * generated from their specs (`pnpm generate:api`), strict (the owners refuse
+ * unknown properties too). Archeion only checks rendered requests against
+ * them; it never calls these services.
  */
-import { zCreateAgentRequest } from './agora/generated/zod.gen.js';
+import {
+  zCreateAgentRequest,
+  zCreateAgentVersionRequest,
+} from './agora/generated/zod.gen.js';
 import {
   zCreateDepartmentRequest,
   zCreateProjectRequest,
@@ -13,9 +17,14 @@ import {
 
 export const OWNER_REQUESTS = {
   polis: {
-    department: zCreateDepartmentRequest,
-    team: zCreateTeamRequest,
-    project: zCreateProjectRequest,
+    department: zCreateDepartmentRequest.strict(),
+    team: zCreateTeamRequest.strict(),
+    project: zCreateProjectRequest.strict(),
   },
-  agora: { agent: zCreateAgentRequest },
+  agora: {
+    // The agent, and its first version (published when the plan is applied).
+    agent: zCreateAgentRequest
+      .extend({ version: zCreateAgentVersionRequest.strict().optional() })
+      .strict(),
+  },
 } as const;

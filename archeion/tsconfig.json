@@ -53,6 +53,12 @@
       "@archeion/composition/*": [
         "./libs/composition/src/*"
       ],
+      "@archeion/plans": [
+        "./libs/plans/src/index.ts"
+      ],
+      "@archeion/plans/*": [
+        "./libs/plans/src/*"
+      ],
       "@archeion/catalog": [
         "./libs/catalog/src/index.ts"
       ],

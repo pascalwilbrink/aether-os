@@ -29,7 +29,16 @@ export const zEnv = z.object({
   PYLON_URL: z.url({ protocol: /^https?$/ }),
   /** Kairos's API (a new project's automation), called with the person's own token. */
   KAIROS_URL: z.url({ protocol: /^https?$/ }),
-  /** Per call to Polis, Pylon or Kairos. */
+  /**
+   * Plan applications' owners (Archeion's provisioning plans, Agora's agents,
+   * Hephaestus's setup tasks, Proxenos's repository links), called with the
+   * person's own token; without one, applying a plan is `503` there.
+   */
+  ARCHEION_URL: z.url({ protocol: /^https?$/ }).optional(),
+  AGORA_URL: z.url({ protocol: /^https?$/ }).optional(),
+  HEPHAESTUS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  PROXENOS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Per call to Polis, Pylon, Kairos or a plan's owners. */
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
 });
 

@@ -14,7 +14,9 @@ import { TaskScaffoldInvalidError } from './task.errors.js';
  * Pins a new task's scaffold (docs/archeion.md, Scaffolds on tasks):
  * Archeion composes it with its parameters, checking that the version is
  * the organization's and usable (published or deprecated), that it makes
- * files and no resources, and that the parameters satisfy its schema; the
+ * files (resources are left out: a provisioning plan makes them), that it
+ * composes to the `inputsSha256` asked for, if any, and that the
+ * parameters satisfy its schema; the
  * task keeps the exact version and the parameters after defaults, so every
  * execution renders the same files. Refusals are `TASK_SCAFFOLD_INVALID`.
  */
@@ -77,9 +79,12 @@ export class ArcheionScaffoldPins extends ScaffoldPins {
         `${named} is a draft: a task's scaffold is a published or deprecated version.`,
       );
     }
-    if (composition.resources.length > 0) {
+    if (
+      request.inputsSha256 !== undefined &&
+      request.inputsSha256 !== composition.inputsSha256
+    ) {
       throw new TaskScaffoldInvalidError(
-        `${named} makes resources (${composition.resources.map((r) => `${r.service} ${r.type}`).join(', ')}), which only a provisioning plan creates: a scaffold makes files.`,
+        `${named} no longer composes to what its plan showed (inputsSha256 ${request.inputsSha256}): a version it depends on changed. Make the plan again.`,
       );
     }
     if (composition.files.length === 0) {

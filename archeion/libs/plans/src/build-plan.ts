@@ -1,0 +1,186 @@
+import type { ApiTypes } from '@archeion/core';
+import type { Composition } from '@archeion/composition';
+import type { PackageProblem } from '@archeion/packages';
+
+/** A step's result, as another step's request refers to it. */
+export const stepRef = (key: string): string => `$ref:steps.${key}.id`;
+
+/** What the person asked for, beside the root and its parameters. */
+export interface PlanTarget {
+  projectId?: string;
+  project?: ApiTypes.CreateProvisioningPlanRequest['project'];
+  setupAgentId?: string;
+}
+
+/** The plan's root: what the setup task scaffolds. */
+export interface PlanRoot {
+  versionId: string;
+  name: string;
+  version: string;
+  displayName: string | null;
+  status: ApiTypes.VersionStatus;
+}
+
+/** The root's `spec.setup`, its title and instructions rendered. */
+export interface RenderedSetup {
+  title: string;
+  instructions: string;
+  agent: string | null;
+}
+
+export type PlanSteps =
+  | { steps: ApiTypes.PlanStep[]; files: ApiTypes.PlanFile[] }
+  | { problems: PackageProblem[] };
+
+/** Archeion's own instructions, for a root without `spec.setup`. */
+export function defaultInstructions(root: PlanRoot): string {
+  return [
+    `The files of ${root.displayName ?? root.name} (${root.name}@${root.version}) are already written for you.`,
+    'Install what they need, make the project build and its checks pass, and change no more than that needs.',
+  ].join(' ');
+}
+
+/**
+ * A composition turned into a provisioning plan's steps, in the order they
+ * can be applied (`../../docs/archeion.md`, Provisioning plans): a new
+ * project first when asked for, then the composition's resources (already
+ * ordered by their references), then, when it makes files, the setup task:
+ * Hephaestus scaffolds the root version in the project and the agent
+ * builds on it. Every problem at once (`PLAN_INVALID`).
+ */
+export function buildPlan(
+  composition: Composition,
+  root: PlanRoot,
+  parameters: Record<string, unknown>,
+  setup: RenderedSetup | null,
+  target: PlanTarget,
+): PlanSteps {
+  const problems: PackageProblem[] = [];
+  const resources = composition.resources;
+  const keys = new Set(resources.map((resource) => resource.key));
+  const steps: ApiTypes.PlanStep[] = [];
+
+  if (target.project) {
+    if (keys.has('project')) {
+      problems.push({
+        path: 'project',
+        message:
+          'The composition makes a step called project already: leave project out (it makes the project), or name an existing one (projectId).',
+      });
+    }
+    steps.push({
+      key: 'project',
+      origin: '',
+      service: 'polis',
+      type: 'project',
+      request: {
+        name: target.project.name,
+        slug: target.project.slug,
+        description: target.project.description ?? '',
+        ...(target.project.departmentId
+          ? { departmentId: target.project.departmentId }
+          : {}),
+      },
+      dependsOn: [],
+      projectId: null,
+    });
+  }
+  for (const resource of resources) {
+    steps.push({
+      key: resource.key,
+      origin: resource.origin,
+      service: resource.service,
+      type: resource.type,
+      request: resource.request,
+      dependsOn: resource.dependsOn,
+      projectId: null,
+    });
+  }
+
+  const files: ApiTypes.PlanFile[] = [];
+  if (composition.files.length > 0) {
+    if (root.status === 'draft') {
+      problems.push({
+        path: 'source',
+        message: `${root.name}@${root.version} is a draft: its files are written by a task, whose scaffold is a published version. Publish it first.`,
+      });
+    }
+    if (keys.has('setup')) {
+      problems.push({
+        path: 'setup',
+        message:
+          'The composition makes a step called setup, the key of the setup task.',
+      });
+    }
+    const projects = resources.filter(
+      (resource) => resource.service === 'polis' && resource.type === 'project',
+    );
+    let projectId: string | null = null;
+    if (target.projectId) projectId = target.projectId;
+    else if (target.project) projectId = stepRef('project');
+    else if (projects.length === 1) projectId = stepRef(projects[0].key);
+    else {
+      problems.push({
+        path: 'projectId',
+        message:
+          projects.length === 0
+            ? 'The files are written in a project: name one (projectId) or make one (project).'
+            : `The composition makes ${projects.length} projects (${projects.map((p) => p.key).join(', ')}): name the one the files go in (projectId) or make one (project).`,
+      });
+    }
+    let agentId: string | null = null;
+    if (setup?.agent) {
+      const agent = resources.find((resource) => resource.key === setup.agent);
+      if (!agent || agent.service !== 'agora' || agent.type !== 'agent') {
+        problems.push({
+          path: 'archeion.yaml#spec.setup.agent',
+          message: `${setup.agent} makes no Agora agent in this composition (left out by its when, or not an agent template).`,
+        });
+      } else {
+        agentId = stepRef(agent.key);
+      }
+    } else if (target.setupAgentId) {
+      agentId = target.setupAgentId;
+    } else {
+      problems.push({
+        path: 'setupAgentId',
+        message:
+          'An agent runs the setup task: the root names none (spec.setup.agent), so choose one (setupAgentId).',
+      });
+    }
+    if (projectId && agentId) {
+      const dependsOn = [projectId, agentId]
+        .filter((id) => id.startsWith('$ref:steps.'))
+        .map((id) => id.slice('$ref:steps.'.length, -'.id'.length));
+      steps.push({
+        key: 'setup',
+        origin: '',
+        service: 'hephaestus',
+        type: 'task',
+        request: {
+          title: setup?.title || `Set up ${root.displayName ?? root.name}`,
+          description: setup?.instructions.trim() || defaultInstructions(root),
+          agentId,
+          scaffold: {
+            templateVersionId: root.versionId,
+            parameters,
+            inputsSha256: composition.inputsSha256,
+          },
+        },
+        dependsOn,
+        projectId,
+      });
+    }
+    for (const file of composition.files) {
+      files.push({
+        path: file.path,
+        origin: file.origin,
+        sizeBytes: file.bytes.byteLength,
+        sha256: file.sha256,
+        conflicts: file.conflicts,
+      });
+    }
+  }
+
+  return problems.length > 0 ? { problems } : { steps, files };
+}

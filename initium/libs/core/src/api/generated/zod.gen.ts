@@ -8,7 +8,9 @@ import * as z from 'zod';
  * `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
  * finished with the plan it started with). A `403` with
  * `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
- * onboarding's organization.
+ * onboarding's (or the route's) organization. Plan applications:
+ * `APPLICATION_INVALID` (what applying the plan needs is missing),
+ * `APPLICATION_RUNNING` (being applied).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -19,6 +21,8 @@ export const zDomainErrorCode = z.enum([
   'STEP_IN_PROGRESS',
   'STEP_PLAN_CHANGED',
   'ORGANIZATION_TOKEN_REQUIRED',
+  'APPLICATION_INVALID',
+  'APPLICATION_RUNNING',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -40,6 +44,51 @@ export const zKey = z
   .min(1)
   .max(50)
   .regex(/^[A-Za-z0-9_-]+$/);
+
+export const zApplyPlanRequest = z.object({
+  planId: z.uuid(),
+  serviceAccountId: z.uuid().optional(),
+  repositoryId: z.uuid().optional(),
+});
+
+/**
+ * `running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done.
+ */
+export const zApplicationStatus = z.enum(['running', 'stopped', 'completed']);
+
+export const zApplicationStepStatus = z.enum(['pending', 'done', 'failed']);
+
+export const zApplicationStep = z.object({
+  key: z.string(),
+  service: z.enum(['polis', 'agora', 'hephaestus', 'proxenos']),
+  type: z.string(),
+  status: zApplicationStepStatus,
+  resourceId: z.string().nullable(),
+  versionId: z.string().nullish(),
+  error: z
+    .object({
+      status: z.int(),
+      code: z.string(),
+      detail: z.string(),
+    })
+    .nullable(),
+});
+
+export const zPlanApplicationResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  planId: z.uuid(),
+  status: zApplicationStatus,
+  projectId: z.string().nullable(),
+  taskId: z.string().nullable(),
+  serviceAccountId: z.string().nullable(),
+  repositoryId: z.string().nullable(),
+  steps: z.array(zApplicationStep),
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+  completedAt: zTimestamp.nullable(),
+});
 
 /**
  * `in_progress`: started and not finished (send the same request again).
@@ -216,6 +265,11 @@ export const zCommonOpenapiNextCursor = z.string().nullable();
 
 export const zNextCursor = zCommonOpenapiNextCursor;
 
+export const zPlanApplicationPage = z.object({
+  items: z.array(zPlanApplicationResponse),
+  nextCursor: zCommonOpenapiNextCursor,
+});
+
 export const zOnboardingPage = z.object({
   items: z.array(zOnboardingResponse),
   nextCursor: zCommonOpenapiNextCursor,
@@ -251,6 +305,10 @@ export const zCommonOpenapiProblem = z.object({
 export const zProblem = zCommonOpenapiProblem;
 
 export const zOnboardingId = z.uuid();
+
+export const zOrganizationId = z.uuid();
+
+export const zApplicationId = z.uuid();
 
 /**
  * Page size.
@@ -385,3 +443,49 @@ export const zAbandonOnboardingPath = z.object({
  * The onboarding after the step
  */
 export const zAbandonOnboardingResponse = zOnboardingResponse;
+
+export const zListPlanApplicationsPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListPlanApplicationsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  planId: z.uuid().optional(),
+});
+
+/**
+ * OK
+ */
+export const zListPlanApplicationsResponse = zPlanApplicationPage;
+
+export const zApplyPlanBody = zApplyPlanRequest;
+
+export const zApplyPlanPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The application
+ */
+export const zApplyPlanResponse = zPlanApplicationResponse;
+
+export const zGetPlanApplicationPath = z.object({
+  organizationId: z.uuid(),
+  applicationId: z.uuid(),
+});
+
+/**
+ * The application
+ */
+export const zGetPlanApplicationResponse = zPlanApplicationResponse;
+
+export const zResumePlanApplicationPath = z.object({
+  organizationId: z.uuid(),
+  applicationId: z.uuid(),
+});
+
+/**
+ * The application
+ */
+export const zResumePlanApplicationResponse = zPlanApplicationResponse;

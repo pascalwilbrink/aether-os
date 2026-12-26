@@ -1,0 +1,59 @@
+import type { ArcheionApi } from '@initium/core';
+
+export type ProvisioningPlan = ArcheionApi.ProvisioningPlanResponse;
+
+/**
+ * The services a provisioning plan is applied through, every call with the
+ * person's own token (each checks its own permissions): Archeion (the
+ * plan), Agora (agents and their first versions), Hephaestus (the setup
+ * task) and Proxenos (the repository link). Polis's steps go through
+ * `PolisGateway`. Refusals are problems with the owner's status and code
+ * (`upstreamCall`). An interface, so tests use a fake.
+ */
+export abstract class PlanGateway {
+  /** The plan (404 when it isn't the organization's). */
+  abstract plan(
+    token: string,
+    organizationId: string,
+    planId: string,
+  ): Promise<ProvisioningPlan>;
+
+  abstract createAgent(
+    token: string,
+    organizationId: string,
+    body: { name: string; description: string },
+  ): Promise<string>;
+
+  /** A draft version of the agent; its ID. */
+  abstract createAgentVersion(
+    token: string,
+    organizationId: string,
+    agentId: string,
+    body: Record<string, unknown>,
+  ): Promise<string>;
+
+  /** Publishing a published version again changes nothing. */
+  abstract publishAgentVersion(
+    token: string,
+    organizationId: string,
+    agentId: string,
+    versionId: string,
+  ): Promise<void>;
+
+  /** The task's ID; the same `idempotencyKey` returns the task it made. */
+  abstract createTask(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+    idempotencyKey: string,
+  ): Promise<string>;
+
+  /** The link's ID: a repository linked to the project already is taken over. */
+  abstract linkRepository(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    repositoryId: string,
+  ): Promise<string>;
+}
