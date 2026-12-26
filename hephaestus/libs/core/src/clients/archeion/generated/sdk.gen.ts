@@ -18,6 +18,9 @@ import type {
   ComposeVersionData,
   ComposeVersionErrors,
   ComposeVersionResponses,
+  CreateProvisioningPlanData,
+  CreateProvisioningPlanErrors,
+  CreateProvisioningPlanResponses,
   CreateStarterKitData,
   CreateStarterKitErrors,
   CreateStarterKitResponses,
@@ -36,6 +39,9 @@ import type {
   DeprecateTemplateVersionData,
   DeprecateTemplateVersionErrors,
   DeprecateTemplateVersionResponses,
+  GetProvisioningPlanData,
+  GetProvisioningPlanErrors,
+  GetProvisioningPlanResponses,
   GetStarterKitData,
   GetStarterKitErrors,
   GetStarterKitResponses,
@@ -54,6 +60,9 @@ import type {
   GetTemplateVersionPackageErrors,
   GetTemplateVersionPackageResponses,
   GetTemplateVersionResponses,
+  ListProvisioningPlansData,
+  ListProvisioningPlansErrors,
+  ListProvisioningPlansResponses,
   ListStarterKitsData,
   ListStarterKitsErrors,
   ListStarterKitsResponses,
@@ -716,7 +725,8 @@ export const composeVersion = <ThrowOnError extends boolean = false>(
  * `projectId` names, in Loculus, uploaded with the caller's own token
  * (Loculus checks `file:write` there); the answer has the file
  * (`archive`) and the files without their contents. A composition that
- * makes resources can't be kept as files (`RENDER_FAILED`).
+ * makes resources keeps only its files (resources are made by a
+ * provisioning plan); one that makes no files is `RENDER_FAILED`.
  *
  */
 export const renderVersion = <ThrowOnError extends boolean = false>(
@@ -734,4 +744,89 @@ export const renderVersion = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * The organization's plans, newest first; `createdBy=me` for the caller's own.
+ */
+export const listProvisioningPlans = <ThrowOnError extends boolean = false>(
+  options: Options<ListProvisioningPlansData, ThrowOnError>,
+): RequestResult<
+  ListProvisioningPlansResponses,
+  ListProvisioningPlansErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListProvisioningPlansResponses,
+    ListProvisioningPlansErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/provisioning-plans',
+    ...options,
+  });
+
+/**
+ * Composes a template or starter kit version with parameters, as
+ * `POST …/compositions` does, and keeps the result as an immutable
+ * plan: every version chosen and its checksum (`composition`), the
+ * steps in the order they can be applied (`steps`: each resource as
+ * its owner's create request, references to other steps as
+ * `$ref:steps.<key>.id`), and the files the setup task writes
+ * (`files`, no contents). Nothing is created anywhere but here:
+ * Initium applies a plan, with the person's token.
+ *
+ * - `project` adds a step `project` making a new project (Polis's
+ * create request) before the others; `projectId` names an existing
+ * one instead. A plan whose composition makes files needs one of
+ * them, or exactly one `polis` / `project` step, for its setup task.
+ * - Files become one `hephaestus` / `task` step `setup`: the root
+ * package's `spec.setup` (its title and instructions rendered with
+ * the root's parameters) run by the agent its `agent` names (a
+ * dependency making an Agora agent) or `setupAgentId`, an agent of
+ * the organization's, with the composed version as its scaffold
+ * (`templateVersionId`, the root's parameters, `inputsSha256`).
+ * Without `spec.setup` the title and instructions are Archeion's
+ * own; without an agent the plan is refused.
+ * - Refusals: as composing, and `PLAN_INVALID` with every problem.
+ * - `Idempotency-Key` required: a repeated key returns the plan it
+ * made (`200`). Rate limited (`renders`).
+ *
+ */
+export const createProvisioningPlan = <ThrowOnError extends boolean = false>(
+  options: Options<CreateProvisioningPlanData, ThrowOnError>,
+): RequestResult<
+  CreateProvisioningPlanResponses,
+  CreateProvisioningPlanErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateProvisioningPlanResponses,
+    CreateProvisioningPlanErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/provisioning-plans',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+export const getProvisioningPlan = <ThrowOnError extends boolean = false>(
+  options: Options<GetProvisioningPlanData, ThrowOnError>,
+): RequestResult<
+  GetProvisioningPlanResponses,
+  GetProvisioningPlanErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetProvisioningPlanResponses,
+    GetProvisioningPlanErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/provisioning-plans/{planId}',
+    ...options,
   });

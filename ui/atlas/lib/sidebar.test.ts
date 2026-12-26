@@ -38,6 +38,7 @@ describe("SIDEBAR", () => {
       "/teams",
       "/people",
       "/projects",
+      "/catalog",
       "/agents",
       "/councils",
       "/capabilities",

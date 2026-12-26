@@ -38,6 +38,32 @@ export const INLINE_RENDER_BYTES = 5 * 1024 * 1024;
 /** Packages read from Loculus, kept by checksum (they never change). */
 const CACHED_PACKAGES = 50;
 
+/** What a provisioning plan is made from. */
+export interface PlanComposition {
+  root: CatalogVersion & { displayName: string | null };
+  composition: Composition;
+  /** The root's `spec.setup`, rendered; null without one. */
+  setup: { title: string; instructions: string; agent: string | null } | null;
+}
+
+/** Composition's refusals as problem details; anything else as it is. */
+function asProblem(error: unknown): unknown {
+  if (error instanceof CompositionError) {
+    return new ProblemException(409, error.code, error.message, {
+      problems: error.problems,
+    });
+  }
+  if (error instanceof RenderAborted) {
+    return new ProblemException(
+      409,
+      'RENDER_FAILED',
+      'A template ran over what rendering allows.',
+      { problems: [{ path: error.item, message: error.message }] },
+    );
+  }
+  return error;
+}
+
 const refKind = (kind: CatalogKind): ItemKind =>
   kind === 'template' ? 'template' : 'starter-kit';
 
@@ -87,20 +113,7 @@ export class CompositionsService {
         request.parameters ?? {},
       );
     } catch (error) {
-      if (error instanceof CompositionError) {
-        throw new ProblemException(409, error.code, error.message, {
-          problems: error.problems,
-        });
-      }
-      if (error instanceof RenderAborted) {
-        throw new ProblemException(
-          409,
-          'RENDER_FAILED',
-          'A template ran over what rendering allows.',
-          { problems: [{ path: error.item, message: error.message }] },
-        );
-      }
-      throw error;
+      throw asProblem(error);
     } finally {
       await renderer.close();
     }
@@ -160,6 +173,82 @@ export class CompositionsService {
     };
   }
 
+  /**
+   * A composition for a provisioning plan: the root (with its display
+   * name), the composition, and the root's `spec.setup` with its title and
+   * instructions rendered over the root's merged parameters.
+   */
+  async composeForPlan(
+    organizationId: string,
+    source: ApiTypes.RenderRequest['source'],
+    parameters: Record<string, unknown>,
+  ): Promise<PlanComposition> {
+    const root = await this.root(organizationId, source);
+    const renderer = new Renderer();
+    try {
+      const composition = await compose(
+        this.offer(organizationId),
+        renderer,
+        root,
+        parameters,
+      );
+      const manifest = (await this.load(organizationId, root)).manifest;
+      const spec = manifest?.spec as { setup?: ApiTypes.SetupSpec } | undefined;
+      let setup: PlanComposition['setup'] = null;
+      if (spec?.setup) {
+        const [title, instructions] = await renderer.render({
+          partials: {},
+          refBase: '',
+          root: composition.nodes[0].parameters,
+          items: [
+            {
+              name: 'archeion.yaml#spec.setup.title',
+              template: spec.setup.title,
+              context: composition.nodes[0].parameters,
+            },
+            {
+              name: 'archeion.yaml#spec.setup.instructions',
+              template: spec.setup.instructions,
+              context: composition.nodes[0].parameters,
+            },
+          ],
+        });
+        const problems = [
+          ['archeion.yaml#spec.setup.title', title],
+          ['archeion.yaml#spec.setup.instructions', instructions],
+        ].flatMap(([path, result]) =>
+          typeof result === 'object' && 'error' in result
+            ? [{ path: path as string, message: result.error }]
+            : [],
+        );
+        if (problems.length > 0) {
+          throw new CompositionError(
+            'RENDER_FAILED',
+            problems,
+            'The setup task doesn’t render.',
+          );
+        }
+        setup = {
+          title: ('text' in title ? title.text : '').trim(),
+          instructions: 'text' in instructions ? instructions.text : '',
+          agent: spec.setup.agent ?? null,
+        };
+      }
+      return {
+        root: {
+          ...root,
+          displayName: manifest?.metadata.displayName ?? null,
+        },
+        composition,
+        setup,
+      };
+    } catch (error) {
+      throw asProblem(error);
+    } finally {
+      await renderer.close();
+    }
+  }
+
   /** The files as one zip in the project, with the caller's token. */
   private async keep(
     organizationId: string,
@@ -168,17 +257,13 @@ export class CompositionsService {
     composition: Composition,
     callerToken: string,
   ): Promise<ApiTypes.RenderArchive> {
-    if (composition.resources.length > 0) {
+    // Resources are made by a provisioning plan: a zip holds only the files.
+    if (composition.files.length === 0) {
       throw new ProblemException(
         409,
         'RENDER_FAILED',
-        `${root.name}@${root.version} makes resources, which only a provisioning plan creates: it can't be kept as files.`,
-        {
-          problems: composition.resources.map((resource) => ({
-            path: resource.origin,
-            message: `It makes a ${resource.service} ${resource.type} (${resource.key}).`,
-          })),
-        },
+        `${root.name}@${root.version} makes no files to keep.`,
+        { problems: [] },
       );
     }
     const zip = zipPackage(

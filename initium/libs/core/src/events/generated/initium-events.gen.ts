@@ -62,12 +62,52 @@ export interface OnboardingStepFinished {
   createdIds: string[];
 }
 
+/**
+ * Payload of `plan-application.completed`.
+ */
+export interface PlanApplicationCompleted {
+  applicationId: string;
+  planId: string;
+  userId: string;
+  projectId: string | null;
+  taskId: string | null;
+  /**
+   * The step it stopped at; null when completed.
+   */
+  stoppedAt: string | null;
+  /**
+   * Its error's code; null when completed.
+   */
+  code: string | null;
+}
+
+/**
+ * Payload of `plan-application.stopped`.
+ */
+export interface PlanApplicationStopped {
+  applicationId: string;
+  planId: string;
+  userId: string;
+  projectId: string | null;
+  taskId: string | null;
+  /**
+   * The step it stopped at; null when completed.
+   */
+  stoppedAt: string | null;
+  /**
+   * Its error's code; null when completed.
+   */
+  code: string | null;
+}
+
 /** Every Initium event type, mapped to its payload. */
 export interface InitiumEventPayloads {
   'onboarding.abandoned': OnboardingAbandoned;
   'onboarding.completed': OnboardingCompleted;
   'onboarding.started': OnboardingStarted;
   'onboarding.step-finished': OnboardingStepFinished;
+  'plan-application.completed': PlanApplicationCompleted;
+  'plan-application.stopped': PlanApplicationStopped;
 }
 
 export type InitiumEventType = keyof InitiumEventPayloads;
@@ -78,4 +118,6 @@ export const INITIUM_EVENT_TYPES = [
   'onboarding.completed',
   'onboarding.started',
   'onboarding.step-finished',
+  'plan-application.completed',
+  'plan-application.stopped',
 ] as const satisfies readonly InitiumEventType[];

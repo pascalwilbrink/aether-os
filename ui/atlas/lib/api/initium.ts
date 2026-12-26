@@ -71,3 +71,62 @@ export const skipStep = (token: string, id: string, step: SkippableStep) =>
 
 export const completeOnboarding = (token: string, id: string) =>
   post(token, `/${encodeURIComponent(id)}/complete`);
+
+// ---------- plan applications ----------
+
+export type PlanApplication = Schemas["PlanApplicationResponse"];
+export type ApplyPlanRequest = Schemas["ApplyPlanRequest"];
+
+const applications = (organizationId: string) =>
+  `/v1/organizations/${encodeURIComponent(organizationId)}/plan-applications`;
+
+/** Applies an Archeion plan with the person's token; a plan applied already returns its application. */
+export const applyPlan = (
+  token: string,
+  organizationId: string,
+  body: ApplyPlanRequest,
+) =>
+  call<PlanApplication>(
+    config.initiumUrl,
+    applications(organizationId),
+    token,
+    {
+      method: "POST",
+      body,
+    },
+  );
+
+export const getPlanApplication = (
+  token: string,
+  organizationId: string,
+  id: string,
+) =>
+  call<PlanApplication>(
+    config.initiumUrl,
+    `${applications(organizationId)}/${encodeURIComponent(id)}`,
+    token,
+  );
+
+/** The person's application of a plan, if they applied it. */
+export const applicationOfPlan = (
+  token: string,
+  organizationId: string,
+  planId: string,
+) =>
+  call<Page<PlanApplication>>(
+    config.initiumUrl,
+    `${applications(organizationId)}?planId=${encodeURIComponent(planId)}&limit=1`,
+    token,
+  ).then((page) => page.items[0] ?? null);
+
+export const resumePlanApplication = (
+  token: string,
+  organizationId: string,
+  id: string,
+) =>
+  call<PlanApplication>(
+    config.initiumUrl,
+    `${applications(organizationId)}/${encodeURIComponent(id)}/resume`,
+    token,
+    { method: "POST" },
+  );

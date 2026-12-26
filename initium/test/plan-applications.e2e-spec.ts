@@ -1,0 +1,310 @@
+import type { INestApplication } from '@nestjs/common';
+import type { App } from 'supertest/types.js';
+import { v7 as uuidv7 } from 'uuid';
+
+import type { ProvisioningPlan } from '@initium/applications';
+
+import { asPerson, createApp } from './app.js';
+import type { FakePlanGateway } from './fake-plan-gateway.js';
+import type { FakePolis } from './fake-polis.js';
+import { outboxEvents } from './outbox.js';
+
+const ORG = uuidv7();
+const SERVICE_ACCOUNT = uuidv7();
+const REPOSITORY = uuidv7();
+
+/** A plan as Archeion makes one: a project, an agent and the setup task. */
+function plan(overrides: Partial<ProvisioningPlan> = {}): ProvisioningPlan {
+  return {
+    id: uuidv7(),
+    organizationId: ORG,
+    source: {
+      kind: 'starter-kit',
+      itemId: uuidv7(),
+      versionId: uuidv7(),
+      name: 'site',
+      version: '1.0.0',
+      status: 'published',
+    },
+    parameters: { name: 'site' },
+    projectId: null,
+    steps: [
+      {
+        key: 'project',
+        service: 'polis',
+        type: 'project',
+        request: { name: 'Site', slug: 'site', description: 'A site' },
+        dependsOn: [],
+        projectId: null,
+      },
+      {
+        key: 'builder',
+        service: 'agora',
+        type: 'agent',
+        request: {
+          name: 'site-builder',
+          description: 'Builds it',
+          version: { instructions: 'Build.' },
+        },
+        dependsOn: [],
+        projectId: null,
+      },
+      {
+        key: 'setup',
+        service: 'hephaestus',
+        type: 'task',
+        request: {
+          title: 'Set up site',
+          description: 'Install it.',
+          agentId: '$ref:steps.builder.id',
+          scaffold: { templateVersionId: uuidv7(), parameters: {} },
+        },
+        dependsOn: ['builder', 'project'],
+        projectId: '$ref:steps.project.id',
+      },
+    ],
+    files: [],
+    inputsSha256: 'a'.repeat(64),
+    outputSha256: 'b'.repeat(64),
+    createdBy: 'someone',
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  } as ProvisioningPlan;
+}
+
+describe('Plan applications (e2e)', () => {
+  let app: INestApplication<App>;
+  let polis: FakePolis;
+  let owners: FakePlanGateway;
+  const OLGA = uuidv7();
+
+  beforeEach(async () => {
+    ({ app, polis, owners } = await createApp());
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('applies a plan step by step with the person’s token, once', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const p = plan();
+    owners.add(p);
+    owners.agentCopyLag = 1;
+    const applied = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({
+        planId: p.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        repositoryId: REPOSITORY,
+      })
+      .expect(201);
+    const project = polis.groups.find((g) => g.slug === 'site')!;
+    const agent = owners.agents[0];
+    const [task] = [...owners.tasks.values()];
+    const link = owners.links[0];
+    expect(applied.headers.location).toBe(
+      `/v1/organizations/${ORG}/plan-applications/${applied.body.id}`,
+    );
+    expect(applied.body).toMatchObject({
+      status: 'completed',
+      planId: p.id,
+      projectId: project.id,
+      taskId: task.id,
+      serviceAccountId: SERVICE_ACCOUNT,
+      repositoryId: REPOSITORY,
+      createdBy: OLGA,
+    });
+    expect(applied.body.steps.map((s: { key: string }) => s.key)).toEqual([
+      'project',
+      'repository',
+      'builder',
+      'setup',
+    ]);
+    expect(owners.versions[0]).toMatchObject({
+      agentId: agent.id,
+      published: true,
+      body: { instructions: 'Build.' },
+    });
+    expect(link).toMatchObject({
+      projectId: project.id,
+      repositoryId: REPOSITORY,
+    });
+    expect(task).toMatchObject({
+      projectId: project.id,
+      body: {
+        agentId: agent.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        repository: { linkId: link.id },
+      },
+    });
+    // Every call with the person's own token.
+    expect(new Set([...owners.tokens, ...polis.tokens]).size).toBe(1);
+
+    // Applying it again returns the application.
+    const again = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id, serviceAccountId: SERVICE_ACCOUNT })
+      .expect(200);
+    expect(again.body.id).toBe(applied.body.id);
+    expect(owners.agents).toHaveLength(1);
+
+    await olga
+      .get(`/v1/organizations/${ORG}/plan-applications/${applied.body.id}`)
+      .expect(200);
+    const list = await olga
+      .get(`/v1/organizations/${ORG}/plan-applications?planId=${p.id}`)
+      .expect(200);
+    expect(list.body.items).toHaveLength(1);
+    // Another person's is a 404.
+    const anna = await asPerson(app, uuidv7(), ORG);
+    await anna
+      .get(`/v1/organizations/${ORG}/plan-applications/${applied.body.id}`)
+      .expect(404);
+
+    const events = await outboxEvents(app);
+    expect(
+      events.find((e) => e.eventType === 'plan-application.completed'),
+    ).toMatchObject({
+      aggregateId: applied.body.id,
+      payload: { planId: p.id, projectId: project.id, taskId: task.id },
+    });
+  });
+
+  it('stops at a refused step and resumes from it', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const p = plan();
+    owners.add(p);
+    owners.refuse('publishAgentVersion', 'AGENT_VERSION_INVALID');
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id, serviceAccountId: SERVICE_ACCOUNT })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    expect(stopped.body.steps[1]).toMatchObject({
+      key: 'builder',
+      status: 'failed',
+      error: { status: 409, code: 'AGENT_VERSION_INVALID' },
+    });
+    expect(stopped.body.steps[0].status).toBe('done');
+    expect(stopped.body.taskId).toBeNull();
+
+    const resumed = await olga
+      .post(
+        `/v1/organizations/${ORG}/plan-applications/${stopped.body.id}/resume`,
+      )
+      .expect(200);
+    expect(resumed.body.status).toBe('completed');
+    // What was done stays done: one project, one agent, one version.
+    expect(polis.groups.filter((g) => g.slug === 'site')).toHaveLength(1);
+    expect(owners.agents).toHaveLength(1);
+    expect(owners.versions).toHaveLength(1);
+    // Resuming a completed one changes nothing.
+    await olga
+      .post(
+        `/v1/organizations/${ORG}/plan-applications/${stopped.body.id}/resume`,
+      )
+      .expect(200);
+
+    const events = await outboxEvents(app);
+    expect(
+      events.find((e) => e.eventType === 'plan-application.stopped'),
+    ).toMatchObject({
+      payload: { stoppedAt: 'builder', code: 'AGENT_VERSION_INVALID' },
+    });
+  });
+
+  it('takes over a project the person made when the answer was lost', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const p = plan();
+    owners.add(p);
+    polis.fail('createProject', 'lost');
+    const applied = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id, serviceAccountId: SERVICE_ACCOUNT })
+      .expect(201);
+    expect(applied.body.status).toBe('stopped');
+    const resumed = await olga
+      .post(
+        `/v1/organizations/${ORG}/plan-applications/${applied.body.id}/resume`,
+      )
+      .expect(200);
+    expect(resumed.body.status).toBe('completed');
+    expect(polis.groups.filter((g) => g.slug === 'site')).toHaveLength(1);
+  });
+
+  it('applies to an existing project, and refuses what it can’t apply', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const existing = uuidv7();
+    const p = plan({ projectId: existing });
+    p.steps = p.steps
+      .filter((s) => s.key !== 'project')
+      .map((s) => (s.key === 'setup' ? { ...s, projectId: existing } : s));
+    owners.add(p);
+
+    // The setup task needs a service account.
+    const invalid = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id })
+      .expect(409);
+    expect(invalid.body.code).toBe('APPLICATION_INVALID');
+
+    const applied = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({
+        planId: p.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        repositoryId: REPOSITORY,
+      })
+      .expect(201);
+    expect(applied.body.projectId).toBe(existing);
+    expect(applied.body.steps[0]).toMatchObject({ key: 'repository' });
+    expect(owners.links[0].projectId).toBe(existing);
+
+    // A plan without a project has nothing to link a repository to.
+    const agentsOnly = plan({ steps: [plan().steps[1]] });
+    owners.add(agentsOnly);
+    const noProject = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: agentsOnly.id, repositoryId: REPOSITORY })
+      .expect(409);
+    expect(noProject.body.code).toBe('APPLICATION_INVALID');
+    await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: agentsOnly.id })
+      .expect(201);
+
+    // Another organization's plan, a token for another organization, a service.
+    await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: uuidv7() })
+      .expect(404);
+    const elsewhere = await asPerson(app, OLGA, uuidv7());
+    // Krepis: another organization's route is a 404 for this token.
+    await elsewhere
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id })
+      .expect(404);
+    await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: 'nope' })
+      .expect(400);
+  });
+
+  it('stops with 503 on the step whose owner doesn’t answer', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const p = plan();
+    owners.add(p);
+    owners.down('createTask');
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id, serviceAccountId: SERVICE_ACCOUNT })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    expect(stopped.body.steps[2]).toMatchObject({
+      key: 'setup',
+      status: 'failed',
+      error: { status: 503 },
+    });
+  });
+});

@@ -13,5 +13,13 @@ spec:
   files:
     source: templates/
     conflicts: refuse
+  # The task a provisioning plan ends with: Hephaestus writes the files,
+  # then the agent chosen when planning finishes the setup.
+  setup:
+    title: "Set up the presentation {{title}}"
+    instructions: |
+      The Slidev presentation "{{title}}" has been written from the kit
+      (theme {{theme}}). Install its dependencies, build it with
+      `npx slidev build`, fix what fails, and commit the result.
   requires:
     archeion: ^1.0.0

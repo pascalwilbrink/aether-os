@@ -21,5 +21,14 @@ spec:
       - source: "app/Models/{{pascal name}}.php.hbs"
         each: /models
         schema: { $ref: "schemas/parameters.schema.json#/$defs/model" }
+  # The task a provisioning plan ends with: Hephaestus writes the skeleton,
+  # then the agent chosen when planning finishes the setup.
+  setup:
+    title: "Set up {{appName}}"
+    instructions: |
+      The Laravel application {{appName}} has been written from the
+      template (PHP {{phpVersion}}, {{database}}). Run `composer install`,
+      generate the application key, run the migrations and the tests, fix
+      what fails, and commit the result.
   requires:
     archeion: ^1.0.0

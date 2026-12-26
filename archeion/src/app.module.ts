@@ -17,6 +17,7 @@ import {
   ACCESS_CHANGE_EVENTS,
 } from '@archeion/core';
 import { CatalogModule } from '@archeion/catalog';
+import { PlansModule } from '@archeion/plans';
 
 // The organization's catalog of templates and starter kits, their versions
 // and packages (kept in Loculus) (CLAUDE.md, ../docs/archeion.md).
@@ -84,6 +85,7 @@ import { CatalogModule } from '@archeion/catalog';
     }),
     ArcheionEventsModule,
     CatalogModule,
+    PlansModule,
   ],
 })
 export class AppModule {}

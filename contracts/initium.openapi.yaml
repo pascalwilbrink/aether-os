@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -39,6 +39,18 @@ info:
     404. One is in progress per person at a time; starting another returns
     it.
 
+    **Plan applications** (`/v1/organizations/{organizationId}/plan-applications`,
+    `../docs/archeion.md`, Applying plans): Archeion's provisioning plans
+    applied, step by step, with the person's own token: each resource
+    through its owner (Polis's departments, teams and projects; Agora's
+    agents, their first version published; Hephaestus's setup task, which
+    writes the plan's files), a repository linked to the plan's project
+    (Proxenos) when one is named. Each step's result is recorded as it
+    comes back, and later steps get it where the plan says
+    `$ref:steps.<key>.id`; a refusal stops the application with the
+    owner's problem on its step, and `resume` goes on from there. Nothing
+    is rolled back.
+
     Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
     cursor pagination, UUIDs, idempotent actions.
 
@@ -48,6 +60,7 @@ security:
 tags:
   - name: onboardings
   - name: steps
+  - name: plan-applications
 
 paths:
   /v1/onboardings:
@@ -314,10 +327,111 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
 
+  /v1/organizations/{organizationId}/plan-applications:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [plan-applications]
+      operationId: applyPlan
+      x-permission: "a person, with a token for the organization; every step's owner checks its own permissions"
+      description: |
+        Applies a provisioning plan of Archeion's (read with the person's
+        token): its steps in order, then answers with the application,
+        `completed` or `stopped` at the step that was refused (its `error`:
+        the owner's status, code and detail). One application per plan: a
+        plan applied already returns its application (`200`), unchanged
+        (`resume` goes on with a stopped one).
+
+        - `serviceAccountId`: the Pistis service account the setup task
+          runs as (required when the plan has one; `APPLICATION_INVALID`).
+        - `repositoryId`: one of the organization's repositories in
+          Proxenos, linked to the plan's project (a `repository` step after
+          the project's) and worked in by the setup task; refused for a
+          plan without a project (`APPLICATION_INVALID`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplyPlanRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/PlanApplication" }
+        "200": { $ref: "#/components/responses/PlanApplication" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    get:
+      tags: [plan-applications]
+      operationId: listPlanApplications
+      x-permission: "a person, with a token for the organization: their own applications"
+      description: The caller's applications in the organization, newest first; `planId` for a plan's.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: planId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanApplicationPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /v1/organizations/{organizationId}/plan-applications/{applicationId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ApplicationId"
+    get:
+      tags: [plan-applications]
+      operationId: getPlanApplication
+      x-permission: "the person who applied it"
+      responses:
+        "200": { $ref: "#/components/responses/PlanApplication" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/plan-applications/{applicationId}/resume:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ApplicationId"
+    post:
+      tags: [plan-applications]
+      operationId: resumePlanApplication
+      x-permission: "the person who applied it, with a token for the organization"
+      description: |
+        Goes on with a stopped application from the step that stopped it
+        (what's done stays done). A completed one is returned unchanged; one
+        still applying is `APPLICATION_RUNNING` (unless it has been for
+        over 10 minutes: an instance that stopped half way).
+      responses:
+        "200": { $ref: "#/components/responses/PlanApplication" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
 components:
   parameters:
     OnboardingId:
       name: onboardingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ApplicationId:
+      name: applicationId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -345,6 +459,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/OnboardingResponse" }
+    PlanApplication:
+      description: The application
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PlanApplicationResponse" }
     DomainError:
       description: |
         A business rule forbids this (409, with a `DomainErrorCode`), or Polis
@@ -366,7 +485,9 @@ components:
         `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
         finished with the plan it started with). A `403` with
         `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
-        onboarding's organization.
+        onboarding's (or the route's) organization. Plan applications:
+        `APPLICATION_INVALID` (what applying the plan needs is missing),
+        `APPLICATION_RUNNING` (being applied).
       enum:
         - ONBOARDING_CLOSED
         - INVALID_TRANSITION
@@ -375,6 +496,8 @@ components:
         - STEP_IN_PROGRESS
         - STEP_PLAN_CHANGED
         - ORGANIZATION_TOKEN_REQUIRED
+        - APPLICATION_INVALID
+        - APPLICATION_RUNNING
     NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- shared ----------
@@ -391,6 +514,112 @@ components:
       maxLength: 50
       pattern: "^[A-Za-z0-9_-]+$"
       description: The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists.
+    # ---------- plan applications ----------
+    ApplyPlanRequest:
+      type: object
+      additionalProperties: false
+      required: [planId]
+      properties:
+        planId:
+          type: string
+          format: uuid
+          description: One of the organization's provisioning plans in Archeion.
+        serviceAccountId:
+          type: string
+          format: uuid
+          description: The Pistis service account the setup task runs as.
+        repositoryId:
+          type: string
+          format: uuid
+          description: One of the organization's repositories in Proxenos, linked to the plan's project.
+    ApplicationStatus:
+      type: string
+      description: "`running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done."
+      enum: [running, stopped, completed]
+    ApplicationStepStatus:
+      type: string
+      enum: [pending, done, failed]
+    ApplicationStep:
+      type: object
+      additionalProperties: false
+      required: [key, service, type, status, resourceId, error]
+      properties:
+        key:
+          type: string
+          description: "The plan's step key; `repository` for the repository link."
+        service: { type: string, enum: [polis, agora, hephaestus, proxenos] }
+        type: { type: string }
+        status: { $ref: "#/components/schemas/ApplicationStepStatus" }
+        resourceId:
+          type: [string, "null"]
+          description: "What it made (the department, team, project, agent, task or repository link); null until it's done."
+        versionId:
+          type: [string, "null"]
+          description: An agent step's first version, once made.
+        error:
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [status, code, detail]
+              properties:
+                status: { type: integer }
+                code: { type: string }
+                detail: { type: string }
+          description: Why it stopped here.
+    PlanApplicationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          organizationId,
+          planId,
+          status,
+          projectId,
+          taskId,
+          serviceAccountId,
+          repositoryId,
+          steps,
+          createdBy,
+          createdAt,
+          updatedAt,
+          completedAt,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        planId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/ApplicationStatus" }
+        projectId:
+          type: [string, "null"]
+          description: The plan's project, once known (made or existing).
+        taskId:
+          type: [string, "null"]
+          description: The setup task, once made (Hephaestus).
+        serviceAccountId: { type: [string, "null"] }
+        repositoryId: { type: [string, "null"] }
+        steps:
+          type: array
+          description: In the order they're applied.
+          items: { $ref: "#/components/schemas/ApplicationStep" }
+        createdBy: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        completedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+    PlanApplicationPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PlanApplicationResponse" }
+        nextCursor: { $ref: "#/components/schemas/NextCursor" }
+
     StepStatus:
       type: string
       description: "`in_progress`: started and not finished (send the same request again)."

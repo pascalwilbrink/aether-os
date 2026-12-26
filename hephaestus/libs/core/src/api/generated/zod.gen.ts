@@ -241,7 +241,8 @@ export const zTaskScaffoldRequest = z.object({
     templateVersionId: z.uuid().optional(),
     ref: z.string().min(1).max(300).optional(),
     parameters: z.record(z.string(), z.unknown()).optional(),
-    path: z.string().min(1).max(200).regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+$/).optional()
+    path: z.string().min(1).max(200).regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+$/).optional(),
+    inputsSha256: z.string().regex(/^[0-9a-f]{64}$/).optional()
 });
 
 /**

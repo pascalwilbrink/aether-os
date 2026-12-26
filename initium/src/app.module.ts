@@ -15,6 +15,7 @@ import {
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
 } from '@initium/core';
+import { PlanApplicationsModule } from '@initium/applications';
 import { OnboardingModule } from '@initium/onboarding';
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
@@ -77,6 +78,7 @@ import { OnboardingModule } from '@initium/onboarding';
     }),
     InitiumEventsModule,
     OnboardingModule,
+    PlanApplicationsModule,
   ],
 })
 export class AppModule {}

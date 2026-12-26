@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -29,8 +29,15 @@ info:
     against each package's schema, and everything rendered with
     locked-down Handlebars in a worker thread. A composition returns what
     would be made (resources and files, each file's size and checksum); a
-    render returns the files' contents too. Nothing is kept. Provisioning
-    plans come with the next steps (`../docs/archeion.md`, Build order).
+    render returns the files' contents too. Nothing is kept.
+
+    **Provisioning plans** (`POST …/provisioning-plans`): a composition kept,
+    immutable, as the steps to apply in order: each resource as its owning
+    service's create request, a new project when asked for, and, when the
+    composition makes files, a `hephaestus` / `task` step whose scaffold is
+    the composed version (`spec.setup`). Archeion never applies a plan:
+    Initium does, with the person's own token
+    (`../docs/archeion.md`, Applying plans).
 
     Everything belongs to an organization (`/v1/organizations/{organizationId}`):
     another organization's `{organizationId}` is a 404. Writes are refused
@@ -833,7 +840,8 @@ paths:
         `projectId` names, in Loculus, uploaded with the caller's own token
         (Loculus checks `file:write` there); the answer has the file
         (`archive`) and the files without their contents. A composition that
-        makes resources can't be kept as files (`RENDER_FAILED`).
+        makes resources keeps only its files (resources are made by a
+        provisioning plan); one that makes no files is `RENDER_FAILED`.
       parameters:
         - name: as
           in: query
@@ -856,6 +864,112 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
         "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/provisioning-plans:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [plans]
+      operationId: createProvisioningPlan
+      x-permission: "`org:template:read`"
+      description: |
+        Composes a template or starter kit version with parameters, as
+        `POST …/compositions` does, and keeps the result as an immutable
+        plan: every version chosen and its checksum (`composition`), the
+        steps in the order they can be applied (`steps`: each resource as
+        its owner's create request, references to other steps as
+        `$ref:steps.<key>.id`), and the files the setup task writes
+        (`files`, no contents). Nothing is created anywhere but here:
+        Initium applies a plan, with the person's token.
+
+        - `project` adds a step `project` making a new project (Polis's
+          create request) before the others; `projectId` names an existing
+          one instead. A plan whose composition makes files needs one of
+          them, or exactly one `polis` / `project` step, for its setup task.
+        - Files become one `hephaestus` / `task` step `setup`: the root
+          package's `spec.setup` (its title and instructions rendered with
+          the root's parameters) run by the agent its `agent` names (a
+          dependency making an Agora agent) or `setupAgentId`, an agent of
+          the organization's, with the composed version as its scaffold
+          (`templateVersionId`, the root's parameters, `inputsSha256`).
+          Without `spec.setup` the title and instructions are Archeion's
+          own; without an agent the plan is refused.
+        - Refusals: as composing, and `PLAN_INVALID` with every problem.
+        - `Idempotency-Key` required: a repeated key returns the plan it
+          made (`200`). Rate limited (`renders`).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProvisioningPlanRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Made
+          headers:
+            Location:
+              { $ref: "./common.openapi.yaml#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProvisioningPlanResponse" }
+        "200":
+          description: Already made with this `Idempotency-Key`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProvisioningPlanResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    get:
+      tags: [plans]
+      operationId: listProvisioningPlans
+      x-permission: "`org:template:read`"
+      description: The organization's plans, newest first; `createdBy=me` for the caller's own.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: createdBy
+          in: query
+          description: "`me`: only the caller's plans."
+          schema: { type: string, enum: [me] }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProvisioningPlanPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/provisioning-plans/{planId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - name: planId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [plans]
+      operationId: getProvisioningPlan
+      x-permission: "`org:template:read`"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProvisioningPlanResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   parameters:
@@ -957,6 +1071,7 @@ components:
         - ORGANIZATION_SUSPENDED
         - PACKAGE_INVALID
         - PARAMETERS_INVALID
+        - PLAN_INVALID
         - RENDER_FAILED
         - RENDER_TOO_LARGE
         - RESOURCE_CONFLICT
@@ -1251,7 +1366,33 @@ components:
         parameters: { $ref: "#/components/schemas/ManifestParameters" }
         files: { $ref: "#/components/schemas/FilesSpec" }
         resource: { $ref: "#/components/schemas/ResourceSpec" }
+        setup: { $ref: "#/components/schemas/SetupSpec" }
         requires: { $ref: "#/components/schemas/ManifestRequires" }
+    SetupSpec:
+      type: object
+      additionalProperties: false
+      required: [title, instructions]
+      description: |
+        The task that writes the files when this package is the root of a
+        provisioning plan (`../docs/archeion.md`, Provisioning plans):
+        Hephaestus scaffolds the composed version and the agent builds on it
+        (installs dependencies, runs the checks, opens the pull request).
+        Only a file template's or a starter kit's; only the root's is used.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: The task's title, a template over the parameters (`Set up {{appName}}`).
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: What the agent does with the files (the task's description), a template over the parameters.
+        agent:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{0,62}(\\.[a-z][a-z0-9-]{0,62})*$"
+          description: "A starter kit's only: the key path of a dependency (`builder`, `team.lead`) whose step makes the Agora agent the task runs. Without it, whoever makes the plan names one (`setupAgentId`)."
     TemplateManifest:
       type: object
       additionalProperties: false
@@ -1308,6 +1449,7 @@ components:
           default: []
           items: { $ref: "#/components/schemas/KitDependency" }
         files: { $ref: "#/components/schemas/FilesSpec" }
+        setup: { $ref: "#/components/schemas/SetupSpec" }
         requires: { $ref: "#/components/schemas/ManifestRequires" }
     StarterKitManifest:
       type: object
@@ -1470,6 +1612,133 @@ components:
           allOf:
             - $ref: "#/components/schemas/RenderArchive"
           description: "Only from `POST …/renders?as=zip`: the zip the files were kept in."
+
+    # ---------- provisioning plans ----------
+    CreateProvisioningPlanRequest:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          type: object
+          additionalProperties: false
+          description: "The template or starter kit version: exactly one of `versionId` and `ref`."
+          properties:
+            versionId: { type: string, format: uuid }
+            ref: { type: string, minLength: 1, maxLength: 300 }
+        parameters:
+          type: object
+          additionalProperties: true
+          default: {}
+          description: The root's parameters, kept with the plan.
+        projectId:
+          type: string
+          format: uuid
+          description: An existing project the plan's project resources and setup task belong to. Not with `project`.
+        project:
+          type: object
+          additionalProperties: false
+          required: [name, slug]
+          description: A new project, made first (a `polis` / `project` step `project`, Polis's create request). Not with `projectId`.
+          properties:
+            name: { type: string, minLength: 1, maxLength: 200 }
+            slug:
+              type: string
+              pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              minLength: 1
+              maxLength: 63
+            description: { type: string, maxLength: 2000, default: "" }
+            departmentId: { type: [string, "null"], format: uuid }
+        setupAgentId:
+          type: string
+          format: uuid
+          description: The agent that runs the setup task when the root's `spec.setup` names none (or it has none).
+    PlanStep:
+      type: object
+      additionalProperties: false
+      required: [key, origin, service, type, request, dependsOn, projectId]
+      properties:
+        key:
+          type: string
+          description: "Unique in the plan: a dependency's key path (`app.lead`), `project` or `setup`."
+        origin:
+          type: string
+          description: The composition's node it came from (its `key`); `project` and `setup` come from the plan itself.
+        service: { $ref: "#/components/schemas/ResourceService" }
+        type:
+          type: string
+          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying)."
+        request:
+          type: object
+          additionalProperties: true
+          description: The request body; `$ref:steps.<key>.id` stands for another step's result.
+        dependsOn:
+          type: array
+          items: { type: string }
+          description: The steps it references (made first).
+        projectId:
+          type: [string, "null"]
+          description: "The project a project-scoped step (a task) is made in: a project's ID or `$ref:steps.<key>.id`; null for the others."
+    PlanFile:
+      type: object
+      additionalProperties: false
+      required: [path, origin, sizeBytes, sha256, conflicts]
+      properties:
+        path: { type: string }
+        origin: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        sha256: { $ref: "#/components/schemas/Sha256" }
+        conflicts: { $ref: "#/components/schemas/ConflictMode" }
+    ProvisioningPlanResponse:
+      type: object
+      additionalProperties: false
+      required: [id, organizationId, projectId, source, parameters, composition, steps, files, inputsSha256, outputSha256, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        projectId:
+          type: [string, "null"]
+          format: uuid
+          description: The existing project it was made for; null for a new project or none.
+        source:
+          type: object
+          additionalProperties: false
+          required: [kind, name, versionId, version]
+          properties:
+            kind: { type: string, enum: [template, starter-kit] }
+            name: { $ref: "#/components/schemas/CatalogName" }
+            displayName: { type: [string, "null"] }
+            versionId: { type: string, format: uuid }
+            version: { $ref: "#/components/schemas/Semver" }
+        parameters:
+          type: object
+          additionalProperties: true
+          description: The root's parameters, as given.
+        composition:
+          type: array
+          description: Every template and kit, its exact version and checksum, the root first.
+          items: { $ref: "#/components/schemas/CompositionNode" }
+        steps:
+          type: array
+          description: In the order they can be applied.
+          items: { $ref: "#/components/schemas/PlanStep" }
+        files:
+          type: array
+          description: What the setup task writes, sorted by path; none without a setup step.
+          items: { $ref: "#/components/schemas/PlanFile" }
+        inputsSha256: { $ref: "#/components/schemas/Sha256" }
+        outputSha256: { $ref: "#/components/schemas/Sha256" }
+        createdBy: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    ProvisioningPlanPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/ProvisioningPlanResponse" }
 
     # ---------- templates ----------
     CreateTemplateRequest:

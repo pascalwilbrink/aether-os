@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Initium
 
-Initium is Aether-os's **onboarding** service: a person who has signed in (a Pistis user) creates an organization from scratch and sets it up, step by step. *Initium* is Latin for "a beginning".
+Initium is Aether-os's **onboarding** service: a person who has signed in (a Pistis user) creates an organization from scratch and sets it up, step by step. It also **applies Archeion's provisioning plans** (`../docs/archeion.md`, Applying plans): a new project from a starter kit, its agents and the task that writes its first files, made with the person's own token. *Initium* is Latin for "a beginning".
 
 Package: **`@aether-os/initium`**, port **`3015`**, database `initium`.
 
-Status: the API (What's built, below); its screens are Atlas's `/onboarding` (`../ui/atlas/CLAUDE.md`, Onboarding).
+Status: the API (What's built, below); its screens are Atlas's `/onboarding` (`../ui/atlas/CLAUDE.md`, Onboarding) and the plan pages under Templates & kits.
 
 Read the root `../CLAUDE.md` first, and `../polis/CLAUDE.md` before changing any step: nearly everything Initium does is a call to Polis.
 
@@ -36,14 +36,15 @@ Read the root `../CLAUDE.md` first, and `../polis/CLAUDE.md` before changing any
 
 ## What's built
 
-- **`../contracts/initium.openapi.yaml`** (0.2.0: colleagues' `invitationId` and the `invited` outcome) and **`../contracts/initium.asyncapi.yaml`** (0.1.0), generated into `libs/core` with Polis's and Pylon's clients (`pnpm generate:api`).
+- **`../contracts/initium.openapi.yaml`** (0.3.0: plan applications) and **`../contracts/initium.asyncapi.yaml`** (0.2.0: `plan-application.completed` and `.stopped`), generated into `libs/core` with Polis's, Pylon's, Kairos's, Archeion's, Agora's, Hephaestus's and Proxenos's clients (`pnpm generate:api`).
 - **`libs/onboarding`:**
   - `domain/onboarding.ts`, pure and unit-tested: the steps and their statuses, what may run when (`mayRun`, `skip`, `complete`, `assertMayAbandon`), plans (`structurePlan` with slugs from names, `invitationsPlan`), and changing a half-done plan (`keepsCreated`, `withCreated`).
   - `OnboardingStore`: the `onboardings` table; `change` reloads the row under a lock, applies a mutation, bumps `version` and writes its events to the outbox in one transaction.
   - `OnboardingService`: the steps, calling `PolisGateway`, `PylonGateway` and `KairosGateway` (the automation a new project starts with, so an agent made responsible for work starts on it: made once, after the step is recorded, and never failing it; generated clients, the person's token passed on, `upstreamCall` turning their answers into problems: refusals with their status and code, failures `503`); `OnboardingController` (`/v1/onboardings…`, `@Authenticated()`; the service checks the person and the organization's token).
-- **`src/`:** configuration (`POLIS_URL`, `PYLON_URL`, `UPSTREAM_TIMEOUT_MS` besides the database, RabbitMQ and Pistis), `/health` (the database, RabbitMQ, Pistis, Polis, Pylon), events (publishes `initium.events`), migration `Initial`.
-- **Tests:** `pnpm test`: the domain, the service against fakes of Polis, Pylon and the store (`test/fake-polis.ts`, `test/fake-pylon.ts`: steps, resuming, taking over, tokens, secrets kept out), the upstream error mapping. `pnpm test:e2e` against Postgres and RabbitMQ with Polis and Pylon faked (`test/onboarding.e2e-spec.ts`, `test/health.e2e-spec.ts`).
-- **Screens:** Atlas's `/onboarding`.
+- **`libs/applications`** (plan applications): `/v1/organizations/{organizationId}/plan-applications` (`PlanApplicationsController`, a person's token for the organization; others' applications are a 404): `POST` applies a plan (`{ planId, serviceAccountId?, repositoryId? }`; one per plan, its existing application `200`, else `201` once it's `completed` or `stopped`), `GET` lists the caller's (`?planId=`), `GET …/{id}`, `POST …/{id}/resume` (from the stopped step; `APPLICATION_RUNNING` while one runs, unless for over 10 minutes). `steps.ts` (pure, `steps.spec.ts`): the plan's steps as `StepRecord`s (`applicationSteps`: Polis's departments, teams and projects, Agora's agents, Hephaestus's tasks; the setup task given `serviceAccountId`, else `APPLICATION_INVALID`; with `repositoryId` a `repository` step after the plan's project (`planProject`), the setup task working in its link; else `APPLICATION_INVALID` without a project) and `filled` (`$ref:steps.<key>.id` from the steps done). `PlanApplicationsService` applies them in order, saving each result as it comes back (`plan_applications`, `steps` jsonb, migration `PlanApplications`; never a transaction across a call): Polis through `PolisGateway` (a slug taken over when the person made it), the others through `PlanGateway` (`HttpPlanGateway`: Archeion's plan, Agora's agent, version and publishing (each recorded, so a resume goes on from there), Proxenos's link (an existing one taken over), Hephaestus's task with `Idempotency-Key` `plan-application:<id>:<key>`, retried while Hephaestus hasn't its copy of a new agent (`APPLICATION_OPTIONS`)); a refusal or no answer stops it with the step's `error` (`plan-application.stopped`), else `plan-application.completed`.
+- **`src/`:** configuration (`POLIS_URL`, `PYLON_URL`, `KAIROS_URL`, `UPSTREAM_TIMEOUT_MS` besides the database, RabbitMQ and Pistis; `ARCHEION_URL`, `AGORA_URL`, `HEPHAESTUS_URL` and `PROXENOS_URL`, without which a plan's steps there are `503`), `/health` (the database, RabbitMQ, Pistis, Polis, Pylon), events (publishes `initium.events`), migrations `Initial`, `PlanApplications`.
+- **Tests:** `pnpm test`: the domain, the service against fakes of Polis, Pylon and the store (`test/fake-polis.ts`, `test/fake-pylon.ts`: steps, resuming, taking over, tokens, secrets kept out), the upstream error mapping. `pnpm test:e2e` against Postgres and RabbitMQ with Polis and Pylon faked (`test/onboarding.e2e-spec.ts`, `test/health.e2e-spec.ts`), and plan applications with `test/fake-plan-gateway.ts` (`test/plan-applications.e2e-spec.ts`: a plan applied once with the person's token, a stopped step resumed, a project taken over, an existing project, refusals, an owner not answering).
+- **Screens:** Atlas's `/onboarding`, and its plan pages (`/catalog/plans/{planId}`).
 
 ```bash
 pnpm start:dev   # after `pnpm env:sync` at the root (../); build, migrate, watch (port 3015)
@@ -57,10 +58,10 @@ pnpm test:e2e                            # against Postgres and RabbitMQ (Testco
 ## Rules
 
 - Follow `../docs/engineering.md` and `../docs/api.md` like every service: controller → service → store, the domain pure, Zod DTOs from the spec, events through the outbox.
-- **Never call Polis or Pylon with anything but the person's token**, and never add a platform permission to Initium to get around one of theirs: settle it in the owning service (open question 1).
-- **Never hold a transaction open across a call to another service**: record progress with `OnboardingStore.change`.
+- **Never call Polis, Pylon or a plan's owners (Archeion, Agora, Hephaestus, Proxenos) with anything but the person's token**, and never add a platform permission to Initium to get around one of theirs: settle it in the owning service (open question 1).
+- **Never hold a transaction open across a call to another service**: record progress with `OnboardingStore.change` (a plan application saves each step's result as it comes back).
 - **No secrets, names or email addresses in events or logs.** The model key is passed through only.
 
 ## What Initium must not own
 
-Organizations, departments, teams, persons, projects and memberships (Polis); accounts and tokens (Pistis); model keys (Pylon, OpenBao); notifications (Kerykes); screens (Iris, Atlas).
+Organizations, departments, teams, persons, projects and memberships (Polis); accounts and tokens (Pistis); model keys (Pylon, OpenBao); plans and what's in them (Archeion), agents (Agora), tasks (Hephaestus), repository links (Proxenos); notifications (Kerykes); screens (Iris, Atlas).

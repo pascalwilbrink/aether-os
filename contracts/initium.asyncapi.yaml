@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Initium events
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Events Initium publishes to the `initium.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -40,6 +40,10 @@ channels:
         { $ref: "#/components/messages/onboardingStepFinished" }
       onboardingCompleted: { $ref: "#/components/messages/onboardingCompleted" }
       onboardingAbandoned: { $ref: "#/components/messages/onboardingAbandoned" }
+      planApplicationCompleted:
+        { $ref: "#/components/messages/planApplicationCompleted" }
+      planApplicationStopped:
+        { $ref: "#/components/messages/planApplicationStopped" }
 
 operations:
   publishInitiumEvents:
@@ -50,6 +54,8 @@ operations:
       - $ref: "#/channels/initiumEvents/messages/onboardingStepFinished"
       - $ref: "#/channels/initiumEvents/messages/onboardingCompleted"
       - $ref: "#/channels/initiumEvents/messages/onboardingAbandoned"
+      - $ref: "#/channels/initiumEvents/messages/planApplicationCompleted"
+      - $ref: "#/channels/initiumEvents/messages/planApplicationStopped"
 
 components:
   messages:
@@ -93,6 +99,27 @@ components:
             properties:
               eventType: { const: onboarding.abandoned }
               payload: { $ref: "#/components/schemas/OnboardingClosed" }
+
+    planApplicationCompleted:
+      name: plan-application.completed
+      summary: Every step of a provisioning plan was applied.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: plan-application.completed }
+              payload: { $ref: "#/components/schemas/PlanApplicationEnded" }
+    planApplicationStopped:
+      name: plan-application.stopped
+      summary: Applying a provisioning plan stopped at a step (refused, or its owner didn't answer).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: plan-application.stopped }
+              payload: { $ref: "#/components/schemas/PlanApplicationEnded" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -179,3 +206,25 @@ components:
             invitations: { $ref: "#/components/schemas/StepStatus" }
     StepStatus:
       enum: [pending, in_progress, done, skipped]
+    PlanApplicationEnded:
+      type: object
+      additionalProperties: false
+      required: [applicationId, planId, userId, projectId, taskId, stoppedAt, code]
+      properties:
+        applicationId: { $ref: "#/components/schemas/Uuid" }
+        planId: { $ref: "#/components/schemas/Uuid" }
+        userId: { type: string }
+        projectId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        taskId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid"
+            - type: "null"
+        stoppedAt:
+          type: [string, "null"]
+          description: The step it stopped at; null when completed.
+        code:
+          type: [string, "null"]
+          description: Its error's code; null when completed.

@@ -14,6 +14,7 @@ export const zDomainErrorCode = z.enum([
   'ORGANIZATION_SUSPENDED',
   'PACKAGE_INVALID',
   'PARAMETERS_INVALID',
+  'PLAN_INVALID',
   'RENDER_FAILED',
   'RENDER_TOO_LARGE',
   'RESOURCE_CONFLICT',
@@ -193,12 +194,30 @@ export const zResourceSpec = z.object({
 });
 
 /**
+ * The task that writes the files when this package is the root of a
+ * provisioning plan (`../docs/archeion.md`, Provisioning plans):
+ * Hephaestus scaffolds the composed version and the agent builds on it
+ * (installs dependencies, runs the checks, opens the pull request).
+ * Only a file template's or a starter kit's; only the root's is used.
+ *
+ */
+export const zSetupSpec = z.object({
+  title: z.string().min(1).max(300),
+  instructions: z.string().min(1).max(20000),
+  agent: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,62}(\.[a-z][a-z0-9-]{0,62})*$/)
+    .optional(),
+});
+
+/**
  * Exactly one of `files` and `resource`, matching the template's `type`.
  */
 export const zTemplateSpec = z.object({
   parameters: zManifestParameters,
   files: zFilesSpec.optional(),
   resource: zResourceSpec.optional(),
+  setup: zSetupSpec.optional(),
   requires: zManifestRequires.optional(),
 });
 
@@ -230,6 +249,7 @@ export const zStarterKitSpec = z.object({
   parameters: zManifestParameters,
   dependencies: z.array(zKitDependency).max(100).optional().default([]),
   files: zFilesSpec.optional(),
+  setup: zSetupSpec.optional(),
   requires: zManifestRequires.optional(),
 });
 
@@ -308,6 +328,67 @@ export const zCompositionResponse = z.object({
   inputsSha256: zSha256,
   outputSha256: zSha256,
   archive: zRenderArchive.optional(),
+});
+
+export const zCreateProvisioningPlanRequest = z.object({
+  source: z.object({
+    versionId: z.uuid().optional(),
+    ref: z.string().min(1).max(300).optional(),
+  }),
+  parameters: z.record(z.string(), z.unknown()).optional().default({}),
+  projectId: z.uuid().optional(),
+  project: z
+    .object({
+      name: z.string().min(1).max(200),
+      slug: z
+        .string()
+        .min(1)
+        .max(63)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      description: z.string().max(2000).optional().default(''),
+      departmentId: z.uuid().nullish(),
+    })
+    .optional(),
+  setupAgentId: z.uuid().optional(),
+});
+
+export const zPlanStep = z.object({
+  key: z.string(),
+  origin: z.string(),
+  service: zResourceService,
+  type: z.string(),
+  request: z.record(z.string(), z.unknown()),
+  dependsOn: z.array(z.string()),
+  projectId: z.string().nullable(),
+});
+
+export const zPlanFile = z.object({
+  path: z.string(),
+  origin: z.string(),
+  sizeBytes: z.int().gte(0),
+  sha256: zSha256,
+  conflicts: zConflictMode,
+});
+
+export const zProvisioningPlanResponse = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  projectId: z.uuid().nullable(),
+  source: z.object({
+    kind: z.enum(['template', 'starter-kit']),
+    name: zCatalogName,
+    displayName: z.string().nullish(),
+    versionId: z.uuid(),
+    version: zSemver,
+  }),
+  parameters: z.record(z.string(), z.unknown()),
+  composition: z.array(zCompositionNode),
+  steps: z.array(zPlanStep),
+  files: z.array(zPlanFile),
+  inputsSha256: zSha256,
+  outputSha256: zSha256,
+  createdBy: z.string(),
+  createdAt: zTimestamp,
 });
 
 export const zCreateTemplateRequest = z.object({
@@ -422,6 +503,12 @@ export const zNextCursor = z.string().nullable();
 export const zPageMeta = z.object({
   nextCursor: zNextCursor,
 });
+
+export const zProvisioningPlanPage = zPageMeta.and(
+  z.object({
+    items: z.array(zProvisioningPlanResponse),
+  }),
+);
 
 export const zTemplatePage = zPageMeta.and(
   z.object({
@@ -932,3 +1019,43 @@ export const zRenderVersionQuery = z.object({
  * Rendered
  */
 export const zRenderVersionResponse = zCompositionResponse;
+
+export const zListProvisioningPlansPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListProvisioningPlansQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  createdBy: z.enum(['me']).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListProvisioningPlansResponse = zProvisioningPlanPage;
+
+export const zCreateProvisioningPlanBody = zCreateProvisioningPlanRequest;
+
+export const zCreateProvisioningPlanHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200),
+});
+
+export const zCreateProvisioningPlanPath = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * Already made with this `Idempotency-Key`
+ */
+export const zCreateProvisioningPlanResponse = zProvisioningPlanResponse;
+
+export const zGetProvisioningPlanPath = z.object({
+  organizationId: z.uuid(),
+  planId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetProvisioningPlanResponse = zProvisioningPlanResponse;

@@ -445,6 +445,21 @@ function checkTemplate(
     });
     return;
   }
+  if (manifest.spec.setup) {
+    if (resource) {
+      problems.push({
+        path: `${MANIFEST_PATH}#spec.setup`,
+        message:
+          'Only a file template or a starter kit has a setup task: a resource is made by its step.',
+      });
+    } else if (manifest.spec.setup.agent !== undefined) {
+      problems.push({
+        path: `${MANIFEST_PATH}#spec.setup.agent`,
+        message:
+          'A template has no dependencies to name an agent from: leave it out, and whoever makes the plan names one.',
+      });
+    }
+  }
   if (resource) {
     const types = RESOURCE_TYPES[resource.service] ?? [];
     if (!types.includes(resource.type)) {
@@ -531,6 +546,13 @@ function checkStarterKit(
         problems.push({ path: at, message: `when: ${problem}` });
       }
     }
+  }
+  const agent = manifest.spec.setup?.agent;
+  if (agent !== undefined && !keys.has(agent.split('.')[0])) {
+    problems.push({
+      path: `${MANIFEST_PATH}#spec.setup.agent`,
+      message: `${agent.split('.')[0]} isn't one of the kit's dependencies.`,
+    });
   }
 }
 

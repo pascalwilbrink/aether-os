@@ -2,6 +2,15 @@ import { Logger, ServiceUnavailableException } from '@nestjs/common';
 
 import { fetchFailure, ProblemException } from '@initium/core';
 
+export type UpstreamService =
+  | 'Polis'
+  | 'Pylon'
+  | 'Kairos'
+  | 'Archeion'
+  | 'Agora'
+  | 'Hephaestus'
+  | 'Proxenos';
+
 /** What the generated clients return for a request. */
 export interface UpstreamResult<T> {
   data?: T;
@@ -18,7 +27,7 @@ export interface UpstreamResult<T> {
  * onboarding resumes where it stopped).
  */
 export async function upstreamCall<T>(
-  service: 'Polis' | 'Pylon' | 'Kairos',
+  service: UpstreamService,
   request: () => Promise<UpstreamResult<T>>,
   logger: Logger,
 ): Promise<T> {

@@ -63,10 +63,12 @@ async function Content({ params }: Pick<Props, "params">) {
         listProjectMemberships(token, organizationId, project.id),
         project.status === "archived"
           ? Promise.resolve(null)
-          : listProjectWorkItems(token, organizationId, project.id).catch((error: unknown) => {
-              unstable_rethrow(error);
-              return null;
-            }),
+          : listProjectWorkItems(token, organizationId, project.id).catch(
+              (error: unknown) => {
+                unstable_rethrow(error);
+                return null;
+              },
+            ),
       ]);
       return { project, roles, work };
     }),
@@ -79,13 +81,17 @@ async function Content({ params }: Pick<Props, "params">) {
   const cards: ProjectCard[] = perProject
     .map(({ project, roles, work }) => {
       const progress = work === null ? null : progressOf(work, now);
-      const department = project.departmentId ? departmentById.get(project.departmentId) : undefined;
+      const department = project.departmentId
+        ? departmentById.get(project.departmentId)
+        : undefined;
       return {
         id: project.id,
         name: project.name,
         slug: project.slug,
         description: project.description,
-        department: department ? { id: department.id, name: department.name } : null,
+        department: department
+          ? { id: department.id, name: department.name }
+          : null,
         health: healthOf(project.status, progress),
         progress,
         people: roles
@@ -95,7 +101,8 @@ async function Content({ params }: Pick<Props, "params">) {
             name: memberName.get(role.subject) ?? "Unknown user",
           }))
           .sort((a, b) => a.name.localeCompare(b.name)),
-        serviceAccounts: roles.filter((role) => role.subjectType !== "user").length,
+        serviceAccounts: roles.filter((role) => role.subjectType !== "user")
+          .length,
       };
     })
     .sort(
@@ -108,21 +115,32 @@ async function Content({ params }: Pick<Props, "params">) {
     .filter((d) => d.status === "active")
     .map((d) => ({ id: d.id, name: d.name }));
   const totals = projectTotals(cards);
-  const unavailable = totals.ergonAnswered ? undefined : "Ergon can't be reached";
+  const unavailable = totals.ergonAnswered
+    ? undefined
+    : "Ergon can't be reached";
   const stats: {
     label: string;
     value: string;
     detail?: string;
     Icon: ComponentType<SVGProps<SVGSVGElement>>;
   }[] = [
-    { label: "Total projects", value: String(totals.projects), Icon: FolderIcon },
+    {
+      label: "Total projects",
+      value: String(totals.projects),
+      Icon: FolderIcon,
+    },
     {
       label: "In progress",
       value: String(totals.inProgress),
       detail: totals.atRisk > 0 ? `${totals.atRisk} at risk` : undefined,
       Icon: TargetIcon,
     },
-    { label: "Teams involved", value: String(totals.teams), detail: unavailable, Icon: UsersIcon },
+    {
+      label: "Teams involved",
+      value: String(totals.teams),
+      detail: unavailable,
+      Icon: UsersIcon,
+    },
     {
       label: "Average progress",
       value: totals.averagePercent === null ? "—" : `${totals.averagePercent}%`,
@@ -133,8 +151,14 @@ async function Content({ params }: Pick<Props, "params">) {
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
-        <Link href={orgPath(organizationId)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-sm text-zinc-500"
+      >
+        <Link
+          href={orgPath(organizationId)}
+          className="hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
           Organization
         </Link>
         <span className="text-zinc-300 dark:text-zinc-700">/</span>
@@ -145,23 +169,34 @@ async function Content({ params }: Pick<Props, "params">) {
         <div>
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Projects
-            <span className="text-base font-normal text-zinc-500">{totals.projects}</span>
+            <span className="text-base font-normal text-zinc-500">
+              {totals.projects}
+            </span>
           </h1>
           <p className="mt-2 text-zinc-500">
-            A shared portfolio of work across teams, people and agents. Open one to manage who
-            works in it, move it to another department or archive it.
+            A shared portfolio of work across teams, people and agents. Open one
+            to manage who works in it, move it to another department or archive
+            it.
           </p>
         </div>
-        <CreateDialog
-          label="New project"
-          title="New project"
-          description="Where agents and people work: its tasks, work, repositories and budget are in Iris."
-        >
-          <NewProjectForm
-            action={createProjectAction.bind(null, organizationId)}
-            departments={activeDepartments}
-          />
-        </CreateDialog>
+        <div className="flex items-center gap-3">
+          <Link
+            href={orgPath(organizationId, "/catalog")}
+            className="text-sm text-violet-600 hover:text-violet-500 dark:text-violet-400"
+          >
+            New project from a kit
+          </Link>
+          <CreateDialog
+            label="New project"
+            title="New project"
+            description="Where agents and people work: its tasks, work, repositories and budget are in Iris."
+          >
+            <NewProjectForm
+              action={createProjectAction.bind(null, organizationId)}
+              departments={activeDepartments}
+            />
+          </CreateDialog>
+        </div>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -176,19 +211,21 @@ async function Content({ params }: Pick<Props, "params">) {
             <div className="min-w-0">
               <p className="text-sm text-zinc-500">{label}</p>
               <p className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</span>
-                {detail ? <span className="truncate text-xs text-zinc-500">{detail}</span> : null}
+                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                  {value}
+                </span>
+                {detail ? (
+                  <span className="truncate text-xs text-zinc-500">
+                    {detail}
+                  </span>
+                ) : null}
               </p>
             </div>
           </div>
         ))}
       </div>
 
-      <ProjectsGrid
-        cards={cards}
-        departments={activeDepartments}
-        base={path}
-      />
+      <ProjectsGrid cards={cards} departments={activeDepartments} base={path} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
 } from '@aether-os/krepis';
 
 import { CatalogItemEntity, CatalogVersionEntity } from '@archeion/catalog';
+import { ProvisioningPlanEntity } from '@archeion/plans';
 
 /** Every entity, for the TypeORM CLI and the tests' schema check. */
 export const entities = [
@@ -15,4 +16,5 @@ export const entities = [
   RateLimitWindowEntity,
   CatalogItemEntity,
   CatalogVersionEntity,
+  ProvisioningPlanEntity,
 ];

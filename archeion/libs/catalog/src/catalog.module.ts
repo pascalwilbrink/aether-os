@@ -34,6 +34,6 @@ import { ValidationsController } from './validations.controller.js';
     CatalogMapper,
     CompositionsService,
   ],
-  exports: [CatalogService, CatalogVersionsService],
+  exports: [CatalogService, CatalogVersionsService, CompositionsService],
 })
 export class CatalogModule {}

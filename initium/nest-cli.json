@@ -24,6 +24,15 @@
       "compilerOptions": {
         "tsConfigPath": "libs/onboarding/tsconfig.lib.json"
       }
+    },
+    "applications": {
+      "type": "library",
+      "root": "libs/applications",
+      "entryFile": "index",
+      "sourceRoot": "libs/applications/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/applications/tsconfig.lib.json"
+      }
     }
   }
 }

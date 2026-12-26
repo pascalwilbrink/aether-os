@@ -29,6 +29,12 @@
       "@initium/core/*": [
         "./libs/core/src/*"
       ],
+      "@initium/applications": [
+        "./libs/applications/src/index.ts"
+      ],
+      "@initium/applications/*": [
+        "./libs/applications/src/*"
+      ],
       "@initium/onboarding": [
         "./libs/onboarding/src/index.ts"
       ],
