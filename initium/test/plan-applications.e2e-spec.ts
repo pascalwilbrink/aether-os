@@ -117,9 +117,18 @@ describe('Plan applications (e2e)', () => {
     });
     expect(applied.body.steps.map((s: { key: string }) => s.key)).toEqual([
       'project',
+      'access',
       'repository',
       'builder',
       'setup',
+    ]);
+    // The setup task's service account may work in the new project.
+    expect(owners.roles).toEqual([
+      expect.objectContaining({
+        projectId: project.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        role: 'editor',
+      }),
     ]);
     expect(owners.versions[0]).toMatchObject({
       agentId: agent.id,
@@ -181,12 +190,14 @@ describe('Plan applications (e2e)', () => {
       .send({ planId: p.id, serviceAccountId: SERVICE_ACCOUNT })
       .expect(201);
     expect(stopped.body.status).toBe('stopped');
-    expect(stopped.body.steps[1]).toMatchObject({
+    expect(stopped.body.steps[2]).toMatchObject({
       key: 'builder',
       status: 'failed',
       error: { status: 409, code: 'AGENT_VERSION_INVALID' },
     });
-    expect(stopped.body.steps[0].status).toBe('done');
+    expect(
+      stopped.body.steps.slice(0, 2).map((s: { status: string }) => s.status),
+    ).toEqual(['done', 'done']);
     expect(stopped.body.taskId).toBeNull();
 
     const resumed = await olga
@@ -258,7 +269,10 @@ describe('Plan applications (e2e)', () => {
       })
       .expect(201);
     expect(applied.body.projectId).toBe(existing);
-    expect(applied.body.steps[0]).toMatchObject({ key: 'repository' });
+    expect(
+      applied.body.steps.slice(0, 2).map((s: { key: string }) => s.key),
+    ).toEqual(['access', 'repository']);
+    expect(owners.roles[0].projectId).toBe(existing);
     expect(owners.links[0].projectId).toBe(existing);
 
     // A plan without a project has nothing to link a repository to.
@@ -301,7 +315,7 @@ describe('Plan applications (e2e)', () => {
       .send({ planId: p.id, serviceAccountId: SERVICE_ACCOUNT })
       .expect(201);
     expect(stopped.body.status).toBe('stopped');
-    expect(stopped.body.steps[2]).toMatchObject({
+    expect(stopped.body.steps[3]).toMatchObject({
       key: 'setup',
       status: 'failed',
       error: { status: 503 },

@@ -11,6 +11,8 @@ export interface FlowConfig {
   hephaestus: string;
   kairos: string;
   ergon: string;
+  archeion: string;
+  initium: string;
   /** The `operator` development client, which creates the flow's user. */
   operatorClientId: string;
   operatorClientSecret: string;
@@ -47,6 +49,8 @@ export function configFrom(env: Env): FlowConfig {
     hephaestus: url(env, 'HEPHAESTUS_URL', 'http://localhost:3002'),
     kairos: url(env, 'KAIROS_URL', 'http://localhost:3005'),
     ergon: url(env, 'ERGON_URL', 'http://localhost:3013'),
+    archeion: url(env, 'ARCHEION_URL', 'http://localhost:3020'),
+    initium: url(env, 'INITIUM_URL', 'http://localhost:3015'),
     operatorClientId: env.E2E_OPERATOR_CLIENT_ID ?? 'operator',
     operatorClientSecret:
       env.E2E_OPERATOR_CLIENT_SECRET ?? 'operator-dev-secret',

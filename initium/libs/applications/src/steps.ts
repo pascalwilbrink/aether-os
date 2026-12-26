@@ -42,10 +42,15 @@ export function planProject(plan: ProvisioningPlan): string | null {
   return projects.length === 1 ? `$ref:steps.${projects[0].key}.id` : null;
 }
 
+/** The role the setup task's service account gets in the project. */
+export const SETUP_PROJECT_ROLE = 'editor';
+
 /**
- * A plan's steps as an application applies them: every resource step, and
- * with `repositoryId` a `repository` step right after the plan's project
- * (first, for an existing project), which the setup task then works in.
+ * A plan's steps as an application applies them: every resource step; with
+ * a setup task, an `access` step right after the plan's project (first, for
+ * an existing project) giving its service account `editor` there, since a
+ * task token needs a role in the task's project; and with `repositoryId` a
+ * `repository` step after that, which the setup task then works in.
  */
 export function applicationSteps(
   plan: ProvisioningPlan,
@@ -86,26 +91,49 @@ export function applicationSteps(
       'The plan has a setup task: name the service account it runs as (serviceAccountId).',
     );
   }
+  const project = planProject(plan);
+  /** Where a step right after the plan's project goes. */
+  const afterProject = () => {
+    const after = referencedStep(project);
+    return after ? steps.findIndex((step) => step.key === after) + 1 : 0;
+  };
+  const reserved = (key: string, what: string) => {
+    if (steps.some((step) => step.key === key)) {
+      throw new ApplicationPlanError(
+        `The plan has a step called ${key}, the ${what}’s key.`,
+      );
+    }
+  };
   if (setup) {
     setup.request = {
       ...setup.request,
       serviceAccountId: options.serviceAccountId,
     };
+    reserved('access', 'service account’s project role');
+    steps.splice(
+      afterProject(),
+      0,
+      record({
+        key: 'access',
+        service: 'polis',
+        type: 'project-role',
+        request: {
+          subjectType: 'service_account',
+          subject: options.serviceAccountId,
+          role: SETUP_PROJECT_ROLE,
+        },
+        projectId: setup.projectId,
+      }),
+    );
   }
   if (options.repositoryId) {
-    const project = planProject(plan);
     if (!project) {
       throw new ApplicationPlanError(
         'The plan makes no project and names none: there is nothing to link the repository to.',
       );
     }
-    if (steps.some((step) => step.key === 'repository')) {
-      throw new ApplicationPlanError(
-        'The plan has a step called repository, the repository link’s key.',
-      );
-    }
-    const after = referencedStep(project);
-    const at = after ? steps.findIndex((step) => step.key === after) + 1 : 0;
+    reserved('repository', 'repository link');
+    const at = afterProject() + (setup ? 1 : 0);
     steps.splice(
       at,
       0,

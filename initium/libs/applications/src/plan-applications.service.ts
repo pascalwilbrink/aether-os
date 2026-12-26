@@ -338,6 +338,17 @@ export class PlanApplicationsService {
         );
         return;
       }
+      case 'polis/project-role': {
+        const { subject, role } = request as { subject: string; role: string };
+        step.resourceId = await this.gateway.grantProjectRole(
+          token,
+          org,
+          projectId as string,
+          subject,
+          role,
+        );
+        return;
+      }
       case 'proxenos/repository-link': {
         step.resourceId = await this.gateway.linkRepository(
           token,

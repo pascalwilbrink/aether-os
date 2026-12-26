@@ -30,6 +30,12 @@ export class FakePlanGateway implements PlanGateway {
   >();
   readonly links: { id: string; projectId: string; repositoryId: string }[] =
     [];
+  readonly roles: {
+    id: string;
+    projectId: string;
+    serviceAccountId: string;
+    role: string;
+  }[] = [];
   readonly tokens: string[] = [];
   agentCopyLag = 0;
   private readonly failures = new Map<Method, ProblemException | 'down'>();
@@ -132,6 +138,25 @@ export class FakePlanGateway implements PlanGateway {
       const link = { id: randomUUID(), projectId, repositoryId };
       this.links.push(link);
       return link.id;
+    });
+  }
+
+  grantProjectRole(
+    token: string,
+    _organizationId: string,
+    projectId: string,
+    serviceAccountId: string,
+    role: string,
+  ): Promise<string> {
+    return this.run('grantProjectRole', token, () => {
+      const existing = this.roles.find(
+        (r) =>
+          r.projectId === projectId && r.serviceAccountId === serviceAccountId,
+      );
+      if (existing) return existing.id;
+      const granted = { id: randomUUID(), projectId, serviceAccountId, role };
+      this.roles.push(granted);
+      return granted.id;
     });
   }
 

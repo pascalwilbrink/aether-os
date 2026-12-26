@@ -38,15 +38,22 @@ describe('applicationSteps', () => {
     );
     expect(steps.map((s) => s.key)).toEqual([
       'project',
+      'access',
       'repository',
       'builder',
       'setup',
     ]);
     expect(steps[1]).toMatchObject({
+      service: 'polis',
+      type: 'project-role',
+      projectId: '$ref:steps.project.id',
+      request: { subject: 'sa', role: 'editor' },
+    });
+    expect(steps[2]).toMatchObject({
       projectId: '$ref:steps.project.id',
       request: { repositoryId: 'repo' },
     });
-    expect(steps[3].request).toMatchObject({
+    expect(steps[4].request).toMatchObject({
       serviceAccountId: 'sa',
       repository: { linkId: '$ref:steps.repository.id' },
     });
@@ -57,8 +64,8 @@ describe('applicationSteps', () => {
       plan([step('setup', 'hephaestus', 'task', 'p1')], 'p1'),
       { serviceAccountId: 'sa', repositoryId: 'repo' },
     );
-    expect(steps.map((s) => s.key)).toEqual(['repository', 'setup']);
-    expect(steps[0].projectId).toBe('p1');
+    expect(steps.map((s) => s.key)).toEqual(['access', 'repository', 'setup']);
+    expect(steps[1].projectId).toBe('p1');
   });
 
   it('refuses what it can’t apply', () => {

@@ -6,8 +6,9 @@ export type ProvisioningPlan = ArcheionApi.ProvisioningPlanResponse;
  * The services a provisioning plan is applied through, every call with the
  * person's own token (each checks its own permissions): Archeion (the
  * plan), Agora (agents and their first versions), Hephaestus (the setup
- * task) and Proxenos (the repository link). Polis's steps go through
- * `PolisGateway`. Refusals are problems with the owner's status and code
+ * task), Proxenos (the repository link) and Polis (the setup task's
+ * service account's project role; departments, teams and projects go
+ * through `PolisGateway`). Refusals are problems with the owner's status and code
  * (`upstreamCall`). An interface, so tests use a fake.
  */
 export abstract class PlanGateway {
@@ -55,5 +56,17 @@ export abstract class PlanGateway {
     organizationId: string,
     projectId: string,
     repositoryId: string,
+  ): Promise<string>;
+
+  /**
+   * The membership's ID: the service account gets `role` in the project; a
+   * role it has already is taken over (whatever it is).
+   */
+  abstract grantProjectRole(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    serviceAccountId: string,
+    role: string,
   ): Promise<string>;
 }

@@ -11,8 +11,10 @@ import {
   createAgoraHttpClient,
   createArcheionHttpClient,
   createHephaestusHttpClient,
+  createPolisHttpClient,
   createProxenosHttpClient,
   HephaestusApi,
+  PolisApi,
   ProxenosApi,
 } from '@initium/core';
 import {
@@ -54,6 +56,7 @@ export class HttpPlanGateway extends PlanGateway {
       Agora: timed(options.agoraUrl, createAgoraHttpClient),
       Hephaestus: timed(options.hephaestusUrl, createHephaestusHttpClient),
       Proxenos: timed(options.proxenosUrl, createProxenosHttpClient),
+      Polis: timed(options.polisUrl, createPolisHttpClient),
     };
   }
 
@@ -165,6 +168,50 @@ export class HttpPlanGateway extends PlanGateway {
       );
       if (!link) throw error;
       return link.id;
+    }
+  }
+
+  async grantProjectRole(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    serviceAccountId: string,
+    role: string,
+  ): Promise<string> {
+    try {
+      const membership = await this.call('Polis', token, (client, auth) =>
+        PolisApi.createProjectMembership({
+          client,
+          auth,
+          path: { organizationId, projectId },
+          body: {
+            subjectType: 'service_account',
+            subject: serviceAccountId,
+            role: role as PolisApi.ProjectRole,
+          },
+        }),
+      );
+      return membership.id;
+    } catch (error) {
+      if (!isUpstreamProblem(error, 'PROJECT_MEMBERSHIP_EXISTS')) throw error;
+      for (let cursor: string | undefined; ;) {
+        const page = await this.call('Polis', token, (client, auth) =>
+          PolisApi.listProjectMemberships({
+            client,
+            auth,
+            path: { organizationId, projectId },
+            query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          }),
+        );
+        const membership = page.items.find(
+          (item) =>
+            item.subjectType === 'service_account' &&
+            item.subject === serviceAccountId,
+        );
+        if (membership) return membership.id;
+        if (!page.nextCursor) throw error;
+        cursor = page.nextCursor;
+      }
     }
   }
 

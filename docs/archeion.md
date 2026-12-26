@@ -268,7 +268,8 @@ Built (`../initium/libs/applications`, `../initium/CLAUDE.md`): `POST /v1/organi
 
 - **Polis** (`department`, `team`, `project`): a slug Polis has already is taken over when the person made it (a lost answer), as onboarding does;
 - **Agora** (`agent`): the agent, its first version and publishing it, each recorded, so resuming goes on from the part that failed;
-- **Proxenos**: with `repositoryId`, a `repository` step right after the plan's project (first for an existing one) links the repository (an existing link taken over), and the setup task works in it (`repository: { linkId }`);
+- **Polis** (`project-role`): with a setup task, an `access` step right after the plan's project makes its service account the project's `editor` (a role it has already is taken over), since Pistis issues a task token only for a role in the task's project;
+- **Proxenos**: with `repositoryId`, a `repository` step after that (first for an existing one) links the repository (an existing link taken over), and the setup task works in it (`repository: { linkId }`);
 - **Hephaestus** (`task`): the setup task, as `serviceAccountId` (required when the plan has one), with the idempotency key `plan-application:<id>:<key>`; Hephaestus checks the scaffold's `inputsSha256` against what it composes now, so the task writes the files the plan showed. A task for an agent Agora has just published waits for Hephaestus's copy (a few tries a second apart).
 
 A refusal or an owner not answering stops the application at that step, its `error` the owner's status, code and detail (`plan-application.stopped`); `POST …/{applicationId}/resume` goes on from there; nothing is rolled back. `plan-application.completed` when every step is done. Not yet: Kerykes telling the person when one stops, and the team and automation steps (more resource types, step 5).

@@ -79,6 +79,9 @@ describe("parametersFrom", () => {
 describe("plans", () => {
   it("says what each step makes", () => {
     expect(stepLabel({ service: "polis", type: "project" })).toBe("Project");
+    expect(stepLabel({ service: "polis", type: "project-role" })).toMatch(
+      /editor/,
+    );
     expect(stepLabel({ service: "x", type: "y" })).toBe("x y");
     expect(stepName({ title: "Set up", name: "" })).toBe("Set up");
     expect(stepName({})).toBeNull();

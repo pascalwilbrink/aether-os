@@ -10,7 +10,10 @@
  *   starts for it, finished (Hephaestus) → the work waiting for review,
  *   approved by the person, done (Ergon) → a task whose result needs
  *   approval, approved (Hephaestus) → a workflow, a task then an approval,
- *   started by hand, approved, succeeded (Kairos).
+ *   started by hand, approved, succeeded (Kairos) → a starter kit published
+ *   (Archeion), a provisioning plan for a new project, applied (Initium:
+ *   Polis, Agora, Hephaestus), its setup task writing the kit's files in a
+ *   sandbox before the agent runs.
  *
  * Every call goes to a service's public API with the token a person or
  * client would have, so what fails here fails for people too. Each run makes
@@ -20,6 +23,13 @@ import { randomUUID } from 'node:crypto';
 
 import { configFrom, type FlowConfig } from './config.ts';
 import { ApiError, call, eventually } from './http.ts';
+import {
+  BUILDER_TEMPLATE,
+  builderTemplate,
+  KIT,
+  KIT_FILES,
+  kitPackage,
+} from './kit.ts';
 import { clientToken, signIn } from './sign-in.ts';
 
 interface Created {
@@ -48,6 +58,28 @@ interface Execution {
   failureReason?: string | null;
   error?: string | null;
   summary?: string | null;
+  scaffold?: { directory: string; written: string[] } | null;
+}
+interface PlanStep {
+  key: string;
+  service: string;
+  type: string;
+}
+interface Plan {
+  id: string;
+  steps: PlanStep[];
+  files: { path: string }[];
+}
+interface ApplicationStep extends PlanStep {
+  status: string;
+  error: { status: number; code: string; detail: string } | null;
+}
+interface PlanApplication {
+  id: string;
+  status: string;
+  projectId: string | null;
+  taskId: string | null;
+  steps: ApplicationStep[];
 }
 interface Artifact {
   id: string;
@@ -737,8 +769,122 @@ export async function runFlow(config: FlowConfig): Promise<void> {
     `  workflow ${workflowId}, run ${started.id}, task ${writeTaskId}`,
   );
 
+  // A new project from a starter kit (docs/archeion.md, journey 12).
+  const archeion = `${config.archeion}/v1/organizations/${organizationId}`;
+  const kitVersionId = await step(
+    'Publish a builder agent’s template and a starter kit that uses it (Archeion)',
+    async () => {
+      const publish = async (
+        kind: 'templates' | 'starter-kits',
+        body: Record<string, unknown>,
+        files: unknown[],
+      ) => {
+        const item = await call<Created>('POST', `${archeion}/${kind}`, {
+          token,
+          body,
+        });
+        const version = await call<Created>(
+          'POST',
+          `${archeion}/${kind}/${item.id}/versions`,
+          { token, body: { files } },
+        );
+        await call(
+          'POST',
+          `${archeion}/${kind}/${item.id}/versions/${version.id}/publish`,
+          { token },
+        );
+        return version.id;
+      };
+      await publish(
+        'templates',
+        { name: BUILDER_TEMPLATE, type: 'resource' },
+        builderTemplate(model),
+      );
+      return publish('starter-kits', { name: KIT }, kitPackage());
+    },
+  );
+
+  const plan = await step(
+    'Plan a new project from the kit: the project, its agent, the setup task (Archeion)',
+    async () => {
+      const made = await call<Plan>('POST', `${archeion}/provisioning-plans`, {
+        token,
+        headers: { 'idempotency-key': randomUUID() },
+        body: {
+          source: { versionId: kitVersionId },
+          parameters: { name: `Site ${run}` },
+          project: {
+            name: `Site ${run}`,
+            slug: slug('site'),
+            description: 'Made from a starter kit by the end-to-end flow.',
+          },
+        },
+      });
+      const keys = made.steps.map((item) => item.key).join(', ');
+      if (keys !== 'project, builder, setup') {
+        throw new Error(`The plan's steps are ${keys}`);
+      }
+      const paths = made.files.map((item) => item.path).sort();
+      if (paths.join() !== [...KIT_FILES].sort().join()) {
+        throw new Error(`The plan writes ${paths.join(', ')}`);
+      }
+      return made;
+    },
+  );
+
+  const application = await step(
+    'Apply the plan with the person’s token (Initium: Polis, Agora, Hephaestus)',
+    async () => {
+      const applied = await call<PlanApplication>(
+        'POST',
+        `${config.initium}/v1/organizations/${organizationId}/plan-applications`,
+        { token, body: { planId: plan.id, serviceAccountId } },
+      );
+      if (
+        applied.status !== 'completed' ||
+        !applied.projectId ||
+        !applied.taskId
+      ) {
+        const stopped = applied.steps.find((item) => item.error);
+        throw new Error(
+          `The application is ${applied.status}${stopped?.error ? ` at ${stopped.key}: ${stopped.error.code} ${stopped.error.detail}` : ''}`,
+        );
+      }
+      const keys = applied.steps.map((item) => item.key).join(', ');
+      if (keys !== 'project, access, builder, setup') {
+        throw new Error(`The application's steps are ${keys}`);
+      }
+      return applied;
+    },
+  );
+
+  const siteTasks = `${config.hephaestus}/v1/organizations/${organizationId}/projects/${application.projectId}/tasks`;
+  await step(
+    'The setup task writes the kit’s files in its sandbox, then its agent finishes (Hephaestus)',
+    async () => {
+      await finishedTask(config, token, siteTasks, application.taskId!);
+      const executions = await call<Page<Execution>>(
+        'GET',
+        `${siteTasks}/${application.taskId}/executions`,
+        { token },
+      );
+      const scaffold = executions.items.find((item) => item.scaffold)?.scaffold;
+      const missing = KIT_FILES.filter(
+        (path) => !scaffold?.written.includes(path),
+      );
+      if (missing.length > 0) {
+        throw new Error(
+          `The setup task didn't write ${missing.join(', ')}${scaffold ? ` (it wrote ${scaffold.written.join(', ')} in ${scaffold.directory})` : ''}`,
+        );
+      }
+    },
+  );
   console.log(
-    '\nThe agent completed the task, the work assigned to it, a reviewed task and a workflow run.',
+    `  plan ${plan.id}, application ${application.id}, project ${application.projectId}, task ${application.taskId}`,
+  );
+
+  console.log(
+    '\nThe agent completed the task, the work assigned to it, a reviewed task and a workflow run; a project was made from a starter kit.',
   );
 }
 
