@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: project-agent-agent
+  displayName: A project's agent
+  description: An agent and its first version, pinning the kit's skill; with or without a sandbox.
+  version: 1.0.0
+  category: agents
+  tags: [agent]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with a `skill` step (project-agent): its version pins
+  # that skill by name.
+  resource:
+    service: agora
+    type: agent
+    key: agent
+    request: templates/agent.yaml.hbs
+  requires:
+    archeion: ^1.0.0

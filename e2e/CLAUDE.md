@@ -24,11 +24,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 16. the person approving the draft (`…/artifacts/{id}/approve`, with `If-Match`): the task succeeds;
 17. a workflow (Kairos) whose first version, published, is a task step for the agent (its title and instructions from `{{trigger.input.topic}}`), then an approval (`{{steps.write.taskId}}` in its instructions), then an end either way;
 18. a run started by hand (`inputs.topic`, its tasks as the service account), its task step's task followed until it succeeds;
-19. the run waiting at its approval, approved by the person (`…/steps/{id}/approve`): the run `succeeded`.
+19. the run waiting at its approval, approved by the person (`…/steps/{id}/approve`): the run `succeeded`;
+20. a builder agent's template (an Agora agent with its first version on the flow's model, with a sandbox) and a starter kit with two files of its own that depends on it and names it as its setup task's agent, both published (Archeion; `src/kit.ts`);
+21. a provisioning plan for a new project from the kit (Archeion: its steps `project`, `builder`, `setup`, and the files it writes);
+22. the plan applied with the person's token (Initium: the project in Polis, the service account made its `editor`, the agent created and published in Agora, the setup task in Hephaestus), `completed`;
+23. the setup task followed until it succeeds, its execution having written the kit's files in its sandbox before the agent ran (`scaffold.written`).
 
-It passes when every task succeeds with a primary artifact, the work is done and the workflow run succeeded. Every run makes its own user and organization (`e2e-<run>`); nothing is cleaned up.
+It passes when every task succeeds with a primary artifact, the work is done, the workflow run succeeded and the kit's files were written. Every run makes its own user and organization (`e2e-<run>`); nothing is cleaned up.
 
-Not covered yet: sandboxes, repositories, automations starting workflows, workflows' wait, event, branch and work steps. Atlas's and Iris's pages are the browser suite's (below).
+Not covered yet: repositories (the setup task runs without one, its files in `/workspace/app`), automations starting workflows, workflows' wait, event, branch and work steps. Atlas's and Iris's pages are the browser suite's (below).
 
 ## Running it
 
@@ -37,7 +41,7 @@ pnpm start:dev                     # from ../: infrastructure and every service
 pnpm --filter @aether-os/e2e flow  # or `pnpm flow` here
 ```
 
-It needs Pistis, Polis, Agora, Pylon, Hephaestus, Themis, Kairos and Ergon running, and OPA with Themis's bundle (Agora's check of the model's policy fails closed without it; Themis needs the `opa` binary, `OPA_PATH`, `../themis/CLAUDE.md`). Hephaestus's `.env.example` has `AGENT_RUNTIME=echo`: the agent answers without a model, so the flow passes without a provider key. With `AGENT_RUNTIME=mastra` the agent calls its model through Pylon; give it a key:
+It needs Pistis, Polis, Agora, Pylon, Hephaestus, Themis, Kairos, Ergon, Initium, Loculus (with RustFS) and Archeion running, Hephaestus with a Docker engine for the setup task's sandbox (`SANDBOX_DRIVER=docker`, as `.env.example` has it), and OPA with Themis's bundle (Agora's check of the model's policy fails closed without it; Themis needs the `opa` binary, `OPA_PATH`, `../themis/CLAUDE.md`). Hephaestus's `.env.example` has `AGENT_RUNTIME=echo`: the agent answers without a model, so the flow passes without a provider key. With `AGENT_RUNTIME=mastra` the agent calls its model through Pylon; give it a key:
 
 ```bash
 E2E_MODEL_PROVIDER=anthropic E2E_PROVIDER_KEY=sk-ant-… pnpm flow
@@ -45,7 +49,7 @@ E2E_MODEL_PROVIDER=anthropic E2E_PROVIDER_KEY=sk-ant-… pnpm flow
 
 Without one the run fails at the model call, with Pylon's reason in the execution's error (`MODEL_KEY_MISSING`).
 
-Configuration (`src/config.ts`): `PISTIS_URL`, `POLIS_URL`, `AGORA_URL`, `PYLON_URL`, `HEPHAESTUS_URL`, `KAIROS_URL`, `ERGON_URL` (the local ports by default), `E2E_OPERATOR_CLIENT_ID` / `E2E_OPERATOR_CLIENT_SECRET` (`operator` / `operator-dev-secret`), `E2E_CLIENT_ID` and `E2E_REDIRECT_URI` (Iris's public client), `E2E_MODEL_PROVIDER`, `E2E_MODEL`, `E2E_PROVIDER_KEY`, `E2E_TASK_TIMEOUT_MS` (5 minutes, for each task).
+Configuration (`src/config.ts`): `PISTIS_URL`, `POLIS_URL`, `AGORA_URL`, `PYLON_URL`, `HEPHAESTUS_URL`, `KAIROS_URL`, `ERGON_URL`, `ARCHEION_URL`, `INITIUM_URL` (the local ports by default), `E2E_OPERATOR_CLIENT_ID` / `E2E_OPERATOR_CLIENT_SECRET` (`operator` / `operator-dev-secret`), `E2E_CLIENT_ID` and `E2E_REDIRECT_URI` (Iris's public client), `E2E_MODEL_PROVIDER`, `E2E_MODEL`, `E2E_PROVIDER_KEY`, `E2E_TASK_TIMEOUT_MS` (5 minutes, for each task).
 
 ## The vocabulary experiment
 
@@ -66,14 +70,14 @@ At the default 3 repetitions that's 4 × 48 tasks, each with a judge's call, cap
 
 1. a user with a password (Pistis's operator API, as the flow makes one);
 2. signing in to Atlas on Pistis's own form;
-3. Atlas's onboarding: the organization, structure skipped, a project, the model key and colleagues skipped, finished (Initium);
+3. Atlas's onboarding: the organization, structure skipped, a project, the model key and colleagues skipped, finished (Initium), ending on the catalog with its welcome and the shared starter kits;
 4. a department (its dialog), a project created in it (its dialog, the slug following the name, the department chosen, with its automation for assigned work), moved out of it and archived (its page), the person on Members as the owner, the monthly budget on Models & providers, a tool server added (its page says nothing answers at its URL) and removed (Capabilities), a council (two agents made and published through Agora's API, the council created in its dialog, version 1 written with a facilitator and a member and published, its members, then archived), the verified email requirement turned off and on (Settings) and the Invitations page's link to it;
 5. signing in to Iris (Pistis remembers the person, or its form again), `/orgs` linking to Atlas's onboarding, the organization, its first-visit tour skipped;
 6. the onboarding's project in Iris, its Settings tab linking to Atlas for its roles and the organization's budget;
 7. the project's Workflows tab: a new workflow, its editor step by step on the example (an approval, then the end), a wait added after the approval and made 2 hours, saved and published (version 1's steps read "Waits 2 hours."), then the JSON tab with the wait;
 8. Iris's old addresses of what Atlas owns (`/members`, `/budget`, `/model-keys`, `/tool-servers`) arriving in Atlas.
 
-It needs Pistis, Polis, Initium, Pylon, Hephaestus, Agora, Kairos (a new project's automation) and Themis with OPA (Agora checks the agents' versions), Atlas (`ATLAS_URL`, `localhost:3012`) and Iris (`IRIS_URL`, `localhost:3010`, as `pnpm start:dev` runs it), and Chromium for Playwright (`pnpm exec playwright install chromium` once). Failures keep a screenshot and Playwright's page snapshot in `test-results/` (ignored by git); traces are off (`--trace on` to debug one). Selectors are what a person sees (roles, labels, headings), never classes; a page's text changing breaks them on purpose.
+It needs Pistis, Polis, Initium, Pylon, Hephaestus, Agora, Kairos (a new project's automation), Archeion (the catalog the onboarding ends on) and Themis with OPA (Agora checks the agents' versions), Atlas (`ATLAS_URL`, `localhost:3012`) and Iris (`IRIS_URL`, `localhost:3010`, as `pnpm start:dev` runs it), and Chromium for Playwright (`pnpm exec playwright install chromium` once). Failures keep a screenshot and Playwright's page snapshot in `test-results/` (ignored by git); traces are off (`--trace on` to debug one). Selectors are what a person sees (roles, labels, headings), never classes; a page's text changing breaks them on purpose.
 
 ```bash
 pnpm browser                       # against pnpm start:dev
@@ -84,6 +88,7 @@ pnpm browser                       # against pnpm start:dev
 Plain TypeScript run by Node's type stripping (`node src/flow.ts`; Node 22.18 or later): no build step, no dependencies at runtime (the browser suite has one, `@playwright/test`, installed only where it runs), imports with `.ts` extensions and only erasable syntax (`erasableSyntaxOnly`). `pnpm build` only type-checks.
 
 - `src/flow.ts`: the steps (`step` prints each with its time, or which one failed); `finishedTask` follows a task and prints it.
+- `src/kit.ts`: the flow's starter kit and its builder agent's template, as package files (tested in `kit.spec.ts`).
 - `src/sign-in.ts`: `signIn` (the browser's side of Pistis's sign-in, with a `CookieJar`), `clientToken` (client credentials).
 - `src/http.ts`: `call` (JSON, `ApiError` with the problem's status, code, detail and errors; no answer names the URL), `eventually` (tries until there's an answer).
 - `src/config.ts`: the configuration from the environment.
@@ -94,4 +99,4 @@ Plain TypeScript run by Node's type stripping (`node src/flow.ts`; Node 22.18 or
 pnpm build | lint | test | format    # unit tests: configuration, the cookie jar, errors and waiting
 ```
 
-`pnpm flow` isn't `test:e2e`, so `ci.yml` doesn't run it. **The Flow workflow** (`../.github/workflows/flow.yml`) does, on every push to `main`, nightly, by hand (`workflow_dispatch`) and on pull requests that change the flow (`e2e/`, the all-in-one image, the workflow): it builds the all-in-one image (the root `Dockerfile`, with the build cache `ci.yml`'s image job fills), starts Postgres, RabbitMQ and OpenBao from `docker-compose.yml`, runs the image on the host's network with `.env.example` as its environment and only the services the flow needs (`AETHER_SERVICES`), waits for each one's `/health/live`, starts OPA once Pistis and Themis are up and waits for its bundle, then runs `node src/flow.ts` with Hephaestus's echo runtime (no model key), then installs e2e's packages and Chromium and runs `pnpm browser`. On a failure it prints the services' and OPA's logs and keeps the browser suite's `test-results/` as an artifact. Pull requests changing Atlas, Iris or `@aether-os/sign-in` run it too.
+`pnpm flow` isn't `test:e2e`, so `ci.yml` doesn't run it. **The Flow workflow** (`../.github/workflows/flow.yml`) does, on every push to `main`, nightly, by hand (`workflow_dispatch`) and on pull requests that change the flow (`e2e/`, the all-in-one image, the workflow): it builds the all-in-one image (the root `Dockerfile`, with the build cache `ci.yml`'s image job fills), starts Postgres, RabbitMQ, OpenBao and RustFS from `docker-compose.yml`, pulls the sandbox image, runs the image on the host's network with the host's Docker socket (Hephaestus's sandboxes) with `.env.example` as its environment and only the services the flow needs (`AETHER_SERVICES`), waits for each one's `/health/live`, starts OPA once Pistis and Themis are up and waits for its bundle, then runs `node src/flow.ts` with Hephaestus's echo runtime (no model key), then installs e2e's packages and Chromium and runs `pnpm browser`. On a failure it prints the services' and OPA's logs and keeps the browser suite's `test-results/` as an artifact. Pull requests changing Atlas, Iris or `@aether-os/sign-in` run it too.

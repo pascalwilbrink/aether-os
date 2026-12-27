@@ -34,5 +34,6 @@ export interface PackageProblem {
 /** The resources a template may render, for now (Resource types). */
 export const RESOURCE_TYPES: Readonly<Record<string, readonly string[]>> = {
   polis: ['department', 'team', 'project'],
-  agora: ['agent'],
+  agora: ['agent', 'skill'],
+  kairos: ['automation'],
 };

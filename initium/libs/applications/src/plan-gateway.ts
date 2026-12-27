@@ -5,9 +5,10 @@ export type ProvisioningPlan = ArcheionApi.ProvisioningPlanResponse;
 /**
  * The services a provisioning plan is applied through, every call with the
  * person's own token (each checks its own permissions): Archeion (the
- * plan), Agora (agents and their first versions), Hephaestus (the setup
- * task) and Proxenos (the repository link). Polis's steps go through
- * `PolisGateway`. Refusals are problems with the owner's status and code
+ * plan), Agora (agents and their first versions, skills), Hephaestus (the setup
+ * task), Proxenos (the repository link) and Polis (the setup task's
+ * service account's project role; departments, teams and projects go
+ * through `PolisGateway`). Refusals are problems with the owner's status and code
  * (`upstreamCall`). An interface, so tests use a fake.
  */
 export abstract class PlanGateway {
@@ -23,6 +24,30 @@ export abstract class PlanGateway {
     organizationId: string,
     body: { name: string; description: string },
   ): Promise<string>;
+
+  /**
+   * The skill's ID, with its first version (`1`). Skill names are unique in
+   * an organization: one with the name that `principal` made is taken over
+   * (an earlier attempt whose answer was lost); another's is refused
+   * (`SKILL_ALREADY_EXISTS`).
+   */
+  abstract createSkill(
+    token: string,
+    principal: string,
+    organizationId: string,
+    body: { name: string; files: { path: string; content: string }[] },
+  ): Promise<string>;
+
+  /**
+   * A provisioning plan made by Archeion (the onboarding's project from a
+   * kit); the same `idempotencyKey` returns the plan it made.
+   */
+  abstract createPlan(
+    token: string,
+    organizationId: string,
+    body: ArcheionApi.CreateProvisioningPlanRequest,
+    idempotencyKey: string,
+  ): Promise<ProvisioningPlan>;
 
   /** A draft version of the agent; its ID. */
   abstract createAgentVersion(
@@ -55,5 +80,30 @@ export abstract class PlanGateway {
     organizationId: string,
     projectId: string,
     repositoryId: string,
+  ): Promise<string>;
+
+  /**
+   * The membership's ID: the service account gets `role` in the project; a
+   * role it has already is taken over (whatever it is).
+   */
+  abstract grantProjectRole(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    serviceAccountId: string,
+    role: string,
+  ): Promise<string>;
+
+  /**
+   * The automation's ID, in the project (Kairos has no idempotency key):
+   * one with the same name that `principal` made there is taken over, so a
+   * step whose answer was lost doesn't make a second.
+   */
+  abstract createAutomation(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
   ): Promise<string>;
 }

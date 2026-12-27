@@ -60,7 +60,7 @@ export const zApplicationStepStatus = z.enum(['pending', 'done', 'failed']);
 
 export const zApplicationStep = z.object({
   key: z.string(),
-  service: z.enum(['polis', 'agora', 'hephaestus', 'proxenos']),
+  service: z.enum(['polis', 'agora', 'hephaestus', 'proxenos', 'kairos']),
   type: z.string(),
   status: zApplicationStepStatus,
   resourceId: z.string().nullable(),
@@ -162,11 +162,28 @@ export const zStructureStepRequest = z.object({
   teams: z.array(zTeamPlan).max(50),
 });
 
+/**
+ * The project made from a starter kit's version (the organization's or
+ * the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
+ * for a provisioning plan making the project with its name, slug,
+ * description and department, then applies it as a plan application
+ * (`/plan-applications`). Only a kit whose plan has no setup task
+ * (one writing no files): a setup task needs a service account and an
+ * agent able to run, which a new organization has neither of
+ * (`KIT_NEEDS_SETUP`).
+ *
+ */
+export const zProjectStarterKit = z.object({
+  versionId: z.uuid(),
+  parameters: z.record(z.string(), z.unknown()).optional().default({}),
+});
+
 export const zProjectStepRequest = z.object({
   name: z.string().min(1).max(200),
   slug: zSlug,
   description: z.string().max(2000).optional().default(''),
   departmentKey: zKey.nullish().default(null),
+  starterKit: zProjectStarterKit.nullish().default(null),
 });
 
 export const zModelKeyStepRequest = z.object({
@@ -234,6 +251,13 @@ export const zOnboardingSteps = z.object({
     name: z.string().nullable(),
     slug: z.string().nullable(),
     departmentKey: z.string().nullable(),
+    starterKit: z
+      .object({
+        versionId: z.uuid(),
+        planId: z.uuid().nullable(),
+        planApplicationId: z.uuid().nullable(),
+      })
+      .nullable(),
   }),
   modelKey: z.object({
     status: zStepStatus,

@@ -42,6 +42,8 @@ export const AGORA_MESSAGES: Record<string, string> = {
   SKILL_INVALID:
     "One of the skills or its version doesn't exist, or is archived.",
   SKILL_ARCHIVED: "One of the skills is archived.",
+  SKILL_ALREADY_EXISTS:
+    "The organization already has a skill with that name, made by someone else.",
   COUNCIL_ALREADY_EXISTS:
     "The organization already has a council with that key.",
   COUNCIL_ARCHIVED: "This council is archived: it can't get new versions.",
@@ -67,6 +69,8 @@ export const INITIUM_MESSAGES: Record<string, string> = {
     "You're signed in to another organization. Reload the page to go on.",
   APPLICATION_INVALID:
     "The plan can't be applied like this: check what it needs.",
+  KIT_NEEDS_SETUP:
+    "This kit writes files, which needs a setup task: start the project empty and use the kit from Templates & kits once you're set up.",
   APPLICATION_RUNNING:
     "The plan is being applied right now. Reload the page in a moment.",
   // Archeion's, for plans.

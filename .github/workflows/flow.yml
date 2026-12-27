@@ -3,7 +3,8 @@
 # infrastructure of docker-compose.yml, configured from .env.example as
 # locally. A user signs in, creates an organization, a project, an agent and
 # a service account, and the agent (Hephaestus's echo runtime, no model key)
-# completes a task. Then the browser suite (e2e/CLAUDE.md, Browser): Atlas
+# completes a task; then a project is made from a starter kit, its setup
+# task writing the kit's files in a Docker sandbox (the runner's engine). Then the browser suite (e2e/CLAUDE.md, Browser): Atlas
 # and Iris in Chromium, signing in, onboarding, managing the organization.
 #
 # Apart from ci.yml, so pull requests stay as fast: on pushes to main,
@@ -35,7 +36,7 @@ permissions:
 
 env:
   # What the flow and the browser suite need (e2e/CLAUDE.md).
-  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,iris,atlas
+  SERVICES: polis,pistis,agora,pylon,hephaestus,themis,kairos,ergon,initium,loculus,archeion,iris,atlas
 
 jobs:
   flow:
@@ -59,19 +60,27 @@ jobs:
           cache-from: type=gha,scope=all-in-one
 
       - name: Start the infrastructure
-        run: docker compose up -d --wait postgres rabbitmq openbao
+        run: docker compose up -d --wait postgres rabbitmq openbao rustfs
+
+      # The setup task's sandbox (SANDBOX_DRIVER=docker in .env.example).
+      - name: Pull the sandbox image
+        run: docker pull node:22-slim
 
       # On the host's network, so the services find the infrastructure at
       # localhost as .env.example says, and OPA (in Docker) finds Themis at
-      # host.docker.internal.
+      # host.docker.internal. Hephaestus makes its sandboxes on the host's
+      # Docker engine, through its socket (the image runs as `node`, so with
+      # the socket's group).
       - name: Start the services
         run: |
           docker run -d --name aether --network host \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            --group-add "$(stat -c %g /var/run/docker.sock)" \
             --env-file .env.example \
             -e AETHER_SERVICES="$SERVICES" \
             -e LOG_FORMAT=json \
             aether-os/all-in-one:flow
-          ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3010 3012"
+          ports="3001 3003 3008 3011 3002 3016 3005 3013 3015 3007 3020 3010 3012"
           for i in $(seq 1 90); do
             down=""
             for port in $ports; do

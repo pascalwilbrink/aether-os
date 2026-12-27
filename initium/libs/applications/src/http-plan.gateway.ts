@@ -11,8 +11,12 @@ import {
   createAgoraHttpClient,
   createArcheionHttpClient,
   createHephaestusHttpClient,
+  createKairosHttpClient,
+  createPolisHttpClient,
   createProxenosHttpClient,
   HephaestusApi,
+  KairosApi,
+  PolisApi,
   ProxenosApi,
 } from '@initium/core';
 import {
@@ -54,6 +58,8 @@ export class HttpPlanGateway extends PlanGateway {
       Agora: timed(options.agoraUrl, createAgoraHttpClient),
       Hephaestus: timed(options.hephaestusUrl, createHephaestusHttpClient),
       Proxenos: timed(options.proxenosUrl, createProxenosHttpClient),
+      Polis: timed(options.polisUrl, createPolisHttpClient),
+      Kairos: timed(options.kairosUrl, createKairosHttpClient),
     };
   }
 
@@ -80,6 +86,61 @@ export class HttpPlanGateway extends PlanGateway {
       AgoraApi.createAgent({ client, auth, path: { organizationId }, body }),
     );
     return agent.id;
+  }
+
+  async createSkill(
+    token: string,
+    principal: string,
+    organizationId: string,
+    body: { name: string; files: { path: string; content: string }[] },
+  ): Promise<string> {
+    try {
+      const skill = await this.call('Agora', token, (client, auth) =>
+        AgoraApi.createSkill({
+          client,
+          auth,
+          path: { organizationId },
+          // Checked against Agora's schema by Archeion when the plan was made.
+          body: body as unknown as AgoraApi.CreateSkillRequest,
+        }),
+      );
+      return skill.id;
+    } catch (error) {
+      if (!isUpstreamProblem(error, 'SKILL_ALREADY_EXISTS')) throw error;
+      for (let cursor: string | undefined; ;) {
+        const page = await this.call('Agora', token, (client, auth) =>
+          AgoraApi.listSkills({
+            client,
+            auth,
+            path: { organizationId },
+            query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          }),
+        );
+        const made = page.items.find(
+          (item) => item.name === body.name && item.createdBy === principal,
+        );
+        if (made) return made.id;
+        if (!page.nextCursor) throw error;
+        cursor = page.nextCursor;
+      }
+    }
+  }
+
+  createPlan(
+    token: string,
+    organizationId: string,
+    body: ArcheionApi.CreateProvisioningPlanRequest,
+    idempotencyKey: string,
+  ): Promise<ProvisioningPlan> {
+    return this.call('Archeion', token, (client, auth) =>
+      ArcheionApi.createProvisioningPlan({
+        client,
+        auth,
+        path: { organizationId },
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body,
+      }),
+    );
   }
 
   async createAgentVersion(
@@ -166,6 +227,85 @@ export class HttpPlanGateway extends PlanGateway {
       if (!link) throw error;
       return link.id;
     }
+  }
+
+  async grantProjectRole(
+    token: string,
+    organizationId: string,
+    projectId: string,
+    serviceAccountId: string,
+    role: string,
+  ): Promise<string> {
+    try {
+      const membership = await this.call('Polis', token, (client, auth) =>
+        PolisApi.createProjectMembership({
+          client,
+          auth,
+          path: { organizationId, projectId },
+          body: {
+            subjectType: 'service_account',
+            subject: serviceAccountId,
+            role: role as PolisApi.ProjectRole,
+          },
+        }),
+      );
+      return membership.id;
+    } catch (error) {
+      if (!isUpstreamProblem(error, 'PROJECT_MEMBERSHIP_EXISTS')) throw error;
+      for (let cursor: string | undefined; ;) {
+        const page = await this.call('Polis', token, (client, auth) =>
+          PolisApi.listProjectMemberships({
+            client,
+            auth,
+            path: { organizationId, projectId },
+            query: { limit: 100, ...(cursor ? { cursor } : {}) },
+          }),
+        );
+        const membership = page.items.find(
+          (item) =>
+            item.subjectType === 'service_account' &&
+            item.subject === serviceAccountId,
+        );
+        if (membership) return membership.id;
+        if (!page.nextCursor) throw error;
+        cursor = page.nextCursor;
+      }
+    }
+  }
+
+  async createAutomation(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const name = (body as { name?: unknown }).name;
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Kairos', token, (client, auth) =>
+        KairosApi.listAutomations({
+          client,
+          auth,
+          path: { organizationId, projectId },
+          query: { limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) => item.name === name && item.createdBy === principal,
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const automation = await this.call('Kairos', token, (client, auth) =>
+      KairosApi.createAutomation({
+        client,
+        auth,
+        path: { organizationId, projectId },
+        body: body as unknown as KairosApi.AutomationRequest,
+      }),
+    );
+    return automation.id;
   }
 
   private call<T>(

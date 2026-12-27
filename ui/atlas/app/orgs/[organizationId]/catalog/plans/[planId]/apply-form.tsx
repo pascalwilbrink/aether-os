@@ -47,8 +47,8 @@ export function ApplyForm({
             ))}
           </select>
           <span className="text-xs text-zinc-500">
-            It needs a role in the project that lets it run models (editor or
-            above).
+            Applying the plan makes it an editor of the project, unless it has a
+            role there already.
           </span>
         </label>
       ) : null}

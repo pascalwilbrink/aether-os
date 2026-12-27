@@ -5,10 +5,15 @@ import { useActionState, useState } from "react";
 import { buttonClass, inputClass } from "@aether-os/design";
 
 import type { FormState } from "@/lib/forms";
-import { parameterInput, type ParameterField } from "@/lib/kits";
+import {
+  parameterInput as parameterInputName,
+  type ModelChoice,
+  type ParameterField,
+} from "@/lib/kits";
 import { slugify } from "@/lib/onboarding";
 
 import { FormStatus } from "../../../../../components/form-status";
+import { KitParameter } from "../../../../../components/kit-parameter";
 
 /**
  * A kit's parameters and where its project goes: a new project (name, a
@@ -22,9 +27,12 @@ export function KitForm({
   projects,
   departments,
   agents,
+  models,
 }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   fields: ParameterField[];
+  /** Pylon's chat models, for a kit's model; null when Pylon doesn't answer. */
+  models: ModelChoice[] | null;
   projects: { id: string; name: string }[];
   departments: { id: string; name: string }[];
   agents: { id: string; name: string }[] | null;
@@ -47,7 +55,12 @@ export function KitForm({
         <fieldset className="space-y-3">
           <legend className="mb-1 text-sm font-medium">Parameters</legend>
           {fields.map((field) => (
-            <Parameter key={field.name} field={field} value={value} />
+            <KitParameter
+              key={field.name}
+              field={field}
+              initial={value(parameterInputName(field.name), field.initial)}
+              models={models}
+            />
           ))}
         </fieldset>
       ) : null}
@@ -168,93 +181,5 @@ export function KitForm({
         {pending ? "Making the plan…" : "Show the plan"}
       </button>
     </form>
-  );
-}
-
-function Parameter({
-  field,
-  value,
-}: {
-  field: ParameterField;
-  value: (name: string, initial?: string) => string;
-}) {
-  const name = parameterInput(field.name);
-  const initial = value(name, field.initial);
-  const hint = field.description ? (
-    <span className="block text-xs text-zinc-500">{field.description}</span>
-  ) : null;
-  if (field.kind === "boolean") {
-    return (
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          name={name}
-          defaultChecked={initial === "on"}
-          className="mt-1"
-        />
-        <span>
-          {field.label}
-          {hint}
-        </span>
-      </label>
-    );
-  }
-  const label = (
-    <>
-      {field.label}
-      {field.required ? null : (
-        <span className="text-zinc-500"> (optional)</span>
-      )}
-    </>
-  );
-  if (field.kind === "choice") {
-    return (
-      <label className="block text-sm">
-        {label}
-        <select
-          name={name}
-          required={field.required}
-          defaultValue={initial}
-          className={inputClass}
-        >
-          {field.required ? null : <option value="">Default</option>}
-          {field.choices.map((choice) => (
-            <option key={choice} value={choice}>
-              {choice}
-            </option>
-          ))}
-        </select>
-        {hint}
-      </label>
-    );
-  }
-  if (field.kind === "json") {
-    return (
-      <label className="block text-sm">
-        {label} <span className="text-zinc-500">(JSON)</span>
-        <textarea
-          name={name}
-          required={field.required}
-          rows={3}
-          defaultValue={initial}
-          className={`${inputClass} font-mono`}
-        />
-        {hint}
-      </label>
-    );
-  }
-  return (
-    <label className="block text-sm">
-      {label}
-      <input
-        name={name}
-        required={field.required}
-        type={field.kind === "text" ? "text" : "number"}
-        step={field.kind === "number" ? "any" : undefined}
-        defaultValue={initial}
-        className={inputClass}
-      />
-      {hint}
-    </label>
   );
 }

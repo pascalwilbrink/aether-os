@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
 
 import type { PlanGateway, ProvisioningPlan } from '@initium/applications';
-import { ProblemException } from '@initium/core';
+import { ProblemException, type ArcheionApi } from '@initium/core';
 
 type Method = Exclude<keyof PlanGateway, 'plan'>;
 
@@ -30,6 +30,31 @@ export class FakePlanGateway implements PlanGateway {
   >();
   readonly links: { id: string; projectId: string; repositoryId: string }[] =
     [];
+  readonly roles: {
+    id: string;
+    projectId: string;
+    serviceAccountId: string;
+    role: string;
+  }[] = [];
+  readonly automations: {
+    id: string;
+    projectId: string;
+    createdBy: string;
+    body: Record<string, unknown>;
+  }[] = [];
+  readonly skills: {
+    id: string;
+    name: string;
+    createdBy: string;
+    body: Record<string, unknown>;
+  }[] = [];
+  /** A kit version's steps after the project, for `createPlan` (as Archeion composes them). */
+  readonly kitSteps = new Map<string, ProvisioningPlan['steps']>();
+  /** Plans `createPlan` made, by idempotency key, with the body asked for. */
+  readonly madePlans = new Map<
+    string,
+    { plan: ProvisioningPlan; body: Record<string, unknown> }
+  >();
   readonly tokens: string[] = [];
   agentCopyLag = 0;
   private readonly failures = new Map<Method, ProblemException | 'down'>();
@@ -70,6 +95,94 @@ export class FakePlanGateway implements PlanGateway {
       const agent = { id: randomUUID(), ...body };
       this.agents.push(agent);
       return agent.id;
+    });
+  }
+
+  createSkill(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    body: { name: string; files: { path: string; content: string }[] },
+  ): Promise<string> {
+    return this.run('createSkill', token, () => {
+      const existing = this.skills.find((s) => s.name === body.name);
+      if (existing && existing.createdBy === principal) return existing.id;
+      if (existing) {
+        throw new ProblemException(
+          409,
+          'SKILL_ALREADY_EXISTS',
+          `The organization already has a skill named ${body.name}.`,
+        );
+      }
+      const skill = {
+        id: randomUUID(),
+        name: body.name,
+        createdBy: principal,
+        body,
+      };
+      this.skills.push(skill);
+      return skill.id;
+    });
+  }
+
+  createPlan(
+    token: string,
+    organizationId: string,
+    body: ArcheionApi.CreateProvisioningPlanRequest,
+    idempotencyKey: string,
+  ): Promise<ProvisioningPlan> {
+    return this.run('createPlan', token, () => {
+      const made = this.madePlans.get(idempotencyKey);
+      if (made) return made.plan;
+      const versionId = body.source.versionId as string;
+      const kit = this.kitSteps.get(versionId);
+      if (!kit) {
+        throw new ProblemException(404, 'HTTP_404', `No version ${versionId}`);
+      }
+      const plan = {
+        id: randomUUID(),
+        organizationId,
+        source: {
+          kind: 'starter-kit',
+          itemId: randomUUID(),
+          versionId,
+          name: 'kit',
+          version: '1.0.0',
+          status: 'published',
+        },
+        parameters: body.parameters ?? {},
+        projectId: null,
+        steps: [
+          {
+            key: 'project',
+            origin: '',
+            service: 'polis',
+            type: 'project',
+            request: {
+              name: body.project?.name,
+              slug: body.project?.slug,
+              description: body.project?.description ?? '',
+              ...(body.project?.departmentId
+                ? { departmentId: body.project.departmentId }
+                : {}),
+            },
+            dependsOn: [],
+            projectId: null,
+          },
+          ...kit,
+        ],
+        files: [],
+        inputsSha256: 'a'.repeat(64),
+        outputSha256: 'b'.repeat(64),
+        createdBy: 'someone',
+        createdAt: new Date().toISOString(),
+      } as unknown as ProvisioningPlan;
+      this.plans.set(plan.id, plan);
+      this.madePlans.set(idempotencyKey, {
+        plan,
+        body: body as Record<string, unknown>,
+      });
+      return plan;
     });
   }
 
@@ -132,6 +245,46 @@ export class FakePlanGateway implements PlanGateway {
       const link = { id: randomUUID(), projectId, repositoryId };
       this.links.push(link);
       return link.id;
+    });
+  }
+
+  grantProjectRole(
+    token: string,
+    _organizationId: string,
+    projectId: string,
+    serviceAccountId: string,
+    role: string,
+  ): Promise<string> {
+    return this.run('grantProjectRole', token, () => {
+      const existing = this.roles.find(
+        (r) =>
+          r.projectId === projectId && r.serviceAccountId === serviceAccountId,
+      );
+      if (existing) return existing.id;
+      const granted = { id: randomUUID(), projectId, serviceAccountId, role };
+      this.roles.push(granted);
+      return granted.id;
+    });
+  }
+
+  createAutomation(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createAutomation', token, () => {
+      const existing = this.automations.find(
+        (a) =>
+          a.projectId === projectId &&
+          a.createdBy === principal &&
+          a.body.name === body.name,
+      );
+      if (existing) return existing.id;
+      const made = { id: randomUUID(), projectId, createdBy: principal, body };
+      this.automations.push(made);
+      return made.id;
     });
   }
 

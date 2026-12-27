@@ -2,6 +2,7 @@ import type {
   DomainEvent,
   EpistemeEvents,
   ErgonEvents,
+  InitiumEvents,
   HephaestusEvents,
   KairosEvents,
   PylonEvents,
@@ -18,6 +19,7 @@ type Polis = PolisEvents.PolisEventPayloads;
 type Ergon = ErgonEvents.ErgonEventPayloads;
 type Kairos = KairosEvents.KairosEventPayloads;
 type Episteme = EpistemeEvents.EpistemeEventPayloads;
+type Initium = InitiumEvents.InitiumEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -176,9 +178,42 @@ export function planFor(
       return workflowApprovalRequested(
         event as DomainEvent<Kairos['workflow-run.approval-requested']>,
       );
+    case 'initium.plan-application.stopped':
+      return planApplicationStopped(
+        event as DomainEvent<Initium['plan-application.stopped']>,
+      );
     default:
       return null;
   }
+}
+
+/**
+ * Applying a provisioning plan stopped at a step (Initium): whoever applied
+ * it, once per stop (the step and the code), emailed: they resume it on the
+ * plan's page (Atlas's, through Iris). Never the plan's names or the
+ * owner's detail, only the step's key and the code.
+ */
+function planApplicationStopped(
+  event: DomainEvent<Initium['plan-application.stopped']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  const { applicationId, planId, userId, stoppedAt, code } = event.payload;
+  if (!organizationId) return null;
+  return {
+    type: 'plan_application_stopped',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'user', sub: userId },
+    requires: { organization: 'org:template:read' },
+    groupKey: `plan-application:${applicationId}:${event.aggregateVersion}`,
+    email: true,
+    link: `/orgs/${organizationId}/catalog/plans/${planId}`,
+    render: () => ({
+      title: 'A plan you applied stopped',
+      body: `Applying a provisioning plan stopped at its ${stoppedAt ?? 'next'} step${code ? ` (${code})` : ''}. Fix what it needs, then resume it from the plan's page.`,
+    }),
+  };
 }
 
 type KnowledgeResource = Episteme['knowledge-resource.review-due']['resource'];

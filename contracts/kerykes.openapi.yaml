@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kerykes API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Notifications (`../docs/notifications.md`): Kerykes turns other
     services' events that need people (drafts waiting for review, failed or
@@ -226,7 +226,9 @@ components:
         `knowledge-resource.review-due`), `knowledge_expired`
         (`knowledge-resource.expired`) and `knowledge_indexing_failed`
         (Seshat couldn't index its published version,
-        `knowledge-version.indexing-failed`).
+        `knowledge-version.indexing-failed`); and for whoever applied a
+        provisioning plan (Initium), `plan_application_stopped` (it stopped
+        at a step, `plan-application.stopped`).
       enum:
         [
           review_requested,
@@ -244,6 +246,7 @@ components:
           knowledge_review_due,
           knowledge_expired,
           knowledge_indexing_failed,
+          plan_application_stopped,
         ]
     NotificationResponse:
       type: object

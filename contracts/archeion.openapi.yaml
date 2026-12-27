@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.4.0
+  version: 0.6.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -39,7 +39,18 @@ info:
     Initium does, with the person's own token
     (`../docs/archeion.md`, Applying plans).
 
-    Everything belongs to an organization (`/v1/organizations/{organizationId}`):
+    **The shared catalog** (`/v1/shared/templates`, `/v1/shared/starter-kits`):
+    templates and starter kits every organization can use, the platform's
+    own (Archeion loads them when it starts, from `SHARED_CATALOG_DIR`, by
+    default the examples it ships with; `../docs/archeion.md`, The shared
+    catalog). Read-only here, for any valid token; their `organizationId`
+    is null. A reference (`template:<name>@<range>`) resolves in the
+    organization's own catalog first and, when it has no active item of
+    that name, in the shared catalog; a shared kit's own dependencies
+    resolve only in the shared catalog. Compositions, renders and
+    provisioning plans take a shared version by ID too.
+
+    Everything else belongs to an organization (`/v1/organizations/{organizationId}`):
     another organization's `{organizationId}` is a 404. Writes are refused
     in a suspended organization (`ORGANIZATION_SUSPENDED`, from Polis; 503
     when Polis can't be reached). Permissions (`x-permission`):
@@ -58,6 +69,7 @@ security:
 tags:
   - name: templates
   - name: starter-kits
+  - name: shared
   - name: validations
   - name: rendering
 
@@ -755,13 +767,184 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/shared/templates:
+    get:
+      tags: [shared]
+      operationId: listSharedTemplates
+      x-permission: any valid token
+      description: The shared catalog's templates, newest first; active ones unless `status` says otherwise.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - { $ref: "#/components/parameters/StatusFilter" }
+        - { $ref: "#/components/parameters/NameFilter" }
+        - { $ref: "#/components/parameters/CategoryFilter" }
+        - { $ref: "#/components/parameters/TagFilter" }
+        - { $ref: "#/components/parameters/TextFilter" }
+        - { $ref: "#/components/parameters/TemplateTypeFilter" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplatePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/shared/templates/{templateId}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+    get:
+      tags: [shared]
+      operationId: getSharedTemplate
+      x-permission: any valid token
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/shared/templates/{templateId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+    get:
+      tags: [shared]
+      operationId: listSharedTemplateVersions
+      x-permission: any valid token
+      description: Newest first; `version` finds one by its semantic version.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - { $ref: "#/components/parameters/VersionStatusFilter" }
+        - { $ref: "#/components/parameters/SemverFilter" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/shared/templates/{templateId}/versions/{versionId}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+      - $ref: "#/components/parameters/VersionId"
+    get:
+      tags: [shared]
+      operationId: getSharedTemplateVersion
+      x-permission: any valid token
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/shared/starter-kits:
+    get:
+      tags: [shared]
+      operationId: listSharedStarterKits
+      x-permission: any valid token
+      description: The shared catalog's starter kits, newest first; active ones unless `status` says otherwise.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - { $ref: "#/components/parameters/StatusFilter" }
+        - { $ref: "#/components/parameters/NameFilter" }
+        - { $ref: "#/components/parameters/CategoryFilter" }
+        - { $ref: "#/components/parameters/TagFilter" }
+        - { $ref: "#/components/parameters/TextFilter" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StarterKitPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/shared/starter-kits/{starterKitId}:
+    parameters:
+      - $ref: "#/components/parameters/StarterKitId"
+    get:
+      tags: [shared]
+      operationId: getSharedStarterKit
+      x-permission: any valid token
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StarterKitResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/shared/starter-kits/{starterKitId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/StarterKitId"
+    get:
+      tags: [shared]
+      operationId: listSharedStarterKitVersions
+      x-permission: any valid token
+      description: Newest first; `version` finds one by its semantic version.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - { $ref: "#/components/parameters/VersionStatusFilter" }
+        - { $ref: "#/components/parameters/SemverFilter" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StarterKitVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/shared/starter-kits/{starterKitId}/versions/{versionId}:
+    parameters:
+      - $ref: "#/components/parameters/StarterKitId"
+      - $ref: "#/components/parameters/VersionId"
+    get:
+      tags: [shared]
+      operationId: getSharedStarterKitVersion
+      x-permission: any valid token
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StarterKitVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/organizations/{organizationId}/validations:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
     post:
       tags: [validations]
       operationId: validatePackage
-      x-permission: "`org:template:read`"
+      x-permission: "`org:template:write`"
       description: |
         Checks a package (a template's or a starter kit's, as its manifest
         says) the way creating a version would, without keeping anything.
@@ -796,10 +979,13 @@ paths:
         versions chosen for every dependency (`nodes`), each one's merged
         parameters, the resources in order of the dependency tree with the
         steps they reference, and the files with their sizes and checksums
-        (no contents: `POST …/renders`). The root may be any version,
-        a draft included, by ID or by reference (`template:<name>@<range>`:
-        the highest published version satisfying it); dependencies resolve
-        only to published versions. Refused with `DEPENDENCY_UNRESOLVED`,
+        (no contents: `POST …/renders`). The root may be any version of the
+        organization's, a draft included, or a published or deprecated one
+        of the shared catalog, by ID, or by reference
+        (`template:<name>@<range>`: the highest published version satisfying
+        it, the organization's item of that name, else the shared
+        catalog's); dependencies resolve only to published versions, a
+        shared root's only in the shared catalog. Refused with `DEPENDENCY_UNRESOLVED`,
         `VERSION_CONFLICT`, `DEPENDENCY_CYCLE`, `PARAMETERS_INVALID`,
         `RENDER_FAILED` or `RESOURCE_CONFLICT`, each with every problem
         found. Rate limited (`renders`).
@@ -1346,7 +1532,7 @@ components:
         type:
           type: string
           pattern: "^[a-z][a-z-]{0,40}$"
-          description: "The resource: `department`, `team`, `project` (Polis), `agent` (Agora) for now (`../docs/archeion.md`, Resource types)."
+          description: "The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types)."
         key:
           type: string
           minLength: 1
@@ -1667,11 +1853,11 @@ components:
         service: { $ref: "#/components/schemas/ResourceService" }
         type:
           type: string
-          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying)."
+          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying)."
         request:
           type: object
           additionalProperties: true
-          description: The request body; `$ref:steps.<key>.id` stands for another step's result.
+          description: The request body; `$ref:steps.<key>.id` stands for another step's result (a skill step's `$ref:steps.<key>.name` for its name).
         dependsOn:
           type: array
           items: { type: string }
@@ -1789,7 +1975,10 @@ components:
         ]
       properties:
         id: { type: string, format: uuid }
-        organizationId: { type: string, format: uuid }
+        organizationId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for the shared catalog's.
         name: { $ref: "#/components/schemas/CatalogName" }
         type: { $ref: "#/components/schemas/TemplateType" }
         displayName: { type: string }
@@ -1848,7 +2037,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         templateId: { type: string, format: uuid }
-        organizationId: { type: string, format: uuid }
+        organizationId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for the shared catalog's.
         version: { $ref: "#/components/schemas/Semver" }
         status: { $ref: "#/components/schemas/VersionStatus" }
         manifest: { $ref: "#/components/schemas/TemplateManifest" }
@@ -1930,7 +2122,10 @@ components:
         ]
       properties:
         id: { type: string, format: uuid }
-        organizationId: { type: string, format: uuid }
+        organizationId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for the shared catalog's.
         name: { $ref: "#/components/schemas/CatalogName" }
         displayName: { type: string }
         description: { type: string }
@@ -1988,7 +2183,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         starterKitId: { type: string, format: uuid }
-        organizationId: { type: string, format: uuid }
+        organizationId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for the shared catalog's.
         version: { $ref: "#/components/schemas/Semver" }
         status: { $ref: "#/components/schemas/VersionStatus" }
         manifest: { $ref: "#/components/schemas/StarterKitManifest" }

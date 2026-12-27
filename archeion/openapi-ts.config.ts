@@ -43,6 +43,17 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', 'zod'],
   },
+  // Kairos's API: only its Zod schemas, which rendered automation requests
+  // are checked against (libs/rendering). Archeion never calls Kairos.
+  {
+    input: 'node_modules/@aether-os/contracts/kairos.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/kairos/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', 'zod'],
+  },
   // Loculus's API: a typed HTTP client for the organization's own files,
   // where packages are kept (libs/packages, LoculusPackageStore).
   {

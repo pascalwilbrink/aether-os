@@ -8,3 +8,6 @@ export * from './dependencies.js';
 export * from './version-transitions.js';
 export * from './catalog-item.entity.js';
 export * from './catalog-version.entity.js';
+export * from './shared-catalog.js';
+export * from './shared-catalog.loader.js';
+export * from './shared-package.entity.js';

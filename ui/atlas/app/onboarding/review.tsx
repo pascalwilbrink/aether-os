@@ -62,7 +62,10 @@ export function Review({
       <dl className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {ONBOARDING_STEPS.map(({ key, label }) =>
           key === "review" ? null : (
-            <div key={key} className="grid gap-2 px-5 py-4 sm:grid-cols-[9rem_1fr]">
+            <div
+              key={key}
+              className="grid gap-2 px-5 py-4 sm:grid-cols-[9rem_1fr]"
+            >
               <dt className="text-sm text-zinc-500">{label}</dt>
               <dd>
                 <Summary step={key} onboarding={onboarding} />
@@ -93,7 +96,9 @@ function Summary({
   }
   switch (step) {
     case "organization":
-      return <Item name={steps.organization.name} detail={steps.organization.slug} />;
+      return (
+        <Item name={steps.organization.name} detail={steps.organization.slug} />
+      );
     case "structure": {
       const names = new Map(
         steps.structure.departments.map(({ key, name }) => [key, name]),
@@ -109,7 +114,10 @@ function Summary({
             <li key={team.key}>
               <Item
                 name={team.name}
-                detail={["Team", ...team.departmentKeys.map((key) => names.get(key))].join(" · ")}
+                detail={[
+                  "Team",
+                  ...team.departmentKeys.map((key) => names.get(key)),
+                ].join(" · ")}
               />
             </li>
           ))}
@@ -117,10 +125,22 @@ function Summary({
       );
     }
     case "project":
-      return <Item name={steps.project.name} detail={steps.project.slug} />;
+      return (
+        <Item
+          name={steps.project.name}
+          detail={
+            steps.project.starterKit
+              ? `${steps.project.slug} · started from a kit`
+              : steps.project.slug
+          }
+        />
+      );
     case "modelKey":
       return (
-        <Item name={providerLabel(steps.modelKey.provider)} detail="Connected" />
+        <Item
+          name={providerLabel(steps.modelKey.provider)}
+          detail="Connected"
+        />
       );
     case "invitations":
       return (
@@ -138,7 +158,13 @@ function Summary({
   }
 }
 
-function Item({ name, detail }: { name: string | null; detail: string | null }) {
+function Item({
+  name,
+  detail,
+}: {
+  name: string | null;
+  detail: string | null;
+}) {
   return (
     <p>
       <span className="font-medium">{name}</span>{" "}

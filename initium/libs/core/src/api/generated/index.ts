@@ -89,6 +89,7 @@ export type {
   PlanApplicationResponse,
   Problem,
   ProblemFieldError,
+  ProjectStarterKit,
   ProjectStepRequest,
   ResumePlanApplicationData,
   ResumePlanApplicationError,

@@ -40,6 +40,13 @@ export class OnboardingMapper {
           name: steps.project.name,
           slug: steps.project.slug,
           departmentKey: steps.project.departmentKey,
+          starterKit: steps.project.starterKit
+            ? {
+                versionId: steps.project.starterKit.versionId,
+                planId: steps.project.starterKit.planId,
+                planApplicationId: steps.project.starterKit.planApplicationId,
+              }
+            : null,
         },
         modelKey: { ...steps.modelKey },
         invitations: {

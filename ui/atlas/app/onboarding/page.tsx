@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
 
-import { CheckCircleIcon, CloseIcon, LogoIcon, ThemeSwitch } from "@aether-os/design";
+import {
+  CheckCircleIcon,
+  CloseIcon,
+  LogoIcon,
+  ThemeSwitch,
+} from "@aether-os/design";
 
+import { kitsWithoutSetup } from "@/lib/api/archeion";
 import { currentOnboarding } from "@/lib/api/initium";
+import { kitModelChoices } from "@/lib/kit-models";
+import { parameterFields } from "@/lib/kits";
 import { requireSession } from "@/lib/auth/current";
 import {
   mayOpen,
@@ -20,7 +28,7 @@ import { THEME_KEY } from "@/lib/theme";
 import { InvitationsStep } from "./invitations-step";
 import { ModelKeyStep } from "./model-key-step";
 import { OrganizationStep } from "./organization-step";
-import { ProjectStep } from "./project-step";
+import { ProjectStep, type KitOption } from "./project-step";
 import { Finished, Review } from "./review";
 import { StructureStep } from "./structure-step";
 
@@ -45,7 +53,11 @@ export default function OnboardingPage({
       </header>
       <main className="rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-900/5 dark:border-zinc-800 dark:bg-[#141418] dark:shadow-black/40">
         <Suspense
-          fallback={<p className="px-6 py-16 text-center text-zinc-500 sm:px-10">Loading…</p>}
+          fallback={
+            <p className="px-6 py-16 text-center text-zinc-500 sm:px-10">
+              Loading…
+            </p>
+          }
         >
           <Wizard searchParams={searchParams} />
         </Suspense>
@@ -85,9 +97,7 @@ async function Wizard({
         </div>
         <Link
           href="/orgs"
-          aria-label={
-            onboarding ? "Close: you can go on later" : "Close"
-          }
+          aria-label={onboarding ? "Close: you can go on later" : "Close"}
           title={onboarding ? "Go on later" : undefined}
           className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
@@ -99,6 +109,7 @@ async function Wizard({
         key={shown}
         shown={shown}
         onboarding={onboarding}
+        token={session.accessToken}
         back={
           index > 0
             ? `/onboarding?step=${ONBOARDING_STEPS[index - 1].key}`
@@ -118,7 +129,10 @@ function Stepper({
   shown: StepKey;
 }) {
   return (
-    <nav aria-label="Steps" className="border-b border-zinc-200 px-6 py-5 sm:px-10 dark:border-zinc-800">
+    <nav
+      aria-label="Steps"
+      className="border-b border-zinc-200 px-6 py-5 sm:px-10 dark:border-zinc-800"
+    >
       <ol className="flex flex-wrap justify-between gap-x-4 gap-y-3">
         {ONBOARDING_STEPS.map((step, index) => {
           const status = statusOf(onboarding, step.key);
@@ -179,11 +193,13 @@ function Stepper({
 function Step({
   shown,
   onboarding,
+  token,
   back,
   next,
 }: {
   shown: StepKey;
   onboarding: Onboarding | null;
+  token: string;
   back?: string;
   next: string;
 }) {
@@ -214,7 +230,20 @@ function Step({
     case "structure":
       return <StructureStep {...common} saved={steps.structure} />;
     case "project":
-      return <ProjectStep {...common} departments={departments} />;
+      return (
+        <ProjectChoices
+          token={token}
+          organizationId={onboarding.organizationId!}
+          step={(kits, models) => (
+            <ProjectStep
+              {...common}
+              departments={departments}
+              kits={kits}
+              models={models}
+            />
+          )}
+        />
+      );
     case "modelKey":
       return <ModelKeyStep {...common} />;
     case "invitations":
@@ -226,4 +255,43 @@ function Step({
         />
       );
   }
+}
+
+/**
+ * The project step with the kits it may start from and Pylon's models for
+ * their model field; without Archeion or Pylon it goes on without them.
+ */
+async function ProjectChoices({
+  token,
+  organizationId,
+  step,
+}: {
+  token: string;
+  organizationId: string;
+  step: (
+    kits: KitOption[] | null,
+    models: Awaited<ReturnType<typeof kitModelChoices>>,
+  ) => ReactNode;
+}) {
+  const [kits, models] = await Promise.all([
+    kitsWithoutSetup(token, organizationId).then(
+      (found) =>
+        found.map(
+          ({ kit, version }): KitOption => ({
+            versionId: version.id,
+            name: kit.displayName,
+            version: version.version,
+            description: kit.description,
+            shared: kit.organizationId === null,
+            fields: parameterFields(version.parametersSchema),
+          }),
+        ),
+      (error: unknown) => {
+        unstable_rethrow(error);
+        return null;
+      },
+    ),
+    kitModelChoices(token),
+  ]);
+  return step(kits, models);
 }

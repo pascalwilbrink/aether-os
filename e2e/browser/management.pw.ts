@@ -92,12 +92,26 @@ test('sets up an organization with a project (Atlas onboarding)', async () => {
   await page.getByRole('button', { name: 'Skip' }).click(); // structure
   await page.getByLabel('Project name').fill(project.name);
   await page.getByLabel('Slug').fill(project.slug);
+  // It may start from a kit that writes no files (the shared agent kit),
+  // never one with a setup task (the presentation); this one starts empty.
+  const startFrom = page.getByLabel('Start from');
+  await expect(
+    startFrom.getByRole('option', { name: /An agent for the project's work/ }),
+  ).toBeAttached();
+  await expect(
+    startFrom.getByRole('option', { name: /presentation/i }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Skip' }).click(); // models
   await page.getByRole('button', { name: 'Skip' }).click(); // people
   await page.getByRole('button', { name: 'Finish and open Atlas' }).click();
 
-  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}$/);
+  // On to the catalog, its project's kits (the shared ones Archeion loads).
+  await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}\/catalog\?welcome=1$/);
+  await expect(page.getByText('Your organization is set up.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Shared starter kits' }),
+  ).toBeVisible();
   organizationId = new URL(page.url()).pathname.split('/')[2];
 });
 

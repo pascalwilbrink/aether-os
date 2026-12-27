@@ -152,4 +152,86 @@ describe('buildPlan', () => {
       'problems' in nothing && nothing.problems.map((p) => p.path),
     ).toEqual(['source', 'projectId', 'setupAgentId']);
   });
+
+  describe('resources in a project', () => {
+    const automation = {
+      key: 'work',
+      origin: 'work',
+      service: 'kairos' as const,
+      type: 'automation',
+      request: {
+        name: 'Work for the builder',
+        trigger: { type: 'ergon.work-assigned', agentId: stepRef('builder') },
+        action: {},
+      },
+      dependsOn: ['builder'],
+    };
+
+    it('puts an automation in the plan’s project, after it', () => {
+      const plan = buildPlan(
+        composition([builder, automation], false),
+        root,
+        {},
+        null,
+        { project: { name: 'Shop', slug: 'shop', description: '' } },
+      );
+      if ('problems' in plan) throw new Error(JSON.stringify(plan.problems));
+      expect(plan.steps[2]).toMatchObject({
+        key: 'work',
+        projectId: stepRef('project'),
+        dependsOn: ['project', 'builder'],
+      });
+    });
+
+    it('moves it behind a project the composition makes after it', () => {
+      const plan = buildPlan(
+        composition([automation, builder, project], false),
+        root,
+        {},
+        null,
+        {},
+      );
+      if ('problems' in plan) throw new Error(JSON.stringify(plan.problems));
+      expect(plan.steps.map((step) => step.key)).toEqual([
+        'builder',
+        'project',
+        'work',
+      ]);
+      expect(plan.steps[2].projectId).toBe(stepRef('project'));
+    });
+
+    it('takes an existing project', () => {
+      const plan = buildPlan(
+        composition([builder, automation], false),
+        root,
+        {},
+        null,
+        { projectId },
+      );
+      if ('problems' in plan) throw new Error(JSON.stringify(plan.problems));
+      expect(plan.steps[1]).toMatchObject({
+        projectId,
+        dependsOn: ['builder'],
+      });
+    });
+
+    it('refuses one without a project', () => {
+      const plan = buildPlan(
+        composition([builder, automation], false),
+        root,
+        {},
+        null,
+        {},
+      );
+      expect(plan).toEqual({
+        problems: [
+          {
+            path: 'projectId',
+            message:
+              'kairos automations belong in a project: name one (projectId) or make one (project).',
+          },
+        ],
+      });
+    });
+  });
 });

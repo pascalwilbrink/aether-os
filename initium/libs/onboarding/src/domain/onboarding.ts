@@ -69,9 +69,47 @@ export interface OnboardingSteps {
     slug: string | null;
     description: string;
     departmentKey: string | null;
+    /** The kit it's made from, with Archeion's plan and its application; null for an empty project (and in rows made before kits). */
+    starterKit?: ProjectStarterKit | null;
   };
   modelKey: { status: StepStatus; provider: ModelProvider | null };
   invitations: { status: StepStatus; invitations: InvitationItem[] };
+}
+
+/** A project step's starter kit: what was asked for, and what applied it. */
+export interface ProjectStarterKit {
+  versionId: string;
+  /** The kit's parameters as given (an object; `object` keeps TypeORM's types happy). */
+  parameters: object;
+  planId: string | null;
+  planApplicationId: string | null;
+}
+
+/** Whether two requests ask for the same kit (or both for none). */
+export function sameKit(
+  a: Pick<ProjectStarterKit, 'versionId' | 'parameters'> | null | undefined,
+  b: Pick<ProjectStarterKit, 'versionId' | 'parameters'> | null | undefined,
+): boolean {
+  if (!a || !b) return !a && !b;
+  return (
+    a.versionId === b.versionId &&
+    canonicalJson(a.parameters) === canonicalJson(b.parameters)
+  );
+}
+
+/** JSON with every object's keys sorted, for comparing and hashing. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    return `{${Object.keys(value)
+      .sort()
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`,
+      )
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
 }
 
 export function newSteps(): OnboardingSteps {
@@ -90,6 +128,7 @@ export function newSteps(): OnboardingSteps {
       slug: null,
       description: '',
       departmentKey: null,
+      starterKit: null,
     },
     modelKey: { status: 'pending', provider: null },
     invitations: { status: 'pending', invitations: [] },

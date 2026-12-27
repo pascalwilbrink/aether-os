@@ -3,7 +3,7 @@ import type { ProvisioningPlan } from './plan-gateway.js';
 /** What an application does at one step, and how far it got. */
 export interface StepRecord {
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos';
+  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos';
   type: string;
   /** The plan's request, `$ref:steps.<key>.id` still in it. */
   request: Record<string, unknown>;
@@ -20,10 +20,13 @@ export interface StepRecord {
 export class ApplicationPlanError extends Error {}
 
 const REF = /^\$ref:steps\.([^.]+(?:\.[^.]+)*)\.id$/;
+/** Any field of another step's result: `$ref:steps.<key>.<field>`. */
+const FIELD_REF = /^\$ref:steps\.(.+)\.([A-Za-z][A-Za-z0-9_]*)$/;
 const APPLIED: Record<string, string[]> = {
   polis: ['department', 'team', 'project'],
-  agora: ['agent'],
+  agora: ['agent', 'skill'],
   hephaestus: ['task'],
+  kairos: ['automation'],
 };
 
 /** The step a value refers to, or null. */
@@ -42,10 +45,15 @@ export function planProject(plan: ProvisioningPlan): string | null {
   return projects.length === 1 ? `$ref:steps.${projects[0].key}.id` : null;
 }
 
+/** The role the setup task's service account gets in the project. */
+export const SETUP_PROJECT_ROLE = 'editor';
+
 /**
- * A plan's steps as an application applies them: every resource step, and
- * with `repositoryId` a `repository` step right after the plan's project
- * (first, for an existing project), which the setup task then works in.
+ * A plan's steps as an application applies them: every resource step; with
+ * a setup task, an `access` step right after the plan's project (first, for
+ * an existing project) giving its service account `editor` there, since a
+ * task token needs a role in the task's project; and with `repositoryId` a
+ * `repository` step after that, which the setup task then works in.
  */
 export function applicationSteps(
   plan: ProvisioningPlan,
@@ -86,26 +94,49 @@ export function applicationSteps(
       'The plan has a setup task: name the service account it runs as (serviceAccountId).',
     );
   }
+  const project = planProject(plan);
+  /** Where a step right after the plan's project goes. */
+  const afterProject = () => {
+    const after = referencedStep(project);
+    return after ? steps.findIndex((step) => step.key === after) + 1 : 0;
+  };
+  const reserved = (key: string, what: string) => {
+    if (steps.some((step) => step.key === key)) {
+      throw new ApplicationPlanError(
+        `The plan has a step called ${key}, the ${what}’s key.`,
+      );
+    }
+  };
   if (setup) {
     setup.request = {
       ...setup.request,
       serviceAccountId: options.serviceAccountId,
     };
+    reserved('access', 'service account’s project role');
+    steps.splice(
+      afterProject(),
+      0,
+      record({
+        key: 'access',
+        service: 'polis',
+        type: 'project-role',
+        request: {
+          subjectType: 'service_account',
+          subject: options.serviceAccountId,
+          role: SETUP_PROJECT_ROLE,
+        },
+        projectId: setup.projectId,
+      }),
+    );
   }
   if (options.repositoryId) {
-    const project = planProject(plan);
     if (!project) {
       throw new ApplicationPlanError(
         'The plan makes no project and names none: there is nothing to link the repository to.',
       );
     }
-    if (steps.some((step) => step.key === 'repository')) {
-      throw new ApplicationPlanError(
-        'The plan has a step called repository, the repository link’s key.',
-      );
-    }
-    const after = referencedStep(project);
-    const at = after ? steps.findIndex((step) => step.key === after) + 1 : 0;
+    reserved('repository', 'repository link');
+    const at = afterProject() + (setup ? 1 : 0);
     steps.splice(
       at,
       0,
@@ -127,15 +158,31 @@ export function applicationSteps(
   return steps;
 }
 
-/** A step's request with every reference filled in from the steps done. */
+/**
+ * Where a step's result is kept for `filled`: its ID under its key, any
+ * other field (a skill's `name`) under `<key>.<field>`.
+ */
+export const resultKey = (key: string, field = 'id'): string =>
+  field === 'id' ? key : `${key}.${field}`;
+
+/**
+ * A step's request with every reference filled in from the steps done:
+ * `$ref:steps.<key>.id` with its resource's ID, another field (a skill
+ * step's `name`) with what was recorded for it.
+ */
 export function filled<T>(value: T, results: ReadonlyMap<string, string>): T {
-  const key = referencedStep(value);
-  if (key !== null) {
-    const id = results.get(key);
-    if (!id) {
-      throw new Error(`Step ${key} isn't done: it's referenced before it.`);
+  const match = typeof value === 'string' ? FIELD_REF.exec(value) : null;
+  if (match) {
+    const [, key, field] = match;
+    const result = results.get(resultKey(key, field));
+    if (result === undefined) {
+      throw new Error(
+        results.has(key)
+          ? `Step ${key} has no ${field} to refer to.`
+          : `Step ${key} isn't done: it's referenced before it.`,
+      );
     }
-    return id as T;
+    return result as T;
   }
   if (Array.isArray(value)) {
     return value.map((item) => filled(item, results)) as T;

@@ -42,6 +42,18 @@ import type {
   GetProvisioningPlanData,
   GetProvisioningPlanErrors,
   GetProvisioningPlanResponses,
+  GetSharedStarterKitData,
+  GetSharedStarterKitErrors,
+  GetSharedStarterKitResponses,
+  GetSharedStarterKitVersionData,
+  GetSharedStarterKitVersionErrors,
+  GetSharedStarterKitVersionResponses,
+  GetSharedTemplateData,
+  GetSharedTemplateErrors,
+  GetSharedTemplateResponses,
+  GetSharedTemplateVersionData,
+  GetSharedTemplateVersionErrors,
+  GetSharedTemplateVersionResponses,
   GetStarterKitData,
   GetStarterKitErrors,
   GetStarterKitResponses,
@@ -63,6 +75,18 @@ import type {
   ListProvisioningPlansData,
   ListProvisioningPlansErrors,
   ListProvisioningPlansResponses,
+  ListSharedStarterKitsData,
+  ListSharedStarterKitsErrors,
+  ListSharedStarterKitsResponses,
+  ListSharedStarterKitVersionsData,
+  ListSharedStarterKitVersionsErrors,
+  ListSharedStarterKitVersionsResponses,
+  ListSharedTemplatesData,
+  ListSharedTemplatesErrors,
+  ListSharedTemplatesResponses,
+  ListSharedTemplateVersionsData,
+  ListSharedTemplateVersionsErrors,
+  ListSharedTemplateVersionsResponses,
   ListStarterKitsData,
   ListStarterKitsErrors,
   ListStarterKitsResponses,
@@ -654,6 +678,160 @@ export const getStarterKitVersionPackage = <
   });
 
 /**
+ * The shared catalog's templates, newest first; active ones unless `status` says otherwise.
+ */
+export const listSharedTemplates = <ThrowOnError extends boolean = false>(
+  options?: Options<ListSharedTemplatesData, ThrowOnError>,
+): RequestResult<
+  ListSharedTemplatesResponses,
+  ListSharedTemplatesErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListSharedTemplatesResponses,
+    ListSharedTemplatesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/templates',
+    ...options,
+  });
+
+export const getSharedTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<GetSharedTemplateData, ThrowOnError>,
+): RequestResult<
+  GetSharedTemplateResponses,
+  GetSharedTemplateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSharedTemplateResponses,
+    GetSharedTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/templates/{templateId}',
+    ...options,
+  });
+
+/**
+ * Newest first; `version` finds one by its semantic version.
+ */
+export const listSharedTemplateVersions = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ListSharedTemplateVersionsData, ThrowOnError>,
+): RequestResult<
+  ListSharedTemplateVersionsResponses,
+  ListSharedTemplateVersionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListSharedTemplateVersionsResponses,
+    ListSharedTemplateVersionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/templates/{templateId}/versions',
+    ...options,
+  });
+
+export const getSharedTemplateVersion = <ThrowOnError extends boolean = false>(
+  options: Options<GetSharedTemplateVersionData, ThrowOnError>,
+): RequestResult<
+  GetSharedTemplateVersionResponses,
+  GetSharedTemplateVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSharedTemplateVersionResponses,
+    GetSharedTemplateVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/templates/{templateId}/versions/{versionId}',
+    ...options,
+  });
+
+/**
+ * The shared catalog's starter kits, newest first; active ones unless `status` says otherwise.
+ */
+export const listSharedStarterKits = <ThrowOnError extends boolean = false>(
+  options?: Options<ListSharedStarterKitsData, ThrowOnError>,
+): RequestResult<
+  ListSharedStarterKitsResponses,
+  ListSharedStarterKitsErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListSharedStarterKitsResponses,
+    ListSharedStarterKitsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/starter-kits',
+    ...options,
+  });
+
+export const getSharedStarterKit = <ThrowOnError extends boolean = false>(
+  options: Options<GetSharedStarterKitData, ThrowOnError>,
+): RequestResult<
+  GetSharedStarterKitResponses,
+  GetSharedStarterKitErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSharedStarterKitResponses,
+    GetSharedStarterKitErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/starter-kits/{starterKitId}',
+    ...options,
+  });
+
+/**
+ * Newest first; `version` finds one by its semantic version.
+ */
+export const listSharedStarterKitVersions = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ListSharedStarterKitVersionsData, ThrowOnError>,
+): RequestResult<
+  ListSharedStarterKitVersionsResponses,
+  ListSharedStarterKitVersionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListSharedStarterKitVersionsResponses,
+    ListSharedStarterKitVersionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/starter-kits/{starterKitId}/versions',
+    ...options,
+  });
+
+export const getSharedStarterKitVersion = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<GetSharedStarterKitVersionData, ThrowOnError>,
+): RequestResult<
+  GetSharedStarterKitVersionResponses,
+  GetSharedStarterKitVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSharedStarterKitVersionResponses,
+    GetSharedStarterKitVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/shared/starter-kits/{starterKitId}/versions/{versionId}',
+    ...options,
+  });
+
+/**
  * Checks a package (a template's or a starter kit's, as its manifest
  * says) the way creating a version would, without keeping anything.
  * Dependencies aren't resolved here. Always `200`: `valid` and every
@@ -687,10 +865,13 @@ export const validatePackage = <ThrowOnError extends boolean = false>(
  * versions chosen for every dependency (`nodes`), each one's merged
  * parameters, the resources in order of the dependency tree with the
  * steps they reference, and the files with their sizes and checksums
- * (no contents: `POST …/renders`). The root may be any version,
- * a draft included, by ID or by reference (`template:<name>@<range>`:
- * the highest published version satisfying it); dependencies resolve
- * only to published versions. Refused with `DEPENDENCY_UNRESOLVED`,
+ * (no contents: `POST …/renders`). The root may be any version of the
+ * organization's, a draft included, or a published or deprecated one
+ * of the shared catalog, by ID, or by reference
+ * (`template:<name>@<range>`: the highest published version satisfying
+ * it, the organization's item of that name, else the shared
+ * catalog's); dependencies resolve only to published versions, a
+ * shared root's only in the shared catalog. Refused with `DEPENDENCY_UNRESOLVED`,
  * `VERSION_CONFLICT`, `DEPENDENCY_CYCLE`, `PARAMETERS_INVALID`,
  * `RENDER_FAILED` or `RESOURCE_CONFLICT`, each with every problem
  * found. Rate limited (`renders`).

@@ -4,6 +4,8 @@ import type { App } from 'supertest/types.js';
 import { v7 as uuidv7 } from 'uuid';
 
 import { asPerson, client, createApp } from './app.js';
+import type { FakeKairos } from './fake-kairos.js';
+import type { FakePlanGateway } from './fake-plan-gateway.js';
 import type { FakePolis } from './fake-polis.js';
 import type { FakePylon } from './fake-pylon.js';
 import { outboxEvents } from './outbox.js';
@@ -13,10 +15,12 @@ describe('Onboarding (e2e)', () => {
   let app: INestApplication<App>;
   let polis: FakePolis;
   let pylon: FakePylon;
+  let kairos: FakeKairos;
+  let owners: FakePlanGateway;
   const OLGA = uuidv7();
 
   beforeEach(async () => {
-    ({ app, polis, pylon } = await createApp());
+    ({ app, polis, pylon, kairos, owners } = await createApp());
   });
 
   afterEach(async () => {
@@ -142,6 +146,179 @@ describe('Onboarding (e2e)', () => {
     const stored = JSON.stringify(events);
     expect(stored).not.toContain('sk-ant');
     expect(stored).not.toContain('ada@example.com');
+  });
+
+  it('makes the first project from a starter kit, resuming where it stopped', async () => {
+    const olga = await asPerson(app, OLGA);
+    const { id } = (await olga.post('/v1/onboardings').expect(201)).body as {
+      id: string;
+    };
+    const orgId = (
+      await olga
+        .post(`/v1/onboardings/${id}/organization`)
+        .send({ name: 'Acme', slug: 'acme' })
+        .expect(200)
+    ).body.organizationId as string;
+    const owner = await asPerson(app, OLGA, orgId);
+
+    // A kit that writes files has a setup task: not in an onboarding.
+    const withSetup = uuidv7();
+    owners.kitSteps.set(withSetup, [
+      {
+        key: 'setup',
+        origin: '',
+        service: 'hephaestus',
+        type: 'task',
+        request: { title: 'Set up', description: 'Install it.' },
+        dependsOn: ['project'],
+        projectId: '$ref:steps.project.id',
+      },
+    ]);
+    const refused = await owner
+      .post(`/v1/onboardings/${id}/project`)
+      .send({
+        name: 'Research',
+        slug: 'research',
+        starterKit: { versionId: withSetup },
+      })
+      .expect(409);
+    expect(refused.body.code).toBe('KIT_NEEDS_SETUP');
+
+    // The agent kit: a skill, the agent pinning it by name, its automation.
+    const kit = uuidv7();
+    owners.kitSteps.set(kit, [
+      {
+        key: 'skill',
+        origin: 'skill',
+        service: 'agora',
+        type: 'skill',
+        request: {
+          name: 'research-assistant-work-items',
+          files: [{ path: 'SKILL.md', content: '---\nname: x\n---\n' }],
+        },
+        dependsOn: [],
+        projectId: null,
+      },
+      {
+        key: 'agent',
+        origin: 'agent',
+        service: 'agora',
+        type: 'agent',
+        request: {
+          name: 'Research assistant',
+          description: 'Finds what the project knows.',
+          version: {
+            instructions: 'Research.',
+            skills: [
+              { name: '$ref:steps.skill.name', version: '1', enabled: true },
+            ],
+          },
+        },
+        dependsOn: ['skill'],
+        projectId: null,
+      },
+      {
+        key: 'work',
+        origin: 'work',
+        service: 'kairos',
+        type: 'automation',
+        request: {
+          name: 'Research assistant on assigned work',
+          trigger: {
+            type: 'ergon.work-assigned',
+            agentId: '$ref:steps.agent.id',
+          },
+          action: {},
+        },
+        dependsOn: ['agent', 'project'],
+        projectId: '$ref:steps.project.id',
+      },
+    ]);
+    const body = {
+      name: 'Research',
+      slug: 'research',
+      description: 'What we know',
+      starterKit: {
+        versionId: kit,
+        parameters: { agentName: 'Research assistant', model: 'llama3' },
+      },
+    };
+    owners.refuse('createAgentVersion', 'MODEL_NOT_IN_CATALOGUE', 400);
+    const stopped = await owner
+      .post(`/v1/onboardings/${id}/project`)
+      .send(body)
+      .expect(400);
+    expect(stopped.body.code).toBe('MODEL_NOT_IN_CATALOGUE');
+    const midway = (await owner.get(`/v1/onboardings/${id}`).expect(200)).body;
+    expect(midway.steps.project.status).toBe('pending');
+
+    // Again, with the parameters in another order: the same plan, resumed.
+    const done = await owner
+      .post(`/v1/onboardings/${id}/project`)
+      .send({
+        ...body,
+        starterKit: {
+          versionId: kit,
+          parameters: { model: 'llama3', agentName: 'Research assistant' },
+        },
+      })
+      .expect(200);
+    const project = polis.groups.filter((g) => g.slug === 'research');
+    expect(project).toHaveLength(1);
+    expect(owners.madePlans.size).toBe(2);
+    const [made] = [...owners.madePlans.values()].slice(-1);
+    expect(made.body).toMatchObject({
+      source: { versionId: kit },
+      parameters: { agentName: 'Research assistant', model: 'llama3' },
+      project: {
+        name: 'Research',
+        slug: 'research',
+        description: 'What we know',
+      },
+    });
+    expect(done.body.steps.project).toEqual({
+      status: 'done',
+      projectId: project[0].id,
+      name: 'Research',
+      slug: 'research',
+      departmentKey: null,
+      starterKit: {
+        versionId: kit,
+        planId: made.plan.id,
+        planApplicationId: expect.any(String),
+      },
+    });
+    expect(owners.skills).toHaveLength(1);
+    expect(owners.agents).toHaveLength(1);
+    expect(owners.versions).toEqual([
+      expect.objectContaining({
+        agentId: owners.agents[0].id,
+        published: true,
+        body: expect.objectContaining({
+          skills: [
+            {
+              name: 'research-assistant-work-items',
+              version: '1',
+              enabled: true,
+            },
+          ],
+        }),
+      }),
+    ]);
+    expect(owners.automations).toEqual([
+      expect.objectContaining({
+        projectId: project[0].id,
+        createdBy: OLGA,
+        body: expect.objectContaining({
+          trigger: {
+            type: 'ergon.work-assigned',
+            agentId: owners.agents[0].id,
+          },
+        }),
+      }),
+    ]);
+    // The kit's automation starts its agent: the onboarding's isn't made.
+    expect(kairos.automations).toEqual([]);
   });
 
   it('keeps onboardings to the person, and to people', async () => {

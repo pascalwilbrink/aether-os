@@ -4,6 +4,8 @@ import { v7 as uuidv7 } from 'uuid';
 
 import {
   agentTemplate,
+  automationTemplate,
+  kitWithAutomation,
   kitWithFiles,
   kitWithSetup,
   resourceTemplate,
@@ -66,6 +68,52 @@ describe('Provisioning plans (e2e)', () => {
       .post(`${base()}/provisioning-plans`)
       .set('Idempotency-Key', key)
       .send(body);
+
+  it('puts a kit’s automation in the plan’s project, after its agent', async () => {
+    await version('templates', 'builder-agent', agentTemplate(), 'resource');
+    await version(
+      'templates',
+      'builder-work',
+      automationTemplate(),
+      'resource',
+    );
+    await version('starter-kits', 'team', kitWithAutomation());
+
+    const made = await plan(member, {
+      source: { ref: 'starter-kit:team@^1' },
+      parameters: { name: 'Docs' },
+      project: { name: 'Docs', slug: 'docs' },
+    }).expect(201);
+    expect(
+      (made.body.steps as { key: string }[]).map((step) => step.key),
+    ).toEqual(['project', 'builder', 'work']);
+    expect(made.body.steps[2]).toEqual({
+      key: 'work',
+      origin: 'work',
+      service: 'kairos',
+      type: 'automation',
+      request: {
+        name: 'Work for the Docs builder',
+        trigger: {
+          type: 'ergon.work-assigned',
+          agentId: '$ref:steps.builder.id',
+        },
+        action: {},
+      },
+      dependsOn: ['project', 'builder'],
+      projectId: '$ref:steps.project.id',
+    });
+
+    // Without a project the automation has nowhere to go.
+    const refused = await plan(member, {
+      source: { ref: 'starter-kit:team@^1' },
+      parameters: { name: 'Docs' },
+    }).expect(409);
+    expect(refused.body.code).toBe('PLAN_INVALID');
+    expect(refused.body.problems).toEqual([
+      expect.objectContaining({ path: 'projectId' }),
+    ]);
+  });
 
   it('makes a plan: a new project, the kit’s agent, and the setup task scaffolding the kit', async () => {
     await version('templates', 'builder-agent', agentTemplate(), 'resource');

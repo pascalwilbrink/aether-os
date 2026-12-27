@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Working through work items (skill)",
+  "type": "object",
+  "properties": {
+    "agentName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "The agent the skill is for; it's named after it."
+    }
+  },
+  "required": ["agentName"],
+  "additionalProperties": false
+}

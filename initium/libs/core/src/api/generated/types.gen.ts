@@ -69,11 +69,11 @@ export type ApplicationStep = {
    * The plan's step key; `repository` for the repository link.
    */
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos';
+  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos';
   type: string;
   status: ApplicationStepStatus;
   /**
-   * What it made (the department, team, project, agent, task or repository link); null until it's done.
+   * What it made (the department, team, project, agent, automation, task or repository link); null until it's done.
    */
   resourceId: string | null;
   /**
@@ -174,6 +174,28 @@ export type ProjectStepRequest = {
   slug: Slug;
   description?: string;
   departmentKey?: Key | null;
+  starterKit?: ProjectStarterKit | null;
+};
+
+/**
+ * The project made from a starter kit's version (the organization's or
+ * the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
+ * for a provisioning plan making the project with its name, slug,
+ * description and department, then applies it as a plan application
+ * (`/plan-applications`). Only a kit whose plan has no setup task
+ * (one writing no files): a setup task needs a service account and an
+ * agent able to run, which a new organization has neither of
+ * (`KIT_NEEDS_SETUP`).
+ *
+ */
+export type ProjectStarterKit = {
+  versionId: string;
+  /**
+   * The kit's parameters, checked by Archeion.
+   */
+  parameters?: {
+    [key: string]: unknown;
+  };
 };
 
 export type ModelKeyStepRequest = {
@@ -253,6 +275,14 @@ export type OnboardingSteps = {
     name: string | null;
     slug: string | null;
     departmentKey: string | null;
+    /**
+     * The kit it's made from, with the plan and its application; null for an empty project.
+     */
+    starterKit: null | {
+      versionId: string;
+      planId: string | null;
+      planApplicationId: string | null;
+    };
   };
   modelKey: {
     status: StepStatus;

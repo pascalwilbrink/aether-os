@@ -22,7 +22,12 @@ import {
   type PageRequest,
   type Principal,
 } from '@initium/core';
-import { isUpstreamProblem, PolisGateway } from '@initium/onboarding';
+import {
+  isUpstreamProblem,
+  PolisGateway,
+  type KitProject,
+  type KitProjectRequest,
+} from '@initium/onboarding';
 
 import { PlanApplicationEntity } from './plan-application.entity.js';
 import { PlanApplicationsMapper } from './plan-applications.mapper.js';
@@ -32,6 +37,7 @@ import {
   applicationSteps,
   filled,
   planProject,
+  resultKey,
   type StepRecord,
 } from './steps.js';
 
@@ -58,7 +64,7 @@ const STALE_MS = 10 * 60 * 1000;
 class ApplicationError extends DomainError {
   constructor(
     message: string,
-    code: 'APPLICATION_INVALID' | 'APPLICATION_RUNNING',
+    code: 'APPLICATION_INVALID' | 'APPLICATION_RUNNING' | 'KIT_NEEDS_SETUP',
   ) {
     super(message, code);
   }
@@ -149,6 +155,62 @@ export class PlanApplicationsService {
     };
   }
 
+  /**
+   * A new project from a starter kit, for the onboarding: Archeion's plan
+   * for it (the same `idempotencyKey`, the same plan), applied, or resumed
+   * when an earlier attempt stopped. Only a kit whose plan has no setup
+   * task (`KIT_NEEDS_SETUP`): nothing runs one in a new organization. A
+   * step that stops again is thrown as its refusal.
+   */
+  async projectFromKit(
+    organizationId: string,
+    caller: Caller,
+    request: KitProjectRequest,
+    idempotencyKey: string,
+  ): Promise<KitProject> {
+    assertMember(caller.principal, organizationId);
+    const plan = await this.gateway.createPlan(
+      caller.token,
+      organizationId,
+      {
+        source: { versionId: request.versionId },
+        parameters: request.parameters,
+        project: request.project,
+      },
+      idempotencyKey,
+    );
+    if (plan.steps.some((step) => step.service === 'hephaestus')) {
+      throw new ApplicationError(
+        'This kit writes files with a setup task, which needs a service account and an agent that can run: make a project from it in Templates & kits once the organization is set up.',
+        'KIT_NEEDS_SETUP',
+      );
+    }
+    const applied = await this.apply(organizationId, caller, {
+      planId: plan.id,
+    });
+    let application = applied.application;
+    // An earlier attempt's application goes on where it stopped.
+    if (!applied.created && application.status !== 'completed') {
+      application = await this.resume(organizationId, application.id, caller);
+    }
+    if (application.status !== 'completed' || !application.projectId) {
+      const failed = application.steps.find((step) => step.error);
+      throw new ProblemException(
+        failed?.error?.status ?? 503,
+        failed?.error?.code ?? 'SERVICE_UNAVAILABLE',
+        failed?.error?.detail ?? 'The plan stopped before it made the project.',
+      );
+    }
+    return {
+      projectId: application.projectId,
+      planId: plan.id,
+      planApplicationId: application.id,
+      makesAutomation: plan.steps.some(
+        (step) => step.service === 'kairos' && step.type === 'automation',
+      ),
+    };
+  }
+
   /** Goes on from the step that stopped it. */
   async resume(
     organizationId: string,
@@ -225,9 +287,17 @@ export class PlanApplicationsService {
     caller: Caller,
   ): Promise<PlanApplicationEntity> {
     const results = new Map<string, string>();
+    const recordResult = (step: StepRecord) => {
+      results.set(step.key, step.resourceId as string);
+      if (step.service === 'agora' && step.type === 'skill') {
+        // An agent version pins a skill by name.
+        const { name } = filled(step.request, results) as { name: string };
+        results.set(resultKey(step.key, 'name'), name);
+      }
+    };
     for (const step of entity.steps) {
       if (step.status === 'done' && step.resourceId) {
-        results.set(step.key, step.resourceId);
+        recordResult(step);
         continue;
       }
       step.status = 'pending';
@@ -245,7 +315,7 @@ export class PlanApplicationsService {
         return entity;
       }
       step.status = 'done';
-      results.set(step.key, step.resourceId as string);
+      recordResult(step);
       await this.record(entity);
     }
     entity.status = 'completed';
@@ -326,6 +396,18 @@ export class PlanApplicationsService {
         }
         return;
       }
+      case 'agora/skill': {
+        step.resourceId = await this.gateway.createSkill(
+          token,
+          principal.sub,
+          org,
+          request as {
+            name: string;
+            files: { path: string; content: string }[];
+          },
+        );
+        return;
+      }
       case 'hephaestus/task': {
         step.resourceId = await this.withAgentCopy(() =>
           this.gateway.createTask(
@@ -335,6 +417,27 @@ export class PlanApplicationsService {
             request,
             `plan-application:${entity.id}:${step.key}`,
           ),
+        );
+        return;
+      }
+      case 'polis/project-role': {
+        const { subject, role } = request as { subject: string; role: string };
+        step.resourceId = await this.gateway.grantProjectRole(
+          token,
+          org,
+          projectId as string,
+          subject,
+          role,
+        );
+        return;
+      }
+      case 'kairos/automation': {
+        step.resourceId = await this.gateway.createAutomation(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          request,
         );
         return;
       }

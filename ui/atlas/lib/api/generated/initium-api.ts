@@ -109,6 +109,15 @@ export interface paths {
          *     starts with an automation in Kairos (`automation:manage`) that starts
          *     an agent made responsible for work in it, its results waiting for
          *     approval; when Kairos can't make it, the step is done without.
+         *
+         *     With `starterKit`, the project is made from a starter kit instead:
+         *     Archeion's provisioning plan for it (the project and the kit's
+         *     resources: agents, skills, automations), applied as a plan
+         *     application with the person's token. When the plan makes an
+         *     automation of its own, the step makes none. A step that stops half
+         *     way answers with the step's refusal; sending it again resumes the
+         *     application. A kit whose plan has a setup task is refused
+         *     (`KIT_NEEDS_SETUP`).
          */
         post: operations["createOnboardingProject"];
         delete?: never;
@@ -403,10 +412,10 @@ export interface components {
             /** @description The plan's step key; `repository` for the repository link. */
             key: string;
             /** @enum {string} */
-            service: "polis" | "agora" | "hephaestus" | "proxenos";
+            service: "polis" | "agora" | "hephaestus" | "proxenos" | "kairos";
             type: string;
             status: components["schemas"]["ApplicationStepStatus"];
-            /** @description What it made (the department, team, project, agent, task or repository link); null until it's done. */
+            /** @description What it made (the department, team, project, agent, automation, task or repository link); null until it's done. */
             resourceId: string | null;
             /** @description An agent step's first version, once made. */
             versionId?: string | null;
@@ -494,6 +503,29 @@ export interface components {
             description: string;
             /** @default null */
             departmentKey: components["schemas"]["Key"] | null;
+            /** @default null */
+            starterKit: components["schemas"]["ProjectStarterKit"] | null;
+        };
+        /**
+         * @description The project made from a starter kit's version (the organization's or
+         *     the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
+         *     for a provisioning plan making the project with its name, slug,
+         *     description and department, then applies it as a plan application
+         *     (`/plan-applications`). Only a kit whose plan has no setup task
+         *     (one writing no files): a setup task needs a service account and an
+         *     agent able to run, which a new organization has neither of
+         *     (`KIT_NEEDS_SETUP`).
+         */
+        ProjectStarterKit: {
+            /** Format: uuid */
+            versionId: string;
+            /**
+             * @description The kit's parameters, checked by Archeion.
+             * @default {}
+             */
+            parameters: {
+                [key: string]: unknown;
+            };
         };
         ModelKeyStepRequest: {
             provider: components["schemas"]["ModelProvider"];
@@ -571,6 +603,15 @@ export interface components {
                 name: string | null;
                 slug: string | null;
                 departmentKey: string | null;
+                /** @description The kit it's made from, with the plan and its application; null for an empty project. */
+                starterKit: null | {
+                    /** Format: uuid */
+                    versionId: string;
+                    /** Format: uuid */
+                    planId: string | null;
+                    /** Format: uuid */
+                    planApplicationId: string | null;
+                };
             };
             modelKey: {
                 status: components["schemas"]["StepStatus"];

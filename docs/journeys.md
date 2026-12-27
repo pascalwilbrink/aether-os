@@ -450,7 +450,7 @@ An owner or admin starts a project from a starter kit, so its agents and first f
 
 1. **The kit.** In Atlas's **Templates & kits** (or **New project from a kit** on the Projects page), the person opens a kit, chooses a version, fills in its parameters (a form from its JSON Schema), names the new project (or picks an existing one) and, when the kit names none, the agent for its setup task.
 2. **The plan.** Atlas asks Archeion for a provisioning plan with the person's token: Archeion composes the kit, checks every resource against its owner's create request, renders the setup task's title and instructions, and keeps the plan: a project step, the kit's agents, and a setup task with the scaffold and its `inputsSha256`. Nothing is made yet; Atlas shows the steps and the files the setup task will write.
-3. **Applying it.** The person chooses the service account the setup task runs as and, optionally, a repository; Atlas asks Initium to apply the plan. Initium makes each step with the person's token, recording each result: the project in Polis, the repository link in Proxenos, each agent and its first version in Agora (published), then the setup task in Hephaestus, which pins the scaffold (checking it still composes to the plan's `inputsSha256`). A refused step stops the application there with the owner's reason; **Resume** goes on from it.
+3. **Applying it.** The person chooses the service account the setup task runs as and, optionally, a repository; Atlas asks Initium to apply the plan. Initium makes each step with the person's token, recording each result: the project in Polis, the service account made its editor, the repository link in Proxenos, each agent and its first version in Agora (published), then the setup task in Hephaestus, which pins the scaffold (checking it still composes to the plan's `inputsSha256`). A refused step stops the application there with the owner's reason; **Resume** goes on from it.
 4. **The setup task** runs as in journey 11: the files are written and committed before the agent runs, and the agent finishes the setup (installs, builds, checks) and opens the pull request.
 
 ```mermaid
@@ -471,6 +471,7 @@ sequenceDiagram
     Atlas->>Initium: POST …/plan-applications (person's token)
     Initium->>Archeion: GET …/provisioning-plans/{id}
     Initium->>Polis: POST …/projects
+    Initium->>Polis: POST …/projects/{id}/memberships (the service account, editor)
     Initium->>Proxenos: POST …/projects/{id}/repositories
     Initium->>Agora: POST …/agents, …/versions, …/publish
     Initium->>Heph: POST …/tasks (scaffold, inputsSha256)
@@ -479,4 +480,4 @@ sequenceDiagram
     Note over Heph: the setup task runs as in journey 11
 ```
 
-**Not built yet:** teams and automations in a plan, Kerykes telling the person when an application stops, Initium's onboarding offering starter kits, repositories created by Proxenos, and the whole flow in `../e2e/`.
+**Not built yet:** teams and automations in a plan, Kerykes telling the person when an application stops, Initium's onboarding offering starter kits, repositories created by Proxenos; the whole flow in `../e2e/` covers it without a repository.

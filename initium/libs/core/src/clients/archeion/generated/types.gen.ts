@@ -228,7 +228,7 @@ export type ResourceService =
 export type ResourceSpec = {
   service: ResourceService;
   /**
-   * The resource: `department`, `team`, `project` (Polis), `agent` (Agora) for now (`../docs/archeion.md`, Resource types).
+   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types).
    */
   type: string;
   /**
@@ -523,11 +523,11 @@ export type PlanStep = {
   origin: string;
   service: ResourceService;
   /**
-   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying).
+   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying).
    */
   type: string;
   /**
-   * The request body; `$ref:steps.<key>.id` stands for another step's result.
+   * The request body; `$ref:steps.<key>.id` stands for another step's result (a skill step's `$ref:steps.<key>.name` for its name).
    */
   request: {
     [key: string]: unknown;
@@ -613,7 +613,10 @@ export type UpdateTemplateRequest = {
 
 export type TemplateResponse = {
   id: string;
-  organizationId: string;
+  /**
+   * Null for the shared catalog's.
+   */
+  organizationId: string | null;
   name: CatalogName;
   type: TemplateType;
   displayName: string;
@@ -645,7 +648,10 @@ export type TemplatePage = PageMeta & {
 export type TemplateVersionResponse = {
   id: string;
   templateId: string;
-  organizationId: string;
+  /**
+   * Null for the shared catalog's.
+   */
+  organizationId: string | null;
   version: Semver;
   status: VersionStatus;
   manifest: TemplateManifest;
@@ -691,7 +697,10 @@ export type UpdateStarterKitRequest = {
 
 export type StarterKitResponse = {
   id: string;
-  organizationId: string;
+  /**
+   * Null for the shared catalog's.
+   */
+  organizationId: string | null;
   name: CatalogName;
   displayName: string;
   description: string;
@@ -722,7 +731,10 @@ export type StarterKitPage = PageMeta & {
 export type StarterKitVersionResponse = {
   id: string;
   starterKitId: string;
-  organizationId: string;
+  /**
+   * Null for the shared catalog's.
+   */
+  organizationId: string | null;
   version: Semver;
   status: VersionStatus;
   manifest: StarterKitManifest;
@@ -2521,6 +2533,411 @@ export type GetStarterKitVersionPackageResponses = {
 
 export type GetStarterKitVersionPackageResponse =
   GetStarterKitVersionPackageResponses[keyof GetStarterKitVersionPackageResponses];
+
+export type ListSharedTemplatesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    /**
+     * `active` (the default), `archived`, or `all`.
+     */
+    status?: 'active' | 'archived' | 'all';
+    /**
+     * Only the one with this name.
+     */
+    name?: CatalogName;
+    category?: string;
+    tag?: string;
+    /**
+     * Words in the name, display name or description (case ignored).
+     */
+    q?: string;
+    type?: TemplateType;
+  };
+  url: '/v1/shared/templates';
+};
+
+export type ListSharedTemplatesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+};
+
+export type ListSharedTemplatesError =
+  ListSharedTemplatesErrors[keyof ListSharedTemplatesErrors];
+
+export type ListSharedTemplatesResponses = {
+  /**
+   * Newest first
+   */
+  200: TemplatePage;
+};
+
+export type ListSharedTemplatesResponse =
+  ListSharedTemplatesResponses[keyof ListSharedTemplatesResponses];
+
+export type GetSharedTemplateData = {
+  body?: never;
+  path: {
+    templateId: string;
+  };
+  query?: never;
+  url: '/v1/shared/templates/{templateId}';
+};
+
+export type GetSharedTemplateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSharedTemplateError =
+  GetSharedTemplateErrors[keyof GetSharedTemplateErrors];
+
+export type GetSharedTemplateResponses = {
+  /**
+   * OK
+   */
+  200: TemplateResponse;
+};
+
+export type GetSharedTemplateResponse =
+  GetSharedTemplateResponses[keyof GetSharedTemplateResponses];
+
+export type ListSharedTemplateVersionsData = {
+  body?: never;
+  path: {
+    templateId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    status?: VersionStatus;
+    /**
+     * Only the version with this semantic version.
+     */
+    version?: Semver;
+  };
+  url: '/v1/shared/templates/{templateId}/versions';
+};
+
+export type ListSharedTemplateVersionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSharedTemplateVersionsError =
+  ListSharedTemplateVersionsErrors[keyof ListSharedTemplateVersionsErrors];
+
+export type ListSharedTemplateVersionsResponses = {
+  /**
+   * Newest first
+   */
+  200: TemplateVersionPage;
+};
+
+export type ListSharedTemplateVersionsResponse =
+  ListSharedTemplateVersionsResponses[keyof ListSharedTemplateVersionsResponses];
+
+export type GetSharedTemplateVersionData = {
+  body?: never;
+  path: {
+    templateId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/shared/templates/{templateId}/versions/{versionId}';
+};
+
+export type GetSharedTemplateVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSharedTemplateVersionError =
+  GetSharedTemplateVersionErrors[keyof GetSharedTemplateVersionErrors];
+
+export type GetSharedTemplateVersionResponses = {
+  /**
+   * OK
+   */
+  200: TemplateVersionResponse;
+};
+
+export type GetSharedTemplateVersionResponse =
+  GetSharedTemplateVersionResponses[keyof GetSharedTemplateVersionResponses];
+
+export type ListSharedStarterKitsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    /**
+     * `active` (the default), `archived`, or `all`.
+     */
+    status?: 'active' | 'archived' | 'all';
+    /**
+     * Only the one with this name.
+     */
+    name?: CatalogName;
+    category?: string;
+    tag?: string;
+    /**
+     * Words in the name, display name or description (case ignored).
+     */
+    q?: string;
+  };
+  url: '/v1/shared/starter-kits';
+};
+
+export type ListSharedStarterKitsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+};
+
+export type ListSharedStarterKitsError =
+  ListSharedStarterKitsErrors[keyof ListSharedStarterKitsErrors];
+
+export type ListSharedStarterKitsResponses = {
+  /**
+   * Newest first
+   */
+  200: StarterKitPage;
+};
+
+export type ListSharedStarterKitsResponse =
+  ListSharedStarterKitsResponses[keyof ListSharedStarterKitsResponses];
+
+export type GetSharedStarterKitData = {
+  body?: never;
+  path: {
+    starterKitId: string;
+  };
+  query?: never;
+  url: '/v1/shared/starter-kits/{starterKitId}';
+};
+
+export type GetSharedStarterKitErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSharedStarterKitError =
+  GetSharedStarterKitErrors[keyof GetSharedStarterKitErrors];
+
+export type GetSharedStarterKitResponses = {
+  /**
+   * OK
+   */
+  200: StarterKitResponse;
+};
+
+export type GetSharedStarterKitResponse =
+  GetSharedStarterKitResponses[keyof GetSharedStarterKitResponses];
+
+export type ListSharedStarterKitVersionsData = {
+  body?: never;
+  path: {
+    starterKitId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    status?: VersionStatus;
+    /**
+     * Only the version with this semantic version.
+     */
+    version?: Semver;
+  };
+  url: '/v1/shared/starter-kits/{starterKitId}/versions';
+};
+
+export type ListSharedStarterKitVersionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSharedStarterKitVersionsError =
+  ListSharedStarterKitVersionsErrors[keyof ListSharedStarterKitVersionsErrors];
+
+export type ListSharedStarterKitVersionsResponses = {
+  /**
+   * Newest first
+   */
+  200: StarterKitVersionPage;
+};
+
+export type ListSharedStarterKitVersionsResponse =
+  ListSharedStarterKitVersionsResponses[keyof ListSharedStarterKitVersionsResponses];
+
+export type GetSharedStarterKitVersionData = {
+  body?: never;
+  path: {
+    starterKitId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/shared/starter-kits/{starterKitId}/versions/{versionId}';
+};
+
+export type GetSharedStarterKitVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSharedStarterKitVersionError =
+  GetSharedStarterKitVersionErrors[keyof GetSharedStarterKitVersionErrors];
+
+export type GetSharedStarterKitVersionResponses = {
+  /**
+   * OK
+   */
+  200: StarterKitVersionResponse;
+};
+
+export type GetSharedStarterKitVersionResponse =
+  GetSharedStarterKitVersionResponses[keyof GetSharedStarterKitVersionResponses];
 
 export type ValidatePackageData = {
   body: PackageRequest;

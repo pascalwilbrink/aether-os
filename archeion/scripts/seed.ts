@@ -81,7 +81,16 @@ async function main() {
     return { status: response.status, json };
   };
 
-  for (const name of readdirSync(EXAMPLES).sort()) {
+  // Templates before starter kits: publishing a kit resolves its dependencies.
+  const isKit = (name: string) =>
+    /^kind:\s*StarterKit\s*$/m.test(
+      readFileSync(join(EXAMPLES, name, 'archeion.yaml'), 'utf8'),
+    );
+  const names = readdirSync(EXAMPLES).sort();
+  for (const name of [
+    ...names.filter((n) => !isKit(n)),
+    ...names.filter(isKit),
+  ]) {
     const directory = join(EXAMPLES, name);
     const files = packageOf(directory);
     const manifest = parse(

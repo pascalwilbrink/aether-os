@@ -396,6 +396,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shared/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The shared catalog's templates, newest first; active ones unless `status` says otherwise. */
+        get: operations["listSharedTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getSharedTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/templates/{templateId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /** @description Newest first; `version` finds one by its semantic version. */
+        get: operations["listSharedTemplateVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/templates/{templateId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getSharedTemplateVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/starter-kits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The shared catalog's starter kits, newest first; active ones unless `status` says otherwise. */
+        get: operations["listSharedStarterKits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/starter-kits/{starterKitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getSharedStarterKit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/starter-kits/{starterKitId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        /** @description Newest first; `version` finds one by its semantic version. */
+        get: operations["listSharedStarterKitVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shared/starter-kits/{starterKitId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                starterKitId: components["parameters"]["StarterKitId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getSharedStarterKitVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/validations": {
         parameters: {
             query?: never;
@@ -437,10 +583,13 @@ export interface paths {
          *     versions chosen for every dependency (`nodes`), each one's merged
          *     parameters, the resources in order of the dependency tree with the
          *     steps they reference, and the files with their sizes and checksums
-         *     (no contents: `POST …/renders`). The root may be any version,
-         *     a draft included, by ID or by reference (`template:<name>@<range>`:
-         *     the highest published version satisfying it); dependencies resolve
-         *     only to published versions. Refused with `DEPENDENCY_UNRESOLVED`,
+         *     (no contents: `POST …/renders`). The root may be any version of the
+         *     organization's, a draft included, or a published or deprecated one
+         *     of the shared catalog, by ID, or by reference
+         *     (`template:<name>@<range>`: the highest published version satisfying
+         *     it, the organization's item of that name, else the shared
+         *     catalog's); dependencies resolve only to published versions, a
+         *     shared root's only in the shared catalog. Refused with `DEPENDENCY_UNRESOLVED`,
          *     `VERSION_CONFLICT`, `DEPENDENCY_CYCLE`, `PARAMETERS_INVALID`,
          *     `RENDER_FAILED` or `RESOURCE_CONFLICT`, each with every problem
          *     found. Rate limited (`renders`).
@@ -725,7 +874,7 @@ export interface components {
         ResourceService: "polis" | "agora" | "kairos" | "themis" | "hephaestus" | "ergon" | "episteme";
         ResourceSpec: {
             service: components["schemas"]["ResourceService"];
-            /** @description The resource: `department`, `team`, `project` (Polis), `agent` (Agora) for now (`../docs/archeion.md`, Resource types). */
+            /** @description The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types). */
             type: string;
             /** @description The step's key in a plan, rendered (`{{name}}`). */
             key: string;
@@ -949,9 +1098,9 @@ export interface components {
             /** @description The composition's node it came from (its `key`); `project` and `setup` come from the plan itself. */
             origin: string;
             service: components["schemas"]["ResourceService"];
-            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying). */
+            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying). */
             type: string;
-            /** @description The request body; `$ref:steps.<key>.id` stands for another step's result. */
+            /** @description The request body; `$ref:steps.<key>.id` stands for another step's result (a skill step's `$ref:steps.<key>.name` for its name). */
             request: {
                 [key: string]: unknown;
             };
@@ -1023,8 +1172,11 @@ export interface components {
         TemplateResponse: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Null for the shared catalog's.
+             */
+            organizationId: string | null;
             name: components["schemas"]["CatalogName"];
             type: components["schemas"]["TemplateType"];
             displayName: string;
@@ -1053,8 +1205,11 @@ export interface components {
             id: string;
             /** Format: uuid */
             templateId: string;
-            /** Format: uuid */
-            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Null for the shared catalog's.
+             */
+            organizationId: string | null;
             version: components["schemas"]["Semver"];
             status: components["schemas"]["VersionStatus"];
             manifest: components["schemas"]["TemplateManifest"];
@@ -1092,8 +1247,11 @@ export interface components {
         StarterKitResponse: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Null for the shared catalog's.
+             */
+            organizationId: string | null;
             name: components["schemas"]["CatalogName"];
             displayName: string;
             description: string;
@@ -1121,8 +1279,11 @@ export interface components {
             id: string;
             /** Format: uuid */
             starterKitId: string;
-            /** Format: uuid */
-            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Null for the shared catalog's.
+             */
+            organizationId: string | null;
             version: components["schemas"]["Semver"];
             status: components["schemas"]["VersionStatus"];
             manifest: components["schemas"]["StarterKitManifest"];
@@ -2187,6 +2348,265 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listSharedTemplates: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description `active` (the default), `archived`, or `all`. */
+                status?: components["parameters"]["StatusFilter"];
+                /** @description Only the one with this name. */
+                name?: components["parameters"]["NameFilter"];
+                category?: components["parameters"]["CategoryFilter"];
+                tag?: components["parameters"]["TagFilter"];
+                /** @description Words in the name, display name or description (case ignored). */
+                q?: components["parameters"]["TextFilter"];
+                type?: components["parameters"]["TemplateTypeFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSharedTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSharedTemplateVersions: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                status?: components["parameters"]["VersionStatusFilter"];
+                /** @description Only the version with this semantic version. */
+                version?: components["parameters"]["SemverFilter"];
+            };
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSharedTemplateVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSharedStarterKits: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description `active` (the default), `archived`, or `all`. */
+                status?: components["parameters"]["StatusFilter"];
+                /** @description Only the one with this name. */
+                name?: components["parameters"]["NameFilter"];
+                category?: components["parameters"]["CategoryFilter"];
+                tag?: components["parameters"]["TagFilter"];
+                /** @description Words in the name, display name or description (case ignored). */
+                q?: components["parameters"]["TextFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterKitPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getSharedStarterKit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterKitResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSharedStarterKitVersions: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                status?: components["parameters"]["VersionStatusFilter"];
+                /** @description Only the version with this semantic version. */
+                version?: components["parameters"]["SemverFilter"];
+            };
+            header?: never;
+            path: {
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterKitVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSharedStarterKitVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                starterKitId: components["parameters"]["StarterKitId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterKitVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     validatePackage: {

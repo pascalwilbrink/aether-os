@@ -15,3 +15,6 @@ export type * as ErgonEvents from './generated/ergon-events.gen.js';
 
 /** Episteme's events: reviews due, resources expired (../contracts/episteme.asyncapi.yaml). */
 export type * as EpistemeEvents from './generated/episteme-events.gen.js';
+
+/** Initium's events: plan applications that stopped (../contracts/initium.asyncapi.yaml). */
+export type * as InitiumEvents from './generated/initium-events.gen.js';

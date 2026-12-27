@@ -16,6 +16,8 @@ process.env.NODE_ENV = 'test';
 process.env.POLIS_URL = 'http://polis.invalid';
 process.env.LOCULUS_URL = 'http://loculus.invalid';
 process.env.PISTIS_CLIENT_SECRET = 'archeion-test-secret';
+// No shared catalog unless a test loads one (shared-catalog.e2e-spec.ts).
+process.env.SHARED_CATALOG_DIR = 'none';
 // Test apps trust the run's test keys (test/tokens.ts) instead of Pistis.
 const { tokens } = await import('./tokens.js');
 process.env.PISTIS_ISSUER = tokens.issuer;
