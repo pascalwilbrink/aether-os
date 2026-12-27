@@ -1,0 +1,139 @@
+# Multi-factor authentication
+
+**Status:** design (2026-12-27), nothing built. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
+
+Pistis is the only token issuer (`identity.md`), and its own password is the only credential it checks itself. A stolen or guessed password is today a whole account: every organization the person belongs to, as whatever role they hold there. This adds a second factor to Pistis's own sign-in, lets organizations require it, and puts when and how a person signed in on their tokens so services can ask for a recent, strong sign-in before what can't be undone.
+
+## Decisions (proposed)
+
+| | Proposal |
+|---|---|
+| **Factors** | **Authenticator apps** (TOTP, RFC 6238) and **passkeys / security keys** (WebAuthn) as second factors, with **recovery codes** for when both are lost. No SMS and no emailed codes: SIM swaps, and an email inbox is what a password reset already trusts. |
+| **Whose sign-ins** | Pistis's own password sign-ins. An external provider (Entra ID, Auth0, Google) does its own MFA: Pistis reads what the provider says it did (`amr`), or, for a provider configured not to be trusted for it, asks for Pistis's own second factor after it (below). |
+| **Optional, then required** | A person can turn it on for themselves. An organization's owners can require it, of everyone or of its owners and admins (a Polis setting, like `requireVerifiedEmail`); the operator can require it platform-wide. |
+| **Where** | Everything happens on Pistis's own pages: the sign-in page asks for the second factor, and a new **Security** page (`/account/security`) adds and removes factors. Iris and Atlas only link to it; they never see a factor. |
+| **On the token** | `auth_time` (when the person last proved who they are) and `amr` (how: `pwd`, `otp`, `hwk`, `swk`, `fed`, `mfa`) on user access tokens. |
+| **Fresh sign-in** | Krepis's `@RequireRecentSignIn(seconds)` refuses an older `auth_time` with `401 REAUTHENTICATION_REQUIRED`; the web apps send the person back through Pistis with `max_age`, then retry. Deleting an organization and erasing an account use it first. |
+| **Recovery** | Ten single-use recovery codes, shown once. Without them, only the operator resets a person's factors (`platform:manage`), never an organization's admins: an account belongs to its person, not to one organization. |
+
+## Factors
+
+### Authenticator apps (TOTP)
+
+- RFC 6238 with the parameters every app supports: SHA-1, 6 digits, 30-second steps. A code is accepted for the current step and one on each side (clock drift), and **never twice**: the factor keeps the last step used, and a code for that step or an earlier one is refused.
+- **Adding one:** Pistis makes a 160-bit secret, shows it as a QR code (`otpauth://totp/Aether-os:<login>?secret=…&issuer=Aether-os`) and as text, and keeps it only once the person enters a code it produces. A secret not confirmed within 10 minutes is dropped.
+- **Kept encrypted:** unlike a password, Pistis needs the secret itself to check a code. It's encrypted with AES-256-GCM under `MFA_ENCRYPTION_KEYS` (a list like `PISTIS_COOKIE_KEYS`: the first encrypts, each stored secret names the key that encrypted it, so keys rotate), loaded from OpenBao like the services' other configuration secrets (Krepis's `loadOwnSecrets`). A copy of Pistis's database alone doesn't give anyone the secrets.
+- Implemented with `node:crypto` (HMAC and the RFC's truncation, a few lines, tested against the RFC's vectors), no library.
+
+### Passkeys and security keys (WebAuthn)
+
+- WebAuthn's registration and authentication ceremonies, with `@simplewebauthn/server`. The relying party is Pistis's host (the issuer's), so credentials work wherever Pistis's pages are, for every app that signs in through it.
+- `userVerification: preferred`, attestation `none` (Pistis doesn't restrict which authenticators; an organization that must is an open question). Pistis keeps the credential ID, public key, sign count, transports, the authenticator's AAGUID and whether it's backed up (synced passkeys); a sign count going backwards refuses the credential.
+- `amr`: `hwk` for a credential that isn't backed up (a security key), `swk` for a synced passkey.
+- **A second factor first.** Signing in with a passkey alone (no password) is a later step (Build order): it changes the sign-in page and account recovery more than this design wants to at once.
+
+### Recovery codes
+
+- Ten codes of 10 characters (base32, no ambiguous letters), made when the first factor is added, shown once, made again on request (the old ones then stop working). Only their SHA-256 is kept (they're random enough that a slow hash adds nothing), with when each was used.
+- Using one signs the person in (`amr` `pwd` and `mfa`, no `otp`/`hwk`) and emails them that it was used and how many are left.
+
+## Signing in
+
+The sign-in page (`GET /interaction/:uid`, `pages.ts`) stays one page per step, plain server-rendered HTML.
+
+1. **Password**, as today (`POST /interaction/:uid/login`), rate-limited as today.
+2. If the account has a factor, or this sign-in needs one (Requiring it, below), the password's success doesn't finish the interaction. Pistis keeps a **pending sign-in** (`oidc_payloads`, kind `MfaChallenge`, keyed by the interaction's `uid`, 5 minutes, used once: the user, the first factor, when the password was checked) and shows the **second-factor page**: a code box (an app's code or a recovery code) and "Use a passkey or security key" when the person has one (the WebAuthn options embedded in the page, answered by a few lines of script posting the assertion). `POST /interaction/:uid/second-factor`.
+3. Only then `interactionFinished` with `login: { accountId, amr, acr }` (`acr` `urn:aether-os:mfa` when a second factor was used; else none). oidc-provider records `amr`, `acr` and the time on the session.
+4. **Must add one:** when this sign-in needs a second factor (an organization requires it) and the person has none, the page that follows the password is **setting one up** (an app's QR code, or a passkey), within the same interaction and pending sign-in; once it's confirmed, the recovery codes are shown, then the interaction finishes. Nobody is left with a password they can sign in with but no way to get the token they asked for.
+5. **Rate limits:** second-factor failures count per user and per address, like password failures (`SIGN_IN_FAILURES_PER_LOGIN`'s window and its own limit, `SECOND_FACTOR_FAILURES_PER_USER`, 5): past it the pending sign-in ends and the person starts again with the password, which counts as before. A successful second factor clears the count.
+6. **Audit:** `sign-in.succeeded` and `sign-in.failed` (`audit.md`) gain `amr` and the reason `invalid_second_factor`; nothing about the factor itself.
+
+**Password reset doesn't skip it.** A reset (an emailed link, `pistis/CLAUDE.md`) only sets a new password; the next sign-in still asks for the second factor. A person who has lost both their password and their factors uses a recovery code after resetting, or asks the operator.
+
+**The existing session.** oidc-provider keeps a session cookie; a person signed in with a password alone who now needs a second factor (an organization they switch to requires it, or a client asks with `max_age`) is asked for it on the sign-in page (`prompt=login`), and the session's `amr` and time are updated.
+
+### External providers
+
+- An upstream ID token's `amr` and `acr` are read when present. A provider is configured with how much to trust them (`PISTIS_UPSTREAM_PROVIDERS`, a new `secondFactor` per provider):
+  - `provider` (the default): the provider's own MFA counts when its `amr` says so (`mfa`, `otp`, `hwk`, `swk`, `sms`…, or Entra ID's `acr`/`amr` values); Pistis's token says `fed` plus `mfa` then. Pistis can ask the provider for it (`acr_values`, where the provider honours it).
+  - `pistis`: the provider's answer is a first factor, and Pistis asks for its own second factor after it, as after a password.
+- A person can't add Pistis factors while they only sign in through providers trusted with `provider`: their factors are the provider's business. Open question 3.
+
+## On the token
+
+User access tokens (not service accounts', task, automation or service tokens) get two standard claims:
+
+```jsonc
+{
+  "auth_time": 1798400000,            // when the person last signed in with their factors (seconds)
+  "amr": ["pwd", "otp", "mfa"],       // RFC 8176 values: how
+  // … as today
+}
+```
+
+- Refreshing keeps the grant's `auth_time` and `amr`: a refresh is not a sign-in.
+- **Session tokens** (`interaction.md`) copy them from the person's token they're exchanged from; tokens with `act` never satisfy a fresh sign-in check (a service acting for the person isn't the person proving who they are).
+- Krepis's `Principal` gains `authTime` and `amr` (null for tokens without them).
+
+## Fresh sign-in (step-up)
+
+- **Krepis:** `@RequireRecentSignIn(seconds, { mfa? })` on a route: a user token whose `auth_time` is older, or without `mfa` in `amr` when asked for, is refused `401` with problem details `REAUTHENTICATION_REQUIRED` and `maxAge` (and `mfa`). People only; service and service account tokens are refused `403` as people-only permissions are today.
+- **The web apps** (`@aether-os/sign-in`): `/auth/reauthenticate?returnTo=&maxAge=` sends the person through Pistis with `max_age` (and `acr_values=urn:aether-os:mfa` when asked), which asks for their password and second factor again however recent the session, then back to `returnTo`. A Server Function that gets `REAUTHENTICATION_REQUIRED` returns it to its form, which shows "Confirm it's you" linking there; the person then submits again. Nothing is retried for them.
+- **First uses** (5 minutes, with a second factor when the person has one):
+  - Polis's `POST …/organizations/{id}/delete` (`deletion.md`: replaces the reason for `confirmSlug`, which stays as a guard against the wrong organization);
+  - erasing an account (Pistis's `/account/delete` asks for the second factor on its own form today: the password it already asks for, and the code);
+  - removing a factor, regenerating recovery codes and turning MFA off (Pistis's own pages, below).
+- Others to choose (open question 4): making someone an owner, revoking an owner, Pylon's model keys, Themis's publishing.
+
+## Requiring it
+
+- **Organizations** (Polis): a setting `requireMfa`, `none` (the default), `admins` (owners and admins) or `everyone`, changed by owners only (as `requireVerifiedEmail` is: a `PUT` of the organization's security settings, `If-Match`; Atlas's Settings page). Polis publishes `organization-settings.updated` with `changed: ['security.requireMfa']`, as it does for invitations.
+- **Pistis enforces it when issuing**, where it already asks Polis for the person's roles (`extraTokenClaims`, `issuesUserTokens`): a token for an organization whose requirement covers the person's role needs `mfa` in the session's `amr`. At the interaction (Pistis sees the requested `resource` before finishing it) this is the "must add one" or second-factor step above; at a **refresh** it's `invalid_grant`, which the web apps already treat as signing out, so the person signs in again and is asked then. Turning it on therefore takes effect within an access token's lifetime, without new revocation machinery.
+- **Platform-wide:** `PISTIS_REQUIRE_MFA` (`false`, `true`) for every password sign-in, for operators who want it everywhere.
+- **What people see:** Atlas's Members page shows who has a second factor (`mfaEnabled` on Polis's copy of users, from `user.updated`), so owners can see who would be asked before they require it. Kerykes could tell members when their organization starts requiring it (open question 5).
+
+## Managing factors (Pistis's Security page)
+
+- **`/account/security`** in Pistis, beside `/account/delete`: the person's factors (kind, name, added, last used), adding an authenticator app or a passkey, renaming and removing one, regenerating recovery codes. Iris's and Atlas's account menus link to it.
+- **Its own session:** the account pages sign in through Pistis's interaction like any app (an internal client, `pistis-account`, with `max_age=300`), then keep a cookie of their own for 15 minutes (`pistis.account`, signed with `PISTIS_COOKIE_KEYS`, `HttpOnly`, `SameSite=Strict`, `Path=/account`, as `/setup`'s is). Changes need that sign-in to be under 5 minutes old with the second factor (fresh sign-in, above). `/account/delete` moves onto the same session.
+- **Removing the last factor** turns MFA off for the person; refused while an organization they belong to requires it of them (`MFA_REQUIRED_BY_ORGANIZATION`, naming none). Recovery codes go with it.
+- **Every change is emailed** to the person (Pistis's own `EmailSender`, like its other account emails): a factor added or removed, recovery codes made again or used, MFA turned off; with when and from which address, and what to do if it wasn't them.
+- **Events:** `user.updated` carries `mfaEnabled` (Polis keeps it on its copy; no new event type). Factors themselves never leave Pistis.
+
+## The operator
+
+- `GET /v1/users/{userId}/factors` (`platform:read`: kinds, names, dates; never a secret or a credential's key) and `POST /v1/users/{userId}/factors/reset` (`platform:manage`): removes every factor and recovery code, so the person's next sign-in sets one up again where it's required. Emailed to the person. How the operator makes sure who's asking is the operator's process, outside Pistis (`identity.md`, Open questions: support access).
+- The **root account** (`pistis/CLAUDE.md`, Root account) stays a password from configuration: it only creates the first person's account and is then disabled (open question 6).
+
+## Storage (Pistis)
+
+- **`user_factors`**: `id`, `user_id`, `kind` (`totp`, `webauthn`), `name`, `created_at`, `last_used_at`, and per kind: TOTP's encrypted secret (`secret_ciphertext`, `key_id`) and `last_step`; WebAuthn's `credential_id` (unique), `public_key`, `sign_count`, `transports`, `aaguid`, `backed_up`. Deleted with the user (erasing an account, `deletion.md`).
+- **`recovery_codes`**: `user_id`, `code_hash`, `used_at`.
+- **`users.mfa_enabled`**: true while the user has a factor (kept in the factors' transaction), for `user.updated` and the operator.
+- Pending setups (a TOTP secret not confirmed, WebAuthn challenges) and pending sign-ins in `oidc_payloads`, with their own kinds and short expiries, pruned as today.
+
+## API and contracts
+
+- `contracts/pistis.openapi.yaml`: the operator's two routes, `mfaEnabled` on users, the new problem codes (`REAUTHENTICATION_REQUIRED`, `MFA_REQUIRED_BY_ORGANIZATION`, `INVALID_SECOND_FACTOR`). The sign-in and Security pages are pages, not API.
+- `contracts/pistis.asyncapi.yaml`: `mfaEnabled` on `user.created` / `user.updated`; `amr` on `sign-in.succeeded`, the reason on `sign-in.failed`.
+- `contracts/polis.openapi.yaml`: `requireMfa` on organization settings; `mfaEnabled` on members as Atlas reads them.
+- Krepis: `auth_time` and `amr` on `Principal`, `@RequireRecentSignIn`, the problem code.
+
+## Build order
+
+1. **Authenticator apps and recovery codes** for password users: storage, the second-factor page, the Security page and its session, emails, rate limits, the operator's reset, `mfaEnabled`. Tests: Pistis's e2e suites through the whole sign-in, RFC 6238's vectors.
+2. **`auth_time` and `amr` on tokens, and fresh sign-in:** Krepis's decorator, the sign-in library's `/auth/reauthenticate`, Polis's organization deletion and Pistis's account erasure using it; Atlas's Settings handling `REAUTHENTICATION_REQUIRED`.
+3. **Passkeys and security keys** as second factors.
+4. **Requiring it:** Polis's `requireMfa`, Pistis enforcing it at sign-in and refresh, "must add one", Atlas's Settings and Members, `PISTIS_REQUIRE_MFA`.
+5. **External providers:** reading upstream `amr`/`acr`, `secondFactor: provider | pistis`.
+6. Later: signing in with a passkey alone; e2e browser steps (Playwright's virtual authenticator for WebAuthn, a TOTP computed in the test).
+
+## Open questions
+
+1. **Passkeys without a password** (step 6): when, and whether a person may then have no password at all (recovery then is codes or the operator only).
+2. **Restricting authenticators** (attestation, an AAGUID allowlist) for organizations that must, e.g. hardware keys only.
+3. **Pistis factors for people who sign in through a trusted provider:** let them add one anyway, or always leave it to the provider?
+4. **Which other actions need a fresh sign-in** (Fresh sign-in, above), and whether organizations choose their own list.
+5. **Telling members before a requirement takes effect** (Kerykes), or a grace period in which they're asked to add a factor but not yet refused.
+6. **The root account:** a second factor from configuration too (a TOTP secret in OpenBao), or is a short-lived, disabled-after-use password enough?
+7. **Remembering a device** ("don't ask again on this browser for 30 days"): convenient, but weakens step 2 to the password on that device. Proposed: no, at least at first.

@@ -112,6 +112,10 @@ For password users only (an external identity's address is its provider's to ver
 - **Never saying which logins exist:** both requests answer the same page whatever the login, and are rate-limited per address (`ACCOUNT_EMAILS_PER_IP`, 20) and per login (`ACCOUNT_EMAILS_PER_LOGIN`, 3) an hour, counted whether or not the login exists (`RateLimits.accountEmailRequest`, keys `account-emails:address:` and `account-emails:login:<SHA-256>`). Pages answer `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; the sign-in page links both ("Forgot your password?", "Verify your email address"), which may only send people back to `/interaction/<uid>` (`safeReturnPath`).
 - **Tests:** `test/account.e2e-spec.ts` (`CapturedEmails` in `test/app.ts`, `createApp(polis, { emails })`, which can refuse like a server that's down), `email-tokens.spec.ts`, `pages.spec.ts`, `email-sender.spec.ts` (`SmtpEmailSender` against a minimal SMTP server in the test).
 
+## Multi-factor authentication (Design)
+
+Designed in `../docs/mfa.md`, nothing built: authenticator apps (TOTP, secrets encrypted with `MFA_ENCRYPTION_KEYS`), passkeys and security keys (WebAuthn) and recovery codes as second factors after the password on the sign-in page (a pending sign-in in `oidc_payloads`), `auth_time` and `amr` on user tokens, a Security page (`/account/security`) with its own session, organizations requiring it (Polis's `requireMfa`, enforced when issuing and refreshing), the operator's reset (`POST /v1/users/{userId}/factors/reset`). Build order in the design.
+
 ## Root account (Proposal)
 
 For a new deployment nobody can sign in to yet (no users, no organizations): **one login outside the users**, set by the deployment, used once to create a person's own account, then disabled. `docs/identity.md` (Principals) has the rule: it's not a principal.

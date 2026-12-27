@@ -108,7 +108,7 @@ The same, smaller: a project must be **archived** first, then its admins (`proje
 | Polis | `GET /v1/organizations/{id}/deletion` | The deletion's state and each service's purge |
 | Every service | `tenant-purge.completed` (`organizationId`, `projectId`, `service`) | Polis |
 
-`org:delete` is a new permission, held by owners only and people only (Krepis's table). Deleting is meant to need the person's fresh sign-in (`auth_time` within 5 minutes), checked by Polis and Pistis; until tokens carry `auth_time`, Polis asks for the organization's slug (`confirmSlug`).
+`org:delete` is a new permission, held by owners only and people only (Krepis's table). Deleting is meant to need the person's fresh sign-in (`auth_time` within 5 minutes), checked by Polis and Pistis; until tokens carry `auth_time` (`mfa.md`, Fresh sign-in), Polis asks for the organization's slug (`confirmSlug`).
 
 ## Build order
 
