@@ -545,6 +545,31 @@ describe('Workflows (e2e)', () => {
     ).toEqual([taskId, late]);
   });
 
+  it("cancels the organization's running runs when its deletion is asked", async () => {
+    const { workflowId, run } = await started();
+    const taskId = await created(current(run).id);
+
+    await app.get(EventInbox).receive('polis', {
+      eventId: uuidv7(),
+      eventType: 'organization.deletion-requested',
+      schemaVersion: 1,
+      aggregateId: orgId,
+      aggregateVersion: 2,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId: null,
+      actor: null,
+      payload: { organizationId: orgId, deleteAfter: new Date().toISOString() },
+    });
+
+    const cancelled = await read(workflowId, run.id);
+    expect(cancelled.status).toBe('cancelled');
+    expect(current(cancelled).status).toBe('cancelled');
+    expect(await commands('task.cancel')).toMatchObject([
+      { payload: { taskId } },
+    ]);
+  });
+
   it('fails a task step Hephaestus refused', async () => {
     const { workflowId, run } = await started({
       start: 'only',

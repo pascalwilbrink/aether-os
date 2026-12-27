@@ -27,6 +27,7 @@ import {
   ScaffoldPins,
 } from './scaffold-pins.js';
 import { TaskQueue } from './task-queue.js';
+import { OrganizationDeletionTasks } from './organization-deletion-tasks.js';
 import { TasksService } from './tasks.service.js';
 
 @Module({
@@ -38,6 +39,7 @@ import { TasksService } from './tasks.service.js';
   ],
   controllers: [TasksController],
   providers: [
+    OrganizationDeletionTasks,
     TasksService,
     TaskMapper,
     TaskQueue,

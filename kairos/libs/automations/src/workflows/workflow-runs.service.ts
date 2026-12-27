@@ -17,6 +17,7 @@ import {
   type HephaestusEvents,
   type Page,
   type PageRequest,
+  type PolisEvents,
 } from '@kairos/core';
 
 import type { CatalogueEntry } from '../events/catalogue.js';
@@ -245,7 +246,37 @@ export class WorkflowRunsService {
     if (run.status !== 'running') {
       throw new WorkflowRunEndedError(runId, run.status);
     }
+    await this.cancelRun(run, new Date());
+    return this.detail(run);
+  }
+
+  /**
+   * An organization asked to be deleted (`docs/deletion.md`) stops its work:
+   * every running workflow run is cancelled, with the task its step waits
+   * for. Cancelling the deletion doesn't bring them back.
+   */
+  @OnDomainEvent('polis.organization.deletion-requested')
+  async onOrganizationDeletionRequested(
+    event: DomainEvent<PolisEvents.OrganizationDeletionRequested>,
+  ): Promise<void> {
+    const organizationId = event.payload.organizationId;
+    const running = await this.runs
+      .createQueryBuilder('run')
+      .setLock('pessimistic_write')
+      .where('run.organizationId = :organizationId', { organizationId })
+      .andWhere("run.status = 'running'")
+      .getMany();
     const now = new Date();
+    for (const run of running) await this.cancelRun(run, now);
+    if (running.length > 0) {
+      this.logger.log(
+        `Cancelled ${running.length} workflow runs of organization ${organizationId}: it's being deleted`,
+      );
+    }
+  }
+
+  /** Ends a running run as cancelled, its current step and task too. */
+  private async cancelRun(run: WorkflowRunEntity, now: Date): Promise<void> {
     const step = run.currentStepRunId
       ? await this.stepRuns.findOneBy({ id: run.currentStepRunId })
       : null;
@@ -256,7 +287,6 @@ export class WorkflowRunsService {
       if (step.taskId) await this.cancelTask(run, step.taskId);
     }
     await this.end(run, 'cancelled', null, now);
-    return this.detail(run);
   }
 
   /** Approves or rejects a waiting approval (`task:approve`, people only). */

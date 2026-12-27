@@ -194,6 +194,38 @@ describe('Scheduled automations (e2e)', () => {
     );
   });
 
+  it('fires nothing while the organization is being deleted, and again once it is kept', async () => {
+    const automation = await create();
+    const due = new Date(automation.nextFireAt!);
+    const polisEvent = (eventType: string, version: number) =>
+      app.get(EventInbox).receive('polis', {
+        eventId: uuidv7(),
+        eventType,
+        schemaVersion: 1,
+        aggregateId: orgId,
+        aggregateVersion: version,
+        occurredAt: new Date(),
+        organizationId: orgId,
+        projectId: null,
+        actor: null,
+        payload: { organizationId: orgId },
+      });
+
+    await polisEvent('organization.deletion-requested', 2);
+    expect(await tick(new Date(due.getTime() + DAY))).toBe(0);
+    expect(await runs(automation.id)).toEqual([]);
+
+    // An older event doesn't move it back.
+    await polisEvent('organization.reactivated', 1);
+    expect(await tick(new Date(due.getTime() + DAY))).toBe(0);
+
+    await polisEvent('organization.deletion-cancelled', 3);
+    expect(await tick(new Date(due.getTime() + DAY))).toBe(1);
+    expect(await runs(automation.id)).toMatchObject([
+      { event: { type: 'schedule', missed: 1 } },
+    ]);
+  });
+
   it('skips the times it was paused for, and fires nothing archived', async () => {
     const automation = await create();
     const due = new Date(automation.nextFireAt!);

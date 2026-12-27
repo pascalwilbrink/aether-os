@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 import {
   ClientCredentialsServiceTokens,
@@ -24,6 +25,8 @@ import {
   PistisAutomationTokens,
   type AutomationTokensOptions,
 } from './pistis-automation-tokens.js';
+import { OrganizationStateEntity } from './organization-state.entity.js';
+import { OrganizationStates } from './organization-states.js';
 import { PolisClient } from './polis-client.js';
 import { TenancyService } from './tenancy.service.js';
 
@@ -33,8 +36,10 @@ import { TenancyService } from './tenancy.service.js';
  * and tokens that act for an automation (Pistis's token exchange).
  */
 @Module({
+  imports: [TypeOrmModule.forFeature([OrganizationStateEntity])],
   providers: [
     TenancyService,
+    OrganizationStates,
     {
       provide: POLIS_CLIENT_OPTIONS,
       inject: [ConfigService],
@@ -81,6 +86,7 @@ import { TenancyService } from './tenancy.service.js';
   // ServiceTokens too: Kairos's own token, for its other calls (Ergon).
   exports: [
     TenancyService,
+    OrganizationStates,
     ServiceTokens,
     AutomationAccounts,
     AutomationTokens,

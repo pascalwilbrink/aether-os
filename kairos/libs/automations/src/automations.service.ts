@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, type Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -13,7 +13,11 @@ import {
   type PageRequest,
   assertIfMatch,
 } from '@kairos/core';
-import { AutomationAccounts, TenancyService } from '@kairos/tenancy';
+import {
+  AutomationAccounts,
+  organizationActiveSql,
+  TenancyService,
+} from '@kairos/tenancy';
 
 import { AutomationEntity } from './automation.entity.js';
 import { AutomationArchivedError } from './automation.errors.js';
@@ -235,6 +239,7 @@ export class AutomationsService {
       .createQueryBuilder('automation')
       .where('automation.organizationId = :organizationId', { organizationId })
       .andWhere("automation.status = 'active'")
+      .andWhere(organizationActiveSql('automation'))
       .andWhere("automation.trigger ->> 'event' = :event", { event })
       .orderBy('automation.createdAt', 'ASC')
       .getMany();
@@ -246,6 +251,7 @@ export class AutomationsService {
       .createQueryBuilder('automation')
       .where('automation.organizationId = :organizationId', { organizationId })
       .andWhere("automation.status = 'active'")
+      .andWhere(organizationActiveSql('automation'))
       .andWhere("automation.trigger ->> 'type' = 'ergon.work-assigned'")
       .orderBy('automation.createdAt', 'ASC')
       .getMany();
@@ -260,6 +266,7 @@ export class AutomationsService {
       .createQueryBuilder('automation')
       .where('automation.organizationId = :organizationId', { organizationId })
       .andWhere("automation.status = 'active'")
+      .andWhere(organizationActiveSql('automation'))
       .andWhere("automation.trigger ->> 'type' = 'event'")
       .andWhere("automation.trigger ->> 'event' = :event", { event })
       .orderBy('automation.createdAt', 'ASC')
@@ -272,6 +279,7 @@ export class AutomationsService {
       .createQueryBuilder('automation')
       .where('automation.organizationId = :organizationId', { organizationId })
       .andWhere("automation.status = 'active'")
+      .andWhere(organizationActiveSql('automation'))
       .andWhere("automation.trigger ->> 'type' = 'hephaestus.task'")
       .orderBy('automation.createdAt', 'ASC')
       .getMany();
@@ -279,12 +287,18 @@ export class AutomationsService {
 
   /** IDs of active schedules due at `now`, the longest due first (`ScheduleRunner`). */
   async dueSchedules(now: Date, limit: number): Promise<string[]> {
-    const due = await this.automations.find({
-      select: { id: true },
-      where: { status: 'active', nextFireAt: LessThanOrEqual(now) },
-      order: { nextFireAt: 'ASC', id: 'ASC' },
-      take: limit,
-    });
+    // An organization on hold fires nothing: its schedules wait, and fire
+    // once (their missed times counted) when it's active again.
+    const due = await this.automations
+      .createQueryBuilder('automation')
+      .select('automation.id')
+      .where("automation.status = 'active'")
+      .andWhere('automation.nextFireAt <= :now', { now })
+      .andWhere(organizationActiveSql('automation'))
+      .orderBy('automation.nextFireAt', 'ASC')
+      .addOrderBy('automation.id', 'ASC')
+      .limit(limit)
+      .getMany();
     return due.map((automation) => automation.id);
   }
 
@@ -304,6 +318,7 @@ export class AutomationsService {
       .where('automation.id = :automationId', { automationId })
       .andWhere("automation.status = 'active'")
       .andWhere('automation.nextFireAt <= :now', { now })
+      .andWhere(organizationActiveSql('automation'))
       .getOne();
   }
 

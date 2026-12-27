@@ -10,7 +10,11 @@ import { asMember, type Client } from './auth.js';
 import type { FakeTaskContextSource } from './fake-knowledge.js';
 import type { FakeEvaluatorPins } from './fake-kriterion.js';
 import type { FakePylon } from './fake-models.js';
-import { projectArchived, type FakePolis } from './fake-polis.js';
+import {
+  organizationEvent,
+  projectArchived,
+  type FakePolis,
+} from './fake-polis.js';
 import {
   archiveAgent,
   createAgent,
@@ -615,6 +619,26 @@ describe('Tasks (e2e)', () => {
     expect(late.body.code).toBe('TASK_PARENT_FINISHED');
     const retry = await owner.post(`${base}/${parent.id}/retry`).expect(409);
     expect(retry.body.code).toBe('TASK_INVALID_TRANSITION');
+  });
+
+  it("cancels the organization's unfinished tasks when its deletion is asked", async () => {
+    const parent = (await create(owner).expect(201)).body;
+    const child = (await create(owner, { parentTaskId: parent.id }).expect(201))
+      .body;
+    const other = (await create(owner).expect(201)).body;
+
+    await organizationEvent(app, orgId, 'organization.deletion-requested', 2);
+
+    for (const task of [parent, child, other]) {
+      await owner
+        .get(`${base}/${task.id}`)
+        .expect(200)
+        .expect(({ body }) => expect(body.status).toBe('cancelled'));
+    }
+    // Being deleted, it takes no new ones.
+    expect((await create(owner).expect(409)).body.code).toBe(
+      'ORGANIZATION_SUSPENDED',
+    );
   });
 
   it('needs the task permissions in the project', async () => {
