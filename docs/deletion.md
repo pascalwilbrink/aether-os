@@ -1,0 +1,105 @@
+# Deleting people, organizations and projects
+
+**Status:** design (2026-12-27), nothing built. It answers two items of `missing.md`: **deleting a user and their personal data** (section 2) and **organization and project deletion** (`events.md`: `organization.deleted` and `project.deleted` are listed, never published).
+
+Today Pistis can disable a user but not delete one, Polis can suspend an organization and archive a project but delete neither, and only a Polis **person** can be deleted (`DELETE …/persons/{id}`: teams, agent placements and pending invitations follow, Ergon and Episteme keep an ID-only tombstone of the person and end their assignments). A platform that holds people's names, addresses and work has to be able to forget them, and an organization that leaves has to be able to take its data with it.
+
+These are two different things, with different owners, and the design keeps them apart:
+
+| | Erasing a person's account | Deleting an organization or project |
+|---|---|---|
+| Whose data | The person's own: their account, sign-ins, their copy in Polis, what was sent to them | The organization's: everything every service keeps under its `organizationId` (or `projectId`) |
+| Who asks | The person (or the platform's operator on their behalf) | The organization's owner (a project: its admins) |
+| What remains | The organization's own records about the work they did, attributed to "a deleted user" | Nothing but a tombstone: its ID, when it was deleted, by whom |
+| Owner | Pistis, with Polis and Kerykes | Polis, with every service |
+
+## What's where (the map)
+
+Names and email addresses are in few places, because services share people by ID (`sub`, `personId`) and look addresses up when they need them:
+
+| Service | Personal data | Otherwise |
+|---|---|---|
+| **Pistis** | `users` (name, email, last sign-in), `user_providers` (external subject and email), password credentials, email tokens, OIDC sessions and grants | Service accounts and API keys (the organization's) |
+| **Polis** | `users` (its copy of Pistis's), `persons` (name, email, description, gender), invitations (by person) | Memberships (`subject` = the `sub`) |
+| **Kerykes** | Notifications (`recipient`; titles and bodies in Aether-os's words, which may name a project), email deliveries, preferences, its membership copy (subs) | Addresses are looked up at send time, never stored |
+| **Ergon**, **Episteme** | An ID-only copy of persons (status `active` / `deleted`) | Comments, reasons, knowledge content: written by people, the organization's |
+| **Seshat**, **Hephaestus**, **Agora**, **Kairos**, **Themis**, **Kriterion**, **Archeion**, **Initium**, **Loculus**, **Pylon**, **Proxenos** | Only subs (`createdBy`, actors) | The organization's content |
+| **Mnemon** | Actor subs; payloads (IDs and states; Pistis's user events never reach it, `audit.md`) | The organization's record |
+
+So **erasing an account** means Pistis, Polis's copy and Kerykes: everywhere else a `sub` remains, which after erasure points at nothing that says who it was. And **deleting an organization** means every service, since every service keeps tenant data.
+
+## Erasing a person's account
+
+### Asking
+
+- **The person:** on Pistis's own account pages (`/account/delete`, beside `/account/forgot-password` and `/account/verify-email`), **Delete my account**: they type their email address to confirm and sign in again first (a fresh authentication, `max_age=0`), so a session left open elsewhere can't do it.
+- **The operator:** `DELETE /v1/users/{userId}` with a platform token holding `platform:manage` (as for disabling a user, `../pistis/CLAUDE.md`), for a request that comes by mail.
+- **Refused while they're an organization's only owner** (`409 SOLE_OWNER`, naming the organizations, asked of Polis): an organization without an owner can't be managed. They hand it over (Atlas's Members) or delete it first.
+
+### Erasing
+
+Pistis does it at once, in one transaction:
+
+1. Deletes the password credential, linked identities (`user_providers`), email tokens, OIDC sessions and grants, and revokes every refresh token: the person is signed out everywhere.
+2. Keeps a **tombstone** in `users`: the ID, `status: deleted`, `deletedAt`; `displayName` and `email` cleared. The `sub` must never be issued again, and services that show who did something need to tell "deleted" from "unknown".
+3. Publishes `user.deleted` (`userId` only, like `person.deleted`: no name or address).
+
+Then the others, from the event (idempotent, as every consumer is):
+
+- **Polis** deletes its copy of the user, deletes the person's **organization and project memberships** (each publishing `membership.revoked`, so every service refuses tokens issued before, as for any revocation), and **unlinks** their persons (`persons.userId` set to null, `person.updated`).
+- **Kerykes** deletes their notifications, email deliveries and preferences.
+- **Every UI** shows a sub that resolves to a deleted user as "Deleted user" (Pistis's user lookup returns the tombstone's status).
+
+### What it doesn't delete, and why
+
+- **The persons.** A person is the organization's record of someone who works there (its name, role, departments, teams), created by the organization, and may exist before and without an account. It isn't Pistis's to delete. The organization's owners and admins are told (Kerykes, `person_account_deleted`, linking to the person in Atlas) and decide: **Delete** (the existing person deletion), or keep the record without the link.
+- **What they did:** comments, knowledge, work, versions and reviews they wrote are the organization's content, made in its name; their `createdBy` keeps the sub, now shown as "Deleted user". Text they wrote that names themselves stays: the organization can edit or delete it like any content (Ergon's comment deletion leaves a tombstone).
+- **The audit log** keeps the sub on its entries until their retention ends (400 days): the record of who did what is the organization's, and keeping it is its legitimate interest; the sub no longer identifies anyone outside the organization's own memory.
+- **Backups** hold the erased data until they expire (`missing.md`, Backups): erasure is complete once the last backup taken before it is gone, which the backup design states as its longest retention.
+
+## Deleting an organization
+
+### Asking, and a grace period
+
+- The organization's **owner** asks in Atlas (Settings, **Delete this organization**: they type its name, and sign in again first). Polis: `POST /v1/organizations/{id}/delete` (`org:delete`, owners only), and `POST …/cancel-deletion` while it can still be cancelled.
+- The organization moves to **`deleting`**, with `deleteAfter` **30 days** later (`ORGANIZATION_DELETION_GRACE_DAYS`): like `suspended`, it refuses writes in every service (they already refuse writes to a suspended organization), its tasks are cancelled and its automations stop (`organization.deletion-requested`, handled as a suspension), and every owner is emailed (Kerykes) with how to cancel. Mistakes and a compromised owner account are the reason for the wait.
+- After the grace period, Polis publishes **`organization.deleted`** (`organizationId` only) and the organization becomes `deleted`. From then on nothing can bring it back.
+
+### Purging
+
+Every service deletes what it keeps for that organization, in batches, from the event: rows by `organizationId` (with what hangs off them), secrets under `orgs/{organizationId}/` in OpenBao (Pylon's keys, Hephaestus's tool credentials, Proxenos's), Loculus's stored objects, Seshat's passages and embeddings, Mnemon's entries, Kerykes's notifications, Proxenos's installations and links (the GitHub App stays installed on GitHub: the organization removes it there; Proxenos stops acting for it).
+
+- **Krepis** gives every service the same machinery: a `TenantPurgeModule` with a handler per service (`purgeOrganization(id)`, `purgeProject(id)`) that deletes in batches of a thousand inside short transactions, resumable, run by the inbox from the event so a crash continues where it stopped; and when it's done, the service publishes **`tenant-purge.completed`** (`organizationId`, `projectId` or null, `service`).
+- **Polis** waits for every service in its list (`PURGING_SERVICES`) to report, shows the progress to the platform's operator, and only then deletes its own rows (projects, departments, persons, teams, memberships, invitations), keeping a tombstone: the ID, its slug (so it isn't reused for 90 days, to keep old links from reaching someone else), `deletedAt`, `deletedBy`.
+- **What stays elsewhere:** subs of the organization's members in other organizations' data (they're people, not the organization); Pylon's metering totals for the platform's own billing, aggregated without content (`pylon.md`); the platform-level log lines in Loki until their retention.
+
+### Projects
+
+The same, smaller: a project must be **archived** first, then its admins (`project:manage` and the organization's owners and admins) delete it from Atlas's project page; no grace period, since archiving is the pause. Polis publishes **`project.deleted`**; services purge by `projectId` (Hephaestus's tasks, executions and artifacts, Loculus's files, Seshat's knowledge, Kairos's automations and workflows, Ergon's work in it, Episteme's project-owned resources, Themis's project policy sets, Proxenos's links, Archeion's renders, Mnemon's entries for it) and report `tenant-purge.completed` with the project. Branches and pull requests on GitHub stay: they're the repository's.
+
+## The API and events
+
+| Who | Route or event | |
+|---|---|---|
+| Pistis | `DELETE /v1/users/{userId}` (`platform:manage`), and the account page's own form (`/account`) | Erase an account; `409 SOLE_OWNER` |
+| Pistis | `user.deleted` (`userId`) | Polis, Kerykes |
+| Polis | `POST /v1/organizations/{id}/delete`, `…/cancel-deletion` (`org:delete`) | `organization.deletion-requested`, `organization.deletion-cancelled`, then `organization.deleted` |
+| Polis | `DELETE /v1/organizations/{id}/projects/{projectId}` (archived ones) | `project.deleted` |
+| Polis | `GET /v1/organizations/{id}/deletion` | The deletion's state and each service's purge |
+| Every service | `tenant-purge.completed` (`organizationId`, `projectId`, `service`) | Polis |
+
+`org:delete` is a new permission, held by owners only (Krepis's table). Deleting needs the person's fresh sign-in (`auth_time` within 5 minutes), checked by Polis and Pistis.
+
+## Build order
+
+1. **Krepis's purge machinery and `organization.deleted`**: `TenantPurgeModule`, `tenant-purge.completed`; Polis's `deleting` state, grace period, poller and tombstone; each service's organization purge with an e2e test (a seeded organization, the event, nothing left).
+2. **Projects**: `project.deleted` and each service's project purge, Atlas's button on an archived project.
+3. **Erasing accounts**: Pistis's tombstone, `DELETE /v1/users/{id}`, the account page, `user.deleted`; Polis's and Kerykes's handlers; "Deleted user" in Iris and Atlas; the notification to an organization's admins.
+4. **Atlas**: Delete this organization (and cancelling it), the deletion's progress.
+
+## Open questions
+
+1. **The grace period:** 30 days, fixed for the platform, or set per deployment only? (Proposed: per deployment, `ORGANIZATION_DELETION_GRACE_DAYS`, 30 by default.)
+2. **Persons on account erasure:** left to the organization (proposed), or deleted with the account?
+3. **The audit log on account erasure:** keep the sub until retention (proposed), or replace it with a placeholder at once?
+4. **An export before deleting:** the organization's data as files (most services have no export yet). Proposed later, its own design.
