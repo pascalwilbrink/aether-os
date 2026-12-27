@@ -32,7 +32,7 @@ import {
 
 import { PlanApplicationEntity } from './plan-application.entity.js';
 import { PlanApplicationsMapper } from './plan-applications.mapper.js';
-import { PlanGateway } from './plan-gateway.js';
+import { PlanGateway, type VersionedKind } from './plan-gateway.js';
 import {
   ApplicationPlanError,
   applicationSteps,
@@ -334,6 +334,10 @@ export class PlanApplicationsService {
     const results = new Map<string, string>();
     const recordResult = (step: StepRecord) => {
       results.set(step.key, step.resourceId as string);
+      if (step.versionId) {
+        // An agent version pins a policy set's version by it.
+        results.set(resultKey(step.key, 'versionId'), step.versionId);
+      }
       if (step.service === 'agora' && step.type === 'skill') {
         // An agent version pins a skill by name.
         const { name } = filled(step.request, results) as { name: string };
@@ -506,6 +510,40 @@ export class PlanApplicationsService {
         );
         return;
       }
+      case 'agora/council':
+      case 'kairos/workflow':
+      case 'themis/policy-set': {
+        const { version, ...body } = request as {
+          version?: Record<string, unknown>;
+        };
+        await this.versioned(
+          entity,
+          step,
+          { principal, token },
+          step.type as VersionedKind,
+          projectId,
+          body,
+          version,
+        );
+        return;
+      }
+      case 'episteme/resource': {
+        const personId = await this.gateway.personOf(token, org, principal.sub);
+        if (!personId) {
+          throw new ApplicationError(
+            "You're not a person of the organization in Polis, so you can't be the knowledge resource's steward.",
+            'APPLICATION_INVALID',
+          );
+        }
+        step.resourceId = await this.gateway.createKnowledgeResource(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          { ...request, stewards: [{ role: 'owner', personId }] },
+        );
+        return;
+      }
       case 'proxenos/repository': {
         const { installationId, ...repository } = request as {
           installationId: string;
@@ -537,6 +575,53 @@ export class PlanApplicationsService {
           'APPLICATION_INVALID',
         );
     }
+  }
+
+  /**
+   * A council, workflow or policy set, then its first version, published:
+   * each recorded as it comes back, so a resume goes on from there.
+   */
+  private async versioned(
+    entity: PlanApplicationEntity,
+    step: StepRecord,
+    { principal, token }: Caller,
+    kind: VersionedKind,
+    projectId: string | null,
+    body: Record<string, unknown>,
+    version: Record<string, unknown> | undefined,
+  ): Promise<void> {
+    const org = entity.organizationId;
+    if (!step.resourceId) {
+      step.resourceId = await this.gateway.createVersioned(
+        token,
+        principal.sub,
+        org,
+        kind,
+        projectId,
+        body,
+      );
+      await this.record(entity);
+    }
+    if (!version) return;
+    if (!step.versionId) {
+      step.versionId = await this.gateway.createVersionOf(
+        token,
+        org,
+        kind,
+        projectId,
+        step.resourceId,
+        version,
+      );
+      await this.record(entity);
+    }
+    await this.gateway.publishVersionOf(
+      token,
+      org,
+      kind,
+      projectId,
+      step.resourceId,
+      step.versionId,
+    );
   }
 
   /**

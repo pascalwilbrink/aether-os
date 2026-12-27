@@ -1,0 +1,39 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: StarterKit
+metadata:
+  name: release-review
+  displayName: "Release reviews"
+  description: "Two reviewer agents under guardrails, a council of them, a release checklist in the project's knowledge, and a workflow that reviews a release and asks a person to approve it."
+  version: 1.0.0
+  category: reviews
+  tags: [agent, council, policy, workflow, knowledge, review]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  dependencies:
+    - key: guard
+      ref: "template:release-review-policy@^1"
+      inherit: [product]
+    - key: lead
+      ref: "template:release-review-agent@^1"
+      inherit: [product, modelProvider, model]
+      with:
+        name: "{{product}} release lead"
+        role: Whether the release as a whole is ready, weighing what the reviewer finds.
+    - key: reviewer
+      ref: "template:release-review-agent@^1"
+      inherit: [product, modelProvider, model]
+      with:
+        name: "{{product}} release reviewer"
+        role: The changes, tests, migrations and security of the release, against the checklist.
+    - key: council
+      ref: "template:release-review-council@^1"
+      inherit: [product]
+    - key: checklist
+      ref: "template:release-review-checklist@^1"
+      inherit: [product]
+    - key: workflow
+      ref: "template:release-review-workflow@^1"
+      inherit: [product]
+  requires:
+    archeion: ^1.0.0

@@ -111,7 +111,7 @@ describe('applicationSteps', () => {
       }),
     ).toThrow(/nothing to link/);
     expect(() =>
-      applicationSteps(plan([step('x', 'themis', 'policy-set')]), {}),
+      applicationSteps(plan([step('x', 'kriterion', 'suite')]), {}),
     ).toThrow(/can't apply/);
   });
 });

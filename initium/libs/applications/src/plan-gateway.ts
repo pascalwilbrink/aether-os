@@ -3,11 +3,19 @@ import type { ArcheionApi } from '@initium/core';
 export type ProvisioningPlan = ArcheionApi.ProvisioningPlanResponse;
 
 /**
+ * Resources made in versions, like agents: the resource, a draft version,
+ * then publishing it. Councils (Agora), workflows (Kairos, in a project) and
+ * policy sets (Themis; a `project` set in a project).
+ */
+export type VersionedKind = 'council' | 'workflow' | 'policy-set';
+
+/**
  * The services a provisioning plan is applied through, every call with the
  * person's own token (each checks its own permissions): Archeion (the
- * plan), Agora (agents and their first versions, skills), Hephaestus (the setup
- * task, task templates), Ergon (work templates), Proxenos (the repository
- * link) and Polis (the setup task's
+ * plan), Agora (agents and their first versions, skills, councils),
+ * Hephaestus (the setup task, task templates), Ergon (work templates),
+ * Kairos (automations, workflows), Themis (policy sets), Episteme (knowledge
+ * resources), Proxenos (the repository link) and Polis (the setup task's
  * service account's project role; departments, teams and projects go
  * through `PolisGateway`). Refusals are problems with the owner's status and code
  * (`upstreamCall`). An interface, so tests use a fake.
@@ -158,5 +166,64 @@ export abstract class PlanGateway {
     principal: string,
     organizationId: string,
     account: { name: string; description: string },
+  ): Promise<string>;
+
+  /**
+   * A council, workflow or policy set, without a version yet; its ID. None
+   * of them has an idempotency key: an active one `principal` made with the
+   * same key (a council's) or name (in the project, for a workflow or a
+   * project's policy set) is taken over, so a step whose answer was lost
+   * doesn't make a second.
+   */
+  abstract createVersioned(
+    token: string,
+    principal: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    body: Record<string, unknown>,
+  ): Promise<string>;
+
+  /** A draft version of it; its ID. */
+  abstract createVersionOf(
+    token: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    resourceId: string,
+    body: Record<string, unknown>,
+  ): Promise<string>;
+
+  /**
+   * Publishing it (a policy set's is checked by OPA first); publishing a
+   * published version again changes nothing.
+   */
+  abstract publishVersionOf(
+    token: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    resourceId: string,
+    versionId: string,
+  ): Promise<void>;
+
+  /** The Polis person linked to the Pistis user, or null. */
+  abstract personOf(
+    token: string,
+    organizationId: string,
+    userId: string,
+  ): Promise<string | null>;
+
+  /**
+   * A knowledge resource of the project in Episteme, its first version a
+   * draft; its ID. Episteme has no idempotency key: one `principal` made in
+   * the project with the same title is taken over.
+   */
+  abstract createKnowledgeResource(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
   ): Promise<string>;
 }

@@ -373,6 +373,152 @@ describe('Plan applications (e2e)', () => {
     ]);
   });
 
+  it('makes a plan’s policy set, council, workflow and knowledge, versions published and pinned', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const [project, builder] = plan().steps;
+    const inProject = '$ref:steps.project.id';
+    const p = plan({
+      steps: [
+        project,
+        {
+          key: 'guard',
+          service: 'themis',
+          type: 'policy-set',
+          request: {
+            name: 'Guardrails',
+            scope: 'agent',
+            version: {
+              modules: [{ path: 'p.rego', content: 'package policy' }],
+            },
+          },
+          dependsOn: [],
+          projectId: null,
+        },
+        {
+          ...builder,
+          request: {
+            name: 'site-builder',
+            description: 'Builds it',
+            version: {
+              instructions: 'Build.',
+              policySetVersionId: '$ref:steps.guard.versionId',
+            },
+          },
+          dependsOn: ['guard'],
+        },
+        {
+          key: 'council',
+          service: 'agora',
+          type: 'council',
+          request: {
+            key: 'site-council',
+            name: 'Site council',
+            description: '',
+            version: {
+              facilitator: { agentId: '$ref:steps.builder.id' },
+              members: [],
+            },
+          },
+          dependsOn: ['builder'],
+          projectId: null,
+        },
+        {
+          key: 'workflow',
+          service: 'kairos',
+          type: 'workflow',
+          request: {
+            name: 'Review',
+            version: { definition: { start: 'end', steps: {} } },
+          },
+          dependsOn: ['project'],
+          projectId: inProject,
+        },
+        {
+          key: 'checklist',
+          service: 'episteme',
+          type: 'resource',
+          request: {
+            knowledgeType: 'procedure',
+            title: 'Checklist',
+            content: '# Checklist',
+          },
+          dependsOn: ['project'],
+          projectId: inProject,
+        },
+      ],
+    } as Partial<ProvisioningPlan>);
+    owners.add(p);
+
+    // Themis doesn't answer the policy set's publishing: the step stops
+    // with the set and its version recorded.
+    owners.down('publishVersionOf');
+    const resume = (id: string) =>
+      olga
+        .post(`/v1/organizations/${ORG}/plan-applications/${id}/resume`)
+        .expect(200);
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    expect(stopped.body.steps[1]).toMatchObject({
+      key: 'guard',
+      status: 'failed',
+    });
+
+    // Resumed, it publishes that version (no second set or version), then
+    // stops at the knowledge: Olga isn't a person of the organization yet.
+    const again = await resume(stopped.body.id);
+    expect(again.body.status).toBe('stopped');
+    expect(
+      again.body.steps.find((s: { key: string }) => s.key === 'checklist'),
+    ).toMatchObject({
+      status: 'failed',
+      error: { code: 'APPLICATION_INVALID' },
+    });
+    const person = uuidv7();
+    owners.persons.set(OLGA, person);
+    const resumed = await resume(stopped.body.id);
+    const site = polis.groups.find((g) => g.slug === 'site')!;
+    const guard = owners.versioned.find((v) => v.kind === 'policy-set')!;
+    expect(resumed.body.status).toBe('completed');
+
+    expect(
+      owners.versioned.map((v) => [
+        v.kind,
+        v.projectId,
+        v.createdBy,
+        v.versions.map((version) => version.published),
+      ]),
+    ).toEqual([
+      ['policy-set', null, OLGA, [true]],
+      ['council', null, OLGA, [true]],
+      ['workflow', site.id, OLGA, [true]],
+    ]);
+    // The policy set's request without its version; the agent pins it.
+    expect(guard.body).toEqual({ name: 'Guardrails', scope: 'agent' });
+    expect(owners.versions[0].body.policySetVersionId).toBe(
+      guard.versions[0].id,
+    );
+    const council = owners.versioned.find((v) => v.kind === 'council')!;
+    expect(council.versions[0].body.facilitator).toEqual({
+      agentId: owners.agents[0].id,
+    });
+    expect(owners.knowledge).toEqual([
+      {
+        id: expect.any(String),
+        projectId: site.id,
+        createdBy: OLGA,
+        body: {
+          knowledgeType: 'procedure',
+          title: 'Checklist',
+          content: '# Checklist',
+          stewards: [{ role: 'owner', personId: person }],
+        },
+      },
+    ]);
+  });
+
   it('stops at a refused step and resumes from it', async () => {
     const olga = await asPerson(app, OLGA, ORG);
     const p = plan();

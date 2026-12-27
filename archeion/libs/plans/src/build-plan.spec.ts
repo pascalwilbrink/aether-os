@@ -285,5 +285,39 @@ describe('buildPlan', () => {
         ],
       });
     });
+
+    it('puts a project policy set in the plan’s project, and no other', () => {
+      const policySet = (key: string, scope: string) => ({
+        key,
+        origin: key,
+        service: 'themis' as const,
+        type: 'policy-set',
+        request: { name: key, scope },
+        dependsOn: [],
+      });
+      const plan = buildPlan(
+        composition(
+          [policySet('org', 'organization'), policySet('mine', 'project')],
+          false,
+        ),
+        root,
+        {},
+        null,
+        { projectId },
+      );
+      if ('problems' in plan) throw new Error(JSON.stringify(plan.problems));
+      expect(plan.steps.map((step) => [step.key, step.projectId])).toEqual([
+        ['org', null],
+        ['mine', projectId],
+      ]);
+      const alone = buildPlan(
+        composition([policySet('org', 'organization')], false),
+        root,
+        {},
+        null,
+        {},
+      );
+      expect('problems' in alone).toBe(false);
+    });
   });
 });

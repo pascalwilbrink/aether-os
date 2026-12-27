@@ -468,7 +468,7 @@ export interface components {
             /** @description The plan's step key; `repository` for the repository link. */
             key: string;
             /** @enum {string} */
-            service: "polis" | "agora" | "hephaestus" | "proxenos" | "kairos" | "ergon";
+            service: "polis" | "agora" | "hephaestus" | "proxenos" | "kairos" | "ergon" | "themis" | "episteme";
             type: string;
             status: components["schemas"]["ApplicationStepStatus"];
             /** @description What it made (the department, team, project, agent, automation, task or repository link); null until it's done. */

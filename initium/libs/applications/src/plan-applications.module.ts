@@ -46,6 +46,8 @@ import { PlanGateway } from './plan-gateway.js';
         hephaestusUrl: config.get('HEPHAESTUS_URL', { infer: true }),
         proxenosUrl: config.get('PROXENOS_URL', { infer: true }),
         ergonUrl: config.get('ERGON_URL', { infer: true }),
+        themisUrl: config.get('THEMIS_URL', { infer: true }),
+        epistemeUrl: config.get('EPISTEME_URL', { infer: true }),
         pistisUrl: config.get('PISTIS_URL', { infer: true }),
         timeoutMs: config.get('UPSTREAM_TIMEOUT_MS', { infer: true }),
       }),

@@ -173,6 +173,9 @@ describe("plans", () => {
       /editor/,
     );
     expect(stepLabel({ service: "agora", type: "skill" })).toMatch(/Skill/);
+    expect(stepLabel({ service: "themis", type: "policy-set" })).toMatch(
+      /Policy set/,
+    );
     expect(stepLabel({ service: "x", type: "y" })).toBe("x y");
     expect(stepName({ title: "Set up", name: "" })).toBe("Set up");
     expect(stepName({})).toBeNull();

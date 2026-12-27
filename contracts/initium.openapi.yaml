@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -621,7 +621,7 @@ components:
         key:
           type: string
           description: "The plan's step key; `repository` for the repository link."
-        service: { type: string, enum: [polis, agora, hephaestus, proxenos, kairos, ergon] }
+        service: { type: string, enum: [polis, agora, hephaestus, proxenos, kairos, ergon, themis, episteme] }
         type: { type: string }
         status: { $ref: "#/components/schemas/ApplicationStepStatus" }
         resourceId:

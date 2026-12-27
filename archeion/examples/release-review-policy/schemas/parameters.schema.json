@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Release review guardrails",
+  "type": "object",
+  "properties": {
+    "product": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What's released, e.g. Invoicing."
+    },
+    "deniedTools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [
+        "execute_command",
+        "write_file",
+        "delete_file"
+      ],
+      "description": "The tools a reviewer may never call."
+    }
+  },
+  "required": [
+    "product"
+  ],
+  "additionalProperties": false
+}

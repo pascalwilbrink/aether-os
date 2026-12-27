@@ -91,7 +91,15 @@ export type ApplicationStep = {
    * The plan's step key; `repository` for the repository link.
    */
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos' | 'ergon';
+  service:
+    | 'polis'
+    | 'agora'
+    | 'hephaestus'
+    | 'proxenos'
+    | 'kairos'
+    | 'ergon'
+    | 'themis'
+    | 'episteme';
   type: string;
   status: ApplicationStepStatus;
   /**

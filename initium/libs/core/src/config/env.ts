@@ -40,6 +40,8 @@ export const zEnv = z.object({
   HEPHAESTUS_URL: z.url({ protocol: /^https?$/ }).optional(),
   PROXENOS_URL: z.url({ protocol: /^https?$/ }).optional(),
   ERGON_URL: z.url({ protocol: /^https?$/ }).optional(),
+  THEMIS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  EPISTEME_URL: z.url({ protocol: /^https?$/ }).optional(),
   /**
    * Pistis's API (not its issuer): the service account a plan's setup task
    * runs as, made with the person's token; without it, applying a kit that

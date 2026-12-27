@@ -1,0 +1,25 @@
+name: >-
+  Review a release of {{product}}
+description: >-
+  The reviewer checks the release against the checklist, then a person
+  decides whether it goes out.
+version:
+  definition:
+    start: review
+    steps:
+      review:
+        type: task
+        task:
+          agentId: '{{ref "reviewer" "id"}}'
+          title: Review the {{product}} release
+          instructions: |
+            Review the release of {{product}} against the project's release
+            checklist. List what blocks it, with evidence, then what
+            doesn't.
+        next: approve
+      approve:
+        type: approval
+        title: Release {{product}}?
+        instructions: Read the review, then approve the release or reject it.
+        timeout: P7D
+        next: null

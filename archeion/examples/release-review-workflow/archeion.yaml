@@ -1,0 +1,20 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: release-review-workflow
+  displayName: "A release review workflow"
+  description: "A workflow in the project: the kit's reviewer reviews a release, then a person approves it."
+  version: 1.0.0
+  category: reviews
+  tags: [workflow, review]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with a `reviewer` step (release-review).
+  resource:
+    service: kairos
+    type: workflow
+    key: workflow
+    request: templates/request.yaml.hbs
+  requires:
+    archeion: ^1.0.0

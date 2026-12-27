@@ -3,7 +3,15 @@ import type { ProvisioningPlan } from './plan-gateway.js';
 /** What an application does at one step, and how far it got. */
 export interface StepRecord {
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos' | 'ergon';
+  service:
+    | 'polis'
+    | 'agora'
+    | 'hephaestus'
+    | 'proxenos'
+    | 'kairos'
+    | 'ergon'
+    | 'themis'
+    | 'episteme';
   type: string;
   /** The plan's request, `$ref:steps.<key>.id` still in it. */
   request: Record<string, unknown>;
@@ -11,7 +19,11 @@ export interface StepRecord {
   projectId: string | null;
   status: 'pending' | 'done' | 'failed';
   resourceId: string | null;
-  /** An agent's first version, once made (before it's published). */
+  /**
+   * The first version of an agent, council, workflow or policy set, once
+   * made (before it's published); a later step refers to it as
+   * `$ref:steps.<key>.versionId`.
+   */
   versionId: string | null;
   error: { status: number; code: string; detail: string } | null;
 }
@@ -24,10 +36,12 @@ const REF = /^\$ref:steps\.([^.]+(?:\.[^.]+)*)\.id$/;
 const FIELD_REF = /^\$ref:steps\.(.+)\.([A-Za-z][A-Za-z0-9_]*)$/;
 const APPLIED: Record<string, string[]> = {
   polis: ['department', 'team', 'project'],
-  agora: ['agent', 'skill'],
+  agora: ['agent', 'skill', 'council'],
   hephaestus: ['task', 'task-template'],
-  kairos: ['automation'],
+  kairos: ['automation', 'workflow'],
   ergon: ['work-template'],
+  themis: ['policy-set'],
+  episteme: ['resource'],
 };
 
 /** The step a value refers to, or null. */

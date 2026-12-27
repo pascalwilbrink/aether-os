@@ -1,0 +1,19 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: release-review-checklist
+  displayName: "A release checklist"
+  description: "A procedure in the project's governed knowledge (Episteme): what a release is checked for. A draft for people to review and publish."
+  version: 1.0.0
+  category: reviews
+  tags: [knowledge, procedure, review]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  resource:
+    service: episteme
+    type: resource
+    key: checklist
+    request: templates/request.yaml.hbs
+  requires:
+    archeion: ^1.0.0

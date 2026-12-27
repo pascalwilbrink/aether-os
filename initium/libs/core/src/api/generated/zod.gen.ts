@@ -90,6 +90,8 @@ export const zApplicationStep = z.object({
     'proxenos',
     'kairos',
     'ergon',
+    'themis',
+    'episteme',
   ]),
   type: z.string(),
   status: zApplicationStepStatus,

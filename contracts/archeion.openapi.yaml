@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -1532,7 +1532,7 @@ components:
         type:
           type: string
           pattern: "^[a-z][a-z-]{0,40}$"
-          description: "The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon) for now (`../docs/archeion.md`, Resource types)."
+          description: "The resource: `department`, `team`, `project` (Polis), `agent`, `skill`, `council` (Agora), `automation`, `workflow` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon), `policy-set` (Themis), `resource` (Episteme) for now (`../docs/archeion.md`, Resource types)."
         key:
           type: string
           minLength: 1
@@ -1874,7 +1874,7 @@ components:
         service: { $ref: "#/components/schemas/ResourceService" }
         type:
           type: string
-          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project)."
+          description: "`polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`), `council` (its create request, with `version`, its first version, published when applied); `kairos`: `automation` (in the step's project), `workflow` (in the step's project, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project); `themis`: `policy-set` (a policy set without `projectId`, a `project` set in the step's project, with `version`, its first version, checked and published when applied; its result's `versionId` is what an agent version pins); `episteme`: `resource` (a knowledge resource of the step's project without `projectId`, `departmentId` and `stewards`: the person applying the plan is its owner steward; its first version stays a draft)."
         request:
           type: object
           additionalProperties: true

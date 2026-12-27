@@ -75,6 +75,27 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', 'zod'],
   },
+  // Themis's and Episteme's APIs: only their Zod schemas, which rendered
+  // policy set and knowledge resource requests are checked against
+  // (libs/rendering). Archeion never calls them.
+  {
+    input: 'node_modules/@aether-os/contracts/themis.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/themis/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', 'zod'],
+  },
+  {
+    input: 'node_modules/@aether-os/contracts/episteme.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/episteme/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', 'zod'],
+  },
   // Loculus's API: a typed HTTP client for the organization's own files,
   // where packages are kept (libs/packages, LoculusPackageStore).
   {

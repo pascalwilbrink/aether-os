@@ -16,6 +16,7 @@ bus: true
 calls:
   - agora
   - archeion
+  - episteme
   - ergon
   - hephaestus
   - kairos
@@ -23,3 +24,4 @@ calls:
   - polis
   - proxenos
   - pylon
+  - themis

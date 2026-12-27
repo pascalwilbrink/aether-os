@@ -1,0 +1,20 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: release-review-council
+  displayName: "A release review council"
+  description: "A council of the kit's lead (facilitator) and reviewer, deliberating on a release."
+  version: 1.0.0
+  category: reviews
+  tags: [council, review]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with `lead` and `reviewer` steps (release-review).
+  resource:
+    service: agora
+    type: council
+    key: council
+    request: templates/request.yaml.hbs
+  requires:
+    archeion: ^1.0.0

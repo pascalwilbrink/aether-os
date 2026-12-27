@@ -228,7 +228,7 @@ export type ResourceService =
 export type ResourceSpec = {
   service: ResourceService;
   /**
-   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon) for now (`../docs/archeion.md`, Resource types).
+   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill`, `council` (Agora), `automation`, `workflow` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon), `policy-set` (Themis), `resource` (Episteme) for now (`../docs/archeion.md`, Resource types).
    */
   type: string;
   /**
@@ -538,7 +538,7 @@ export type PlanStep = {
   origin: string;
   service: ResourceService;
   /**
-   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project).
+   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`), `council` (its create request, with `version`, its first version, published when applied); `kairos`: `automation` (in the step's project), `workflow` (in the step's project, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project); `themis`: `policy-set` (a policy set without `projectId`, a `project` set in the step's project, with `version`, its first version, checked and published when applied; its result's `versionId` is what an agent version pins); `episteme`: `resource` (a knowledge resource of the step's project without `projectId`, `departmentId` and `stewards`: the person applying the plan is its owner steward; its first version stays a draft).
    */
   type: string;
   /**

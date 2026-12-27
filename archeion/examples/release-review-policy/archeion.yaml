@@ -1,0 +1,19 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: release-review-policy
+  displayName: "Release review guardrails"
+  description: "An agent policy set for reviewers: they read and comment, and never run a shell or push."
+  version: 1.0.0
+  category: reviews
+  tags: [policy, review]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  resource:
+    service: themis
+    type: policy-set
+    key: guard
+    request: templates/request.yaml.hbs
+  requires:
+    archeion: ^1.0.0

@@ -214,6 +214,11 @@ export function stepLabel(step: { service: string; type: string }): string {
     "kairos/automation": "Automation in the project",
     "hephaestus/task-template": "Task template in the project",
     "ergon/work-template": "Work template in the project",
+    "agora/council": "Council, its first version published",
+    "kairos/workflow": "Workflow in the project, its first version published",
+    "themis/policy-set": "Policy set, its first version checked and published",
+    "episteme/resource":
+      "Knowledge in the project, a draft for review, with you as its owner",
     "polis/project-role":
       "The setup task’s service account made an editor of the project",
   };

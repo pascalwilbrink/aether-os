@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: release-review-agent
+  displayName: "A release reviewer"
+  description: "An agent and its first version, pinning the kit's guardrails (guard)."
+  version: 1.0.0
+  category: reviews
+  tags: [agent, review]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Only in a kit with a `guard` step (release-review): its version pins
+  # that policy set's version.
+  resource:
+    service: agora
+    type: agent
+    key: agent
+    request: templates/request.yaml.hbs
+  requires:
+    archeion: ^1.0.0
