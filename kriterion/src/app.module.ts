@@ -71,7 +71,17 @@ import { SuitesModule } from '@kriterion/suites';
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot({
+      // An evaluation's results carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'evaluation_results',
+          childColumns: ['evaluation_id'],
+          parent: 'evaluations',
+          parentColumns: ['id'],
+        },
+      ],
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

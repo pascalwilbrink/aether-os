@@ -53,7 +53,7 @@ export type RolesResponse = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'ORGANIZATION_SLUG_TAKEN' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_SLUG_TAKEN' | 'MEMBERSHIP_EXISTS' | 'PROJECT_ARCHIVED' | 'PROJECT_MEMBERSHIP_EXISTS' | 'PROJECT_MEMBER_NOT_IN_ORGANIZATION' | 'PROJECT_ROLE_EXCEEDS_CAP' | 'DEPARTMENT_SLUG_TAKEN' | 'DEPARTMENT_ARCHIVED' | 'DEPARTMENT_HAS_PROJECTS' | 'PERSON_EMAIL_TAKEN' | 'TEAM_SLUG_TAKEN' | 'TEAM_ARCHIVED' | 'TEAM_MEMBER_EXISTS' | 'LAST_OWNER' | 'INVITATION_PENDING' | 'INVITATION_NOT_PENDING' | 'PERSON_HAS_ACCESS' | 'ORGANIZATION_DELETED' | 'CONFIRMATION_MISMATCH';
+export type DomainErrorCode = 'ORGANIZATION_SLUG_TAKEN' | 'ORGANIZATION_SUSPENDED' | 'PROJECT_SLUG_TAKEN' | 'MEMBERSHIP_EXISTS' | 'PROJECT_ARCHIVED' | 'PROJECT_MEMBERSHIP_EXISTS' | 'PROJECT_MEMBER_NOT_IN_ORGANIZATION' | 'PROJECT_ROLE_EXCEEDS_CAP' | 'DEPARTMENT_SLUG_TAKEN' | 'DEPARTMENT_ARCHIVED' | 'DEPARTMENT_HAS_PROJECTS' | 'PERSON_EMAIL_TAKEN' | 'TEAM_SLUG_TAKEN' | 'TEAM_ARCHIVED' | 'TEAM_MEMBER_EXISTS' | 'LAST_OWNER' | 'INVITATION_PENDING' | 'INVITATION_NOT_PENDING' | 'PERSON_HAS_ACCESS' | 'ORGANIZATION_DELETED' | 'CONFIRMATION_MISMATCH' | 'PROJECT_NOT_ARCHIVED';
 
 /**
  * Problem details for a business-rule violation.
@@ -2854,6 +2854,76 @@ export type CreateProjectResponses = {
 };
 
 export type CreateProjectResponse = CreateProjectResponses[keyof CreateProjectResponses];
+
+export type DeleteProjectData = {
+    body?: never;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
+    path: {
+        organizationId: string;
+        projectId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/projects/{projectId}';
+};
+
+export type DeleteProjectErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
+};
+
+export type DeleteProjectError = DeleteProjectErrors[keyof DeleteProjectErrors];
+
+export type DeleteProjectResponses = {
+    /**
+     * Deleted
+     */
+    204: void;
+};
+
+export type DeleteProjectResponse = DeleteProjectResponses[keyof DeleteProjectResponses];
 
 export type GetProjectData = {
     body?: never;

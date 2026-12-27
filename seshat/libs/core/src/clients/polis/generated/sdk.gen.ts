@@ -60,9 +60,12 @@ import type {
   DeletePersonData,
   DeletePersonErrors,
   DeletePersonResponses,
+  DeleteProjectData,
+  DeleteProjectErrors,
   DeleteProjectMembershipData,
   DeleteProjectMembershipErrors,
   DeleteProjectMembershipResponses,
+  DeleteProjectResponses,
   GetAgentPlacementData,
   GetAgentPlacementErrors,
   GetAgentPlacementResponses,
@@ -985,6 +988,30 @@ export const createProject = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * Deletes an archived project for good (`../docs/deletion.md`):
+ * archive it first (`PROJECT_NOT_ARCHIVED` otherwise), which is the
+ * pause, so there's no grace period. Polis deletes the project and its
+ * project memberships and publishes `project.deleted`; every service
+ * then deletes what it keeps for the project and reports
+ * `tenant-purge.completed`. Only a person deletes one (a service
+ * account or session is 403). `If-Match` with the project's version.
+ * `204`, then `404`.
+ *
+ */
+export const deleteProject = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteProjectData, ThrowOnError>,
+): RequestResult<DeleteProjectResponses, DeleteProjectErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    DeleteProjectResponses,
+    DeleteProjectErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}',
+    ...options,
   });
 
 export const getProject = <ThrowOnError extends boolean = false>(

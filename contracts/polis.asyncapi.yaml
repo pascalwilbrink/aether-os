@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Polis events
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Events Polis publishes to the `polis.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -51,6 +51,7 @@ channels:
       organizationDeleted: { $ref: "#/components/messages/organizationDeleted" }
       projectCreated: { $ref: "#/components/messages/projectCreated" }
       projectArchived: { $ref: "#/components/messages/projectArchived" }
+      projectDeleted: { $ref: "#/components/messages/projectDeleted" }
       membershipGranted: { $ref: "#/components/messages/membershipGranted" }
       membershipRoleChanged:
         { $ref: "#/components/messages/membershipRoleChanged" }
@@ -92,6 +93,7 @@ operations:
       - $ref: "#/channels/polisEvents/messages/organizationReactivated"
       - $ref: "#/channels/polisEvents/messages/projectCreated"
       - $ref: "#/channels/polisEvents/messages/projectArchived"
+      - $ref: "#/channels/polisEvents/messages/projectDeleted"
       - $ref: "#/channels/polisEvents/messages/membershipGranted"
       - $ref: "#/channels/polisEvents/messages/membershipRoleChanged"
       - $ref: "#/channels/polisEvents/messages/membershipRevoked"
@@ -199,6 +201,19 @@ components:
             properties:
               eventType: { const: project.archived }
               payload: { $ref: "#/components/schemas/ProjectArchived" }
+    projectDeleted:
+      name: project.deleted
+      summary: >-
+        An archived project was deleted (`../docs/deletion.md`): every
+        service deletes what it keeps for it (Krepis's `TenantPurgeModule`)
+        and publishes `tenant-purge.completed` with the project.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: project.deleted }
+              payload: { $ref: "#/components/schemas/ProjectDeleted" }
     membershipGranted:
       name: membership.granted
       summary: A principal became a member of an organization.
@@ -568,6 +583,13 @@ components:
       properties:
         departmentId: { $ref: "#/components/schemas/Uuid" }
     ProjectArchived: { $ref: "#/components/schemas/ProjectChanged" }
+    ProjectDeleted:
+      type: object
+      additionalProperties: false
+      required: [organizationId, projectId]
+      properties:
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        projectId: { $ref: "#/components/schemas/Uuid" }
     ProjectChanged:
       type: object
       additionalProperties: false

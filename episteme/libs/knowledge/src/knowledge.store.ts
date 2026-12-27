@@ -270,6 +270,24 @@ export class KnowledgeStore {
   }
 
   /**
+   * Queues every file attached to a project's resources, before a
+   * project's purge deletes their rows (docs/deletion.md): they're the
+   * organization's files in Loculus, which only deletes a project's own.
+   */
+  async queueProjectFiles(projectId: string): Promise<void> {
+    await this.resources.manager.query(
+      `INSERT INTO knowledge_file_deletions
+              (file_id, organization_id, requested_at, attempts, last_error, next_attempt_at)
+       SELECT DISTINCT a.file_id, a.organization_id, now(), 0, NULL, now()
+         FROM knowledge_attachments a
+         JOIN knowledge_resources r ON r.id = a.resource_id
+        WHERE r.project_id = $1
+       ON CONFLICT (file_id) DO NOTHING`,
+      [projectId],
+    );
+  }
+
+  /**
    * Queues the files of these (removed) attachments that no attachment
    * refers to any more, for `KnowledgeFileSweeper` to delete in Loculus.
    */

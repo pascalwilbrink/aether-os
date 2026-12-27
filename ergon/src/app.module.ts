@@ -108,7 +108,65 @@ export const KAIROS_SUBSCRIPTIONS = [
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot({
+      // A work item's parts carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'work_activity',
+          childColumns: ['work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_artifact_links',
+          childColumns: ['work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_assignments',
+          childColumns: ['work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_comments',
+          childColumns: ['work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_comment_revisions',
+          childColumns: ['comment_id'],
+          parent: 'work_comments',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_dependencies',
+          childColumns: ['from_work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_dependencies',
+          childColumns: ['to_work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_executions',
+          childColumns: ['work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'work_handoffs',
+          childColumns: ['work_item_id'],
+          parent: 'work_items',
+          parentColumns: ['id'],
+        },
+      ],
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

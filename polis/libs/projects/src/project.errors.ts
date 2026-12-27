@@ -14,3 +14,12 @@ export class ProjectSlugTakenError extends DomainError {
     );
   }
 }
+
+export class ProjectNotArchivedError extends DomainError {
+  constructor(projectId: string) {
+    super(
+      `Project ${projectId} must be archived before it's deleted.`,
+      'PROJECT_NOT_ARCHIVED',
+    );
+  }
+}

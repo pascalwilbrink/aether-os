@@ -75,7 +75,47 @@ export const SESHAT_SUBSCRIPTIONS = [
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot({
+      // A resource's versions, reviews, files, links and record carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'knowledge_versions',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_reviews',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_attachments',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_audit',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_relationships',
+          childColumns: ['from_resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_relationships',
+          childColumns: ['to_resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+      ],
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

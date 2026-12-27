@@ -320,6 +320,14 @@ export interface ProjectCreated {
 }
 
 /**
+ * Payload of `project.deleted`.
+ */
+export interface ProjectDeleted {
+  organizationId: string;
+  projectId: string;
+}
+
+/**
  * Payload of `project.department-changed`.
  */
 export interface ProjectDepartmentChanged {
@@ -402,6 +410,7 @@ export interface PolisEventPayloads {
   'project-membership.role-changed': ProjectMembershipRoleChanged;
   'project.archived': ProjectArchived;
   'project.created': ProjectCreated;
+  'project.deleted': ProjectDeleted;
   'project.department-changed': ProjectDepartmentChanged;
   'team-member.added': TeamMemberAdded;
   'team-member.removed': TeamMemberRemoved;
@@ -440,6 +449,7 @@ export const POLIS_EVENT_TYPES = [
   'project-membership.role-changed',
   'project.archived',
   'project.created',
+  'project.deleted',
   'project.department-changed',
   'team-member.added',
   'team-member.removed',

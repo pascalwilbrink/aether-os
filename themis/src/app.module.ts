@@ -59,7 +59,17 @@ import { PolicySetsModule } from '@themis/policy-sets';
     }),
     // Deleting what it keeps of an organization or project Polis deleted
     // (docs/deletion.md), then telling Polis.
-    TenantPurgeModule.forRoot(),
+    TenantPurgeModule.forRoot({
+      // A policy set's versions carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'policy_set_versions',
+          childColumns: ['policy_set_id'],
+          parent: 'policy_sets',
+          parentColumns: ['id'],
+        },
+      ],
+    }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

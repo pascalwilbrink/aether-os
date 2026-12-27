@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.14.0
+  version: 0.15.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -1105,6 +1105,32 @@ paths:
               schema: { $ref: "#/components/schemas/ProjectResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [projects]
+      operationId: deleteProject
+      x-permission: "`project:manage` in that project; people only"
+      description: |
+        Deletes an archived project for good (`../docs/deletion.md`):
+        archive it first (`PROJECT_NOT_ARCHIVED` otherwise), which is the
+        pause, so there's no grace period. Polis deletes the project and its
+        project memberships and publishes `project.deleted`; every service
+        then deletes what it keeps for the project and reports
+        `tenant-purge.completed`. Only a person deletes one (a service
+        account or session is 403). `If-Match` with the project's version.
+        `204`, then `404`.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
 
   /v1/organizations/{organizationId}/projects/{projectId}/archive:
     parameters:
@@ -1642,6 +1668,7 @@ components:
         - PERSON_HAS_ACCESS
         - ORGANIZATION_DELETED
         - CONFIRMATION_MISMATCH
+        - PROJECT_NOT_ARCHIVED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:

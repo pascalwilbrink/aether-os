@@ -38,6 +38,7 @@ export const zDomainErrorCode = z.enum([
   'PERSON_HAS_ACCESS',
   'ORGANIZATION_DELETED',
   'CONFIRMATION_MISMATCH',
+  'PROJECT_NOT_ARCHIVED',
 ]);
 
 /**
@@ -1031,6 +1032,20 @@ export const zCreateProjectPath = z.object({
  * Created
  */
 export const zCreateProjectResponse = zProjectResponse;
+
+export const zDeleteProjectHeaders = z.object({
+  'If-Match': z.string().max(256).optional(),
+});
+
+export const zDeleteProjectPath = z.object({
+  organizationId: z.uuid(),
+  projectId: z.uuid(),
+});
+
+/**
+ * Deleted
+ */
+export const zDeleteProjectResponse = z.void();
 
 export const zGetProjectPath = z.object({
   organizationId: z.uuid(),

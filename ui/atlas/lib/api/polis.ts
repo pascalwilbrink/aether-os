@@ -497,6 +497,20 @@ export const archiveProject = (
     { method: "POST", headers: { "if-match": `"${version}"` } },
   );
 
+/** Deletes an archived project for good (`docs/deletion.md`): `204`. */
+export const deleteProject = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  version: number,
+) =>
+  call<void>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/projects/${projectId}`,
+    token,
+    { method: "DELETE", headers: { "if-match": `"${version}"` } },
+  );
+
 // --- Memberships: who may use the organization, with which roles ---
 
 const memberships = (organizationId: string) =>

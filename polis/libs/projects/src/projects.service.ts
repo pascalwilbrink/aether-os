@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 
@@ -15,6 +19,7 @@ import {
   type PolisEventPayloads,
   AccessControl,
   assertIfMatch,
+  TenantPurger,
 } from '@polis/core';
 import {
   DepartmentHasProjectsError,
@@ -29,6 +34,7 @@ import { nextProjectStatus } from './project-transitions.js';
 import { ProjectEntity } from './project.entity.js';
 import {
   ProjectArchivedError,
+  ProjectNotArchivedError,
   ProjectSlugTakenError,
 } from './project.errors.js';
 import { ProjectMapper } from './project.mapper.js';
@@ -50,6 +56,7 @@ export class ProjectsService {
     private readonly departments: DepartmentsService,
     private readonly events: PolisEvents,
     private readonly access: AccessControl,
+    private readonly purger: TenantPurger,
   ) {}
 
   @Transactional()
@@ -153,6 +160,38 @@ export class ProjectsService {
     }
 
     return this.mapper.toResponse(entity);
+  }
+
+  /**
+   * Deletes an archived project for good (docs/deletion.md): only a person,
+   * only once archived (the pause, so no grace period). Polis's own rows of
+   * it (its project memberships) go with Krepis's `TenantPurger`, then the
+   * project's row, and `project.deleted` tells every service to purge
+   * theirs. No tombstone: Mnemon's entry is the record, and the slug is free
+   * again.
+   */
+  @Transactional()
+  async delete(organizationId: string, projectId: string): Promise<void> {
+    const caller = this.access.principal();
+    if (caller.subType !== 'user' || caller.sessionId) {
+      throw new ForbiddenException('Only people delete projects');
+    }
+    await this.organizations.assertAcceptsWrites(organizationId);
+    const entity = await this.load(organizationId, projectId, true);
+    assertIfMatch(entity.version, `Project ${projectId}`);
+    if (entity.status !== 'archived') {
+      throw new ProjectNotArchivedError(projectId);
+    }
+    await this.purger.purge({ organizationId, projectId });
+    await this.projects.delete({ id: projectId });
+    await this.events.emit({
+      eventType: 'project.deleted',
+      aggregateId: projectId,
+      aggregateVersion: entity.version + 1,
+      organizationId,
+      projectId,
+      payload: { organizationId, projectId },
+    });
   }
 
   /**

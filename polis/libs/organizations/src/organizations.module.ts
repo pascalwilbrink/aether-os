@@ -65,6 +65,7 @@ import { OrganizationsService } from './organizations.service.js';
       }),
     },
   ],
-  exports: [OrganizationsService, OrganizationDeletionService],
+  // TenantPurger too: Polis's own rows of a deleted project (ProjectsService).
+  exports: [OrganizationsService, OrganizationDeletionService, TenantPurger],
 })
 export class OrganizationsModule {}

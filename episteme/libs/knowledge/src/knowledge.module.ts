@@ -44,6 +44,7 @@ import {
   KnowledgeFileSweeper,
   type FileSweepOptions,
 } from './knowledge-file-sweeper.js';
+import { KnowledgePurge } from './knowledge-purge.js';
 import { KnowledgeGovernanceController } from './knowledge-governance.controller.js';
 import { KnowledgeConversionService } from './knowledge-conversion.service.js';
 import { KnowledgeIndexingService } from './knowledge-indexing.service.js';
@@ -115,6 +116,7 @@ import {
     },
     KnowledgeAttachmentsService,
     KnowledgeFileSweeper,
+    KnowledgePurge,
     {
       // Attachments in Loculus with Episteme's own token (files:manage).
       provide: AttachmentFiles,

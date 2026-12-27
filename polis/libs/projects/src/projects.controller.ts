@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -70,6 +71,13 @@ export class ProjectsController {
   @ETag()
   archive(@Param() { organizationId, projectId }: ProjectParams) {
     return this.projects.archive(organizationId, projectId);
+  }
+
+  @Delete(':projectId')
+  @RequirePermission('project:manage', { project: 'projectId' })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  delete(@Param() { organizationId, projectId }: ProjectParams) {
+    return this.projects.delete(organizationId, projectId);
   }
 
   @Put(':projectId/department')

@@ -57,7 +57,7 @@ Rules:
 
 ### Polis (`polis.events`)
 
-**Published** since Polis's outbox landed, and **consumed by Hephaestus** (`hephaestus.polis-events`: the organization and project events, for its copy of their status); the contract is `../contracts/polis.asyncapi.yaml`, which is the source for these events from now on (membership payloads also carry `membershipId`). `organization.deleted` is published once an organization's grace period ends (`deletion.md`); not built yet: `project.deleted`. Project memberships are published as their own events (below), not as `membership.*` with a project scope.
+**Published** since Polis's outbox landed, and **consumed by Hephaestus** (`hephaestus.polis-events`: the organization and project events, for its copy of their status); the contract is `../contracts/polis.asyncapi.yaml`, which is the source for these events from now on (membership payloads also carry `membershipId`). `organization.deleted` is published once an organization's grace period ends, and `project.deleted` when an archived project is deleted (`deletion.md`); every service purges what it keeps for either (Krepis's `TenantPurgeModule`). Project memberships are published as their own events (below), not as `membership.*` with a project scope.
 
 | Event | Payload | Consumers |
 |---|---|---|

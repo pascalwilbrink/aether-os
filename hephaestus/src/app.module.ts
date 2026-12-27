@@ -143,6 +143,24 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
       ],
       references: [
         {
+          child: 'execution_knowledge',
+          childColumns: ['execution_id'],
+          parent: 'executions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'routine_runs',
+          childColumns: ['execution_id'],
+          parent: 'executions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'task_template_versions',
+          childColumns: ['template_id'],
+          parent: 'task_templates',
+          parentColumns: ['id'],
+        },
+        {
           child: 'execution_events',
           childColumns: ['execution_id'],
           parent: 'executions',
