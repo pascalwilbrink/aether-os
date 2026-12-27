@@ -463,6 +463,7 @@ describe('Compositions and renders (e2e)', () => {
       .expect(503);
   });
 
+  // The seed script runs twice as child processes: slow on CI's runners.
   it('seeds the examples, once, and composes them', async () => {
     await app.listen(0);
     const { port } = (
@@ -518,5 +519,5 @@ describe('Compositions and renders (e2e)', () => {
       slides.body.files.find((f: { path: string }) => f.path === 'slides.md')
         .content,
     ).toContain('theme: default\n');
-  });
+  }, 30_000);
 });
