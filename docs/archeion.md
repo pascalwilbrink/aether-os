@@ -291,7 +291,7 @@ A task can start from files rendered by an Archeion file template or a starter k
 - **The agent** is told what was scaffolded (the template or kit, its parameters as data, the files written, replaced and left, the commit) in a "Starting point" section of its prompt (`withStartingPoint`), and to build on those files rather than write them again.
 - **Failures:** Archeion refusing the render (`400`, `404`, `409`: parameters no longer valid, a version gone) or a refused conflict fails the execution without retrying (`scaffold_failed`, a new failure reason of executions and tasks); the token refused is `access_denied`; Archeion or Loculus not answering is a retryable infrastructure failure.
 - **Without a repository** (the presentation): the files are in the sandbox's `/workspace/app` for the run only; the task's deliverables say what comes out (a `file` deliverable such as the built slides, through `submit_file`), as for any task without a repository.
-- **Iris:** the new-task form's **Starting point** (Archeion's published file templates and starter kits, the parameters as JSON, the path), the template form's (placeholders allowed), and the task page's scaffold and what each execution's wrote.
+- **Iris:** the new-task form's **Starting point** (Archeion's published file templates and starter kits, the parameters a field each from the chosen version's JSON Schema, or as JSON, the path), the template form's (placeholders allowed), and the task page's scaffold and what each execution's wrote.
 
 ## Where it's used
 
