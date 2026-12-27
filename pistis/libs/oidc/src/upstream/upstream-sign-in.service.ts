@@ -22,6 +22,58 @@ interface PendingSignIn {
   nonce: string;
 }
 
+/**
+ * A sign-in an upstream provider completed: the identity, and what Pistis
+ * records of how it was done (`docs/mfa.md`, External providers).
+ */
+export interface UpstreamSignIn {
+  identity: SignInIdentity;
+  /** `fed`, plus `mfa` when the provider's own second factor counts. */
+  amr: string[];
+  /** Whose second factor counts after this provider. */
+  secondFactor: 'provider' | 'pistis';
+}
+
+/** RFC 8176 methods by kind: something known, something held, something one is. */
+const KNOWN = new Set(['pwd', 'pin', 'kba']);
+const HELD = new Set(['otp', 'hwk', 'swk', 'sms', 'tel', 'sc']);
+const INHERENT = new Set(['fpt', 'face', 'iris', 'retina', 'vbm']);
+
+/**
+ * Whether an upstream ID token says its provider used a second factor:
+ * `mfa` in its `amr`, methods of two kinds in it (`pwd` and `otp`, `hwk`
+ * and `fpt`…), or an `acr` the provider's configuration names.
+ */
+export function upstreamUsedMfa(
+  claims: { amr?: unknown; acr?: unknown },
+  mfaAcrValues: readonly string[],
+): boolean {
+  const amr = Array.isArray(claims.amr)
+    ? claims.amr.filter((value): value is string => typeof value === 'string')
+    : [];
+  if (amr.includes('mfa')) return true;
+  const kinds = [KNOWN, HELD, INHERENT].filter((kind) =>
+    amr.some((method) => kind.has(method)),
+  );
+  if (kinds.length >= 2) return true;
+  return typeof claims.acr === 'string' && mfaAcrValues.includes(claims.acr);
+}
+
+/**
+ * The `amr` Pistis records for a provider's sign-in: `fed`, plus `mfa` when
+ * the provider is trusted with second factors (`secondFactor: provider`)
+ * and its ID token says it used one.
+ */
+export function upstreamAmr(
+  claims: { amr?: unknown; acr?: unknown },
+  provider: Pick<UpstreamProviderConfig, 'secondFactor' | 'mfaAcrValues'>,
+): string[] {
+  return provider.secondFactor === 'provider' &&
+    upstreamUsedMfa(claims, provider.mfaAcrValues)
+    ? ['fed', 'mfa']
+    : ['fed'];
+}
+
 export interface UpstreamProvider {
   id: string;
   name: string;
@@ -38,7 +90,8 @@ export class UpstreamSignInError extends Error {}
  * Pistis is the upstream's relying party: authorization code with PKCE,
  * `state` and `nonce`, the ID token verified against the upstream's keys.
  * The result is an identity (`provider` = the configured id, `subject` =
- * the upstream `sub`) for `AccountsService.resolveSignIn`; upstream tokens
+ * the upstream `sub`) for `AccountsService.resolveSignIn`, with how the
+ * provider signed them in (`amr`, `acr`: `docs/mfa.md`); upstream tokens
  * are used for nothing else and never stored (docs/identity.md).
  *
  * The upstream redirects back to one fixed URL per provider,
@@ -116,6 +169,7 @@ export class UpstreamSignInService {
       nonce,
       code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
       code_challenge_method: 'S256',
+      ...(provider.acrValues ? { acr_values: provider.acrValues } : {}),
     });
   }
 
@@ -140,7 +194,7 @@ export class UpstreamSignInService {
     uid: string,
     providerId: string,
     query: URLSearchParams,
-  ): Promise<SignInIdentity> {
+  ): Promise<UpstreamSignIn> {
     const state = query.get('state') ?? undefined;
     const pending = state ? await this.findPending(state) : undefined;
     if (
@@ -181,11 +235,15 @@ export class UpstreamSignInService {
       }
 
       return {
-        provider: provider.id,
-        subject: claims.sub,
-        email: typeof claims.email === 'string' ? claims.email : null,
-        emailVerified: claims.email_verified === true,
-        displayName: typeof claims.name === 'string' ? claims.name : null,
+        identity: {
+          provider: provider.id,
+          subject: claims.sub,
+          email: typeof claims.email === 'string' ? claims.email : null,
+          emailVerified: claims.email_verified === true,
+          displayName: typeof claims.name === 'string' ? claims.name : null,
+        },
+        amr: upstreamAmr(claims as { amr?: unknown; acr?: unknown }, provider),
+        secondFactor: provider.secondFactor,
       };
     } catch (error) {
       this.logger.warn(

@@ -1,6 +1,6 @@
 # Multi-factor authentication
 
-**Status:** design (2026-12-27); steps 1 to 4 built (Build order: authenticator apps and recovery codes for password users, the second-factor page, the Security page, emails, rate limits, the operator's reset, `mfaEnabled`; then `auth_time` and `amr` on tokens and the fresh sign-in; then passkeys and security keys; then organizations requiring it), with the changes noted under Managing factors, Storage and Fresh sign-in. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
+**Status:** design (2026-12-27); steps 1 to 5 built (Build order: authenticator apps and recovery codes for password users, the second-factor page, the Security page, emails, rate limits, the operator's reset, `mfaEnabled`; then `auth_time` and `amr` on tokens and the fresh sign-in; then passkeys and security keys; then organizations requiring it; then external providers' own second factors), with the changes noted under Managing factors, Storage and Fresh sign-in. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
 
 Pistis is the only token issuer (`identity.md`), and its own password is the only credential it checks itself. A stolen or guessed password is today a whole account: every organization the person belongs to, as whatever role they hold there. This adds a second factor to Pistis's own sign-in, lets organizations require it, and puts when and how a person signed in on their tokens so services can ask for a recent, strong sign-in before what can't be undone.
 
@@ -59,6 +59,9 @@ The sign-in page (`GET /interaction/:uid`, `pages.ts`) stays one page per step, 
   - `provider` (the default): the provider's own MFA counts when its `amr` says so (`mfa`, `otp`, `hwk`, `swk`, `sms`…, or Entra ID's `acr`/`amr` values); Pistis's token says `fed` plus `mfa` then. Pistis can ask the provider for it (`acr_values`, where the provider honours it).
   - `pistis`: the provider's answer is a first factor, and Pistis asks for its own second factor after it, as after a password.
 - A person can't add Pistis factors while they only sign in through providers trusted with `provider`: their factors are the provider's business. Open question 3.
+- **Built (step 5):** each provider in `PISTIS_UPSTREAM_PROVIDERS` takes `secondFactor` (`provider`, the default, or `pistis`), `acrValues` (sent as `acr_values` on every sign-in there, to ask for its second factor) and `mfaAcrValues` (the `acr` values meaning one was used; by default OpenID's PAPE `multi-factor` and `multi-factor-physical`). The provider's ID token counts (`upstreamUsedMfa`) when its `amr` has `mfa`, or methods of two kinds (something known: `pwd`, `pin`, `kba`; held: `otp`, `hwk`, `swk`, `sms`, `tel`, `sc`; one is: `fpt`, `face`, `iris`, `retina`, `vbm`), or its `acr` is one of `mfaAcrValues`. Pistis records `fed`, plus `mfa` (and `acr` `urn:aether-os:mfa`) when it counted; the provider's own methods aren't copied. With `pistis` the provider's answer is a first factor: a person with a Pistis factor always gives it after the provider, like after a password.
+  - **Open question 3, as built:** a provider trusted with `provider` that didn't use a second factor where one is required doesn't lock its people out: they give Pistis's own factor after it, or set one up, as in step 4 (`fed otp mfa`, `fed hwk mfa`…). Asking the provider (`acrValues`) keeps that rare. Turning it around (refusing them, leaving it wholly to the provider) stays possible later as a third value.
+  - Tests: `upstream.e2e-spec.ts` (the fake provider's `amr` and `acr`, `acme` with `acrValues`, `acme-strict` with `pistis`), `upstream-amr.spec.ts`.
 
 ## On the token
 
@@ -97,7 +100,7 @@ User access tokens (not service accounts', task, automation or service tokens) g
   - **oidc-provider's login prompt** has one more check (`mfa_required`): a session without `mfa` asking for a resource that requires it signs in again (the page says why), so the second factor, or setting one up, always follows a fresh first factor, never an old session.
   - **After the first factor** (`SecondFactorSignIn.nextStep`): a password user with a factor gives it as before; anyone else only when required, giving theirs or, with none, **setting one up** in the same interaction (`MfaSetupController`, `/interaction/:uid/setup/…`: a passkey or security key, or an authenticator app with its QR code; the recovery codes once; then the sign-in finishes with the new factor's `amr`). The pending sign-in remembers the first factor (`pwd` only after a password) and whether it's a setup.
   - **Issuing** (`extraTokenClaims`, refreshes included): `invalid_grant` when the token's `amr` lacks `mfa` and the organization's requirement covers the roles in it (or `PISTIS_REQUIRE_MFA` for a password sign-in), so turning it on reaches every session within an access token's lifetime.
-  - **External providers, until step 5:** their sign-ins carry no `amr`, so an organization requiring it asks its provider users for Pistis's own second factor after the provider (as `secondFactor: pistis` would), setting one up the first time; open question 3 decides whether that stays once a provider's own MFA can count.
+  - **External providers:** since step 5 a provider's own second factor meets it (`fed mfa`, External providers); without one its users give Pistis's own after the provider, setting one up the first time.
   - Not checked: session tokens (they copy a subject token Pistis issued under the requirement, at most an access token's lifetime earlier), API keys and service accounts' tokens (not people).
   - Atlas's Settings page sets it (owners; `lib/security-settings.ts`), its Members page shows "Two-step sign-in" or "No second step". Tests: Polis's `invitations.e2e-spec.ts` (the setting), Pistis's `mfa.e2e-spec.ts` (setting up an app and a passkey while signing in, a refresh refused, a session asked again), `upstream.e2e-spec.ts` (a provider's user) and `mfa-requirements.spec.ts` (the rule, `PISTIS_REQUIRE_MFA`), Atlas's `security-settings.test.ts`.
 
@@ -135,14 +138,14 @@ User access tokens (not service accounts', task, automation or service tokens) g
 2. **Built.** **`auth_time` and `amr` on tokens, and fresh sign-in:** Krepis's decorator, the sign-in library's `/auth/reauthenticate`, Polis's organization deletion and Pistis's account erasure using it; Atlas's Settings handling `REAUTHENTICATION_REQUIRED`. Tests: Krepis's `auth.guard.spec.ts`, Pistis's `mfa.e2e-spec.ts` (the claims, a refresh, `max_age`) and `sessions.e2e-spec.ts`, Polis's `organization-deletion.e2e-spec.ts`, Atlas's `reauthentication.test.ts`, and the browser suite confirming before it deletes.
 3. **Built.** **Passkeys and security keys** as second factors.
 4. **Built.** **Requiring it:** Polis's `requireMfa`, Pistis enforcing it at sign-in and refresh, "must add one", Atlas's Settings and Members, `PISTIS_REQUIRE_MFA`.
-5. **External providers:** reading upstream `amr`/`acr`, `secondFactor: provider | pistis`.
+5. **Built.** **External providers:** reading upstream `amr`/`acr`, `secondFactor: provider | pistis`.
 6. Later: signing in with a passkey alone; e2e browser steps (Playwright's virtual authenticator for WebAuthn, a TOTP computed in the test).
 
 ## Open questions
 
 1. **Passkeys without a password** (step 6): when, and whether a person may then have no password at all (recovery then is codes or the operator only).
 2. **Restricting authenticators** (attestation, an AAGUID allowlist) for organizations that must, e.g. hardware keys only.
-3. **Pistis factors for people who sign in through a trusted provider:** let them add one anyway, or always leave it to the provider?
+3. **Pistis factors for people who sign in through a trusted provider:** let them add one anyway, or always leave it to the provider? Step 5 lets them, where a requirement isn't met by the provider (External providers).
 4. **Which other actions need a fresh sign-in** (Fresh sign-in, above), and whether organizations choose their own list.
 5. **Telling members before a requirement takes effect** (Kerykes), or a grace period in which they're asked to add a factor but not yet refused.
 6. **The root account:** a second factor from configuration too (a TOTP secret in OpenBao), or is a short-lived, disabled-after-use password enough?

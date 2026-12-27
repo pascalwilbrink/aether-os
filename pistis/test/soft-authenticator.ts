@@ -162,7 +162,8 @@ export function cbor(value: unknown): Buffer {
 
 /** The passkey offer in a page: its WebAuthn options, challenge ID and form action. */
 export function passkeyOfferIn(html: string): {
-  options: { challenge: string; rpId?: string; rp?: { id: string } };
+  // Creation options (`rp`) or request options (`rpId`), as the page sent them.
+  options: { challenge: string; rpId: string; rp: { id: string } };
   challengeId: string;
   action: string;
 } {

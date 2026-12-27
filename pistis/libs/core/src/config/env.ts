@@ -76,6 +76,23 @@ export const zUpstreamProvider = z.object({
   /** Absent for a public client (PKCE only). */
   clientSecret: z.string().min(1).optional(),
   scopes: z.string().default('openid email profile'),
+  /**
+   * Whose second factor counts after this provider (`docs/mfa.md`,
+   * External providers): `provider`, its own when its ID token says it used
+   * one (`amr`, or an `acr` in `mfaAcrValues`); `pistis`, the provider's
+   * answer is a first factor and Pistis's own factor follows, as after a
+   * password.
+   */
+  secondFactor: z.enum(['provider', 'pistis']).default('provider'),
+  /** Sent as `acr_values`, to ask the provider for its second factor (where it honours it). */
+  acrValues: z.string().min(1).optional(),
+  /** `acr` values meaning the provider used a second factor. */
+  mfaAcrValues: z
+    .array(z.string().min(1))
+    .default([
+      'http://schemas.openid.net/pape/policies/2007/06/multi-factor',
+      'http://schemas.openid.net/pape/policies/2007/06/multi-factor-physical',
+    ]),
 });
 export type UpstreamProviderConfig = z.infer<typeof zUpstreamProvider>;
 

@@ -20,7 +20,14 @@ export const SECOND_FACTOR_TTL_SECONDS = 5 * 60;
 /** How the first factor went: Pistis's password, or an external provider. */
 export type FirstFactor =
   | { method: 'password'; provider: null }
-  | { method: 'external'; provider: string };
+  | {
+      method: 'external';
+      provider: string;
+      /** What Pistis records of the provider's sign-in: `fed`, or `fed mfa`. */
+      amr: string[];
+      /** The provider's `secondFactor: pistis`: Pistis's own factor follows, as after a password. */
+      askPistis: boolean;
+    };
 
 /** A first factor checked, a second factor still to come. */
 export interface PendingSecondFactor {
@@ -64,9 +71,11 @@ export class SecondFactorSignIn {
 
   /**
    * After the first factor: what the sign-in still needs. A password user
-   * with a factor always gives it; anyone else only when this sign-in
-   * requires one (`MfaRequirements`), giving theirs or, without one,
-   * setting one up. Null: it can finish.
+   * with a factor always gives it, and so does a provider's user when the
+   * provider leaves second factors to Pistis; anyone else only when this
+   * sign-in requires one (`MfaRequirements`; a provider's own second factor
+   * meets it), giving theirs or, without one, setting one up. Null: it can
+   * finish.
    */
   async nextStep(
     userId: string,
@@ -74,13 +83,14 @@ export class SecondFactorSignIn {
     first: FirstFactor,
   ): Promise<'second-factor' | 'setup' | null> {
     const user = await this.users.findById(userId);
-    if (first.method === 'password' && user.mfaEnabled) {
+    const asksPistis = first.method === 'password' || first.askPistis;
+    if (asksPistis && user.mfaEnabled) {
       return 'second-factor';
     }
     const required = await this.requirements.unmet(
       userId,
       resource,
-      first.method === 'password' ? ['pwd'] : undefined,
+      firstAmr(first),
     );
     if (!required) return null;
     return user.mfaEnabled ? 'second-factor' : 'setup';
@@ -126,10 +136,19 @@ export class SecondFactorSignIn {
     ) {
       return undefined;
     }
+    const stored = found.first as Partial<Record<string, unknown>> | undefined;
     const first: FirstFactor =
-      found.first?.method === 'external' &&
-      typeof found.first.provider === 'string'
-        ? { method: 'external', provider: found.first.provider }
+      stored?.method === 'external' && typeof stored.provider === 'string'
+        ? {
+            method: 'external',
+            provider: stored.provider,
+            amr:
+              Array.isArray(stored.amr) &&
+              stored.amr.every((value) => typeof value === 'string')
+                ? stored.amr
+                : ['fed'],
+            askPistis: stored.askPistis === true,
+          }
         : PASSWORD;
     return {
       accountId: found.accountId,
@@ -182,17 +201,22 @@ export class SecondFactorSignIn {
   }
 }
 
+/** The `amr` of a first factor alone: `pwd`, or the provider's (`fed`, maybe `mfa`). */
+export function firstAmr(first: FirstFactor): string[] {
+  return first.method === 'password' ? ['pwd'] : first.amr;
+}
+
 /**
  * RFC 8176's `amr` for a first factor and then `result`: `pwd` for a
- * password (nothing yet for an external provider's, `docs/mfa.md`, step 5),
- * then `otp` for an app's code, `swk` for a synced passkey, `hwk` for a key
+ * password, `fed` for an external provider (`docs/mfa.md`, External
+ * providers), then `otp` for an app's code, `swk` for a synced passkey, `hwk` for a key
  * bound to a device, and nothing more for a recovery code.
  */
 export function amrOf(
   result: SecondFactorResult,
   first: FirstFactor = PASSWORD,
 ): string[] {
-  const base = first.method === 'password' ? ['pwd'] : [];
+  const base = first.method === 'password' ? ['pwd'] : ['fed'];
   switch (result.method) {
     case 'otp':
       return [...base, 'otp', 'mfa'];

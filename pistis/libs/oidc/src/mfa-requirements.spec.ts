@@ -79,10 +79,21 @@ describe('requiring a second factor', () => {
     );
   });
 
-  it('leaves `pwd` out after an external provider', () => {
+  it('says `fed` instead of `pwd` after an external provider', () => {
     expect(
-      amrOf({ method: 'otp' }, { method: 'external', provider: 'acme' }),
-    ).toEqual(['otp', 'mfa']);
-    expect(amrOf({ method: 'recovery_code' })).toEqual(['pwd', 'mfa']);
+      amrOf(
+        { method: 'otp' },
+        {
+          method: 'external',
+          provider: 'acme',
+          amr: ['fed'],
+          askPistis: false,
+        },
+      ),
+    ).toEqual(['fed', 'otp', 'mfa']);
+    expect(amrOf({ method: 'recovery_code', recoveryCodesLeft: 9 })).toEqual([
+      'pwd',
+      'mfa',
+    ]);
   });
 });

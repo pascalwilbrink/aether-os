@@ -434,21 +434,24 @@ export class InteractionsController {
     // Throws unless this browser holds interaction `uid`.
     const details = await this.oidc.provider.interactionDetails(req, res);
     try {
-      const identity = await this.upstream.complete(
+      const upstream = await this.upstream.complete(
         uid,
         provider,
         new URL(req.originalUrl, 'http://pistis').searchParams,
       );
-      const { user } = await this.accounts.resolveSignIn(identity);
+      const { user } = await this.accounts.resolveSignIn(upstream.identity);
+      const first: FirstFactor = {
+        method: 'external',
+        provider,
+        amr: upstream.amr,
+        askPistis: upstream.secondFactor === 'pistis',
+      };
       if (
         await this.continueSignIn(
           uid,
           user.id,
           details.params.resource,
-          {
-            method: 'external',
-            provider,
-          },
+          first,
           res,
         )
       ) {
@@ -457,7 +460,7 @@ export class InteractionsController {
       await this.oidc.provider.interactionFinished(
         req,
         res,
-        signedIn(user.id, { method: 'external', provider }),
+        signedIn(user.id, { method: 'external', provider }, upstream.amr),
         { mergeWithLastSubmission: false },
       );
     } catch (error) {
@@ -578,14 +581,17 @@ export function signedIn(
 ): InteractionResults {
   return {
     // amr and acr on the session, and from it on tokens (docs/mfa.md): a
-    // password alone is `pwd`; an external provider's method isn't known yet
-    // (docs/mfa.md, External providers), so none.
-    login: amr
-      ? { accountId, amr, acr: 'urn:aether-os:mfa' }
-      : submission.method === 'password'
-        ? { accountId, amr: ['pwd'] }
-        : { accountId },
-    [SIGN_IN_SUBMISSION]: submission,
+    // password alone is `pwd`, an external provider `fed` (plus `mfa` when
+    // its own second factor counts); acr only with a second factor.
+    login: {
+      accountId,
+      amr: amr ?? (submission.method === 'password' ? ['pwd'] : ['fed']),
+      ...(amr?.includes('mfa') ? { acr: 'urn:aether-os:mfa' } : {}),
+    },
+    [SIGN_IN_SUBMISSION]: {
+      method: submission.method,
+      provider: submission.provider,
+    },
   };
 }
 

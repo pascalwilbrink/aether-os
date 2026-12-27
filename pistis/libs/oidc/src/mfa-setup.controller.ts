@@ -172,7 +172,7 @@ export class MfaSetupController {
     res: Response,
   ): Promise<void> {
     const amr = [
-      ...(pending.first.method === 'password' ? ['pwd'] : []),
+      ...(pending.first.method === 'password' ? ['pwd'] : ['fed']),
       ...factorAmr,
     ];
     await this.secondFactor.factorAdded(uid, pending, amr);

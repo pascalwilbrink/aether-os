@@ -57,18 +57,24 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
   }
 
   /** Clicks "Sign in with Acme" and lets the upstream answer: Pistis's callback URL. */
-  async function viaUpstream(agent: Agent, interaction: string) {
+  async function viaUpstream(
+    agent: Agent,
+    interaction: string,
+    provider = 'acme',
+  ) {
     const page = await agent.get(interaction).expect(200);
     expect(page.text).toContain(
-      `href="${interaction}/upstream/acme">Sign in with Acme</a>`,
+      `href="${interaction}/upstream/${provider}">Sign in with Acme`,
     );
 
-    const start = await agent.get(`${interaction}/upstream/acme`).expect(303);
+    const start = await agent
+      .get(`${interaction}/upstream/${provider}`)
+      .expect(303);
     const authorize = new URL(start.headers.location);
     expect(authorize.origin).toBe(upstream.issuer);
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
     expect(authorize.searchParams.get('redirect_uri')).toBe(
-      'http://127.0.0.1/interaction/callback/acme',
+      `http://127.0.0.1/interaction/callback/${provider}`,
     );
 
     const answer = await fetch(authorize, { redirect: 'manual' });
@@ -107,8 +113,27 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
         code_verifier: verifier,
       })
       .expect(200);
-    return decodeJwt((token.body as { access_token: string }).access_token)
-      .sub!;
+    const claims = decodeJwt(
+      (token.body as { access_token: string }).access_token,
+    );
+    // A provider's sign-in, without its own second factor (docs/mfa.md).
+    expect(claims.amr).toEqual(['fed']);
+    return claims.sub!;
+  }
+
+  async function exchange(callback: URL, verifier: string) {
+    const token = await http()
+      .post('/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        code: callback.searchParams.get('code')!,
+        redirect_uri: REDIRECT_URI,
+        client_id: 'iris',
+        code_verifier: verifier,
+      })
+      .expect(200);
+    return decodeJwt((token.body as { access_token: string }).access_token);
   }
 
   it('creates a user on the first sign-in and signs them in again later', async () => {
@@ -317,24 +342,6 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
     const userId = await signIn();
     polis.addMember(userId, ORG, ['member']).requireMfa(ORG, 'everyone');
     const resource = `urn:aether-os:org:${ORG}`;
-    const exchange = async (callback: URL, verifier: string) =>
-      decodeJwt(
-        (
-          (
-            await http()
-              .post('/oidc/token')
-              .type('form')
-              .send({
-                grant_type: 'authorization_code',
-                code: callback.searchParams.get('code')!,
-                redirect_uri: REDIRECT_URI,
-                client_id: 'iris',
-                code_verifier: verifier,
-              })
-              .expect(200)
-          ).body as { access_token: string }
-        ).access_token,
-      );
 
     const first = await begin(resource);
     const setup = await follow(
@@ -357,8 +364,9 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
       .post(/action="([^"]+\/setup\/done)"/.exec(added.text)![1])
       .expect(303);
     const { callback } = await follow(first.agent, path(done.headers.location));
-    // The provider's own factor isn't known yet (docs/mfa.md, step 5).
+    // The provider said nothing of a second factor of its own.
     expect((await exchange(callback!, first.verifier)).amr).toEqual([
+      'fed',
       'hwk',
       'mfa',
     ]);
@@ -378,5 +386,102 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
       await viaUpstream(third.agent, third.interaction),
     );
     expect(plain.callback?.searchParams.get('code')).toBeTruthy();
+  });
+
+  it("counts the provider's own second factor where an organization requires one", async () => {
+    const userId = await signIn();
+    polis.addMember(userId, ORG, ['member']).requireMfa(ORG, 'everyone');
+    const resource = `urn:aether-os:org:${ORG}`;
+
+    // The provider used one (its amr): straight through, `fed mfa`.
+    upstream.nextAccount = { ...upstream.nextAccount, amr: ['pwd', 'mfa'] };
+    const first = await begin(resource);
+    const through = await follow(
+      first.agent,
+      await viaUpstream(first.agent, first.interaction),
+    );
+    // Pistis asked for it (the provider's `acrValues`).
+    expect(upstream.lastAcrValues).toBe(
+      'http://schemas.openid.net/pape/policies/2007/06/multi-factor',
+    );
+    expect((await exchange(through.callback!, first.verifier)).amr).toEqual([
+      'fed',
+      'mfa',
+    ]);
+
+    // Or said so with its acr.
+    upstream.nextAccount = {
+      ...upstream.nextAccount,
+      amr: undefined,
+      acr: 'http://schemas.openid.net/pape/policies/2007/06/multi-factor',
+    };
+    const second = await begin(resource);
+    const byAcr = await follow(
+      second.agent,
+      await viaUpstream(second.agent, second.interaction),
+    );
+    expect(byAcr.callback?.searchParams.get('code')).toBeTruthy();
+
+    // A password alone at the provider: Pistis's own factor, set up first.
+    upstream.nextAccount = {
+      ...upstream.nextAccount,
+      amr: ['pwd'],
+      acr: undefined,
+    };
+    const third = await begin(resource);
+    const setup = await follow(
+      third.agent,
+      await viaUpstream(third.agent, third.interaction),
+    );
+    expect(setup.callback).toBeNull();
+    expect(setup.res.text).toContain('Set up two-step sign-in');
+  });
+
+  it('leaves second factors to Pistis for a provider configured so', async () => {
+    // `acme-strict`: the provider's mfa doesn't count.
+    upstream.nextAccount = { ...upstream.nextAccount, amr: ['pwd', 'mfa'] };
+    const first = await begin();
+    const callbackUrl = await viaUpstream(
+      first.agent,
+      first.interaction,
+      'acme-strict',
+    );
+    expect(upstream.lastAcrValues).toBeNull();
+    // Nothing requires it yet: a first factor, `fed` alone.
+    const plain = await follow(first.agent, callbackUrl);
+    const claims = await exchange(plain.callback!, first.verifier);
+    expect(claims.amr).toEqual(['fed']);
+    const userId = claims.sub!;
+
+    polis.addMember(userId, ORG, ['member']).requireMfa(ORG, 'everyone');
+    const second = await begin(`urn:aether-os:org:${ORG}`);
+    const setup = await follow(
+      second.agent,
+      await viaUpstream(second.agent, second.interaction, 'acme-strict'),
+    );
+    expect(setup.res.text).toContain('Set up two-step sign-in');
+    const key = new SoftAuthenticator('http://127.0.0.1');
+    const offer = passkeyOfferIn(setup.res.text);
+    const added = await second.agent
+      .post(offer.action)
+      .type('form')
+      .send({
+        challengeId: offer.challengeId,
+        credential: JSON.stringify(key.create(offer.options)),
+      })
+      .expect(200);
+    await second.agent
+      .post(/action="([^"]+\/setup\/done)"/.exec(added.text)![1])
+      .expect(303);
+
+    // With a factor, it's asked after the provider like after a password,
+    // even where nothing requires it.
+    const third = await begin();
+    const asked = await follow(
+      third.agent,
+      await viaUpstream(third.agent, third.interaction, 'acme-strict'),
+    );
+    expect(asked.callback).toBeNull();
+    expect(asked.res.text).toContain('Confirm it&apos;s you');
   });
 });

@@ -194,6 +194,11 @@ describe('zEnv', () => {
         issuer: 'https://login.example.com/v2.0',
         clientId: 'c1',
         scopes: 'openid email profile',
+        secondFactor: 'provider',
+        mfaAcrValues: [
+          'http://schemas.openid.net/pape/policies/2007/06/multi-factor',
+          'http://schemas.openid.net/pape/policies/2007/06/multi-factor-physical',
+        ],
       },
     ]);
     expect(zEnv.parse(base).PISTIS_UPSTREAM_PROVIDERS).toEqual([]);
