@@ -3,7 +3,7 @@ import "server-only";
 import { config } from "../config";
 import type { CatalogShare, CatalogStarterKit, CatalogTemplate } from "./index";
 import { call, orUnavailable } from "./http";
-import { scaffoldOptions } from "../scaffolds";
+import { scaffoldOptions, type ScaffoldSource } from "../scaffolds";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -65,4 +65,27 @@ export async function scaffoldChoices(token: string, organizationId: string) {
     { templates: sharedTemplates.items, kits: sharedKits.items },
     accepted.items,
   );
+}
+
+/**
+ * A scaffold version's parameters' JSON Schema, read where its option says
+ * it comes from (the organization's catalog, the platform's or an accepted
+ * share), with the person's token.
+ */
+export async function scaffoldParametersSchema(
+  token: string,
+  organizationId: string,
+  source: ScaffoldSource,
+  versionId: string,
+): Promise<unknown> {
+  const items = source.kind === "starter-kit" ? "starter-kits" : "templates";
+  const version = encodeURIComponent(versionId);
+  const path =
+    source.from === "share"
+      ? `/v1/organizations/${organizationId}/catalog-shares/${encodeURIComponent(source.shareId)}/versions/${version}`
+      : source.from === "shared"
+        ? `/v1/shared/${items}/${encodeURIComponent(source.itemId)}/versions/${version}`
+        : `/v1/organizations/${organizationId}/${items}/${encodeURIComponent(source.itemId)}/versions/${version}`;
+  const found = await archeion<{ parametersSchema?: unknown }>(path, token);
+  return found.parametersSchema ?? {};
 }

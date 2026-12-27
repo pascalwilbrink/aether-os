@@ -6,11 +6,21 @@ import type {
   TaskScaffold,
 } from "./api";
 
+/**
+ * Where a scaffold's version is read (its parameters' schema): the
+ * organization's own catalog, the platform's shared one, or a share another
+ * organization made and this one accepted.
+ */
+export type ScaffoldSource =
+  | { from: "own" | "shared"; kind: "template" | "starter-kit"; itemId: string }
+  | { from: "share"; kind: "template" | "starter-kit"; shareId: string };
+
 /** A template or starter kit a task can be scaffolded from: its latest published version. */
 export interface ScaffoldOption {
   versionId: string;
   label: string;
   description: string;
+  source: ScaffoldSource;
 }
 
 /**
@@ -40,6 +50,11 @@ export function scaffoldOptions(
             versionId: item.latestVersion.id,
             label: `${item.displayName} (${kind} ${item.name}@${item.latestVersion.version})`,
             description: item.description,
+            source: {
+              from: kind.startsWith("shared") ? "shared" : "own",
+              kind: kind.endsWith("starter kit") ? "starter-kit" : "template",
+              itemId: item.id,
+            },
           },
         ]
       : [];
@@ -66,6 +81,7 @@ export function scaffoldOptions(
         versionId: latest.id,
         label: `${share.item.displayName} (${kind} ${share.name}@${latest.version}, from ${share.ownerOrganizationName})`,
         description: share.item.description,
+        source: { from: "share", kind: share.kind, shareId: share.id },
       },
     ];
   };
@@ -91,6 +107,34 @@ export function scaffoldOptions(
       .flatMap((k) => of("shared starter kit", k))
       .sort(byLabel),
   ];
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A scaffold's source as the schema route's query (`scaffoldSourceOf` reads it back). */
+export function scaffoldSourceQuery(source: ScaffoldSource): string {
+  const query = new URLSearchParams({ from: source.from, kind: source.kind });
+  if (source.from === "share") query.set("share", source.shareId);
+  else query.set("item", source.itemId);
+  return query.toString();
+}
+
+/** A scaffold's source from the schema route's query; null unless it's whole and its IDs are UUIDs. */
+export function scaffoldSourceOf(
+  query: URLSearchParams,
+): ScaffoldSource | null {
+  const from = query.get("from");
+  const kind = query.get("kind");
+  if (kind !== "template" && kind !== "starter-kit") return null;
+  if (from === "share") {
+    const shareId = query.get("share") ?? "";
+    return UUID.test(shareId) ? { from, kind, shareId } : null;
+  }
+  if (from === "own" || from === "shared") {
+    const itemId = query.get("item") ?? "";
+    return UUID.test(itemId) ? { from, kind, itemId } : null;
+  }
+  return null;
 }
 
 /** A scaffold for a task's request, from the form's fields: none without a version. */

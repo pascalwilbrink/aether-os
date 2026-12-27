@@ -4,6 +4,8 @@ import type { CatalogShare, CatalogStarterKit, CatalogTemplate } from "./api";
 import {
   scaffoldFromForm,
   scaffoldOptions,
+  scaffoldSourceOf,
+  scaffoldSourceQuery,
   scaffoldSummary,
 } from "./scaffolds";
 
@@ -145,5 +147,33 @@ describe("scaffoldSummary", () => {
     ).toBe(
       "2 written, 1 left as they were in /workspace/repo, committed abcdef123456",
     );
+  });
+});
+
+describe("scaffold sources", () => {
+  const id = "0193a1b2-c3d4-7e5f-8a9b-000000000001";
+
+  it("goes through the schema route's query and back", () => {
+    for (const source of [
+      { from: "own", kind: "template", itemId: id },
+      { from: "shared", kind: "starter-kit", itemId: id },
+      { from: "share", kind: "template", shareId: id },
+    ] as const) {
+      expect(
+        scaffoldSourceOf(new URLSearchParams(scaffoldSourceQuery(source))),
+      ).toEqual(source);
+    }
+  });
+
+  it("refuses an unknown place, kind or an ID that isn't a UUID", () => {
+    expect(
+      scaffoldSourceOf(new URLSearchParams("from=x&kind=template&item=" + id)),
+    ).toBeNull();
+    expect(
+      scaffoldSourceOf(new URLSearchParams("from=own&kind=skill&item=" + id)),
+    ).toBeNull();
+    expect(
+      scaffoldSourceOf(new URLSearchParams("from=own&kind=template&item=../x")),
+    ).toBeNull();
   });
 });
