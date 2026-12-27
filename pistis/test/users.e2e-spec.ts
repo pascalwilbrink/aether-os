@@ -50,6 +50,7 @@ describe('Users (e2e)', () => {
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
       lastSignInAt: null,
+      mfaEnabled: false,
       version: 1,
     });
 
@@ -134,6 +135,7 @@ describe('Users (e2e)', () => {
       email: 'ada@example.com',
       status: 'active',
       emailVerified: true,
+      mfaEnabled: false,
       ...fields,
     });
 

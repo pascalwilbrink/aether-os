@@ -26,6 +26,7 @@ export class UserMapper {
       email: user.email,
       status: 'active',
       emailVerified: Boolean(user.email) && user.emailVerified === true,
+      mfaEnabled: false,
       createdAt: now,
       updatedAt: now,
       lastSignInAt: null,
@@ -52,6 +53,7 @@ export class UserMapper {
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
       lastSignInAt: entity.lastSignInAt?.toISOString() ?? null,
+      mfaEnabled: entity.mfaEnabled,
       version: entity.version,
     };
   }

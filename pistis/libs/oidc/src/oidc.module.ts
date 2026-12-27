@@ -22,6 +22,9 @@ import { OrganizationUsersService } from './organization-users.service.js';
 import { PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
 import { SignInAudit } from './sign-in-audit.js';
+import { SecondFactorSignIn } from './second-factor-sign-in.js';
+import { AccountSessions } from './account-sessions.js';
+import { SecurityController } from './security.controller.js';
 import { SetupController } from './setup.controller.js';
 import { SetupSessions } from './setup-sessions.js';
 import { signingKeys } from './signing-keys.js';
@@ -45,6 +48,7 @@ import { UserErasureController } from './user-erasure.controller.js';
     InteractionsController,
     JwksController,
     OrganizationUsersController,
+    SecurityController,
     SetupController,
     UserErasureController,
   ],
@@ -53,6 +57,8 @@ import { UserErasureController } from './user-erasure.controller.js';
     UpstreamSignInService,
     RateLimits,
     SignInAudit,
+    SecondFactorSignIn,
+    AccountSessions,
     SetupSessions,
     OrganizationUsersService,
     AccountErasureService,

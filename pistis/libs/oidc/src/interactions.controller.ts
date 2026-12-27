@@ -22,9 +22,10 @@ import { Public } from '@pistis/core';
 import { SignInForm } from './dto/sign-in.form.js';
 import { InteractionErrorFilter } from './interaction-error.filter.js';
 import { OidcProviderService } from './oidc-provider.service.js';
-import { errorPage, signInPage } from './pages.js';
+import { errorPage, secondFactorPage, signInPage } from './pages.js';
 import { issuesUserTokens, PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
+import { amrOf, SecondFactorSignIn } from './second-factor-sign-in.js';
 import { organizationOf, requestedResources } from './resources.js';
 import {
   SIGN_IN_SUBMISSION,
@@ -65,6 +66,7 @@ export class InteractionsController {
     private readonly upstream: UpstreamSignInService,
     private readonly limits: RateLimits,
     private readonly audit: SignInAudit,
+    private readonly secondFactor: SecondFactorSignIn,
   ) {}
 
   @Get(':uid')
@@ -75,7 +77,13 @@ export class InteractionsController {
   ): Promise<void> {
     const details = await this.oidc.provider.interactionDetails(req, res);
     if (details.prompt.name === 'login') {
-      res.type('html').send(this.signInPage(uid));
+      res
+        .type('html')
+        .send(
+          (await this.secondFactor.find(uid))
+            ? secondFactorPage(uid)
+            : this.signInPage(uid),
+        );
       return;
     }
     await this.consent(req, res);
@@ -110,6 +118,26 @@ export class InteractionsController {
         form.password,
       );
       await this.limits.signInSucceeded(form.login);
+      if (user.mfaEnabled) {
+        // The second factor next (docs/mfa.md), unless its guesses ran out.
+        const codes = await this.limits.secondFactorAllowed(user.id);
+        if (!codes.allowed) {
+          res
+            .status(429)
+            .set('Retry-After', String(codes.retryAfterSeconds))
+            .type('html')
+            .send(
+              this.signInPage(uid, {
+                error: `Too many wrong codes. Try again in ${waitText(codes.retryAfterSeconds)}.`,
+                login: form.login,
+              }),
+            );
+          return;
+        }
+        await this.secondFactor.begin(uid, user.id);
+        res.status(200).type('html').send(secondFactorPage(uid));
+        return;
+      }
       await this.oidc.provider.interactionFinished(
         req,
         res,
@@ -151,6 +179,106 @@ export class InteractionsController {
       }
       throw error;
     }
+  }
+
+  /**
+   * The second factor, after the password (`docs/mfa.md`, Signing in): a
+   * code from an authenticator app or a recovery code. Wrong codes count
+   * per user and per address; past the user's limit the pending sign-in
+   * ends and the person starts again with their password.
+   */
+  @Post(':uid/second-factor')
+  async secondFactorStep(
+    @Param('uid') uid: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const details = await this.oidc.provider.interactionDetails(req, res);
+    const pending = await this.secondFactor.find(uid);
+    if (!pending) {
+      res
+        .status(400)
+        .type('html')
+        .send(
+          this.signInPage(uid, {
+            error: 'This sign-in has expired. Enter your password again.',
+          }),
+        );
+      return;
+    }
+    const userId = pending.accountId;
+    const allowed = await this.limits.secondFactorAllowed(userId);
+    if (!allowed.allowed) {
+      await this.secondFactor.end(uid);
+      res
+        .status(429)
+        .set('Retry-After', String(allowed.retryAfterSeconds))
+        .type('html')
+        .send(
+          this.signInPage(uid, {
+            error: `Too many wrong codes. Try again in ${waitText(allowed.retryAfterSeconds)}.`,
+          }),
+        );
+      return;
+    }
+    const code = typeof body.code === 'string' ? body.code.slice(0, 64) : '';
+    const result = code ? await this.secondFactor.verify(userId, code) : null;
+    if (!result) {
+      const more = await this.limits.secondFactorFailed(
+        clientAddress(req),
+        userId,
+      );
+      this.audit.failedInBackground({
+        userId,
+        reason: 'invalid_second_factor',
+        method: 'password',
+        provider: null,
+        clientId: String(details.params.client_id),
+        resource: details.params.resource,
+      });
+      if (!more) {
+        await this.secondFactor.end(uid);
+        res
+          .status(429)
+          .type('html')
+          .send(
+            this.signInPage(uid, {
+              error: 'Too many wrong codes. Try again later.',
+            }),
+          );
+        return;
+      }
+      res
+        .status(401)
+        .type('html')
+        .send(
+          secondFactorPage(uid, {
+            error: "That code didn't work. Try the newest one from your app.",
+          }),
+        );
+      return;
+    }
+    await this.limits.secondFactorSucceeded(userId);
+    await this.secondFactor.end(uid);
+    await this.oidc.provider.interactionFinished(
+      req,
+      res,
+      signedIn(userId, { method: 'password', provider: null }, amrOf(result)),
+      { mergeWithLastSubmission: false },
+    );
+  }
+
+  /** Leaves the second-factor page for the password form (someone else). */
+  @Get(':uid/restart')
+  async restart(
+    @Param('uid') uid: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.oidc.provider.interactionDetails(req, res);
+    await this.secondFactor.end(uid);
+    res.redirect(303, `/interaction/${encodeURIComponent(uid)}`);
   }
 
   /** The fixed redirect URI for every sign-in with `provider`. */
@@ -330,8 +458,13 @@ export class InteractionsController {
 function signedIn(
   accountId: string,
   submission: SignInSubmission,
+  amr?: string[],
 ): InteractionResults {
-  return { login: { accountId }, [SIGN_IN_SUBMISSION]: submission };
+  return {
+    // amr and acr on the session (docs/mfa.md); on tokens in step 2.
+    login: amr ? { accountId, amr, acr: 'urn:aether-os:mfa' } : { accountId },
+    [SIGN_IN_SUBMISSION]: submission,
+  };
 }
 
 /** How the person signed in this time; undefined when no credentials were asked. */

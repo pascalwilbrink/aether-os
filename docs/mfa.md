@@ -1,6 +1,6 @@
 # Multi-factor authentication
 
-**Status:** design (2026-12-27), nothing built. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
+**Status:** design (2026-12-27); step 1 built (Build order: authenticator apps and recovery codes for password users, the second-factor page, the Security page, emails, rate limits, the operator's reset, `mfaEnabled`), with the two changes noted under Managing factors and Storage. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
 
 Pistis is the only token issuer (`identity.md`), and its own password is the only credential it checks itself. A stolen or guessed password is today a whole account: every organization the person belongs to, as whatever role they hold there. This adds a second factor to Pistis's own sign-in, lets organizations require it, and puts when and how a person signed in on their tokens so services can ask for a recent, strong sign-in before what can't be undone.
 
@@ -95,7 +95,8 @@ User access tokens (not service accounts', task, automation or service tokens) g
 ## Managing factors (Pistis's Security page)
 
 - **`/account/security`** in Pistis, beside `/account/delete`: the person's factors (kind, name, added, last used), adding an authenticator app or a passkey, renaming and removing one, regenerating recovery codes. Iris's and Atlas's account menus link to it.
-- **Its own session:** the account pages sign in through Pistis's interaction like any app (an internal client, `pistis-account`, with `max_age=300`), then keep a cookie of their own for 15 minutes (`pistis.account`, signed with `PISTIS_COOKIE_KEYS`, `HttpOnly`, `SameSite=Strict`, `Path=/account`, as `/setup`'s is). Changes need that sign-in to be under 5 minutes old with the second factor (fresh sign-in, above). `/account/delete` moves onto the same session.
+- **As built (step 1):** the Security page signs in on a form of its own (login and password, then the second factor; counted like the sign-in page's, `SECOND_FACTOR_FAILURES_PER_USER` for codes) to the `pistis.account` cookie below, rather than through an internal OIDC client: one client fewer and no consent round trip, for the same result. Changes need that sign-in to be under 5 minutes old. `/account/delete` keeps its own form and asks for a code there when the account has a factor. Iris's and Atlas's account menus don't link it yet (they have none); the step 2 work on fresh sign-in revisits both.
+- **Its own session (design):** the account pages sign in through Pistis's interaction like any app (an internal client, `pistis-account`, with `max_age=300`), then keep a cookie of their own for 15 minutes (`pistis.account`, signed with `PISTIS_COOKIE_KEYS`, `HttpOnly`, `SameSite=Strict`, `Path=/account`, as `/setup`'s is). Changes need that sign-in to be under 5 minutes old with the second factor (fresh sign-in, above). `/account/delete` moves onto the same session.
 - **Removing the last factor** turns MFA off for the person; refused while an organization they belong to requires it of them (`MFA_REQUIRED_BY_ORGANIZATION`, naming none). Recovery codes go with it.
 - **Every change is emailed** to the person (Pistis's own `EmailSender`, like its other account emails): a factor added or removed, recovery codes made again or used, MFA turned off; with when and from which address, and what to do if it wasn't them.
 - **Events:** `user.updated` carries `mfaEnabled` (Polis keeps it on its copy; no new event type). Factors themselves never leave Pistis.
@@ -110,7 +111,7 @@ User access tokens (not service accounts', task, automation or service tokens) g
 - **`user_factors`**: `id`, `user_id`, `kind` (`totp`, `webauthn`), `name`, `created_at`, `last_used_at`, and per kind: TOTP's encrypted secret (`secret_ciphertext`, `key_id`) and `last_step`; WebAuthn's `credential_id` (unique), `public_key`, `sign_count`, `transports`, `aaguid`, `backed_up`. Deleted with the user (erasing an account, `deletion.md`).
 - **`recovery_codes`**: `user_id`, `code_hash`, `used_at`.
 - **`users.mfa_enabled`**: true while the user has a factor (kept in the factors' transaction), for `user.updated` and the operator.
-- Pending setups (a TOTP secret not confirmed, WebAuthn challenges) and pending sign-ins in `oidc_payloads`, with their own kinds and short expiries, pruned as today.
+- Pending sign-ins in `oidc_payloads` (kind `MfaChallenge`), with short expiries, pruned as today. **As built:** an authenticator app not yet confirmed is a `user_factors` row with `confirmed_at` null (its secret sealed like a confirmed one's), replaced by the next setup, expiring after 10 minutes and pruned hourly; WebAuthn's challenges (step 3) still go to `oidc_payloads`.
 
 ## API and contracts
 
@@ -121,7 +122,7 @@ User access tokens (not service accounts', task, automation or service tokens) g
 
 ## Build order
 
-1. **Authenticator apps and recovery codes** for password users: storage, the second-factor page, the Security page and its session, emails, rate limits, the operator's reset, `mfaEnabled`. Tests: Pistis's e2e suites through the whole sign-in, RFC 6238's vectors.
+1. **Built.** **Authenticator apps and recovery codes** for password users: storage, the second-factor page, the Security page and its session, emails, rate limits, the operator's reset, `mfaEnabled`. Tests: Pistis's e2e suites through the whole sign-in, RFC 6238's vectors.
 2. **`auth_time` and `amr` on tokens, and fresh sign-in:** Krepis's decorator, the sign-in library's `/auth/reauthenticate`, Polis's organization deletion and Pistis's account erasure using it; Atlas's Settings handling `REAUTHENTICATION_REQUIRED`.
 3. **Passkeys and security keys** as second factors.
 4. **Requiring it:** Polis's `requireMfa`, Pistis enforcing it at sign-in and refresh, "must add one", Atlas's Settings and Members, `PISTIS_REQUIRE_MFA`.

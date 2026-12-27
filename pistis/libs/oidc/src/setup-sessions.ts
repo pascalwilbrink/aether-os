@@ -118,7 +118,10 @@ export class SetupSessions {
   }
 }
 
-function cookieValue(header: string | undefined, name: string): string | null {
+export function cookieValue(
+  header: string | undefined,
+  name: string,
+): string | null {
   for (const part of header?.split(';') ?? []) {
     const [key, ...rest] = part.trim().split('=');
     if (key === name) {

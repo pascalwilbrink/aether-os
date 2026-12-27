@@ -47,6 +47,10 @@ export type UpdateUserRequest = {
 
 export type UserResponse = {
     /**
+     * Whether the user has a second factor (`docs/mfa.md`), asked for after their password.
+     */
+    mfaEnabled: boolean;
+    /**
      * Grows with every change to the user (profile, status; not a sign-in); its `ETag`, which `If-Match` is compared with.
      */
     version: number;
@@ -60,6 +64,31 @@ export type UserResponse = {
     createdAt: Timestamp;
     updatedAt: Timestamp;
     lastSignInAt: string | null;
+};
+
+/**
+ * `totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order).
+ */
+export type UserFactorKind = 'totp';
+
+export type UserFactorResponse = {
+    id: string;
+    kind: UserFactorKind;
+    /**
+     * What the person called it ("Phone").
+     */
+    name: string;
+    createdAt: Timestamp;
+    lastUsedAt: string | null;
+};
+
+export type UserFactorsResponse = {
+    mfaEnabled: boolean;
+    items: Array<UserFactorResponse>;
+    /**
+     * Recovery codes not used yet.
+     */
+    recoveryCodesLeft: number;
 };
 
 export type UserAnnouncementResponse = {
@@ -864,6 +893,90 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type ListUserFactorsData = {
+    body?: never;
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/v1/users/{userId}/factors';
+};
+
+export type ListUserFactorsErrors = {
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type ListUserFactorsError = ListUserFactorsErrors[keyof ListUserFactorsErrors];
+
+export type ListUserFactorsResponses = {
+    /**
+     * The factors
+     */
+    200: UserFactorsResponse;
+};
+
+export type ListUserFactorsResponse = ListUserFactorsResponses[keyof ListUserFactorsResponses];
+
+export type ResetUserFactorsData = {
+    body?: never;
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/v1/users/{userId}/factors/reset';
+};
+
+export type ResetUserFactorsErrors = {
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type ResetUserFactorsError = ResetUserFactorsErrors[keyof ResetUserFactorsErrors];
+
+export type ResetUserFactorsResponses = {
+    /**
+     * The user, without factors
+     */
+    200: UserResponse;
+};
+
+export type ResetUserFactorsResponse = ResetUserFactorsResponses[keyof ResetUserFactorsResponses];
 
 export type ListUserProvidersData = {
     body?: never;

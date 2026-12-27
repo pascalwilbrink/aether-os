@@ -1,0 +1,444 @@
+import { createHash, randomBytes } from 'node:crypto';
+
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
+import { vi } from 'vitest';
+
+import { AccountsService, UsersService } from '@pistis/users';
+
+import { hotp, totpStep } from '../libs/users/src/mfa/totp.js';
+import {
+  CapturedEmails,
+  createApp,
+  operatorAgent,
+  readerAgent,
+  type RateLimitSettings,
+} from './app.js';
+import { FakePolisDirectory } from './fake-polis-directory.js';
+
+const ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+const REDIRECT_URI = 'http://localhost:3000/auth/callback';
+const LOGIN = 'ada';
+const PASSWORD = 'correct horse battery';
+
+type Agent = ReturnType<typeof request.agent>;
+
+const path = (location: string) => {
+  const url = new URL(location, 'http://127.0.0.1');
+  return url.pathname + url.search;
+};
+
+const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)![1];
+
+/** RFC 4648 base32, as the setup page shows the key (spaces allowed). */
+function base32Decode(text: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const char of text.replace(/\s+/g, '')) {
+    value = (value << 5) | alphabet.indexOf(char);
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+/** The code an app with `secret` shows `stepsAhead` steps from now. */
+const codeFor = (secret: Buffer, stepsAhead = 0) =>
+  hotp(secret, totpStep(Date.now()) + stepsAhead);
+
+describe('second factors (e2e)', () => {
+  let polis: FakePolisDirectory;
+  let emails: CapturedEmails;
+  let app: INestApplication<App>;
+  let userId: string;
+
+  async function start(rateLimits?: RateLimitSettings) {
+    polis = new FakePolisDirectory().addOrganization(ORG);
+    emails = new CapturedEmails();
+    app = await createApp(polis, { emails, rateLimits });
+    userId = (
+      await app.get(AccountsService).createUser({
+        displayName: 'Ada Lovelace',
+        email: 'ada@example.com',
+        password: { login: LOGIN, password: PASSWORD },
+      })
+    ).id;
+    polis.addMember(userId, ORG, ['member']);
+  }
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await app?.close();
+  });
+
+  /** Signs in to the Security page with the password (and `code`, when asked). */
+  async function securitySession(code?: () => string): Promise<Agent> {
+    const agent = request.agent(app.getHttpServer());
+    const res = await agent
+      .post('/account/security/login')
+      .type('form')
+      .send({ login: LOGIN, password: PASSWORD });
+    if (res.status === 200) {
+      expect(res.text).toContain('Confirm it&apos;s you');
+      await agent
+        .post('/account/security/second-factor')
+        .type('form')
+        .send({ csrf: csrfOf(res.text), code: code!() })
+        .expect(303);
+    } else {
+      expect(res.status).toBe(303);
+    }
+    return agent;
+  }
+
+  /** Adds an authenticator app on the Security page: its secret and the recovery codes shown. */
+  async function addApp(agent: Agent, name = 'Phone') {
+    const page = await agent.get('/account/security').expect(200);
+    const setup = await agent
+      .post('/account/security/totp')
+      .type('form')
+      .send({ csrf: csrfOf(page.text), name })
+      .expect(200);
+    expect(setup.text).toContain('<svg');
+    const secret = base32Decode(
+      /Key: <code>([A-Z2-7 ]+)<\/code>/.exec(setup.text)![1],
+    );
+    const action = /action="(\/account\/security\/totp\/[^"]+\/confirm)"/.exec(
+      setup.text,
+    )![1];
+    const confirmed = await agent
+      .post(action)
+      .type('form')
+      .send({ csrf: csrfOf(setup.text), code: codeFor(secret) })
+      .expect(200);
+    const codes = [
+      ...confirmed.text.matchAll(/<li>([A-Z2-9]{5}-[A-Z2-9]{5})<\/li>/g),
+    ].map((match) => match[1]);
+    return { secret, codes };
+  }
+
+  /** Iris's authorization code flow up to the password; the interaction's path. */
+  async function signIn(agent: Agent) {
+    const verifier = randomBytes(32).toString('base64url');
+    const params = new URLSearchParams({
+      client_id: 'iris',
+      response_type: 'code',
+      redirect_uri: REDIRECT_URI,
+      scope: 'openid profile email api',
+      state: 'state-1',
+      resource: `urn:aether-os:org:${ORG}`,
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+    });
+    const res = await agent.get(`/oidc/auth?${params}`).expect(303);
+    const interaction = path(res.headers.location);
+    const login = await agent
+      .post(`${interaction}/login`)
+      .type('form')
+      .send({ login: LOGIN, password: PASSWORD });
+    return { interaction, login };
+  }
+
+  /** Follows redirects to the client's redirect URI: the code it got. */
+  async function finish(agent: Agent, res: request.Response) {
+    for (let hops = 0; hops < 6; hops++) {
+      const location: string = res.headers.location;
+      if (location.startsWith(REDIRECT_URI)) {
+        return new URL(location).searchParams.get('code');
+      }
+      res = await agent.get(path(location)).expect(303);
+    }
+    throw new Error('Too many redirects');
+  }
+
+  const userEvents = async () =>
+    (
+      await app
+        .get(DataSource)
+        .query<
+          {
+            message: {
+              eventType: string;
+              aggregateId: string;
+              payload: Record<string, unknown>;
+            };
+          }[]
+        >('SELECT message FROM outbox ORDER BY created_at, id')
+    ).map((row) => row.message);
+
+  it('adds an authenticator app: MFA on, recovery codes shown once, the person emailed, the secret sealed', async () => {
+    await start();
+    const agent = await securitySession();
+    const { secret, codes } = await addApp(agent);
+
+    expect(codes).toHaveLength(10);
+    const user = await app.get(UsersService).findById(userId);
+    expect(user.mfaEnabled).toBe(true);
+    const updated = (await userEvents()).filter(
+      (event) =>
+        event.aggregateId === userId && event.eventType === 'user.updated',
+    );
+    expect(updated.at(-1)?.payload).toMatchObject({ mfaEnabled: true });
+    expect(emails.sent.map((email) => email.subject)).toContain(
+      'A second factor was added to your Aether-os account',
+    );
+
+    const [row] = await app
+      .get(DataSource)
+      .query<{ secret_ciphertext: string; key_id: string }[]>(
+        'SELECT secret_ciphertext, key_id FROM user_factors',
+      );
+    expect(row.secret_ciphertext).not.toContain(secret.toString('base64url'));
+    expect(row.key_id).toMatch(/^[0-9a-f]{16}$/);
+
+    // The Security page lists it; the codes aren't shown again.
+    const page = await agent.get('/account/security').expect(200);
+    expect(page.text).toContain('<strong>Phone</strong>');
+    expect(page.text).toContain('10 of 10 left');
+    expect(page.text).not.toContain(codes[0]);
+  });
+
+  it('asks for the code after the password, and never takes a code twice', async () => {
+    await start();
+    const { secret } = await addApp(await securitySession());
+    // The Security page's sign-in used the current step; sign in with the next.
+    const browser = request.agent(app.getHttpServer());
+    const { interaction, login } = await signIn(browser);
+    expect(login.status).toBe(200);
+    expect(login.text).toContain('Enter the 6-digit code');
+    // Reloading the interaction shows the code step again, not the password.
+    expect((await browser.get(interaction).expect(200)).text).toContain(
+      'Enter the 6-digit code',
+    );
+
+    const wrong = await browser
+      .post(`${interaction}/second-factor`)
+      .type('form')
+      .send({ code: '000000' === codeFor(secret, 1) ? '111111' : '000000' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.text).toContain('That code didn&#39;t work');
+
+    const code = codeFor(secret, 1);
+    const right = await browser
+      .post(`${interaction}/second-factor`)
+      .type('form')
+      .send({ code })
+      .expect(303);
+    expect(await finish(browser, right)).toBeTruthy();
+
+    // The same code in another browser: used already.
+    const other = request.agent(app.getHttpServer());
+    const again = await signIn(other);
+    await other
+      .post(`${again.interaction}/second-factor`)
+      .type('form')
+      .send({ code })
+      .expect(401);
+
+    // The wrong code was recorded for the organization's audit log.
+    for (let attempt = 0; attempt < 50; attempt++) {
+      if (
+        (await userEvents()).some(
+          (event) => event.eventType === 'sign-in.failed',
+        )
+      )
+        break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const failed = (await userEvents()).filter(
+      (event) => event.eventType === 'sign-in.failed',
+    );
+    expect(failed[0]?.payload).toMatchObject({
+      userId,
+      method: 'password',
+      reason: 'invalid_second_factor',
+    });
+  });
+
+  it('signs in with a recovery code once, and tells the person', async () => {
+    await start();
+    const { codes } = await addApp(await securitySession());
+    const browser = request.agent(app.getHttpServer());
+    const { interaction } = await signIn(browser);
+    const res = await browser
+      .post(`${interaction}/second-factor`)
+      .type('form')
+      .send({ code: codes[3].toLowerCase().replace('-', ' ') })
+      .expect(303);
+    expect(await finish(browser, res)).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(emails.sent.at(-1)?.subject).toBe(
+      'A recovery code was used to sign in to your Aether-os account',
+    );
+    expect(emails.sent.at(-1)?.text).toContain('You have 9 left');
+
+    const other = request.agent(app.getHttpServer());
+    const again = await signIn(other);
+    await other
+      .post(`${again.interaction}/second-factor`)
+      .type('form')
+      .send({ code: codes[3] })
+      .expect(401);
+  });
+
+  it('ends the pending sign-in after too many wrong codes, and refuses the password step until the window passes', async () => {
+    await start({ SECOND_FACTOR_FAILURES_PER_USER: 2 });
+    const { secret } = await addApp(await securitySession());
+    const wrong = codeFor(secret, 1) === '000000' ? '111111' : '000000';
+    const browser = request.agent(app.getHttpServer());
+    const { interaction } = await signIn(browser);
+    await browser
+      .post(`${interaction}/second-factor`)
+      .type('form')
+      .send({ code: wrong })
+      .expect(401);
+    const last = await browser
+      .post(`${interaction}/second-factor`)
+      .type('form')
+      .send({ code: wrong })
+      .expect(429);
+    expect(last.text).toContain('Too many wrong codes');
+    // The pending sign-in is gone: the right code doesn't help now.
+    await browser
+      .post(`${interaction}/second-factor`)
+      .type('form')
+      .send({ code: codeFor(secret, 1) })
+      .expect(400);
+    // And the password again doesn't buy more guesses.
+    const again = await signIn(request.agent(app.getHttpServer()));
+    expect(again.login.status).toBe(429);
+  });
+
+  it('needs a recent sign-in for changes, and turns MFA off with the last app', async () => {
+    await start();
+    const agent = await securitySession();
+    const { secret } = await addApp(agent);
+    const page = await agent.get('/account/security').expect(200);
+    const remove =
+      /action="(\/account\/security\/factors\/[^"]+\/remove)"/.exec(
+        page.text,
+      )![1];
+
+    // Six minutes later the session still shows the page, but changes nothing.
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 6 * 60_000);
+    const stale = await agent
+      .post(remove)
+      .type('form')
+      .send({ csrf: csrfOf(page.text) })
+      .expect(401);
+    expect(stale.text).toContain('Sign in again to make changes.');
+    vi.restoreAllMocks();
+
+    const fresh = await securitySession(() => codeFor(secret, 1));
+    const current = await fresh.get('/account/security').expect(200);
+    const removed = await fresh
+      .post(remove)
+      .type('form')
+      .send({ csrf: csrfOf(current.text) })
+      .expect(200);
+    expect(removed.text).toContain(
+      'Off: signing in asks for your password only',
+    );
+    expect((await app.get(UsersService).findById(userId)).mfaEnabled).toBe(
+      false,
+    );
+    const recovery = await app
+      .get(DataSource)
+      .query<{ count: string }[]>('SELECT count(*) FROM recovery_codes');
+    expect(Number(recovery[0].count)).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(emails.sent.at(-1)?.subject).toBe(
+      'A second factor was removed from your Aether-os account',
+    );
+
+    // The password alone signs in again.
+    const browser = request.agent(app.getHttpServer());
+    const { login } = await signIn(browser);
+    expect(login.status).toBe(303);
+  });
+
+  it('refuses forms without the session’s csrf value', async () => {
+    await start();
+    const agent = await securitySession();
+    await agent
+      .post('/account/security/totp')
+      .type('form')
+      .send({ csrf: 'forged', name: 'Phone' })
+      .expect(403);
+  });
+
+  it("lets the operator see and reset a person's factors", async () => {
+    await start();
+    await addApp(await securitySession());
+
+    const listed = await (
+      await readerAgent(app)
+    )
+      .get(`/v1/users/${userId}/factors`)
+      .expect(200);
+    expect(listed.body).toMatchObject({
+      mfaEnabled: true,
+      recoveryCodesLeft: 10,
+      items: [{ kind: 'totp', name: 'Phone', lastUsedAt: expect.any(String) }],
+    });
+    expect(JSON.stringify(listed.body)).not.toMatch(/secret|ciphertext/i);
+
+    await (
+      await readerAgent(app)
+    )
+      .post(`/v1/users/${userId}/factors/reset`)
+      .expect(403);
+    const reset = await (
+      await operatorAgent(app)
+    )
+      .post(`/v1/users/${userId}/factors/reset`)
+      .expect(200);
+    expect(reset.body).toMatchObject({ id: userId, mfaEnabled: false });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(emails.sent.at(-1)?.subject).toBe(
+      "Your Aether-os account's second factors were removed",
+    );
+    const { login } = await signIn(request.agent(app.getHttpServer()));
+    expect(login.status).toBe(303);
+  });
+
+  it('asks for the code before erasing an account that has one', async () => {
+    await start();
+    const { secret } = await addApp(await securitySession());
+    polis.removeMember(userId, ORG);
+    const form = {
+      login: LOGIN,
+      password: PASSWORD,
+      confirm: 'ada@example.com',
+    };
+    const withoutCode = await request(app.getHttpServer())
+      .post('/account/delete')
+      .type('form')
+      .send(form)
+      .expect(401);
+    expect(withoutCode.text).toContain(
+      'Enter the code from your authenticator app',
+    );
+    expect((await app.get(UsersService).findById(userId)).status).toBe(
+      'active',
+    );
+
+    await request(app.getHttpServer())
+      .post('/account/delete')
+      .type('form')
+      .send({ ...form, code: codeFor(secret, 1) })
+      .expect(200);
+    const rows = await app
+      .get(DataSource)
+      .query<{ count: string }[]>('SELECT count(*) FROM user_factors');
+    expect(Number(rows[0].count)).toBe(0);
+  });
+});

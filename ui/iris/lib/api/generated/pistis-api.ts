@@ -141,6 +141,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/{userId}/factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The user's second factors (`docs/mfa.md`): kinds, names and dates,
+         *     never a secret, and how many unused recovery codes they have.
+         *     People manage their own on Pistis's Security page
+         *     (`/account/security`), not through this API.
+         */
+        get: operations["listUserFactors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/{userId}/factors/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Removes every second factor and recovery code of the user, for a
+         *     person who lost them all (`docs/mfa.md`, The operator): they sign
+         *     in with their password alone again, and can add a factor on the
+         *     Security page. The person is emailed. How the operator makes sure
+         *     who's asking is the operator's process. Again is harmless.
+         */
+        post: operations["resetUserFactors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{userId}/providers": {
         parameters: {
             query?: never;
@@ -409,6 +458,8 @@ export interface components {
             email: components["schemas"]["Email"] | null;
         };
         UserResponse: {
+            /** @description Whether the user has a second factor (`docs/mfa.md`), asked for after their password. */
+            mfaEnabled: boolean;
             /** @description Grows with every change to the user (profile, status; not a sign-in); its `ETag`, which `If-Match` is compared with. */
             version: number;
             /**
@@ -423,6 +474,27 @@ export interface components {
             updatedAt: components["schemas"]["Timestamp"];
             /** Format: date-time */
             lastSignInAt: string | null;
+        };
+        /**
+         * @description `totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order).
+         * @enum {string}
+         */
+        UserFactorKind: "totp";
+        UserFactorResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["UserFactorKind"];
+            /** @description What the person called it ("Phone"). */
+            name: string;
+            createdAt: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            lastUsedAt: string | null;
+        };
+        UserFactorsResponse: {
+            mfaEnabled: boolean;
+            items: components["schemas"]["UserFactorResponse"][];
+            /** @description Recovery codes not used yet. */
+            recoveryCodesLeft: number;
         };
         UserAnnouncementResponse: {
             /** @description How many users were published. */
@@ -1001,6 +1073,56 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["DomainError"];
+        };
+    };
+    listUserFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The factors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFactorsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resetUserFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user, without factors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listUserProviders: {

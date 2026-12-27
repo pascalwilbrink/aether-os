@@ -148,10 +148,25 @@ describe('zEnv', () => {
 
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((issue) => issue.path[0]).sort()).toEqual([
+      'MFA_ENCRYPTION_KEYS',
       'PISTIS_CLIENTS',
       'PISTIS_COOKIE_KEYS',
       'PISTIS_SIGNING_KEYS',
     ]);
+  });
+
+  it("takes second factors' keys of 32 bytes only", () => {
+    const key = Buffer.alloc(32, 1).toString('base64');
+    expect(
+      zEnv.parse({ ...base, MFA_ENCRYPTION_KEYS: ` ${key}, ${key}` })
+        .MFA_ENCRYPTION_KEYS,
+    ).toEqual([key, key]);
+    expect(
+      zEnv.safeParse({
+        ...base,
+        MFA_ENCRYPTION_KEYS: Buffer.alloc(16).toString('base64'),
+      }).success,
+    ).toBe(false);
   });
 
   it('keeps access tokens short-lived', () => {
@@ -210,6 +225,7 @@ describe('zEnv', () => {
           PISTIS_SIGNING_KEYS: JSON.stringify({ keys: [{ kty: 'EC' }] }),
           PISTIS_COOKIE_KEYS: 'a'.repeat(32),
           PISTIS_CLIENTS: '[]',
+          MFA_ENCRYPTION_KEYS: Buffer.alloc(32, 7).toString('base64'),
           PISTIS_UPSTREAM_PROVIDERS: JSON.stringify([provider]),
         })
         .error?.issues.map((issue) => issue.path.join('.')),

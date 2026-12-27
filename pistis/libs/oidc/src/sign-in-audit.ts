@@ -24,7 +24,8 @@ export interface SignInSubmission {
 /** The interaction result key `SignInSubmission` is kept under. */
 export const SIGN_IN_SUBMISSION = 'aetherSignIn';
 
-export type SignInFailureReason = 'invalid_credentials' | 'user_disabled';
+export type SignInFailureReason =
+  'invalid_credentials' | 'user_disabled' | 'invalid_second_factor';
 
 /** A failed sign-in, as the sign-in pages know it. */
 export interface FailedSignIn {

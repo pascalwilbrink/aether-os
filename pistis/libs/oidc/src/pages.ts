@@ -32,6 +32,15 @@ function page(title: string, body: string): string {
   .links { margin: 1rem 0 0; font-size: .9rem; text-align: center; }
   .links a, p a { color: inherit; }
   .or { text-align: center; color: #888; margin: 1rem 0; font-size: .9rem; }
+  .hint { color: #666; font-size: .9rem; }
+  .factors { list-style: none; padding: 0; margin: 0 0 1rem; }
+  .factors li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid #e3e3e8; }
+  .factors form button { width: auto; padding: .35rem .7rem; }
+  .qr { display: block; width: 12rem; margin: 0 auto 1rem; background: #fff; padding: .5rem; border-radius: 6px; }
+  code, .codes { font-family: ui-monospace, monospace; }
+  .secret { word-break: break-all; font-size: .9rem; }
+  .codes { columns: 2; padding: 0; list-style: none; margin: 0 0 1rem; }
+  h2 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
   @media (prefers-color-scheme: dark) { body { background: #16161a; color: #ececf1; } main { background: #222228; } input { background: #16161a; color: inherit; border-color: #444; } }
 </style>
 </head>
@@ -322,8 +331,180 @@ ${errorLine(options.error)}
   <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
   <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <label>Your account&apos;s email address, to confirm<input name="confirm" type="email" autocomplete="off" required></label>
+  <label>Code from your authenticator app <small>(if you use one)</small><input name="code" autocomplete="one-time-code" maxlength="32"></label>
   <button type="submit">Delete my account</button>
 </form>
 <p class="links">Signed in with another provider? Ask your platform&apos;s operator to delete your account.</p>`,
+  );
+}
+
+/**
+ * After the password, for an account with a second factor
+ * (`docs/mfa.md`, Signing in): a code from an authenticator app, or a
+ * recovery code.
+ */
+export function secondFactorPage(
+  uid: string,
+  options: { error?: string } = {},
+): string {
+  return page(
+    "Confirm it's you",
+    `<h1>Confirm it&apos;s you</h1>
+${errorLine(options.error)}
+<p>Enter the 6-digit code from your authenticator app.</p>
+<form method="post" action="/interaction/${escape(uid)}/second-factor">
+  <label>Code<input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="32" autofocus></label>
+  <button type="submit">Continue</button>
+</form>
+<p class="hint">Lost your phone? Enter one of your recovery codes instead.</p>
+<p class="links"><a href="/interaction/${escape(uid)}/restart">Sign in as someone else</a></p>`,
+  );
+}
+
+/** A factor as the Security page lists it. */
+export interface SecurityFactor {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+function csrfField(csrf: string): string {
+  return `<input type="hidden" name="csrf" value="${escape(csrf)}">`;
+}
+
+const day = (iso: string) => iso.slice(0, 10);
+
+/** The Security page's sign-in: login and password (`/account/security`). */
+export function securitySignInPage(
+  options: { error?: string; login?: string; notice?: string } = {},
+): string {
+  return page(
+    'Security',
+    `<h1>Your sign-in&apos;s security</h1>
+${errorLine(options.error)}
+${options.notice ? `<p role="status">${escape(options.notice)}</p>` : ''}
+<p>Sign in to add or remove an authenticator app and to manage your recovery codes.</p>
+<form method="post" action="/account/security/login">
+  <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">Sign in</button>
+</form>
+<p class="links">Signed in with another provider? Its own settings protect your account.</p>`,
+  );
+}
+
+/** The Security page's second step, for an account with a factor. */
+export function securityCodePage(options: {
+  csrf: string;
+  error?: string;
+}): string {
+  return page(
+    'Security',
+    `<h1>Confirm it&apos;s you</h1>
+${errorLine(options.error)}
+<p>Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+<form method="post" action="/account/security/second-factor">
+  ${csrfField(options.csrf)}
+  <label>Code<input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="32" autofocus></label>
+  <button type="submit">Continue</button>
+</form>`,
+  );
+}
+
+export interface SecurityPageOptions {
+  csrf: string;
+  displayName: string;
+  factors: SecurityFactor[];
+  recoveryCodesLeft: number;
+  error?: string;
+  notice?: string;
+}
+
+/** Signed in: the person's factors, adding one, recovery codes. */
+export function securityPage(options: SecurityPageOptions): string {
+  const csrf = csrfField(options.csrf);
+  const factors = options.factors
+    .map(
+      (
+        factor,
+      ) => `<li><span><strong>${escape(factor.name)}</strong><br><small class="hint">Authenticator app · added ${day(factor.createdAt)}${factor.lastUsedAt ? ` · last used ${day(factor.lastUsedAt)}` : ''}</small></span>
+  <form method="post" action="/account/security/factors/${escape(factor.id)}/remove">${csrf}<button type="submit" class="secondary">Remove</button></form></li>`,
+    )
+    .join('\n');
+  const enabled = options.factors.length > 0;
+  return page(
+    'Security',
+    `<h1>Your sign-in&apos;s security</h1>
+<p class="hint">Signed in as ${escape(options.displayName)}.</p>
+${errorLine(options.error)}
+${options.notice ? `<p role="status">${escape(options.notice)}</p>` : ''}
+<h2>Two-step sign-in</h2>
+${
+  enabled
+    ? `<p>On: signing in asks for a code from one of these after your password.</p>
+<ul class="factors">${factors}</ul>`
+    : '<p>Off: signing in asks for your password only. Add an authenticator app (Google Authenticator, 1Password, Authy, …) to ask for a code from it too.</p>'
+}
+<form method="post" action="/account/security/totp">
+  ${csrf}
+  <label>Name it<input name="name" required maxlength="64" placeholder="Phone" value="${enabled ? '' : 'Phone'}"></label>
+  <button type="submit">Add an authenticator app</button>
+</form>
+${
+  enabled
+    ? `<h2>Recovery codes</h2>
+<p>${options.recoveryCodesLeft} of 10 left. Each signs you in once if you lose your authenticator app.</p>
+<form method="post" action="/account/security/recovery-codes">
+  ${csrf}
+  <button type="submit" class="secondary">Make new recovery codes</button>
+</form>`
+    : ''
+}
+<form method="post" action="/account/security/logout">
+  ${csrf}
+  <button type="submit" class="secondary">Sign out</button>
+</form>
+<p class="links"><a href="/account/delete">Delete your account</a></p>`,
+  );
+}
+
+/** Adding an authenticator app: the QR code (an inline SVG), the secret, and a code to confirm it. */
+export function totpSetupPage(options: {
+  csrf: string;
+  factorId: string;
+  name: string;
+  secret: string;
+  qrSvg: string;
+  error?: string;
+}): string {
+  return page(
+    'Add an authenticator app',
+    `<h1>Add &quot;${escape(options.name)}&quot;</h1>
+${errorLine(options.error)}
+<p>Scan this with your authenticator app, or type the key into it.</p>
+<div class="qr" role="img" aria-label="QR code of the key">${options.qrSvg}</div>
+<p class="secret">Key: <code>${escape(options.secret.replace(/(.{4})/g, '$1 ').trim())}</code></p>
+<form method="post" action="/account/security/totp/${escape(options.factorId)}/confirm">
+  ${csrfField(options.csrf)}
+  <label>The 6-digit code it shows<input name="code" autocomplete="one-time-code" inputmode="numeric" required maxlength="16" autofocus></label>
+  <button type="submit">Confirm</button>
+</form>
+<p class="links"><a href="/account/security">Cancel</a></p>`,
+  );
+}
+
+/** New recovery codes, shown once. */
+export function recoveryCodesPage(
+  codes: readonly string[],
+  intro: string,
+): string {
+  return page(
+    'Recovery codes',
+    `<h1>Your recovery codes</h1>
+<p>${escape(intro)}</p>
+<p><strong>Keep them somewhere safe: this is the only time they&apos;re shown.</strong> Each works once, instead of a code from your app.</p>
+<ul class="codes">${codes.map((code) => `<li>${escape(code)}</li>`).join('')}</ul>
+<p class="links"><a href="/account/security">I&apos;ve saved them</a></p>`,
   );
 }

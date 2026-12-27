@@ -39,6 +39,11 @@ import {
 } from './users.controller.js';
 import { UsersService } from './users.service.js';
 import { VerifiedEmails } from './verified-emails.js';
+import { MFA_OPTIONS, MfaService, type MfaOptions } from './mfa/mfa.service.js';
+import { RecoveryCodeEntity } from './mfa/recovery-code.entity.js';
+import { DEVELOPMENT_MFA_KEY, SecretBox } from './mfa/secret-box.js';
+import { UserFactorEntity } from './mfa/user-factor.entity.js';
+import { UserFactorsController } from './mfa/user-factors.controller.js';
 
 @Module({
   imports: [
@@ -48,9 +53,16 @@ import { VerifiedEmails } from './verified-emails.js';
       PasswordCredentialEntity,
       RootAccountEntity,
       EmailTokenEntity,
+      UserFactorEntity,
+      RecoveryCodeEntity,
     ]),
   ],
-  controllers: [UsersController, UserProvidersController, PasswordsController],
+  controllers: [
+    UsersController,
+    UserProvidersController,
+    PasswordsController,
+    UserFactorsController,
+  ],
   providers: [
     UsersService,
     UserMapper,
@@ -98,6 +110,24 @@ import { VerifiedEmails } from './verified-emails.js';
         return new LogEmailSender(from);
       },
     },
+    MfaService,
+    {
+      provide: SecretBox,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new SecretBox(
+          config
+            .get('MFA_ENCRYPTION_KEYS', { infer: true })
+            ?.map((key) => Buffer.from(key, 'base64')) ?? [DEVELOPMENT_MFA_KEY],
+        ),
+    },
+    {
+      provide: MFA_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): MfaOptions => ({
+        securityUrl: `${pagesBaseUrl(config.get('PISTIS_ISSUER', { infer: true }))}/account/security`,
+      }),
+    },
     RootAccountService,
     {
       provide: ROOT_ACCOUNT_OPTIONS,
@@ -116,6 +146,7 @@ import { VerifiedEmails } from './verified-emails.js';
     PasswordsService,
     RootAccountService,
     AccountEmailsService,
+    MfaService,
   ],
 })
 export class UsersModule {

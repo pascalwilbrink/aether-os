@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pistis API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Authentication for Aether-os (see `../docs/identity.md`). Pistis owns
     **users** and the **external identities** linked to them: a user signs in
@@ -266,6 +266,51 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "204": { description: Changed }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/users/{userId}/factors:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [users]
+      operationId: listUserFactors
+      x-permission: "`platform:read` (platform operators)"
+      description: |
+        The user's second factors (`docs/mfa.md`): kinds, names and dates,
+        never a secret, and how many unused recovery codes they have.
+        People manage their own on Pistis's Security page
+        (`/account/security`), not through this API.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The factors
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserFactorsResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/users/{userId}/factors/reset:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      tags: [users]
+      operationId: resetUserFactors
+      x-permission: "`platform:manage` (platform operators)"
+      description: |
+        Removes every second factor and recovery code of the user, for a
+        person who lost them all (`docs/mfa.md`, The operator): they sign
+        in with their password alone again, and can add a factor on the
+        Security page. The person is emailed. How the operator makes sure
+        who's asking is the operator's process. Again is harmless.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The user, without factors
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserResponse" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/users/{userId}/providers:
@@ -655,9 +700,13 @@ components:
           createdAt,
           updatedAt,
           lastSignInAt,
+          mfaEnabled,
           version,
         ]
       properties:
+        mfaEnabled:
+          type: boolean
+          description: Whether the user has a second factor (`docs/mfa.md`), asked for after their password.
         version:
           type: integer
           minimum: 1
@@ -674,6 +723,33 @@ components:
         lastSignInAt:
           type: [string, "null"]
           format: date-time
+    UserFactorKind:
+      type: string
+      enum: [totp]
+      description: "`totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order)."
+    UserFactorResponse:
+      type: object
+      required: [id, kind, name, createdAt, lastUsedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/UserFactorKind" }
+        name: { type: string, description: "What the person called it (\"Phone\")." }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+    UserFactorsResponse:
+      type: object
+      required: [mfaEnabled, items, recoveryCodesLeft]
+      properties:
+        mfaEnabled: { type: boolean }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UserFactorResponse" }
+        recoveryCodesLeft:
+          type: integer
+          minimum: 0
+          description: Recovery codes not used yet.
     UserAnnouncementResponse:
       type: object
       required: [announced]

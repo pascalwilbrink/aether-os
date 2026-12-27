@@ -57,12 +57,18 @@ import type {
   ListServiceAccountsData,
   ListServiceAccountsErrors,
   ListServiceAccountsResponses,
+  ListUserFactorsData,
+  ListUserFactorsErrors,
+  ListUserFactorsResponses,
   ListUserProvidersData,
   ListUserProvidersErrors,
   ListUserProvidersResponses,
   ListUsersData,
   ListUsersErrors,
   ListUsersResponses,
+  ResetUserFactorsData,
+  ResetUserFactorsErrors,
+  ResetUserFactorsResponses,
   RevokeApiKeyData,
   RevokeApiKeyErrors,
   RevokeApiKeyResponses,
@@ -282,6 +288,55 @@ export const changePassword = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * The user's second factors (`docs/mfa.md`): kinds, names and dates,
+ * never a secret, and how many unused recovery codes they have.
+ * People manage their own on Pistis's Security page
+ * (`/account/security`), not through this API.
+ *
+ */
+export const listUserFactors = <ThrowOnError extends boolean = false>(
+  options: Options<ListUserFactorsData, ThrowOnError>,
+): RequestResult<
+  ListUserFactorsResponses,
+  ListUserFactorsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListUserFactorsResponses,
+    ListUserFactorsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/{userId}/factors',
+    ...options,
+  });
+
+/**
+ * Removes every second factor and recovery code of the user, for a
+ * person who lost them all (`docs/mfa.md`, The operator): they sign
+ * in with their password alone again, and can add a factor on the
+ * Security page. The person is emailed. How the operator makes sure
+ * who's asking is the operator's process. Again is harmless.
+ *
+ */
+export const resetUserFactors = <ThrowOnError extends boolean = false>(
+  options: Options<ResetUserFactorsData, ThrowOnError>,
+): RequestResult<
+  ResetUserFactorsResponses,
+  ResetUserFactorsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ResetUserFactorsResponses,
+    ResetUserFactorsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/{userId}/factors/reset',
+    ...options,
   });
 
 export const listUserProviders = <ThrowOnError extends boolean = false>(

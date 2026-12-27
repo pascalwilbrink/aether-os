@@ -185,6 +185,19 @@ export class AccountEmailsService {
   }
 
   /**
+   * Emails the user a notice about their account (a second factor added or
+   * removed, a recovery code used: `docs/mfa.md`), in the background like
+   * the links; nothing when they have no address.
+   */
+  notify(
+    user: { id: string; email: string | null },
+    message: { subject: string; text: string },
+  ): void {
+    if (!user.email) return;
+    this.deliver(user.id, { to: user.email, ...message });
+  }
+
+  /**
    * Sends an email in the background, retrying a few times: the page
    * answers at once, so a login that exists doesn't take longer to answer
    * than one that doesn't, and an SMTP server that's down never shows. A
