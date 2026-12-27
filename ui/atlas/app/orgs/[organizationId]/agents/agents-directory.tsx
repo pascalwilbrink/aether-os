@@ -33,7 +33,13 @@ const VIEW_KEY = "atlas-agents-view";
  * The agents as cards or a list: searched and filtered by status and
  * publication in the browser. Each opens the agent's page (`base`).
  */
-export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: string }) {
+export function AgentsDirectory({
+  cards,
+  base,
+}: {
+  cards: AgentCard[];
+  base: string;
+}) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AgentStatusFilter>("active");
   const [publication, setPublication] = useState<PublicationFilter>("all");
@@ -110,7 +116,9 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
 
       {shown.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0 ? "No agents yet. Create the first one." : "No agents match."}
+          {cards.length === 0
+            ? "No agents yet. Create the first one."
+            : "No agents match."}
         </p>
       ) : view === "grid" ? (
         <ul className="grid gap-4 lg:grid-cols-2">
@@ -137,13 +145,19 @@ export function AgentsDirectory({ cards, base }: { cards: AgentCard[]; base: str
                   <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
                     {card.name}
                   </span>
-                  <span className="block truncate text-sm text-zinc-500">{subtitle(card)}</span>
+                  <span className="block truncate text-sm text-zinc-500">
+                    {subtitle(card)}
+                  </span>
                 </span>
                 <span className="hidden max-w-xs truncate text-sm text-zinc-500 md:block">
                   {chipsOf(card).join(", ")}
                 </span>
                 <PublicationBadge publication={card.publication} />
-                <ArrowRightIcon width={16} height={16} className="shrink-0 text-zinc-400" />
+                <ArrowRightIcon
+                  width={16}
+                  height={16}
+                  className="shrink-0 text-zinc-400"
+                />
               </Link>
             </li>
           ))}
@@ -160,7 +174,15 @@ const subtitle = (card: AgentCard) =>
       : "No versions yet"
     : `${card.model} · v${card.version}`;
 
-function Card({ card, href, now }: { card: AgentCard; href: string; now: Date }) {
+function Card({
+  card,
+  href,
+  now,
+}: {
+  card: AgentCard;
+  href: string;
+  now: Date;
+}) {
   const chips = chipsOf(card);
   return (
     <Link
@@ -176,8 +198,12 @@ function Card({ card, href, now }: { card: AgentCard; href: string; now: Date })
           <AgentIcon />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
-          <p className="mt-0.5 truncate text-sm text-zinc-500">{subtitle(card)}</p>
+          <h2 className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+            {card.name}
+          </h2>
+          <p className="mt-0.5 truncate text-sm text-zinc-500">
+            {subtitle(card)}
+          </p>
         </div>
         <ArrowRightIcon
           width={16}

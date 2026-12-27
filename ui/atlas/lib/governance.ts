@@ -24,7 +24,10 @@ const DAY = 24 * 60 * 60 * 1000;
 export const KNOWLEDGE_TYPES: { value: KnowledgeType; label: string }[] = [
   { value: "policy", label: "Policy" },
   { value: "procedure", label: "Procedure" },
-  { value: "standard_operating_procedure", label: "Standard operating procedure" },
+  {
+    value: "standard_operating_procedure",
+    label: "Standard operating procedure",
+  },
   { value: "guideline", label: "Guideline" },
   { value: "handbook", label: "Handbook" },
   { value: "runbook", label: "Runbook" },
@@ -42,12 +45,18 @@ export const knowledgeTypeLabel = (type: string) =>
   KNOWLEDGE_TYPES.find((entry) => entry.value === type)?.label ?? type;
 
 const NEUTRAL = "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
-const GREEN = "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
-const AMBER = "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+const GREEN =
+  "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
+const AMBER =
+  "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
 const BLUE = "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300";
 const RED = "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300";
 
-export const RESOURCE_STATUSES: { value: ResourceStatus; label: string; classes: string }[] = [
+export const RESOURCE_STATUSES: {
+  value: ResourceStatus;
+  label: string;
+  classes: string;
+}[] = [
   { value: "draft", label: "Not published yet", classes: NEUTRAL },
   { value: "active", label: "Published", classes: GREEN },
   { value: "under_review", label: "Review due", classes: AMBER },
@@ -63,17 +72,22 @@ export const resourceStatus = (status: string) =>
     classes: NEUTRAL,
   };
 
-const VERSION_STATES: Record<VersionState, { label: string; classes: string }> = {
-  draft: { label: "Draft", classes: NEUTRAL },
-  in_review: { label: "In review", classes: BLUE },
-  approved: { label: "Approved", classes: AMBER },
-  rejected: { label: "Rejected", classes: RED },
-  published: { label: "Published", classes: GREEN },
-  superseded: { label: "Superseded", classes: NEUTRAL },
-};
+const VERSION_STATES: Record<VersionState, { label: string; classes: string }> =
+  {
+    draft: { label: "Draft", classes: NEUTRAL },
+    in_review: { label: "In review", classes: BLUE },
+    approved: { label: "Approved", classes: AMBER },
+    rejected: { label: "Rejected", classes: RED },
+    published: { label: "Published", classes: GREEN },
+    superseded: { label: "Superseded", classes: NEUTRAL },
+  };
 export const versionState = (state: VersionState) => VERSION_STATES[state];
 
-export const STEWARD_ROLES: { value: StewardRole; label: string; hint: string }[] = [
+export const STEWARD_ROLES: {
+  value: StewardRole;
+  label: string;
+  hint: string;
+}[] = [
   { value: "owner", label: "Owner", hint: "accountable; at least one" },
   { value: "maintainer", label: "Maintainer", hint: "edits drafts" },
   { value: "reviewer", label: "Reviewer", hint: "asked to review" },
@@ -88,9 +102,14 @@ export function indexingOf(
 ): { label: string; classes: string; error?: string } | null {
   const indexing = version?.indexing;
   if (!indexing) return null;
-  if (indexing.status === "indexed") return { label: "Searchable", classes: GREEN };
+  if (indexing.status === "indexed")
+    return { label: "Searchable", classes: GREEN };
   if (indexing.status === "failed")
-    return { label: "Indexing failed", classes: RED, error: indexing.error ?? undefined };
+    return {
+      label: "Indexing failed",
+      classes: RED,
+      error: indexing.error ?? undefined,
+    };
   return { label: "Being indexed", classes: AMBER };
 }
 
@@ -101,7 +120,9 @@ export type Owner =
   | { kind: "project"; id: string }
   | { kind: "department"; id: string };
 
-export const ownerOf = (resource: Pick<KnowledgeResource, "projectId" | "departmentId">): Owner =>
+export const ownerOf = (
+  resource: Pick<KnowledgeResource, "projectId" | "departmentId">,
+): Owner =>
   resource.projectId
     ? { kind: "project", id: resource.projectId }
     : resource.departmentId
@@ -144,13 +165,19 @@ export function attentionOf(resource: KnowledgeResource, now: Date): string[] {
     resource.expiresAt &&
     (resource.status === "active" || resource.status === "under_review")
   ) {
-    const days = Math.ceil((Date.parse(resource.expiresAt) - now.getTime()) / DAY);
-    if (days <= EXPIRY_WARNING_DAYS) reasons.push(`Expires in ${Math.max(days, 0)} days`);
+    const days = Math.ceil(
+      (Date.parse(resource.expiresAt) - now.getTime()) / DAY,
+    );
+    if (days <= EXPIRY_WARNING_DAYS)
+      reasons.push(`Expires in ${Math.max(days, 0)} days`);
   }
   const open = resource.openVersion;
   if (open?.state === "in_review" && open.submittedAt) {
-    const days = Math.floor((now.getTime() - Date.parse(open.submittedAt)) / DAY);
-    if (days >= REVIEW_WAIT_DAYS) reasons.push(`Waiting ${days} days for review`);
+    const days = Math.floor(
+      (now.getTime() - Date.parse(open.submittedAt)) / DAY,
+    );
+    if (days >= REVIEW_WAIT_DAYS)
+      reasons.push(`Waiting ${days} days for review`);
   }
   if (open?.state === "approved") reasons.push("Approved, not published");
   return reasons;
@@ -179,8 +206,12 @@ export function filterFrom(params: Params): ResourceFilter {
   return {
     owner: one(params.owner),
     team: one(params.team),
-    type: KNOWLEDGE_TYPES.some((entry) => entry.value === type) ? type : undefined,
-    status: RESOURCE_STATUSES.some((entry) => entry.value === status) ? status : undefined,
+    type: KNOWLEDGE_TYPES.some((entry) => entry.value === type)
+      ? type
+      : undefined,
+    status: RESOURCE_STATUSES.some((entry) => entry.value === status)
+      ? status
+      : undefined,
     steward: one(params.steward),
     q: one(params.q),
     attention: one(params.attention) === "1",
@@ -196,11 +227,17 @@ export function filterResources(
   const words = (filter.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   return resources.filter(
     (resource) =>
-      (filter.status ? resource.status === filter.status : resource.status !== "archived") &&
+      (filter.status
+        ? resource.status === filter.status
+        : resource.status !== "archived") &&
       (!filter.owner || ownerValue(ownerOf(resource)) === filter.owner) &&
-      (!filter.team || resource.scopes.some((s) => s.type === "team" && s.id === filter.team)) &&
+      (!filter.team ||
+        resource.scopes.some(
+          (s) => s.type === "team" && s.id === filter.team,
+        )) &&
       (!filter.type || resource.knowledgeType === filter.type) &&
-      (!filter.steward || resource.stewards.some((s) => s.personId === filter.steward)) &&
+      (!filter.steward ||
+        resource.stewards.some((s) => s.personId === filter.steward)) &&
       words.every((word) => resource.title.toLowerCase().includes(word)) &&
       (!filter.attention || attentionOf(resource, now).length > 0),
   );
@@ -213,7 +250,8 @@ export function knowledgeTotals(resources: KnowledgeResource[], now: Date) {
   return {
     resources: current.length,
     published: current.filter((r) => r.publishedVersion).length,
-    inReview: current.filter((r) => r.openVersion?.state === "in_review").length,
+    inReview: current.filter((r) => r.openVersion?.state === "in_review")
+      .length,
     attention: current.filter((r) => attentionOf(r, now).length > 0).length,
   };
 }
@@ -256,14 +294,30 @@ export function breakdown(
     published: of.filter((r) => r.publishedVersion).length,
     attention: of.filter((r) => attentionOf(r, now).length > 0).length,
   });
-  const owned = (value: string) => current.filter((r) => ownerValue(ownerOf(r)) === value);
+  const owned = (value: string) =>
+    current.filter((r) => ownerValue(ownerOf(r)) === value);
   const owners = [
-    row("organization", "The organization", { owner: "organization" }, owned("organization")),
+    row(
+      "organization",
+      "The organization",
+      { owner: "organization" },
+      owned("organization"),
+    ),
     ...names.departments.map((d) =>
-      row(`department:${d.id}`, d.name, { owner: `department:${d.id}` }, owned(`department:${d.id}`)),
+      row(
+        `department:${d.id}`,
+        d.name,
+        { owner: `department:${d.id}` },
+        owned(`department:${d.id}`),
+      ),
     ),
     ...names.projects.map((p) =>
-      row(`project:${p.id}`, p.name, { owner: `project:${p.id}` }, owned(`project:${p.id}`)),
+      row(
+        `project:${p.id}`,
+        p.name,
+        { owner: `project:${p.id}` },
+        owned(`project:${p.id}`),
+      ),
     ),
   ].filter((entry) => entry.resources > 0);
   const teams = names.teams
@@ -272,7 +326,9 @@ export function breakdown(
         `team:${t.id}`,
         t.name,
         { team: t.id },
-        current.filter((r) => r.scopes.some((s) => s.type === "team" && s.id === t.id)),
+        current.filter((r) =>
+          r.scopes.some((s) => s.type === "team" && s.id === t.id),
+        ),
       ),
     )
     .filter((entry) => entry.resources > 0);
@@ -294,21 +350,32 @@ export interface QueueEntry {
  * published; the longest waiting first. `approvers` are the person IDs who
  * may approve (none: the organization's owners and admins).
  */
-export function reviewQueue(resources: KnowledgeResource[], now: Date): QueueEntry[] {
+export function reviewQueue(
+  resources: KnowledgeResource[],
+  now: Date,
+): QueueEntry[] {
   return resources
     .filter(
       (r) =>
         r.status !== "archived" &&
-        (r.openVersion?.state === "in_review" || r.openVersion?.state === "approved"),
+        (r.openVersion?.state === "in_review" ||
+          r.openVersion?.state === "approved"),
     )
     .map((resource) => {
       const open = resource.openVersion!;
-      const since = (open.state === "approved" ? open.approvedAt : open.submittedAt) ?? open.updatedAt;
+      const since =
+        (open.state === "approved" ? open.approvedAt : open.submittedAt) ??
+        open.updatedAt;
       return {
         resource,
         state: open.state as "in_review" | "approved",
-        waitingDays: Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / DAY)),
-        approvers: resource.stewards.filter((s) => s.role === "approver").map((s) => s.personId),
+        waitingDays: Math.max(
+          0,
+          Math.floor((now.getTime() - Date.parse(since)) / DAY),
+        ),
+        approvers: resource.stewards
+          .filter((s) => s.role === "approver")
+          .map((s) => s.personId),
       };
     })
     .sort(
@@ -321,14 +388,17 @@ export function reviewQueue(resources: KnowledgeResource[], now: Date): QueueEnt
 // --- Forms ---
 
 /** The stewards from the editor's hidden field (JSON rows): each person once per role, at least one owner. */
-export function stewardsFrom(json: string): { stewards: KnowledgeSteward[] } | { error: string } {
+export function stewardsFrom(
+  json: string,
+): { stewards: KnowledgeSteward[] } | { error: string } {
   let rows: unknown;
   try {
     rows = JSON.parse(json || "[]");
   } catch {
     return { error: "The stewards couldn't be read. Try again." };
   }
-  if (!Array.isArray(rows)) return { error: "The stewards couldn't be read. Try again." };
+  if (!Array.isArray(rows))
+    return { error: "The stewards couldn't be read. Try again." };
   const seen = new Set<string>();
   const stewards: KnowledgeSteward[] = [];
   for (const row of rows as Partial<KnowledgeSteward>[]) {
@@ -348,7 +418,9 @@ export function stewardsFrom(json: string): { stewards: KnowledgeSteward[] } | {
 }
 
 /** The checked scopes (`scope:<type>:<id>` checkboxes); none is wherever its owner is. */
-export function scopesFrom(form: Iterable<[string, unknown]>): KnowledgeScope[] {
+export function scopesFrom(
+  form: Iterable<[string, unknown]>,
+): KnowledgeScope[] {
   const scopes: KnowledgeScope[] = [];
   for (const [name, value] of form) {
     if (value !== "on" || !name.startsWith("scope:")) continue;
@@ -397,7 +469,11 @@ export function actorLabel(
   if (!actor) return "Episteme";
   return (
     nameOf(actor.sub) ??
-    (actor.subType === "user" ? "Someone" : actor.agentId ? "An agent" : "A service")
+    (actor.subType === "user"
+      ? "Someone"
+      : actor.agentId
+        ? "An agent"
+        : "A service")
   );
 }
 
@@ -409,7 +485,10 @@ export function auditSentence(
 ): string {
   const number = entry.versionId ? versionNumber(entry.versionId) : undefined;
   let what = AUDIT[entry.action] ?? entry.action.replaceAll("_", " ");
-  if (number) what = what.replace("a version", `version ${number}`).replace("a draft", `version ${number}`);
+  if (number)
+    what = what
+      .replace("a version", `version ${number}`)
+      .replace("a draft", `version ${number}`);
   const reason = entry.reason ? `: ${entry.reason}` : "";
   return `${actorLabel(entry.actor, nameOf)} ${what}${reason}.`;
 }

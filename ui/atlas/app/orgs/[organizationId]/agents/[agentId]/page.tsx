@@ -11,8 +11,17 @@ import {
 
 import { loadAccess } from "@/lib/access";
 import { draftFromVersion, VOCABULARY_LABELS } from "@/lib/agent-draft";
-import { AGENT_TABS, agentActivity, versionChanges, type Publication } from "@/lib/agents";
-import { getAgent, listAgentVersions, type AgentVersion } from "@/lib/api/agora";
+import {
+  AGENT_TABS,
+  agentActivity,
+  versionChanges,
+  type Publication,
+} from "@/lib/agents";
+import {
+  getAgent,
+  listAgentVersions,
+  type AgentVersion,
+} from "@/lib/api/agora";
 import { getOrganization } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
@@ -37,7 +46,11 @@ import {
 import { ActionButton } from "../../../../components/action-button";
 import { EventList } from "../../../../components/event-list";
 import { PublicationBadge } from "../../../../components/publication-badge";
-import { archiveAgentAction, publishVersionAction, saveAgentAction } from "../actions";
+import {
+  archiveAgentAction,
+  publishVersionAction,
+  saveAgentAction,
+} from "../actions";
 import { factoryOptions } from "../factory-options";
 import { AgentMenu } from "./agent-menu";
 import { Organization } from "./organization";
@@ -67,7 +80,10 @@ export default function AgentPage({ params, searchParams }: Props) {
   );
 }
 
-async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+async function Content({
+  params,
+  searchParams,
+}: Pick<Props, "params" | "searchParams">) {
   const { organizationId, agentId } = await params;
   const tab = tabFrom(AGENT_TABS, (await searchParams).tab);
   const base = orgPath(organizationId, `/agents/${agentId}`);
@@ -85,9 +101,14 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
 
   const memberName = new Map(access.members.map((m) => [m.userId, m.name]));
   const nameOf = (sub: string) => memberName.get(sub) ?? "Someone";
-  const published = versions.find((v) => v.id === agent.latestVersionId) ?? null;
+  const published =
+    versions.find((v) => v.id === agent.latestVersionId) ?? null;
   const drafts = versions.filter((v) => v.status === "draft");
-  const publication: Publication = published ? "published" : drafts.length > 0 ? "draft" : "none";
+  const publication: Publication = published
+    ? "published"
+    : drafts.length > 0
+      ? "draft"
+      : "none";
   // The version to describe: the published one, else the newest draft.
   const shown =
     published ?? [...versions].sort((a, b) => b.version - a.version)[0] ?? null;
@@ -126,7 +147,9 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
         }
         description={agent.description}
         meta={[
-          published ? `v${published.version}` : plural(drafts.length, "draft", "drafts"),
+          published
+            ? `v${published.version}`
+            : plural(drafts.length, "draft", "drafts"),
           shown ? shown.model.model : null,
           `Updated ${timeAgo(events[0]?.at ?? agent.updatedAt, now)}`,
         ].filter((fact): fact is string => fact !== null)}
@@ -136,13 +159,24 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
               name={agent.name}
               base={orgPath(organizationId, "/agents")}
               irisAgent={irisAgent}
-              versionAction={saveAgentAction.bind(null, organizationId, agentId)}
-              archiveAction={archiveAgentAction.bind(null, organizationId, agentId)}
+              versionAction={saveAgentAction.bind(
+                null,
+                organizationId,
+                agentId,
+              )}
+              archiveAction={archiveAgentAction.bind(
+                null,
+                organizationId,
+                agentId,
+              )}
               options={options}
               next={{
                 number: nextNumber,
                 // A draft stays one unless the person chooses to publish it.
-                initial: { ...draftFromVersion(agent, shown), publish: shown?.status !== "draft" },
+                initial: {
+                  ...draftFromVersion(agent, shown),
+                  publish: shown?.status !== "draft",
+                },
               }}
             />
           ) : null
@@ -151,10 +185,18 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
 
       <StatTiles stats={stats} />
 
-      <Tabs label="Agent sections" tabs={AGENT_TABS} current={tab} base={base} />
+      <Tabs
+        label="Agent sections"
+        tabs={AGENT_TABS}
+        current={tab}
+        base={base}
+      />
 
       {tab === "configuration" ? (
-        <Configuration version={shown} isPublished={shown !== null && shown === published} />
+        <Configuration
+          version={shown}
+          isPublished={shown !== null && shown === published}
+        />
       ) : tab === "capabilities" ? (
         <Capabilities version={shown} irisAgent={irisAgent} />
       ) : tab === "organization" ? (
@@ -174,9 +216,13 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           ) : (
             <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {[...byNumber].reverse().map((version) => {
-                const previous = byNumber[byNumber.indexOf(version) - 1] ?? null;
+                const previous =
+                  byNumber[byNumber.indexOf(version) - 1] ?? null;
                 return (
-                  <li key={version.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
+                  <li
+                    key={version.id}
+                    className="flex flex-wrap items-center gap-4 px-6 py-4"
+                  >
                     <span
                       className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
                         version.status === "published"
@@ -194,17 +240,24 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                         <span
                           className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${VERSION_STATUS[version.status]}`}
                         >
-                          {version.status === "published" ? "Live" : version.status}
+                          {version.status === "published"
+                            ? "Live"
+                            : version.status}
                         </span>
                       </span>
                       <span className="mt-1 block truncate text-sm text-zinc-500">
-                        {versionChanges(previous, version)} · {version.model.model} · by{" "}
-                        {nameOf(version.createdBy)}
+                        {versionChanges(previous, version)} ·{" "}
+                        {version.model.model} · by {nameOf(version.createdBy)}
                       </span>
                     </span>
                     {version.status === "draft" && active ? (
                       <ActionButton
-                        action={publishVersionAction.bind(null, organizationId, agentId, version.id)}
+                        action={publishVersionAction.bind(
+                          null,
+                          organizationId,
+                          agentId,
+                          version.id,
+                        )}
                         label="Publish"
                         pendingLabel="Publishing…"
                         confirm={
@@ -216,7 +269,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                     ) : null}
                     <span
                       className="w-28 shrink-0 text-right text-sm text-zinc-500"
-                      title={version.publishedAt ? `Written ${shortDate(version.createdAt)}` : undefined}
+                      title={
+                        version.publishedAt
+                          ? `Written ${shortDate(version.createdAt)}`
+                          : undefined
+                      }
                     >
                       {shortDate(version.publishedAt ?? version.createdAt)}
                     </span>
@@ -227,7 +284,10 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           )}
         </Panel>
       ) : tab === "activity" ? (
-        <Panel title="Activity" description="What happened to this agent in Agora.">
+        <Panel
+          title="Activity"
+          description="What happened to this agent in Agora."
+        >
           <EventList events={events} now={now} />
         </Panel>
       ) : (
@@ -236,7 +296,9 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             <Panel title="Purpose & responsibilities">
               <div className="px-6 pb-6">
                 <p className="text-zinc-500">
-                  {agent.description || <span className="italic">No description</span>}
+                  {agent.description || (
+                    <span className="italic">No description</span>
+                  )}
                 </p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   <Fact label="Created by" value={nameOf(agent.createdBy)} />
@@ -246,7 +308,9 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                     value={
                       shown
                         ? `${shown.runtime.executionMode === "coding" ? "Coding" : "Standard"}${
-                            shown.runtime.sandboxRequired ? ", in a sandbox" : ""
+                            shown.runtime.sandboxRequired
+                              ? ", in a sandbox"
+                              : ""
                           }`
                         : "—"
                     }
@@ -260,11 +324,19 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             </Panel>
             <Panel
               title="Capabilities"
-              aside={<PanelLink href={`${base}?tab=capabilities`}>View all</PanelLink>}
+              aside={
+                <PanelLink href={`${base}?tab=capabilities`}>
+                  View all
+                </PanelLink>
+              }
             >
               <div className="px-6 pb-6">
                 <Chips
-                  items={shown ? [...shown.capabilities, ...enabledNames(shown.tools)] : []}
+                  items={
+                    shown
+                      ? [...shown.capabilities, ...enabledNames(shown.tools)]
+                      : []
+                  }
                   empty="No capabilities or tools yet."
                 />
                 <p className="mt-4 text-xs text-zinc-500">
@@ -283,21 +355,33 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium text-zinc-900 dark:text-zinc-100">
-                      {published ? "Runs in tasks and sessions" : "Can't run yet"}
+                      {published
+                        ? "Runs in tasks and sessions"
+                        : "Can't run yet"}
                     </span>
-                    <span className="block text-sm text-zinc-500">Hephaestus runtime</span>
+                    <span className="block text-sm text-zinc-500">
+                      Hephaestus runtime
+                    </span>
                   </span>
                   <PublicationBadge publication={publication} />
                 </div>
                 <div className="mt-4">
                   <Facts
                     facts={[
-                      ["Published version", published ? `v${published.version}` : "None"],
+                      [
+                        "Published version",
+                        published ? `v${published.version}` : "None",
+                      ],
                       [
                         "Published",
-                        published?.publishedAt ? timeAgo(published.publishedAt, now) : "—",
+                        published?.publishedAt
+                          ? timeAgo(published.publishedAt, now)
+                          : "—",
                       ],
-                      ["Network", shown ? (shown.runtime.networkAccess ?? "none") : "—"],
+                      [
+                        "Network",
+                        shown ? (shown.runtime.networkAccess ?? "none") : "—",
+                      ],
                     ]}
                   />
                 </div>
@@ -305,7 +389,9 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             </Panel>
             <Panel
               title="Recent activity"
-              aside={<PanelLink href={`${base}?tab=activity`}>View all</PanelLink>}
+              aside={
+                <PanelLink href={`${base}?tab=activity`}>View all</PanelLink>
+              }
             >
               <EventList events={events.slice(0, 3)} now={now} />
             </Panel>
@@ -329,7 +415,8 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 }
 
 function Chips({ items, empty }: { items: string[]; empty: string }) {
-  if (items.length === 0) return <p className="text-sm text-zinc-500">{empty}</p>;
+  if (items.length === 0)
+    return <p className="text-sm text-zinc-500">{empty}</p>;
   return (
     <div className="flex flex-wrap gap-2">
       {[...new Set(items)].map((item) => (
@@ -365,17 +452,29 @@ function Configuration({
     <div className="grid gap-6 lg:grid-cols-2">
       <Panel
         title={`Version ${version.version}`}
-        description={isPublished ? "The published version." : "The newest draft: none is published."}
+        description={
+          isPublished
+            ? "The published version."
+            : "The newest draft: none is published."
+        }
       >
         <div className="px-6 pb-6">
           <Facts
             facts={[
               ["Provider", model.provider],
-              ["Model", <span key="m" className="font-mono">{model.model}</span>],
+              [
+                "Model",
+                <span key="m" className="font-mono">
+                  {model.model}
+                </span>,
+              ],
               ["Temperature", model.temperature ?? "Default"],
               ["Max tokens", model.maxTokens ?? "Default"],
               ["Runtime", runtime.provider],
-              ["Execution mode", runtime.executionMode === "coding" ? "Coding" : "Standard"],
+              [
+                "Execution mode",
+                runtime.executionMode === "coding" ? "Coding" : "Standard",
+              ],
               ["Sandbox", runtime.sandboxRequired ? "Required" : "Not needed"],
               ...(runtime.sandboxRequired
                 ? ([
@@ -391,16 +490,23 @@ function Configuration({
                     ],
                     [
                       "Sandbox memory",
-                      runtime.sandboxMemoryMb ? `${runtime.sandboxMemoryMb} MiB` : "Default",
+                      runtime.sandboxMemoryMb
+                        ? `${runtime.sandboxMemoryMb} MiB`
+                        : "Default",
                     ],
                     [
                       "Sandbox workspace",
-                      runtime.sandboxWorkspaceMb ? `${runtime.sandboxWorkspaceMb} MiB` : "Default",
+                      runtime.sandboxWorkspaceMb
+                        ? `${runtime.sandboxWorkspaceMb} MiB`
+                        : "Default",
                     ],
                   ] as [string, ReactNode][])
                 : []),
               ["Steps per task", runtime.maxSteps ?? "20 (default)"],
-              ["Vocabulary", VOCABULARY_LABELS[runtime.vocabulary ?? "tools"].title],
+              [
+                "Vocabulary",
+                VOCABULARY_LABELS[runtime.vocabulary ?? "tools"].title,
+              ],
               ["Network", runtime.networkAccess ?? "none"],
               [
                 "Allowed hosts",
@@ -412,7 +518,10 @@ function Configuration({
           />
         </div>
       </Panel>
-      <Panel title="Instructions" description="What the agent is told before every run.">
+      <Panel
+        title="Instructions"
+        description="What the agent is told before every run."
+      >
         <pre className="mx-6 mb-6 max-h-[32rem] overflow-auto rounded-xl border border-zinc-200 bg-zinc-50 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-700 dark:border-zinc-800 dark:bg-black/30 dark:text-zinc-300">
           {version.instructions}
         </pre>
@@ -422,7 +531,13 @@ function Configuration({
 }
 
 /** The shown version's capabilities, tool servers (and which tools) and skills. */
-function Capabilities({ version, irisAgent }: { version: AgentVersion | null; irisAgent: string }) {
+function Capabilities({
+  version,
+  irisAgent,
+}: {
+  version: AgentVersion | null;
+  irisAgent: string;
+}) {
   const manage = (
     <a
       href={irisAgent}
@@ -434,24 +549,36 @@ function Capabilities({ version, irisAgent }: { version: AgentVersion | null; ir
   );
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Panel title="Capabilities" description="What the agent declares it can do." aside={manage}>
+      <Panel
+        title="Capabilities"
+        description="What the agent declares it can do."
+        aside={manage}
+      >
         <div className="px-6 pb-6">
           <Chips items={version?.capabilities ?? []} empty="None declared." />
         </div>
       </Panel>
-      <Panel title="Tool servers" description="MCP servers of the organization, and which tools.">
+      <Panel
+        title="Tool servers"
+        description="MCP servers of the organization, and which tools."
+      >
         {version === null || version.tools.length === 0 ? (
           <Empty>No tool servers.</Empty>
         ) : (
           <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {version.tools.map((tool) => (
-              <li key={tool.name} className="flex items-center justify-between gap-4 px-6 py-3">
+              <li
+                key={tool.name}
+                className="flex items-center justify-between gap-4 px-6 py-3"
+              >
                 <span className="min-w-0">
                   <span className="block font-mono text-sm text-zinc-900 dark:text-zinc-100">
                     {tool.name}
                   </span>
                   <span className="block truncate text-xs text-zinc-500">
-                    {tool.tools && tool.tools.length > 0 ? tool.tools.join(", ") : "All its tools"}
+                    {tool.tools && tool.tools.length > 0
+                      ? tool.tools.join(", ")
+                      : "All its tools"}
                   </span>
                 </span>
                 {tool.enabled ? null : <Badge>Off</Badge>}
@@ -460,13 +587,19 @@ function Capabilities({ version, irisAgent }: { version: AgentVersion | null; ir
           </ul>
         )}
       </Panel>
-      <Panel title="Skills" description="Pinned versions of the organization's skills.">
+      <Panel
+        title="Skills"
+        description="Pinned versions of the organization's skills."
+      >
         {version === null || version.skills.length === 0 ? (
           <Empty>No skills.</Empty>
         ) : (
           <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {version.skills.map((skill) => (
-              <li key={skill.name} className="flex items-center justify-between gap-4 px-6 py-3">
+              <li
+                key={skill.name}
+                className="flex items-center justify-between gap-4 px-6 py-3"
+              >
                 <span className="font-mono text-sm text-zinc-900 dark:text-zinc-100">
                   {skill.name}
                 </span>

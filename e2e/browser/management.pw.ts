@@ -123,7 +123,7 @@ test('sets up an organization with a project (Atlas onboarding)', async () => {
   await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}\/catalog\?welcome=1$/);
   await expect(page.getByText('Your organization is set up.')).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Shared starter kits' }),
+    page.getByRole('heading', { name: "The platform's starter kits" }),
   ).toBeVisible();
   organizationId = new URL(page.url()).pathname.split('/')[2];
 });

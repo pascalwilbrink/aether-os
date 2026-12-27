@@ -16,7 +16,8 @@ export type Suite = Schemas["SuiteResponse"];
 export type SuiteVersion = Schemas["SuiteVersionResponse"];
 export type Evaluation = Schemas["EvaluationResponse"];
 
-const organization = (organizationId: string) => `/v1/organizations/${organizationId}`;
+const organization = (organizationId: string) =>
+  `/v1/organizations/${organizationId}`;
 
 const paged = <T>(token: string, path: string) =>
   all((cursor) => {
@@ -28,7 +29,11 @@ const paged = <T>(token: string, path: string) =>
 export const listEvaluators = (token: string, organizationId: string) =>
   paged<Evaluator>(token, `${organization(organizationId)}/evaluators`);
 
-export const listEvaluatorVersions = (token: string, organizationId: string, evaluatorId: string) =>
+export const listEvaluatorVersions = (
+  token: string,
+  organizationId: string,
+  evaluatorId: string,
+) =>
   paged<EvaluatorVersion>(
     token,
     `${organization(organizationId)}/evaluators/${evaluatorId}/versions`,
@@ -51,7 +56,11 @@ export const getSuiteVersion = (
   );
 
 /** A project's latest evaluations, newest first (its first page: 50). */
-export const listEvaluations = (token: string, organizationId: string, projectId: string) =>
+export const listEvaluations = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+) =>
   call<Page<Evaluation>>(
     config.kriterionUrl,
     `${organization(organizationId)}/projects/${projectId}/evaluations?limit=50`,

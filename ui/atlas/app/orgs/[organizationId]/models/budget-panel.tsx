@@ -1,13 +1,28 @@
 import { unstable_rethrow } from "next/navigation";
 
 import { listAgents } from "@/lib/api/agora";
-import { getAgentBudget, getOrganizationBudget, getProjectBudget, type Budget } from "@/lib/api/pylon";
+import {
+  getAgentBudget,
+  getOrganizationBudget,
+  getProjectBudget,
+  type Budget,
+} from "@/lib/api/pylon";
 import { listProjects } from "@/lib/api/polis";
-import { budgetSummary, limitField, spendRows, type BudgetTone } from "@/lib/budgets";
+import {
+  budgetSummary,
+  limitField,
+  spendRows,
+  type BudgetTone,
+} from "@/lib/budgets";
 import { config } from "@/lib/config";
 
 import { Empty, Panel } from "../../../components/detail";
-import { Cell, OutLink, Table, Unavailable } from "../../../components/oversight";
+import {
+  Cell,
+  OutLink,
+  Table,
+  Unavailable,
+} from "../../../components/oversight";
 import { setOrganizationBudgetAction } from "./actions";
 import { BudgetForm } from "./forms";
 
@@ -51,12 +66,21 @@ async function spendOf<T>(
  * their pages in Iris). When a limit is used up, the tasks counting against
  * it pause until it's raised or the next month starts.
  */
-export async function BudgetPanel({ token, organizationId }: { token: string; organizationId: string }) {
+export async function BudgetPanel({
+  token,
+  organizationId,
+}: {
+  token: string;
+  organizationId: string;
+}) {
   const iris = `${config.irisUrl}/orgs/${organizationId}`;
   const [budget, projects, agents] = await Promise.all([
     getOrganizationBudget(token, organizationId),
     spendOf(
-      async () => (await listProjects(token, organizationId)).filter((p) => p.status === "active"),
+      async () =>
+        (await listProjects(token, organizationId)).filter(
+          (p) => p.status === "active",
+        ),
       async (project) => ({
         id: project.id,
         name: project.name,
@@ -65,7 +89,10 @@ export async function BudgetPanel({ token, organizationId }: { token: string; or
       }),
     ),
     spendOf(
-      async () => (await listAgents(token, organizationId)).filter((a) => a.status === "active"),
+      async () =>
+        (await listAgents(token, organizationId)).filter(
+          (a) => a.status === "active",
+        ),
       async (agent) => ({
         id: agent.id,
         name: agent.name,
@@ -94,7 +121,10 @@ export async function BudgetPanel({ token, organizationId }: { token: string; or
               <>
                 {" "}
                 of <span className="font-medium">{summary.limit}</span>
-                <span className={TONE_TEXT[summary.tone]}> ({summary.percent}%)</span>
+                <span className={TONE_TEXT[summary.tone]}>
+                  {" "}
+                  ({summary.percent}%)
+                </span>
               </>
             )}
           </p>
@@ -107,12 +137,16 @@ export async function BudgetPanel({ token, organizationId }: { token: string; or
               aria-valuenow={summary.percent}
               aria-label="Budget used"
             >
-              <div className={`h-full ${BAR[summary.tone]}`} style={{ width: `${summary.percent}%` }} />
+              <div
+                className={`h-full ${BAR[summary.tone]}`}
+                style={{ width: `${summary.percent}%` }}
+              />
             </div>
           )}
           {summary.tone === "exceeded" ? (
             <p className={`text-sm ${TONE_TEXT.exceeded}`}>
-              Used up: every task in the organization pauses until it&apos;s raised.
+              Used up: every task in the organization pauses until it&apos;s
+              raised.
             </p>
           ) : summary.tone === "warning" ? (
             <p className={`text-sm ${TONE_TEXT.warning}`}>
@@ -126,11 +160,21 @@ export async function BudgetPanel({ token, organizationId }: { token: string; or
         />
       </div>
 
-      <SpendTable label="Project" rows={projects} empty="No active projects." unavailable="Polis or Pylon" />
-      <SpendTable label="Agent" rows={agents} empty="No active agents." unavailable="Agora or Pylon" />
+      <SpendTable
+        label="Project"
+        rows={projects}
+        empty="No active projects."
+        unavailable="Polis or Pylon"
+      />
+      <SpendTable
+        label="Agent"
+        rows={agents}
+        empty="No active agents."
+        unavailable="Agora or Pylon"
+      />
       <p className="border-t border-zinc-200 px-6 py-3 text-xs text-zinc-500 dark:border-zinc-800">
-        A project&apos;s and an agent&apos;s limits are set on their pages in Iris. An agent&apos;s calls in
-        every project count against its own.
+        A project&apos;s and an agent&apos;s limits are set on their pages in
+        Iris. An agent&apos;s calls in every project count against its own.
       </p>
     </Panel>
   );
@@ -152,8 +196,8 @@ function SpendTable({
     return (
       <div className="border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
         <Unavailable>
-          {unavailable} can&apos;t be reached right now, so each {label.toLowerCase()}&apos;s spend isn&apos;t
-          shown.
+          {unavailable} can&apos;t be reached right now, so each{" "}
+          {label.toLowerCase()}&apos;s spend isn&apos;t shown.
         </Unavailable>
       </div>
     );
@@ -171,7 +215,9 @@ function SpendTable({
             <Cell>
               {summary.spent}
               {summary.percent === null ? null : (
-                <span className={`ml-2 text-xs ${TONE_TEXT[summary.tone]}`}>{summary.percent}%</span>
+                <span className={`ml-2 text-xs ${TONE_TEXT[summary.tone]}`}>
+                  {summary.percent}%
+                </span>
               )}
             </Cell>
             <Cell muted>{summary.limit}</Cell>

@@ -20,11 +20,16 @@ export function DepartmentsField({
     <fieldset className="text-sm">
       <legend>Departments</legend>
       {shown.length === 0 ? (
-        <p className="mt-1 text-zinc-500">The organization has no departments.</p>
+        <p className="mt-1 text-zinc-500">
+          The organization has no departments.
+        </p>
       ) : (
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
           {shown.map((department) => (
-            <label key={department.id} className="inline-flex items-center gap-1.5">
+            <label
+              key={department.id}
+              className="inline-flex items-center gap-1.5"
+            >
               <input
                 type="checkbox"
                 name="departmentIds"

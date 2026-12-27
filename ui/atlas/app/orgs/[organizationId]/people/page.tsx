@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { Suspense, type ComponentType, type SVGProps } from "react";
 
-import { CheckCircleIcon, HierarchyIcon, IdBadgeIcon, KeyIcon } from "@aether-os/design";
+import {
+  CheckCircleIcon,
+  HierarchyIcon,
+  IdBadgeIcon,
+  KeyIcon,
+} from "@aether-os/design";
 
 import { loadAccess } from "@/lib/access";
 import { listDepartments, listTeamMembers, listTeams } from "@/lib/api/polis";
@@ -45,11 +50,18 @@ async function Content({ params }: Pick<Props, "params">) {
       .map(async (team) => ({
         id: team.id,
         name: team.name,
-        personIds: (await listTeamMembers(token, organizationId, team.id)).map((m) => m.personId),
+        personIds: (await listTeamMembers(token, organizationId, team.id)).map(
+          (m) => m.personId,
+        ),
       })),
   );
 
-  const rows = personRows(access.persons, departments, activeTeams, access.members);
+  const rows = personRows(
+    access.persons,
+    departments,
+    activeTeams,
+    access.members,
+  );
   const totals = peopleTotals(rows);
   const stats: {
     label: string;
@@ -62,7 +74,9 @@ async function Content({ params }: Pick<Props, "params">) {
       label: "Signed up",
       value: totals.signedUp,
       detail:
-        totals.people > 0 ? `${Math.round((totals.signedUp / totals.people) * 100)}%` : undefined,
+        totals.people > 0
+          ? `${Math.round((totals.signedUp / totals.people) * 100)}%`
+          : undefined,
       Icon: CheckCircleIcon,
     },
     {
@@ -77,13 +91,23 @@ async function Content({ params }: Pick<Props, "params">) {
           .join(" · ") || undefined,
       Icon: KeyIcon,
     },
-    { label: "Without a department", value: totals.withoutDepartment, Icon: HierarchyIcon },
+    {
+      label: "Without a department",
+      value: totals.withoutDepartment,
+      Icon: HierarchyIcon,
+    },
   ];
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
-        <Link href={orgPath(organizationId)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-sm text-zinc-500"
+      >
+        <Link
+          href={orgPath(organizationId)}
+          className="hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
           Organization
         </Link>
         <span className="text-zinc-300 dark:text-zinc-700">/</span>
@@ -94,11 +118,13 @@ async function Content({ params }: Pick<Props, "params">) {
         <div>
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             People
-            <span className="text-base font-normal text-zinc-500">{totals.people}</span>
+            <span className="text-base font-normal text-zinc-500">
+              {totals.people}
+            </span>
           </h1>
           <p className="mt-2 text-zinc-500">
-            Everyone in the organization and its departments. Each is linked to their Aether-os
-            account by email address once they sign up.
+            Everyone in the organization and its departments. Each is linked to
+            their Aether-os account by email address once they sign up.
           </p>
         </div>
         <CreateDialog
@@ -126,8 +152,12 @@ async function Content({ params }: Pick<Props, "params">) {
             <div className="min-w-0">
               <p className="text-sm text-zinc-500">{label}</p>
               <p className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</span>
-                {detail ? <span className="text-xs text-zinc-500">{detail}</span> : null}
+                <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                  {value}
+                </span>
+                {detail ? (
+                  <span className="text-xs text-zinc-500">{detail}</span>
+                ) : null}
               </p>
             </div>
           </div>

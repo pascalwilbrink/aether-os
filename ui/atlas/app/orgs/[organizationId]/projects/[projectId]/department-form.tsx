@@ -27,10 +27,18 @@ export function ProjectDepartmentForm({
     <form key={current ?? ""} action={run} className="space-y-3">
       <label className="block text-sm">
         Department
-        <select name="departmentId" defaultValue={current ?? ""} className={inputClass}>
+        <select
+          name="departmentId"
+          defaultValue={current ?? ""}
+          className={inputClass}
+        >
           <option value="">None</option>
           {departments.map((department) => (
-            <option key={department.id} value={department.id} disabled={department.archived}>
+            <option
+              key={department.id}
+              value={department.id}
+              disabled={department.archived}
+            >
               {department.name}
               {department.archived ? " (archived)" : ""}
             </option>

@@ -45,7 +45,9 @@ export const authLabel = (auth: ToolServerLike["auth"]) => {
     case "none":
       return "No credential";
     case "header":
-      return auth.headerName ? `A credential in ${auth.headerName}` : "A credential in a header";
+      return auth.headerName
+        ? `A credential in ${auth.headerName}`
+        : "A credential in a header";
     case "task-token":
       return "The task's own token";
   }
@@ -126,7 +128,10 @@ export interface SkillRow {
   usedBy: { id: string; name: string; version: string; behind: boolean }[];
 }
 
-export function skillRows(skills: SkillLike[], agents: AgentCapabilities[]): SkillRow[] {
+export function skillRows(
+  skills: SkillLike[],
+  agents: AgentCapabilities[],
+): SkillRow[] {
   return [...skills]
     .sort(
       (a, b) =>
@@ -163,7 +168,8 @@ export function capabilityAttention(
   missing: ReturnType<typeof missingToolServers>,
   skills: SkillRow[],
 ): CapabilityAttention[] {
-  const names = (list: { name: string }[]) => list.map((item) => item.name).join(", ");
+  const names = (list: { name: string }[]) =>
+    list.map((item) => item.name).join(", ");
   return [
     ...servers
       .filter((server) => server.credential === "missing")
@@ -192,7 +198,11 @@ export function capabilityTotals(servers: ToolServerRow[], skills: SkillRow[]) {
   return {
     toolServers: servers.length,
     skills: active.length,
-    agentsWithTools: new Set(servers.flatMap((s) => s.usedBy.map((a) => a.id))).size,
-    behind: active.reduce((n, skill) => n + skill.usedBy.filter((use) => use.behind).length, 0),
+    agentsWithTools: new Set(servers.flatMap((s) => s.usedBy.map((a) => a.id)))
+      .size,
+    behind: active.reduce(
+      (n, skill) => n + skill.usedBy.filter((use) => use.behind).length,
+      0,
+    ),
   };
 }

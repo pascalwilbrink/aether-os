@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, type Repository } from 'typeorm';
+import { Brackets, In, type Repository } from 'typeorm';
 
 import {
   AccessControl,
@@ -29,6 +29,7 @@ import {
   CatalogArchivedError,
   CatalogNameTakenError,
 } from './catalog.errors.js';
+import { CatalogShareRecords } from './catalog-share-records.service.js';
 import { isShared, SHARED_CATALOG } from './shared-catalog.js';
 
 export interface ItemFilters {
@@ -61,6 +62,7 @@ export class CatalogService {
     private readonly tenancy: TenancyService,
     private readonly access: AccessControl,
     private readonly events: ArcheionEvents,
+    private readonly shares: CatalogShareRecords,
   ) {}
 
   @Transactional()
@@ -231,17 +233,39 @@ export class CatalogService {
 
   /**
    * The active template or kit a reference's name finds for an
-   * organization: its own, else the shared catalog's (a shared kit's
-   * dependencies only the shared catalog's); null when neither has one.
+   * organization: its own, else one another organization shared with it
+   * and it accepted (unless `viaShares` is false: resolving a shared kit's
+   * dependencies in its owner's catalog), else the shared catalog's (a
+   * shared kit's dependencies only the shared catalog's); null when none
+   * has one.
    */
   async findOffered(
     kind: CatalogKind,
     organizationId: string,
     name: string,
+    viaShares = true,
   ): Promise<CatalogItemEntity | null> {
     const own = await this.findActiveByName(kind, organizationId, name);
     if (own || isShared(organizationId)) return own;
+    if (viaShares) {
+      const share = await this.shares.acceptedByName(
+        kind,
+        organizationId,
+        name,
+      );
+      const shared = share
+        ? await this.items.findOneBy({ id: share.itemId, status: 'active' })
+        : null;
+      if (shared) return shared;
+    }
     return this.findActiveByName(kind, SHARED_CATALOG, name);
+  }
+
+  /** Items by ID, whatever their organization (a share's item). */
+  findByIds(ids: readonly string[]): Promise<CatalogItemEntity[]> {
+    return ids.length === 0
+      ? Promise.resolve([])
+      : this.items.findBy({ id: In([...ids]) });
   }
 
   /** An active template or kit by name, or null (resolving dependencies). */

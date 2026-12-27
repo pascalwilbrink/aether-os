@@ -51,20 +51,27 @@ export function agentCards(
       const all = versions.get(agent.id) ?? [];
       const published = all.find((v) => v.id === agent.latestVersionId) ?? null;
       const drafts = all.filter((v) => v.status === "draft").length;
-      const latestChange = [agent.updatedAt, ...all.map((v) => v.createdAt)].sort(
-        (a, b) => Date.parse(b) - Date.parse(a),
-      )[0];
+      const latestChange = [
+        agent.updatedAt,
+        ...all.map((v) => v.createdAt),
+      ].sort((a, b) => Date.parse(b) - Date.parse(a))[0];
       return {
         id: agent.id,
         name: agent.name,
         description: agent.description,
         status: agent.status,
-        publication: (published ? "published" : drafts > 0 ? "draft" : "none") as Publication,
+        publication: (published
+          ? "published"
+          : drafts > 0
+            ? "draft"
+            : "none") as Publication,
         version: published?.version ?? null,
         model: published ? published.model.model : null,
         capabilities: published?.capabilities ?? [],
-        tools: published?.tools.filter((t) => t.enabled).map((t) => t.name) ?? [],
-        skills: published?.skills.filter((s) => s.enabled).map((s) => s.name) ?? [],
+        tools:
+          published?.tools.filter((t) => t.enabled).map((t) => t.name) ?? [],
+        skills:
+          published?.skills.filter((s) => s.enabled).map((s) => s.name) ?? [],
         versions: all.length,
         drafts,
         updatedAt: latestChange,
@@ -98,8 +105,8 @@ export function filterAgents(
       (status === "all" || card.status === status) &&
       (publication === "all" || card.publication === publication) &&
       (needle === "" ||
-        [card.name, card.description, card.model ?? "", ...chipsOf(card)].some((text) =>
-          text.toLowerCase().includes(needle),
+        [card.name, card.description, card.model ?? "", ...chipsOf(card)].some(
+          (text) => text.toLowerCase().includes(needle),
         )),
   );
 }
@@ -111,7 +118,8 @@ export function agentTotals(cards: AgentCard[]) {
     active: active.length,
     published: active.filter((card) => card.publication === "published").length,
     /** Active agents that can't run: no published version. */
-    needsAttention: active.filter((card) => card.publication !== "published").length,
+    needsAttention: active.filter((card) => card.publication !== "published")
+      .length,
   };
 }
 
@@ -152,7 +160,12 @@ export interface AgentEvent {
  * archived. Who did it is named by `nameOf` (a Pistis `sub`).
  */
 export function agentActivity(
-  agent: { status: string; createdAt: string; updatedAt: string; createdBy: string },
+  agent: {
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+    createdBy: string;
+  },
   versions: {
     id: string;
     version: number;
@@ -187,7 +200,9 @@ export function agentActivity(
         kind: "published",
         title: `Version ${version.version} published`,
         detail:
-          version.status === "deprecated" ? "Agora · since deprecated" : "Agora · in use in Hephaestus",
+          version.status === "deprecated"
+            ? "Agora · since deprecated"
+            : "Agora · in use in Hephaestus",
         at: version.publishedAt,
       });
     }
@@ -210,14 +225,21 @@ interface VersionShape {
   capabilities: string[];
   tools: { name: string; enabled: boolean }[];
   skills: { name: string; version: string; enabled: boolean }[];
-  runtime: { executionMode: string; sandboxRequired: boolean; networkAccess?: string };
+  runtime: {
+    executionMode: string;
+    sandboxRequired: boolean;
+    networkAccess?: string;
+  };
 }
 
 /**
  * What a version changed from the one before it, in short ("Model: gpt-5;
  * added github"), since Agora keeps no change notes. The first is "First version".
  */
-export function versionChanges(previous: VersionShape | null, current: VersionShape): string {
+export function versionChanges(
+  previous: VersionShape | null,
+  current: VersionShape,
+): string {
   if (!previous) return "First version";
   const changes: string[] = [];
   if (
@@ -226,11 +248,20 @@ export function versionChanges(previous: VersionShape | null, current: VersionSh
   ) {
     changes.push(`model ${current.model.model}`);
   }
-  if (previous.instructions !== current.instructions) changes.push("instructions");
+  if (previous.instructions !== current.instructions)
+    changes.push("instructions");
   const names = (entries: { name: string; enabled: boolean }[]) =>
     entries.filter((e) => e.enabled).map((e) => e.name);
-  const before = new Set([...previous.capabilities, ...names(previous.tools), ...names(previous.skills)]);
-  const after = new Set([...current.capabilities, ...names(current.tools), ...names(current.skills)]);
+  const before = new Set([
+    ...previous.capabilities,
+    ...names(previous.tools),
+    ...names(previous.skills),
+  ]);
+  const after = new Set([
+    ...current.capabilities,
+    ...names(current.tools),
+    ...names(current.skills),
+  ]);
   const added = [...after].filter((x) => !before.has(x));
   const removed = [...before].filter((x) => !after.has(x));
   if (added.length > 0) changes.push(`added ${added.join(", ")}`);
@@ -239,12 +270,15 @@ export function versionChanges(previous: VersionShape | null, current: VersionSh
     previous.skills.some((p) => p.name === s.name && p.version !== s.version),
   );
   if (skillVersions.length > 0) {
-    changes.push(skillVersions.map((s) => `${s.name} v${s.version}`).join(", "));
+    changes.push(
+      skillVersions.map((s) => `${s.name} v${s.version}`).join(", "),
+    );
   }
   if (
     previous.runtime.executionMode !== current.runtime.executionMode ||
     previous.runtime.sandboxRequired !== current.runtime.sandboxRequired ||
-    (previous.runtime.networkAccess ?? "none") !== (current.runtime.networkAccess ?? "none")
+    (previous.runtime.networkAccess ?? "none") !==
+      (current.runtime.networkAccess ?? "none")
   ) {
     changes.push("runtime");
   }

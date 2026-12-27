@@ -63,7 +63,8 @@ export function NewCouncilForm({
           className={`${inputClass} font-mono`}
         />
         <span className="text-xs text-zinc-500">
-          Unique in the organization: lowercase letters, digits and hyphens; can&apos;t change later.
+          Unique in the organization: lowercase letters, digits and hyphens;
+          can&apos;t change later.
         </span>
       </label>
       <label className="block text-sm">
@@ -84,10 +85,21 @@ export function NewCouncilForm({
   );
 }
 
-const emptyMember = (): MemberRow => ({ agentId: "", participation: "required", when: "", role: "" });
+const emptyMember = (): MemberRow => ({
+  agentId: "",
+  participation: "required",
+  when: "",
+  role: "",
+});
 
 /** The council's members: a row each, sent as JSON in `members`. */
-function MembersEditor({ initial, agents }: { initial: string | undefined; agents: AgentOption[] }) {
+function MembersEditor({
+  initial,
+  agents,
+}: {
+  initial: string | undefined;
+  agents: AgentOption[];
+}) {
   const [rows, setRows] = useState<MemberRow[]>(() => {
     try {
       const parsed = JSON.parse(initial || "[]") as MemberRow[];
@@ -97,14 +109,16 @@ function MembersEditor({ initial, agents }: { initial: string | undefined; agent
     }
   });
   const update = (index: number, change: Partial<MemberRow>) =>
-    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...change } : row)));
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, ...change } : row)),
+    );
   return (
     <fieldset className="text-sm">
       <legend className="font-medium">Members</legend>
       <input type="hidden" name="members" value={JSON.stringify(rows)} />
       <p className="text-xs text-zinc-500">
-        Required members always take part, conditional ones when what you describe applies,
-        optional ones only when the facilitator invites them.
+        Required members always take part, conditional ones when what you
+        describe applies, optional ones only when the facilitator invites them.
       </p>
       <ul className="mt-2 space-y-2">
         {rows.map((row, index) => (
@@ -115,7 +129,9 @@ function MembersEditor({ initial, agents }: { initial: string | undefined; agent
             <select
               aria-label={`Member ${index + 1}`}
               value={row.agentId}
-              onChange={(event) => update(index, { agentId: event.target.value })}
+              onChange={(event) =>
+                update(index, { agentId: event.target.value })
+              }
               className={`${inputClass} mt-0`}
             >
               <option value="">Choose an agent…</option>
@@ -129,7 +145,10 @@ function MembersEditor({ initial, agents }: { initial: string | undefined; agent
               aria-label={`How member ${index + 1} takes part`}
               value={row.participation}
               onChange={(event) =>
-                update(index, { participation: event.target.value as MemberRow["participation"] })
+                update(index, {
+                  participation: event.target
+                    .value as MemberRow["participation"],
+                })
               }
               className={`${inputClass} mt-0`}
             >
@@ -144,7 +163,9 @@ function MembersEditor({ initial, agents }: { initial: string | undefined; agent
                 aria-label={`When member ${index + 1} takes part`}
                 placeholder="When it takes part, e.g. authentication or data handling"
                 value={row.when}
-                onChange={(event) => update(index, { when: event.target.value })}
+                onChange={(event) =>
+                  update(index, { when: event.target.value })
+                }
                 className={`${inputClass} mt-0 sm:col-span-2`}
               />
             ) : null}
@@ -157,7 +178,9 @@ function MembersEditor({ initial, agents }: { initial: string | undefined; agent
             />
             <button
               type="button"
-              onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
+              onClick={() =>
+                setRows((current) => current.filter((_, i) => i !== index))
+              }
               className="justify-self-start text-sm text-zinc-500 underline hover:text-zinc-900 dark:hover:text-zinc-100"
             >
               Remove
@@ -189,7 +212,10 @@ export function CouncilVersionForm({
   defaults,
   next,
 }: {
-  action: (state: CouncilFormState, form: FormData) => Promise<CouncilFormState>;
+  action: (
+    state: CouncilFormState,
+    form: FormData,
+  ) => Promise<CouncilFormState>;
   agents: AgentOption[];
   defaults: CouncilFields;
   /** The new version's number. */
@@ -202,7 +228,9 @@ export function CouncilVersionForm({
     <form action={run} className="space-y-5 px-6 pb-6">
       <label className="block text-sm">
         <span className="font-medium">Facilitator</span>{" "}
-        <span className="text-zinc-500">(leads, decides who takes part, concludes)</span>
+        <span className="text-zinc-500">
+          (leads, decides who takes part, concludes)
+        </span>
         <select
           key={`facilitator-${text("facilitator")}`}
           name="facilitator"
@@ -217,12 +245,23 @@ export function CouncilVersionForm({
           ))}
         </select>
       </label>
-      <MembersEditor key={`members-${text("members")}`} initial={text("members")} agents={agents} />
+      <MembersEditor
+        key={`members-${text("members")}`}
+        initial={text("members")}
+        agents={agents}
+      />
       <fieldset className="space-y-1.5 text-sm">
         <legend className="font-medium">Ways of working</legend>
         {SETTINGS.map(([name, label]) => (
-          <label key={`${name}-${text(name)}`} className="flex items-center gap-2">
-            <input type="checkbox" name={name} defaultChecked={text(name) === "on"} />
+          <label
+            key={`${name}-${text(name)}`}
+            className="flex items-center gap-2"
+          >
+            <input
+              type="checkbox"
+              name={name}
+              defaultChecked={text(name) === "on"}
+            />
             {label}
           </label>
         ))}
@@ -256,7 +295,10 @@ export function CouncilVersionForm({
             className={`${inputClass} w-24`}
           />
         </label>
-        <label key={`responses-${text("allowAgentResponses")}`} className="flex items-center gap-2">
+        <label
+          key={`responses-${text("allowAgentResponses")}`}
+          className="flex items-center gap-2"
+        >
           <input
             type="checkbox"
             name="allowAgentResponses"
@@ -277,12 +319,19 @@ export function CouncilVersionForm({
         </label>
       </fieldset>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="publish" defaultChecked={text("publish") === "on"} />
+        <input
+          type="checkbox"
+          name="publish"
+          defaultChecked={text("publish") === "on"}
+        />
         Publish it: new sessions use it
       </label>
       <FormError error={state.error} />
       {state.notice ? (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p
+          role="status"
+          className="text-sm text-emerald-700 dark:text-emerald-400"
+        >
           {state.notice}
         </p>
       ) : null}

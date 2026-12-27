@@ -4,1854 +4,1876 @@
  */
 
 export interface paths {
-    "/v1/agents/announce": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Publishes every agent of every organization again, replaying its
-         *     events at their versions (no new version): `agent.created` at
-         *     version 1, then, for an archived agent, `agent.archived` at its
-         *     current version. The backfill for services that keep a copy of the
-         *     agents (Ergon, Pylon, Hephaestus) and missed ones created before they
-         *     subscribed; agent versions aren't announced.
-         *
-         *     Consumers keep what they have when it's as new, so running it again
-         *     is harmless.
-         */
-        post: operations["announceAgents"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  "/v1/agents/announce": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/agents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        get: operations["listAgents"];
-        put?: never;
-        post: operations["createAgent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Publishes every agent of every organization again, replaying its
+     *     events at their versions (no new version): `agent.created` at
+     *     version 1, then, for an archived agent, `agent.archived` at its
+     *     current version. The backfill for services that keep a copy of the
+     *     agents (Ergon, Pylon, Hephaestus) and missed ones created before they
+     *     subscribed; agent versions aren't announced.
+     *
+     *     Consumers keep what they have when it's as new, so running it again
+     *     is harmless.
+     */
+    post: operations["announceAgents"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/agents": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/agents/{agentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getAgent"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listAgents"];
+    put?: never;
+    post: operations["createAgent"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/agents/{agentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/agents/{agentId}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["archiveAgent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getAgent"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/agents/{agentId}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/agents/{agentId}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
-        };
-        get: operations["listAgentVersions"];
-        put?: never;
-        /**
-         * @description Creates a draft version; the version number is assigned by the
-         *     server. Its model must be an `active` model of Pylon's catalogue
-         *     (`MODEL_NOT_AVAILABLE` otherwise) that model policy allows, asked of
-         *     Pylon with the version's pin and no project (`MODEL_NOT_ALLOWED`
-         *     otherwise, naming the policy; a project's sets still apply to its
-         *     calls), and each enabled entry of `tools`
-         *     must name one of the organization's tool servers, each at most once
-         *     (`TOOL_SERVER_INVALID` otherwise), and `runtime`'s sandbox image one
-         *     Hephaestus allows and its sandbox sizes within Hephaestus's maxima
-         *     (`AGENT_RUNTIME_INVALID` otherwise); each enabled entry of `skills` a
-         *     version of one of its active skills, each skill at most once
-         *     (`SKILL_INVALID`). `policySetVersionId`, when given, pins a
-         *     `published` version of one of the organization's active `agent`
-         *     policy sets in Themis (`POLICY_SET_VERSION_NOT_PINNABLE` otherwise):
-         *     it applies to every run of this version, beside the organization's
-         *     and the project's sets (`../themis/CLAUDE.md`). Agora asks Pylon
-         *     (the catalogue), Hephaestus (tool servers) and Themis (the pin); if
-         *     one can't be reached, `503`.
-         */
-        post: operations["createAgentVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    post: operations["archiveAgent"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/agents/{agentId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getAgentVersion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listAgentVersions"];
+    put?: never;
+    /**
+     * @description Creates a draft version; the version number is assigned by the
+     *     server. Its model must be an `active` model of Pylon's catalogue
+     *     (`MODEL_NOT_AVAILABLE` otherwise) that model policy allows, asked of
+     *     Pylon with the version's pin and no project (`MODEL_NOT_ALLOWED`
+     *     otherwise, naming the policy; a project's sets still apply to its
+     *     calls), and each enabled entry of `tools`
+     *     must name one of the organization's tool servers, each at most once
+     *     (`TOOL_SERVER_INVALID` otherwise), and `runtime`'s sandbox image one
+     *     Hephaestus allows and its sandbox sizes within Hephaestus's maxima
+     *     (`AGENT_RUNTIME_INVALID` otherwise); each enabled entry of `skills` a
+     *     version of one of its active skills, each skill at most once
+     *     (`SKILL_INVALID`). `policySetVersionId`, when given, pins a
+     *     `published` version of one of the organization's active `agent`
+     *     policy sets in Themis (`POLICY_SET_VERSION_NOT_PINNABLE` otherwise):
+     *     it applies to every run of this version, beside the organization's
+     *     and the project's sets (`../themis/CLAUDE.md`). Agora asks Pylon
+     *     (the catalogue), Hephaestus (tool servers) and Themis (the pin); if
+     *     one can't be reached, `503`.
+     */
+    post: operations["createAgentVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Publishes a draft and deprecates the previously published version.
-         *     Publishing the version that's already published returns it unchanged;
-         *     a deprecated version can't be published again (409).
-         */
-        post: operations["publishAgentVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getAgentVersion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/agents/{agentId}/versions/{versionId}/publish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/skills": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        /** @description The organization's skills, by name, without their files. */
-        get: operations["listSkills"];
-        put?: never;
-        /**
-         * @description Creates a skill with its first version: a folder of text files in the
-         *     Agent Skills format, with `SKILL.md` at its root (YAML front matter
-         *     with `name`, the skill's name, and `description`, then the
-         *     instructions). Agent versions pin a version of it (`skills[]`).
-         */
-        post: operations["createSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Publishes a draft and deprecates the previously published version.
+     *     Publishing the version that's already published returns it unchanged;
+     *     a deprecated version can't be published again (409).
+     */
+    post: operations["publishAgentVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/skills": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/skills/{skillId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getSkill"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** @description The organization's skills, by name, without their files. */
+    get: operations["listSkills"];
+    put?: never;
+    /**
+     * @description Creates a skill with its first version: a folder of text files in the
+     *     Agent Skills format, with `SKILL.md` at its root (YAML front matter
+     *     with `name`, the skill's name, and `description`, then the
+     *     instructions). Agent versions pin a version of it (`skills[]`).
+     */
+    post: operations["createSkill"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/skills/{skillId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/skills/{skillId}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Archives it (idempotent): new agent versions can't choose it, and it
-         *     gets no new versions. Agent versions that already pin one of its
-         *     versions keep running with it.
-         */
-        post: operations["archiveSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getSkill"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/skills/{skillId}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/skills/{skillId}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
-        };
-        /** @description Newest first, without their files. */
-        get: operations["listSkillVersions"];
-        put?: never;
-        /**
-         * @description A new version (versions never change): the whole folder again, its
-         *     `SKILL.md` naming the same skill. Numbered by the server.
-         */
-        post: operations["createSkillVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Archives it (idempotent): new agent versions can't choose it, and it
+     *     gets no new versions. Agent versions that already pin one of its
+     *     versions keep running with it.
+     */
+    post: operations["archiveSkill"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/skills/{skillId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/skills/{skillId}/versions/{version}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-                version: number;
-            };
-            cookie?: never;
-        };
-        /** @description The version with its files. */
-        get: operations["getSkillVersion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** @description Newest first, without their files. */
+    get: operations["listSkillVersions"];
+    put?: never;
+    /**
+     * @description A new version (versions never change): the whole folder again, its
+     *     `SKILL.md` naming the same skill. Numbered by the server.
+     */
+    post: operations["createSkillVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/skills/{skillId}/versions/{version}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+        version: number;
+      };
+      cookie?: never;
     };
-    "/v1/councils/announce": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Publishes every council of every organization again, replaying its
-         *     events at their versions (no new version): `council.created` at
-         *     version 1, then, for an archived council, `council.archived` at its
-         *     current version. The backfill for services that keep a copy of the
-         *     councils (Ergon, to assign work to them) and missed ones created
-         *     before they subscribed; council versions aren't announced.
-         *
-         *     Consumers keep what they have when it's as new, so running it again
-         *     is harmless.
-         */
-        post: operations["announceCouncils"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** @description The version with its files. */
+    get: operations["getSkillVersion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/councils/announce": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/councils": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        get: operations["listCouncils"];
-        put?: never;
-        /**
-         * @description Creates a council, without a version yet. Its `key` is unique in the
-         *     organization (`COUNCIL_ALREADY_EXISTS`).
-         */
-        post: operations["createCouncil"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Publishes every council of every organization again, replaying its
+     *     events at their versions (no new version): `council.created` at
+     *     version 1, then, for an archived council, `council.archived` at its
+     *     current version. The backfill for services that keep a copy of the
+     *     councils (Ergon, to assign work to them) and missed ones created
+     *     before they subscribed; council versions aren't announced.
+     *
+     *     Consumers keep what they have when it's as new, so running it again
+     *     is harmless.
+     */
+    post: operations["announceCouncils"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/councils": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/councils/{councilId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getCouncil"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listCouncils"];
+    put?: never;
+    /**
+     * @description Creates a council, without a version yet. Its `key` is unique in the
+     *     organization (`COUNCIL_ALREADY_EXISTS`).
+     */
+    post: operations["createCouncil"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/councils/{councilId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/councils/{councilId}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description No new versions or sessions; archiving an archived council returns it unchanged. */
-        post: operations["archiveCouncil"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getCouncil"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/councils/{councilId}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/councils/{councilId}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
-        };
-        get: operations["listCouncilVersions"];
-        put?: never;
-        /**
-         * @description Creates a draft version (numbered by the server). Its facilitator and
-         *     members are agents of the organization, referenced by ID: each must
-         *     exist, be active and have a published version; the facilitator isn't
-         *     also a member, and each agent is a member once; a `conditional`
-         *     member says `when` it takes part; `settings.defaultMode` is a mode
-         *     the settings allow (`COUNCIL_VERSION_INVALID` otherwise).
-         */
-        post: operations["createCouncilVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** @description No new versions or sessions; archiving an archived council returns it unchanged. */
+    post: operations["archiveCouncil"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/councils/{councilId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/councils/{councilId}/versions/{versionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getCouncilVersion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listCouncilVersions"];
+    put?: never;
+    /**
+     * @description Creates a draft version (numbered by the server). Its facilitator and
+     *     members are agents of the organization, referenced by ID: each must
+     *     exist, be active and have a published version; the facilitator isn't
+     *     also a member, and each agent is a member once; a `conditional`
+     *     member says `when` it takes part; `settings.defaultMode` is a mode
+     *     the settings allow (`COUNCIL_VERSION_INVALID` otherwise).
+     */
+    post: operations["createCouncilVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/councils/{councilId}/versions/{versionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/councils/{councilId}/versions/{versionId}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Publishes a draft and deprecates the previously published version.
-         *     Its agents are checked again (one may have been archived since the
-         *     draft was made: `COUNCIL_VERSION_INVALID`). Publishing the published
-         *     version returns it unchanged; a deprecated version can't be published
-         *     again (409).
-         */
-        post: operations["publishCouncilVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getCouncilVersion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/councils/{councilId}/versions/{versionId}/publish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
     };
+    get?: never;
+    put?: never;
+    /**
+     * @description Publishes a draft and deprecates the previously published version.
+     *     Its agents are checked again (one may have been archived since the
+     *     draft was made: `COUNCIL_VERSION_INVALID`). Publishing the published
+     *     version returns it unchanged; a deprecated version can't be published
+     *     again (409).
+     */
+    post: operations["publishCouncilVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        /**
-         * @description Problem details (RFC 9457), served as `application/problem+json`.
-         *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
-         *     on `code`; `detail` is for people.
-         */
-        Problem: {
-            /**
-             * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
-             * @example urn:aether-os:problem:organization-suspended
-             */
-            type: string;
-            /** @description Short summary, the same for every occurrence of the type. */
-            title: string;
-            /** @description The HTTP status, repeated. */
-            status: number;
-            /** @description Explanation of this occurrence. Safe to show; not stable. */
-            detail: string;
-            /** @description The request path. */
-            instance: string;
-            /**
-             * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
-             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
-             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
-             *     a domain error code listed by the operation.
-             */
-            code: string;
-            /** @description The request's trace ID, for finding it in Jaeger. */
-            traceId: string | null;
-            /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
-            errors: components["schemas"]["ProblemFieldError"][];
-        };
-        /** @enum {string} */
-        DomainErrorCode: "AGENT_ARCHIVED" | "AGENT_VERSION_CONFLICT" | "AGENT_VERSION_INVALID_TRANSITION" | "COUNCIL_ALREADY_EXISTS" | "COUNCIL_ARCHIVED" | "COUNCIL_VERSION_CONFLICT" | "COUNCIL_VERSION_INVALID" | "COUNCIL_VERSION_INVALID_TRANSITION" | "MODEL_NOT_ALLOWED" | "MODEL_NOT_AVAILABLE" | "POLICY_SET_VERSION_NOT_PINNABLE" | "ORGANIZATION_SUSPENDED" | "SKILL_ALREADY_EXISTS" | "SKILL_ARCHIVED" | "SKILL_INVALID" | "TOOL_SERVER_INVALID" | "AGENT_RUNTIME_INVALID";
-        /** @description Problem details for a business-rule violation. */
-        DomainProblem: components["schemas"]["Problem"] & {
-            code: components["schemas"]["DomainErrorCode"];
-        };
-        /** Format: date-time */
-        Timestamp: string;
-        /** @description Lowercase letters, digits and hyphens, starting with a letter; unique in the organization. */
-        ToolServerName: string;
-        ToolName: string;
-        PageMeta: {
-            nextCursor: components["schemas"]["NextCursor"];
-        };
-        /** @enum {string} */
-        AgentStatus: "active" | "archived";
-        CreateAgentRequest: {
-            name: string;
-            description: string;
-        };
-        AgentResponse: {
-            /** @description Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
-            version: number;
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            organizationId: string;
-            name: string;
-            description: string;
-            status: components["schemas"]["AgentStatus"];
-            /**
-             * Format: uuid
-             * @description The currently published version, if any.
-             */
-            latestVersionId: string | null;
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-        };
-        AnnouncementResponse: {
-            /** @description How many were published. */
-            announced: number;
-        };
-        AgentPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["AgentResponse"][];
-        };
-        /** @enum {string} */
-        AgentVersionStatus: "draft" | "published" | "deprecated";
-        AgentModelConfiguration: {
-            provider: string;
-            model: string;
-            temperature?: number;
-            maxTokens?: number;
-        };
-        /**
-         * @description Tools from one of the organization's tool servers (MCP): the agent
-         *     gets them as `<name>_<tool>`. An enabled entry must name an existing
-         *     tool server when the version is created.
-         */
-        AgentToolConfiguration: {
-            name: components["schemas"]["ToolServerName"];
-            enabled: boolean;
-            /** @description Which of the server's tools, by name; all of them when left out. */
-            tools?: components["schemas"]["ToolName"][];
-        };
-        /**
-         * @description A version of one of the organization's skills (`/skills`), pinned:
-         *     `version` is its number (`"3"`). An enabled entry must name an
-         *     active skill and one of its versions when the agent version is
-         *     created (`SKILL_INVALID` otherwise).
-         */
-        AgentSkillConfiguration: {
-            name: string;
-            version: string;
-            enabled: boolean;
-        };
-        /** @enum {string} */
-        AgentExecutionMode: "standard" | "coding";
-        /**
-         * @description A Claude Code routine (../docs/routines.md): its ID in claude.ai
-         *     (`trig_…`) and the person whose routine and subscription it is. Its
-         *     token is that person's, kept in OpenBao (`PUT …/routine-credentials`
-         *     in Hephaestus). Agora sets `ownerUserId` to the version's author, who
-         *     must be that person.
-         */
-        AgentRoutineConfiguration: {
-            routineId: components["schemas"]["RoutineId"];
-            ownerUserId: string;
-        };
-        RoutineId: string;
-        AgentRuntimeConfiguration: {
-            provider: string;
-            executionMode: components["schemas"]["AgentExecutionMode"];
-            sandboxRequired: boolean;
-            /**
-             * @description What runs the version's tasks: `mastra` (the default), Hephaestus's
-             *     own runtime, or `routine`, the owner's Claude Code routine on their
-             *     own Claude subscription (../docs/routines.md): only the owner's
-             *     tasks, no tools, skills or sandbox.
-             * @enum {string}
-             */
-            engine?: "mastra" | "routine";
-            /** @description With `engine: routine`, and only then. */
-            routine?: components["schemas"]["AgentRoutineConfiguration"];
-            /**
-             * @description The sandbox's network (../CLAUDE.md, sandboxes): `none` (the
-             *     default) or `restricted`, where it reaches only allowed hosts
-             *     through an allowlisting proxy: the platform's (package
-             *     registries, `SANDBOX_ALLOWED_HOSTS`) and `allowedHosts`.
-             * @enum {string}
-             */
-            networkAccess?: "none" | "restricted";
-            /** @description Hosts a `restricted` sandbox may reach on ports 80 and 443, besides the platform's; `*.example.com` for its subdomains. */
-            allowedHosts?: components["schemas"]["HostPattern"][];
-            /**
-             * @description How many steps (model calls, each with the tool calls it makes) a
-             *     run of a task may take before it stops; 20 when left out.
-             *     Sessions' turns keep 20.
-             */
-            maxSteps?: number;
-            /**
-             * @description How its runs use the organization's vocabulary (Episteme's
-             *     published concepts, episteme/CLAUDE.md, Concepts): `tools` (the
-             *     default) gives the agent `define_term` and `related_concepts`;
-             *     `brief` adds to them the concepts whose labels the task's brief
-             *     uses (at most 10, definitions only); `glossary` puts the whole
-             *     glossary in its prompt (at most 200 concepts) and no tools;
-             *     `none` gives it neither. Sessions take `none`, `tools` and
-             *     `glossary`, `brief` as `tools`. Kriterion's experiment compares
-             *     them (`episteme/scripts/vocabulary-experiment.ts`).
-             * @enum {string}
-             */
-            vocabulary?: "none" | "tools" | "brief" | "glossary";
-            /**
-             * @description The image its sandbox runs instead of Hephaestus's default
-             *     (`SANDBOX_IMAGE`): one of the images Hephaestus allows
-             *     (`SANDBOX_IMAGES`; `AGENT_RUNTIME_INVALID` otherwise). It needs
-             *     `sh`, and `git` for tasks that work in a repository.
-             */
-            sandboxImage?: string;
-            /**
-             * @description Its sandbox's memory in MiB instead of Hephaestus's default
-             *     (`SANDBOX_MEMORY_MB`), up to `SANDBOX_MAX_MEMORY_MB`
-             *     (`AGENT_RUNTIME_INVALID` otherwise). Files in `/workspace` count
-             *     against it.
-             */
-            sandboxMemoryMb?: number;
-            /**
-             * @description The size of its sandbox's `/workspace` in MiB instead of
-             *     Hephaestus's default (`SANDBOX_WORKSPACE_MB`), up to
-             *     `SANDBOX_MAX_WORKSPACE_MB` (`AGENT_RUNTIME_INVALID` otherwise).
-             */
-            sandboxWorkspaceMb?: number;
-        };
-        HostPattern: string;
-        CreateAgentVersionRequest: {
-            instructions: string;
-            model: components["schemas"]["AgentModelConfiguration"];
-            capabilities: string[];
-            tools: components["schemas"]["AgentToolConfiguration"][];
-            skills: components["schemas"]["AgentSkillConfiguration"][];
-            runtime: components["schemas"]["AgentRuntimeConfiguration"];
-            /**
-             * Format: uuid
-             * @description The agent-scoped policy set version (Themis) this version pins; null or left out for none.
-             */
-            policySetVersionId?: string | null;
-        };
-        AgentVersionResponse: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            agentId: string;
-            /** Format: uuid */
-            organizationId: string;
-            version: number;
-            status: components["schemas"]["AgentVersionStatus"];
-            instructions: string;
-            model: components["schemas"]["AgentModelConfiguration"];
-            capabilities: string[];
-            tools: components["schemas"]["AgentToolConfiguration"][];
-            skills: components["schemas"]["AgentSkillConfiguration"][];
-            runtime: components["schemas"]["AgentRuntimeConfiguration"];
-            /**
-             * Format: uuid
-             * @description The agent-scoped policy set version (Themis) it pins; null for none.
-             */
-            policySetVersionId: string | null;
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-            /** Format: date-time */
-            publishedAt: string | null;
-        };
-        AgentVersionPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["AgentVersionResponse"][];
-        };
-        /** @description Lowercase letters, digits and hyphens (the Agent Skills format), unique in the organization. */
-        SkillName: string;
-        /** @enum {string} */
-        SkillStatus: "active" | "archived";
-        SkillFile: {
-            /** @description Relative to the skill's folder, e.g. `SKILL.md` or `references/checklist.md`; no `..`. */
-            path: string;
-            /** @description The file's text (UTF-8). */
-            content: string;
-        };
-        /** @description The skill's folder, with `SKILL.md` at its root; at most 100 files and 1 MiB in all. */
-        SkillFiles: components["schemas"]["SkillFile"][];
-        CreateSkillRequest: {
-            name: components["schemas"]["SkillName"];
-            files: components["schemas"]["SkillFiles"];
-        };
-        CreateSkillVersionRequest: {
-            files: components["schemas"]["SkillFiles"];
-        };
-        SkillResponse: {
-            /** @description Grows with every change to the skill, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
-            revision: number;
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            organizationId: string;
-            name: components["schemas"]["SkillName"];
-            /** @description The latest version's, from its `SKILL.md`. */
-            description: string;
-            status: components["schemas"]["SkillStatus"];
-            latestVersion: number;
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-        };
-        SkillPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["SkillResponse"][];
-        };
-        SkillVersionResponse: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            skillId: string;
-            /** Format: uuid */
-            organizationId: string;
-            name: components["schemas"]["SkillName"];
-            version: number;
-            description: string;
-            sizeBytes: number;
-            fileCount: number;
-            /** @description Only when reading one version. */
-            files?: components["schemas"]["SkillFile"][];
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-        };
-        SkillVersionPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["SkillVersionResponse"][];
-        };
-        /** @enum {string} */
-        CouncilStatus: "active" | "archived";
-        /** @description Lowercase letters, digits and hyphens, starting with a letter; unique in the organization. */
-        CouncilKey: string;
-        CreateCouncilRequest: {
-            key: components["schemas"]["CouncilKey"];
-            name: string;
-            description: string;
-        };
-        CouncilResponse: {
-            /** @description Grows with every change to the council, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
-            version: number;
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            organizationId: string;
-            key: components["schemas"]["CouncilKey"];
-            name: string;
-            description: string;
-            status: components["schemas"]["CouncilStatus"];
-            /**
-             * Format: uuid
-             * @description The currently published version, if any.
-             */
-            latestVersionId: string | null;
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-        };
-        CouncilPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["CouncilResponse"][];
-        };
-        /** @enum {string} */
-        CouncilVersionStatus: "draft" | "published" | "deprecated";
-        /**
-         * @description How a session works together (`../docs/councils.md`, Collaboration
-         *     modes): `direct` (a person addresses one member), `facilitated`
-         *     (always allowed), `discussion` (deliberation rounds), `planning`,
-         *     `delegation`.
-         * @enum {string}
-         */
-        CouncilMode: "direct" | "facilitated" | "discussion" | "planning" | "delegation";
-        /**
-         * @description `required`: always takes part; `conditional`: when the facilitator judges `when` applies; `optional`: only when invited.
-         * @enum {string}
-         */
-        CouncilParticipation: "required" | "conditional" | "optional";
-        CouncilFacilitator: {
-            /**
-             * Format: uuid
-             * @description An agent of the organization.
-             */
-            agentId: string;
-        };
-        CouncilMember: {
-            /**
-             * Format: uuid
-             * @description An agent of the organization.
-             */
-            agentId: string;
-            participation: components["schemas"]["CouncilParticipation"];
-            /** @description When a `conditional` member takes part (required for one). */
-            when?: string;
-            /** @description What the member is there for in this council; adds to the agent's own instructions in a session. */
-            role?: string;
-        };
-        /** @description Every field optional; a missing one takes its default. */
-        CouncilSettingsRequest: {
-            /** @description Default `facilitated`. */
-            defaultMode?: components["schemas"]["CouncilMode"];
-            /** @description Default true. */
-            allowDirectInteraction?: boolean;
-            /** @description Default true. */
-            allowDiscussion?: boolean;
-            /** @description Default true. */
-            allowPlanning?: boolean;
-            /** @description Default false. */
-            allowDelegation?: boolean;
-            /** @description Default true. */
-            requireSynthesis?: boolean;
-        };
-        CouncilSettings: {
-            defaultMode: components["schemas"]["CouncilMode"];
-            allowDirectInteraction: boolean;
-            allowDiscussion: boolean;
-            allowPlanning: boolean;
-            allowDelegation: boolean;
-            requireSynthesis: boolean;
-        };
-        /** @description Every field optional; a missing one takes its default. */
-        CouncilDiscussionRequest: {
-            /** @description Default 3. */
-            maxRounds?: number;
-            /** @description Default true: later participants in a round see earlier answers. */
-            allowAgentResponses?: boolean;
-            /** @description Default true. */
-            requireFacilitatorConclusion?: boolean;
-        };
-        CouncilDiscussion: {
-            maxRounds: number;
-            allowAgentResponses: boolean;
-            requireFacilitatorConclusion: boolean;
-        };
-        CreateCouncilVersionRequest: {
-            facilitator: components["schemas"]["CouncilFacilitator"];
-            members: components["schemas"]["CouncilMember"][];
-            settings?: components["schemas"]["CouncilSettingsRequest"];
-            discussion?: components["schemas"]["CouncilDiscussionRequest"];
-        };
-        CouncilVersionResponse: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            councilId: string;
-            /** Format: uuid */
-            organizationId: string;
-            version: number;
-            status: components["schemas"]["CouncilVersionStatus"];
-            facilitator: components["schemas"]["CouncilFacilitator"];
-            members: components["schemas"]["CouncilMember"][];
-            settings: components["schemas"]["CouncilSettings"];
-            discussion: components["schemas"]["CouncilDiscussion"];
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-            /** Format: date-time */
-            publishedAt: string | null;
-        };
-        CouncilVersionPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["CouncilVersionResponse"][];
-        };
-        /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
-        ProblemFieldError: {
-            /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
-            pointer: string | null;
-            /** @description Name of the invalid query or path parameter. */
-            parameter: string | null;
-            /** @enum {string} */
-            code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
-            detail: string;
-        };
-        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
-        NextCursor: string | null;
+  schemas: {
+    /**
+     * @description Problem details (RFC 9457), served as `application/problem+json`.
+     *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
+     *     on `code`; `detail` is for people.
+     */
+    Problem: {
+      /**
+       * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
+       * @example urn:aether-os:problem:organization-suspended
+       */
+      type: string;
+      /** @description Short summary, the same for every occurrence of the type. */
+      title: string;
+      /** @description The HTTP status, repeated. */
+      status: number;
+      /** @description Explanation of this occurrence. Safe to show; not stable. */
+      detail: string;
+      /** @description The request path. */
+      instance: string;
+      /**
+       * @description Stable, machine-readable code: `VALIDATION_FAILED`,
+       *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+       *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+       *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+       *     a domain error code listed by the operation.
+       */
+      code: string;
+      /** @description The request's trace ID, for finding it in Jaeger. */
+      traceId: string | null;
+      /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
+      errors: components["schemas"]["ProblemFieldError"][];
     };
-    responses: {
-        /**
-         * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-         *     access token (signature, issuer, audience, expiry).
-         */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `FORBIDDEN`: the token is valid but lacks the permission
-         *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-         *     Polis revoked or changed its principal's access in the
-         *     organization; get a fresh token and try again.
-         */
-        Forbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        ValidationError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content?: never;
-        };
-        /** @description `NOT_FOUND`: the resource doesn't exist. */
-        NotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry, after `Retry-After`.
-         */
-        Unavailable: {
-            headers: {
-                "Retry-After": components["headers"]["RetryAfter"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
-        DomainError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["DomainProblem"];
-            };
-        };
-        /**
-         * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
-         *     `INVALID_CURSOR`.
-         */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
-         *     `version`; someone changed it since it was read. Read it again and
-         *     retry.
-         */
-        VersionMismatch: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
+    /** @enum {string} */
+    DomainErrorCode:
+      | "AGENT_ARCHIVED"
+      | "AGENT_VERSION_CONFLICT"
+      | "AGENT_VERSION_INVALID_TRANSITION"
+      | "COUNCIL_ALREADY_EXISTS"
+      | "COUNCIL_ARCHIVED"
+      | "COUNCIL_VERSION_CONFLICT"
+      | "COUNCIL_VERSION_INVALID"
+      | "COUNCIL_VERSION_INVALID_TRANSITION"
+      | "MODEL_NOT_ALLOWED"
+      | "MODEL_NOT_AVAILABLE"
+      | "POLICY_SET_VERSION_NOT_PINNABLE"
+      | "ORGANIZATION_SUSPENDED"
+      | "SKILL_ALREADY_EXISTS"
+      | "SKILL_ARCHIVED"
+      | "SKILL_INVALID"
+      | "TOOL_SERVER_INVALID"
+      | "AGENT_RUNTIME_INVALID";
+    /** @description Problem details for a business-rule violation. */
+    DomainProblem: components["schemas"]["Problem"] & {
+      code: components["schemas"]["DomainErrorCode"];
     };
+    /** Format: date-time */
+    Timestamp: string;
+    /** @description Lowercase letters, digits and hyphens, starting with a letter; unique in the organization. */
+    ToolServerName: string;
+    ToolName: string;
+    PageMeta: {
+      nextCursor: components["schemas"]["NextCursor"];
+    };
+    /** @enum {string} */
+    AgentStatus: "active" | "archived";
+    CreateAgentRequest: {
+      name: string;
+      description: string;
+    };
+    AgentResponse: {
+      /** @description Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
+      version: number;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      name: string;
+      description: string;
+      status: components["schemas"]["AgentStatus"];
+      /**
+       * Format: uuid
+       * @description The currently published version, if any.
+       */
+      latestVersionId: string | null;
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+    };
+    AnnouncementResponse: {
+      /** @description How many were published. */
+      announced: number;
+    };
+    AgentPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["AgentResponse"][];
+    };
+    /** @enum {string} */
+    AgentVersionStatus: "draft" | "published" | "deprecated";
+    AgentModelConfiguration: {
+      provider: string;
+      model: string;
+      temperature?: number;
+      maxTokens?: number;
+    };
+    /**
+     * @description Tools from one of the organization's tool servers (MCP): the agent
+     *     gets them as `<name>_<tool>`. An enabled entry must name an existing
+     *     tool server when the version is created.
+     */
+    AgentToolConfiguration: {
+      name: components["schemas"]["ToolServerName"];
+      enabled: boolean;
+      /** @description Which of the server's tools, by name; all of them when left out. */
+      tools?: components["schemas"]["ToolName"][];
+    };
+    /**
+     * @description A version of one of the organization's skills (`/skills`), pinned:
+     *     `version` is its number (`"3"`). An enabled entry must name an
+     *     active skill and one of its versions when the agent version is
+     *     created (`SKILL_INVALID` otherwise).
+     */
+    AgentSkillConfiguration: {
+      name: string;
+      version: string;
+      enabled: boolean;
+    };
+    /** @enum {string} */
+    AgentExecutionMode: "standard" | "coding";
+    /**
+     * @description A Claude Code routine (../docs/routines.md): its ID in claude.ai
+     *     (`trig_…`) and the person whose routine and subscription it is. Its
+     *     token is that person's, kept in OpenBao (`PUT …/routine-credentials`
+     *     in Hephaestus). Agora sets `ownerUserId` to the version's author, who
+     *     must be that person.
+     */
+    AgentRoutineConfiguration: {
+      routineId: components["schemas"]["RoutineId"];
+      ownerUserId: string;
+    };
+    RoutineId: string;
+    AgentRuntimeConfiguration: {
+      provider: string;
+      executionMode: components["schemas"]["AgentExecutionMode"];
+      sandboxRequired: boolean;
+      /**
+       * @description What runs the version's tasks: `mastra` (the default), Hephaestus's
+       *     own runtime, or `routine`, the owner's Claude Code routine on their
+       *     own Claude subscription (../docs/routines.md): only the owner's
+       *     tasks, no tools, skills or sandbox.
+       * @enum {string}
+       */
+      engine?: "mastra" | "routine";
+      /** @description With `engine: routine`, and only then. */
+      routine?: components["schemas"]["AgentRoutineConfiguration"];
+      /**
+       * @description The sandbox's network (../CLAUDE.md, sandboxes): `none` (the
+       *     default) or `restricted`, where it reaches only allowed hosts
+       *     through an allowlisting proxy: the platform's (package
+       *     registries, `SANDBOX_ALLOWED_HOSTS`) and `allowedHosts`.
+       * @enum {string}
+       */
+      networkAccess?: "none" | "restricted";
+      /** @description Hosts a `restricted` sandbox may reach on ports 80 and 443, besides the platform's; `*.example.com` for its subdomains. */
+      allowedHosts?: components["schemas"]["HostPattern"][];
+      /**
+       * @description How many steps (model calls, each with the tool calls it makes) a
+       *     run of a task may take before it stops; 20 when left out.
+       *     Sessions' turns keep 20.
+       */
+      maxSteps?: number;
+      /**
+       * @description How its runs use the organization's vocabulary (Episteme's
+       *     published concepts, episteme/CLAUDE.md, Concepts): `tools` (the
+       *     default) gives the agent `define_term` and `related_concepts`;
+       *     `brief` adds to them the concepts whose labels the task's brief
+       *     uses (at most 10, definitions only); `glossary` puts the whole
+       *     glossary in its prompt (at most 200 concepts) and no tools;
+       *     `none` gives it neither. Sessions take `none`, `tools` and
+       *     `glossary`, `brief` as `tools`. Kriterion's experiment compares
+       *     them (`episteme/scripts/vocabulary-experiment.ts`).
+       * @enum {string}
+       */
+      vocabulary?: "none" | "tools" | "brief" | "glossary";
+      /**
+       * @description The image its sandbox runs instead of Hephaestus's default
+       *     (`SANDBOX_IMAGE`): one of the images Hephaestus allows
+       *     (`SANDBOX_IMAGES`; `AGENT_RUNTIME_INVALID` otherwise). It needs
+       *     `sh`, and `git` for tasks that work in a repository.
+       */
+      sandboxImage?: string;
+      /**
+       * @description Its sandbox's memory in MiB instead of Hephaestus's default
+       *     (`SANDBOX_MEMORY_MB`), up to `SANDBOX_MAX_MEMORY_MB`
+       *     (`AGENT_RUNTIME_INVALID` otherwise). Files in `/workspace` count
+       *     against it.
+       */
+      sandboxMemoryMb?: number;
+      /**
+       * @description The size of its sandbox's `/workspace` in MiB instead of
+       *     Hephaestus's default (`SANDBOX_WORKSPACE_MB`), up to
+       *     `SANDBOX_MAX_WORKSPACE_MB` (`AGENT_RUNTIME_INVALID` otherwise).
+       */
+      sandboxWorkspaceMb?: number;
+    };
+    HostPattern: string;
+    CreateAgentVersionRequest: {
+      instructions: string;
+      model: components["schemas"]["AgentModelConfiguration"];
+      capabilities: string[];
+      tools: components["schemas"]["AgentToolConfiguration"][];
+      skills: components["schemas"]["AgentSkillConfiguration"][];
+      runtime: components["schemas"]["AgentRuntimeConfiguration"];
+      /**
+       * Format: uuid
+       * @description The agent-scoped policy set version (Themis) this version pins; null or left out for none.
+       */
+      policySetVersionId?: string | null;
+    };
+    AgentVersionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      agentId: string;
+      /** Format: uuid */
+      organizationId: string;
+      version: number;
+      status: components["schemas"]["AgentVersionStatus"];
+      instructions: string;
+      model: components["schemas"]["AgentModelConfiguration"];
+      capabilities: string[];
+      tools: components["schemas"]["AgentToolConfiguration"][];
+      skills: components["schemas"]["AgentSkillConfiguration"][];
+      runtime: components["schemas"]["AgentRuntimeConfiguration"];
+      /**
+       * Format: uuid
+       * @description The agent-scoped policy set version (Themis) it pins; null for none.
+       */
+      policySetVersionId: string | null;
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+      /** Format: date-time */
+      publishedAt: string | null;
+    };
+    AgentVersionPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["AgentVersionResponse"][];
+    };
+    /** @description Lowercase letters, digits and hyphens (the Agent Skills format), unique in the organization. */
+    SkillName: string;
+    /** @enum {string} */
+    SkillStatus: "active" | "archived";
+    SkillFile: {
+      /** @description Relative to the skill's folder, e.g. `SKILL.md` or `references/checklist.md`; no `..`. */
+      path: string;
+      /** @description The file's text (UTF-8). */
+      content: string;
+    };
+    /** @description The skill's folder, with `SKILL.md` at its root; at most 100 files and 1 MiB in all. */
+    SkillFiles: components["schemas"]["SkillFile"][];
+    CreateSkillRequest: {
+      name: components["schemas"]["SkillName"];
+      files: components["schemas"]["SkillFiles"];
+    };
+    CreateSkillVersionRequest: {
+      files: components["schemas"]["SkillFiles"];
+    };
+    SkillResponse: {
+      /** @description Grows with every change to the skill, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
+      revision: number;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      name: components["schemas"]["SkillName"];
+      /** @description The latest version's, from its `SKILL.md`. */
+      description: string;
+      status: components["schemas"]["SkillStatus"];
+      latestVersion: number;
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+    };
+    SkillPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["SkillResponse"][];
+    };
+    SkillVersionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      skillId: string;
+      /** Format: uuid */
+      organizationId: string;
+      name: components["schemas"]["SkillName"];
+      version: number;
+      description: string;
+      sizeBytes: number;
+      fileCount: number;
+      /** @description Only when reading one version. */
+      files?: components["schemas"]["SkillFile"][];
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+    };
+    SkillVersionPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["SkillVersionResponse"][];
+    };
+    /** @enum {string} */
+    CouncilStatus: "active" | "archived";
+    /** @description Lowercase letters, digits and hyphens, starting with a letter; unique in the organization. */
+    CouncilKey: string;
+    CreateCouncilRequest: {
+      key: components["schemas"]["CouncilKey"];
+      name: string;
+      description: string;
+    };
+    CouncilResponse: {
+      /** @description Grows with every change to the council, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version). */
+      version: number;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      key: components["schemas"]["CouncilKey"];
+      name: string;
+      description: string;
+      status: components["schemas"]["CouncilStatus"];
+      /**
+       * Format: uuid
+       * @description The currently published version, if any.
+       */
+      latestVersionId: string | null;
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+    };
+    CouncilPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["CouncilResponse"][];
+    };
+    /** @enum {string} */
+    CouncilVersionStatus: "draft" | "published" | "deprecated";
+    /**
+     * @description How a session works together (`../docs/councils.md`, Collaboration
+     *     modes): `direct` (a person addresses one member), `facilitated`
+     *     (always allowed), `discussion` (deliberation rounds), `planning`,
+     *     `delegation`.
+     * @enum {string}
+     */
+    CouncilMode:
+      | "direct"
+      | "facilitated"
+      | "discussion"
+      | "planning"
+      | "delegation";
+    /**
+     * @description `required`: always takes part; `conditional`: when the facilitator judges `when` applies; `optional`: only when invited.
+     * @enum {string}
+     */
+    CouncilParticipation: "required" | "conditional" | "optional";
+    CouncilFacilitator: {
+      /**
+       * Format: uuid
+       * @description An agent of the organization.
+       */
+      agentId: string;
+    };
+    CouncilMember: {
+      /**
+       * Format: uuid
+       * @description An agent of the organization.
+       */
+      agentId: string;
+      participation: components["schemas"]["CouncilParticipation"];
+      /** @description When a `conditional` member takes part (required for one). */
+      when?: string;
+      /** @description What the member is there for in this council; adds to the agent's own instructions in a session. */
+      role?: string;
+    };
+    /** @description Every field optional; a missing one takes its default. */
+    CouncilSettingsRequest: {
+      /** @description Default `facilitated`. */
+      defaultMode?: components["schemas"]["CouncilMode"];
+      /** @description Default true. */
+      allowDirectInteraction?: boolean;
+      /** @description Default true. */
+      allowDiscussion?: boolean;
+      /** @description Default true. */
+      allowPlanning?: boolean;
+      /** @description Default false. */
+      allowDelegation?: boolean;
+      /** @description Default true. */
+      requireSynthesis?: boolean;
+    };
+    CouncilSettings: {
+      defaultMode: components["schemas"]["CouncilMode"];
+      allowDirectInteraction: boolean;
+      allowDiscussion: boolean;
+      allowPlanning: boolean;
+      allowDelegation: boolean;
+      requireSynthesis: boolean;
+    };
+    /** @description Every field optional; a missing one takes its default. */
+    CouncilDiscussionRequest: {
+      /** @description Default 3. */
+      maxRounds?: number;
+      /** @description Default true: later participants in a round see earlier answers. */
+      allowAgentResponses?: boolean;
+      /** @description Default true. */
+      requireFacilitatorConclusion?: boolean;
+    };
+    CouncilDiscussion: {
+      maxRounds: number;
+      allowAgentResponses: boolean;
+      requireFacilitatorConclusion: boolean;
+    };
+    CreateCouncilVersionRequest: {
+      facilitator: components["schemas"]["CouncilFacilitator"];
+      members: components["schemas"]["CouncilMember"][];
+      settings?: components["schemas"]["CouncilSettingsRequest"];
+      discussion?: components["schemas"]["CouncilDiscussionRequest"];
+    };
+    CouncilVersionResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      councilId: string;
+      /** Format: uuid */
+      organizationId: string;
+      version: number;
+      status: components["schemas"]["CouncilVersionStatus"];
+      facilitator: components["schemas"]["CouncilFacilitator"];
+      members: components["schemas"]["CouncilMember"][];
+      settings: components["schemas"]["CouncilSettings"];
+      discussion: components["schemas"]["CouncilDiscussion"];
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+      /** Format: date-time */
+      publishedAt: string | null;
+    };
+    CouncilVersionPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["CouncilVersionResponse"][];
+    };
+    /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
+    ProblemFieldError: {
+      /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
+      pointer: string | null;
+      /** @description Name of the invalid query or path parameter. */
+      parameter: string | null;
+      /** @enum {string} */
+      code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
+      detail: string;
+    };
+    /** @description Pass as `cursor` to get the next page; `null` on the last page. */
+    NextCursor: string | null;
+  };
+  responses: {
+    /**
+     * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     *     access token (signature, issuer, audience, expiry).
+     */
+    Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `FORBIDDEN`: the token is valid but lacks the permission
+     *     (`x-permission` on the operation). Another organization's resources
+     *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     *     Polis revoked or changed its principal's access in the
+     *     organization; get a fresh token and try again.
+     */
+    Forbidden: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    ValidationError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content?: never;
+    };
+    /** @description `NOT_FOUND`: the resource doesn't exist. */
+    NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `UNAVAILABLE`: a service this request depends on can't be reached
+     *     right now. Safe to retry, after `Retry-After`.
+     */
+    Unavailable: {
+      headers: {
+        "Retry-After": components["headers"]["RetryAfter"];
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
+    DomainError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["DomainProblem"];
+      };
+    };
+    /**
+     * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     *     `INVALID_CURSOR`.
+     */
+    BadRequest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     *     `version`; someone changed it since it was read. Read it again and
+     *     retry.
+     */
+    VersionMismatch: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+  };
+  parameters: {
+    OrganizationId: string;
+    AgentId: string;
+    VersionId: string;
+    CouncilId: string;
+    SkillId: string;
+    /** @description Page size. */
+    Limit: number;
+    /**
+     * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+     *     the first page. A cursor only works with the filters it was made with
+     *     (otherwise `400 INVALID_CURSOR`).
+     */
+    Cursor: string;
+    /**
+     * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     *     or a bare `3` too, `*` for any). The change is refused with
+     *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+     */
+    IfMatch: string;
+  };
+  requestBodies: never;
+  headers: {
+    /**
+     * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+     *     and every `503` (5 seconds unless the service knows better).
+     */
+    RetryAfter: number;
+    /**
+     * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+     *     on a change (`docs/api.md`, Optimistic concurrency).
+     */
+    ETag: string;
+    /**
+     * @description Where the created resource is (a path under `/v1`, e.g.
+     *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+     *     every `201` that created a resource a client can read back.
+     */
+    Location: string;
+  };
+  pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+  announceAgents: {
     parameters: {
-        OrganizationId: string;
-        AgentId: string;
-        VersionId: string;
-        CouncilId: string;
-        SkillId: string;
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The events are in the outbox */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AnnouncementResponse"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+    };
+  };
+  listAgents: {
+    parameters: {
+      query?: {
         /** @description Page size. */
-        Limit: number;
+        limit?: components["parameters"]["Limit"];
         /**
          * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
          *     the first page. A cursor only works with the filters it was made with
          *     (otherwise `400 INVALID_CURSOR`).
          */
-        Cursor: string;
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  createAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAgentRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  getAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  archiveAgent: {
+    parameters: {
+      query?: never;
+      header?: {
         /**
          * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
          *     or a bare `3` too, `*` for any). The change is refused with
          *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
          *     out to skip the check (`docs/api.md`, Optimistic concurrency).
          */
-        IfMatch: string;
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
     };
-    requestBodies: never;
-    headers: {
+    requestBody?: never;
+    responses: {
+      /** @description Archived (or already archived) */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  listAgentVersions: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
         /**
-         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
-         *     and every `503` (5 seconds unless the service knows better).
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
          */
-        RetryAfter: number;
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Highest version first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentVersionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  createAgentVersion: {
+    parameters: {
+      query?: never;
+      header?: {
         /**
-         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
-         *     on a change (`docs/api.md`, Optimistic concurrency).
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
          */
-        ETag: string;
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateAgentVersionRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentVersionResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  getAgentVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentVersionResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  publishAgentVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        agentId: components["parameters"]["AgentId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentVersionResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  listSkills: {
+    parameters: {
+      query?: {
+        status?: components["schemas"]["SkillStatus"];
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
         /**
-         * @description Where the created resource is (a path under `/v1`, e.g.
-         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
-         *     every `201` that created a resource a client can read back.
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
          */
-        Location: string;
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    pathItems: never;
-}
-export type $defs = Record<string, never>;
-export interface operations {
-    announceAgents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description By name */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description The events are in the outbox */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementResponse"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+        content: {
+          "application/json": components["schemas"]["SkillPage"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
     };
-    listAgents: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  createSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    createAgent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAgentRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateSkillRequest"];
+      };
     };
-    getAgent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["SkillResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    archiveAgent: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Archived (or already archived) */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  getSkill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    listAgentVersions: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Highest version first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentVersionPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["SkillResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    createAgentVersion: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAgentVersionRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  archiveSkill: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    getAgentVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["SkillResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
     };
-    publishAgentVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                agentId: components["parameters"]["AgentId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Published */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  listSkillVersions: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    listSkills: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["SkillStatus"];
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description By name */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["SkillVersionPage"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    createSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSkillRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  createSkillVersion: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+      };
+      cookie?: never;
     };
-    getSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateSkillVersionRequest"];
+      };
     };
-    archiveSkill: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["SkillVersionResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
     };
-    listSkillVersions: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillVersionPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  getSkillVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        skillId: components["parameters"]["SkillId"];
+        version: number;
+      };
+      cookie?: never;
     };
-    createSkillVersion: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSkillVersionRequest"];
-            };
+        content: {
+          "application/json": components["schemas"]["SkillVersionResponse"];
         };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    getSkillVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                skillId: components["parameters"]["SkillId"];
-                version: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  announceCouncils: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    announceCouncils: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description The events are in the outbox */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description The events are in the outbox */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnnouncementResponse"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+        content: {
+          "application/json": components["schemas"]["AnnouncementResponse"];
         };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
     };
-    listCouncils: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  listCouncils: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    createCouncil: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCouncilRequest"];
-            };
+        content: {
+          "application/json": components["schemas"]["CouncilPage"];
         };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    getCouncil: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  createCouncil: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    archiveCouncil: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Archived (or already archived) */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateCouncilRequest"];
+      };
     };
-    listCouncilVersions: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Highest version first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilVersionPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["CouncilResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    createCouncilVersion: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCouncilVersionRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  getCouncil: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
     };
-    getCouncilVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["CouncilResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    publishCouncilVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                councilId: components["parameters"]["CouncilId"];
-                versionId: components["parameters"]["VersionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Published */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CouncilVersionResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  archiveCouncil: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
     };
+    requestBody?: never;
+    responses: {
+      /** @description Archived (or already archived) */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CouncilResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  listCouncilVersions: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Highest version first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CouncilVersionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  createCouncilVersion: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateCouncilVersionRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CouncilVersionResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  getCouncilVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CouncilVersionResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  publishCouncilVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        councilId: components["parameters"]["CouncilId"];
+        versionId: components["parameters"]["VersionId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CouncilVersionResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
 }

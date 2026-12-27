@@ -94,7 +94,8 @@ const HEALTH_TONE: Record<Health, string> = {
     "border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-400",
 };
 
-const VIOLET = "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300";
+const VIOLET =
+  "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300";
 
 /**
  * A project: its progress and health from its work in Ergon, then tabs
@@ -111,7 +112,10 @@ export default function ProjectPage({ params, searchParams }: Props) {
   );
 }
 
-async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+async function Content({
+  params,
+  searchParams,
+}: Pick<Props, "params" | "searchParams">) {
   const { organizationId, projectId } = await params;
   const query = await searchParams;
   const tab = tabFrom(PROJECT_TABS, query.tab);
@@ -120,24 +124,36 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
   const base = orgPath(organizationId, `/projects/${projectId}`);
   const session = await requireAdmin(organizationId, base);
   const token = session.accessToken;
-  const project = await orNotFound(getProject(token, organizationId, projectId));
-  const [{ members }, grants, accounts, accountMemberships, teams, departments, work] =
-    await Promise.all([
-      loadAccess(session, organizationId),
-      listProjectMemberships(token, organizationId, projectId),
-      listServiceAccounts(token, organizationId),
-      listMemberships(token, organizationId, "service_account"),
-      listTeams(token, organizationId),
-      listDepartments(token, organizationId),
-      // Ergon only adds the progress: the page works without it.
-      listProjectWorkItems(token, organizationId, projectId).catch((error: unknown) => {
+  const project = await orNotFound(
+    getProject(token, organizationId, projectId),
+  );
+  const [
+    { members },
+    grants,
+    accounts,
+    accountMemberships,
+    teams,
+    departments,
+    work,
+  ] = await Promise.all([
+    loadAccess(session, organizationId),
+    listProjectMemberships(token, organizationId, projectId),
+    listServiceAccounts(token, organizationId),
+    listMemberships(token, organizationId, "service_account"),
+    listTeams(token, organizationId),
+    listDepartments(token, organizationId),
+    // Ergon only adds the progress: the page works without it.
+    listProjectWorkItems(token, organizationId, projectId).catch(
+      (error: unknown) => {
         unstable_rethrow(error);
         return null;
-      }),
-    ]);
+      },
+    ),
+  ]);
 
   const active = project.status === "active";
-  const department = departments.find((d) => d.id === project.departmentId) ?? null;
+  const department =
+    departments.find((d) => d.id === project.departmentId) ?? null;
   const progress = work === null ? null : progressOf(work, new Date());
   const health = healthOf(project.status, progress);
   const byTeam = work === null ? null : workByTeam(work, teams);
@@ -153,7 +169,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
       title: unavailable,
       Icon: TargetIcon,
     },
-    { label: "People with a role", value: String(people.length), Icon: KeyIcon },
+    {
+      label: "People with a role",
+      value: String(people.length),
+      Icon: KeyIcon,
+    },
     {
       label: "Teams involved",
       value: byTeam === null ? "—" : String(byTeam.length),
@@ -191,7 +211,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
         meta={[
           department?.name ?? "No department",
           progress && progress.total > 0
-            ? plural(progress.total - progress.done, "open work item", "open work items")
+            ? plural(
+                progress.total - progress.done,
+                "open work item",
+                "open work items",
+              )
             : null,
           "Managed by Polis",
         ].filter((fact): fact is string => fact !== null)}
@@ -199,7 +223,12 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           <div className="flex flex-wrap items-start gap-3">
             {active ? (
               <ActionButton
-                action={archiveProjectAction.bind(null, organizationId, projectId, project.version)}
+                action={archiveProjectAction.bind(
+                  null,
+                  organizationId,
+                  projectId,
+                  project.version,
+                )}
                 label="Archive project"
                 pendingLabel="Archiving…"
                 confirm={`Archive ${project.name}? It takes no new tasks or work, its roles stop changing, and it can't be undone.`}
@@ -222,8 +251,8 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           role="alert"
           className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
         >
-          The project is created, but Kairos couldn&apos;t make its automation for assigned work.
-          Add it on the project&apos;s{" "}
+          The project is created, but Kairos couldn&apos;t make its automation
+          for assigned work. Add it on the project&apos;s{" "}
           <a
             href={`${config.irisUrl}/orgs/${organizationId}/projects/${projectId}/automations?missing=work`}
             className="underline"
@@ -235,7 +264,12 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
       ) : null}
       <StatTiles stats={stats} />
 
-      <Tabs label="Project sections" tabs={PROJECT_TABS} current={tab} base={base} />
+      <Tabs
+        label="Project sections"
+        tabs={PROJECT_TABS}
+        current={tab}
+        base={base}
+      />
 
       {tab === "access" ? (
         <AccessTab
@@ -248,7 +282,8 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             const roles =
               (subjectType === "user"
                 ? members.find((m) => m.userId === subject)?.roles
-                : accountMemberships.find((m) => m.subject === subject)?.roles) ?? [];
+                : accountMemberships.find((m) => m.subject === subject)
+                    ?.roles) ?? [];
             return PROJECT_ROLES.filter(({ role }) =>
               grantableProjectRoles(subjectType, roles).includes(role),
             );
@@ -267,11 +302,16 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             })),
           ]}
           admins={members
-            .filter((m) => m.roles.some((role) => role === "owner" || role === "admin"))
+            .filter((m) =>
+              m.roles.some((role) => role === "owner" || role === "admin"),
+            )
             .map((m) => m.name)}
         />
       ) : tab === "teams" ? (
-        <Panel title="Teams" description="Teams with work in this project (Ergon).">
+        <Panel
+          title="Teams"
+          description="Teams with work in this project (Ergon)."
+        >
           {byTeam === null ? (
             <Empty>Ergon can&apos;t be reached right now.</Empty>
           ) : (
@@ -289,7 +329,10 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           )}
         </Panel>
       ) : tab === "activity" ? (
-        <Panel title="Activity" description="The project's most recently changed work items.">
+        <Panel
+          title="Activity"
+          description="The project's most recently changed work items."
+        >
           {work === null ? (
             <Empty>Ergon can&apos;t be reached right now.</Empty>
           ) : work.length === 0 ? (
@@ -297,7 +340,10 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           ) : (
             <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {recentWork(work).map((item) => (
-                <li key={item.id} className="flex items-center gap-4 px-6 py-3.5">
+                <li
+                  key={item.id}
+                  className="flex items-center gap-4 px-6 py-3.5"
+                >
                   <RowIcon
                     icon={
                       item.blocked ? (
@@ -319,7 +365,10 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                     title={item.title}
                     detail={`${STATUS_LABEL[item.status]}${item.blocked ? " · blocked" : ""}`}
                   />
-                  <time dateTime={item.updatedAt} className="shrink-0 text-xs text-zinc-500">
+                  <time
+                    dateTime={item.updatedAt}
+                    className="shrink-0 text-xs text-zinc-500"
+                  >
                     {timeAgo(item.updatedAt, new Date())}
                   </time>
                 </li>
@@ -349,8 +398,16 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                   />
                 </div>
                 <div className="mt-3 flex justify-between text-sm text-zinc-500">
-                  <span>{dates?.start ? `Started ${shortDate(dates.start)}` : "Not started"}</span>
-                  <span>{dates?.target ? `Target · ${shortDate(dates.target)}` : "No target date"}</span>
+                  <span>
+                    {dates?.start
+                      ? `Started ${shortDate(dates.start)}`
+                      : "Not started"}
+                  </span>
+                  <span>
+                    {dates?.target
+                      ? `Target · ${shortDate(dates.target)}`
+                      : "No target date"}
+                  </span>
                 </div>
 
                 {work !== null && work.length > 0 ? (
@@ -363,7 +420,9 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                         <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
                           {count}
                         </p>
-                        <p className="text-xs text-zinc-500">{STATUS_LABEL[status]}</p>
+                        <p className="text-xs text-zinc-500">
+                          {STATUS_LABEL[status]}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -395,19 +454,31 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                       project.version,
                     )}
                     departments={departments
-                      .filter((d) => d.status === "active" || d.id === project.departmentId)
-                      .map((d) => ({ id: d.id, name: d.name, archived: d.status !== "active" }))}
+                      .filter(
+                        (d) =>
+                          d.status === "active" ||
+                          d.id === project.departmentId,
+                      )
+                      .map((d) => ({
+                        id: d.id,
+                        name: d.name,
+                        archived: d.status !== "active",
+                      }))}
                     current={project.departmentId}
                   />
                 ) : (
-                  <p className="text-sm text-zinc-500">{department?.name ?? "No department"}</p>
+                  <p className="text-sm text-zinc-500">
+                    {department?.name ?? "No department"}
+                  </p>
                 )}
               </div>
             </Panel>
             <Panel
               title="Project team"
               description="Who has a role in this project."
-              aside={<PanelLink href={`${base}?tab=access`}>View all</PanelLink>}
+              aside={
+                <PanelLink href={`${base}?tab=access`}>View all</PanelLink>
+              }
             >
               <Rows
                 empty="No one has a role in it yet."
@@ -417,7 +488,12 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                     grant.subjectType === "user"
                       ? orgPath(organizationId, "/members")
                       : `${base}?tab=access`,
-                  icon: grant.subjectType === "user" ? initials(name) : <KeyIcon width={16} height={16} />,
+                  icon:
+                    grant.subjectType === "user" ? (
+                      initials(name)
+                    ) : (
+                      <KeyIcon width={16} height={16} />
+                    ),
                   tint: tintOf(grant.subject),
                   round: grant.subjectType === "user",
                   title: name,
@@ -454,7 +530,11 @@ function HealthCallout({
               : "text-zinc-400"
         }
       >
-        {atRisk ? <AlertIcon width={20} height={20} /> : <CheckCircleIcon width={20} height={20} />}
+        {atRisk ? (
+          <AlertIcon width={20} height={20} />
+        ) : (
+          <CheckCircleIcon width={20} height={20} />
+        )}
       </span>
       <div>
         <p className="font-medium text-zinc-900 dark:text-zinc-100">{title}</p>
@@ -503,10 +583,17 @@ function AccessTab({
           ) : (
             <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {rows.map(({ grant, name, detail }) => (
-                <li key={grant.id} className="flex flex-wrap items-center gap-4 px-6 py-3.5">
+                <li
+                  key={grant.id}
+                  className="flex flex-wrap items-center gap-4 px-6 py-3.5"
+                >
                   <RowIcon
                     icon={
-                      grant.subjectType === "user" ? initials(name) : <KeyIcon width={16} height={16} />
+                      grant.subjectType === "user" ? (
+                        initials(name)
+                      ) : (
+                        <KeyIcon width={16} height={16} />
+                      )
                     }
                     tint={tintOf(grant.subject)}
                     round={grant.subjectType === "user"}
@@ -515,13 +602,23 @@ function AccessTab({
                   {active ? (
                     <div className="flex flex-wrap items-start gap-2">
                       <RoleForm
-                        action={changeProjectRoleAction.bind(null, organizationId, projectId, grant.id)}
+                        action={changeProjectRoleAction.bind(
+                          null,
+                          organizationId,
+                          projectId,
+                          grant.id,
+                        )}
                         roles={roleChoices(grant.subjectType, grant.subject)}
                         current={grant.role}
                         label={`${name}'s role in ${projectName}`}
                       />
                       <ActionButton
-                        action={removeProjectRoleAction.bind(null, organizationId, projectId, grant.id)}
+                        action={removeProjectRoleAction.bind(
+                          null,
+                          organizationId,
+                          projectId,
+                          grant.id,
+                        )}
                         label="Remove"
                         pendingLabel="Removing…"
                       />
@@ -537,10 +634,17 @@ function AccessTab({
       </div>
       <div className="space-y-6 lg:col-span-2">
         {active ? (
-          <Panel title="Give a role" description="To a member or a service account without one here.">
+          <Panel
+            title="Give a role"
+            description="To a member or a service account without one here."
+          >
             <div className="px-6 pb-6">
               <GrantForm
-                action={grantProjectRoleAction.bind(null, organizationId, projectId)}
+                action={grantProjectRoleAction.bind(
+                  null,
+                  organizationId,
+                  projectId,
+                )}
                 candidates={candidates}
                 roles={PROJECT_ROLES}
                 defaultRole="editor"
@@ -548,15 +652,17 @@ function AccessTab({
                 empty="Every member who could have a role here has one."
               />
               <p className="mt-2 text-xs text-zinc-500">
-                Viewers of the organization can only be viewers here, and service accounts at most
-                editors; Polis says so if a role is too high.
+                Viewers of the organization can only be viewers here, and
+                service accounts at most editors; Polis says so if a role is too
+                high.
               </p>
             </div>
           </Panel>
         ) : null}
         <Panel title="Admins of every project">
           <p className="px-6 pb-6 text-sm text-zinc-500">
-            The organization&apos;s owners and admins: {admins.join(", ") || "none"}.
+            The organization&apos;s owners and admins:{" "}
+            {admins.join(", ") || "none"}.
           </p>
         </Panel>
       </div>

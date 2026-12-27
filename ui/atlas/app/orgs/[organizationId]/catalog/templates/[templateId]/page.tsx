@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 
-import { getTemplate, listTemplateVersions } from "@/lib/api/archeion";
+import {
+  getTemplate,
+  listItemShares,
+  listTemplateVersions,
+} from "@/lib/api/archeion";
 import { requireAdmin } from "@/lib/auth/current";
 import { parameterFields } from "@/lib/kits";
 import { orgPath, orNotFound } from "@/lib/pages";
@@ -12,6 +16,7 @@ import {
   PageHeader,
   Section,
 } from "../../../../../components/ui";
+import { ArchiveButton, Sharing } from "../../sharing";
 import { Versions } from "../../versions";
 
 type Props = PageProps<"/orgs/[organizationId]/catalog/templates/[templateId]">;
@@ -20,7 +25,8 @@ type Props = PageProps<"/orgs/[organizationId]/catalog/templates/[templateId]">;
  * One of the organization's templates: what it makes (a resource in its
  * owner, or files), its versions with **Publish**, **Deprecate** and
  * **Download**, and the chosen version's parameters and files (`?version=`,
- * its latest published by default, else its newest).
+ * its latest published by default, else its newest); **Archive**, and who
+ * it's shared with (`Sharing`).
  */
 export default function TemplatePage({ params, searchParams }: Props) {
   return (
@@ -38,10 +44,11 @@ async function Content({
   const { version: chosen } = await searchParams;
   const base = orgPath(organizationId, `/catalog/templates/${templateId}`);
   const { accessToken: token } = await requireAdmin(organizationId, base);
-  const [template, versions] = await orNotFound(
+  const [template, versions, shares] = await orNotFound(
     Promise.all([
       getTemplate(token, organizationId, templateId),
       listTemplateVersions(token, organizationId, templateId),
+      listItemShares(token, organizationId, "templates", templateId),
     ]),
   );
   const version =
@@ -72,6 +79,14 @@ async function Content({
         }}
       >
         <ArchivedBadge status={template.status} />
+        {template.status === "active" ? (
+          <ArchiveButton
+            organizationId={organizationId}
+            kind="templates"
+            itemId={template.id}
+            name={template.name}
+          />
+        ) : null}
       </PageHeader>
       <Section title="Versions">
         <Versions
@@ -83,6 +98,15 @@ async function Content({
           own={template.status === "active"}
           base={base}
           chosenLabel="Shown below"
+        />
+      </Section>
+      <Section title="Shared with other organizations">
+        <Sharing
+          organizationId={organizationId}
+          kind="templates"
+          itemId={template.id}
+          active={template.status === "active"}
+          shares={shares}
         />
       </Section>
       {version ? (

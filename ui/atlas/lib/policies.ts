@@ -40,11 +40,16 @@ export const SCOPES: { value: Scope; label: string; description: string }[] = [
     label: "The organization",
     description: "Applies to every run in the organization.",
   },
-  { value: "project", label: "Projects", description: "Applies to the runs of one project." },
+  {
+    value: "project",
+    label: "Projects",
+    description: "Applies to the runs of one project.",
+  },
   {
     value: "agent",
     label: "Agents",
-    description: "Applies to the runs of the agent versions that pin a version of it.",
+    description:
+      "Applies to the runs of the agent versions that pin a version of it.",
   },
 ];
 
@@ -56,7 +61,11 @@ export interface PolicySetRow {
   /** The project's name for a project set; null otherwise. */
   project: { id: string; name: string } | null;
   status: "active" | "archived";
-  published: { version: number; modules: number; publishedAt: string | null } | null;
+  published: {
+    version: number;
+    modules: number;
+    publishedAt: string | null;
+  } | null;
   /** The newest draft's number, waiting to be published. */
   draft: number | null;
   versions: number;
@@ -75,8 +84,12 @@ export function policySetRows(
     .map((set) => {
       const versions = versionsOf.get(set.id) ?? [];
       const byId = new Map(versions.map((v) => [v.id, v]));
-      const published = set.publishedVersionId ? byId.get(set.publishedVersionId) : undefined;
-      const drafts = versions.filter((v) => v.status === "draft").map((v) => v.version);
+      const published = set.publishedVersionId
+        ? byId.get(set.publishedVersionId)
+        : undefined;
+      const drafts = versions
+        .filter((v) => v.status === "draft")
+        .map((v) => v.version);
       return {
         id: set.id,
         name: set.name,
@@ -86,7 +99,8 @@ export function policySetRows(
           set.scope === "project" && set.projectId
             ? {
                 id: set.projectId,
-                name: projectNames.get(set.projectId) ?? "A project you can't see",
+                name:
+                  projectNames.get(set.projectId) ?? "A project you can't see",
               }
             : null,
         status: set.status,
@@ -100,7 +114,9 @@ export function policySetRows(
         draft: drafts.length ? Math.max(...drafts) : null,
         versions: versions.length,
         pinnedBy: agents.flatMap((agent) => {
-          const pinned = agent.policySetVersionId ? byId.get(agent.policySetVersionId) : undefined;
+          const pinned = agent.policySetVersionId
+            ? byId.get(agent.policySetVersionId)
+            : undefined;
           return pinned
             ? [
                 {
@@ -125,9 +141,10 @@ export function policySetRows(
 
 /** The rows by scope, in SCOPES' order, leaving out empty groups. */
 export const policyGroups = (rows: PolicySetRow[]) =>
-  SCOPES.map((scope) => ({ ...scope, rows: rows.filter((row) => row.scope === scope.value) })).filter(
-    (group) => group.rows.length > 0,
-  );
+  SCOPES.map((scope) => ({
+    ...scope,
+    rows: rows.filter((row) => row.scope === scope.value),
+  })).filter((group) => group.rows.length > 0);
 
 /** What the set's state means, in a few words. */
 export function policySetState(row: PolicySetRow): {
@@ -135,8 +152,10 @@ export function policySetState(row: PolicySetRow): {
   tone: "good" | "warn" | "muted";
 } {
   if (row.status === "archived") return { label: "Archived", tone: "muted" };
-  if (row.published) return { label: `Version ${row.published.version} applies`, tone: "good" };
-  if (row.scope === "agent") return { label: "Nothing published to pin", tone: "warn" };
+  if (row.published)
+    return { label: `Version ${row.published.version} applies`, tone: "good" };
+  if (row.scope === "agent")
+    return { label: "Nothing published to pin", tone: "warn" };
   return { label: "Not enforced: nothing published", tone: "warn" };
 }
 
@@ -177,6 +196,8 @@ export function policyTotals(rows: PolicySetRow[]) {
     sets: active.length,
     enforced: active.filter((row) => row.published).length,
     drafts: active.filter((row) => row.draft !== null).length,
-    pinningAgents: new Set(rows.flatMap((row) => row.pinnedBy.map((pin) => pin.id))).size,
+    pinningAgents: new Set(
+      rows.flatMap((row) => row.pinnedBy.map((pin) => pin.id)),
+    ).size,
   };
 }

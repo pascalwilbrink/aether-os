@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { councilCards, councilTotals, filterCouncils, participants } from "./councils";
+import {
+  councilCards,
+  councilTotals,
+  filterCouncils,
+  participants,
+} from "./councils";
 
 const settings = {
   allowDirectInteraction: true,
@@ -19,7 +24,10 @@ const version = (
   version: n,
   status,
   facilitator: { agentId: facilitator },
-  members: members.map((agentId) => ({ agentId, participation: "required" as const })),
+  members: members.map((agentId) => ({
+    agentId,
+    participation: "required" as const,
+  })),
   settings,
 });
 const council = (
@@ -38,10 +46,26 @@ const council = (
 });
 
 const cards = councilCards(
-  [council("c1", "Incident", "v2"), council("c2", "Discovery", null), council("c3", "Old", null, "archived")],
+  [
+    council("c1", "Incident", "v2"),
+    council("c2", "Discovery", null),
+    council("c3", "Old", null, "archived"),
+  ],
   new Map([
-    ["c1", [version("v1", 1, "deprecated", "a9", []), version("v2", 2, "published", "a1", ["a2", "a3"])]],
-    ["c2", [version("v3", 1, "draft", "a1", ["a4"]), version("v4", 2, "draft", "a1", ["a2", "a4"])]],
+    [
+      "c1",
+      [
+        version("v1", 1, "deprecated", "a9", []),
+        version("v2", 2, "published", "a1", ["a2", "a3"]),
+      ],
+    ],
+    [
+      "c2",
+      [
+        version("v3", 1, "draft", "a1", ["a4"]),
+        version("v4", 2, "draft", "a1", ["a2", "a4"]),
+      ],
+    ],
   ]),
   [
     { id: "a1", name: "Facilitator" },
@@ -59,22 +83,37 @@ describe("councilCards", () => {
     ]);
     const incident = cards[1];
     expect(incident.facilitator).toEqual({ id: "a1", name: "Facilitator" });
-    expect(incident.members.map((m) => m.name)).toEqual(["Investigator", "Communicator"]);
+    expect(incident.members.map((m) => m.name)).toEqual([
+      "Investigator",
+      "Communicator",
+    ]);
     expect(incident.modes).toEqual(["direct", "facilitated", "discussion"]);
-    expect(cards[0].members.map((m) => m.name)).toEqual(["Investigator", "Unknown agent"]);
+    expect(cards[0].members.map((m) => m.name)).toEqual([
+      "Investigator",
+      "Unknown agent",
+    ]);
   });
 });
 
 describe("filterCouncils", () => {
   it("searches names, keys and agents, and filters by status", () => {
-    expect(filterCouncils(cards, "communicator", "all").map((c) => c.id)).toEqual(["c1"]);
-    expect(filterCouncils(cards, "", "archived").map((c) => c.id)).toEqual(["c3"]);
+    expect(
+      filterCouncils(cards, "communicator", "all").map((c) => c.id),
+    ).toEqual(["c1"]);
+    expect(filterCouncils(cards, "", "archived").map((c) => c.id)).toEqual([
+      "c3",
+    ]);
   });
 });
 
 describe("councilTotals", () => {
   it("counts the different agents in active councils", () => {
-    expect(councilTotals(cards)).toEqual({ total: 3, active: 2, published: 1, agents: 4 });
+    expect(councilTotals(cards)).toEqual({
+      total: 3,
+      active: 2,
+      published: 1,
+      agents: 4,
+    });
   });
 });
 
@@ -84,17 +123,41 @@ describe("participants", () => {
       {
         facilitator: { agentId: "a1" },
         members: [
-          { agentId: "a2", participation: "conditional", when: "an incident", role: "Investigates" },
+          {
+            agentId: "a2",
+            participation: "conditional",
+            when: "an incident",
+            role: "Investigates",
+          },
           { agentId: "gone", participation: "optional" },
         ],
       },
       [
-        { id: "a1", name: "Lead", description: "Leads", status: "active", latestVersionId: "v1" },
-        { id: "a2", name: "Sleuth", description: "", status: "archived", latestVersionId: null },
+        {
+          id: "a1",
+          name: "Lead",
+          description: "Leads",
+          status: "active",
+          latestVersionId: "v1",
+        },
+        {
+          id: "a2",
+          name: "Sleuth",
+          description: "",
+          status: "archived",
+          latestVersionId: null,
+        },
       ],
     );
     expect(
-      result.map((p) => [p.name, p.facilitator, p.participation, p.agentStatus, p.agentPublished, p.when]),
+      result.map((p) => [
+        p.name,
+        p.facilitator,
+        p.participation,
+        p.agentStatus,
+        p.agentPublished,
+        p.when,
+      ]),
     ).toEqual([
       ["Lead", true, null, "active", true, null],
       ["Sleuth", false, "conditional", "archived", false, "an incident"],

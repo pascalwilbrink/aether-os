@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { agentActivity, agentCards, agentTotals, chipsOf, filterAgents, versionChanges } from "./agents";
+import {
+  agentActivity,
+  agentCards,
+  agentTotals,
+  chipsOf,
+  filterAgents,
+  versionChanges,
+} from "./agents";
 
 const version = (
   id: string,
@@ -26,7 +33,14 @@ const agent = (
   name: string,
   latestVersionId: string | null,
   status: "active" | "archived" = "active",
-) => ({ id, name, description: `${name} agent`, status, latestVersionId, updatedAt: "2026-01-01T00:00:00Z" });
+) => ({
+  id,
+  name,
+  description: `${name} agent`,
+  status,
+  latestVersionId,
+  updatedAt: "2026-01-01T00:00:00Z",
+});
 
 const cards = agentCards(
   [
@@ -36,7 +50,14 @@ const cards = agentCards(
     agent("a4", "Old", null, "archived"),
   ],
   new Map([
-    ["a2", [version("v1", 1, "deprecated"), version("v2", 2, "published", "2026-05-01T00:00:00Z"), version("v3", 3, "draft")]],
+    [
+      "a2",
+      [
+        version("v1", 1, "deprecated"),
+        version("v2", 2, "published", "2026-05-01T00:00:00Z"),
+        version("v3", 3, "draft"),
+      ],
+    ],
     ["a1", [version("v4", 1, "draft")]],
   ]),
 );
@@ -63,8 +84,11 @@ describe("agentCards", () => {
 });
 
 describe("filterAgents", () => {
-  const ids = (q: string, s: "active" | "archived" | "all", p: "published" | "draft" | "none" | "all") =>
-    filterAgents(cards, q, s, p).map((c) => c.id);
+  const ids = (
+    q: string,
+    s: "active" | "archived" | "all",
+    p: "published" | "draft" | "none" | "all",
+  ) => filterAgents(cards, q, s, p).map((c) => c.id);
   it("searches names, models and chips", () => {
     expect(ids("github", "all", "all")).toEqual(["a2"]);
     expect(ids("sonnet", "all", "all")).toEqual(["a2"]);
@@ -78,7 +102,12 @@ describe("filterAgents", () => {
 
 describe("agentTotals", () => {
   it("counts the active ones that can't run", () => {
-    expect(agentTotals(cards)).toEqual({ total: 4, active: 3, published: 1, needsAttention: 2 });
+    expect(agentTotals(cards)).toEqual({
+      total: 4,
+      active: 3,
+      published: 1,
+      needsAttention: 2,
+    });
   });
 });
 
@@ -92,8 +121,22 @@ describe("agentActivity", () => {
         createdBy: "u1",
       },
       [
-        { id: "v1", version: 1, status: "deprecated", createdAt: "2026-02-01T00:00:00Z", createdBy: "u2", publishedAt: "2026-02-02T00:00:00Z" },
-        { id: "v2", version: 2, status: "draft", createdAt: "2026-03-01T00:00:00Z", createdBy: "u1", publishedAt: null },
+        {
+          id: "v1",
+          version: 1,
+          status: "deprecated",
+          createdAt: "2026-02-01T00:00:00Z",
+          createdBy: "u2",
+          publishedAt: "2026-02-02T00:00:00Z",
+        },
+        {
+          id: "v2",
+          version: 2,
+          status: "draft",
+          createdAt: "2026-03-01T00:00:00Z",
+          createdBy: "u1",
+          publishedAt: null,
+        },
       ],
       (sub) => (sub === "u1" ? "Maya Chen" : "Unknown"),
     );
@@ -110,7 +153,12 @@ describe("agentActivity", () => {
 describe("agentActivity for a council", () => {
   it("names the council", () => {
     const events = agentActivity(
-      { status: "active", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", createdBy: "u1" },
+      {
+        status: "active",
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+        createdBy: "u1",
+      },
       [],
       () => "Maya",
       "Council",
@@ -140,6 +188,8 @@ describe("versionChanges", () => {
         skills: [{ name: "style", version: "2", enabled: true }],
       }),
     ).toBe("Model gpt-5; added incident-response; removed github; style v2");
-    expect(versionChanges(base, { ...base, instructions: "Do it well." })).toBe("Instructions");
+    expect(versionChanges(base, { ...base, instructions: "Do it well." })).toBe(
+      "Instructions",
+    );
   });
 });

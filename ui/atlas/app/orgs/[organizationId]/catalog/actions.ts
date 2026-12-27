@@ -4,14 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  archiveCatalogItem,
   catalogPackage,
   createCatalogItem,
   createCatalogVersion,
   createPlan,
+  decideCatalogShare,
   findCatalogItem,
   listCatalogVersions,
+  listShareVersions,
   listStarterKitVersions,
   replaceCatalogVersion,
+  revokeCatalogShare,
+  shareCatalogItem,
   transitionCatalogVersion,
   validatePackage,
   type CatalogKind,
@@ -28,6 +33,7 @@ import {
   NEW_REPOSITORY,
   parameterFields,
   parametersFrom,
+  shareRecipient,
   templateTypeOf,
 } from "@/lib/kits";
 import { newProjectFrom } from "@/lib/new-project";
@@ -40,6 +46,9 @@ import { orgPath } from "@/lib/pages";
 
 const planPath = (organizationId: string, planId: string) =>
   orgPath(organizationId, `/catalog/plans/${planId}`);
+
+const sharePath = (organizationId: string, shareId: string) =>
+  orgPath(organizationId, `/catalog/shares/${shareId}`);
 
 /** An API error's message, with the fields it names. */
 function withProblems(error: unknown): string {
@@ -71,20 +80,61 @@ export async function createPlanAction(
     organizationId,
     orgPath(organizationId, `/catalog/kits/${starterKitId}`),
   );
+  return planFromForm(
+    accessToken,
+    organizationId,
+    versionId,
+    idempotencyKey,
+    async () =>
+      (
+        await listStarterKitVersions(accessToken, organizationId, starterKitId)
+      ).find((version) => version.id === versionId)?.parametersSchema,
+    form,
+  );
+}
+
+/** The same from a kit another organization shared with this one. */
+export async function createSharedPlanAction(
+  organizationId: string,
+  shareId: string,
+  versionId: string,
+  idempotencyKey: string,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { accessToken } = await requireAdmin(
+    organizationId,
+    sharePath(organizationId, shareId),
+  );
+  return planFromForm(
+    accessToken,
+    organizationId,
+    versionId,
+    idempotencyKey,
+    async () =>
+      (await listShareVersions(accessToken, organizationId, shareId)).find(
+        (version) => version.id === versionId,
+      )?.parametersSchema,
+    form,
+  );
+}
+
+/** The plan a kit's form asks for, made in Archeion; then on to it. */
+async function planFromForm(
+  accessToken: string,
+  organizationId: string,
+  versionId: string,
+  idempotencyKey: string,
+  schemaOf: () => Promise<unknown>,
+  form: FormData,
+): Promise<FormState> {
   const fail = (error: string): FormState => ({
     error,
     values: valuesOf(form),
   });
   let schema: unknown;
   try {
-    const versions = await listStarterKitVersions(
-      accessToken,
-      organizationId,
-      starterKitId,
-    );
-    schema = versions.find(
-      (version) => version.id === versionId,
-    )?.parametersSchema;
+    schema = await schemaOf();
   } catch (error) {
     return fail(messageOf(error));
   }
@@ -351,4 +401,96 @@ export async function downloadPackageAction(
     return { error: messageOf(error) };
   }
   redirect(url);
+}
+
+/** Archives one of the organization's items: final, its versions kept. */
+export async function archiveItemAction(
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+): Promise<FormState> {
+  const path = itemPath(organizationId, kind, itemId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await archiveCatalogItem(accessToken, organizationId, kind, itemId);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  revalidatePath(orgPath(organizationId, "/catalog"));
+  return { saved: true };
+}
+
+/** Offers one of the organization's items to another organization, by its ID. */
+export async function shareItemAction(
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const path = itemPath(organizationId, kind, itemId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  const recipient = shareRecipient(
+    textOf(form, "organizationId"),
+    organizationId,
+  );
+  if ("error" in recipient) {
+    return { error: recipient.error, values: valuesOf(form) };
+  }
+  try {
+    await shareCatalogItem(
+      accessToken,
+      organizationId,
+      kind,
+      itemId,
+      recipient.organizationId,
+    );
+  } catch (error) {
+    return { error: messageOf(error), values: valuesOf(form) };
+  }
+  revalidatePath(path);
+  return { saved: true };
+}
+
+/** Ends a share: the other organization no longer sees or uses the item. */
+export async function revokeShareAction(
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  shareId: string,
+): Promise<FormState> {
+  const path = itemPath(organizationId, kind, itemId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await revokeCatalogShare(
+      accessToken,
+      organizationId,
+      kind,
+      itemId,
+      shareId,
+    );
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  return { saved: true };
+}
+
+/** Accepts or declines an item another organization offered this one. */
+export async function decideShareAction(
+  organizationId: string,
+  shareId: string,
+  decision: "accept" | "decline",
+): Promise<FormState> {
+  const path = sharePath(organizationId, shareId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await decideCatalogShare(accessToken, organizationId, shareId, decision);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
+  revalidatePath(orgPath(organizationId, "/catalog"));
+  return { saved: true };
 }

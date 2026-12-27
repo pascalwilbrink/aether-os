@@ -20,7 +20,10 @@ async function optional<T>(promise: Promise<T>): Promise<T | null> {
 }
 
 /** What the wizard offers: Pylon's available chat models, the tool servers and active skills. */
-export async function factoryOptions(token: string, organizationId: string): Promise<FactoryOptions> {
+export async function factoryOptions(
+  token: string,
+  organizationId: string,
+): Promise<FactoryOptions> {
   const [models, toolServers, skills] = await Promise.all([
     optional(listModels(token)),
     optional(listToolServers(token, organizationId)),
@@ -36,7 +39,10 @@ export async function factoryOptions(token: string, organizationId: string): Pro
           provider: providerLabel(model.provider),
         })) ?? null,
     toolServers:
-      toolServers?.map((server) => ({ name: server.name, description: server.description })) ?? null,
+      toolServers?.map((server) => ({
+        name: server.name,
+        description: server.description,
+      })) ?? null,
     skills:
       skills?.map((skill) => ({
         name: skill.name,
@@ -45,4 +51,3 @@ export async function factoryOptions(token: string, organizationId: string): Pro
       })) ?? null,
   };
 }
-

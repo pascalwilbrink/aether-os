@@ -8,7 +8,9 @@ import type { ConceptMiss, ConceptSummary } from "./api/episteme";
 
 export type OwnerKey = string; // "organization", "project:<id>", "department:<id>"
 
-export const ownerKeyOf = (concept: Pick<ConceptSummary, "projectId" | "departmentId">) =>
+export const ownerKeyOf = (
+  concept: Pick<ConceptSummary, "projectId" | "departmentId">,
+) =>
   concept.projectId
     ? `project:${concept.projectId}`
     : concept.departmentId
@@ -26,9 +28,16 @@ export interface ConceptNode {
  * project stay at their own owner's top), each once (a cycle is broken at
  * one of its links), by term.
  */
-export function conceptTrees(concepts: readonly ConceptSummary[]): Map<OwnerKey, ConceptNode[]> {
+export function conceptTrees(
+  concepts: readonly ConceptSummary[],
+): Map<OwnerKey, ConceptNode[]> {
   const byId = new Map(concepts.map((c) => [c.resourceId, c]));
-  const nodes = new Map(concepts.map((c) => [c.resourceId, { concept: c, children: [] as ConceptNode[] }]));
+  const nodes = new Map(
+    concepts.map((c) => [
+      c.resourceId,
+      { concept: c, children: [] as ConceptNode[] },
+    ]),
+  );
   const parentOf = new Map<string, string>();
   for (const concept of concepts) {
     const parent = concept.broaderIds.find(
@@ -82,8 +91,13 @@ export interface AmbiguousLabel {
  * concept: lookup returns them all, ranked by where the agent works, so
  * each needs scopes or owners that tell them apart. The most named first.
  */
-export function ambiguousLabels(concepts: readonly ConceptSummary[]): AmbiguousLabel[] {
-  const named = new Map<string, { label: string; concepts: Map<string, ConceptSummary> }>();
+export function ambiguousLabels(
+  concepts: readonly ConceptSummary[],
+): AmbiguousLabel[] {
+  const named = new Map<
+    string,
+    { label: string; concepts: Map<string, ConceptSummary> }
+  >();
   for (const concept of concepts) {
     for (const label of [concept.prefLabel, ...concept.altLabels]) {
       const key = normalizeLabel(label);
@@ -95,12 +109,21 @@ export function ambiguousLabels(concepts: readonly ConceptSummary[]): AmbiguousL
   }
   return [...named.values()]
     .filter((entry) => entry.concepts.size > 1)
-    .map((entry) => ({ label: entry.label, concepts: [...entry.concepts.values()] }))
-    .sort((a, b) => b.concepts.length - a.concepts.length || a.label.localeCompare(b.label));
+    .map((entry) => ({
+      label: entry.label,
+      concepts: [...entry.concepts.values()],
+    }))
+    .sort(
+      (a, b) =>
+        b.concepts.length - a.concepts.length || a.label.localeCompare(b.label),
+    );
 }
 
 /** How many lookups the misses add up to, and the distinct terms. */
-export function missTotals(misses: readonly ConceptMiss[]): { terms: number; lookups: number } {
+export function missTotals(misses: readonly ConceptMiss[]): {
+  terms: number;
+  lookups: number;
+} {
   return {
     terms: new Set(misses.map((miss) => miss.label)).size,
     lookups: misses.reduce((sum, miss) => sum + miss.count, 0),
@@ -108,7 +131,9 @@ export function missTotals(misses: readonly ConceptMiss[]): { terms: number; loo
 }
 
 /** Concepts whose broader concepts the caller can't see any more (archived, or never readable). */
-export function danglingBroader(concepts: readonly ConceptSummary[]): ConceptSummary[] {
+export function danglingBroader(
+  concepts: readonly ConceptSummary[],
+): ConceptSummary[] {
   const ids = new Set(concepts.map((c) => c.resourceId));
   return concepts.filter((c) => c.broaderIds.some((id) => !ids.has(id)));
 }

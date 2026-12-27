@@ -75,7 +75,9 @@ describe("auditQuery", () => {
 describe("auditHref", () => {
   it("keeps the filters and the cursor in the URL", () => {
     expect(auditHref("/a", {})).toBe("/a");
-    expect(auditHref("/a", { service: "polis" }, "c")).toBe("/a?service=polis&cursor=c");
+    expect(auditHref("/a", { service: "polis" }, "c")).toBe(
+      "/a?service=polis&cursor=c",
+    );
   });
 });
 
@@ -83,32 +85,53 @@ describe("eventLabel", () => {
   it("reads an event type as words", () => {
     expect(eventLabel("task.succeeded")).toBe("Task succeeded");
     expect(eventLabel("work-item.transitioned")).toBe("Work item transitioned");
-    expect(eventLabel("git.pull-request.updated")).toBe("Git pull request updated");
+    expect(eventLabel("git.pull-request.updated")).toBe(
+      "Git pull request updated",
+    );
     expect(eventLabel("api-key.revoked")).toBe("API key revoked");
   });
 });
 
 describe("actorLabel", () => {
   it("names people and accounts, and whom they acted for", () => {
-    expect(actorLabel({ sub: "user-1", type: "user", actedFor: null }, names)).toEqual({
+    expect(
+      actorLabel({ sub: "user-1", type: "user", actedFor: null }, names),
+    ).toEqual({
       who: "Ada Lovelace",
       kind: "person",
       onBehalfOf: null,
     });
     expect(
-      actorLabel({ sub: "account-1", type: "service_account", actedFor: "kairos" }, names),
-    ).toEqual({ who: "Nightly triage", kind: "service account", onBehalfOf: "Kairos" });
+      actorLabel(
+        { sub: "account-1", type: "service_account", actedFor: "kairos" },
+        names,
+      ),
+    ).toEqual({
+      who: "Nightly triage",
+      kind: "service account",
+      onBehalfOf: "Kairos",
+    });
   });
 
   it("names platform services, unknown subs and the system", () => {
-    expect(actorLabel({ sub: "kairos", type: "service", actedFor: null }, names).who).toBe(
-      "Kairos",
-    );
     expect(
-      actorLabel({ sub: "9f1c2d3e-0000-0000-0000-000000000000", type: "user", actedFor: null }, names)
-        .who,
+      actorLabel({ sub: "kairos", type: "service", actedFor: null }, names).who,
+    ).toBe("Kairos");
+    expect(
+      actorLabel(
+        {
+          sub: "9f1c2d3e-0000-0000-0000-000000000000",
+          type: "user",
+          actedFor: null,
+        },
+        names,
+      ).who,
     ).toBe("9f1c2d3e…");
-    expect(actorLabel(null, names)).toEqual({ who: "Aether-os", kind: "system", onBehalfOf: null });
+    expect(actorLabel(null, names)).toEqual({
+      who: "Aether-os",
+      kind: "system",
+      onBehalfOf: null,
+    });
   });
 });
 
@@ -122,7 +145,9 @@ describe("auditRows", () => {
       project: "Website",
       payload: JSON.stringify({ taskId: "t1" }, null, 2),
     });
-    expect(auditRows([entry({ projectId: null })], names, new Map())[0].project).toBeNull();
+    expect(
+      auditRows([entry({ projectId: null })], names, new Map())[0].project,
+    ).toBeNull();
   });
 
   it("words Pistis's sign-ins, naming the account a failed one tried", () => {
@@ -132,7 +157,12 @@ describe("auditRows", () => {
           service: "pistis",
           eventType: "sign-in.succeeded",
           projectId: null,
-          payload: { userId: "user-1", clientId: "atlas", method: "external", provider: "entra" },
+          payload: {
+            userId: "user-1",
+            clientId: "atlas",
+            method: "external",
+            provider: "entra",
+          },
         }),
         entry({
           service: "pistis",
@@ -151,7 +181,10 @@ describe("auditRows", () => {
       names,
       new Map(),
     );
-    expect(signedIn).toMatchObject({ who: "Ada Lovelace", what: "Signed in to Atlas through entra" });
+    expect(signedIn).toMatchObject({
+      who: "Ada Lovelace",
+      what: "Signed in to Atlas through entra",
+    });
     expect(failed).toMatchObject({
       who: "Someone",
       kind: "unknown",

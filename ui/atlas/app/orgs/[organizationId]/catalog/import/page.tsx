@@ -33,7 +33,7 @@ async function Content({ params }: Pick<Props, "params">) {
     <div className="space-y-8">
       <PageHeader
         title="Import a package"
-        description="A template or starter kit from its folder: checked by Archeion, then a new version of the one with its name, made if it's new. A starter kit's templates are imported first."
+        description="A template or starter kit from its folder or a zip of it: checked by Archeion, then a new version of the one with its name, made if it's new. A starter kit's templates are imported first."
         back={{
           href: orgPath(organizationId, "/catalog"),
           label: "Templates & kits",

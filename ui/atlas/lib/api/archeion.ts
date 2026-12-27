@@ -23,6 +23,8 @@ export type TemplateVersion = Schemas["TemplateVersionResponse"];
 export type PackageValidation = Schemas["ValidationResponse"];
 export type PackageFiles = Schemas["PackageRequest"]["files"];
 export type PackageDownload = Schemas["PackageDownload"];
+export type CatalogShare = Schemas["CatalogShareResponse"];
+export type CatalogShareStatus = Schemas["CatalogShareStatus"];
 
 /** The two kinds of catalog item, as their paths name them. */
 export type CatalogKind = "templates" | "starter-kits";
@@ -255,6 +257,104 @@ export const catalogPackage = (
     config.archeionUrl,
     `${itemPath(organizationId, kind, itemId)}/versions/${encodeURIComponent(versionId)}/package`,
     token,
+  );
+
+/** Archives an item: no new versions, its name no longer resolves; final. */
+export const archiveCatalogItem = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+) =>
+  call<CatalogItem>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/archive`,
+    token,
+    { method: "POST" },
+  );
+
+/** An item's shares with other organizations, revoked ones included. */
+export const listItemShares = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+) =>
+  paged<CatalogShare>(
+    token,
+    `${itemPath(organizationId, kind, itemId)}/shares`,
+  );
+
+/** Offers an item to another organization (`org:template:publish`). */
+export const shareCatalogItem = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  recipientId: string,
+) =>
+  call<CatalogShare>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/shares`,
+    token,
+    { method: "POST", body: { organizationId: recipientId } },
+  );
+
+export const revokeCatalogShare = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  shareId: string,
+) =>
+  call<CatalogShare>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/shares/${encodeURIComponent(shareId)}/revoke`,
+    token,
+    { method: "POST" },
+  );
+
+const incomingPath = (organizationId: string, shareId: string) =>
+  `${organization(organizationId)}/catalog-shares/${encodeURIComponent(shareId)}`;
+
+/** What other organizations offered this one (revoked shares left out). */
+export const listIncomingShares = (token: string, organizationId: string) =>
+  paged<CatalogShare>(token, `${organization(organizationId)}/catalog-shares`);
+
+export const getIncomingShare = (
+  token: string,
+  organizationId: string,
+  shareId: string,
+) =>
+  call<CatalogShare>(
+    config.archeionUrl,
+    incomingPath(organizationId, shareId),
+    token,
+  );
+
+/** Accepts or declines a share offered to the organization (`org:template:publish`). */
+export const decideCatalogShare = (
+  token: string,
+  organizationId: string,
+  shareId: string,
+  decision: "accept" | "decline",
+) =>
+  call<CatalogShare>(
+    config.archeionUrl,
+    `${incomingPath(organizationId, shareId)}/${decision}`,
+    token,
+    { method: "POST" },
+  );
+
+/** A share's published and deprecated versions, while it's offered or accepted. */
+export const listShareVersions = (
+  token: string,
+  organizationId: string,
+  shareId: string,
+) =>
+  paged<CatalogVersion>(
+    token,
+    `${incomingPath(organizationId, shareId)}/versions`,
   );
 
 /** Made once per Idempotency-Key: a form sent twice gives the same plan. */

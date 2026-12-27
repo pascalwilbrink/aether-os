@@ -4,6 +4,9 @@ import {
   modelFrom,
   modelValue,
   packageFrom,
+  shareRecipient,
+  shareStatusLabel,
+  zipEntries,
   parameterFields,
   parameterInput,
   parametersFrom,
@@ -289,5 +292,47 @@ describe("versionActions", () => {
     expect(versionActions("draft")).toEqual(["publish"]);
     expect(versionActions("published")).toEqual(["deprecate"]);
     expect(versionActions("deprecated")).toEqual([]);
+  });
+});
+
+describe("zipEntries", () => {
+  it("leaves out folders and a Mac's __MACOSX, for packageFrom to read", () => {
+    const bytes = new Uint8Array([1]);
+    const entries = zipEntries({
+      "site/": new Uint8Array(),
+      "site/archeion.yaml": bytes,
+      "site/templates/": new Uint8Array(),
+      "site/templates/a.hbs": bytes,
+      "__MACOSX/site/._archeion.yaml": bytes,
+    });
+    expect(entries.map((e) => e.path)).toEqual([
+      "site/archeion.yaml",
+      "site/templates/a.hbs",
+    ]);
+    const made = packageFrom(entries);
+    expect("files" in made && made.files.map((f) => f.path)).toEqual([
+      "archeion.yaml",
+      "templates/a.hbs",
+    ]);
+  });
+});
+
+describe("shareRecipient", () => {
+  const own = "0193a1b2-0000-7000-8000-000000000001";
+
+  it("takes another organization's ID", () => {
+    expect(
+      shareRecipient(" 0193A1B2-0000-7000-8000-000000000002 ", own),
+    ).toEqual({ organizationId: "0193a1b2-0000-7000-8000-000000000002" });
+  });
+
+  it("refuses anything else, and the organization itself", () => {
+    expect(shareRecipient("acme", own)).toHaveProperty("error");
+    expect(shareRecipient(own.toUpperCase(), own)).toHaveProperty("error");
+  });
+
+  it("names each status", () => {
+    expect(shareStatusLabel("offered")).toMatch(/waiting/);
+    expect(shareStatusLabel("revoked")).toBe("Revoked");
   });
 });

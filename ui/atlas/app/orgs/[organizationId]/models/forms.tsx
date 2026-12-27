@@ -6,7 +6,10 @@ import { buttonClass, FormError, inputClass } from "@aether-os/design";
 
 import type { NoticeFormState } from "./actions";
 
-type Action = (state: NoticeFormState, form: FormData) => Promise<NoticeFormState>;
+type Action = (
+  state: NoticeFormState,
+  form: FormData,
+) => Promise<NoticeFormState>;
 
 function Notice({ state }: { state: NoticeFormState }) {
   if (state.error) return <FormError error={state.error} />;
@@ -18,7 +21,13 @@ function Notice({ state }: { state: NoticeFormState }) {
 }
 
 /** The organization's monthly limit: empty for none. */
-export function BudgetForm({ action, limit }: { action: Action; limit: string }) {
+export function BudgetForm({
+  action,
+  limit,
+}: {
+  action: Action;
+  limit: string;
+}) {
   const [state, run, pending] = useActionState(action, {});
   return (
     <form action={run} className="space-y-2">

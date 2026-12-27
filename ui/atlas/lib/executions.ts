@@ -70,7 +70,10 @@ export interface ExecutionNames {
   workflows: Map<string, { name: string; projectId: string }>;
 }
 
-export const TASK_STATUS: Record<TaskStatus, { label: string; tone: "good" | "warn" | "bad" | "info" | "muted" }> = {
+export const TASK_STATUS: Record<
+  TaskStatus,
+  { label: string; tone: "good" | "warn" | "bad" | "info" | "muted" }
+> = {
   blocked: { label: "Blocked", tone: "muted" },
   queued: { label: "Queued", tone: "muted" },
   provisioning: { label: "Starting", tone: "info" },
@@ -105,7 +108,15 @@ const BUDGETS: Record<BudgetScope, string> = {
   task_tree: "the task tree's budget",
 };
 
-const ACTIVE: TaskStatus[] = ["blocked", "queued", "provisioning", "running", "verifying", "waiting", "delivering"];
+const ACTIVE: TaskStatus[] = [
+  "blocked",
+  "queued",
+  "provisioning",
+  "running",
+  "verifying",
+  "waiting",
+  "delivering",
+];
 const DAY = 24 * 60 * 60 * 1000;
 
 export interface TaskRow {
@@ -146,11 +157,18 @@ export function uniqueTasks<T extends { id: string }>(lists: T[][]): T[] {
   return [...seen.values()];
 }
 
-function taskRow(task: TaskLike, names: ExecutionNames, activeSubtasks: number): TaskRow {
+function taskRow(
+  task: TaskLike,
+  names: ExecutionNames,
+  activeSubtasks: number,
+): TaskRow {
   return {
     id: task.id,
     title: task.title,
-    project: { id: task.projectId, name: names.projects.get(task.projectId) ?? "A project" },
+    project: {
+      id: task.projectId,
+      name: names.projects.get(task.projectId) ?? "A project",
+    },
     agent: names.agents.get(task.agentId) ?? "An agent",
     startedBy: names.principals.get(task.requestedBy) ?? "Someone",
     status: task.status,
@@ -172,26 +190,38 @@ export function executions(
   names: ExecutionNames,
   now: Date,
 ) {
-  const lately = (task: TaskLike) => task.finishedAt !== null && now.getTime() - Date.parse(task.finishedAt) < 7 * DAY;
+  const lately = (task: TaskLike) =>
+    task.finishedAt !== null &&
+    now.getTime() - Date.parse(task.finishedAt) < 7 * DAY;
   const activeSubtasks = new Map<string, number>();
   for (const task of tasks) {
     if (task.parentTaskId !== null && ACTIVE.includes(task.status)) {
-      activeSubtasks.set(task.topLevelTaskId, (activeSubtasks.get(task.topLevelTaskId) ?? 0) + 1);
+      activeSubtasks.set(
+        task.topLevelTaskId,
+        (activeSubtasks.get(task.topLevelTaskId) ?? 0) + 1,
+      );
     }
   }
-  const row = (task: TaskLike) => taskRow(task, names, activeSubtasks.get(task.id) ?? 0);
-  const oldestFirst = (a: TaskRow, b: TaskRow) => a.since.localeCompare(b.since);
-  const newestFirst = (a: TaskRow, b: TaskRow) => b.since.localeCompare(a.since);
+  const row = (task: TaskLike) =>
+    taskRow(task, names, activeSubtasks.get(task.id) ?? 0);
+  const oldestFirst = (a: TaskRow, b: TaskRow) =>
+    a.since.localeCompare(b.since);
+  const newestFirst = (a: TaskRow, b: TaskRow) =>
+    b.since.localeCompare(a.since);
 
   return {
     /** Results to review and tasks paused on a budget, subtasks too, longest waiting first. */
     needsPerson: tasks
-      .filter((task) => task.status === "awaiting_review" || task.status === "paused")
+      .filter(
+        (task) => task.status === "awaiting_review" || task.status === "paused",
+      )
       .map(row)
       .sort(oldestFirst),
     /** Top-level tasks going on, longest going first. */
     going: tasks
-      .filter((task) => task.parentTaskId === null && ACTIVE.includes(task.status))
+      .filter(
+        (task) => task.parentTaskId === null && ACTIVE.includes(task.status),
+      )
       .map(row)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     runs: runs
@@ -203,7 +233,10 @@ export function executions(
           id: run.id,
           workflowId: run.workflowId,
           workflow: workflow?.name ?? "A workflow",
-          project: { id: projectId, name: names.projects.get(projectId) ?? "A project" },
+          project: {
+            id: projectId,
+            name: names.projects.get(projectId) ?? "A project",
+          },
           version: run.workflowVersionNumber,
           step: run.currentStep,
           byAutomation: run.automationId !== null,
@@ -213,11 +246,20 @@ export function executions(
       .sort((a, b) => a.since.localeCompare(b.since)),
     /** Top-level tasks that failed in the last week, newest first. */
     failed: tasks
-      .filter((task) => task.parentTaskId === null && task.status === "failed" && lately(task))
+      .filter(
+        (task) =>
+          task.parentTaskId === null &&
+          task.status === "failed" &&
+          lately(task),
+      )
       .map(row)
       .sort(newestFirst),
-    succeededThisWeek: tasks.filter((task) => task.parentTaskId === null && task.status === "succeeded" && lately(task))
-      .length,
+    succeededThisWeek: tasks.filter(
+      (task) =>
+        task.parentTaskId === null &&
+        task.status === "succeeded" &&
+        lately(task),
+    ).length,
   };
 }
 
@@ -225,15 +267,19 @@ export type Executions = ReturnType<typeof executions>;
 
 export function executionAttention(found: Executions, now: Date) {
   const reviews = found.needsPerson.filter(
-    (task) => task.status === "awaiting_review" && now.getTime() - Date.parse(task.since) >= 2 * DAY,
+    (task) =>
+      task.status === "awaiting_review" &&
+      now.getTime() - Date.parse(task.since) >= 2 * DAY,
   );
   const paused = new Map<string, number>();
   for (const task of found.needsPerson) {
-    if (task.status === "paused" && task.pausedFor) paused.set(task.pausedFor, (paused.get(task.pausedFor) ?? 0) + 1);
+    if (task.status === "paused" && task.pausedFor)
+      paused.set(task.pausedFor, (paused.get(task.pausedFor) ?? 0) + 1);
   }
   const reasons = new Map<string, number>();
   for (const task of found.failed) {
-    if (task.failure) reasons.set(task.failure, (reasons.get(task.failure) ?? 0) + 1);
+    if (task.failure)
+      reasons.set(task.failure, (reasons.get(task.failure) ?? 0) + 1);
   }
   const tasks = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
   return [

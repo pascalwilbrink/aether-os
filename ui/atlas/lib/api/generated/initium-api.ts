@@ -4,1311 +4,1340 @@
  */
 
 export interface paths {
-    "/v1/onboardings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listOnboardings"];
-        put?: never;
-        /**
-         * @description Starts an onboarding for the caller, or returns the one they have in
-         *     progress (`200`). No body.
-         */
-        post: operations["startOnboarding"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  "/v1/onboardings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getOnboarding"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listOnboardings"];
+    put?: never;
+    /**
+     * @description Starts an onboarding for the caller, or returns the one they have in
+     *     progress (`200`). No body.
+     */
+    post: operations["startOnboarding"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/organization": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Creates the organization in Polis with the caller's token, which makes
-         *     them its `owner`. A slug Polis already has is taken over only if it's
-         *     an organization the caller owns (an earlier attempt); otherwise it's
-         *     Polis's `409 ORGANIZATION_SLUG_TAKEN`. Done once: sending it again
-         *     returns the onboarding unchanged.
-         *
-         *     Afterwards, get a token for the organization from Pistis for the next
-         *     steps.
-         */
-        post: operations["createOnboardingOrganization"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getOnboarding"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/organization": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/structure": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Creates the departments, then the teams (in the departments named by
-         *     their `key`s), in Polis. Slugs default to the names, made into slugs.
-         */
-        post: operations["createOnboardingStructure"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Creates the organization in Polis with the caller's token, which makes
+     *     them its `owner`. A slug Polis already has is taken over only if it's
+     *     an organization the caller owns (an earlier attempt); otherwise it's
+     *     Polis's `409 ORGANIZATION_SLUG_TAKEN`. Done once: sending it again
+     *     returns the onboarding unchanged.
+     *
+     *     Afterwards, get a token for the organization from Pistis for the next
+     *     steps.
+     */
+    post: operations["createOnboardingOrganization"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/structure": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/project": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Creates the first project in Polis; `departmentKey` puts it in a
-         *     department of the `structure` step, which must be done. The project
-         *     starts with an automation in Kairos (`automation:manage`) that starts
-         *     an agent made responsible for work in it, its results waiting for
-         *     approval; when Kairos can't make it, the step is done without.
-         *
-         *     With `starterKit`, the project is made from a starter kit instead:
-         *     Archeion's provisioning plan for it (the project and the kit's
-         *     resources: agents, skills, automations), applied as a plan
-         *     application with the person's token. When the plan makes an
-         *     automation of its own, the step makes none. A step that stops half
-         *     way answers with the step's refusal; sending it again resumes the
-         *     application. A kit that writes files has a setup task: it runs as a
-         *     service account the step makes in Pistis (a `member` of the
-         *     organization, with the person's token; taken over on a retry) and,
-         *     when the kit names no agent for it, as an agent the plan makes from
-         *     `setupAgent` (Archeion's shared `setup-agent` template on that model).
-         */
-        post: operations["createOnboardingProject"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Creates the departments, then the teams (in the departments named by
+     *     their `key`s), in Polis. Slugs default to the names, made into slugs.
+     */
+    post: operations["createOnboardingStructure"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/project": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/model-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Stores the organization's key for a model provider in Pylon (which
-         *     keeps it in OpenBao). The key is passed on and never stored or
-         *     returned here; Pylon's refusals (`MODEL_KEY_INVALID`, …) come back
-         *     as they are. Sending it again replaces the key.
-         */
-        post: operations["setOnboardingModelKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Creates the first project in Polis; `departmentKey` puts it in a
+     *     department of the `structure` step, which must be done. The project
+     *     starts with an automation in Kairos (`automation:manage`) that starts
+     *     an agent made responsible for work in it, its results waiting for
+     *     approval; when Kairos can't make it, the step is done without.
+     *
+     *     With `starterKit`, the project is made from a starter kit instead:
+     *     Archeion's provisioning plan for it (the project and the kit's
+     *     resources: agents, skills, automations), applied as a plan
+     *     application with the person's token. When the plan makes an
+     *     automation of its own, the step makes none. A step that stops half
+     *     way answers with the step's refusal; sending it again resumes the
+     *     application. A kit that writes files has a setup task: it runs as a
+     *     service account the step makes in Pistis (a `member` of the
+     *     organization, with the person's token; taken over on a retry) and,
+     *     when the kit names no agent for it, as an agent the plan makes from
+     *     `setupAgent` (Archeion's shared `setup-agent` template on that model).
+     */
+    post: operations["createOnboardingProject"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/model-key": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/github": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Records the GitHub installation the organization connected
-         *     (connecting is Proxenos's: `POST …/github/connect`, which Atlas
-         *     starts and GitHub returns from), so the project step's starter kit
-         *     can link one of its repositories or, on a GitHub organization, a
-         *     new one Proxenos creates. The installation must be the
-         *     organization's and active (`INSTALLATION_NOT_ACTIVE`). Sending it
-         *     again chooses another.
-         */
-        post: operations["chooseOnboardingGitHub"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Stores the organization's key for a model provider in Pylon (which
+     *     keeps it in OpenBao). The key is passed on and never stored or
+     *     returned here; Pylon's refusals (`MODEL_KEY_INVALID`, …) come back
+     *     as they are. Sending it again replaces the key.
+     */
+    post: operations["setOnboardingModelKey"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/github": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Records each colleague as a person of the organization in Polis (in
-         *     the departments of the `structure` step named by `departmentKeys`),
-         *     which links them to their Pistis user by email address, and invites
-         *     them with the `role` (Polis's invitations, `docs/invitations.md`).
-         *     Polis grants it as a membership as soon as the person is linked to a
-         *     user with a verified address (at once for someone who has signed up:
-         *     `member`), or when they sign up later (`invited`); Kerykes emails
-         *     the invitation. Someone who has access already is `member`.
-         */
-        post: operations["inviteOnboardingColleagues"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Records the GitHub installation the organization connected
+     *     (connecting is Proxenos's: `POST …/github/connect`, which Atlas
+     *     starts and GitHub returns from), so the project step's starter kit
+     *     can link one of its repositories or, on a GitHub organization, a
+     *     new one Proxenos creates. The installation must be the
+     *     organization's and active (`INSTALLATION_NOT_ACTIVE`). Sending it
+     *     again chooses another.
+     */
+    post: operations["chooseOnboardingGitHub"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/steps/{step}/skip": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-                step: components["schemas"]["SkippableStep"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Skips a step that hasn't started (`STEP_DONE` for one that's done,
-         *     `STEP_IN_PROGRESS` for one half done: finish it instead). Skipping a
-         *     skipped step returns the onboarding unchanged.
-         */
-        post: operations["skipOnboardingStep"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Records each colleague as a person of the organization in Polis (in
+     *     the departments of the `structure` step named by `departmentKeys`),
+     *     which links them to their Pistis user by email address, and invites
+     *     them with the `role` (Polis's invitations, `docs/invitations.md`).
+     *     Polis grants it as a membership as soon as the person is linked to a
+     *     user with a verified address (at once for someone who has signed up:
+     *     `member`), or when they sign up later (`invited`); Kerykes emails
+     *     the invitation. Someone who has access already is `member`.
+     */
+    post: operations["inviteOnboardingColleagues"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/steps/{step}/skip": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+        step: components["schemas"]["SkippableStep"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Finishes it: the organization must exist (`ORGANIZATION_REQUIRED`),
-         *     no step may be half done (`STEP_IN_PROGRESS`), and the steps not yet
-         *     started are skipped. Completing a completed onboarding returns it
-         *     unchanged.
-         */
-        post: operations["completeOnboarding"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Skips a step that hasn't started (`STEP_DONE` for one that's done,
+     *     `STEP_IN_PROGRESS` for one half done: finish it instead). Skipping a
+     *     skipped step returns the onboarding unchanged.
+     */
+    post: operations["skipOnboardingStep"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/complete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/onboardings/{onboardingId}/abandon": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Gives it up. What it created stays (an organization made is the
-         *     person's, to suspend or keep in Polis); a new onboarding can start.
-         *     Abandoning an abandoned onboarding returns it unchanged; a completed
-         *     one can't be (`INVALID_TRANSITION`).
-         */
-        post: operations["abandonOnboarding"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Finishes it: the organization must exist (`ORGANIZATION_REQUIRED`),
+     *     no step may be half done (`STEP_IN_PROGRESS`), and the steps not yet
+     *     started are skipped. Completing a completed onboarding returns it
+     *     unchanged.
+     */
+    post: operations["completeOnboarding"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/onboardings/{onboardingId}/abandon": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/plan-applications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        /** @description The caller's applications in the organization, newest first; `planId` for a plan's. */
-        get: operations["listPlanApplications"];
-        put?: never;
-        /**
-         * @description Applies a provisioning plan of Archeion's (read with the person's
-         *     token): its steps in order, then answers with the application,
-         *     `completed` or `stopped` at the step that was refused (its `error`:
-         *     the owner's status, code and detail). One application per plan: a
-         *     plan applied already returns its application (`200`), unchanged
-         *     (`resume` goes on with a stopped one).
-         *
-         *     - `serviceAccountId`: the Pistis service account the setup task
-         *       runs as (required when the plan has one; `APPLICATION_INVALID`).
-         *     - `repositoryId`: one of the organization's repositories in
-         *       Proxenos, linked to the plan's project (a `repository` step after
-         *       the project's) and worked in by the setup task; refused for a
-         *       plan without a project (`APPLICATION_INVALID`).
-         *     - `newRepository`: a repository Proxenos creates on GitHub for it
-         *       instead (a `newRepository` step before the `repository` step,
-         *       with `Idempotency-Key` `plan-application:<id>:newRepository`, so
-         *       a resumed application never makes two); not with `repositoryId`
-         *       (`400`).
-         */
-        post: operations["applyPlan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Gives it up. What it created stays (an organization made is the
+     *     person's, to suspend or keep in Polis); a new onboarding can start.
+     *     Abandoning an abandoned onboarding returns it unchanged; a completed
+     *     one can't be (`INVALID_TRANSITION`).
+     */
+    post: operations["abandonOnboarding"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/plan-applications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/plan-applications/{applicationId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                applicationId: components["parameters"]["ApplicationId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getPlanApplication"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** @description The caller's applications in the organization, newest first; `planId` for a plan's. */
+    get: operations["listPlanApplications"];
+    put?: never;
+    /**
+     * @description Applies a provisioning plan of Archeion's (read with the person's
+     *     token): its steps in order, then answers with the application,
+     *     `completed` or `stopped` at the step that was refused (its `error`:
+     *     the owner's status, code and detail). One application per plan: a
+     *     plan applied already returns its application (`200`), unchanged
+     *     (`resume` goes on with a stopped one).
+     *
+     *     - `serviceAccountId`: the Pistis service account the setup task
+     *       runs as (required when the plan has one; `APPLICATION_INVALID`).
+     *     - `repositoryId`: one of the organization's repositories in
+     *       Proxenos, linked to the plan's project (a `repository` step after
+     *       the project's) and worked in by the setup task; refused for a
+     *       plan without a project (`APPLICATION_INVALID`).
+     *     - `newRepository`: a repository Proxenos creates on GitHub for it
+     *       instead (a `newRepository` step before the `repository` step,
+     *       with `Idempotency-Key` `plan-application:<id>:newRepository`, so
+     *       a resumed application never makes two); not with `repositoryId`
+     *       (`400`).
+     */
+    post: operations["applyPlan"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/plan-applications/{applicationId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        applicationId: components["parameters"]["ApplicationId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/plan-applications/{applicationId}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                applicationId: components["parameters"]["ApplicationId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Goes on with a stopped application from the step that stopped it
-         *     (what's done stays done). A completed one is returned unchanged; one
-         *     still applying is `APPLICATION_RUNNING` (unless it has been for
-         *     over 10 minutes: an instance that stopped half way).
-         */
-        post: operations["resumePlanApplication"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getPlanApplication"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/plan-applications/{applicationId}/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        applicationId: components["parameters"]["ApplicationId"];
+      };
+      cookie?: never;
     };
+    get?: never;
+    put?: never;
+    /**
+     * @description Goes on with a stopped application from the step that stopped it
+     *     (what's done stays done). A completed one is returned unchanged; one
+     *     still applying is `APPLICATION_RUNNING` (unless it has been for
+     *     over 10 minutes: an instance that stopped half way).
+     */
+    post: operations["resumePlanApplication"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        /**
-         * @description Problem details (RFC 9457), served as `application/problem+json`.
-         *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
-         *     on `code`; `detail` is for people.
-         */
-        Problem: {
-            /**
-             * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
-             * @example urn:aether-os:problem:organization-suspended
-             */
-            type: string;
-            /** @description Short summary, the same for every occurrence of the type. */
-            title: string;
-            /** @description The HTTP status, repeated. */
-            status: number;
-            /** @description Explanation of this occurrence. Safe to show; not stable. */
-            detail: string;
-            /** @description The request path. */
-            instance: string;
-            /**
-             * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
-             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
-             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
-             *     a domain error code listed by the operation.
-             */
-            code: string;
-            /** @description The request's trace ID, for finding it in Jaeger. */
-            traceId: string | null;
-            /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
-            errors: components["schemas"]["ProblemFieldError"][];
-        };
-        /**
-         * @description `ONBOARDING_CLOSED` (completed or abandoned); `INVALID_TRANSITION`;
-         *     `ORGANIZATION_REQUIRED` (its step comes first); `STEP_DONE`;
-         *     `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
-         *     finished with the plan it started with). A `403` with
-         *     `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
-         *     onboarding's (or the route's) organization. Plan applications:
-         *     `APPLICATION_INVALID` (what applying the plan needs is missing),
-         *     `APPLICATION_RUNNING` (being applied). `INSTALLATION_NOT_ACTIVE`
-         *     (the GitHub step's installation is suspended or deleted).
-         * @enum {string}
-         */
-        DomainErrorCode: "ONBOARDING_CLOSED" | "INVALID_TRANSITION" | "ORGANIZATION_REQUIRED" | "STEP_DONE" | "STEP_IN_PROGRESS" | "STEP_PLAN_CHANGED" | "ORGANIZATION_TOKEN_REQUIRED" | "APPLICATION_INVALID" | "APPLICATION_RUNNING" | "INSTALLATION_NOT_ACTIVE";
-        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
-        NextCursor: string | null;
-        /** Format: date-time */
-        Timestamp: string;
-        /** @description Lowercase letters, digits and single hyphens (Polis's slugs). */
-        Slug: string;
-        /** @description The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists. */
-        Key: string;
-        ApplyPlanRequest: {
-            /**
-             * Format: uuid
-             * @description One of the organization's provisioning plans in Archeion.
-             */
-            planId: string;
-            /**
-             * Format: uuid
-             * @description The Pistis service account the setup task runs as.
-             */
-            serviceAccountId?: string;
-            /**
-             * Format: uuid
-             * @description One of the organization's repositories in Proxenos, linked to the plan's project.
-             */
-            repositoryId?: string;
-            newRepository?: components["schemas"]["NewPlanRepository"];
-        };
-        /**
-         * @description A repository Proxenos creates on GitHub for the plan's project (a
-         *     `newRepository` step, `proxenos` / `repository`, right before the
-         *     `repository` step linking it): in the organization the installation
-         *     is on, private unless asked otherwise, with a first commit, so the
-         *     setup task commits its files there. Not with `repositoryId`.
-         *     Creating repositories needs `org:manage` in Proxenos.
-         */
-        NewPlanRepository: {
-            /**
-             * Format: uuid
-             * @description One of the organization's GitHub installations in Proxenos, on a GitHub organization.
-             */
-            installationId: string;
-            name: string;
-            description?: string;
-            /** @default true */
-            private: boolean;
-        };
-        /**
-         * @description `running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done.
-         * @enum {string}
-         */
-        ApplicationStatus: "running" | "stopped" | "completed";
-        /** @enum {string} */
-        ApplicationStepStatus: "pending" | "done" | "failed";
-        ApplicationStep: {
-            /** @description The plan's step key; `repository` for the repository link. */
-            key: string;
-            /** @enum {string} */
-            service: "polis" | "agora" | "hephaestus" | "proxenos" | "kairos" | "ergon" | "themis" | "episteme";
-            type: string;
-            status: components["schemas"]["ApplicationStepStatus"];
-            /** @description What it made (the department, team, project, agent, automation, task or repository link); null until it's done. */
-            resourceId: string | null;
-            /** @description An agent step's first version, once made. */
-            versionId?: string | null;
-            /** @description Why it stopped here. */
-            error: null | {
-                status: number;
-                code: string;
-                detail: string;
-            };
-        };
-        PlanApplicationResponse: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            organizationId: string;
-            /** Format: uuid */
-            planId: string;
-            status: components["schemas"]["ApplicationStatus"];
-            /** @description The plan's project, once known (made or existing). */
-            projectId: string | null;
-            /** @description The setup task, once made (Hephaestus). */
-            taskId: string | null;
-            serviceAccountId: string | null;
-            /** @description The repository linked to the project, chosen, or the new one once Proxenos made it. */
-            repositoryId: string | null;
-            /** @description In the order they're applied. */
-            steps: components["schemas"]["ApplicationStep"][];
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-            completedAt: components["schemas"]["Timestamp"] | null;
-        };
-        PlanApplicationPage: {
-            items: components["schemas"]["PlanApplicationResponse"][];
-            nextCursor: components["schemas"]["NextCursor"];
-        };
-        /**
-         * @description `in_progress`: started and not finished (send the same request again).
-         * @enum {string}
-         */
-        StepStatus: "pending" | "in_progress" | "done" | "skipped";
-        /** @enum {string} */
-        OnboardingStatus: "in_progress" | "completed" | "abandoned";
-        /** @enum {string} */
-        Step: "organization" | "structure" | "modelKey" | "github" | "project" | "invitations";
-        /** @enum {string} */
-        SkippableStep: "structure" | "modelKey" | "github" | "project" | "invitations";
-        /**
-         * @description Pylon's providers.
-         * @enum {string}
-         */
-        ModelProvider: "anthropic" | "openai" | "google" | "mistral" | "ollama";
-        /**
-         * @description The organization role they get (an owner is made in Atlas).
-         * @enum {string}
-         */
-        InvitationRole: "admin" | "member" | "viewer";
-        OrganizationStepRequest: {
-            name: string;
-            slug: components["schemas"]["Slug"];
-        };
-        StructureStepRequest: {
-            departments: components["schemas"]["DepartmentPlan"][];
-            teams: components["schemas"]["TeamPlan"][];
-        };
-        DepartmentPlan: {
-            key: components["schemas"]["Key"];
-            name: string;
-            slug?: components["schemas"]["Slug"];
-            /** @default  */
-            description: string;
-        };
-        TeamPlan: {
-            key: components["schemas"]["Key"];
-            name: string;
-            slug?: components["schemas"]["Slug"];
-            /** @default  */
-            description: string;
-            /** @default [] */
-            departmentKeys: components["schemas"]["Key"][];
-        };
-        ProjectStepRequest: {
-            name: string;
-            slug: components["schemas"]["Slug"];
-            /** @default  */
-            description: string;
-            /** @default null */
-            departmentKey: components["schemas"]["Key"] | null;
-            /** @default null */
-            starterKit: components["schemas"]["ProjectStarterKit"] | null;
-        };
-        /**
-         * @description The project made from a starter kit's version (the organization's or
-         *     the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
-         *     for a provisioning plan making the project with its name, slug,
-         *     description and department, then applies it as a plan application
-         *     (`/plan-applications`). A kit that writes files gets its setup task,
-         *     run as a service account the step makes; `setupAgent` when the kit
-         *     names no agent of its own for it (Archeion's `PLAN_INVALID`
-         *     otherwise, and when it does).
-         */
-        ProjectStarterKit: {
-            /** Format: uuid */
-            versionId: string;
-            /**
-             * @description The kit's parameters, checked by Archeion.
-             * @default {}
-             */
-            parameters: {
-                [key: string]: unknown;
-            };
-            /** @default null */
-            setupAgent: components["schemas"]["ProjectSetupAgent"] | null;
-            /**
-             * Format: uuid
-             * @description One of the organization's repositories in Proxenos, linked to the
-             *     project (the setup task commits there). Not with `newRepository`.
-             * @default null
-             */
-            repositoryId: string | null;
-            /** @default null */
-            newRepository: components["schemas"]["ProjectNewRepository"] | null;
-        };
-        /**
-         * @description A repository Proxenos creates on GitHub for the project, in the
-         *     installation the `github` step chose, which must be done and on a
-         *     GitHub organization (`400` otherwise): the plan application's
-         *     `newRepository`.
-         */
-        ProjectNewRepository: {
-            name: string;
-            description?: string;
-            /** @default true */
-            private: boolean;
-        };
-        GitHubStepRequest: {
-            /**
-             * Format: uuid
-             * @description One of the organization's installations in Proxenos.
-             */
-            installationId: string;
-        };
-        /**
-         * @description The agent the plan makes for a kit's setup task (Archeion's shared
-         *     `template:setup-agent@^1`): a model of Pylon's catalogue and, when
-         *     the kit needs one, a sandbox image Hephaestus allows.
-         */
-        ProjectSetupAgent: {
-            modelProvider: string;
-            model: string;
-            sandboxImage?: string;
-        };
-        ModelKeyStepRequest: {
-            provider: components["schemas"]["ModelProvider"];
-            /** @description Passed on to Pylon; never stored or returned. Required except for `ollama`. */
-            apiKey?: string;
-            /**
-             * Format: uri
-             * @description For `ollama` only (and required there).
-             */
-            baseUrl?: string;
-        };
-        InvitationsStepRequest: {
-            invitations: components["schemas"]["InvitationPlan"][];
-        };
-        InvitationPlan: {
-            name: string;
-            /** Format: email */
-            email: string;
-            role: components["schemas"]["InvitationRole"];
-            /** @default [] */
-            departmentKeys: components["schemas"]["Key"][];
-        };
-        OnboardingResponse: {
-            /** Format: uuid */
-            id: string;
-            /** @description The person's Pistis `sub`. */
-            userId: string;
-            status: components["schemas"]["OnboardingStatus"];
-            /**
-             * Format: uuid
-             * @description Once the `organization` step is done.
-             */
-            organizationId: string | null;
-            /** @description The first step still `in_progress` or `pending`; null when none is left. */
-            nextStep: components["schemas"]["Step"] | null;
-            steps: components["schemas"]["OnboardingSteps"];
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-            completedAt: components["schemas"]["Timestamp"] | null;
-            version: number;
-        };
-        OnboardingSteps: {
-            organization: {
-                status: components["schemas"]["StepStatus"];
-                /** Format: uuid */
-                organizationId: string | null;
-                name: string | null;
-                slug: string | null;
-            };
-            structure: {
-                status: components["schemas"]["StepStatus"];
-                departments: {
-                    key: string;
-                    name: string;
-                    slug: string;
-                    /**
-                     * Format: uuid
-                     * @description Null until created.
-                     */
-                    departmentId: string | null;
-                }[];
-                teams: {
-                    key: string;
-                    name: string;
-                    slug: string;
-                    departmentKeys: string[];
-                    /** Format: uuid */
-                    teamId: string | null;
-                }[];
-            };
-            project: {
-                status: components["schemas"]["StepStatus"];
-                /** Format: uuid */
-                projectId: string | null;
-                name: string | null;
-                slug: string | null;
-                departmentKey: string | null;
-                /** @description The kit it's made from, with the plan and its application; null for an empty project. */
-                starterKit: null | {
-                    /** Format: uuid */
-                    versionId: string;
-                    /** Format: uuid */
-                    planId: string | null;
-                    /** Format: uuid */
-                    planApplicationId: string | null;
-                    /**
-                     * Format: uuid
-                     * @description The service account the setup task runs as; null without one.
-                     */
-                    serviceAccountId: string | null;
-                    /**
-                     * Format: uuid
-                     * @description Hephaestus's setup task, writing the kit's files; null without one.
-                     */
-                    setupTaskId: string | null;
-                    /**
-                     * Format: uuid
-                     * @description The repository linked to the project (chosen, or created), Proxenos's; null without one.
-                     */
-                    repositoryId?: string | null;
-                };
-            };
-            /** @description The installation chosen; `accountType` `Organization` can have new repositories. */
-            github: {
-                status: components["schemas"]["StepStatus"];
-                /** Format: uuid */
-                installationId: string | null;
-                /** @description The GitHub account's login. */
-                account: string | null;
-                accountType: ("Organization" | "User") | null;
-            };
-            modelKey: {
-                status: components["schemas"]["StepStatus"];
-                provider: components["schemas"]["ModelProvider"] | null;
-            };
-            invitations: {
-                status: components["schemas"]["StepStatus"];
-                invitations: components["schemas"]["Invitation"][];
-            };
-        };
-        Invitation: {
-            name: string;
-            /** @description In lowercase. */
-            email: string;
-            role: components["schemas"]["InvitationRole"];
-            departmentKeys: string[];
-            /**
-             * Format: uuid
-             * @description The person in Polis
-             */
-            personId: string | null;
-            /**
-             * Format: uuid
-             * @description Their invitation in Polis (null when they had access already).
-             */
-            invitationId: string | null;
-            /**
-             * Format: uuid
-             * @description The membership Polis granted for the invitation, once it has (null when they had one already, or until they sign up).
-             */
-            membershipId: string | null;
-            /**
-             * @description `pending`: not recorded yet. `member`: they have access.
-             *     `invited`: recorded as a person and invited; Polis grants the
-             *     role when they sign up with a verified address.
-             * @enum {string}
-             */
-            outcome: "pending" | "member" | "invited";
-        };
-        OnboardingPage: {
-            items: components["schemas"]["OnboardingResponse"][];
-            nextCursor: components["schemas"]["NextCursor"];
-        };
-        /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
-        ProblemFieldError: {
-            /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
-            pointer: string | null;
-            /** @description Name of the invalid query or path parameter. */
-            parameter: string | null;
-            /** @enum {string} */
-            code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
-            detail: string;
-        };
+  schemas: {
+    /**
+     * @description Problem details (RFC 9457), served as `application/problem+json`.
+     *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
+     *     on `code`; `detail` is for people.
+     */
+    Problem: {
+      /**
+       * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
+       * @example urn:aether-os:problem:organization-suspended
+       */
+      type: string;
+      /** @description Short summary, the same for every occurrence of the type. */
+      title: string;
+      /** @description The HTTP status, repeated. */
+      status: number;
+      /** @description Explanation of this occurrence. Safe to show; not stable. */
+      detail: string;
+      /** @description The request path. */
+      instance: string;
+      /**
+       * @description Stable, machine-readable code: `VALIDATION_FAILED`,
+       *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+       *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+       *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+       *     a domain error code listed by the operation.
+       */
+      code: string;
+      /** @description The request's trace ID, for finding it in Jaeger. */
+      traceId: string | null;
+      /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
+      errors: components["schemas"]["ProblemFieldError"][];
     };
-    responses: {
-        /**
-         * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-         *     access token (signature, issuer, audience, expiry).
-         */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `FORBIDDEN`: the token is valid but lacks the permission
-         *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-         *     Polis revoked or changed its principal's access in the
-         *     organization; get a fresh token and try again.
-         */
-        Forbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        ValidationError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content?: never;
-        };
-        /** @description `NOT_FOUND`: the resource doesn't exist. */
-        NotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry, after `Retry-After`.
-         */
-        Unavailable: {
-            headers: {
-                "Retry-After": components["headers"]["RetryAfter"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description The onboarding after the step */
-        Onboarding: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["OnboardingResponse"];
-            };
-        };
-        /** @description The application */
-        PlanApplication: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["PlanApplicationResponse"];
-            };
-        };
-        /**
-         * @description A business rule forbids this (409, with a `DomainErrorCode`), or Polis
-         *     or Pylon refused it: their problem's status and `code` are passed on
-         *     (e.g. `ORGANIZATION_SLUG_TAKEN`, `PERSON_EMAIL_TAKEN`,
-         *     `MODEL_KEY_INVALID`).
-         */
-        DomainError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
-         *     `INVALID_CURSOR`.
-         */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
+    /**
+     * @description `ONBOARDING_CLOSED` (completed or abandoned); `INVALID_TRANSITION`;
+     *     `ORGANIZATION_REQUIRED` (its step comes first); `STEP_DONE`;
+     *     `STEP_IN_PROGRESS`; `STEP_PLAN_CHANGED` (a step in progress is
+     *     finished with the plan it started with). A `403` with
+     *     `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
+     *     onboarding's (or the route's) organization. Plan applications:
+     *     `APPLICATION_INVALID` (what applying the plan needs is missing),
+     *     `APPLICATION_RUNNING` (being applied). `INSTALLATION_NOT_ACTIVE`
+     *     (the GitHub step's installation is suspended or deleted).
+     * @enum {string}
+     */
+    DomainErrorCode:
+      | "ONBOARDING_CLOSED"
+      | "INVALID_TRANSITION"
+      | "ORGANIZATION_REQUIRED"
+      | "STEP_DONE"
+      | "STEP_IN_PROGRESS"
+      | "STEP_PLAN_CHANGED"
+      | "ORGANIZATION_TOKEN_REQUIRED"
+      | "APPLICATION_INVALID"
+      | "APPLICATION_RUNNING"
+      | "INSTALLATION_NOT_ACTIVE";
+    /** @description Pass as `cursor` to get the next page; `null` on the last page. */
+    NextCursor: string | null;
+    /** Format: date-time */
+    Timestamp: string;
+    /** @description Lowercase letters, digits and single hyphens (Polis's slugs). */
+    Slug: string;
+    /** @description The request's own name for a department or team, so teams, the project and invitations can refer to it before it exists. */
+    Key: string;
+    ApplyPlanRequest: {
+      /**
+       * Format: uuid
+       * @description One of the organization's provisioning plans in Archeion.
+       */
+      planId: string;
+      /**
+       * Format: uuid
+       * @description The Pistis service account the setup task runs as.
+       */
+      serviceAccountId?: string;
+      /**
+       * Format: uuid
+       * @description One of the organization's repositories in Proxenos, linked to the plan's project.
+       */
+      repositoryId?: string;
+      newRepository?: components["schemas"]["NewPlanRepository"];
     };
+    /**
+     * @description A repository Proxenos creates on GitHub for the plan's project (a
+     *     `newRepository` step, `proxenos` / `repository`, right before the
+     *     `repository` step linking it): in the organization the installation
+     *     is on, private unless asked otherwise, with a first commit, so the
+     *     setup task commits its files there. Not with `repositoryId`.
+     *     Creating repositories needs `org:manage` in Proxenos.
+     */
+    NewPlanRepository: {
+      /**
+       * Format: uuid
+       * @description One of the organization's GitHub installations in Proxenos, on a GitHub organization.
+       */
+      installationId: string;
+      name: string;
+      description?: string;
+      /** @default true */
+      private: boolean;
+    };
+    /**
+     * @description `running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done.
+     * @enum {string}
+     */
+    ApplicationStatus: "running" | "stopped" | "completed";
+    /** @enum {string} */
+    ApplicationStepStatus: "pending" | "done" | "failed";
+    ApplicationStep: {
+      /** @description The plan's step key; `repository` for the repository link. */
+      key: string;
+      /** @enum {string} */
+      service:
+        | "polis"
+        | "agora"
+        | "hephaestus"
+        | "proxenos"
+        | "kairos"
+        | "ergon"
+        | "themis"
+        | "episteme";
+      type: string;
+      status: components["schemas"]["ApplicationStepStatus"];
+      /** @description What it made (the department, team, project, agent, automation, task or repository link); null until it's done. */
+      resourceId: string | null;
+      /** @description An agent step's first version, once made. */
+      versionId?: string | null;
+      /** @description Why it stopped here. */
+      error: null | {
+        status: number;
+        code: string;
+        detail: string;
+      };
+    };
+    PlanApplicationResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      /** Format: uuid */
+      planId: string;
+      status: components["schemas"]["ApplicationStatus"];
+      /** @description The plan's project, once known (made or existing). */
+      projectId: string | null;
+      /** @description The setup task, once made (Hephaestus). */
+      taskId: string | null;
+      serviceAccountId: string | null;
+      /** @description The repository linked to the project, chosen, or the new one once Proxenos made it. */
+      repositoryId: string | null;
+      /** @description In the order they're applied. */
+      steps: components["schemas"]["ApplicationStep"][];
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+      completedAt: components["schemas"]["Timestamp"] | null;
+    };
+    PlanApplicationPage: {
+      items: components["schemas"]["PlanApplicationResponse"][];
+      nextCursor: components["schemas"]["NextCursor"];
+    };
+    /**
+     * @description `in_progress`: started and not finished (send the same request again).
+     * @enum {string}
+     */
+    StepStatus: "pending" | "in_progress" | "done" | "skipped";
+    /** @enum {string} */
+    OnboardingStatus: "in_progress" | "completed" | "abandoned";
+    /** @enum {string} */
+    Step:
+      | "organization"
+      | "structure"
+      | "modelKey"
+      | "github"
+      | "project"
+      | "invitations";
+    /** @enum {string} */
+    SkippableStep:
+      | "structure"
+      | "modelKey"
+      | "github"
+      | "project"
+      | "invitations";
+    /**
+     * @description Pylon's providers.
+     * @enum {string}
+     */
+    ModelProvider: "anthropic" | "openai" | "google" | "mistral" | "ollama";
+    /**
+     * @description The organization role they get (an owner is made in Atlas).
+     * @enum {string}
+     */
+    InvitationRole: "admin" | "member" | "viewer";
+    OrganizationStepRequest: {
+      name: string;
+      slug: components["schemas"]["Slug"];
+    };
+    StructureStepRequest: {
+      departments: components["schemas"]["DepartmentPlan"][];
+      teams: components["schemas"]["TeamPlan"][];
+    };
+    DepartmentPlan: {
+      key: components["schemas"]["Key"];
+      name: string;
+      slug?: components["schemas"]["Slug"];
+      /** @default  */
+      description: string;
+    };
+    TeamPlan: {
+      key: components["schemas"]["Key"];
+      name: string;
+      slug?: components["schemas"]["Slug"];
+      /** @default  */
+      description: string;
+      /** @default [] */
+      departmentKeys: components["schemas"]["Key"][];
+    };
+    ProjectStepRequest: {
+      name: string;
+      slug: components["schemas"]["Slug"];
+      /** @default  */
+      description: string;
+      /** @default null */
+      departmentKey: components["schemas"]["Key"] | null;
+      /** @default null */
+      starterKit: components["schemas"]["ProjectStarterKit"] | null;
+    };
+    /**
+     * @description The project made from a starter kit's version (the organization's or
+     *     the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
+     *     for a provisioning plan making the project with its name, slug,
+     *     description and department, then applies it as a plan application
+     *     (`/plan-applications`). A kit that writes files gets its setup task,
+     *     run as a service account the step makes; `setupAgent` when the kit
+     *     names no agent of its own for it (Archeion's `PLAN_INVALID`
+     *     otherwise, and when it does).
+     */
+    ProjectStarterKit: {
+      /** Format: uuid */
+      versionId: string;
+      /**
+       * @description The kit's parameters, checked by Archeion.
+       * @default {}
+       */
+      parameters: {
+        [key: string]: unknown;
+      };
+      /** @default null */
+      setupAgent: components["schemas"]["ProjectSetupAgent"] | null;
+      /**
+       * Format: uuid
+       * @description One of the organization's repositories in Proxenos, linked to the
+       *     project (the setup task commits there). Not with `newRepository`.
+       * @default null
+       */
+      repositoryId: string | null;
+      /** @default null */
+      newRepository: components["schemas"]["ProjectNewRepository"] | null;
+    };
+    /**
+     * @description A repository Proxenos creates on GitHub for the project, in the
+     *     installation the `github` step chose, which must be done and on a
+     *     GitHub organization (`400` otherwise): the plan application's
+     *     `newRepository`.
+     */
+    ProjectNewRepository: {
+      name: string;
+      description?: string;
+      /** @default true */
+      private: boolean;
+    };
+    GitHubStepRequest: {
+      /**
+       * Format: uuid
+       * @description One of the organization's installations in Proxenos.
+       */
+      installationId: string;
+    };
+    /**
+     * @description The agent the plan makes for a kit's setup task (Archeion's shared
+     *     `template:setup-agent@^1`): a model of Pylon's catalogue and, when
+     *     the kit needs one, a sandbox image Hephaestus allows.
+     */
+    ProjectSetupAgent: {
+      modelProvider: string;
+      model: string;
+      sandboxImage?: string;
+    };
+    ModelKeyStepRequest: {
+      provider: components["schemas"]["ModelProvider"];
+      /** @description Passed on to Pylon; never stored or returned. Required except for `ollama`. */
+      apiKey?: string;
+      /**
+       * Format: uri
+       * @description For `ollama` only (and required there).
+       */
+      baseUrl?: string;
+    };
+    InvitationsStepRequest: {
+      invitations: components["schemas"]["InvitationPlan"][];
+    };
+    InvitationPlan: {
+      name: string;
+      /** Format: email */
+      email: string;
+      role: components["schemas"]["InvitationRole"];
+      /** @default [] */
+      departmentKeys: components["schemas"]["Key"][];
+    };
+    OnboardingResponse: {
+      /** Format: uuid */
+      id: string;
+      /** @description The person's Pistis `sub`. */
+      userId: string;
+      status: components["schemas"]["OnboardingStatus"];
+      /**
+       * Format: uuid
+       * @description Once the `organization` step is done.
+       */
+      organizationId: string | null;
+      /** @description The first step still `in_progress` or `pending`; null when none is left. */
+      nextStep: components["schemas"]["Step"] | null;
+      steps: components["schemas"]["OnboardingSteps"];
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+      completedAt: components["schemas"]["Timestamp"] | null;
+      version: number;
+    };
+    OnboardingSteps: {
+      organization: {
+        status: components["schemas"]["StepStatus"];
+        /** Format: uuid */
+        organizationId: string | null;
+        name: string | null;
+        slug: string | null;
+      };
+      structure: {
+        status: components["schemas"]["StepStatus"];
+        departments: {
+          key: string;
+          name: string;
+          slug: string;
+          /**
+           * Format: uuid
+           * @description Null until created.
+           */
+          departmentId: string | null;
+        }[];
+        teams: {
+          key: string;
+          name: string;
+          slug: string;
+          departmentKeys: string[];
+          /** Format: uuid */
+          teamId: string | null;
+        }[];
+      };
+      project: {
+        status: components["schemas"]["StepStatus"];
+        /** Format: uuid */
+        projectId: string | null;
+        name: string | null;
+        slug: string | null;
+        departmentKey: string | null;
+        /** @description The kit it's made from, with the plan and its application; null for an empty project. */
+        starterKit: null | {
+          /** Format: uuid */
+          versionId: string;
+          /** Format: uuid */
+          planId: string | null;
+          /** Format: uuid */
+          planApplicationId: string | null;
+          /**
+           * Format: uuid
+           * @description The service account the setup task runs as; null without one.
+           */
+          serviceAccountId: string | null;
+          /**
+           * Format: uuid
+           * @description Hephaestus's setup task, writing the kit's files; null without one.
+           */
+          setupTaskId: string | null;
+          /**
+           * Format: uuid
+           * @description The repository linked to the project (chosen, or created), Proxenos's; null without one.
+           */
+          repositoryId?: string | null;
+        };
+      };
+      /** @description The installation chosen; `accountType` `Organization` can have new repositories. */
+      github: {
+        status: components["schemas"]["StepStatus"];
+        /** Format: uuid */
+        installationId: string | null;
+        /** @description The GitHub account's login. */
+        account: string | null;
+        accountType: ("Organization" | "User") | null;
+      };
+      modelKey: {
+        status: components["schemas"]["StepStatus"];
+        provider: components["schemas"]["ModelProvider"] | null;
+      };
+      invitations: {
+        status: components["schemas"]["StepStatus"];
+        invitations: components["schemas"]["Invitation"][];
+      };
+    };
+    Invitation: {
+      name: string;
+      /** @description In lowercase. */
+      email: string;
+      role: components["schemas"]["InvitationRole"];
+      departmentKeys: string[];
+      /**
+       * Format: uuid
+       * @description The person in Polis
+       */
+      personId: string | null;
+      /**
+       * Format: uuid
+       * @description Their invitation in Polis (null when they had access already).
+       */
+      invitationId: string | null;
+      /**
+       * Format: uuid
+       * @description The membership Polis granted for the invitation, once it has (null when they had one already, or until they sign up).
+       */
+      membershipId: string | null;
+      /**
+       * @description `pending`: not recorded yet. `member`: they have access.
+       *     `invited`: recorded as a person and invited; Polis grants the
+       *     role when they sign up with a verified address.
+       * @enum {string}
+       */
+      outcome: "pending" | "member" | "invited";
+    };
+    OnboardingPage: {
+      items: components["schemas"]["OnboardingResponse"][];
+      nextCursor: components["schemas"]["NextCursor"];
+    };
+    /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
+    ProblemFieldError: {
+      /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
+      pointer: string | null;
+      /** @description Name of the invalid query or path parameter. */
+      parameter: string | null;
+      /** @enum {string} */
+      code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
+      detail: string;
+    };
+  };
+  responses: {
+    /**
+     * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     *     access token (signature, issuer, audience, expiry).
+     */
+    Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `FORBIDDEN`: the token is valid but lacks the permission
+     *     (`x-permission` on the operation). Another organization's resources
+     *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     *     Polis revoked or changed its principal's access in the
+     *     organization; get a fresh token and try again.
+     */
+    Forbidden: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    ValidationError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content?: never;
+    };
+    /** @description `NOT_FOUND`: the resource doesn't exist. */
+    NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `UNAVAILABLE`: a service this request depends on can't be reached
+     *     right now. Safe to retry, after `Retry-After`.
+     */
+    Unavailable: {
+      headers: {
+        "Retry-After": components["headers"]["RetryAfter"];
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /** @description The onboarding after the step */
+    Onboarding: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["OnboardingResponse"];
+      };
+    };
+    /** @description The application */
+    PlanApplication: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["PlanApplicationResponse"];
+      };
+    };
+    /**
+     * @description A business rule forbids this (409, with a `DomainErrorCode`), or Polis
+     *     or Pylon refused it: their problem's status and `code` are passed on
+     *     (e.g. `ORGANIZATION_SLUG_TAKEN`, `PERSON_EMAIL_TAKEN`,
+     *     `MODEL_KEY_INVALID`).
+     */
+    DomainError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     *     `INVALID_CURSOR`.
+     */
+    BadRequest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+  };
+  parameters: {
+    OnboardingId: string;
+    OrganizationId: string;
+    ApplicationId: string;
+    /** @description Page size. */
+    Limit: number;
+    /**
+     * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+     *     the first page. A cursor only works with the filters it was made with
+     *     (otherwise `400 INVALID_CURSOR`).
+     */
+    Cursor: string;
+  };
+  requestBodies: never;
+  headers: {
+    /**
+     * @description Where the created resource is (a path under `/v1`, e.g.
+     *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+     *     every `201` that created a resource a client can read back.
+     */
+    Location: string;
+    /**
+     * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+     *     and every `503` (5 seconds unless the service knows better).
+     */
+    RetryAfter: number;
+  };
+  pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+  listOnboardings: {
     parameters: {
-        OnboardingId: string;
-        OrganizationId: string;
-        ApplicationId: string;
+      query?: {
+        status?: components["schemas"]["OnboardingStatus"];
         /** @description Page size. */
-        Limit: number;
+        limit?: components["parameters"]["Limit"];
         /**
          * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
          *     the first page. A cursor only works with the filters it was made with
          *     (otherwise `400 INVALID_CURSOR`).
          */
-        Cursor: string;
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    requestBodies: never;
-    headers: {
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OnboardingPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+    };
+  };
+  startOnboarding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The one in progress */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OnboardingResponse"];
+        };
+      };
+      /** @description Started */
+      201: {
+        headers: {
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OnboardingResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+    };
+  };
+  getOnboarding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The onboarding */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OnboardingResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  createOnboardingOrganization: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OrganizationStepRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  createOnboardingStructure: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StructureStepRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  createOnboardingProject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProjectStepRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  setOnboardingModelKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ModelKeyStepRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  chooseOnboardingGitHub: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GitHubStepRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  inviteOnboardingColleagues: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitationsStepRequest"];
+      };
+    };
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  skipOnboardingStep: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+        step: components["schemas"]["SkippableStep"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+    };
+  };
+  completeOnboarding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+    };
+  };
+  abandonOnboarding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        onboardingId: components["parameters"]["OnboardingId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["Onboarding"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+    };
+  };
+  listPlanApplications: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
         /**
-         * @description Where the created resource is (a path under `/v1`, e.g.
-         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
-         *     every `201` that created a resource a client can read back.
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
          */
-        Location: string;
-        /**
-         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
-         *     and every `503` (5 seconds unless the service knows better).
-         */
-        RetryAfter: number;
+        cursor?: components["parameters"]["Cursor"];
+        planId?: string;
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    pathItems: never;
-}
-export type $defs = Record<string, never>;
-export interface operations {
-    listOnboardings: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["OnboardingStatus"];
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnboardingPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+        content: {
+          "application/json": components["schemas"]["PlanApplicationPage"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
     };
-    startOnboarding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The one in progress */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnboardingResponse"];
-                };
-            };
-            /** @description Started */
-            201: {
-                headers: {
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnboardingResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
+  };
+  applyPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
     };
-    getOnboarding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The onboarding */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnboardingResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApplyPlanRequest"];
+      };
     };
-    createOnboardingOrganization: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationStepRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+    responses: {
+      200: components["responses"]["PlanApplication"];
+      201: components["responses"]["PlanApplication"];
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    createOnboardingStructure: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StructureStepRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  getPlanApplication: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        applicationId: components["parameters"]["ApplicationId"];
+      };
+      cookie?: never;
     };
-    createOnboardingProject: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProjectStepRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["PlanApplication"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    setOnboardingModelKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ModelKeyStepRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  resumePlanApplication: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        applicationId: components["parameters"]["ApplicationId"];
+      };
+      cookie?: never;
     };
-    chooseOnboardingGitHub: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GitHubStepRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody?: never;
+    responses: {
+      200: components["responses"]["PlanApplication"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    inviteOnboardingColleagues: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InvitationsStepRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    skipOnboardingStep: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-                step: components["schemas"]["SkippableStep"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-        };
-    };
-    completeOnboarding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-        };
-    };
-    abandonOnboarding: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                onboardingId: components["parameters"]["OnboardingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Onboarding"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-        };
-    };
-    listPlanApplications: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-                planId?: string;
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlanApplicationPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    applyPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApplyPlanRequest"];
-            };
-        };
-        responses: {
-            200: components["responses"]["PlanApplication"];
-            201: components["responses"]["PlanApplication"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    getPlanApplication: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                applicationId: components["parameters"]["ApplicationId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["PlanApplication"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    resumePlanApplication: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                applicationId: components["parameters"]["ApplicationId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["PlanApplication"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
+  };
 }

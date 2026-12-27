@@ -1,6 +1,11 @@
 import { Suspense } from "react";
 
-import { ClipboardCheckIcon, PulseIcon, ShieldCheckIcon, WorkflowIcon } from "@aether-os/design";
+import {
+  ClipboardCheckIcon,
+  PulseIcon,
+  ShieldCheckIcon,
+  WorkflowIcon,
+} from "@aether-os/design";
 
 import {
   listRecentWorkflowRuns,
@@ -22,8 +27,21 @@ import {
   type WorkflowData,
 } from "@/lib/workflows";
 
-import { DetailSkeleton, Empty, Panel, StatTiles, shortDate } from "../../../components/detail";
-import { Attention, Cell, OutLink, PageTop, Table, ToneChip } from "../../../components/oversight";
+import {
+  DetailSkeleton,
+  Empty,
+  Panel,
+  StatTiles,
+  shortDate,
+} from "../../../components/detail";
+import {
+  Attention,
+  Cell,
+  OutLink,
+  PageTop,
+  Table,
+  ToneChip,
+} from "../../../components/oversight";
 
 type Props = PageProps<"/orgs/[organizationId]/workflows">;
 
@@ -52,19 +70,42 @@ async function Content({ params }: Pick<Props, "params">) {
   );
   // Kairos is this page's source: if it doesn't answer, the error page says so.
   const workflows = (
-    await Promise.all(projects.map((project) => listWorkflows(token, organizationId, project.id)))
+    await Promise.all(
+      projects.map((project) =>
+        listWorkflows(token, organizationId, project.id),
+      ),
+    )
   ).flat();
   const data = await Promise.all(
     workflows.map(async (workflow) => {
       const [versions, recent, running] = await Promise.all([
-        listRecentWorkflowVersions(token, organizationId, workflow.projectId, workflow.id),
-        listRecentWorkflowRuns(token, organizationId, workflow.projectId, workflow.id),
-        listRecentWorkflowRuns(token, organizationId, workflow.projectId, workflow.id, {
-          status: "running",
-          limit: 100,
-        }),
+        listRecentWorkflowVersions(
+          token,
+          organizationId,
+          workflow.projectId,
+          workflow.id,
+        ),
+        listRecentWorkflowRuns(
+          token,
+          organizationId,
+          workflow.projectId,
+          workflow.id,
+        ),
+        listRecentWorkflowRuns(
+          token,
+          organizationId,
+          workflow.projectId,
+          workflow.id,
+          {
+            status: "running",
+            limit: 100,
+          },
+        ),
       ]);
-      return [workflow.id, { versions, recent, running }] as [string, WorkflowData];
+      return [workflow.id, { versions, recent, running }] as [
+        string,
+        WorkflowData,
+      ];
     }),
   );
   const now = new Date();
@@ -91,14 +132,22 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <StatTiles
         stats={[
-          { label: "Workflows", value: String(totals.workflows), Icon: WorkflowIcon },
+          {
+            label: "Workflows",
+            value: String(totals.workflows),
+            Icon: WorkflowIcon,
+          },
           {
             label: "Published",
             value: String(totals.published),
             title: "Active workflows with a published version",
             Icon: ShieldCheckIcon,
           },
-          { label: "Runs going on", value: String(totals.running), Icon: PulseIcon },
+          {
+            label: "Runs going on",
+            value: String(totals.running),
+            Icon: PulseIcon,
+          },
           {
             label: "Waiting for an approval",
             value: String(totals.approvals),
@@ -118,10 +167,14 @@ async function Content({ params }: Pick<Props, "params">) {
             {approvals.map(({ workflow, run }) => (
               <tr key={run.id}>
                 <Cell>
-                  <OutLink href={`${iris(workflow.project.id)}/${workflow.id}/runs/${run.id}`}>
+                  <OutLink
+                    href={`${iris(workflow.project.id)}/${workflow.id}/runs/${run.id}`}
+                  >
                     {workflow.name}
                   </OutLink>
-                  <span className="mt-1 block text-xs text-zinc-500">Version {run.versionNumber}</span>
+                  <span className="mt-1 block text-xs text-zinc-500">
+                    Version {run.versionNumber}
+                  </span>
                 </Cell>
                 <Cell muted>{workflow.project.name}</Cell>
                 <Cell>
@@ -137,8 +190,8 @@ async function Content({ params }: Pick<Props, "params">) {
       {rows.length === 0 ? (
         <Panel title="No workflows yet">
           <Empty>
-            None of the active projects has a workflow. Write one on a project&apos;s Workflows page
-            in Iris.
+            None of the active projects has a workflow. Write one on a
+            project&apos;s Workflows page in Iris.
           </Empty>
         </Panel>
       ) : (
@@ -146,14 +199,27 @@ async function Content({ params }: Pick<Props, "params">) {
           title={`Every workflow (${rows.length})`}
           description="Runs are counted from each workflow's newest 25; failures from the last week."
         >
-          <Table headings={["Workflow", "Project", "State", "Steps", "Runs", "Last run"]}>
+          <Table
+            headings={[
+              "Workflow",
+              "Project",
+              "State",
+              "Steps",
+              "Runs",
+              "Last run",
+            ]}
+          >
             {rows.map((row) => {
               const state = workflowState(row);
-              const waiting = row.running.filter((run) => run.stepType === "approval").length;
+              const waiting = row.running.filter(
+                (run) => run.stepType === "approval",
+              ).length;
               return (
                 <tr key={row.id}>
                   <Cell>
-                    <OutLink href={`${iris(row.project.id)}/${row.id}`}>{row.name}</OutLink>
+                    <OutLink href={`${iris(row.project.id)}/${row.id}`}>
+                      {row.name}
+                    </OutLink>
                     {row.description ? (
                       <span className="mt-1 block max-w-md text-xs text-zinc-500">
                         {row.description}
@@ -161,17 +227,25 @@ async function Content({ params }: Pick<Props, "params">) {
                     ) : null}
                   </Cell>
                   <Cell>
-                    <OutLink href={iris(row.project.id)}>{row.project.name}</OutLink>
+                    <OutLink href={iris(row.project.id)}>
+                      {row.project.name}
+                    </OutLink>
                   </Cell>
                   <Cell>
                     <ToneChip tone={state.tone}>{state.label}</ToneChip>
                     <span className="mt-1 block text-xs text-zinc-500">
-                      {row.draft === null ? "" : `Version ${row.draft} is a draft`}
-                      {row.draft !== null && row.startedByAutomations ? " · " : ""}
+                      {row.draft === null
+                        ? ""
+                        : `Version ${row.draft} is a draft`}
+                      {row.draft !== null && row.startedByAutomations
+                        ? " · "
+                        : ""}
                       {row.startedByAutomations ? "Started by automations" : ""}
                     </span>
                   </Cell>
-                  <Cell muted>{row.published ? stepSummary(row.published.stepTypes) : "—"}</Cell>
+                  <Cell muted>
+                    {row.published ? stepSummary(row.published.stepTypes) : "—"}
+                  </Cell>
                   <Cell>
                     {row.running.length === 0 && row.failedLately === 0 ? (
                       <span className="text-zinc-400">—</span>
@@ -180,7 +254,9 @@ async function Content({ params }: Pick<Props, "params">) {
                         {row.running.length ? (
                           <span>
                             {row.running.length} going on
-                            {waiting ? `, ${waiting} waiting for an approval` : ""}
+                            {waiting
+                              ? `, ${waiting} waiting for an approval`
+                              : ""}
                           </span>
                         ) : null}
                         {row.failedLately ? (
@@ -194,7 +270,9 @@ async function Content({ params }: Pick<Props, "params">) {
                   <Cell>
                     {row.lastRun ? (
                       <>
-                        <a href={`${iris(row.project.id)}/${row.id}/runs/${row.lastRun.id}`}>
+                        <a
+                          href={`${iris(row.project.id)}/${row.id}/runs/${row.lastRun.id}`}
+                        >
                           <ToneChip tone={RUN_STATUS[row.lastRun.status].tone}>
                             {RUN_STATUS[row.lastRun.status].label}
                           </ToneChip>

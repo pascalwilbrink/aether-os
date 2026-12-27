@@ -34,7 +34,11 @@ const automation = (
   projectId: string,
   trigger: Record<string, unknown> & { type: never },
   action: Record<string, unknown>,
-  extra: { status?: "active" | "paused" | "archived"; own?: boolean; nextFireAt?: string } = {},
+  extra: {
+    status?: "active" | "paused" | "archived";
+    own?: boolean;
+    nextFireAt?: string;
+  } = {},
 ) => ({
   id,
   projectId,
@@ -48,7 +52,8 @@ const automation = (
   updatedAt: "2026-12-01T00:00:00Z",
 });
 
-const t = (fields: Record<string, unknown>) => fields as Record<string, unknown> & { type: never };
+const t = (fields: Record<string, unknown>) =>
+  fields as Record<string, unknown> & { type: never };
 
 const run = (
   id: string,
@@ -59,20 +64,62 @@ const run = (
   status,
   taskId: status === "created" ? `task-${id}` : null,
   workflowRunId: null,
-  rejection: status === "rejected" ? { code: "AGENT_NOT_PUBLISHED", message: "the agent has no published version" } : null,
+  rejection:
+    status === "rejected"
+      ? {
+          code: "AGENT_NOT_PUBLISHED",
+          message: "the agent has no published version",
+        }
+      : null,
   createdAt,
 });
 
 const rows = triggerRows(
   [
-    automation("x1", "Nightly", "p1", t({ type: "schedule", cron: "0 2 * * *", timezone: "Europe/Amsterdam" }),
-      { task: { agentId: "a1", title: "Build" }, serviceAccountId: "sa1", maxActiveTasks: 1 },
-      { nextFireAt: "2026-12-25T01:00:00Z" }),
-    automation("x2", "Issues", "p2", t({ type: "github.issue", event: "github.issue.labeled", label: "agent" }),
-      { workflow: { workflowId: "w2" }, serviceAccountId: "sa2" }, { own: false }),
-    automation("x3", "Old", "p1", t({ type: "event", event: "ergon.work-item.status-changed", when: { all: [] } }),
-      { template: { templateId: "tpl" } }, { status: "archived" }),
-    automation("x4", "Assigned", "p1", t({ type: "ergon.work-assigned" }), {}, { status: "paused" }),
+    automation(
+      "x1",
+      "Nightly",
+      "p1",
+      t({ type: "schedule", cron: "0 2 * * *", timezone: "Europe/Amsterdam" }),
+      {
+        task: { agentId: "a1", title: "Build" },
+        serviceAccountId: "sa1",
+        maxActiveTasks: 1,
+      },
+      { nextFireAt: "2026-12-25T01:00:00Z" },
+    ),
+    automation(
+      "x2",
+      "Issues",
+      "p2",
+      t({
+        type: "github.issue",
+        event: "github.issue.labeled",
+        label: "agent",
+      }),
+      { workflow: { workflowId: "w2" }, serviceAccountId: "sa2" },
+      { own: false },
+    ),
+    automation(
+      "x3",
+      "Old",
+      "p1",
+      t({
+        type: "event",
+        event: "ergon.work-item.status-changed",
+        when: { all: [] },
+      }),
+      { template: { templateId: "tpl" } },
+      { status: "archived" },
+    ),
+    automation(
+      "x4",
+      "Assigned",
+      "p1",
+      t({ type: "ergon.work-assigned" }),
+      {},
+      { status: "paused" },
+    ),
   ],
   new Map([
     [
@@ -90,25 +137,46 @@ const rows = triggerRows(
 
 describe("triggerSummary and actionSummary", () => {
   it("say what fires it and what it starts", () => {
-    expect(triggerSummary(t({ type: "hephaestus.task", outcomes: ["failed", "paused"], agentId: "a1" }), names)).toBe(
-      "A task failed or paused (Maintainer)",
-    );
-    expect(triggerSummary(t({ type: "github.issue", event: "github.issue.opened", label: "bug" }), names)).toBe(
-      'An issue opened, labelled "bug"',
-    );
-    expect(triggerSummary(t({ type: "ergon.work-assigned", agentId: "a1" }), names)).toBe("Work assigned to Maintainer");
-    expect(actionSummary({}, t({ type: "ergon.work-assigned" }), names).text).toBe(
-      "The work item's task, for the assigned agent",
-    );
-    expect(actionSummary({ template: { templateId: "x", version: 3 } }, t({ type: "schedule" }), names).text).toBe(
-      "A task from a template (version 3)",
-    );
+    expect(
+      triggerSummary(
+        t({
+          type: "hephaestus.task",
+          outcomes: ["failed", "paused"],
+          agentId: "a1",
+        }),
+        names,
+      ),
+    ).toBe("A task failed or paused (Maintainer)");
+    expect(
+      triggerSummary(
+        t({ type: "github.issue", event: "github.issue.opened", label: "bug" }),
+        names,
+      ),
+    ).toBe('An issue opened, labelled "bug"');
+    expect(
+      triggerSummary(t({ type: "ergon.work-assigned", agentId: "a1" }), names),
+    ).toBe("Work assigned to Maintainer");
+    expect(
+      actionSummary({}, t({ type: "ergon.work-assigned" }), names).text,
+    ).toBe("The work item's task, for the assigned agent");
+    expect(
+      actionSummary(
+        { template: { templateId: "x", version: 3 } },
+        t({ type: "schedule" }),
+        names,
+      ).text,
+    ).toBe("A task from a template (version 3)");
   });
 });
 
 describe("triggerRows", () => {
   it("sorts active, paused, then archived, each by project and name", () => {
-    expect(rows.map((r) => r.name)).toEqual(["Nightly", "Issues", "Assigned", "Old"]);
+    expect(rows.map((r) => r.name)).toEqual([
+      "Nightly",
+      "Issues",
+      "Assigned",
+      "Old",
+    ]);
   });
 
   it("reads each automation's trigger, action, account and runs", () => {
@@ -146,10 +214,19 @@ describe("triggerGroups", () => {
 
 describe("triggerAttention and triggerTotals", () => {
   it("lists refused runs, unpublished workflows and shared accounts of active automations", () => {
-    expect(triggerAttention(rows).map((a) => a.key)).toEqual(["rejected:x1", "workflow:x2", "shared:x2"]);
+    expect(triggerAttention(rows).map((a) => a.key)).toEqual([
+      "rejected:x1",
+      "workflow:x2",
+      "shared:x2",
+    ]);
   });
 
   it("totals them", () => {
-    expect(triggerTotals(rows)).toEqual({ active: 2, paused: 1, startedThisWeek: 1, refusedThisWeek: 1 });
+    expect(triggerTotals(rows)).toEqual({
+      active: 2,
+      paused: 1,
+      startedThisWeek: 1,
+      refusedThisWeek: 1,
+    });
   });
 });

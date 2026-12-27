@@ -15,7 +15,13 @@ import {
 
 const NOW = new Date("2026-11-26T10:00:00Z");
 const item = (
-  status: "backlog" | "todo" | "in_progress" | "in_review" | "done" | "cancelled",
+  status:
+    | "backlog"
+    | "todo"
+    | "in_progress"
+    | "in_review"
+    | "done"
+    | "cancelled",
   extra: Partial<{ blocked: boolean; dueAt: string; teamId: string }> = {},
 ) => ({ status, blocked: false, dueAt: null, teamId: null, ...extra });
 
@@ -25,7 +31,11 @@ describe("progressOf", () => {
       [
         item("done", { teamId: "t1" }),
         item("in_progress", { teamId: "t1", dueAt: "2026-12-01T00:00:00Z" }),
-        item("todo", { blocked: true, dueAt: "2026-11-20T00:00:00Z", teamId: "t2" }),
+        item("todo", {
+          blocked: true,
+          dueAt: "2026-11-20T00:00:00Z",
+          teamId: "t2",
+        }),
         item("cancelled"),
       ],
       NOW,
@@ -53,12 +63,21 @@ describe("healthOf", () => {
     expect(healthOf("active", null)).toBe("unknown");
     expect(healthOf("active", p([]))).toBe("not_started");
     expect(healthOf("active", p([item("todo")]))).toBe("not_started");
-    expect(healthOf("active", p([item("done"), item("cancelled")]))).toBe("completed");
-    expect(healthOf("active", p([item("done"), item("todo", { blocked: true })]))).toBe("at_risk");
-    expect(healthOf("active", p([item("in_progress", { dueAt: "2026-11-01T00:00:00Z" })]))).toBe(
-      "at_risk",
+    expect(healthOf("active", p([item("done"), item("cancelled")]))).toBe(
+      "completed",
     );
-    expect(healthOf("active", p([item("done"), item("todo")]))).toBe("on_track");
+    expect(
+      healthOf("active", p([item("done"), item("todo", { blocked: true })])),
+    ).toBe("at_risk");
+    expect(
+      healthOf(
+        "active",
+        p([item("in_progress", { dueAt: "2026-11-01T00:00:00Z" })]),
+      ),
+    ).toBe("at_risk");
+    expect(healthOf("active", p([item("done"), item("todo")]))).toBe(
+      "on_track",
+    );
   });
 });
 
@@ -76,7 +95,10 @@ const card = (id: string, extra: Partial<ProjectCard>): ProjectCard => ({
 });
 
 const cards = [
-  card("apollo", { department: { id: "d1", name: "Engineering" }, people: [{ id: "u1", name: "Maya" }] }),
+  card("apollo", {
+    department: { id: "d1", name: "Engineering" },
+    people: [{ id: "u1", name: "Maya" }],
+  }),
   card("gemini", { health: "at_risk" }),
   card("mercury", { health: "archived", progress: null }),
 ];
@@ -110,7 +132,13 @@ describe("a project's page", () => {
   const dated = (
     id: string,
     status: Parameters<typeof item>[0],
-    extra: Partial<{ blocked: boolean; dueAt: string; teamId: string; startedAt: string; updatedAt: string }> = {},
+    extra: Partial<{
+      blocked: boolean;
+      dueAt: string;
+      teamId: string;
+      startedAt: string;
+      updatedAt: string;
+    }> = {},
   ) => ({
     id,
     title: id,
@@ -121,9 +149,21 @@ describe("a project's page", () => {
     ...extra,
   });
   const work = [
-    dated("a", "done", { teamId: "t1", startedAt: "2026-02-01T00:00:00Z", updatedAt: "2026-03-01T00:00:00Z" }),
-    dated("b", "in_progress", { teamId: "t1", startedAt: "2026-01-15T00:00:00Z", dueAt: "2026-12-18T00:00:00Z" }),
-    dated("c", "todo", { teamId: "t2", dueAt: "2026-12-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" }),
+    dated("a", "done", {
+      teamId: "t1",
+      startedAt: "2026-02-01T00:00:00Z",
+      updatedAt: "2026-03-01T00:00:00Z",
+    }),
+    dated("b", "in_progress", {
+      teamId: "t1",
+      startedAt: "2026-01-15T00:00:00Z",
+      dueAt: "2026-12-18T00:00:00Z",
+    }),
+    dated("c", "todo", {
+      teamId: "t2",
+      dueAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-11-01T00:00:00Z",
+    }),
     dated("d", "cancelled", { teamId: "t2", dueAt: "2027-01-01T00:00:00Z" }),
   ];
 
@@ -131,7 +171,10 @@ describe("a project's page", () => {
     expect(statusCounts(work).map((s) => s.count)).toEqual([0, 1, 1, 0, 1]);
   });
   it("finds the start and the target", () => {
-    expect(timeline(work)).toEqual({ start: "2026-01-15T00:00:00Z", target: "2026-12-18T00:00:00Z" });
+    expect(timeline(work)).toEqual({
+      start: "2026-01-15T00:00:00Z",
+      target: "2026-12-18T00:00:00Z",
+    });
     expect(timeline([])).toEqual({ start: null, target: null });
   });
   it("groups work by team", () => {
@@ -147,10 +190,12 @@ describe("a project's page", () => {
     const progress = progressOf(work, NOW);
     expect(healthSummary("on_track", progress, 2)).toEqual({
       title: "Project is on track",
-      detail: "1 item is being worked on across 2 teams; nothing is blocked or overdue.",
+      detail:
+        "1 item is being worked on across 2 teams; nothing is blocked or overdue.",
     });
     expect(
-      healthSummary("at_risk", { ...progress, blocked: 2, overdue: 1 }, 0).detail,
+      healthSummary("at_risk", { ...progress, blocked: 2, overdue: 1 }, 0)
+        .detail,
     ).toBe("2 items are blocked and 1 item is overdue.");
   });
 });

@@ -32,7 +32,6 @@ import type { CatalogVersionEntity } from './catalog-version.entity.js';
 import { CatalogVersionsService } from './catalog-versions.service.js';
 import { CatalogService } from './catalog.service.js';
 import { highestSatisfying } from './dependencies.js';
-import { SHARED_CATALOG } from './shared-catalog.js';
 
 /** The files a render returns inline: 5 MiB. */
 export const INLINE_RENDER_BYTES = 5 * 1024 * 1024;
@@ -48,15 +47,20 @@ type StoredVersion = CatalogVersion & {
 };
 
 /**
- * Whose catalog a root's dependencies resolve in: the organization's
- * (falling back to the shared catalog), or only the shared catalog for a
- * shared root, so an organization's items never stand in for a shared
- * kit's own.
+ * Whose catalog a root's dependencies resolve in: its own. The
+ * organization's (with what it accepted from others, falling back to the
+ * shared catalog); a shared root's only the shared catalog, so an
+ * organization's items never stand in for a shared kit's own; and a root
+ * another organization shared, its owner's (without what was shared with
+ * the owner, which isn't passed on).
  */
-const scopeOf = (root: CatalogVersion, organizationId: string): string =>
-  (root as Partial<StoredVersion>).scope === SHARED_CATALOG
-    ? SHARED_CATALOG
-    : organizationId;
+const scopeOf = (
+  root: CatalogVersion,
+  organizationId: string,
+): { scope: string; viaShares: boolean } => {
+  const scope = (root as Partial<StoredVersion>).scope ?? organizationId;
+  return { scope, viaShares: scope === organizationId };
+};
 
 /** What a provisioning plan is made from. */
 export interface PlanComposition {
@@ -332,10 +336,10 @@ export class CompositionsService {
         'source.ref: template:<name>@<range> or starter-kit:<name>@<range>.',
       );
     }
-    const offered = await this.offer(organizationId).versions(
-      ref.kind,
-      ref.name,
-    );
+    const offered = await this.offer({
+      scope: organizationId,
+      viaShares: true,
+    }).versions(ref.kind, ref.name);
     const chosen = highestSatisfying(
       offered.filter((v) => v.status === 'published').map((v) => v.version),
       ref.range,
@@ -349,13 +353,20 @@ export class CompositionsService {
     return version as StoredVersion;
   }
 
-  private offer(organizationId: string): CompositionCatalog {
+  private offer({
+    scope,
+    viaShares,
+  }: {
+    scope: string;
+    viaShares: boolean;
+  }): CompositionCatalog {
     return {
       versions: async (kind, name) => {
         const item = await this.catalog.findOffered(
           kindOfRef(kind),
-          organizationId,
+          scope,
           name,
+          viaShares,
         );
         if (!item) return [];
         const found = await this.versions.offered(item.id);

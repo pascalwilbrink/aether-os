@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-import { PolisClient } from './polis-client.js';
+import { PolisClient, type OrganizationState } from './polis-client.js';
 import { OrganizationSuspendedError } from './tenancy.errors.js';
 
 /**
@@ -15,13 +15,22 @@ export class TenancyService {
   constructor(private readonly polis: PolisClient) {}
 
   /** 404 for an organization Polis doesn't know, `ORGANIZATION_SUSPENDED`. */
-  async assertOrganizationAcceptsWrites(organizationId: string): Promise<void> {
+  async assertOrganizationAcceptsWrites(
+    organizationId: string,
+  ): Promise<OrganizationState> {
+    const organization = await this.organization(organizationId);
+    if (organization.status === 'suspended') {
+      throw new OrganizationSuspendedError(organizationId);
+    }
+    return organization;
+  }
+
+  /** The organization as Polis has it now; 404 for one it doesn't know. */
+  async organization(organizationId: string): Promise<OrganizationState> {
     const organization = await this.polis.getOrganization(organizationId);
     if (!organization) {
       throw new NotFoundException(`Organization ${organizationId} not found`);
     }
-    if (organization.status === 'suspended') {
-      throw new OrganizationSuspendedError(organizationId);
-    }
+    return organization;
   }
 }

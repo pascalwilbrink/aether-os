@@ -6,13 +6,23 @@ import { ArrowUpRightIcon, ClipboardCheckIcon } from "@aether-os/design";
 import { listKnowledgeResources } from "@/lib/api/episteme";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
-import { knowledgeTypeLabel, ownerOf, REVIEW_WAIT_DAYS, reviewQueue } from "@/lib/governance";
+import {
+  knowledgeTypeLabel,
+  ownerOf,
+  REVIEW_WAIT_DAYS,
+  reviewQueue,
+} from "@/lib/governance";
 import { loadKnowledgeDirectory } from "@/lib/knowledge-directory";
 import { plural } from "@/lib/lists";
 import { orgPath } from "@/lib/pages";
 
 import { Chip } from "../../../components/chip";
-import { DetailSkeleton, Empty, Panel, StatTiles } from "../../../components/detail";
+import {
+  DetailSkeleton,
+  Empty,
+  Panel,
+  StatTiles,
+} from "../../../components/detail";
 
 type Props = PageProps<"/orgs/[organizationId]/reviews">;
 
@@ -40,14 +50,20 @@ async function Content({ params }: Pick<Props, "params">) {
   const queue = reviewQueue(resources, new Date());
   const inReview = queue.filter((entry) => entry.state === "in_review");
   const approved = queue.filter((entry) => entry.state === "approved");
-  const overdue = inReview.filter((entry) => entry.waitingDays >= REVIEW_WAIT_DAYS).length;
+  const overdue = inReview.filter(
+    (entry) => entry.waitingDays >= REVIEW_WAIT_DAYS,
+  ).length;
   const iris = `${config.irisUrl}/orgs/${organizationId}/knowledge`;
 
   const row = (entry: (typeof queue)[number]) => {
     const { resource } = entry;
-    const late = entry.state === "in_review" && entry.waitingDays >= REVIEW_WAIT_DAYS;
+    const late =
+      entry.state === "in_review" && entry.waitingDays >= REVIEW_WAIT_DAYS;
     return (
-      <li key={resource.id} className="flex flex-wrap items-center justify-between gap-4 px-6 py-3.5">
+      <li
+        key={resource.id}
+        className="flex flex-wrap items-center justify-between gap-4 px-6 py-3.5"
+      >
         <div className="min-w-0 text-sm">
           <p className="flex flex-wrap items-center gap-2">
             <Link
@@ -56,7 +72,9 @@ async function Content({ params }: Pick<Props, "params">) {
             >
               {resource.title}
             </Link>
-            <span className="text-zinc-500">version {resource.openVersion?.number}</span>
+            <span className="text-zinc-500">
+              version {resource.openVersion?.number}
+            </span>
             {late ? (
               <Chip classes="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                 {entry.waitingDays} days
@@ -64,11 +82,13 @@ async function Content({ params }: Pick<Props, "params">) {
             ) : null}
           </p>
           <p className="mt-1 text-zinc-500">
-            {knowledgeTypeLabel(resource.knowledgeType)} · {directory.ownerName(ownerOf(resource))} ·{" "}
+            {knowledgeTypeLabel(resource.knowledgeType)} ·{" "}
+            {directory.ownerName(ownerOf(resource))} ·{" "}
             {entry.state === "in_review"
               ? `waiting ${plural(entry.waitingDays, "day", "days")}; approved by ${
-                  entry.approvers.map((id) => directory.personName(id)).join(", ") ||
-                  "the organization's owners and admins"
+                  entry.approvers
+                    .map((id) => directory.personName(id))
+                    .join(", ") || "the organization's owners and admins"
                 }`
               : `approved ${plural(entry.waitingDays, "day", "days")} ago, not published`}
           </p>
@@ -91,21 +111,32 @@ async function Content({ params }: Pick<Props, "params">) {
           Reviews &amp; approvals
         </h1>
         <p className="mt-2 max-w-3xl text-zinc-500">
-          Knowledge waiting on people: versions in review and approved versions not yet
-          published. A review waiting {REVIEW_WAIT_DAYS} days or more is marked. Reviewers decide
-          and publish in Iris; a resource&apos;s approvers are changed on its Stewards tab.
+          Knowledge waiting on people: versions in review and approved versions
+          not yet published. A review waiting {REVIEW_WAIT_DAYS} days or more is
+          marked. Reviewers decide and publish in Iris; a resource&apos;s
+          approvers are changed on its Stewards tab.
         </p>
       </header>
 
       <StatTiles
         stats={[
-          { label: "In review", value: String(inReview.length), Icon: ClipboardCheckIcon },
-          { label: `Waiting ${REVIEW_WAIT_DAYS}+ days`, value: String(overdue) },
+          {
+            label: "In review",
+            value: String(inReview.length),
+            Icon: ClipboardCheckIcon,
+          },
+          {
+            label: `Waiting ${REVIEW_WAIT_DAYS}+ days`,
+            value: String(overdue),
+          },
           { label: "Approved, not published", value: String(approved.length) },
         ]}
       />
 
-      <Panel title={`In review (${inReview.length})`} description="Longest waiting first.">
+      <Panel
+        title={`In review (${inReview.length})`}
+        description="Longest waiting first."
+      >
         {inReview.length === 0 ? (
           <Empty>Nothing is waiting for a review.</Empty>
         ) : (

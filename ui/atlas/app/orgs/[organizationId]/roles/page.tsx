@@ -3,7 +3,11 @@ import { Suspense } from "react";
 
 import { CheckCircleIcon } from "@aether-os/design";
 
-import { listMemberships, listRoles, type PermissionDescription } from "@/lib/api/polis";
+import {
+  listMemberships,
+  listRoles,
+  type PermissionDescription,
+} from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { orgPath } from "@/lib/pages";
 import { permissionCounts, permissionGroups, roleHolders } from "@/lib/roles";
@@ -27,12 +31,17 @@ export default function RolesPage({ params }: Props) {
   );
 }
 
-const capitalized = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const capitalized = (role: string) =>
+  role.charAt(0).toUpperCase() + role.slice(1);
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
 
 async function Content({ params }: Pick<Props, "params">) {
   const { organizationId } = await params;
-  const { accessToken: token } = await requireAdmin(organizationId, orgPath(organizationId, "/roles"));
+  const { accessToken: token } = await requireAdmin(
+    organizationId,
+    orgPath(organizationId, "/roles"),
+  );
   const [roles, memberships] = await Promise.all([
     listRoles(token),
     listMemberships(token, organizationId),
@@ -40,10 +49,21 @@ async function Content({ params }: Pick<Props, "params">) {
   const organizationRoles = roles.organizationRoles.map((r) => r.role);
   const projectRoles = roles.projectRoles.map((r) => r.role);
   const holders = roleHolders(memberships, organizationRoles);
-  const organizationCounts = permissionCounts(roles.permissions, "organization", organizationRoles);
-  const projectCounts = permissionCounts(roles.permissions, "project", projectRoles);
+  const organizationCounts = permissionCounts(
+    roles.permissions,
+    "organization",
+    organizationRoles,
+  );
+  const projectCounts = permissionCounts(
+    roles.permissions,
+    "project",
+    projectRoles,
+  );
   const caps = new Map<string, string>(
-    roles.projectRoleCaps.map((c) => [c.organizationRole, c.highestProjectRole]),
+    roles.projectRoleCaps.map((c) => [
+      c.organizationRole,
+      c.highestProjectRole,
+    ]),
   );
 
   return (
@@ -67,7 +87,13 @@ async function Content({ params }: Pick<Props, "params">) {
                   <span className="font-medium text-zinc-900 dark:text-zinc-100">
                     {capitalized(role)}
                   </span>
-                  <Badge>{count(organizationCounts[role], "permission", "permissions")}</Badge>
+                  <Badge>
+                    {count(
+                      organizationCounts[role],
+                      "permission",
+                      "permissions",
+                    )}
+                  </Badge>
                   <Badge>In projects: at most {caps.get(role)}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-zinc-500">{description}</p>
@@ -98,7 +124,9 @@ async function Content({ params }: Pick<Props, "params">) {
                   <span className="font-medium text-zinc-900 dark:text-zinc-100">
                     {capitalized(role)}
                   </span>
-                  <Badge>{count(projectCounts[role], "permission", "permissions")}</Badge>
+                  <Badge>
+                    {count(projectCounts[role], "permission", "permissions")}
+                  </Badge>
                 </div>
                 <p className="mt-1 text-sm text-zinc-500">{description}</p>
               </li>
@@ -123,12 +151,16 @@ async function Content({ params }: Pick<Props, "params">) {
       />
 
       <p className="text-sm text-zinc-500">
-        <strong className="font-medium text-zinc-700 dark:text-zinc-300">People only:</strong>{" "}
-        never held by a service account, whatever its role, so an automation or agent can&apos;t
-        approve its own work.{" "}
-        <strong className="font-medium text-zinc-700 dark:text-zinc-300">In sessions:</strong>{" "}
-        the agent in someone&apos;s session may do it too, as far as that person&apos;s role
-        allows; a session does nothing else.
+        <strong className="font-medium text-zinc-700 dark:text-zinc-300">
+          People only:
+        </strong>{" "}
+        never held by a service account, whatever its role, so an automation or
+        agent can&apos;t approve its own work.{" "}
+        <strong className="font-medium text-zinc-700 dark:text-zinc-300">
+          In sessions:
+        </strong>{" "}
+        the agent in someone&apos;s session may do it too, as far as that
+        person&apos;s role allows; a session does nothing else.
       </p>
     </div>
   );
@@ -151,7 +183,10 @@ function Matrix({
     <Panel title={title} description={description}>
       <Table headings={["Permission", ...roles.map(capitalized)]}>
         {permissionGroups(permissions, scope).flatMap((group) => [
-          <tr key={`group:${group.area}`} className="bg-zinc-50 dark:bg-zinc-900/60">
+          <tr
+            key={`group:${group.area}`}
+            className="bg-zinc-50 dark:bg-zinc-900/60"
+          >
             <th
               scope="colgroup"
               colSpan={roles.length + 1}
@@ -167,7 +202,9 @@ function Matrix({
                   {permission.description}
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
-                  <code className="text-xs text-zinc-500">{permission.name}</code>
+                  <code className="text-xs text-zinc-500">
+                    {permission.name}
+                  </code>
                   {permission.peopleOnly ? <Badge>People only</Badge> : null}
                   {permission.inSessions ? <Badge>In sessions</Badge> : null}
                 </span>
@@ -182,7 +219,10 @@ function Matrix({
                       aria-label={`${capitalized(role)} may`}
                     />
                   ) : (
-                    <span className="text-zinc-300 dark:text-zinc-700" aria-label={`${capitalized(role)} may not`}>
+                    <span
+                      className="text-zinc-300 dark:text-zinc-700"
+                      aria-label={`${capitalized(role)} may not`}
+                    >
                       —
                     </span>
                   )}

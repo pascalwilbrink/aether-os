@@ -85,7 +85,10 @@ export function permissionCounts(
 ): Record<string, number> {
   const scoped = permissions.filter((p) => p.scope === scope);
   return Object.fromEntries(
-    roles.map((role) => [role, scoped.filter((p) => p.roles.includes(role)).length]),
+    roles.map((role) => [
+      role,
+      scoped.filter((p) => p.roles.includes(role)).length,
+    ]),
   );
 }
 
@@ -97,7 +100,9 @@ export function roleHolders(
   memberships: { subjectType: "user" | "service_account"; roles: string[] }[],
   order: string[],
 ): Record<string, { people: number; accounts: number }> {
-  const counts = Object.fromEntries(order.map((role) => [role, { people: 0, accounts: 0 }]));
+  const counts = Object.fromEntries(
+    order.map((role) => [role, { people: 0, accounts: 0 }]),
+  );
   for (const membership of memberships) {
     const highest = order.find((role) => membership.roles.includes(role));
     if (!highest) continue;

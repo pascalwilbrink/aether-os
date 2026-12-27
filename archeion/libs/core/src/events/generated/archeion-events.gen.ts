@@ -2,6 +2,58 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `catalog-share.accepted`.
+ */
+export interface CatalogShareAccepted {
+  shareId: string;
+  kind: 'template' | 'starter-kit';
+  itemId: string;
+  name: string;
+  ownerOrganizationId: string;
+  organizationId: string;
+  status: 'offered' | 'accepted' | 'declined' | 'revoked';
+}
+
+/**
+ * Payload of `catalog-share.declined`.
+ */
+export interface CatalogShareDeclined {
+  shareId: string;
+  kind: 'template' | 'starter-kit';
+  itemId: string;
+  name: string;
+  ownerOrganizationId: string;
+  organizationId: string;
+  status: 'offered' | 'accepted' | 'declined' | 'revoked';
+}
+
+/**
+ * Payload of `catalog-share.offered`.
+ */
+export interface CatalogShareOffered {
+  shareId: string;
+  kind: 'template' | 'starter-kit';
+  itemId: string;
+  name: string;
+  ownerOrganizationId: string;
+  organizationId: string;
+  status: 'offered' | 'accepted' | 'declined' | 'revoked';
+}
+
+/**
+ * Payload of `catalog-share.revoked`.
+ */
+export interface CatalogShareRevoked {
+  shareId: string;
+  kind: 'template' | 'starter-kit';
+  itemId: string;
+  name: string;
+  ownerOrganizationId: string;
+  organizationId: string;
+  status: 'offered' | 'accepted' | 'declined' | 'revoked';
+}
+
+/**
  * Payload of `provisioning-plan.created`.
  */
 export interface ProvisioningPlanCreated {
@@ -173,6 +225,10 @@ export interface TemplateUpdated {
 
 /** Every Archeion event type, mapped to its payload. */
 export interface ArcheionEventPayloads {
+  'catalog-share.accepted': CatalogShareAccepted;
+  'catalog-share.declined': CatalogShareDeclined;
+  'catalog-share.offered': CatalogShareOffered;
+  'catalog-share.revoked': CatalogShareRevoked;
   'provisioning-plan.created': ProvisioningPlanCreated;
   'starter-kit-version.created': StarterKitVersionCreated;
   'starter-kit-version.deprecated': StarterKitVersionDeprecated;
@@ -194,6 +250,10 @@ export type ArcheionEventType = keyof ArcheionEventPayloads;
 
 /** Every Archeion event type in the spec. */
 export const ARCHEION_EVENT_TYPES = [
+  'catalog-share.accepted',
+  'catalog-share.declined',
+  'catalog-share.offered',
+  'catalog-share.revoked',
   'provisioning-plan.created',
   'starter-kit-version.created',
   'starter-kit-version.deprecated',

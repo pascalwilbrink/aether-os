@@ -1,7 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, startTransition, type ReactNode } from "react";
+import {
+  useActionState,
+  useState,
+  startTransition,
+  type ReactNode,
+} from "react";
 
 import { ArrowRightIcon } from "@aether-os/design";
 
@@ -136,7 +141,9 @@ export function DepartmentChips({
             aria-pressed={on}
             disabled={disabled}
             onClick={() =>
-              onChange(on ? selected.filter((k) => k !== key) : [...selected, key])
+              onChange(
+                on ? selected.filter((k) => k !== key) : [...selected, key],
+              )
             }
             className={`rounded-full border px-3 py-1 text-xs disabled:opacity-60 ${
               on

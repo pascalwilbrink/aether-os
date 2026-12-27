@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unzipSync } from "fflate";
 
 import {
   buttonClass,
@@ -8,13 +9,14 @@ import {
   secondaryButtonClass,
 } from "@aether-os/design";
 
-import { packageFrom, type PackageFile } from "@/lib/kits";
+import { packageFrom, zipEntries, type PackageFile } from "@/lib/kits";
 
 import type { ImportResult } from "../actions";
 
 /**
- * A package folder chosen in the browser (its `archeion.yaml` at the root),
- * read here into Archeion's package (`packageFrom`: paths only the browser
+ * A package folder, or a zip of one (a version's **Download**, or the
+ * folder zipped), chosen in the browser (its `archeion.yaml` at the root,
+ * or in the zip's one folder), read here into Archeion's package (`packageFrom`: paths only the browser
  * knows), then **Check** (Archeion's validation, nothing kept) or
  * **Import** (the item found or created, the version added as a draft or
  * replacing the draft, and published when asked). Archeion's problems are
@@ -45,7 +47,25 @@ export function ImportForm({
         bytes: new Uint8Array(await file.arrayBuffer()),
       })),
     );
-    const made = packageFrom(read);
+    show(packageFrom(read));
+  }
+
+  async function chooseZip(list: FileList | null) {
+    setResult({});
+    setFiles(null);
+    const zip = list?.[0];
+    if (!zip) return;
+    let entries: Record<string, Uint8Array>;
+    try {
+      entries = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    } catch {
+      setResult({ error: `${zip.name} isn't a zip that can be read.` });
+      return;
+    }
+    show(packageFrom(zipEntries(entries)));
+  }
+
+  function show(made: ReturnType<typeof packageFrom>) {
     if ("error" in made) setResult({ error: made.error });
     else setFiles(made.files);
   }
@@ -66,6 +86,18 @@ export function ImportForm({
         <span className="text-xs text-zinc-500">
           The folder with archeion.yaml at its root, as in archeion/examples/.
           At most 500 files and 10 MiB.
+        </span>
+      </label>
+      <label className="block text-sm">
+        Or a zip of it
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          onChange={(event) => void chooseZip(event.target.files)}
+          className="mt-1 block w-full text-sm"
+        />
+        <span className="text-xs text-zinc-500">
+          A package as Download gives it, or its folder zipped.
         </span>
       </label>
       {files ? (

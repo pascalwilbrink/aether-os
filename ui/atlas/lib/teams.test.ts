@@ -13,9 +13,30 @@ const departments = [
 ];
 const cards = teamCards(
   [
-    { id: "t2", name: "Platform", slug: "platform", description: "Infra", status: "active", departmentIds: ["d1"] },
-    { id: "t1", name: "Old", slug: "old", description: "", status: "archived", departmentIds: ["d2"] },
-    { id: "t3", name: "Floaters", slug: "floaters", description: "", status: "active", departmentIds: [] },
+    {
+      id: "t2",
+      name: "Platform",
+      slug: "platform",
+      description: "Infra",
+      status: "active",
+      departmentIds: ["d1"],
+    },
+    {
+      id: "t1",
+      name: "Old",
+      slug: "old",
+      description: "",
+      status: "archived",
+      departmentIds: ["d2"],
+    },
+    {
+      id: "t3",
+      name: "Floaters",
+      slug: "floaters",
+      description: "",
+      status: "active",
+      departmentIds: [],
+    },
   ],
   new Map([
     ["t2", ["p2", "p1", "gone"]],
@@ -30,7 +51,10 @@ describe("teamCards", () => {
     expect(cards.map((c) => c.name)).toEqual(["Floaters", "Platform", "Old"]);
     const platform = cards[1];
     expect(platform.departments).toEqual([{ id: "d1", name: "Engineering" }]);
-    expect(platform.members.map((m) => m.name)).toEqual(["Ari Patel", "Maya Chen"]);
+    expect(platform.members.map((m) => m.name)).toEqual([
+      "Ari Patel",
+      "Maya Chen",
+    ]);
   });
 });
 
@@ -56,11 +80,27 @@ describe("teamPeople", () => {
 
 describe("teamProjects", () => {
   it("lists projects with the team's work, most open first", () => {
-    const work = (teamId: string | null, status: string, blocked = false) => ({ teamId, status, blocked });
+    const work = (teamId: string | null, status: string, blocked = false) => ({
+      teamId,
+      status,
+      blocked,
+    });
     expect(
       teamProjects("t1", [
-        { id: "a", name: "Apollo", work: [work("t1", "done"), work("t2", "todo")] },
-        { id: "b", name: "Gemini", work: [work("t1", "todo", true), work("t1", "in_progress"), work("t1", "cancelled")] },
+        {
+          id: "a",
+          name: "Apollo",
+          work: [work("t1", "done"), work("t2", "todo")],
+        },
+        {
+          id: "b",
+          name: "Gemini",
+          work: [
+            work("t1", "todo", true),
+            work("t1", "in_progress"),
+            work("t1", "cancelled"),
+          ],
+        },
         { id: "c", name: "Mercury", work: [work(null, "todo")] },
       ]),
     ).toEqual([

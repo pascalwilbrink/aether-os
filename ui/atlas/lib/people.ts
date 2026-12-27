@@ -26,7 +26,12 @@ export interface PersonRow {
   invitation: InvitationSummary | null;
 }
 
-export type AccessFilter = "all" | "member" | "no_access" | "invited" | "not_signed_up";
+export type AccessFilter =
+  | "all"
+  | "member"
+  | "no_access"
+  | "invited"
+  | "not_signed_up";
 
 export function personRows(
   persons: {
@@ -47,12 +52,22 @@ export function personRows(
   const memberByUser = new Map(members.map((m) => [m.userId, m]));
   return persons
     .map((person) => {
-      const member = person.userId ? memberByUser.get(person.userId) : undefined;
+      const member = person.userId
+        ? memberByUser.get(person.userId)
+        : undefined;
       const invitation = person.invitation ?? null;
       const access: AccessState = member
-        ? { kind: "member", role: highestRole(member.roles), disabled: member.disabled }
+        ? {
+            kind: "member",
+            role: highestRole(member.roles),
+            disabled: member.disabled,
+          }
         : invitation?.status === "pending"
-          ? { kind: "invited", role: invitation.role, signedUp: person.userId !== null }
+          ? {
+              kind: "invited",
+              role: invitation.role,
+              signedUp: person.userId !== null,
+            }
           : person.userId === null
             ? { kind: "not_signed_up" }
             : { kind: "no_access" };
@@ -111,8 +126,10 @@ export function peopleTotals(rows: PersonRow[]) {
         (row.access.kind === "invited" && row.access.signedUp),
     ).length,
     withAccess: rows.filter((row) => row.access.kind === "member").length,
-    awaitingAccess: rows.filter((row) => row.access.kind === "no_access").length,
+    awaitingAccess: rows.filter((row) => row.access.kind === "no_access")
+      .length,
     invited: rows.filter((row) => row.access.kind === "invited").length,
-    withoutDepartment: rows.filter((row) => row.departments.length === 0).length,
+    withoutDepartment: rows.filter((row) => row.departments.length === 0)
+      .length,
   };
 }

@@ -18,7 +18,11 @@ const workflows = (organizationId: string, projectId: string) =>
   `/v1/organizations/${organizationId}/projects/${projectId}/workflows`;
 
 /** Every workflow of a project, archived ones too (`automation:read`). */
-export const listWorkflows = (token: string, organizationId: string, projectId: string) =>
+export const listWorkflows = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+) =>
   all((cursor) => {
     const search = new URLSearchParams({ limit: "100" });
     if (cursor) search.set("cursor", cursor);
@@ -51,7 +55,10 @@ export const listRecentWorkflowRuns = async (
   organizationId: string,
   projectId: string,
   workflowId: string,
-  { status, limit = 25 }: { status?: WorkflowRun["status"]; limit?: number } = {},
+  {
+    status,
+    limit = 25,
+  }: { status?: WorkflowRun["status"]; limit?: number } = {},
 ) => {
   const search = new URLSearchParams({ limit: String(limit) });
   if (status) search.set("status", status);
@@ -71,7 +78,11 @@ const automations = (organizationId: string, projectId: string) =>
   `/v1/organizations/${organizationId}/projects/${projectId}/automations`;
 
 /** Every automation of a project, archived ones too (`automation:read`). */
-export const listAutomations = (token: string, organizationId: string, projectId: string) =>
+export const listAutomations = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+) =>
   all((cursor) => {
     const search = new URLSearchParams({ limit: "100" });
     if (cursor) search.set("cursor", cursor);
@@ -91,10 +102,15 @@ export const createAutomation = (
   projectId: string,
   body: AutomationRequest,
 ) =>
-  call<Automation>(config.kairosUrl, automations(organizationId, projectId), token, {
-    method: "POST",
-    body,
-  });
+  call<Automation>(
+    config.kairosUrl,
+    automations(organizationId, projectId),
+    token,
+    {
+      method: "POST",
+      body,
+    },
+  );
 
 /** An automation's newest runs (one page, newest first). */
 export const listRecentAutomationRuns = async (

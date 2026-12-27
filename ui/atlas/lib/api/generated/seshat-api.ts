@@ -4,1954 +4,1985 @@
  */
 
 export interface paths {
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * @description Newest first; `document` items too, and the items of the project's
-         *     department (`departmentId` set, `projectId` null), which the project
-         *     reads but doesn't change (`KNOWLEDGE_ITEM_READ_ONLY` through its
-         *     routes).
-         */
-        get: operations["listKnowledgeItems"];
-        put?: never;
-        /**
-         * @description A decision, fact, convention, architecture note or lesson. A person's
-         *     item is `accepted` at once; one from a service account (an agent's task
-         *     token) or a session (an agent in a person's session, e.g. a council's
-         *     facilitator; `source.kind: session`) is `proposed`, for someone with
-         *     `knowledge:approve` to accept. A decision can carry its `rationale`
-         *     and the `alternatives` considered; other types can't.
-         *     `supersedes` names an accepted item this one replaces: it becomes
-         *     `superseded` when this one is accepted.
-         *
-         *     With `scope: department` it's a proposal to the project's department
-         *     (always `proposed`, whoever writes it; `KNOWLEDGE_ITEM_INVALID` when
-         *     the project is in no department, `DEPARTMENT_ARCHIVED`), accepted by
-         *     the department's owners and admins; `supersedes` then names an
-         *     accepted item of the department.
-         */
-        post: operations["createKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getKnowledgeItem"];
-        /**
-         * @description A new version of a proposed or accepted item (its title, body, tags,
-         *     references, `reviewBy`); the history is kept. A changed decision is better
-         *     a new item that supersedes this one. Documents change by `PUT …/documents/{itemId}`.
-         */
-        put: operations["updateKnowledgeItem"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /**
+     * @description Newest first; `document` items too, and the items of the project's
+     *     department (`departmentId` set, `projectId` null), which the project
+     *     reads but doesn't change (`KNOWLEDGE_ITEM_READ_ONLY` through its
+     *     routes).
+     */
+    get: operations["listKnowledgeItems"];
+    put?: never;
+    /**
+     * @description A decision, fact, convention, architecture note or lesson. A person's
+     *     item is `accepted` at once; one from a service account (an agent's task
+     *     token) or a session (an agent in a person's session, e.g. a council's
+     *     facilitator; `source.kind: session`) is `proposed`, for someone with
+     *     `knowledge:approve` to accept. A decision can carry its `rationale`
+     *     and the `alternatives` considered; other types can't.
+     *     `supersedes` names an accepted item this one replaces: it becomes
+     *     `superseded` when this one is accepted.
+     *
+     *     With `scope: department` it's a proposal to the project's department
+     *     (always `proposed`, whoever writes it; `KNOWLEDGE_ITEM_INVALID` when
+     *     the project is in no department, `DEPARTMENT_ARCHIVED`), accepted by
+     *     the department's owners and admins; `supersedes` then names an
+     *     accepted item of the department.
+     */
+    post: operations["createKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get: operations["listKnowledgeItemVersions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getKnowledgeItem"];
+    /**
+     * @description A new version of a proposed or accepted item (its title, body, tags,
+     *     references, `reviewBy`); the history is kept. A changed decision is better
+     *     a new item that supersedes this one. Documents change by `PUT …/documents/{itemId}`.
+     */
+    put: operations["updateKnowledgeItem"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/passages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * @description The item's current version as searchable passages, in order: for a
-         *     document, its text (the title leads the first one). How agents read a
-         *     document a part at a time (Hephaestus's `read_knowledge`).
-         */
-        get: operations["listKnowledgeItemPassages"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listKnowledgeItemVersions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/passages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description A proposal becomes knowledge (people only); the item it supersedes becomes `superseded`. Accepting an accepted item returns it unchanged. */
-        post: operations["acceptKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /**
+     * @description The item's current version as searchable passages, in order: for a
+     *     document, its text (the title leads the first one). How agents read a
+     *     document a part at a time (Hephaestus's `read_knowledge`).
+     */
+    get: operations["listKnowledgeItemPassages"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description A proposal is turned down (people only). Rejecting a rejected item returns it unchanged. */
-        post: operations["rejectKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** @description A proposal becomes knowledge (people only); the item it supersedes becomes `superseded`. Accepting an accepted item returns it unchanged. */
+    post: operations["acceptKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/retire": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description An accepted item is no longer true and nothing replaces it. Retiring a retired item returns it unchanged. */
-        post: operations["retireKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** @description A proposal is turned down (people only). Rejecting a rejected item returns it unchanged. */
+    post: operations["rejectKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/items/{itemId}/retire": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Registers a file of the project in Loculus (uploaded first, `available`)
-         *     as a `document` item. Seshat indexes it in the background: it reads the
-         *     file from Loculus, extracts its text (Markdown, plain text, CSV, JSON,
-         *     HTML, PDF with a text layer, Word `.docx`; other types are kept but
-         *     `unsupported`; a PDF or Word file it can't read, or a scanned PDF
-         *     without text, `failed`), and splits it into chunks
-         *     for search. `indexing` says how far it got.
-         */
-        post: operations["createKnowledgeDocument"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** @description An accepted item is no longer true and nothing replaces it. Retiring a retired item returns it unchanged. */
+    post: operations["retireKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/documents": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/documents/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /** @description A new version of the document: another file (and title, tags), indexed again. */
-        put: operations["updateKnowledgeDocument"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Registers a file of the project in Loculus (uploaded first, `available`)
+     *     as a `document` item. Seshat indexes it in the background: it reads the
+     *     file from Loculus, extracts its text (Markdown, plain text, CSV, JSON,
+     *     HTML, PDF with a text layer, Word `.docx`; other types are kept but
+     *     `unsupported`; a PDF or Word file it can't read, or a scanned PDF
+     *     without text, `failed`), and splits it into chunks
+     *     for search. `indexing` says how far it got.
+     */
+    post: operations["createKnowledgeDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/documents/{itemId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * @description The project's repositories whose documents Seshat indexes, oldest
-         *     first. Linking a repository to the project (Proxenos) adds it with
-         *     the default paths; its documents are read-only items
-         *     (`source.kind: repository`), indexed at the default branch's head
-         *     and again on every push to it.
-         */
-        get: operations["listKnowledgeRepositories"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    /** @description A new version of the document: another file (and title, tags), indexed again. */
+    put: operations["updateKnowledgeDocument"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories/{linkId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                /** @description The repository link's ID in Proxenos. */
-                linkId: components["parameters"]["LinkId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getKnowledgeRepository"];
-        /**
-         * @description Which paths of a repository linked to the project are indexed (a
-         *     folder ends in `/`). Starts indexing a link that isn't indexed yet
-         *     (e.g. one linked before Seshat followed links, or removed with
-         *     `DELETE`); either way it's read again soon. A link that isn't the
-         *     project's fails when it's read (`status: failed`).
-         */
-        put: operations["putKnowledgeRepository"];
-        post?: never;
-        /**
-         * @description Stops indexing the repository: its documents are retired (still
-         *     readable, no longer searched). Unlinking it in Proxenos does the same.
-         */
-        delete: operations["deleteKnowledgeRepository"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /**
+     * @description The project's repositories whose documents Seshat indexes, oldest
+     *     first. Linking a repository to the project (Proxenos) adds it with
+     *     the default paths; its documents are read-only items
+     *     (`source.kind: repository`), indexed at the default branch's head
+     *     and again on every push to it.
+     */
+    get: operations["listKnowledgeRepositories"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories/{linkId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        /** @description The repository link's ID in Proxenos. */
+        linkId: components["parameters"]["LinkId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories/{linkId}/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                /** @description The repository link's ID in Proxenos. */
-                linkId: components["parameters"]["LinkId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Reads the repository again soon (e.g. after a push Seshat missed, or a failure). */
-        post: operations["syncKnowledgeRepository"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getKnowledgeRepository"];
+    /**
+     * @description Which paths of a repository linked to the project are indexed (a
+     *     folder ends in `/`). Starts indexing a link that isn't indexed yet
+     *     (e.g. one linked before Seshat followed links, or removed with
+     *     `DELETE`); either way it's read again soon. A link that isn't the
+     *     project's fails when it's read (`status: failed`).
+     */
+    put: operations["putKnowledgeRepository"];
+    post?: never;
+    /**
+     * @description Stops indexing the repository: its documents are retired (still
+     *     readable, no longer searched). Unlinking it in Proxenos does the same.
+     */
+    delete: operations["deleteKnowledgeRepository"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/repositories/{linkId}/sync": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        /** @description The repository link's ID in Proxenos. */
+        linkId: components["parameters"]["LinkId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Searches the project's knowledge, and its department's (by keywords
-         *     only, for now): accepted items and indexed documents
-         *     (items that were superseded, retired or rejected never come back,
-         *     proposed ones only with `includeProposed`). Hybrid: by keywords
-         *     (Postgres full-text search, English) and by meaning (the query's
-         *     embedding against the passages', through Pylon), each item ranked by
-         *     both (reciprocal rank fusion), best first. Without vectors (no Pylon,
-         *     the query couldn't be embedded), by keyword only (`semantic: false`).
-         *     Each result is an item with the passage that matched. A read; `POST`
-         *     only because the query is a body.
-         */
-        post: operations["searchKnowledge"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** @description Reads the repository again soon (e.g. after a push Seshat missed, or a failure). */
+    post: operations["syncKnowledgeRepository"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/projects/{projectId}/knowledge/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-            };
-            cookie?: never;
-        };
-        /** @description The department's own items, newest first, proposals included. */
-        get: operations["listDepartmentKnowledgeItems"];
-        put?: never;
-        /**
-         * @description A decision, fact, convention, architecture note or lesson of the
-         *     department, `accepted` at once when a person writes it. Every project
-         *     in the department sees it. The department must be active
-         *     (`DEPARTMENT_ARCHIVED`). `scope` is for a project's route
-         *     (`KNOWLEDGE_ITEM_INVALID` here); `supersedes` names an accepted item
-         *     of the department.
-         */
-        post: operations["createDepartmentKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /**
+     * @description Searches the project's knowledge, and its department's (by keywords
+     *     only, for now): accepted items and indexed documents
+     *     (items that were superseded, retired or rejected never come back,
+     *     proposed ones only with `includeProposed`). Hybrid: by keywords
+     *     (Postgres full-text search, English) and by meaning (the query's
+     *     embedding against the passages', through Pylon), each item ranked by
+     *     both (reciprocal rank fusion), best first. Without vectors (no Pylon,
+     *     the query couldn't be embedded), by keyword only (`semantic: false`).
+     *     Each result is an item with the passage that matched. A read; `POST`
+     *     only because the query is a body.
+     */
+    post: operations["searchKnowledge"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get: operations["getDepartmentKnowledgeItem"];
-        /** @description A new version of a proposed or accepted item of the department. */
-        put: operations["updateDepartmentKnowledgeItem"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** @description The department's own items, newest first, proposals included. */
+    get: operations["listDepartmentKnowledgeItems"];
+    put?: never;
+    /**
+     * @description A decision, fact, convention, architecture note or lesson of the
+     *     department, `accepted` at once when a person writes it. Every project
+     *     in the department sees it. The department must be active
+     *     (`DEPARTMENT_ARCHIVED`). `scope` is for a project's route
+     *     (`KNOWLEDGE_ITEM_INVALID` here); `supersedes` names an accepted item
+     *     of the department.
+     */
+    post: operations["createDepartmentKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get: operations["listDepartmentKnowledgeItemVersions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["getDepartmentKnowledgeItem"];
+    /** @description A new version of a proposed or accepted item of the department. */
+    put: operations["updateDepartmentKnowledgeItem"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description A proposal to the department becomes its knowledge; the item it supersedes becomes `superseded`. */
-        post: operations["acceptDepartmentKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations["listDepartmentKnowledgeItemVersions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rejectDepartmentKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** @description A proposal to the department becomes its knowledge; the item it supersedes becomes `superseded`. */
+    post: operations["acceptDepartmentKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/reject": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/retire": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retireDepartmentKnowledgeItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    post: operations["rejectDepartmentKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/items/{itemId}/retire": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Searches the department's own items, by keywords (`semantic` is false for now). */
-        post: operations["searchDepartmentKnowledge"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    post: operations["retireDepartmentKnowledgeItem"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/departments/{departmentId}/knowledge/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+      };
+      cookie?: never;
     };
+    get?: never;
+    put?: never;
+    /** @description Searches the department's own items, by keywords (`semantic` is false for now). */
+    post: operations["searchDepartmentKnowledge"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        /**
-         * @description Problem details (RFC 9457), served as `application/problem+json`.
-         *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
-         *     on `code`; `detail` is for people.
-         */
-        Problem: {
-            /**
-             * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
-             * @example urn:aether-os:problem:organization-suspended
-             */
-            type: string;
-            /** @description Short summary, the same for every occurrence of the type. */
-            title: string;
-            /** @description The HTTP status, repeated. */
-            status: number;
-            /** @description Explanation of this occurrence. Safe to show; not stable. */
-            detail: string;
-            /** @description The request path. */
-            instance: string;
-            /**
-             * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
-             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
-             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
-             *     a domain error code listed by the operation.
-             */
-            code: string;
-            /** @description The request's trace ID, for finding it in Jaeger. */
-            traceId: string | null;
-            /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
-            errors: components["schemas"]["ProblemFieldError"][];
-        };
-        /** @enum {string} */
-        DomainErrorCode: "KNOWLEDGE_ITEM_INVALID_TRANSITION" | "KNOWLEDGE_ITEM_INVALID" | "KNOWLEDGE_DOCUMENT_INVALID" | "KNOWLEDGE_ITEM_READ_ONLY" | "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "DEPARTMENT_ARCHIVED";
-        /** @description Problem details for a business-rule violation. */
-        DomainProblem: components["schemas"]["Problem"] & {
-            code: components["schemas"]["DomainErrorCode"];
-        };
-        PageMeta: {
-            nextCursor: components["schemas"]["NextCursor"];
-        };
-        /** Format: date-time */
-        Timestamp: string;
-        /**
-         * @description What kind of knowledge it is (`../docs/knowledge.md`).
-         * @enum {string}
-         */
-        KnowledgeItemType: "document" | "decision" | "fact" | "convention" | "architecture" | "lesson";
-        /**
-         * @description The types written as text; documents come from files.
-         * @enum {string}
-         */
-        WritableKnowledgeItemType: "decision" | "fact" | "convention" | "architecture" | "lesson";
-        /** @enum {string} */
-        KnowledgeItemStatus: "proposed" | "accepted" | "rejected" | "superseded" | "retired";
-        Tag: string;
-        /** @description Something an item points at, e.g. the task or the document it came from. */
-        KnowledgeReference: {
-            /**
-             * @description `session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus.
-             * @enum {string}
-             */
-            kind: "item" | "document" | "file" | "task" | "artifact" | "url" | "session" | "round";
-            /** @description An ID, or for `url` the URL. */
-            id: string;
-            title?: string;
-        };
-        /**
-         * @description Where the item came from, set by Seshat from the token: `person`
-         *     (a person wrote it), `task` (an agent proposed it, with `taskId`),
-         *     `session` (an agent in a person's session proposed it, e.g. a
-         *     council's facilitator: `sessionId`, `agentId`), or `repository` (a
-         *     document indexed from a repository linked to the project, with
-         *     `repository`; read-only: change it with a commit), or `episteme`
-         *     (the published version of a resource in Episteme, with `episteme`;
-         *     read-only: publish a new version there).
-         */
-        KnowledgeSource: {
-            /** @enum {string} */
-            kind: "person" | "task" | "session" | "repository" | "episteme";
-            /** Format: uuid */
-            taskId?: string | null;
-            /** Format: uuid */
-            sessionId?: string | null;
-            /**
-             * Format: uuid
-             * @description The agent that proposed it in the session.
-             */
-            agentId?: string | null;
-            repository?: components["schemas"]["KnowledgeRepositoryFile"] | null;
-            episteme?: components["schemas"]["EpistemeVersionRef"] | null;
-        };
-        /** @description The Episteme resource and its published version the item holds. */
-        EpistemeVersionRef: {
-            /** Format: uuid */
-            resourceId: string;
-            /** Format: uuid */
-            versionId: string;
-            versionNumber: number;
-            /** @description Episteme's `KnowledgeType` (policy, procedure, runbook, …). */
-            knowledgeType: string;
-        };
-        /** @description A file in a repository linked to the project, at a commit of its default branch. */
-        KnowledgeRepositoryFile: {
-            /**
-             * Format: uuid
-             * @description The repository link in Proxenos.
-             */
-            linkId: string;
-            /** @description `owner/name`. */
-            fullName: string;
-            path: string;
-            commit: string;
-            /** @description Git's blob SHA of the file's content. */
-            blobSha: string;
-            /**
-             * Format: uri
-             * @description The file at that commit on GitHub.
-             */
-            url: string;
-        };
-        DocumentIndexing: {
-            /**
-             * @description `unsupported`: a type Seshat has no text for (yet), kept but not searchable.
-             * @enum {string}
-             */
-            status: "pending" | "indexed" | "failed" | "unsupported";
-            chunkCount: number;
-            error: string | null;
-            /** Format: date-time */
-            indexedAt: string | null;
-        };
-        /**
-         * @description The document's file: in Loculus (`fileId`; download it from
-         *     Loculus), or in a repository linked to the project (`repository`;
-         *     `fileId` and `sha256` are null).
-         */
-        KnowledgeDocumentFile: {
-            /** Format: uuid */
-            fileId: string | null;
-            fileName: string;
-            contentType: string;
-            sizeBytes: number;
-            sha256: string | null;
-            repository: components["schemas"]["KnowledgeRepositoryFile"] | null;
-        };
-        KnowledgeDocument: components["schemas"]["KnowledgeDocumentFile"] & {
-            indexing: components["schemas"]["DocumentIndexing"];
-        };
-        DecisionAlternative: {
-            /** @description What was considered. */
-            option: string;
-            /** @description Why it wasn't chosen. */
-            reason: string;
-        };
-        CreateKnowledgeItemRequest: {
-            /**
-             * @description On a project's route, `department` proposes it to the project's department instead; `project` when left out.
-             * @enum {string}
-             */
-            scope?: "project" | "department";
-            type: components["schemas"]["WritableKnowledgeItemType"];
-            title: string;
-            /** @description Markdown. For a decision, its context, the decision and its consequences. */
-            body: string;
-            /** @description A decision's rationale (Markdown); only on a `decision`. */
-            rationale?: string | null;
-            /** @description What else a decision considered, and why not; only on a `decision`. */
-            alternatives?: components["schemas"]["DecisionAlternative"][];
-            tags?: components["schemas"]["Tag"][];
-            references?: components["schemas"]["KnowledgeReference"][];
-            /**
-             * Format: uuid
-             * @description An accepted item of the same project (or department) this one replaces once accepted.
-             */
-            supersedes?: string | null;
-            /**
-             * Format: date
-             * @description After this date Iris flags it as possibly stale.
-             */
-            reviewBy?: string | null;
-        };
-        UpdateKnowledgeItemRequest: {
-            title: string;
-            body: string;
-            /** @description A decision's rationale (Markdown); only on a `decision`. Left out, it's kept. */
-            rationale?: string | null;
-            /** @description What else a decision considered, and why not; only on a `decision`. Left out, they're kept. */
-            alternatives?: components["schemas"]["DecisionAlternative"][];
-            tags?: components["schemas"]["Tag"][];
-            references?: components["schemas"]["KnowledgeReference"][];
-            /** Format: date */
-            reviewBy?: string | null;
-        };
-        CreateKnowledgeDocumentRequest: {
-            /**
-             * Format: uuid
-             * @description An `available` file of the project in Loculus.
-             */
-            fileId: string;
-            /** @description The file's name when left out. */
-            title?: string;
-            tags?: components["schemas"]["Tag"][];
-        };
-        UpdateKnowledgeDocumentRequest: {
-            /** Format: uuid */
-            fileId: string;
-            title?: string;
-            tags?: components["schemas"]["Tag"][];
-        };
-        KnowledgeItemResponse: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            organizationId: string;
-            /**
-             * Format: uuid
-             * @description The project it belongs to; null for a department's or the organization's item.
-             */
-            projectId: string | null;
-            /**
-             * Format: uuid
-             * @description The department it belongs to (seen by every project in it); null for a project's or the organization's item. Both null is the organization's (Episteme's only, for now), seen by every project and department.
-             */
-            departmentId: string | null;
-            type: components["schemas"]["KnowledgeItemType"];
-            title: string;
-            /** @description Markdown; for a document, empty (its text is in its chunks), except Episteme's, whose body is the published version's content. */
-            body: string;
-            /** @description A decision's rationale; null for anything else, or none given. */
-            rationale: string | null;
-            alternatives: components["schemas"]["DecisionAlternative"][];
-            status: components["schemas"]["KnowledgeItemStatus"];
-            version: number;
-            /** @description Grows with every change to the item (its content, status or supersession); its `ETag`, which `If-Match` is compared with. */
-            revision: number;
-            tags: string[];
-            references: components["schemas"]["KnowledgeReference"][];
-            source: components["schemas"]["KnowledgeSource"];
-            /** Format: uuid */
-            supersedes: string | null;
-            /** Format: uuid */
-            supersededBy: string | null;
-            /** Format: date */
-            reviewBy: string | null;
-            document: components["schemas"]["KnowledgeDocument"] | null;
-            createdBy: string;
-            updatedBy: string;
-            acceptedBy: string | null;
-            /** Format: date-time */
-            acceptedAt: string | null;
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-        };
-        KnowledgeItemPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["KnowledgeItemResponse"][];
-        };
-        KnowledgeItemVersionResponse: {
-            /** Format: uuid */
-            itemId: string;
-            version: number;
-            title: string;
-            body: string;
-            /** @description A decision's rationale; null for anything else, or none given. */
-            rationale: string | null;
-            alternatives: components["schemas"]["DecisionAlternative"][];
-            tags: string[];
-            references: components["schemas"]["KnowledgeReference"][];
-            document: components["schemas"]["KnowledgeDocumentFile"] | null;
-            createdBy: string;
-            createdAt: components["schemas"]["Timestamp"];
-        };
-        KnowledgeItemVersionPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["KnowledgeItemVersionResponse"][];
-        };
-        /** @description Relative to the repository's root, without `..`; a folder ends in `/`. */
-        RepositoryPath: string;
-        PutKnowledgeRepositoryRequest: {
-            paths: components["schemas"]["RepositoryPath"][];
-        };
-        KnowledgeRepositoryResponse: {
-            /**
-             * Format: uuid
-             * @description The repository link in Proxenos.
-             */
-            linkId: string;
-            /** Format: uuid */
-            organizationId: string;
-            /** Format: uuid */
-            projectId: string;
-            /** @description `owner/name`; null until it was first read. */
-            fullName: string | null;
-            /** @description What is indexed: folders (ending in `/`) and files. */
-            paths: string[];
-            /**
-             * @description `pending`: waiting to be read (again). `synced`: its documents
-             *     match `commit`; each is then indexed like any document (its
-             *     `document.indexing`). `failed`: it couldn't be read (`error`);
-             *     a push, `PUT` or `POST …/sync` tries again.
-             * @enum {string}
-             */
-            status: "pending" | "synced" | "failed";
-            /** @description The default branch's commit its documents were last read at. */
-            commit: string | null;
-            /** @description Its current documents. */
-            documentCount: number;
-            /** @description Files under its paths that aren't indexed (a type Seshat can't read, too large, or past the most per repository). */
-            skippedCount: number;
-            error: string | null;
-            /** Format: date-time */
-            syncedAt: string | null;
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
-        };
-        KnowledgeRepositoryPage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["KnowledgeRepositoryResponse"][];
-        };
-        KnowledgePassage: {
-            /** @description Its place in the item, from 0. */
-            ordinal: number;
-            /** @description The item's version it belongs to. */
-            version: number;
-            text: string;
-        };
-        KnowledgePassagePage: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["KnowledgePassage"][];
-        };
-        SearchKnowledgeRequest: {
-            query: string;
-            types?: components["schemas"]["KnowledgeItemType"][];
-            /** @description Also proposed items, marked by their status. Default false. */
-            includeProposed?: boolean;
-            limit?: number;
-        };
-        KnowledgeSearchResult: {
-            item: components["schemas"]["KnowledgeItemResponse"];
-            /** @description The part that matched best (for a document, a chunk of its text). */
-            passage: string;
-            /** @description Higher is better; only comparable within one search. */
-            score: number;
-            /** @description How it matched; the passage shown is the better-ranked one. */
-            matchedBy: ("keyword" | "semantic")[];
-        };
-        KnowledgeSearchResponse: {
-            results: components["schemas"]["KnowledgeSearchResult"][];
-            /** @description Whether the query's embedding was compared with the passages'; false when search was by keyword only. */
-            semantic: boolean;
-        };
-        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
-        NextCursor: string | null;
-        /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
-        ProblemFieldError: {
-            /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
-            pointer: string | null;
-            /** @description Name of the invalid query or path parameter. */
-            parameter: string | null;
-            /** @enum {string} */
-            code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
-            detail: string;
-        };
+  schemas: {
+    /**
+     * @description Problem details (RFC 9457), served as `application/problem+json`.
+     *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
+     *     on `code`; `detail` is for people.
+     */
+    Problem: {
+      /**
+       * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
+       * @example urn:aether-os:problem:organization-suspended
+       */
+      type: string;
+      /** @description Short summary, the same for every occurrence of the type. */
+      title: string;
+      /** @description The HTTP status, repeated. */
+      status: number;
+      /** @description Explanation of this occurrence. Safe to show; not stable. */
+      detail: string;
+      /** @description The request path. */
+      instance: string;
+      /**
+       * @description Stable, machine-readable code: `VALIDATION_FAILED`,
+       *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+       *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+       *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+       *     a domain error code listed by the operation.
+       */
+      code: string;
+      /** @description The request's trace ID, for finding it in Jaeger. */
+      traceId: string | null;
+      /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
+      errors: components["schemas"]["ProblemFieldError"][];
     };
-    responses: {
-        /**
-         * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-         *     access token (signature, issuer, audience, expiry).
-         */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `FORBIDDEN`: the token is valid but lacks the permission
-         *     (`x-permission` on the operation). Another organization's resources
-         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-         *     Polis revoked or changed its principal's access in the
-         *     organization; get a fresh token and try again.
-         */
-        Forbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        ValidationError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content?: never;
-        };
-        /** @description `NOT_FOUND`: the resource doesn't exist. */
-        NotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `UNAVAILABLE`: a service this request depends on can't be reached
-         *     right now. Safe to retry, after `Retry-After`.
-         */
-        Unavailable: {
-            headers: {
-                "Retry-After": components["headers"]["RetryAfter"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
-        DomainError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["DomainProblem"];
-            };
-        };
-        /**
-         * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
-         *     `INVALID_CURSOR`.
-         */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /**
-         * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
-         *     `version`; someone changed it since it was read. Read it again and
-         *     retry.
-         */
-        VersionMismatch: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
+    /** @enum {string} */
+    DomainErrorCode:
+      | "KNOWLEDGE_ITEM_INVALID_TRANSITION"
+      | "KNOWLEDGE_ITEM_INVALID"
+      | "KNOWLEDGE_DOCUMENT_INVALID"
+      | "KNOWLEDGE_ITEM_READ_ONLY"
+      | "ORGANIZATION_SUSPENDED"
+      | "PROJECT_ARCHIVED"
+      | "DEPARTMENT_ARCHIVED";
+    /** @description Problem details for a business-rule violation. */
+    DomainProblem: components["schemas"]["Problem"] & {
+      code: components["schemas"]["DomainErrorCode"];
     };
+    PageMeta: {
+      nextCursor: components["schemas"]["NextCursor"];
+    };
+    /** Format: date-time */
+    Timestamp: string;
+    /**
+     * @description What kind of knowledge it is (`../docs/knowledge.md`).
+     * @enum {string}
+     */
+    KnowledgeItemType:
+      | "document"
+      | "decision"
+      | "fact"
+      | "convention"
+      | "architecture"
+      | "lesson";
+    /**
+     * @description The types written as text; documents come from files.
+     * @enum {string}
+     */
+    WritableKnowledgeItemType:
+      | "decision"
+      | "fact"
+      | "convention"
+      | "architecture"
+      | "lesson";
+    /** @enum {string} */
+    KnowledgeItemStatus:
+      | "proposed"
+      | "accepted"
+      | "rejected"
+      | "superseded"
+      | "retired";
+    Tag: string;
+    /** @description Something an item points at, e.g. the task or the document it came from. */
+    KnowledgeReference: {
+      /**
+       * @description `session` and `round`: a session (e.g. a council's) and one of its deliberation rounds, in Hephaestus.
+       * @enum {string}
+       */
+      kind:
+        | "item"
+        | "document"
+        | "file"
+        | "task"
+        | "artifact"
+        | "url"
+        | "session"
+        | "round";
+      /** @description An ID, or for `url` the URL. */
+      id: string;
+      title?: string;
+    };
+    /**
+     * @description Where the item came from, set by Seshat from the token: `person`
+     *     (a person wrote it), `task` (an agent proposed it, with `taskId`),
+     *     `session` (an agent in a person's session proposed it, e.g. a
+     *     council's facilitator: `sessionId`, `agentId`), or `repository` (a
+     *     document indexed from a repository linked to the project, with
+     *     `repository`; read-only: change it with a commit), or `episteme`
+     *     (the published version of a resource in Episteme, with `episteme`;
+     *     read-only: publish a new version there).
+     */
+    KnowledgeSource: {
+      /** @enum {string} */
+      kind: "person" | "task" | "session" | "repository" | "episteme";
+      /** Format: uuid */
+      taskId?: string | null;
+      /** Format: uuid */
+      sessionId?: string | null;
+      /**
+       * Format: uuid
+       * @description The agent that proposed it in the session.
+       */
+      agentId?: string | null;
+      repository?: components["schemas"]["KnowledgeRepositoryFile"] | null;
+      episteme?: components["schemas"]["EpistemeVersionRef"] | null;
+    };
+    /** @description The Episteme resource and its published version the item holds. */
+    EpistemeVersionRef: {
+      /** Format: uuid */
+      resourceId: string;
+      /** Format: uuid */
+      versionId: string;
+      versionNumber: number;
+      /** @description Episteme's `KnowledgeType` (policy, procedure, runbook, …). */
+      knowledgeType: string;
+    };
+    /** @description A file in a repository linked to the project, at a commit of its default branch. */
+    KnowledgeRepositoryFile: {
+      /**
+       * Format: uuid
+       * @description The repository link in Proxenos.
+       */
+      linkId: string;
+      /** @description `owner/name`. */
+      fullName: string;
+      path: string;
+      commit: string;
+      /** @description Git's blob SHA of the file's content. */
+      blobSha: string;
+      /**
+       * Format: uri
+       * @description The file at that commit on GitHub.
+       */
+      url: string;
+    };
+    DocumentIndexing: {
+      /**
+       * @description `unsupported`: a type Seshat has no text for (yet), kept but not searchable.
+       * @enum {string}
+       */
+      status: "pending" | "indexed" | "failed" | "unsupported";
+      chunkCount: number;
+      error: string | null;
+      /** Format: date-time */
+      indexedAt: string | null;
+    };
+    /**
+     * @description The document's file: in Loculus (`fileId`; download it from
+     *     Loculus), or in a repository linked to the project (`repository`;
+     *     `fileId` and `sha256` are null).
+     */
+    KnowledgeDocumentFile: {
+      /** Format: uuid */
+      fileId: string | null;
+      fileName: string;
+      contentType: string;
+      sizeBytes: number;
+      sha256: string | null;
+      repository: components["schemas"]["KnowledgeRepositoryFile"] | null;
+    };
+    KnowledgeDocument: components["schemas"]["KnowledgeDocumentFile"] & {
+      indexing: components["schemas"]["DocumentIndexing"];
+    };
+    DecisionAlternative: {
+      /** @description What was considered. */
+      option: string;
+      /** @description Why it wasn't chosen. */
+      reason: string;
+    };
+    CreateKnowledgeItemRequest: {
+      /**
+       * @description On a project's route, `department` proposes it to the project's department instead; `project` when left out.
+       * @enum {string}
+       */
+      scope?: "project" | "department";
+      type: components["schemas"]["WritableKnowledgeItemType"];
+      title: string;
+      /** @description Markdown. For a decision, its context, the decision and its consequences. */
+      body: string;
+      /** @description A decision's rationale (Markdown); only on a `decision`. */
+      rationale?: string | null;
+      /** @description What else a decision considered, and why not; only on a `decision`. */
+      alternatives?: components["schemas"]["DecisionAlternative"][];
+      tags?: components["schemas"]["Tag"][];
+      references?: components["schemas"]["KnowledgeReference"][];
+      /**
+       * Format: uuid
+       * @description An accepted item of the same project (or department) this one replaces once accepted.
+       */
+      supersedes?: string | null;
+      /**
+       * Format: date
+       * @description After this date Iris flags it as possibly stale.
+       */
+      reviewBy?: string | null;
+    };
+    UpdateKnowledgeItemRequest: {
+      title: string;
+      body: string;
+      /** @description A decision's rationale (Markdown); only on a `decision`. Left out, it's kept. */
+      rationale?: string | null;
+      /** @description What else a decision considered, and why not; only on a `decision`. Left out, they're kept. */
+      alternatives?: components["schemas"]["DecisionAlternative"][];
+      tags?: components["schemas"]["Tag"][];
+      references?: components["schemas"]["KnowledgeReference"][];
+      /** Format: date */
+      reviewBy?: string | null;
+    };
+    CreateKnowledgeDocumentRequest: {
+      /**
+       * Format: uuid
+       * @description An `available` file of the project in Loculus.
+       */
+      fileId: string;
+      /** @description The file's name when left out. */
+      title?: string;
+      tags?: components["schemas"]["Tag"][];
+    };
+    UpdateKnowledgeDocumentRequest: {
+      /** Format: uuid */
+      fileId: string;
+      title?: string;
+      tags?: components["schemas"]["Tag"][];
+    };
+    KnowledgeItemResponse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      organizationId: string;
+      /**
+       * Format: uuid
+       * @description The project it belongs to; null for a department's or the organization's item.
+       */
+      projectId: string | null;
+      /**
+       * Format: uuid
+       * @description The department it belongs to (seen by every project in it); null for a project's or the organization's item. Both null is the organization's (Episteme's only, for now), seen by every project and department.
+       */
+      departmentId: string | null;
+      type: components["schemas"]["KnowledgeItemType"];
+      title: string;
+      /** @description Markdown; for a document, empty (its text is in its chunks), except Episteme's, whose body is the published version's content. */
+      body: string;
+      /** @description A decision's rationale; null for anything else, or none given. */
+      rationale: string | null;
+      alternatives: components["schemas"]["DecisionAlternative"][];
+      status: components["schemas"]["KnowledgeItemStatus"];
+      version: number;
+      /** @description Grows with every change to the item (its content, status or supersession); its `ETag`, which `If-Match` is compared with. */
+      revision: number;
+      tags: string[];
+      references: components["schemas"]["KnowledgeReference"][];
+      source: components["schemas"]["KnowledgeSource"];
+      /** Format: uuid */
+      supersedes: string | null;
+      /** Format: uuid */
+      supersededBy: string | null;
+      /** Format: date */
+      reviewBy: string | null;
+      document: components["schemas"]["KnowledgeDocument"] | null;
+      createdBy: string;
+      updatedBy: string;
+      acceptedBy: string | null;
+      /** Format: date-time */
+      acceptedAt: string | null;
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+    };
+    KnowledgeItemPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["KnowledgeItemResponse"][];
+    };
+    KnowledgeItemVersionResponse: {
+      /** Format: uuid */
+      itemId: string;
+      version: number;
+      title: string;
+      body: string;
+      /** @description A decision's rationale; null for anything else, or none given. */
+      rationale: string | null;
+      alternatives: components["schemas"]["DecisionAlternative"][];
+      tags: string[];
+      references: components["schemas"]["KnowledgeReference"][];
+      document: components["schemas"]["KnowledgeDocumentFile"] | null;
+      createdBy: string;
+      createdAt: components["schemas"]["Timestamp"];
+    };
+    KnowledgeItemVersionPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["KnowledgeItemVersionResponse"][];
+    };
+    /** @description Relative to the repository's root, without `..`; a folder ends in `/`. */
+    RepositoryPath: string;
+    PutKnowledgeRepositoryRequest: {
+      paths: components["schemas"]["RepositoryPath"][];
+    };
+    KnowledgeRepositoryResponse: {
+      /**
+       * Format: uuid
+       * @description The repository link in Proxenos.
+       */
+      linkId: string;
+      /** Format: uuid */
+      organizationId: string;
+      /** Format: uuid */
+      projectId: string;
+      /** @description `owner/name`; null until it was first read. */
+      fullName: string | null;
+      /** @description What is indexed: folders (ending in `/`) and files. */
+      paths: string[];
+      /**
+       * @description `pending`: waiting to be read (again). `synced`: its documents
+       *     match `commit`; each is then indexed like any document (its
+       *     `document.indexing`). `failed`: it couldn't be read (`error`);
+       *     a push, `PUT` or `POST …/sync` tries again.
+       * @enum {string}
+       */
+      status: "pending" | "synced" | "failed";
+      /** @description The default branch's commit its documents were last read at. */
+      commit: string | null;
+      /** @description Its current documents. */
+      documentCount: number;
+      /** @description Files under its paths that aren't indexed (a type Seshat can't read, too large, or past the most per repository). */
+      skippedCount: number;
+      error: string | null;
+      /** Format: date-time */
+      syncedAt: string | null;
+      createdAt: components["schemas"]["Timestamp"];
+      updatedAt: components["schemas"]["Timestamp"];
+    };
+    KnowledgeRepositoryPage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["KnowledgeRepositoryResponse"][];
+    };
+    KnowledgePassage: {
+      /** @description Its place in the item, from 0. */
+      ordinal: number;
+      /** @description The item's version it belongs to. */
+      version: number;
+      text: string;
+    };
+    KnowledgePassagePage: components["schemas"]["PageMeta"] & {
+      items: components["schemas"]["KnowledgePassage"][];
+    };
+    SearchKnowledgeRequest: {
+      query: string;
+      types?: components["schemas"]["KnowledgeItemType"][];
+      /** @description Also proposed items, marked by their status. Default false. */
+      includeProposed?: boolean;
+      limit?: number;
+    };
+    KnowledgeSearchResult: {
+      item: components["schemas"]["KnowledgeItemResponse"];
+      /** @description The part that matched best (for a document, a chunk of its text). */
+      passage: string;
+      /** @description Higher is better; only comparable within one search. */
+      score: number;
+      /** @description How it matched; the passage shown is the better-ranked one. */
+      matchedBy: ("keyword" | "semantic")[];
+    };
+    KnowledgeSearchResponse: {
+      results: components["schemas"]["KnowledgeSearchResult"][];
+      /** @description Whether the query's embedding was compared with the passages'; false when search was by keyword only. */
+      semantic: boolean;
+    };
+    /** @description Pass as `cursor` to get the next page; `null` on the last page. */
+    NextCursor: string | null;
+    /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
+    ProblemFieldError: {
+      /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
+      pointer: string | null;
+      /** @description Name of the invalid query or path parameter. */
+      parameter: string | null;
+      /** @enum {string} */
+      code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
+      detail: string;
+    };
+  };
+  responses: {
+    /**
+     * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     *     access token (signature, issuer, audience, expiry).
+     */
+    Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `FORBIDDEN`: the token is valid but lacks the permission
+     *     (`x-permission` on the operation). Another organization's resources
+     *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     *     Polis revoked or changed its principal's access in the
+     *     organization; get a fresh token and try again.
+     */
+    Forbidden: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    ValidationError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content?: never;
+    };
+    /** @description `NOT_FOUND`: the resource doesn't exist. */
+    NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `UNAVAILABLE`: a service this request depends on can't be reached
+     *     right now. Safe to retry, after `Retry-After`.
+     */
+    Unavailable: {
+      headers: {
+        "Retry-After": components["headers"]["RetryAfter"];
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
+    DomainError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["DomainProblem"];
+      };
+    };
+    /**
+     * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     *     `INVALID_CURSOR`.
+     */
+    BadRequest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /**
+     * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     *     `version`; someone changed it since it was read. Read it again and
+     *     retry.
+     */
+    VersionMismatch: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+  };
+  parameters: {
+    OrganizationId: string;
+    ProjectId: string;
+    /** @description A department of the organization in Polis. */
+    DepartmentId: string;
+    ItemId: string;
+    /** @description The repository link's ID in Proxenos. */
+    LinkId: string;
+    /** @description Page size. */
+    Limit: number;
+    /**
+     * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+     *     the first page. A cursor only works with the filters it was made with
+     *     (otherwise `400 INVALID_CURSOR`).
+     */
+    Cursor: string;
+    /**
+     * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+     *     or a bare `3` too, `*` for any). The change is refused with
+     *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+     *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+     */
+    IfMatch: string;
+  };
+  requestBodies: never;
+  headers: {
+    /**
+     * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+     *     and every `503` (5 seconds unless the service knows better).
+     */
+    RetryAfter: number;
+    /**
+     * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+     *     on a change (`docs/api.md`, Optimistic concurrency).
+     */
+    ETag: string;
+    /**
+     * @description Where the created resource is (a path under `/v1`, e.g.
+     *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+     *     every `201` that created a resource a client can read back.
+     */
+    Location: string;
+  };
+  pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+  listKnowledgeItems: {
     parameters: {
-        OrganizationId: string;
-        ProjectId: string;
-        /** @description A department of the organization in Polis. */
-        DepartmentId: string;
-        ItemId: string;
-        /** @description The repository link's ID in Proxenos. */
-        LinkId: string;
+      query?: {
         /** @description Page size. */
-        Limit: number;
+        limit?: components["parameters"]["Limit"];
         /**
          * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
          *     the first page. A cursor only works with the filters it was made with
          *     (otherwise `400 INVALID_CURSOR`).
          */
-        Cursor: string;
+        cursor?: components["parameters"]["Cursor"];
+        type?: components["schemas"]["KnowledgeItemType"];
+        status?: components["schemas"]["KnowledgeItemStatus"];
+        /** @description Only items proposed in this session (`source.sessionId`). */
+        sessionId?: string;
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  createKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateKnowledgeItemRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  getKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  updateKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
         /**
          * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
          *     or a bare `3` too, `*` for any). The change is refused with
          *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
          *     out to skip the check (`docs/api.md`, Optimistic concurrency).
          */
-        IfMatch: string;
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    requestBodies: never;
-    headers: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateKnowledgeItemRequest"];
+      };
+    };
+    responses: {
+      /** @description The new version */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  listKnowledgeItemVersions: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
         /**
-         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
-         *     and every `503` (5 seconds unless the service knows better).
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
          */
-        RetryAfter: number;
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemVersionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  listKnowledgeItemPassages: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
         /**
-         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
-         *     on a change (`docs/api.md`, Optimistic concurrency).
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
          */
-        ETag: string;
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description In order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgePassagePage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  acceptKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
         /**
-         * @description Where the created resource is (a path under `/v1`, e.g.
-         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
-         *     every `201` that created a resource a client can read back.
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
          */
-        Location: string;
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    pathItems: never;
-}
-export type $defs = Record<string, never>;
-export interface operations {
-    listKnowledgeItems: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-                type?: components["schemas"]["KnowledgeItemType"];
-                status?: components["schemas"]["KnowledgeItemStatus"];
-                /** @description Only items proposed in this session (`source.sessionId`). */
-                sessionId?: string;
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
     };
-    createKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateKnowledgeItemRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  rejectKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    getKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
     };
-    updateKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateKnowledgeItemRequest"];
-            };
-        };
-        responses: {
-            /** @description The new version */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  retireKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    listKnowledgeItemVersions: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemVersionPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
     };
-    listKnowledgeItemPassages: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description In order */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgePassagePage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  createKnowledgeDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    acceptKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateKnowledgeDocumentRequest"];
+      };
     };
-    rejectKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    retireKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  updateKnowledgeDocument: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
     };
-    createKnowledgeDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateKnowledgeDocumentRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateKnowledgeDocumentRequest"];
+      };
     };
-    updateKnowledgeDocument: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description The new version */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateKnowledgeDocumentRequest"];
-            };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
         };
-        responses: {
-            /** @description The new version */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
     };
-    listKnowledgeRepositories: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeRepositoryPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  listKnowledgeRepositories: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    getKnowledgeRepository: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                /** @description The repository link's ID in Proxenos. */
-                linkId: components["parameters"]["LinkId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeRepositoryResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeRepositoryPage"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    putKnowledgeRepository: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                /** @description The repository link's ID in Proxenos. */
-                linkId: components["parameters"]["LinkId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PutKnowledgeRepositoryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeRepositoryResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  getKnowledgeRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        /** @description The repository link's ID in Proxenos. */
+        linkId: components["parameters"]["LinkId"];
+      };
+      cookie?: never;
     };
-    deleteKnowledgeRepository: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                /** @description The repository link's ID in Proxenos. */
-                linkId: components["parameters"]["LinkId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Stopped */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeRepositoryResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    syncKnowledgeRepository: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-                /** @description The repository link's ID in Proxenos. */
-                linkId: components["parameters"]["LinkId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeRepositoryResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  putKnowledgeRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        /** @description The repository link's ID in Proxenos. */
+        linkId: components["parameters"]["LinkId"];
+      };
+      cookie?: never;
     };
-    searchKnowledge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                projectId: components["parameters"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchKnowledgeRequest"];
-            };
-        };
-        responses: {
-            /** @description Best first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeSearchResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PutKnowledgeRepositoryRequest"];
+      };
     };
-    listDepartmentKnowledgeItems: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-                type?: components["schemas"]["KnowledgeItemType"];
-                status?: components["schemas"]["KnowledgeItemStatus"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeRepositoryResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    createDepartmentKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateKnowledgeItemRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    Location: components["headers"]["Location"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  deleteKnowledgeRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        /** @description The repository link's ID in Proxenos. */
+        linkId: components["parameters"]["LinkId"];
+      };
+      cookie?: never;
     };
-    getDepartmentKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description Stopped */
+      204: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    updateDepartmentKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateKnowledgeItemRequest"];
-            };
-        };
-        responses: {
-            /** @description The new version */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  syncKnowledgeRepository: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+        /** @description The repository link's ID in Proxenos. */
+        linkId: components["parameters"]["LinkId"];
+      };
+      cookie?: never;
     };
-    listDepartmentKnowledgeItemVersions: {
-        parameters: {
-            query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
-                /**
-                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-                 *     the first page. A cursor only works with the filters it was made with
-                 *     (otherwise `400 INVALID_CURSOR`).
-                 */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Newest first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemVersionPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeRepositoryResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
     };
-    acceptDepartmentKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+  };
+  searchKnowledge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        projectId: components["parameters"]["ProjectId"];
+      };
+      cookie?: never;
     };
-    rejectDepartmentKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SearchKnowledgeRequest"];
+      };
     };
-    retireDepartmentKnowledgeItem: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-                 *     or a bare `3` too, `*` for any). The change is refused with
-                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-                 */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
+    responses: {
+      /** @description Best first */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeItemResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["DomainError"];
-            412: components["responses"]["VersionMismatch"];
-            503: components["responses"]["Unavailable"];
+        content: {
+          "application/json": components["schemas"]["KnowledgeSearchResponse"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
-    searchDepartmentKnowledge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: components["parameters"]["OrganizationId"];
-                /** @description A department of the organization in Polis. */
-                departmentId: components["parameters"]["DepartmentId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchKnowledgeRequest"];
-            };
-        };
-        responses: {
-            /** @description Best first */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeSearchResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
+  };
+  listDepartmentKnowledgeItems: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        cursor?: components["parameters"]["Cursor"];
+        type?: components["schemas"]["KnowledgeItemType"];
+        status?: components["schemas"]["KnowledgeItemStatus"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+      };
+      cookie?: never;
     };
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  createDepartmentKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateKnowledgeItemRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          Location: components["headers"]["Location"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  getDepartmentKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  updateDepartmentKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateKnowledgeItemRequest"];
+      };
+    };
+    responses: {
+      /** @description The new version */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  listDepartmentKnowledgeItemVersions: {
+    parameters: {
+      query?: {
+        /** @description Page size. */
+        limit?: components["parameters"]["Limit"];
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        cursor?: components["parameters"]["Cursor"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemVersionPage"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  acceptDepartmentKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  rejectDepartmentKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  retireDepartmentKnowledgeItem: {
+    parameters: {
+      query?: never;
+      header?: {
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        "If-Match"?: components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+        itemId: components["parameters"]["ItemId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeItemResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["DomainError"];
+      412: components["responses"]["VersionMismatch"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  searchDepartmentKnowledge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        /** @description A department of the organization in Polis. */
+        departmentId: components["parameters"]["DepartmentId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SearchKnowledgeRequest"];
+      };
+    };
+    responses: {
+      /** @description Best first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["KnowledgeSearchResponse"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
 }

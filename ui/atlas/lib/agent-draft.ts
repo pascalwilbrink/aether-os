@@ -57,7 +57,10 @@ export interface AgentDraft {
 export type Vocabulary = "none" | "tools" | "brief" | "glossary";
 
 /** Each setting in words, for the form and the version's page. */
-export const VOCABULARY_LABELS: Record<Vocabulary, { title: string; detail: string }> = {
+export const VOCABULARY_LABELS: Record<
+  Vocabulary,
+  { title: string; detail: string }
+> = {
   tools: {
     title: "Look terms up",
     detail: "The define_term and related_concepts tools (the default)",
@@ -98,11 +101,15 @@ export const emptyDraft = (): AgentDraft => ({
 });
 
 /** A first draft of the instructions, from the name, description and purpose. */
-export function defaultInstructions(draft: Pick<AgentDraft, "name" | "description" | "purpose">) {
+export function defaultInstructions(
+  draft: Pick<AgentDraft, "name" | "description" | "purpose">,
+) {
   const parts = [
     `You are ${draft.name.trim() || "an agent"} of this organization.`,
     draft.description.trim(),
-    draft.purpose.trim() ? `You're responsible for: ${draft.purpose.trim()}` : "",
+    draft.purpose.trim()
+      ? `You're responsible for: ${draft.purpose.trim()}`
+      : "",
   ].filter(Boolean);
   return parts.join("\n\n");
 }
@@ -123,8 +130,10 @@ const hostsOf = (text: string) => [
 export function stepError(draft: AgentDraft, step: AgentStep): string | null {
   if (step === "identity") {
     if (!draft.name.trim()) return "Give the agent a name.";
-    if (draft.name.trim().length > 200) return "The name is at most 200 characters.";
-    if (draft.description.length > 2000) return "The description is at most 2000 characters.";
+    if (draft.name.trim().length > 200)
+      return "The name is at most 200 characters.";
+    if (draft.description.length > 2000)
+      return "The description is at most 2000 characters.";
   }
   if (step === "configuration") {
     const slash = draft.model.indexOf("/");
@@ -132,15 +141,18 @@ export function stepError(draft: AgentDraft, step: AgentStep): string | null {
     if (!draft.instructions.trim()) return "Write the agent's instructions.";
     if (draft.temperature.trim()) {
       const t = Number(draft.temperature);
-      if (!Number.isFinite(t) || t < 0 || t > 2) return "Temperature is a number from 0 to 2.";
+      if (!Number.isFinite(t) || t < 0 || t > 2)
+        return "Temperature is a number from 0 to 2.";
     }
     if (draft.maxTokens.trim()) {
       const n = Number(draft.maxTokens);
-      if (!Number.isInteger(n) || n < 1) return "Max tokens is a whole number above 0.";
+      if (!Number.isInteger(n) || n < 1)
+        return "Max tokens is a whole number above 0.";
     }
     if (draft.maxSteps.trim()) {
       const n = Number(draft.maxSteps);
-      if (!Number.isInteger(n) || n < 1 || n > 200) return "Steps are a whole number from 1 to 200.";
+      if (!Number.isInteger(n) || n < 1 || n > 200)
+        return "Steps are a whole number from 1 to 200.";
     }
     if (draft.sandboxRequired) {
       for (const [text, what, least] of [
@@ -155,9 +167,13 @@ export function stepError(draft: AgentDraft, step: AgentStep): string | null {
       }
     }
     if (draft.networkAccess === "restricted") {
-      if (!draft.sandboxRequired) return "Network access is for a sandbox: require one, or choose no network.";
-      const invalid = hostsOf(draft.allowedHosts).find((host) => !HOST.test(host));
-      if (invalid) return `"${invalid}" isn't a host name (e.g. api.example.com, or *.example.com).`;
+      if (!draft.sandboxRequired)
+        return "Network access is for a sandbox: require one, or choose no network.";
+      const invalid = hostsOf(draft.allowedHosts).find(
+        (host) => !HOST.test(host),
+      );
+      if (invalid)
+        return `"${invalid}" isn't a host name (e.g. api.example.com, or *.example.com).`;
     }
   }
   return null;
@@ -165,14 +181,23 @@ export function stepError(draft: AgentDraft, step: AgentStep): string | null {
 
 /** The first step with something missing, or null when all are done. */
 export function firstIncompleteStep(draft: AgentDraft): AgentStep | null {
-  return AGENT_STEPS.map((s) => s.key).find((step) => stepError(draft, step) !== null) ?? null;
+  return (
+    AGENT_STEPS.map((s) => s.key).find(
+      (step) => stepError(draft, step) !== null,
+    ) ?? null
+  );
 }
 
 export interface AgentRequest {
   agent: { name: string; description: string };
   version: {
     instructions: string;
-    model: { provider: string; model: string; temperature?: number; maxTokens?: number };
+    model: {
+      provider: string;
+      model: string;
+      temperature?: number;
+      maxTokens?: number;
+    };
     capabilities: string[];
     tools: { name: string; enabled: boolean }[];
     skills: { name: string; version: string; enabled: boolean }[];
@@ -198,7 +223,8 @@ export function agentRequest(
   draft: AgentDraft,
 ): { request: AgentRequest } | { error: string; step: AgentStep } {
   const incomplete = firstIncompleteStep(draft);
-  if (incomplete) return { error: stepError(draft, incomplete)!, step: incomplete };
+  if (incomplete)
+    return { error: stepError(draft, incomplete)!, step: incomplete };
   const slash = draft.model.indexOf("/");
   const model: AgentRequest["version"]["model"] = {
     provider: draft.model.slice(0, slash),
@@ -218,8 +244,10 @@ export function agentRequest(
       runtime.networkAccess = "restricted";
       runtime.allowedHosts = hostsOf(draft.allowedHosts);
     }
-    if (draft.sandboxImage.trim()) runtime.sandboxImage = draft.sandboxImage.trim();
-    if (draft.sandboxMemoryMb.trim()) runtime.sandboxMemoryMb = Number(draft.sandboxMemoryMb);
+    if (draft.sandboxImage.trim())
+      runtime.sandboxImage = draft.sandboxImage.trim();
+    if (draft.sandboxMemoryMb.trim())
+      runtime.sandboxMemoryMb = Number(draft.sandboxMemoryMb);
     if (draft.sandboxWorkspaceMb.trim()) {
       runtime.sandboxWorkspaceMb = Number(draft.sandboxWorkspaceMb);
     }
@@ -230,11 +258,18 @@ export function agentRequest(
       version: {
         instructions: draft.instructions.trim(),
         model,
-        capabilities: [...new Set(draft.capabilities.map((c) => c.trim()).filter(Boolean))],
-        tools: [...new Set(draft.toolServers)].map((name) => ({ name, enabled: true })),
+        capabilities: [
+          ...new Set(draft.capabilities.map((c) => c.trim()).filter(Boolean)),
+        ],
+        tools: [...new Set(draft.toolServers)].map((name) => ({
+          name,
+          enabled: true,
+        })),
         skills: draft.skills.map((skill) => ({ ...skill, enabled: true })),
         runtime,
-        ...(draft.policySetVersionId ? { policySetVersionId: draft.policySetVersionId } : {}),
+        ...(draft.policySetVersionId
+          ? { policySetVersionId: draft.policySetVersionId }
+          : {}),
       },
       publish: draft.publish,
     },
@@ -246,7 +281,12 @@ export function draftFromVersion(
   agent: { name: string; description: string },
   version: {
     instructions: string;
-    model: { provider: string; model: string; temperature?: number; maxTokens?: number };
+    model: {
+      provider: string;
+      model: string;
+      temperature?: number;
+      maxTokens?: number;
+    };
     capabilities: string[];
     tools: { name: string; enabled: boolean }[];
     skills: { name: string; version: string; enabled: boolean }[];
@@ -264,7 +304,11 @@ export function draftFromVersion(
     policySetVersionId?: string | null;
   } | null,
 ): AgentDraft {
-  const draft = { ...emptyDraft(), name: agent.name, description: agent.description };
+  const draft = {
+    ...emptyDraft(),
+    name: agent.name,
+    description: agent.description,
+  };
   if (!version) return draft;
   return {
     ...draft,
@@ -284,7 +328,9 @@ export function draftFromVersion(
     policySetVersionId: version.policySetVersionId ?? null,
     capabilities: version.capabilities,
     toolServers: version.tools.filter((t) => t.enabled).map((t) => t.name),
-    skills: version.skills.filter((s) => s.enabled).map(({ name, version }) => ({ name, version })),
+    skills: version.skills
+      .filter((s) => s.enabled)
+      .map(({ name, version }) => ({ name, version })),
   };
 }
 
@@ -314,7 +360,11 @@ export function editPlan(
     const result = agentRequest(draft);
     return "request" in result ? JSON.stringify(result.request.version) : null;
   };
-  const newVersion = currentStatus === null || versionOf(current) !== versionOf(edited);
-  const publishCurrent = !newVersion && edited.publish && currentStatus === "draft";
-  return rename || newVersion || publishCurrent ? { rename, newVersion, publishCurrent } : null;
+  const newVersion =
+    currentStatus === null || versionOf(current) !== versionOf(edited);
+  const publishCurrent =
+    !newVersion && edited.publish && currentStatus === "draft";
+  return rename || newVersion || publishCurrent
+    ? { rename, newVersion, publishCurrent }
+    : null;
 }

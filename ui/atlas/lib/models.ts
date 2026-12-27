@@ -33,7 +33,9 @@ interface UsageLike {
 }
 
 const byModel = (usage: UsageLike[]) =>
-  new Map(usage.flatMap((item) => (item.group ? [[item.group, item] as const] : [])));
+  new Map(
+    usage.flatMap((item) => (item.group ? [[item.group, item] as const] : [])),
+  );
 
 export function modelRows(
   models: {
@@ -50,13 +52,22 @@ export function modelRows(
   today: UsageLike[],
   month: UsageLike[],
   /** Each active agent's published model. */
-  agentModels: { agentId: string; name: string; provider: string; model: string }[],
+  agentModels: {
+    agentId: string;
+    name: string;
+    provider: string;
+    model: string;
+  }[],
 ): ModelRow[] {
   const todayBy = byModel(today);
   const monthBy = byModel(month);
   const cost = (item: UsageLike | undefined) =>
     item?.costUsd == null ? null : Number(item.costUsd);
-  const order: Record<Status, number> = { active: 0, deprecated: 1, retired: 2 };
+  const order: Record<Status, number> = {
+    active: 0,
+    deprecated: 1,
+    retired: 2,
+  };
   return models
     .map((model) => {
       const key = `${model.provider}/${model.model}`;
@@ -75,7 +86,9 @@ export function modelRows(
         costMonth: cost(monthBy.get(key)),
         callsMonth: monthBy.get(key)?.modelCalls ?? 0,
         agents: agentModels
-          .filter((a) => a.provider === model.provider && a.model === model.model)
+          .filter(
+            (a) => a.provider === model.provider && a.model === model.model,
+          )
           .map((a) => ({ id: a.agentId, name: a.name })),
       };
     })
@@ -102,7 +115,9 @@ export function filterModels(
       (provider === "all" || row.provider === provider) &&
       (status === "all" || row.status === status) &&
       (needle === "" ||
-        [row.name, row.model, row.provider].some((text) => text.toLowerCase().includes(needle))),
+        [row.name, row.model, row.provider].some((text) =>
+          text.toLowerCase().includes(needle),
+        )),
   );
 }
 
@@ -111,13 +126,24 @@ export interface ProviderRow {
   models: number;
   /** The organization's own key (its last characters), else the platform's. */
   key:
-    | { kind: "organization"; hint: string | null; baseUrl: string | null; updatedAt: string }
+    | {
+        kind: "organization";
+        hint: string | null;
+        baseUrl: string | null;
+        updatedAt: string;
+      }
     | { kind: "platform" };
   /** Agents with a key of their own for it. */
   agentKeys: number;
 }
 
-export const PROVIDERS = ["anthropic", "openai", "google", "mistral", "ollama"] as const;
+export const PROVIDERS = [
+  "anthropic",
+  "openai",
+  "google",
+  "mistral",
+  "ollama",
+] as const;
 
 export const PROVIDER_LABEL: Record<string, string> = {
   anthropic: "Anthropic",
@@ -127,7 +153,8 @@ export const PROVIDER_LABEL: Record<string, string> = {
   ollama: "Ollama",
 };
 
-export const providerLabel = (provider: string) => PROVIDER_LABEL[provider] ?? provider;
+export const providerLabel = (provider: string) =>
+  PROVIDER_LABEL[provider] ?? provider;
 
 /** Each provider Pylon can call: its active models and which key its calls use. */
 export function providerRows(
@@ -141,21 +168,34 @@ export function providerRows(
   models: { provider: string; status: Status }[],
 ): ProviderRow[] {
   return PROVIDERS.map((provider) => {
-    const own = keys.find((k) => k.provider === provider && k.scope === "organization");
+    const own = keys.find(
+      (k) => k.provider === provider && k.scope === "organization",
+    );
     return {
       provider,
-      models: models.filter((m) => m.provider === provider && m.status === "active").length,
+      models: models.filter(
+        (m) => m.provider === provider && m.status === "active",
+      ).length,
       key: own
-        ? { kind: "organization" as const, hint: own.hint, baseUrl: own.baseUrl, updatedAt: own.updatedAt }
+        ? {
+            kind: "organization" as const,
+            hint: own.hint,
+            baseUrl: own.baseUrl,
+            updatedAt: own.updatedAt,
+          }
         : { kind: "platform" as const },
-      agentKeys: keys.filter((k) => k.provider === provider && k.scope === "agent").length,
+      agentKeys: keys.filter(
+        (k) => k.provider === provider && k.scope === "agent",
+      ).length,
     };
   });
 }
 
 export function modelTotals(rows: ModelRow[], providers: ProviderRow[]) {
   const sum = (values: (number | null)[]) =>
-    values.some((v) => v !== null) ? values.reduce<number>((total, v) => total + (v ?? 0), 0) : null;
+    values.some((v) => v !== null)
+      ? values.reduce<number>((total, v) => total + (v ?? 0), 0)
+      : null;
   return {
     active: rows.filter((row) => row.status === "active").length,
     ownKeys: providers.filter((p) => p.key.kind === "organization").length,
@@ -174,7 +214,8 @@ export function usd(amount: number | null): string {
 /** "200K", "1M", "8,192". */
 export function tokens(count: number | null): string {
   if (count === null) return "—";
-  if (count >= 1_000_000 && count % 1_000_000 === 0) return `${count / 1_000_000}M`;
+  if (count >= 1_000_000 && count % 1_000_000 === 0)
+    return `${count / 1_000_000}M`;
   if (count >= 1000 && count % 1000 === 0) return `${count / 1000}K`;
   return count.toLocaleString("en-US");
 }

@@ -50,7 +50,11 @@ async function agentModels(token: string, organizationId: string) {
     );
     return await Promise.all(
       agents.map(async (agent) => {
-        const versions = await listAgentVersions(token, organizationId, agent.id);
+        const versions = await listAgentVersions(
+          token,
+          organizationId,
+          agent.id,
+        );
         const published = versions.find((v) => v.id === agent.latestVersionId);
         return published
           ? [{ agentId: agent.id, name: agent.name, ...published.model }]
@@ -70,7 +74,9 @@ async function Content({ params }: Pick<Props, "params">) {
     orgPath(organizationId, "/models"),
   );
   const now = new Date();
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const today = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
   const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   // Pylon is this page's source: if it doesn't answer, the error page says so.
   const [models, keys, usageToday, usageMonth, agents] = await Promise.all([
@@ -92,18 +98,34 @@ async function Content({ params }: Pick<Props, "params">) {
       value: `${totals.ownKeys} of ${providers.length}`,
       title: "The others use the platform's key",
     },
-    { label: "Cost today", value: usd(totals.costToday), title: "Since midnight UTC" },
-    { label: "Cost this month", value: usd(totals.costMonth), title: "Since the 1st, UTC" },
+    {
+      label: "Cost today",
+      value: usd(totals.costToday),
+      title: "Since midnight UTC",
+    },
+    {
+      label: "Cost this month",
+      value: usd(totals.costMonth),
+      title: "Since the 1st, UTC",
+    },
   ];
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
-        <Link href={orgPath(organizationId)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center gap-2 text-sm text-zinc-500"
+      >
+        <Link
+          href={orgPath(organizationId)}
+          className="hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
           Platform
         </Link>
         <span className="text-zinc-300 dark:text-zinc-700">/</span>
-        <span className="text-zinc-900 dark:text-zinc-100">Models &amp; providers</span>
+        <span className="text-zinc-900 dark:text-zinc-100">
+          Models &amp; providers
+        </span>
       </nav>
 
       <header className="flex flex-wrap items-end justify-between gap-6">
@@ -112,7 +134,8 @@ async function Content({ params }: Pick<Props, "params">) {
             Models &amp; providers
           </h1>
           <p className="mt-2 text-zinc-500">
-            Model availability, prices and usage metering from Pylon, the model gateway.
+            Model availability, prices and usage metering from Pylon, the model
+            gateway.
           </p>
         </div>
         <a
@@ -139,29 +162,44 @@ async function Content({ params }: Pick<Props, "params">) {
         ))}
       </div>
 
-      <ModelsTable rows={rows} agentsBase={orgPath(organizationId, "/agents")} />
+      <ModelsTable
+        rows={rows}
+        agentsBase={orgPath(organizationId, "/agents")}
+      />
       {agents === null ? (
         <p className="text-sm text-zinc-500">
-          Agora can&apos;t be reached right now, so which agents use each model isn&apos;t shown.
+          Agora can&apos;t be reached right now, so which agents use each model
+          isn&apos;t shown.
         </p>
       ) : null}
 
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50" />}>
+      <Suspense
+        fallback={
+          <div className="h-64 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50" />
+        }
+      >
         <BudgetPanel token={token} organizationId={organizationId} />
       </Suspense>
 
       <section id="providers" className="scroll-mt-6 space-y-3">
         <div>
-          <h2 className="font-medium text-zinc-900 dark:text-zinc-100">Providers</h2>
+          <h2 className="font-medium text-zinc-900 dark:text-zinc-100">
+            Providers
+          </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            Every model call goes through Pylon with a key: the agent&apos;s own (set on its page in Iris),
-            else the organization&apos;s, else the platform&apos;s. Keys are stored in OpenBao and never shown
-            again: only their last characters, to tell them apart.
+            Every model call goes through Pylon with a key: the agent&apos;s own
+            (set on its page in Iris), else the organization&apos;s, else the
+            platform&apos;s. Keys are stored in OpenBao and never shown again:
+            only their last characters, to tell them apart.
           </p>
         </div>
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {providers.map((provider) => (
-            <ProviderCard key={provider.provider} organizationId={organizationId} provider={provider} />
+            <ProviderCard
+              key={provider.provider}
+              organizationId={organizationId}
+              provider={provider}
+            />
           ))}
         </ul>
       </section>
@@ -169,7 +207,13 @@ async function Content({ params }: Pick<Props, "params">) {
   );
 }
 
-function ProviderCard({ organizationId, provider }: { organizationId: string; provider: ProviderRow }) {
+function ProviderCard({
+  organizationId,
+  provider,
+}: {
+  organizationId: string;
+  provider: ProviderRow;
+}) {
   const own = provider.key.kind === "organization" ? provider.key : null;
   const name = providerLabel(provider.provider);
   const selfHosted = isSelfHosted(provider.provider);
@@ -183,7 +227,9 @@ function ProviderCard({ organizationId, provider }: { organizationId: string; pr
           <KeyIcon
             width={16}
             height={16}
-            className={own ? "text-emerald-500" : "text-zinc-400 dark:text-zinc-600"}
+            className={
+              own ? "text-emerald-500" : "text-zinc-400 dark:text-zinc-600"
+            }
           />
         </div>
         <p className="mt-2 text-sm text-zinc-500">
@@ -207,14 +253,22 @@ function ProviderCard({ organizationId, provider }: { organizationId: string; pr
       </div>
       <div className="mt-auto space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <KeyForm
-          action={setModelKeyAction.bind(null, organizationId, provider.provider)}
+          action={setModelKeyAction.bind(
+            null,
+            organizationId,
+            provider.provider,
+          )}
           label={selfHosted ? `${name} API key (optional)` : `${name} API key`}
           replacing={own !== null}
           baseUrl={selfHosted ? (own?.baseUrl ?? "") : undefined}
         />
         {own ? (
           <ActionButton
-            action={deleteModelKeyAction.bind(null, organizationId, provider.provider)}
+            action={deleteModelKeyAction.bind(
+              null,
+              organizationId,
+              provider.provider,
+            )}
             label={selfHosted ? "Remove server" : "Remove key"}
             pendingLabel="Removing…"
             danger

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -70,6 +70,7 @@ tags:
   - name: templates
   - name: starter-kits
   - name: shared
+  - name: shares
   - name: validations
   - name: rendering
 
@@ -767,6 +768,330 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/organizations/{organizationId}/templates/{templateId}/shares:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
+    post:
+      tags: [shares]
+      operationId: shareTemplate
+      x-permission: "`org:template:publish`"
+      description: |
+        Offers the template to another organization (`../docs/archeion.md`,
+        Sharing between organizations): a share, `offered`, until that
+        organization accepts or declines it. The template must be active
+        (`CATALOG_ARCHIVED`); the organization one Polis knows (`404`), not
+        this one (`400`). Offering again returns the share as it is, a
+        revoked one reopened as `offered` (`201`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCatalogShareRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Offered already (or accepted, or declined)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "201":
+          description: Offered
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    get:
+      tags: [shares]
+      operationId: listTemplateShares
+      x-permission: "`org:template:read`"
+      description: Its shares, newest first, revoked ones included.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogSharePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/templates/{templateId}/shares/{shareId}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/TemplateId"
+      - $ref: "#/components/parameters/ShareId"
+    post:
+      tags: [shares]
+      operationId: revokeTemplateShare
+      x-permission: "`org:template:publish`"
+      description: |
+        Ends the share, whatever its status: the other organization no
+        longer sees the template or composes its versions. Revoking a revoked
+        one returns it unchanged.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Revoked
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/StarterKitId"
+    post:
+      tags: [shares]
+      operationId: shareStarterKit
+      x-permission: "`org:template:publish`"
+      description: |
+        Offers the starter kit to another organization (`../docs/archeion.md`,
+        Sharing between organizations): a share, `offered`, until that
+        organization accepts or declines it. The starter kit must be active
+        (`CATALOG_ARCHIVED`); the organization one Polis knows (`404`), not
+        this one (`400`). Offering again returns the share as it is, a
+        revoked one reopened as `offered` (`201`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCatalogShareRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Offered already (or accepted, or declined)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "201":
+          description: Offered
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    get:
+      tags: [shares]
+      operationId: listStarterKitShares
+      x-permission: "`org:template:read`"
+      description: Its shares, newest first, revoked ones included.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogSharePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares/{shareId}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/StarterKitId"
+      - $ref: "#/components/parameters/ShareId"
+    post:
+      tags: [shares]
+      operationId: revokeStarterKitShare
+      x-permission: "`org:template:publish`"
+      description: |
+        Ends the share, whatever its status: the other organization no
+        longer sees the starter kit or composes its versions. Revoking a revoked
+        one returns it unchanged.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Revoked
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/catalog-shares:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [shares]
+      operationId: listCatalogShares
+      x-permission: "`org:template:read`"
+      description: |
+        Templates and starter kits other organizations offered this one,
+        newest first; revoked shares left out.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/CatalogShareStatus" }
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/CatalogKindName" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogSharePage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+
+  /v1/organizations/{organizationId}/catalog-shares/{shareId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ShareId"
+    get:
+      tags: [shares]
+      operationId: getCatalogShare
+      x-permission: "`org:template:read`"
+      description: One offered to this organization (a revoked one is a 404).
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/catalog-shares/{shareId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ShareId"
+    post:
+      tags: [shares]
+      operationId: acceptCatalogShare
+      x-permission: "`org:template:publish`"
+      description: |
+        Accepts an offered (or declined) share: its versions compose here,
+        and its name resolves after the organization's own items. Refused
+        when another accepted share has the same kind and name
+        (`CATALOG_SHARE_NAME_TAKEN`). Accepting an accepted one returns it.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Accepted
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/catalog-shares/{shareId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ShareId"
+    post:
+      tags: [shares]
+      operationId: declineCatalogShare
+      x-permission: "`org:template:publish`"
+      description: |
+        Declines an offered share, or stops using an accepted one: its
+        versions no longer compose here. Declining a declined one returns
+        it.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Declined
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogShareResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/catalog-shares/{shareId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ShareId"
+    get:
+      tags: [shares]
+      operationId: listCatalogShareVersions
+      x-permission: "`org:template:read`"
+      description: |
+        The shared item's published and deprecated versions, newest first,
+        while the share is offered or accepted (declined: a 404).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharedVersionPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/catalog-shares/{shareId}/versions/{versionId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ShareId"
+      - $ref: "#/components/parameters/VersionId"
+    get:
+      tags: [shares]
+      operationId: getCatalogShareVersion
+      x-permission: "`org:template:read`"
+      description: One of them; a draft is a 404.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharedVersionResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/shared/templates:
     get:
       tags: [shared]
@@ -1179,6 +1504,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ShareId:
+      name: shareId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
     Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
     StatusFilter:
@@ -1249,6 +1579,7 @@ components:
         - CATALOG_ARCHIVED
         - CATALOG_DRAFT_EXISTS
         - CATALOG_NAME_TAKEN
+        - CATALOG_SHARE_NAME_TAKEN
         - CATALOG_VERSION_INVALID_TRANSITION
         - CATALOG_VERSION_NOT_DRAFT
         - CATALOG_VERSION_TAKEN
@@ -2242,3 +2573,132 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/StarterKitVersionResponse" }
+    # ---------- shares between organizations ----------
+    CatalogKindName:
+      type: string
+      enum: [template, starter-kit]
+    CatalogShareStatus:
+      type: string
+      description: "`offered` (waiting for the other organization), `accepted`, `declined` (by the other organization), `revoked` (by the owner, final)."
+      enum: [offered, accepted, declined, revoked]
+    CreateCatalogShareRequest:
+      type: object
+      additionalProperties: false
+      required: [organizationId]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          description: The organization it's offered to.
+    SharedItemSummary:
+      type: object
+      description: The shared template or starter kit as it is now.
+      required:
+        [
+          displayName,
+          description,
+          category,
+          tags,
+          templateType,
+          status,
+          latestVersion,
+        ]
+      properties:
+        displayName: { type: string }
+        description: { type: string }
+        category: { type: [string, "null"] }
+        tags:
+          type: array
+          items: { type: string }
+        templateType:
+          description: A template's type; null for a starter kit.
+          oneOf:
+            - $ref: "#/components/schemas/TemplateType"
+            - type: "null"
+        status: { $ref: "#/components/schemas/CatalogStatus" }
+        latestVersion:
+          oneOf:
+            - $ref: "#/components/schemas/VersionRef"
+            - type: "null"
+    CatalogShareResponse:
+      type: object
+      required:
+        [
+          id,
+          kind,
+          itemId,
+          name,
+          item,
+          ownerOrganizationId,
+          ownerOrganizationName,
+          organizationId,
+          organizationName,
+          status,
+          offeredBy,
+          offeredAt,
+          decidedBy,
+          decidedAt,
+          revokedAt,
+          version,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CatalogKindName" }
+        itemId: { type: string, format: uuid }
+        name: { $ref: "#/components/schemas/CatalogName" }
+        item: { $ref: "#/components/schemas/SharedItemSummary" }
+        ownerOrganizationId:
+          type: string
+          format: uuid
+          description: The organization whose item it is.
+        ownerOrganizationName:
+          type: string
+          description: Its name when it was offered.
+        organizationId:
+          type: string
+          format: uuid
+          description: The organization it's offered to.
+        organizationName:
+          type: string
+          description: Its name when it was offered.
+        status: { $ref: "#/components/schemas/CatalogShareStatus" }
+        offeredBy: { type: string }
+        offeredAt: { $ref: "#/components/schemas/Timestamp" }
+        decidedBy:
+          type: [string, "null"]
+          description: Who accepted or declined it last.
+        decidedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        revokedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        version:
+          type: integer
+          minimum: 1
+          description: Grows with every change to the share; its `ETag`.
+    CatalogSharePage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/CatalogShareResponse" }
+    SharedVersionResponse:
+      description: A version of the shared item, as its owner reads it.
+      oneOf:
+        - $ref: "#/components/schemas/TemplateVersionResponse"
+        - $ref: "#/components/schemas/StarterKitVersionResponse"
+    SharedVersionPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/SharedVersionResponse" }

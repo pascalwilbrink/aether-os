@@ -34,11 +34,24 @@ export async function Organization({
   ]);
   const byName = (a: { name: string }, b: { name: string }) =>
     a.name.localeCompare(b.name);
-  const option = ({ id, name, status }: { id: string; name: string; status: string }) => ({
+  const option = ({
+    id,
+    name,
+    status,
+  }: {
+    id: string;
+    name: string;
+    status: string;
+  }) => ({
     id,
     name: status === "archived" ? `${name} (archived)` : name,
   });
-  const save = placeAgentAction.bind(null, organizationId, agentId, placement.version);
+  const save = placeAgentAction.bind(
+    null,
+    organizationId,
+    agentId,
+    placement.version,
+  );
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -49,11 +62,15 @@ export async function Organization({
           departmentId={placement.departmentId}
           teamIds={placement.teamIds}
           departments={departments
-            .filter((d) => d.status === "active" || d.id === placement.departmentId)
+            .filter(
+              (d) => d.status === "active" || d.id === placement.departmentId,
+            )
             .sort(byName)
             .map(option)}
           teams={teams
-            .filter((t) => t.status === "active" || placement.teamIds.includes(t.id))
+            .filter(
+              (t) => t.status === "active" || placement.teamIds.includes(t.id),
+            )
             .sort(byName)
             .map(option)}
         />

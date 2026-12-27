@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AlertIcon, ArrowUpRightIcon, BookIcon, SearchIcon, TagIcon } from "@aether-os/design";
+import {
+  AlertIcon,
+  ArrowUpRightIcon,
+  BookIcon,
+  SearchIcon,
+  TagIcon,
+} from "@aether-os/design";
 
 import {
   listConceptMisses,
@@ -25,7 +31,12 @@ import {
 } from "@/lib/vocabulary";
 
 import { Chip } from "../../../components/chip";
-import { DetailSkeleton, Empty, Panel, StatTiles } from "../../../components/detail";
+import {
+  DetailSkeleton,
+  Empty,
+  Panel,
+  StatTiles,
+} from "../../../components/detail";
 
 type Props = PageProps<"/orgs/[organizationId]/vocabulary">;
 
@@ -66,7 +77,8 @@ async function Content({ params }: Pick<Props, "params">) {
   const dangling = danglingBroader(concepts);
   const totals = missTotals(misses);
   const drafts = resources.filter(
-    (resource) => resource.knowledgeType === "concept" && resource.status === "draft",
+    (resource) =>
+      resource.knowledgeType === "concept" && resource.status === "draft",
   ).length;
   const iris = `${config.irisUrl}/orgs/${organizationId}/knowledge`;
   const owners = [...trees.keys()].sort((a, b) =>
@@ -74,7 +86,9 @@ async function Content({ params }: Pick<Props, "params">) {
       ? -1
       : b === "organization"
         ? 1
-        : directory.ownerName(ownerOfKey(a)).localeCompare(directory.ownerName(ownerOfKey(b))),
+        : directory
+            .ownerName(ownerOfKey(a))
+            .localeCompare(directory.ownerName(ownerOfKey(b))),
   );
   const where = (concept: ConceptSummary) =>
     directory.ownerName(
@@ -86,9 +100,22 @@ async function Content({ params }: Pick<Props, "params">) {
     );
 
   const tree = (nodes: ConceptNode[], depth = 0) => (
-    <ul className={depth === 0 ? "divide-y divide-zinc-200 dark:divide-zinc-800" : "mt-2 space-y-2"}>
+    <ul
+      className={
+        depth === 0
+          ? "divide-y divide-zinc-200 dark:divide-zinc-800"
+          : "mt-2 space-y-2"
+      }
+    >
       {nodes.map(({ concept, children }) => (
-        <li key={concept.resourceId} className={depth === 0 ? "px-6 py-3" : "border-l border-zinc-200 pl-4 dark:border-zinc-800"}>
+        <li
+          key={concept.resourceId}
+          className={
+            depth === 0
+              ? "px-6 py-3"
+              : "border-l border-zinc-200 pl-4 dark:border-zinc-800"
+          }
+        >
           <p className="flex flex-wrap items-baseline gap-2 text-sm">
             <Link
               href={orgPath(organizationId, `/knowledge/${concept.resourceId}`)}
@@ -97,12 +124,19 @@ async function Content({ params }: Pick<Props, "params">) {
               {concept.prefLabel}
             </Link>
             {concept.altLabels.length > 0 ? (
-              <span className="text-zinc-500">also {concept.altLabels.join(", ")}</span>
+              <span className="text-zinc-500">
+                also {concept.altLabels.join(", ")}
+              </span>
             ) : null}
-            <span className="text-xs text-zinc-400">v{concept.versionNumber}</span>
+            <span className="text-xs text-zinc-400">
+              v{concept.versionNumber}
+            </span>
             {concept.scopes.length > 0 ? (
               <span className="text-xs text-zinc-500">
-                in {concept.scopes.map((scope) => directory.scopeName(scope)).join(", ")}
+                in{" "}
+                {concept.scopes
+                  .map((scope) => directory.scopeName(scope))
+                  .join(", ")}
               </span>
             ) : null}
           </p>
@@ -123,9 +157,10 @@ async function Content({ params }: Pick<Props, "params">) {
             Vocabulary
           </h1>
           <p className="mt-2 max-w-3xl text-zinc-500">
-            The organization&apos;s own terms: what each means here, as people reviewed and
-            published it. Agents look them up while they work (or get them in their prompt, as
-            each agent version sets). Concepts are written, reviewed and imported in Iris.
+            The organization&apos;s own terms: what each means here, as people
+            reviewed and published it. Agents look them up while they work (or
+            get them in their prompt, as each agent version sets). Concepts are
+            written, reviewed and imported in Iris.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -153,9 +188,21 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <StatTiles
         stats={[
-          { label: "Published concepts", value: String(concepts.length), Icon: BookIcon },
-          { label: "Drafts not yet published", value: String(drafts), Icon: TagIcon },
-          { label: "Labels naming several", value: String(ambiguous.length), Icon: AlertIcon },
+          {
+            label: "Published concepts",
+            value: String(concepts.length),
+            Icon: BookIcon,
+          },
+          {
+            label: "Drafts not yet published",
+            value: String(drafts),
+            Icon: TagIcon,
+          },
+          {
+            label: "Labels naming several",
+            value: String(ambiguous.length),
+            Icon: AlertIcon,
+          },
           {
             label: "Terms agents missed",
             value: String(totals.terms),
@@ -183,9 +230,13 @@ async function Content({ params }: Pick<Props, "params">) {
                   <p className="mt-0.5 text-zinc-500">
                     {plural(miss.count, "lookup", "lookups")} ·{" "}
                     {miss.projectId
-                      ? directory.ownerName({ kind: "project", id: miss.projectId })
+                      ? directory.ownerName({
+                          kind: "project",
+                          id: miss.projectId,
+                        })
                       : "outside a project"}{" "}
-                    · last {new Date(miss.lastSeenAt).toLocaleDateString("en-GB")}
+                    · last{" "}
+                    {new Date(miss.lastSeenAt).toLocaleDateString("en-GB")}
                   </p>
                 </div>
                 <a
@@ -215,14 +266,19 @@ async function Content({ params }: Pick<Props, "params">) {
                   <Chip classes="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                     {entry.concepts.length} concepts
                   </Chip>
-                  <span className="font-medium">&ldquo;{entry.label}&rdquo;</span>
+                  <span className="font-medium">
+                    &ldquo;{entry.label}&rdquo;
+                  </span>
                 </p>
                 <p className="mt-1 text-zinc-500">
                   {entry.concepts.map((concept, index) => (
                     <span key={concept.resourceId}>
                       {index > 0 ? "; " : ""}
                       <Link
-                        href={orgPath(organizationId, `/knowledge/${concept.resourceId}`)}
+                        href={orgPath(
+                          organizationId,
+                          `/knowledge/${concept.resourceId}`,
+                        )}
                         className="hover:underline"
                       >
                         {concept.prefLabel}
@@ -238,16 +294,22 @@ async function Content({ params }: Pick<Props, "params">) {
               </li>
             ))}
             {dangling.map((concept) => (
-              <li key={`broader:${concept.resourceId}`} className="px-6 py-3 text-sm">
+              <li
+                key={`broader:${concept.resourceId}`}
+                className="px-6 py-3 text-sm"
+              >
                 <Link
-                  href={orgPath(organizationId, `/knowledge/${concept.resourceId}`)}
+                  href={orgPath(
+                    organizationId,
+                    `/knowledge/${concept.resourceId}`,
+                  )}
                   className="font-medium hover:underline"
                 >
                   {concept.prefLabel}
                 </Link>{" "}
                 <span className="text-zinc-500">
-                  names a broader concept that isn&apos;t published any more; its next version
-                  should drop it.
+                  names a broader concept that isn&apos;t published any more;
+                  its next version should drop it.
                 </span>
               </li>
             ))}
@@ -257,7 +319,10 @@ async function Content({ params }: Pick<Props, "params">) {
 
       {owners.length === 0 ? (
         <Panel title="Concepts">
-          <Empty>No concept is published yet. Write one, or import a glossary, in Iris.</Empty>
+          <Empty>
+            No concept is published yet. Write one, or import a glossary, in
+            Iris.
+          </Empty>
         </Panel>
       ) : (
         owners.map((key) => (
@@ -266,7 +331,9 @@ async function Content({ params }: Pick<Props, "params">) {
             title={directory.ownerName(ownerOfKey(key))}
             description="Narrower concepts under the ones they name as broader, by term."
           >
-            <div className="border-t border-zinc-200 dark:border-zinc-800">{tree(trees.get(key)!)}</div>
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
+              {tree(trees.get(key)!)}
+            </div>
           </Panel>
         ))
       )}

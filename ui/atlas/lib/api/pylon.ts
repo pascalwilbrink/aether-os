@@ -33,7 +33,11 @@ export const listModelKeys = (token: string, organizationId: string) =>
   ).then((list) => list.items);
 
 /** The organization's usage per `provider/model` since `from`. */
-export const usageByModel = (token: string, organizationId: string, from: Date) =>
+export const usageByModel = (
+  token: string,
+  organizationId: string,
+  from: Date,
+) =>
   call<{ items: UsageItem[] }>(
     config.pylonUrl,
     `/v1/organizations/${organizationId}/usage?${new URLSearchParams({
@@ -43,7 +47,8 @@ export const usageByModel = (token: string, organizationId: string, from: Date) 
     token,
   ).then((usage) => usage.items);
 
-const organizationPath = (organizationId: string) => `/v1/organizations/${organizationId}`;
+const organizationPath = (organizationId: string) =>
+  `/v1/organizations/${organizationId}`;
 
 /** Stores (or replaces) the organization's key for a provider (`org:secret:write`); never returned. */
 export const setModelKey = (
@@ -52,29 +57,72 @@ export const setModelKey = (
   provider: string,
   body: SetModelKeyRequest,
 ) =>
-  call<ModelKey>(config.pylonUrl, `${organizationPath(organizationId)}/model-keys/${provider}`, token, {
-    method: "PUT",
-    body,
-  });
+  call<ModelKey>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/model-keys/${provider}`,
+    token,
+    {
+      method: "PUT",
+      body,
+    },
+  );
 
-export const deleteModelKey = (token: string, organizationId: string, provider: string) =>
-  call<void>(config.pylonUrl, `${organizationPath(organizationId)}/model-keys/${provider}`, token, {
-    method: "DELETE",
-  });
+export const deleteModelKey = (
+  token: string,
+  organizationId: string,
+  provider: string,
+) =>
+  call<void>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/model-keys/${provider}`,
+    token,
+    {
+      method: "DELETE",
+    },
+  );
 
 /** The organization's budget this month: spent and its limit. */
 export const getOrganizationBudget = (token: string, organizationId: string) =>
-  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/budget`, token);
+  call<Budget>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/budget`,
+    token,
+  );
 
 /** Sets the organization's monthly limit, or removes it with null (`org:manage`). */
-export const setOrganizationBudget = (token: string, organizationId: string, limitUsd: string | null) =>
-  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/budget`, token, {
-    method: "PUT",
-    body: { limitUsd },
-  });
+export const setOrganizationBudget = (
+  token: string,
+  organizationId: string,
+  limitUsd: string | null,
+) =>
+  call<Budget>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/budget`,
+    token,
+    {
+      method: "PUT",
+      body: { limitUsd },
+    },
+  );
 
-export const getProjectBudget = (token: string, organizationId: string, projectId: string) =>
-  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/projects/${projectId}/budget`, token);
+export const getProjectBudget = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+) =>
+  call<Budget>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/projects/${projectId}/budget`,
+    token,
+  );
 
-export const getAgentBudget = (token: string, organizationId: string, agentId: string) =>
-  call<Budget>(config.pylonUrl, `${organizationPath(organizationId)}/agents/${agentId}/budget`, token);
+export const getAgentBudget = (
+  token: string,
+  organizationId: string,
+  agentId: string,
+) =>
+  call<Budget>(
+    config.pylonUrl,
+    `${organizationPath(organizationId)}/agents/${agentId}/budget`,
+    token,
+  );

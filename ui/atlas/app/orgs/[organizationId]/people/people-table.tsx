@@ -7,7 +7,12 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@aether-os/design";
 
 import { pageOf, plural, tintOf } from "@/lib/lists";
 import { roleLabel } from "@/lib/members";
-import { filterPeople, type AccessFilter, type AccessState, type PersonRow } from "@/lib/people";
+import {
+  filterPeople,
+  type AccessFilter,
+  type AccessState,
+  type PersonRow,
+} from "@/lib/people";
 import { initials } from "@/lib/sidebar";
 
 import { FilterSelect, SearchField } from "../../../components/filters";
@@ -94,13 +99,21 @@ export function PeopleTable({
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {shown.items.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-zinc-500">
-                    {rows.length === 0 ? "No one yet. Add the first person." : "No one matches."}
+                  <td
+                    colSpan={5}
+                    className="px-6 py-12 text-center text-zinc-500"
+                  >
+                    {rows.length === 0
+                      ? "No one yet. Add the first person."
+                      : "No one matches."}
                   </td>
                 </tr>
               ) : (
                 shown.items.map((row) => (
-                  <tr key={row.id} className="relative hover:bg-zinc-50 dark:hover:bg-white/[0.02]">
+                  <tr
+                    key={row.id}
+                    className="relative hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
+                  >
                     <td className="px-6 py-3.5">
                       <div className="flex items-center gap-3">
                         <span
@@ -121,25 +134,36 @@ export function PeopleTable({
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-zinc-600 dark:text-zinc-300">
-                      {row.title ?? <span className="text-zinc-400 dark:text-zinc-600">—</span>}
+                      {row.title ?? (
+                        <span className="text-zinc-400 dark:text-zinc-600">
+                          —
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5">
                       {row.departments.length === 0 ? (
-                        <span className="text-zinc-400 dark:text-zinc-600">None</span>
+                        <span className="text-zinc-400 dark:text-zinc-600">
+                          None
+                        </span>
                       ) : (
                         <span className="flex flex-wrap gap-1.5">
-                          {row.departments.slice(0, MAX_DEPARTMENTS).map((d) => (
-                            <span
-                              key={d.id}
-                              className="rounded-md border border-zinc-200 px-2 py-0.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
-                            >
-                              {d.name}
-                            </span>
-                          ))}
+                          {row.departments
+                            .slice(0, MAX_DEPARTMENTS)
+                            .map((d) => (
+                              <span
+                                key={d.id}
+                                className="rounded-md border border-zinc-200 px-2 py-0.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                              >
+                                {d.name}
+                              </span>
+                            ))}
                           {row.departments.length > MAX_DEPARTMENTS ? (
                             <span
                               className="px-1 py-0.5 text-xs text-zinc-500"
-                              title={row.departments.slice(MAX_DEPARTMENTS).map((d) => d.name).join(", ")}
+                              title={row.departments
+                                .slice(MAX_DEPARTMENTS)
+                                .map((d) => d.name)
+                                .join(", ")}
                             >
                               +{row.departments.length - MAX_DEPARTMENTS}
                             </span>
@@ -149,10 +173,14 @@ export function PeopleTable({
                     </td>
                     <td
                       className="px-4 py-3.5 text-zinc-600 dark:text-zinc-300"
-                      title={row.teams.map((t) => t.name).join(", ") || undefined}
+                      title={
+                        row.teams.map((t) => t.name).join(", ") || undefined
+                      }
                     >
                       {row.teams.length === 0 ? (
-                        <span className="text-zinc-400 dark:text-zinc-600">None</span>
+                        <span className="text-zinc-400 dark:text-zinc-600">
+                          None
+                        </span>
                       ) : (
                         plural(row.teams.length, "team", "teams")
                       )}
@@ -160,7 +188,8 @@ export function PeopleTable({
                     <td className="px-6 py-3.5">
                       <AccessBadge access={row.access} />
                       {row.access.kind === "not_signed_up" &&
-                      (row.invitation?.status === "expired" || row.invitation?.status === "revoked") ? (
+                      (row.invitation?.status === "expired" ||
+                        row.invitation?.status === "revoked") ? (
                         <p className="mt-1 text-xs text-zinc-500">
                           Invitation {row.invitation.status}
                         </p>
@@ -209,14 +238,19 @@ export function PeopleTable({
 }
 
 function AccessBadge({ access }: { access: AccessState }) {
-  const badge = "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium";
+  const badge =
+    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium";
   if (access.kind === "member") {
     return access.disabled ? (
-      <span className={`${badge} border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300`}>
+      <span
+        className={`${badge} border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300`}
+      >
         {roleLabel(access.role)} · disabled
       </span>
     ) : (
-      <span className={`${badge} border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300`}>
+      <span
+        className={`${badge} border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300`}
+      >
         <span className="size-1.5 rounded-full bg-violet-500" />
         {roleLabel(access.role)}
       </span>
@@ -247,7 +281,9 @@ function AccessBadge({ access }: { access: AccessState }) {
     );
   }
   return (
-    <span className={`${badge} border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-400`}>
+    <span
+      className={`${badge} border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-400`}
+    >
       Not signed up
     </span>
   );

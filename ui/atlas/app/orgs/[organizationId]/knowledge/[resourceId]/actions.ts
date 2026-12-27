@@ -36,7 +36,13 @@ export async function setStewardsAction(
   const result = stewardsFrom(textOf(form, "stewards"));
   if ("error" in result) return { error: result.error };
   try {
-    await setKnowledgeStewards(accessToken, organizationId, resourceId, result.stewards, version);
+    await setKnowledgeStewards(
+      accessToken,
+      organizationId,
+      resourceId,
+      result.stewards,
+      version,
+    );
   } catch (error) {
     return { error: messageOf(error) };
   }
@@ -80,9 +86,16 @@ export async function archiveAction(
     orgPath(organizationId, `/knowledge/${resourceId}`),
   );
   const reason = textOf(form, "reason");
-  if (reason.length > 2000) return { error: "Keep the reason under 2,000 characters." };
+  if (reason.length > 2000)
+    return { error: "Keep the reason under 2,000 characters." };
   try {
-    await archiveKnowledgeResource(accessToken, organizationId, resourceId, reason || null, version);
+    await archiveKnowledgeResource(
+      accessToken,
+      organizationId,
+      resourceId,
+      reason || null,
+      version,
+    );
   } catch (error) {
     return { error: messageOf(error) };
   }

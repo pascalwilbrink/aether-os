@@ -20,7 +20,9 @@ export interface DashboardInput {
   persons: (Named & { userId: string | null; departmentIds: string[] })[];
   projects: (Named & { status: string; departmentId: string | null })[];
   agents: (Named & { status: string; latestVersionId: string | null })[] | null;
-  councils: (Named & { status: string; latestVersionId: string | null })[] | null;
+  councils:
+    | (Named & { status: string; latestVersionId: string | null })[]
+    | null;
 }
 
 /** "Good morning" before noon, "Good afternoon" until six, then "Good evening". */
@@ -56,7 +58,9 @@ export interface Stats {
 export function stats(input: DashboardInput, now: Date): Stats {
   const activeProjects = input.projects.filter(isActive);
   const activeTeams = input.teams.filter(isActive);
-  const published = (items: { status: string; latestVersionId: string | null }[] | null) => {
+  const published = (
+    items: { status: string; latestVersionId: string | null }[] | null,
+  ) => {
     if (items === null) return null;
     const active = items.filter(isActive);
     return {
@@ -67,7 +71,8 @@ export function stats(input: DashboardInput, now: Date): Stats {
   return {
     people: {
       count: input.persons.length,
-      newThisMonth: input.persons.filter((p) => sameMonth(p.createdAt, now)).length,
+      newThisMonth: input.persons.filter((p) => sameMonth(p.createdAt, now))
+        .length,
       signedUp: input.persons.filter((p) => p.userId !== null).length,
     },
     departments: {
@@ -76,11 +81,13 @@ export function stats(input: DashboardInput, now: Date): Stats {
     },
     teams: {
       count: activeTeams.length,
-      withoutDepartment: activeTeams.filter((t) => t.departmentIds.length === 0).length,
+      withoutDepartment: activeTeams.filter((t) => t.departmentIds.length === 0)
+        .length,
     },
     projects: {
       count: activeProjects.length,
-      inDepartments: activeProjects.filter((p) => p.departmentId !== null).length,
+      inDepartments: activeProjects.filter((p) => p.departmentId !== null)
+        .length,
     },
     agents: published(input.agents),
     councils: published(input.councils),
@@ -102,7 +109,9 @@ export function structure(input: DashboardInput): DepartmentSummary[] {
     .map((department) => ({
       id: department.id,
       name: department.name,
-      people: input.persons.filter((p) => p.departmentIds.includes(department.id)).length,
+      people: input.persons.filter((p) =>
+        p.departmentIds.includes(department.id),
+      ).length,
       teams: input.teams.filter(
         (t) => isActive(t) && t.departmentIds.includes(department.id),
       ).length,
@@ -127,7 +136,8 @@ export interface AttentionItem {
   href: string;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
 
 /**
  * What an admin may want to act on, most pressing first: agents without a
@@ -164,7 +174,10 @@ export function attention(input: DashboardInput): AttentionItem[] {
       tone: "warning",
       title: `${plural(emptyDepartments.length, "department has", "departments have")} no people`,
       source: "Polis",
-      detail: emptyDepartments.map((d) => d.name).slice(0, 3).join(", "),
+      detail: emptyDepartments
+        .map((d) => d.name)
+        .slice(0, 3)
+        .join(", "),
       action: "Review",
       href: "/departments",
     });
@@ -190,20 +203,28 @@ export function attention(input: DashboardInput): AttentionItem[] {
       tone: "info",
       title: `${plural(unplaced.length, "person isn't", "people aren't")} in a department`,
       source: "Polis",
-      detail: unplaced.map((p) => p.name).slice(0, 3).join(", "),
+      detail: unplaced
+        .map((p) => p.name)
+        .slice(0, 3)
+        .join(", "),
       action: "Assign",
       href: "/people",
     });
   }
 
-  const loneTeams = input.teams.filter((t) => isActive(t) && t.departmentIds.length === 0);
+  const loneTeams = input.teams.filter(
+    (t) => isActive(t) && t.departmentIds.length === 0,
+  );
   if (loneTeams.length > 0) {
     items.push({
       key: "teams-without-department",
       tone: "info",
       title: `${plural(loneTeams.length, "team isn't", "teams aren't")} in a department`,
       source: "Polis",
-      detail: loneTeams.map((t) => t.name).slice(0, 3).join(", "),
+      detail: loneTeams
+        .map((t) => t.name)
+        .slice(0, 3)
+        .join(", "),
       action: "Assign",
       href: "/teams",
     });
@@ -212,7 +233,13 @@ export function attention(input: DashboardInput): AttentionItem[] {
   return items;
 }
 
-export type ActivityKind = "agent" | "council" | "department" | "team" | "person" | "project";
+export type ActivityKind =
+  | "agent"
+  | "council"
+  | "department"
+  | "team"
+  | "person"
+  | "project";
 
 export interface ActivityItem {
   key: string;
@@ -235,9 +262,14 @@ const KIND_LABEL: Record<ActivityKind, string> = {
 /** The latest changes (created or updated), newest first. */
 export function activity(input: DashboardInput, limit = 6): ActivityItem[] {
   const entries: ActivityItem[] = [];
-  const add = (kind: ActivityKind, items: Named[] | null, href: (id: string) => string) => {
+  const add = (
+    kind: ActivityKind,
+    items: Named[] | null,
+    href: (id: string) => string,
+  ) => {
     for (const item of items ?? []) {
-      const updated = Date.parse(item.updatedAt) - Date.parse(item.createdAt) > 1000;
+      const updated =
+        Date.parse(item.updatedAt) - Date.parse(item.createdAt) > 1000;
       entries.push({
         key: `${kind}-${item.id}`,
         kind,
@@ -253,7 +285,9 @@ export function activity(input: DashboardInput, limit = 6): ActivityItem[] {
   add("team", input.teams, (id) => `/teams/${id}`);
   add("person", input.persons, (id) => `/people/${id}`);
   add("project", input.projects, (id) => `/projects/${id}`);
-  return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit);
+  return entries
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, limit);
 }
 
 /** "just now", "5 minutes ago", "3 hours ago", "2 days ago", or the date. */

@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
 
-import { contextOf, departmentAgents, departmentRows, filterDepartments, tabOf } from "./departments";
+import {
+  contextOf,
+  departmentAgents,
+  departmentRows,
+  filterDepartments,
+  tabOf,
+} from "./departments";
 
 const departments = [
-  { id: "d2", name: "Finance", slug: "finance", description: "Money", status: "active" as const },
-  { id: "d3", name: "Archive", slug: "old", description: "", status: "archived" as const },
-  { id: "d1", name: "Engineering", slug: "eng", description: "Builds things", status: "active" as const },
+  {
+    id: "d2",
+    name: "Finance",
+    slug: "finance",
+    description: "Money",
+    status: "active" as const,
+  },
+  {
+    id: "d3",
+    name: "Archive",
+    slug: "old",
+    description: "",
+    status: "archived" as const,
+  },
+  {
+    id: "d1",
+    name: "Engineering",
+    slug: "eng",
+    description: "Builds things",
+    status: "active" as const,
+  },
 ];
 
 const rows = departmentRows(
@@ -23,7 +47,9 @@ const rows = departmentRows(
 
 describe("departmentRows", () => {
   it("counts active teams and projects and every person, archived last", () => {
-    expect(rows.map((row) => [row.name, row.teams, row.people, row.projects])).toEqual([
+    expect(
+      rows.map((row) => [row.name, row.teams, row.people, row.projects]),
+    ).toEqual([
       ["Engineering", 1, 2, 1],
       ["Finance", 0, 1, 0],
       ["Archive", 0, 0, 0],
@@ -33,12 +59,21 @@ describe("departmentRows", () => {
 
 describe("filterDepartments", () => {
   it("searches name, slug and description", () => {
-    expect(filterDepartments(rows, "build", "all").map((r) => r.id)).toEqual(["d1"]);
-    expect(filterDepartments(rows, "OLD", "all").map((r) => r.id)).toEqual(["d3"]);
+    expect(filterDepartments(rows, "build", "all").map((r) => r.id)).toEqual([
+      "d1",
+    ]);
+    expect(filterDepartments(rows, "OLD", "all").map((r) => r.id)).toEqual([
+      "d3",
+    ]);
   });
   it("filters by status", () => {
-    expect(filterDepartments(rows, "", "active").map((r) => r.id)).toEqual(["d1", "d2"]);
-    expect(filterDepartments(rows, "", "archived").map((r) => r.id)).toEqual(["d3"]);
+    expect(filterDepartments(rows, "", "active").map((r) => r.id)).toEqual([
+      "d1",
+      "d2",
+    ]);
+    expect(filterDepartments(rows, "", "archived").map((r) => r.id)).toEqual([
+      "d3",
+    ]);
   });
 });
 
@@ -93,11 +128,26 @@ describe("departmentAgents", () => {
           item("p2", null, "todo", "a3"),
           item(null, "d1", "cancelled", "a3"),
           item(null, "d1", "todo", null),
-          { ...item("p1", null, "todo", null), responsible: { kind: "person" as const, id: "x" } },
+          {
+            ...item("p1", null, "todo", null),
+            responsible: { kind: "person" as const, id: "x" },
+          },
         ],
         [
-          { id: "a1", name: "Reviewer", description: "", status: "active", latestVersionId: "v1" },
-          { id: "a2", name: "Builder", description: "", status: "archived", latestVersionId: null },
+          {
+            id: "a1",
+            name: "Reviewer",
+            description: "",
+            status: "active",
+            latestVersionId: "v1",
+          },
+          {
+            id: "a2",
+            name: "Builder",
+            description: "",
+            status: "archived",
+            latestVersionId: null,
+          },
         ],
       ).map((a) => [a.name, a.open, a.done, a.status, a.published]),
     ).toEqual([

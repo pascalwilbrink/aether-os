@@ -2,7 +2,11 @@
 
 import { useActionState, useState, useTransition } from "react";
 
-import { buttonClass, inputClass, secondaryButtonClass } from "@aether-os/design";
+import {
+  buttonClass,
+  inputClass,
+  secondaryButtonClass,
+} from "@aether-os/design";
 
 import type { FormState } from "@/lib/forms";
 import { FIELD_TYPES, keyFromLabel, type FieldRow } from "@/lib/taxonomy";
@@ -21,13 +25,20 @@ export function CategoryForm({
 }: {
   action: Action;
   parents: Choice[];
-  initial?: { name: string; description: string | null; parentId: string | null };
+  initial?: {
+    name: string;
+    description: string | null;
+    parentId: string | null;
+  };
   submit: string;
 }) {
   const [state, run, pending] = useActionState(action, {});
   const text = state.values?.text;
   return (
-    <form action={run} className="grid gap-3 text-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    <form
+      action={run}
+      className="grid gap-3 text-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+    >
       <label className="block">
         Name
         <input
@@ -95,7 +106,11 @@ export function DeleteCategoryButton({
       >
         {pending ? "Deleting…" : "Delete"}
       </button>
-      {error ? <span role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</span> : null}
+      {error ? (
+        <span role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {error}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -110,9 +125,17 @@ const emptyRow = (): FieldRow => ({
 });
 
 /** A kind's metadata fields, all at once; none removes its schema. */
-export function SchemaForm({ action, initial }: { action: Action; initial: FieldRow[] }) {
+export function SchemaForm({
+  action,
+  initial,
+}: {
+  action: Action;
+  initial: FieldRow[];
+}) {
   const [state, run, pending] = useActionState(action, {});
-  const [rows, setRows] = useState<FieldRow[]>(initial.length ? initial : [emptyRow()]);
+  const [rows, setRows] = useState<FieldRow[]>(
+    initial.length ? initial : [emptyRow()],
+  );
   const change = (index: number, patch: Partial<FieldRow>) =>
     setRows(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
   return (
@@ -123,7 +146,9 @@ export function SchemaForm({ action, initial }: { action: Action; initial: Field
           key={index}
           className="grid gap-2 rounded-xl border border-zinc-200 p-3 sm:grid-cols-4 dark:border-zinc-800"
         >
-          <legend className="px-1 text-xs text-zinc-500">Field {index + 1}</legend>
+          <legend className="px-1 text-xs text-zinc-500">
+            Field {index + 1}
+          </legend>
           <label className="block">
             Label
             <input
@@ -161,26 +186,35 @@ export function SchemaForm({ action, initial }: { action: Action; initial: Field
             <input
               type="checkbox"
               checked={row.required}
-              onChange={(event) => change(index, { required: event.target.checked })}
+              onChange={(event) =>
+                change(index, { required: event.target.checked })
+              }
             />
             Required
           </label>
           {row.type === "select" ? (
             <label className="block sm:col-span-2">
-              Choices <span className="text-zinc-500">(separated by commas)</span>
+              Choices{" "}
+              <span className="text-zinc-500">(separated by commas)</span>
               <input
                 value={row.options}
-                onChange={(event) => change(index, { options: event.target.value })}
+                onChange={(event) =>
+                  change(index, { options: event.target.value })
+                }
                 className={inputClass}
               />
             </label>
           ) : null}
-          <label className={`block ${row.type === "select" ? "sm:col-span-2" : "sm:col-span-3"}`}>
+          <label
+            className={`block ${row.type === "select" ? "sm:col-span-2" : "sm:col-span-3"}`}
+          >
             Hint <span className="text-zinc-500">(optional)</span>
             <input
               value={row.description}
               maxLength={500}
-              onChange={(event) => change(index, { description: event.target.value })}
+              onChange={(event) =>
+                change(index, { description: event.target.value })
+              }
               className={inputClass}
             />
           </label>
@@ -209,8 +243,9 @@ export function SchemaForm({ action, initial }: { action: Action; initial: Field
         </button>
       </div>
       <p className="text-xs text-zinc-500">
-        Resources are checked against these fields when their metadata changes; saving none
-        removes the kind&apos;s fields (what resources hold stays until they&apos;re next changed).
+        Resources are checked against these fields when their metadata changes;
+        saving none removes the kind&apos;s fields (what resources hold stays
+        until they&apos;re next changed).
       </p>
       <FormStatus state={state} />
     </form>

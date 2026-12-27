@@ -5,7 +5,11 @@ import { ApiError } from "@/lib/api/http";
 import { listInstallations, listRepositories } from "@/lib/api/proxenos";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
-import { connectResult, coverageLabel, installationStatusLabel } from "@/lib/github";
+import {
+  connectResult,
+  coverageLabel,
+  installationStatusLabel,
+} from "@/lib/github";
 import { orgPath } from "@/lib/pages";
 
 import { ActionButton } from "../../../components/action-button";
@@ -109,10 +113,15 @@ async function Content({ params, searchParams }: Props) {
                   className="flex flex-wrap items-center justify-between gap-4 px-4 py-3"
                 >
                   <div>
-                    <span className="font-medium">{installation.account.login}</span>{" "}
+                    <span className="font-medium">
+                      {installation.account.login}
+                    </span>{" "}
                     <span className="text-sm text-zinc-500">
-                      ({installation.account.type === "User" ? "user" : "organization"},{" "}
-                      {coverageLabel(installation)})
+                      (
+                      {installation.account.type === "User"
+                        ? "user"
+                        : "organization"}
+                      , {coverageLabel(installation)})
                     </span>
                     <span
                       className={`block text-sm ${
@@ -138,13 +147,18 @@ async function Content({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
-            <Connect organizationId={organizationId} label="Connect another account" />
+            <Connect
+              organizationId={organizationId}
+              label="Connect another account"
+            />
           </>
         )}
       </Section>
 
       {installations !== null && installations.length > 0 ? (
-        <Section title={`Repositories${repositories ? ` (${repositories.length})` : ""}`}>
+        <Section
+          title={`Repositories${repositories ? ` (${repositories.length})` : ""}`}
+        >
           {repositories === null ? (
             <Unavailable />
           ) : repositories.length === 0 ? (
@@ -162,11 +176,15 @@ async function Content({ params, searchParams }: Props) {
                   <span>
                     <span className="font-medium">{repository.fullName}</span>
                     {repository.private ? (
-                      <span className="ml-2 text-xs text-zinc-500">private</span>
+                      <span className="ml-2 text-xs text-zinc-500">
+                        private
+                      </span>
                     ) : null}
                   </span>
                   <span className="text-sm text-zinc-500">
-                    <span className="font-mono text-xs">{repository.defaultBranch}</span>
+                    <span className="font-mono text-xs">
+                      {repository.defaultBranch}
+                    </span>
                     {" · "}
                     {accounts.get(repository.installationId) ?? "—"}
                   </span>

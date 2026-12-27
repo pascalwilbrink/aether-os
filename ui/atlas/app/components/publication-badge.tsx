@@ -1,6 +1,9 @@
 import type { Publication } from "@/lib/agents";
 
-const STYLE: Record<Publication, { label: string; className: string; hint: string }> = {
+const STYLE: Record<
+  Publication,
+  { label: string; className: string; hint: string }
+> = {
   published: {
     label: "Published",
     className:
@@ -22,7 +25,11 @@ const STYLE: Record<Publication, { label: string; className: string; hint: strin
 };
 
 /** Whether an agent or council has a published version (it can run), only drafts, or none. */
-export function PublicationBadge({ publication }: { publication: Publication }) {
+export function PublicationBadge({
+  publication,
+}: {
+  publication: Publication;
+}) {
   const { label, className, hint } = STYLE[publication];
   return (
     <span

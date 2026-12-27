@@ -13,7 +13,10 @@ import {
   withoutProjectRole,
 } from "./members";
 
-const membership = (subject: string, roles: Membership["roles"]): Membership => ({
+const membership = (
+  subject: string,
+  roles: Membership["roles"],
+): Membership => ({
   id: `m-${subject}`,
   organizationId: "o",
   subjectType: "user",
@@ -58,8 +61,19 @@ const grant = (subject: string): ProjectMembership => ({
 describe("members", () => {
   it("names members from Pistis, then their person, then their ID, sorted", () => {
     const list = members(
-      [membership("u1", ["owner"]), membership("u2", ["member"]), membership("u3abcdefgh", ["viewer"])],
-      [{ id: "u1", displayName: "Zed", email: "zed@example.com", status: "active" }],
+      [
+        membership("u1", ["owner"]),
+        membership("u2", ["member"]),
+        membership("u3abcdefgh", ["viewer"]),
+      ],
+      [
+        {
+          id: "u1",
+          displayName: "Zed",
+          email: "zed@example.com",
+          status: "active",
+        },
+      ],
       [person("p2", "u2", "Ada")],
     );
     expect(list.map((m) => [m.name, m.personId])).toEqual([
@@ -90,18 +104,35 @@ describe("members", () => {
 
   it("offers project roles to members without one, within their cap", () => {
     const people = members(
-      [membership("u1", ["admin"]), membership("u2", ["member"]), membership("u3", ["viewer"])],
+      [
+        membership("u1", ["admin"]),
+        membership("u2", ["member"]),
+        membership("u3", ["viewer"]),
+      ],
       [],
       [],
     );
-    expect(withoutProjectRole(people, [grant("u2")]).map((m) => m.userId)).toEqual(["u3"]);
+    expect(
+      withoutProjectRole(people, [grant("u2")]).map((m) => m.userId),
+    ).toEqual(["u3"]);
     expect(grantableProjectRoles("user", ["viewer"])).toEqual(["viewer"]);
-    expect(grantableProjectRoles("user", ["member"])).toEqual(["approver", "editor", "viewer"]);
-    expect(grantableProjectRoles("service_account", ["member"])).toEqual(["editor", "viewer"]);
+    expect(grantableProjectRoles("user", ["member"])).toEqual([
+      "approver",
+      "editor",
+      "viewer",
+    ]);
+    expect(grantableProjectRoles("service_account", ["member"])).toEqual([
+      "editor",
+      "viewer",
+    ]);
   });
 
   it("names a project's grants", () => {
-    const people = members([membership("u1", ["member"])], [], [person("p", "u1", "Ada")]);
+    const people = members(
+      [membership("u1", ["member"])],
+      [],
+      [person("p", "u1", "Ada")],
+    );
     expect(
       projectGrants(
         [grant("u1"), { ...grant("sa1"), subjectType: "service_account" }],
@@ -155,7 +186,12 @@ describe("service accounts", () => {
 
   it("offers a project those that can use a role there", () => {
     const rows = serviceAccountRows(
-      [account("free"), account("granted"), account("off", "disabled"), account("outside")],
+      [
+        account("free"),
+        account("granted"),
+        account("off", "disabled"),
+        account("outside"),
+      ],
       ["free", "granted", "off"].map(inOrganization),
     );
     expect(

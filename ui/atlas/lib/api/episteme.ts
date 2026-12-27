@@ -23,7 +23,11 @@ const resource = (organizationId: string, resourceId: string) =>
   `${resources(organizationId)}/${resourceId}`;
 const ifMatch = (version: number) => ({ "if-match": `"${version}"` });
 
-const paged = <T>(token: string, path: string, query: Record<string, string> = {}) =>
+const paged = <T>(
+  token: string,
+  path: string,
+  query: Record<string, string> = {},
+) =>
   all((cursor) => {
     const search = new URLSearchParams({ limit: "100", ...query });
     if (cursor) search.set("cursor", cursor);
@@ -45,16 +49,38 @@ export const listKnowledgeResources = (
     archived ? { status: "archived" } : {},
   );
 
-export const getKnowledgeResource = (token: string, organizationId: string, resourceId: string) =>
-  call<KnowledgeResource>(config.epistemeUrl, resource(organizationId, resourceId), token);
+export const getKnowledgeResource = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+) =>
+  call<KnowledgeResource>(
+    config.epistemeUrl,
+    resource(organizationId, resourceId),
+    token,
+  );
 
 /** Its versions, newest first, without content. */
-export const listKnowledgeVersions = (token: string, organizationId: string, resourceId: string) =>
-  paged<KnowledgeVersionSummary>(token, `${resource(organizationId, resourceId)}/versions`);
+export const listKnowledgeVersions = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+) =>
+  paged<KnowledgeVersionSummary>(
+    token,
+    `${resource(organizationId, resourceId)}/versions`,
+  );
 
 /** Its record: every change, newest first. */
-export const listKnowledgeAudit = (token: string, organizationId: string, resourceId: string) =>
-  paged<KnowledgeAuditEntry>(token, `${resource(organizationId, resourceId)}/audit`);
+export const listKnowledgeAudit = (
+  token: string,
+  organizationId: string,
+  resourceId: string,
+) =>
+  paged<KnowledgeAuditEntry>(
+    token,
+    `${resource(organizationId, resourceId)}/audit`,
+  );
 
 /** Its stewards, all at once (at least one owner), on the version shown. */
 export const setKnowledgeStewards = (
@@ -106,7 +132,8 @@ export const archiveKnowledgeResource = (
 export type ConceptSummary = Schemas["ConceptSummary"];
 export type ConceptMiss = Schemas["ConceptMiss"];
 
-const concepts = (organizationId: string) => `/v1/organizations/${organizationId}/concepts`;
+const concepts = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/concepts`;
 
 /** Every published concept the caller may read, by term (owners and admins: all). */
 export const listConcepts = (token: string, organizationId: string) =>
@@ -126,10 +153,16 @@ export const exportConcepts = (
   organizationId: string,
   format: "jsonld" | "turtle",
 ) =>
-  fetch(new URL(`${concepts(organizationId)}/export?format=${format}`, config.epistemeUrl), {
-    headers: { authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
+  fetch(
+    new URL(
+      `${concepts(organizationId)}/export?format=${format}`,
+      config.epistemeUrl,
+    ),
+    {
+      headers: { authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
 
 // Taxonomy (categories, metadata schemas per kind) and indexing, governed
 // on the Taxonomy and Knowledge resources pages (`org:knowledge:govern`).
@@ -139,10 +172,14 @@ export type KnowledgeTypeSchema = Schemas["KnowledgeTypeSchema"];
 export type KnowledgeMetadataField = Schemas["KnowledgeMetadataField"];
 export type KnowledgeIndexingEntry = Schemas["KnowledgeIndexingEntry"];
 
-const knowledge = (organizationId: string) => `/v1/organizations/${organizationId}/knowledge`;
+const knowledge = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/knowledge`;
 
 /** Every category, parents first, with how many resources each holds. */
-export const listKnowledgeCategories = (token: string, organizationId: string) =>
+export const listKnowledgeCategories = (
+  token: string,
+  organizationId: string,
+) =>
   call<Schemas["KnowledgeCategoryList"]>(
     config.epistemeUrl,
     `${knowledge(organizationId)}/categories`,
@@ -154,10 +191,15 @@ export const createKnowledgeCategory = (
   organizationId: string,
   body: Schemas["KnowledgeCategoryRequest"],
 ) =>
-  call<KnowledgeCategory>(config.epistemeUrl, `${knowledge(organizationId)}/categories`, token, {
-    method: "POST",
-    body,
-  });
+  call<KnowledgeCategory>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/categories`,
+    token,
+    {
+      method: "POST",
+      body,
+    },
+  );
 
 export const updateKnowledgeCategory = (
   token: string,
@@ -180,13 +222,21 @@ export const deleteKnowledgeCategory = (
   categoryId: string,
   version: number,
 ) =>
-  call<void>(config.epistemeUrl, `${knowledge(organizationId)}/categories/${categoryId}`, token, {
-    method: "DELETE",
-    headers: ifMatch(version),
-  });
+  call<void>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/categories/${categoryId}`,
+    token,
+    {
+      method: "DELETE",
+      headers: ifMatch(version),
+    },
+  );
 
 /** The kinds that have a metadata schema, each with its fields. */
-export const listKnowledgeTypeSchemas = (token: string, organizationId: string) =>
+export const listKnowledgeTypeSchemas = (
+  token: string,
+  organizationId: string,
+) =>
   call<Schemas["KnowledgeTypeSchemaList"]>(
     config.epistemeUrl,
     `${knowledge(organizationId)}/type-schemas`,
@@ -213,16 +263,26 @@ export const deleteKnowledgeTypeSchema = (
   organizationId: string,
   knowledgeType: string,
 ) =>
-  call<void>(config.epistemeUrl, `${knowledge(organizationId)}/type-schemas/${knowledgeType}`, token, {
-    method: "DELETE",
-  });
+  call<void>(
+    config.epistemeUrl,
+    `${knowledge(organizationId)}/type-schemas/${knowledgeType}`,
+    token,
+    {
+      method: "DELETE",
+    },
+  );
 
 /** Published versions Seshat hasn't made searchable: failed, or still pending. */
 export const listKnowledgeIndexing = (
   token: string,
   organizationId: string,
   status: "failed" | "pending",
-) => paged<KnowledgeIndexingEntry>(token, `${knowledge(organizationId)}/indexing`, { status });
+) =>
+  paged<KnowledgeIndexingEntry>(
+    token,
+    `${knowledge(organizationId)}/indexing`,
+    { status },
+  );
 
 /** Asks Seshat to index the organization's knowledge again: the failed versions, or all. */
 export const reindexKnowledge = (

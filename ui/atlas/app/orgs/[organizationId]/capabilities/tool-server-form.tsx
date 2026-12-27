@@ -9,7 +9,10 @@ import { AUTH_TYPES } from "@/lib/tool-servers";
 
 import type { ToolServerFormState } from "./actions";
 
-type Action = (state: ToolServerFormState, form: FormData) => Promise<ToolServerFormState>;
+type Action = (
+  state: ToolServerFormState,
+  form: FormData,
+) => Promise<ToolServerFormState>;
 
 function Notice({ state }: { state: ToolServerFormState }) {
   if (state.error) return <FormError error={state.error} />;
@@ -21,7 +24,13 @@ function Notice({ state }: { state: ToolServerFormState }) {
 }
 
 /** A new tool server, or an existing one's settings (its name stays). */
-export function ToolServerForm({ action, server }: { action: Action; server?: ToolServer }) {
+export function ToolServerForm({
+  action,
+  server,
+}: {
+  action: Action;
+  server?: ToolServer;
+}) {
   const [state, run, pending] = useActionState(action, {});
   const start = state.values ?? {
     name: server?.name ?? "",
@@ -35,7 +44,10 @@ export function ToolServerForm({ action, server }: { action: Action; server?: To
     <form action={run} className="space-y-4">
       {server ? null : (
         <label className="block text-sm">
-          Name <span className="text-zinc-500">(agents see its tools as name_tool)</span>
+          Name{" "}
+          <span className="text-zinc-500">
+            (agents see its tools as name_tool)
+          </span>
           <input
             name="name"
             required
@@ -60,7 +72,12 @@ export function ToolServerForm({ action, server }: { action: Action; server?: To
       </label>
       <label className="block text-sm">
         Description
-        <input name="description" maxLength={500} defaultValue={start.description} className={inputClass} />
+        <input
+          name="description"
+          maxLength={500}
+          defaultValue={start.description}
+          className={inputClass}
+        />
       </label>
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1">How Aether-os signs in</legend>
@@ -120,7 +137,11 @@ export function CredentialForm({
           type="password"
           autoComplete="off"
           spellCheck={false}
-          placeholder={replacing ? "Paste a new value to replace it" : "Paste the whole value"}
+          placeholder={
+            replacing
+              ? "Paste a new value to replace it"
+              : "Paste the whole value"
+          }
           className={inputClass}
         />
       </label>

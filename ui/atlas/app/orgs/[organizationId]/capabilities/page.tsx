@@ -20,7 +20,12 @@ import { orgPath, orNull } from "@/lib/pages";
 import { loadPublishedAgents } from "@/lib/published-agents";
 
 import { CreateDialog } from "../../../components/create-dialog";
-import { DetailSkeleton, Empty, Panel, StatTiles } from "../../../components/detail";
+import {
+  DetailSkeleton,
+  Empty,
+  Panel,
+  StatTiles,
+} from "../../../components/detail";
 import {
   AgentNames,
   Attention,
@@ -87,12 +92,21 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <StatTiles
         stats={[
-          { label: "Tool servers", value: String(totals.toolServers), Icon: PlugIcon },
-          { label: "Active skills", value: String(totals.skills), Icon: PuzzleIcon },
+          {
+            label: "Tool servers",
+            value: String(totals.toolServers),
+            Icon: PlugIcon,
+          },
+          {
+            label: "Active skills",
+            value: String(totals.skills),
+            Icon: PuzzleIcon,
+          },
           {
             label: "Agents using tools",
             value: String(totals.agentsWithTools),
-            title: "Active agents whose published version takes a tool server's tools",
+            title:
+              "Active agents whose published version takes a tool server's tools",
             Icon: AgentIcon,
           },
           {
@@ -107,8 +121,8 @@ async function Content({ params }: Pick<Props, "params">) {
       <Attention items={capabilityAttention(serverRows, missing, skillList)} />
       {agents === null ? (
         <Unavailable>
-          Agora can&apos;t be reached right now, so which agents use each tool server and skill
-          isn&apos;t shown.
+          Agora can&apos;t be reached right now, so which agents use each tool
+          server and skill isn&apos;t shown.
         </Unavailable>
       ) : null}
 
@@ -121,26 +135,39 @@ async function Content({ params }: Pick<Props, "params">) {
             title="New tool server"
             description="An MCP server (Streamable HTTP) whose tools agents can take: choose them on an agent's version. Hephaestus connects to it for each task and tells the agent that what it returns is data, not instructions."
           >
-            <ToolServerForm action={createToolServerAction.bind(null, organizationId)} />
+            <ToolServerForm
+              action={createToolServerAction.bind(null, organizationId)}
+            />
           </CreateDialog>
         }
       >
         {servers === null ? (
-          <Empty>Hephaestus can&apos;t be reached right now, so the tool servers aren&apos;t shown.</Empty>
+          <Empty>
+            Hephaestus can&apos;t be reached right now, so the tool servers
+            aren&apos;t shown.
+          </Empty>
         ) : serverRows.length === 0 ? (
           <Empty>No tool servers yet. Add one to give agents tools.</Empty>
         ) : (
-          <Table headings={["Server", "Signs in with", "Credential", "Used by"]}>
+          <Table
+            headings={["Server", "Signs in with", "Credential", "Used by"]}
+          >
             {serverRows.map((server) => (
               <tr key={server.id}>
                 <Cell>
                   <Link
-                    href={orgPath(organizationId, `/capabilities/tool-servers/${server.id}`)}
+                    href={orgPath(
+                      organizationId,
+                      `/capabilities/tool-servers/${server.id}`,
+                    )}
                     className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
                   >
                     {server.name}
                   </Link>
-                  <span className="block max-w-sm truncate text-xs text-zinc-500" title={server.url}>
+                  <span
+                    className="block max-w-sm truncate text-xs text-zinc-500"
+                    title={server.url}
+                  >
                     {server.url}
                   </span>
                   {server.description ? (
@@ -155,7 +182,9 @@ async function Content({ params }: Pick<Props, "params">) {
                     {credentialLabel[server.credential]}
                   </ToneChip>
                   {server.hint ? (
-                    <span className="ml-2 font-mono text-xs text-zinc-500">{server.hint}</span>
+                    <span className="ml-2 font-mono text-xs text-zinc-500">
+                      {server.hint}
+                    </span>
                   ) : null}
                 </Cell>
                 <Cell>
@@ -165,9 +194,13 @@ async function Content({ params }: Pick<Props, "params">) {
                     note={(i) => {
                       const tools = server.usedBy[i].tools;
                       return tools ? (
-                        <span className="text-xs text-zinc-500" title={tools.join(", ")}>
+                        <span
+                          className="text-xs text-zinc-500"
+                          title={tools.join(", ")}
+                        >
                           {" "}
-                          ({tools.length} {tools.length === 1 ? "tool" : "tools"})
+                          ({tools.length}{" "}
+                          {tools.length === 1 ? "tool" : "tools"})
                         </span>
                       ) : null;
                     }}
@@ -185,7 +218,10 @@ async function Content({ params }: Pick<Props, "params">) {
         aside={<IrisLink href={`${iris}/skills`}>Manage in Iris</IrisLink>}
       >
         {skills === null ? (
-          <Empty>Agora can&apos;t be reached right now, so the skills aren&apos;t shown.</Empty>
+          <Empty>
+            Agora can&apos;t be reached right now, so the skills aren&apos;t
+            shown.
+          </Empty>
         ) : skillList.length === 0 ? (
           <Empty>No skills yet. Write or upload one in Iris.</Empty>
         ) : (
@@ -193,7 +229,9 @@ async function Content({ params }: Pick<Props, "params">) {
             {skillList.map((skill) => (
               <tr key={skill.id}>
                 <Cell>
-                  <OutLink href={`${iris}/skills/${skill.id}`}>{skill.name}</OutLink>
+                  <OutLink href={`${iris}/skills/${skill.id}`}>
+                    {skill.name}
+                  </OutLink>
                   {skill.description ? (
                     <span className="mt-1 block max-w-md text-xs text-zinc-500">
                       {skill.description}
@@ -215,7 +253,11 @@ async function Content({ params }: Pick<Props, "params">) {
                       return (
                         <span
                           className={`text-xs ${use.behind ? "text-amber-600 dark:text-amber-400" : "text-zinc-500"}`}
-                          title={use.behind ? `The latest is version ${skill.latestVersion}` : undefined}
+                          title={
+                            use.behind
+                              ? `The latest is version ${skill.latestVersion}`
+                              : undefined
+                          }
                         >
                           {" "}
                           (v{use.version}

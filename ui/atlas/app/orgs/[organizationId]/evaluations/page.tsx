@@ -1,6 +1,11 @@
 import { Suspense } from "react";
 
-import { CheckCircleIcon, FlaskIcon, PulseIcon, TargetIcon } from "@aether-os/design";
+import {
+  CheckCircleIcon,
+  FlaskIcon,
+  PulseIcon,
+  TargetIcon,
+} from "@aether-os/design";
 
 import { listAgents } from "@/lib/api/agora";
 import {
@@ -26,7 +31,13 @@ import {
 } from "@/lib/evaluations";
 import { orgPath, orNull } from "@/lib/pages";
 
-import { DetailSkeleton, Empty, Panel, StatTiles, shortDate } from "../../../components/detail";
+import {
+  DetailSkeleton,
+  Empty,
+  Panel,
+  StatTiles,
+  shortDate,
+} from "../../../components/detail";
 import {
   Cell,
   IrisLink,
@@ -82,10 +93,10 @@ async function Content({ params }: Pick<Props, "params">) {
     Promise.all(
       evaluators.map(
         async (evaluator) =>
-          [evaluator.id, await listEvaluatorVersions(token, organizationId, evaluator.id)] as [
-            string,
-            EvaluatorVersion[],
-          ],
+          [
+            evaluator.id,
+            await listEvaluatorVersions(token, organizationId, evaluator.id),
+          ] as [string, EvaluatorVersion[]],
       ),
     ),
     Promise.all(
@@ -93,14 +104,23 @@ async function Content({ params }: Pick<Props, "params">) {
         .filter((suite) => suite.latestVersion > 0)
         .map(async (suite) => {
           const version = await orNull(
-            getSuiteVersion(token, organizationId, suite.id, suite.latestVersion),
+            getSuiteVersion(
+              token,
+              organizationId,
+              suite.id,
+              suite.latestVersion,
+            ),
           );
-          return version ? [[suite.id, version.cases.length] as [string, number]] : [];
+          return version
+            ? [[suite.id, version.cases.length] as [string, number]]
+            : [];
         }),
     ).then((lists) => lists.flat()),
-    Promise.all(active.map((project) => listEvaluations(token, organizationId, project.id))).then(
-      (lists) => lists.flat(),
-    ),
+    Promise.all(
+      active.map((project) =>
+        listEvaluations(token, organizationId, project.id),
+      ),
+    ).then((lists) => lists.flat()),
   ]);
 
   const rows = evaluationRows(evaluations, {
@@ -125,7 +145,11 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <StatTiles
         stats={[
-          { label: "Running now", value: String(totals.running), Icon: PulseIcon },
+          {
+            label: "Running now",
+            value: String(totals.running),
+            Icon: PulseIcon,
+          },
           {
             label: "Completed (30 days)",
             value: String(totals.completed30d),
@@ -140,7 +164,8 @@ async function Content({ params }: Pick<Props, "params">) {
           {
             label: "Cost (30 days)",
             value: dollars(totals.cost30d),
-            title: "What the evaluations' tasks' model calls cost, as Kriterion last checked",
+            title:
+              "What the evaluations' tasks' model calls cost, as Kriterion last checked",
             Icon: FlaskIcon,
           },
         ]}
@@ -151,13 +176,28 @@ async function Content({ params }: Pick<Props, "params">) {
         description="Every project's, newest first. Each opens in Iris with its results and their tasks."
       >
         {rows.length === 0 ? (
-          <Empty>No evaluations yet. Start one from a project&apos;s Evaluations tab in Iris.</Empty>
+          <Empty>
+            No evaluations yet. Start one from a project&apos;s Evaluations tab
+            in Iris.
+          </Empty>
         ) : (
-          <Table headings={["Started", "Project", "Agent", "Suite", "Status", "Pass rate", "Cost"]}>
+          <Table
+            headings={[
+              "Started",
+              "Project",
+              "Agent",
+              "Suite",
+              "Status",
+              "Pass rate",
+              "Cost",
+            ]}
+          >
             {rows.slice(0, SHOWN).map((row) => (
               <tr key={row.id}>
                 <Cell>
-                  <OutLink href={`${iris}/projects/${row.project.id}/evaluations/${row.id}`}>
+                  <OutLink
+                    href={`${iris}/projects/${row.project.id}/evaluations/${row.id}`}
+                  >
                     {shortDate(row.createdAt)}
                   </OutLink>
                 </Cell>
@@ -189,7 +229,9 @@ async function Content({ params }: Pick<Props, "params">) {
         )}
       </Panel>
       {agents === null ? (
-        <Unavailable>Agora can&apos;t be reached right now, so agents aren&apos;t named.</Unavailable>
+        <Unavailable>
+          Agora can&apos;t be reached right now, so agents aren&apos;t named.
+        </Unavailable>
       ) : null}
 
       {best.length > 0 ? (
@@ -214,7 +256,9 @@ async function Content({ params }: Pick<Props, "params">) {
         <Panel
           title={`Evaluators (${judges.length})`}
           description="LLM judges for the judge checks on tasks. A new check pins the published version."
-          aside={<IrisLink href={`${iris}/evaluators`}>Manage in Iris</IrisLink>}
+          aside={
+            <IrisLink href={`${iris}/evaluators`}>Manage in Iris</IrisLink>
+          }
         >
           {judges.length === 0 ? (
             <Empty>No evaluators yet.</Empty>
@@ -223,7 +267,9 @@ async function Content({ params }: Pick<Props, "params">) {
               {judges.map((judge) => (
                 <tr key={judge.id}>
                   <Cell>
-                    <OutLink href={`${iris}/evaluators/${judge.id}`}>{judge.name}</OutLink>
+                    <OutLink href={`${iris}/evaluators/${judge.id}`}>
+                      {judge.name}
+                    </OutLink>
                     <span className="mt-1 block text-xs text-zinc-500">
                       {judge.status === "archived"
                         ? "Archived"
@@ -235,7 +281,9 @@ async function Content({ params }: Pick<Props, "params">) {
                   </Cell>
                   <Cell muted>{judge.published?.model ?? "—"}</Cell>
                   <Cell muted>
-                    {judge.published ? percent(judge.published.passThreshold) : "—"}
+                    {judge.published
+                      ? percent(judge.published.passThreshold)
+                      : "—"}
                   </Cell>
                 </tr>
               ))}
@@ -251,16 +299,26 @@ async function Content({ params }: Pick<Props, "params">) {
           {suiteList.length === 0 ? (
             <Empty>No suites yet.</Empty>
           ) : (
-            <Table headings={["Suite", "Latest", "Cases", "Recent evaluations"]}>
+            <Table
+              headings={["Suite", "Latest", "Cases", "Recent evaluations"]}
+            >
               {suiteList.map((suite) => (
                 <tr key={suite.id}>
                   <Cell>
-                    <OutLink href={`${iris}/suites/${suite.id}`}>{suite.name}</OutLink>
+                    <OutLink href={`${iris}/suites/${suite.id}`}>
+                      {suite.name}
+                    </OutLink>
                     {suite.status === "archived" ? (
-                      <span className="mt-1 block text-xs text-zinc-500">Archived</span>
+                      <span className="mt-1 block text-xs text-zinc-500">
+                        Archived
+                      </span>
                     ) : null}
                   </Cell>
-                  <Cell muted>{suite.latestVersion ? `Version ${suite.latestVersion}` : "—"}</Cell>
+                  <Cell muted>
+                    {suite.latestVersion
+                      ? `Version ${suite.latestVersion}`
+                      : "—"}
+                  </Cell>
                   <Cell muted>{suite.cases ?? "—"}</Cell>
                   <Cell muted>{suite.evaluations}</Cell>
                 </tr>

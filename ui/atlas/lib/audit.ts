@@ -63,7 +63,8 @@ export function auditFiltersFrom(query: SearchParams): {
     eventType: eventType && eventType.length <= 200 ? eventType : undefined,
     actor: actor && actor.length <= 200 ? actor : undefined,
     projectId: projectId && UUID.test(projectId) ? projectId : undefined,
-    aggregateId: aggregateId && aggregateId.length <= 200 ? aggregateId : undefined,
+    aggregateId:
+      aggregateId && aggregateId.length <= 200 ? aggregateId : undefined,
     from: validDay(one(query.from)),
     to: validDay(one(query.to)),
   };
@@ -85,15 +86,23 @@ export function auditQuery(filters: AuditFilters): AuditQuery {
   };
   return {
     ...filters,
-    from: filters.from ? new Date(`${filters.from}T00:00:00Z`).toISOString() : undefined,
+    from: filters.from
+      ? new Date(`${filters.from}T00:00:00Z`).toISOString()
+      : undefined,
     to: filters.to ? next(filters.to) : undefined,
   };
 }
 
 /** The page's URL for these filters (and a cursor). */
-export function auditHref(path: string, filters: AuditFilters, cursor?: string | null) {
+export function auditHref(
+  path: string,
+  filters: AuditFilters,
+  cursor?: string | null,
+) {
   const search = new URLSearchParams(
-    Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1])),
+    Object.entries(filters).filter((entry): entry is [string, string] =>
+      Boolean(entry[1]),
+    ),
   );
   if (cursor) search.set("cursor", cursor);
   const text = search.toString();
@@ -112,17 +121,27 @@ const EVENT_LABELS: Record<string, string> = {
 export function eventLabel(eventType: string): string {
   const fixed = EVENT_LABELS[eventType];
   if (fixed) return fixed;
-  const words = eventType.split(/[.\-_]/).filter(Boolean).join(" ");
+  const words = eventType
+    .split(/[.\-_]/)
+    .filter(Boolean)
+    .join(" ");
   return words ? words[0].toUpperCase() + words.slice(1) : eventType;
 }
 
-const capitalize = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text);
+const capitalize = (text: string) =>
+  text ? text[0].toUpperCase() + text.slice(1) : text;
 
 /** Names for subs: people and service accounts. */
-export type Names = Map<string, { name: string; kind: "person" | "service account" }>;
+export type Names = Map<
+  string,
+  { name: string; kind: "person" | "service account" }
+>;
 
 /** Who did it, in words: a named person or account, a platform service, or the system. */
-export function actorLabel(actor: AuditEntry["actor"], names: Names): {
+export function actorLabel(
+  actor: AuditEntry["actor"],
+  names: Names,
+): {
   who: string;
   kind: string;
   onBehalfOf: string | null;
@@ -131,9 +150,15 @@ export function actorLabel(actor: AuditEntry["actor"], names: Names): {
   const named = names.get(actor.sub);
   const who =
     named?.name ??
-    (actor.type === "service" ? capitalize(actor.sub) : `${actor.sub.slice(0, 8)}…`);
+    (actor.type === "service"
+      ? capitalize(actor.sub)
+      : `${actor.sub.slice(0, 8)}…`);
   const kind =
-    actor.type === "user" ? "person" : actor.type === "service_account" ? "service account" : "platform service";
+    actor.type === "user"
+      ? "person"
+      : actor.type === "service_account"
+        ? "service account"
+        : "platform service";
   const behalf = actor.actedFor;
   return {
     who,
@@ -161,14 +186,18 @@ function signInDetails(
   entry: AuditEntry,
   names: Names,
 ): { who?: string; kind?: string; what: string } | null {
-  if (entry.service !== "pistis" || !entry.eventType.startsWith("sign-in.")) return null;
+  if (entry.service !== "pistis" || !entry.eventType.startsWith("sign-in."))
+    return null;
   const payload = entry.payload as Record<string, unknown>;
-  const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : null);
+  const text = (key: string) =>
+    typeof payload[key] === "string" ? (payload[key] as string) : null;
   const client = text("clientId");
   const app = client ? ` to ${capitalize(client)}` : "";
   if (entry.eventType === "sign-in.failed") {
     const userId = text("userId");
-    const account = userId ? (names.get(userId)?.name ?? `${userId.slice(0, 8)}…`) : "an account";
+    const account = userId
+      ? (names.get(userId)?.name ?? `${userId.slice(0, 8)}…`)
+      : "an account";
     const reason = SIGN_IN_FAILURES[text("reason") ?? ""];
     return {
       who: "Someone",
@@ -177,7 +206,10 @@ function signInDetails(
     };
   }
   const method = text("method");
-  const how = method === "external" && text("provider") ? `through ${text("provider")}` : SIGN_IN_METHODS[method ?? ""];
+  const how =
+    method === "external" && text("provider")
+      ? `through ${text("provider")}`
+      : SIGN_IN_METHODS[method ?? ""];
   return { what: `Signed in${app}${how ? ` ${how}` : ""}` };
 }
 
@@ -211,12 +243,16 @@ export function auditRows(
       id: entry.id,
       occurredAt: entry.occurredAt,
       ...actor,
-      ...(signIn?.who ? { who: signIn.who, kind: signIn.kind ?? actor.kind } : {}),
+      ...(signIn?.who
+        ? { who: signIn.who, kind: signIn.kind ?? actor.kind }
+        : {}),
       actorSub: entry.actor?.sub ?? null,
       what: signIn?.what ?? eventLabel(entry.eventType),
       eventType: entry.eventType,
       service: capitalize(entry.service),
-      project: entry.projectId ? (projects.get(entry.projectId) ?? "A project") : null,
+      project: entry.projectId
+        ? (projects.get(entry.projectId) ?? "A project")
+        : null,
       projectId: entry.projectId,
       aggregateId: entry.aggregateId,
       payload: JSON.stringify(entry.payload, null, 2),

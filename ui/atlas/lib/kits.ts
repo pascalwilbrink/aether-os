@@ -400,3 +400,54 @@ export function versionActions(status: string): ("publish" | "deprecate")[] {
       ? ["deprecate"]
       : [];
 }
+
+/**
+ * A zip's entries as the files `packageFrom` reads: folders and the
+ * `__MACOSX/` a Mac adds left out (a single top folder is dropped there).
+ */
+export function zipEntries(
+  entries: Record<string, Uint8Array>,
+): { path: string; bytes: Uint8Array }[] {
+  return Object.entries(entries)
+    .filter(
+      ([path]) =>
+        !path.endsWith("/") &&
+        !path.startsWith("__MACOSX/") &&
+        !path.includes("/__MACOSX/"),
+    )
+    .map(([path, bytes]) => ({ path, bytes }));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The organization an item is offered to: its ID, as Polis gives it. */
+export function shareRecipient(
+  value: string,
+  ownId: string,
+): { organizationId: string } | { error: string } {
+  const organizationId = value.trim().toLowerCase();
+  if (!UUID.test(organizationId)) {
+    return {
+      error:
+        "Enter the organization's ID (its owners find it on their Settings page).",
+    };
+  }
+  if (organizationId === ownId.toLowerCase()) {
+    return {
+      error: "That's this organization: its items are its own already.",
+    };
+  }
+  return { organizationId };
+}
+
+/** A share's status, as the owner and the other organization read it. */
+export function shareStatusLabel(
+  status: "offered" | "accepted" | "declined" | "revoked",
+): string {
+  return {
+    offered: "Offered, waiting for them to accept",
+    accepted: "Accepted",
+    declined: "Declined",
+    revoked: "Revoked",
+  }[status];
+}

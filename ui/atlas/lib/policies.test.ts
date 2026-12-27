@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { policyAttention, policyGroups, policySetRows, policySetState, policyTotals } from "./policies";
+import {
+  policyAttention,
+  policyGroups,
+  policySetRows,
+  policySetState,
+  policyTotals,
+} from "./policies";
 
 const set = (
   id: string,
@@ -19,7 +25,11 @@ const set = (
   updatedAt: "2026-12-01T00:00:00Z",
 });
 
-const version = (id: string, n: number, status: "draft" | "published" | "deprecated") => ({
+const version = (
+  id: string,
+  n: number,
+  status: "draft" | "published" | "deprecated",
+) => ({
   id,
   version: n,
   status,
@@ -57,7 +67,10 @@ describe("policySetRows", () => {
       draft: 2,
       versions: 2,
     });
-    expect(byName["No deletes"].project).toEqual({ id: "proj", name: "Website" });
+    expect(byName["No deletes"].project).toEqual({
+      id: "proj",
+      name: "Website",
+    });
     expect(byName.Careful.pinnedBy).toEqual([
       { id: "a1", name: "Builder", version: 1, current: false },
       { id: "a2", name: "Reviewer", version: 2, current: true },
@@ -66,7 +79,9 @@ describe("policySetRows", () => {
   });
 
   it("groups them by scope, organization first", () => {
-    expect(policyGroups(rows).map((g) => [g.value, g.rows.map((r) => r.name)])).toEqual([
+    expect(
+      policyGroups(rows).map((g) => [g.value, g.rows.map((r) => r.name)]),
+    ).toEqual([
       ["organization", ["Baseline"]],
       ["project", ["No deletes"]],
       ["agent", ["Careful", "Retired"]],
@@ -95,6 +110,11 @@ describe("policyAttention and totals", () => {
   });
 
   it("counts", () => {
-    expect(policyTotals(rows)).toEqual({ sets: 3, enforced: 2, drafts: 2, pinningAgents: 3 });
+    expect(policyTotals(rows)).toEqual({
+      sets: 3,
+      enforced: 2,
+      drafts: 2,
+      pinningAgents: 3,
+    });
   });
 });

@@ -85,13 +85,18 @@ export default function CouncilPage({ params, searchParams }: Props) {
   );
 }
 
-async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
+async function Content({
+  params,
+  searchParams,
+}: Pick<Props, "params" | "searchParams">) {
   const { organizationId, councilId } = await params;
   const tab = tabFrom(COUNCIL_TABS, (await searchParams).tab);
   const base = orgPath(organizationId, `/councils/${councilId}`);
   const session = await requireAdmin(organizationId, base);
   const token = session.accessToken;
-  const council = await orNotFound(getCouncil(token, organizationId, councilId));
+  const council = await orNotFound(
+    getCouncil(token, organizationId, councilId),
+  );
   const [versions, agents, access] = await Promise.all([
     listCouncilVersions(token, organizationId, councilId),
     listAgents(token, organizationId),
@@ -100,10 +105,16 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
 
   const memberName = new Map(access.members.map((m) => [m.userId, m.name]));
   const nameOf = (sub: string) => memberName.get(sub) ?? "Someone";
-  const published = versions.find((v) => v.id === council.latestVersionId) ?? null;
+  const published =
+    versions.find((v) => v.id === council.latestVersionId) ?? null;
   const drafts = versions.filter((v) => v.status === "draft");
-  const publication: Publication = published ? "published" : drafts.length > 0 ? "draft" : "none";
-  const shown = published ?? [...drafts].sort((a, b) => b.version - a.version)[0] ?? null;
+  const publication: Publication = published
+    ? "published"
+    : drafts.length > 0
+      ? "draft"
+      : "none";
+  const shown =
+    published ?? [...drafts].sort((a, b) => b.version - a.version)[0] ?? null;
   const people = shown ? participants(shown, agents) : [];
   const facilitator = people.find((p) => p.facilitator) ?? null;
   const members = people.filter((p) => !p.facilitator);
@@ -126,7 +137,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
       Icon: TargetIcon,
     },
     { label: "AI members", value: String(members.length), Icon: AgentIcon },
-    { label: "Facilitator", value: facilitator?.name ?? "—", Icon: IdBadgeIcon },
+    {
+      label: "Facilitator",
+      value: facilitator?.name ?? "—",
+      Icon: IdBadgeIcon,
+    },
     {
       label: "Version",
       value: shown ? `v${shown.version}${published ? "" : " (draft)"}` : "None",
@@ -146,7 +161,9 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
         badge={
           <>
             <StatusBadge status={council.status} />
-            {publication === "published" ? null : <PublicationBadge publication={publication} />}
+            {publication === "published" ? null : (
+              <PublicationBadge publication={publication} />
+            )}
           </>
         }
         description={council.description}
@@ -159,7 +176,11 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           <div className="flex flex-wrap items-start gap-3">
             {active ? (
               <ActionButton
-                action={archiveCouncilAction.bind(null, organizationId, councilId)}
+                action={archiveCouncilAction.bind(
+                  null,
+                  organizationId,
+                  councilId,
+                )}
                 label="Archive council"
                 pendingLabel="Archiving…"
                 confirm={`Archive ${council.name}? It takes no new versions or sessions, and it can't be undone.`}
@@ -179,7 +200,12 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
 
       <StatTiles stats={stats} />
 
-      <Tabs label="Council sections" tabs={COUNCIL_TABS} current={tab} base={base} />
+      <Tabs
+        label="Council sections"
+        tabs={COUNCIL_TABS}
+        current={tab}
+        base={base}
+      />
 
       {tab === "members" ? (
         <Panel
@@ -204,7 +230,10 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             ) : (
               <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
                 {byNumber.map((version) => (
-                  <li key={version.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
+                  <li
+                    key={version.id}
+                    className="flex flex-wrap items-center gap-4 px-6 py-4"
+                  >
                     <span
                       className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
                         version.status === "published"
@@ -222,14 +251,18 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                         <span
                           className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${VERSION_STATUS[version.status]}`}
                         >
-                          {version.status === "published" ? "Live" : version.status}
+                          {version.status === "published"
+                            ? "Live"
+                            : version.status}
                         </span>
                       </span>
                       <span className="mt-1 block truncate text-sm text-zinc-500">
-                        Facilitated by {agentName.get(version.facilitator.agentId) ?? "an unknown agent"}{" "}
-                        · {plural(version.members.length, "member", "members")} ·{" "}
-                        {MODE_LABEL[version.settings.defaultMode]} by default · by{" "}
-                        {nameOf(version.createdBy)}
+                        Facilitated by{" "}
+                        {agentName.get(version.facilitator.agentId) ??
+                          "an unknown agent"}{" "}
+                        · {plural(version.members.length, "member", "members")}{" "}
+                        · {MODE_LABEL[version.settings.defaultMode]} by default
+                        · by {nameOf(version.createdBy)}
                       </span>
                     </span>
                     {version.status === "draft" && active ? (
@@ -268,11 +301,16 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
             >
               {choosable.length === 0 ? (
                 <Empty>
-                  No agent is active and published yet: publish one on the AI workforce page first.
+                  No agent is active and published yet: publish one on the AI
+                  workforce page first.
                 </Empty>
               ) : (
                 <CouncilVersionForm
-                  action={createCouncilVersionAction.bind(null, organizationId, councilId)}
+                  action={createCouncilVersionAction.bind(
+                    null,
+                    organizationId,
+                    councilId,
+                  )}
                   agents={choosable}
                   defaults={fieldsFromVersion(latest)}
                   next={(latest?.version ?? 0) + 1}
@@ -282,35 +320,52 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
           ) : null}
         </div>
       ) : tab === "activity" ? (
-        <Panel title="Activity" description="What happened to this council in Agora.">
+        <Panel
+          title="Activity"
+          description="What happened to this council in Agora."
+        >
           <EventList events={events} now={now} />
         </Panel>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Panel title="Council charter" description="Purpose, and how it works together.">
+          <Panel
+            title="Council charter"
+            description="Purpose, and how it works together."
+          >
             <div className="px-6 pb-6">
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-5 py-4 dark:border-zinc-800 dark:bg-white/[0.02]">
                 <p className="text-[11px] font-semibold tracking-[0.15em] text-zinc-500 uppercase">
                   Objective
                 </p>
                 <p className="mt-2 text-zinc-900 dark:text-zinc-100">
-                  {council.description || <span className="italic text-zinc-500">No description</span>}
+                  {council.description || (
+                    <span className="italic text-zinc-500">No description</span>
+                  )}
                 </p>
               </div>
               <div className="mt-4">
                 <Facts
                   facts={[
                     ["Facilitator", facilitator?.name ?? "—"],
-                    ["Default mode", shown ? MODE_LABEL[shown.settings.defaultMode] : "—"],
+                    [
+                      "Default mode",
+                      shown ? MODE_LABEL[shown.settings.defaultMode] : "—",
+                    ],
                     [
                       "Allowed modes",
                       shown
                         ? [
-                            shown.settings.allowDirectInteraction ? "Direct" : null,
+                            shown.settings.allowDirectInteraction
+                              ? "Direct"
+                              : null,
                             "Facilitated",
-                            shown.settings.allowDiscussion ? "Deliberation" : null,
+                            shown.settings.allowDiscussion
+                              ? "Deliberation"
+                              : null,
                             shown.settings.allowPlanning ? "Planning" : null,
-                            shown.settings.allowDelegation ? "Delegation" : null,
+                            shown.settings.allowDelegation
+                              ? "Delegation"
+                              : null,
                           ]
                             .filter(Boolean)
                             .join(", ")
@@ -326,9 +381,19 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
                           }`
                         : "—",
                     ],
-                    ["Synthesis", shown ? (shown.settings.requireSynthesis ? "Required" : "Optional") : "—"],
+                    [
+                      "Synthesis",
+                      shown
+                        ? shown.settings.requireSynthesis
+                          ? "Required"
+                          : "Optional"
+                        : "—",
+                    ],
                     ["Governance", "Agora · council versions"],
-                    ["Created", `${shortDate(council.createdAt)} by ${nameOf(council.createdBy)}`],
+                    [
+                      "Created",
+                      `${shortDate(council.createdAt)} by ${nameOf(council.createdBy)}`,
+                    ],
                   ]}
                 />
               </div>
@@ -367,7 +432,10 @@ function ParticipantRows({
     return (
       <Empty>
         No version yet, so no members.{" "}
-        <Link href={versionsTab} className="font-medium text-violet-600 dark:text-violet-400">
+        <Link
+          href={versionsTab}
+          className="font-medium text-violet-600 dark:text-violet-400"
+        >
           Write one
         </Link>
         .
@@ -382,7 +450,10 @@ function ParticipantRows({
             href={orgPath(organizationId, `/agents/${person.agentId}`)}
             className="flex items-start gap-4 px-6 py-3.5 hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
           >
-            <RowIcon icon={<AgentIcon width={18} height={18} />} tint={tintOf(person.agentId)} />
+            <RowIcon
+              icon={<AgentIcon width={18} height={18} />}
+              tint={tintOf(person.agentId)}
+            />
             <span className="min-w-0 flex-1">
               <RowText
                 title={person.name}
@@ -394,8 +465,12 @@ function ParticipantRows({
               />
               {detailed && (person.role || person.when) ? (
                 <span className="mt-1 block text-sm text-zinc-500">
-                  {person.role ? <span className="block">{person.role}</span> : null}
-                  {person.when ? <span className="block italic">When: {person.when}</span> : null}
+                  {person.role ? (
+                    <span className="block">{person.role}</span>
+                  ) : null}
+                  {person.when ? (
+                    <span className="block italic">When: {person.when}</span>
+                  ) : null}
                 </span>
               ) : null}
             </span>
@@ -406,7 +481,11 @@ function ParticipantRows({
                 </span>
               ) : null}
               <AgentState person={person} />
-              <ChevronRightIcon width={16} height={16} className="text-zinc-400" />
+              <ChevronRightIcon
+                width={16}
+                height={16}
+                className="text-zinc-400"
+              />
             </span>
           </Link>
         </li>

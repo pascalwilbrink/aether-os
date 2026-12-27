@@ -11,15 +11,22 @@ export async function GET(
   { params }: RouteContext<"/orgs/[organizationId]/vocabulary/export">,
 ) {
   const { organizationId } = await params;
-  const { accessToken } = await requireAdmin(organizationId, orgPath(organizationId, "/vocabulary"));
-  const format = new URL(request.url).searchParams.get("format") === "turtle" ? "turtle" : "jsonld";
+  const { accessToken } = await requireAdmin(
+    organizationId,
+    orgPath(organizationId, "/vocabulary"),
+  );
+  const format =
+    new URL(request.url).searchParams.get("format") === "turtle"
+      ? "turtle"
+      : "jsonld";
   const answer = await exportConcepts(accessToken, organizationId, format);
   if (!answer.ok) {
     return new Response(`Episteme answered ${answer.status}.`, { status: 502 });
   }
   return new Response(answer.body, {
     headers: {
-      "content-type": answer.headers.get("content-type") ?? "application/octet-stream",
+      "content-type":
+        answer.headers.get("content-type") ?? "application/octet-stream",
       "content-disposition": `attachment; filename="vocabulary.${format === "turtle" ? "ttl" : "jsonld"}"`,
       "cache-control": "no-store",
     },

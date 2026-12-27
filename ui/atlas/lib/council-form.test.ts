@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { components } from "./api/generated/agora-api";
-import { councilVersionFromForm, fieldsFromVersion, keyFromName } from "./council-form";
+import {
+  councilVersionFromForm,
+  fieldsFromVersion,
+  keyFromName,
+} from "./council-form";
 
 type CouncilVersion = components["schemas"]["CouncilVersionResponse"];
 
@@ -10,14 +14,21 @@ const base = {
   facilitator: "f",
   members: JSON.stringify([
     { agentId: "a", participation: "required", when: "", role: "" },
-    { agentId: "b", participation: "conditional", when: "Security questions", role: "Reviews threats" },
+    {
+      agentId: "b",
+      participation: "conditional",
+      when: "Security questions",
+      role: "Reviews threats",
+    },
     { agentId: "", participation: "required", when: "", role: "" },
   ]),
 };
 
 describe("council versions' form", () => {
   it("suggests a key from the name", () => {
-    expect(keyFromName("Software Architecture Council")).toBe("software-architecture-council");
+    expect(keyFromName("Software Architecture Council")).toBe(
+      "software-architecture-council",
+    );
     expect(keyFromName("  2024 Security!! ")).toBe("security");
   });
 
@@ -27,7 +38,12 @@ describe("council versions' form", () => {
         facilitator: { agentId: "f" },
         members: [
           { agentId: "a", participation: "required" },
-          { agentId: "b", participation: "conditional", when: "Security questions", role: "Reviews threats" },
+          {
+            agentId: "b",
+            participation: "conditional",
+            when: "Security questions",
+            role: "Reviews threats",
+          },
         ],
         settings: {
           defaultMode: "facilitated",
@@ -37,7 +53,11 @@ describe("council versions' form", () => {
           allowDelegation: false,
           requireSynthesis: true,
         },
-        discussion: { maxRounds: 3, allowAgentResponses: true, requireFacilitatorConclusion: true },
+        discussion: {
+          maxRounds: 3,
+          allowAgentResponses: true,
+          requireFacilitatorConclusion: true,
+        },
       },
     });
   });
@@ -46,7 +66,12 @@ describe("council versions' form", () => {
     [{ facilitator: "" }, "Choose the facilitator"],
     [{ members: "[]" }, "at least one member"],
     [{ members: "{" }, "couldn't be read"],
-    [{ members: JSON.stringify([{ agentId: "f", participation: "required" }]) }, "can't also be a member"],
+    [
+      {
+        members: JSON.stringify([{ agentId: "f", participation: "required" }]),
+      },
+      "can't also be a member",
+    ],
     [
       {
         members: JSON.stringify([
@@ -56,7 +81,14 @@ describe("council versions' form", () => {
       },
       "member once",
     ],
-    [{ members: JSON.stringify([{ agentId: "a", participation: "conditional" }]) }, "Say when"],
+    [
+      {
+        members: JSON.stringify([
+          { agentId: "a", participation: "conditional" },
+        ]),
+      },
+      "Say when",
+    ],
     [{ defaultMode: "discussion", allowDiscussion: "" }, "has to be allowed"],
     [{ maxRounds: "11" }, "1 to 10 rounds"],
   ])("refuses %j", (change, error) => {
@@ -65,8 +97,12 @@ describe("council versions' form", () => {
   });
 
   it("starts the next version from the latest", () => {
-    const { request } = councilVersionFromForm(base) as { request: CouncilVersion };
+    const { request } = councilVersionFromForm(base) as {
+      request: CouncilVersion;
+    };
     const version = { ...request, id: "v", version: 1 } as CouncilVersion;
-    expect(councilVersionFromForm(fieldsFromVersion(version))).toEqual({ request });
+    expect(councilVersionFromForm(fieldsFromVersion(version))).toEqual({
+      request,
+    });
   });
 });

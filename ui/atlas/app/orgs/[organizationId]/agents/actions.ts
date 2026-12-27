@@ -41,7 +41,10 @@ export interface CreateAgentState {
 /** The wizard's draft, sent as JSON (`draft`); anything missing takes its empty value. */
 function draftOf(form: FormData): AgentDraft {
   try {
-    return { ...emptyDraft(), ...(JSON.parse(String(form.get("draft") ?? "{}")) as Partial<AgentDraft>) };
+    return {
+      ...emptyDraft(),
+      ...(JSON.parse(String(form.get("draft") ?? "{}")) as Partial<AgentDraft>),
+    };
   } catch {
     return emptyDraft();
   }
@@ -72,7 +75,9 @@ export async function createAgentAction(
   }
   let versionId: string;
   try {
-    versionId = (await createAgentVersion(token, organizationId, agentId, version)).id;
+    versionId = (
+      await createAgentVersion(token, organizationId, agentId, version)
+    ).id;
   } catch (error) {
     return {
       error: `${agent.name} was created, but its first version was refused: ${messageOf(error)} Open it to write one.`,
@@ -125,7 +130,11 @@ export async function saveAgentAction(
       [...versions].sort((a, b) => b.version - a.version)[0] ??
       null;
     currentId = current?.id ?? null;
-    plan = editPlan(draftFromVersion(agent, current), current?.status ?? null, edited);
+    plan = editPlan(
+      draftFromVersion(agent, current),
+      current?.status ?? null,
+      edited,
+    );
   } catch (error) {
     return { error: messageOf(error) };
   }
@@ -134,14 +143,20 @@ export async function saveAgentAction(
   // Agora has no endpoint for changing an agent's name or description yet.
   if (plan.rename) {
     return {
-      error: "An agent's name and description can't be changed yet: Agora has no way to do it.",
+      error:
+        "An agent's name and description can't be changed yet: Agora has no way to do it.",
       step: "identity",
     };
   }
   if (plan.newVersion) {
     let created: { id: string; version: number };
     try {
-      created = await createAgentVersion(token, organizationId, agentId, version);
+      created = await createAgentVersion(
+        token,
+        organizationId,
+        agentId,
+        version,
+      );
     } catch (error) {
       revalidatePath(path);
       return {
@@ -168,7 +183,9 @@ export async function saveAgentAction(
     }
   }
   revalidatePath(path);
-  redirect(plan.newVersion || plan.publishCurrent ? `${path}?tab=versions` : path);
+  redirect(
+    plan.newVersion || plan.publishCurrent ? `${path}?tab=versions` : path,
+  );
 }
 
 /** Publishes a draft (`agent:publish`); the published one before it is deprecated. */
@@ -217,7 +234,10 @@ export async function placeAgentAction(
   change: Partial<AgentPlacementRequest>,
 ): Promise<FormState> {
   const path = orgPath(organizationId, `/agents/${agentId}`);
-  const { accessToken } = await requireAdmin(organizationId, `${path}?tab=organization`);
+  const { accessToken } = await requireAdmin(
+    organizationId,
+    `${path}?tab=organization`,
+  );
   try {
     const { departmentId, teamIds, responsibilities } = await getAgentPlacement(
       accessToken,

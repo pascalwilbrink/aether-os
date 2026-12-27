@@ -6,12 +6,17 @@ import type { components } from "./api/generated/hephaestus-api";
  * wrong before a call.
  */
 export type ToolServerAuthType = components["schemas"]["ToolServerAuthType"];
-export type ToolServerRequest = components["schemas"]["CreateToolServerRequest"];
+export type ToolServerRequest =
+  components["schemas"]["CreateToolServerRequest"];
 
 const SERVER_NAME = /^[a-z][a-z0-9-]{0,29}$/;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 
-export const AUTH_TYPES: { value: ToolServerAuthType; label: string; text: string }[] = [
+export const AUTH_TYPES: {
+  value: ToolServerAuthType;
+  label: string;
+  text: string;
+}[] = [
   { value: "none", label: "None", text: "The server needs no credential." },
   {
     value: "header",
@@ -40,7 +45,9 @@ export function toolServerFromForm(
   }
   const url = value("url");
   if (!/^https?:\/\//.test(url)) {
-    return { error: "The URL is the server's MCP endpoint, starting with https://." };
+    return {
+      error: "The URL is the server's MCP endpoint, starting with https://.",
+    };
   }
   try {
     new URL(url);
@@ -63,9 +70,14 @@ export function toolServerFromForm(
 }
 
 /** A credential from its form (an API key or a whole header value), or what's wrong. */
-export function credentialFromForm(text: string): { value: string } | { error: string } {
+export function credentialFromForm(
+  text: string,
+): { value: string } | { error: string } {
   const value = text.trim();
   return value.length < 8
-    ? { error: "Paste the whole credential (with “Bearer ” for an Authorization header)." }
+    ? {
+        error:
+          "Paste the whole credential (with “Bearer ” for an Authorization header).",
+      }
     : { value };
 }
