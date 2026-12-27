@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A setup agent",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Setup agent"
+    },
+    "modelProvider": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "sandboxImage": {
+      "type": "string",
+      "maxLength": 200,
+      "default": "",
+      "description": "One of the images Hephaestus allows; empty for its default."
+    }
+  },
+  "required": ["modelProvider", "model"],
+  "additionalProperties": false
+}

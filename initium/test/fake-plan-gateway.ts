@@ -48,6 +48,13 @@ export class FakePlanGateway implements PlanGateway {
     createdBy: string;
     body: Record<string, unknown>;
   }[] = [];
+  /** Service accounts `setupAccount` made, and their organization memberships. */
+  readonly accounts: {
+    id: string;
+    name: string;
+    createdBy: string;
+    member: boolean;
+  }[] = [];
   /** A kit version's steps after the project, for `createPlan` (as Archeion composes them). */
   readonly kitSteps = new Map<string, ProvisioningPlan['steps']>();
   /** Plans `createPlan` made, by idempotency key, with the body asked for. */
@@ -64,6 +71,10 @@ export class FakePlanGateway implements PlanGateway {
       method,
       new ProblemException(status, code, `refused: ${code}`),
     );
+  }
+
+  failuresCleared() {
+    this.failures.clear();
   }
 
   down(method: Method) {
@@ -169,6 +180,31 @@ export class FakePlanGateway implements PlanGateway {
             dependsOn: [],
             projectId: null,
           },
+          // Archeion's setupAgent step, before the steps that need it.
+          ...(body.setupAgent
+            ? [
+                {
+                  key: 'setupAgent',
+                  origin: 'setup-agent@1.0.0',
+                  service: 'agora',
+                  type: 'agent',
+                  request: {
+                    name: 'Setup agent',
+                    description:
+                      'Finishes setting up what a starter kit wrote.',
+                    version: {
+                      instructions: 'Set it up.',
+                      model: {
+                        provider: body.setupAgent.parameters?.modelProvider,
+                        model: body.setupAgent.parameters?.model,
+                      },
+                    },
+                  },
+                  dependsOn: [],
+                  projectId: null,
+                },
+              ]
+            : []),
           ...kit,
         ],
         files: [],
@@ -304,5 +340,29 @@ export class FakePlanGateway implements PlanGateway {
     } catch (error) {
       return Promise.reject(error);
     }
+  }
+
+  setupAccount(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    account: { name: string; description: string },
+  ): Promise<string> {
+    return this.run('setupAccount', token, () => {
+      const made =
+        this.accounts.find(
+          (a) => a.name === account.name && a.createdBy === principal,
+        ) ??
+        this.accounts[
+          this.accounts.push({
+            id: randomUUID(),
+            name: account.name,
+            createdBy: principal,
+            member: false,
+          }) - 1
+        ];
+      made.member = true;
+      return made.id;
+    });
   }
 }

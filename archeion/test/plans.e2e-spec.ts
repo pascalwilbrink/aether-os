@@ -282,6 +282,34 @@ describe('Provisioning plans (e2e)', () => {
     expect(resources.body.files).toEqual([]);
   });
 
+  it('refuses a setup agent asked for twice, or one that isn’t an agent', async () => {
+    const slides = await version('starter-kits', 'slides', kitWithFiles());
+    await plan(member, {
+      source: { versionId: slides.versionId },
+      parameters: { name: 'Q3' },
+      projectId: uuidv7(),
+      setupAgentId: uuidv7(),
+      setupAgent: { source: { ref: 'template:agent@^1' } },
+    }).expect(400);
+    const project = await version(
+      'templates',
+      'project',
+      resourceTemplate(),
+      'resource',
+    );
+    const refused = await plan(member, {
+      source: { versionId: slides.versionId },
+      parameters: { name: 'Q3' },
+      projectId: uuidv7(),
+      setupAgent: {
+        source: { versionId: project.versionId },
+        parameters: { name: 'Web' },
+      },
+    }).expect(409);
+    expect(refused.body.code).toBe('PLAN_INVALID');
+    expect(refused.body.problems[0].path).toBe('setupAgent.source');
+  });
+
   it('refuses plans it can’t make, with every problem', async () => {
     const slides = await version('starter-kits', 'slides', kitWithFiles());
     // Loculus down: the package can't be read (before it's cached).

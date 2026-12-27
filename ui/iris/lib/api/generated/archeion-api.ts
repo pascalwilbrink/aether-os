@@ -1088,9 +1088,22 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description The agent that runs the setup task when the root's `spec.setup` names none (or it has none).
+             * @description The agent that runs the setup task when the root's `spec.setup` names none (or it has none). Not with `setupAgent`.
              */
             setupAgentId?: string;
+            /** @description A new agent for the setup task, made by the plan (a step `setupAgent`, before the task) when the root's `spec.setup` names none: a template rendering one Agora agent and nothing else (the shared `template:setup-agent@^1`, say) and its parameters. Not with `setupAgentId`, and only for a root whose files need an agent (`PLAN_INVALID` otherwise). */
+            setupAgent?: {
+                /** @description The agent template's version: exactly one of `versionId` and `ref`. */
+                source: {
+                    /** Format: uuid */
+                    versionId?: string;
+                    ref?: string;
+                };
+                /** @default {} */
+                parameters: {
+                    [key: string]: unknown;
+                };
+            };
         };
         PlanStep: {
             /** @description Unique in the plan: a dependency's key path (`app.lead`), `project` or `setup`. */

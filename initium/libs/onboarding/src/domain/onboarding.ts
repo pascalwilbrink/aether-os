@@ -11,11 +11,15 @@ export type InvitationRole = 'admin' | 'member' | 'viewer';
 export type ModelProvider =
   'anthropic' | 'openai' | 'google' | 'mistral' | 'ollama';
 
+/**
+ * In the order they're offered: the model key before the project, so the
+ * agents a starter kit makes (and its setup task) have a key when they run.
+ */
 export const STEPS = [
   'organization',
   'structure',
-  'project',
   'modelKey',
+  'project',
   'invitations',
 ] as const;
 export type Step = (typeof STEPS)[number];
@@ -81,19 +85,30 @@ export interface ProjectStarterKit {
   versionId: string;
   /** The kit's parameters as given (an object; `object` keeps TypeORM's types happy). */
   parameters: object;
+  /** The setup agent asked for (its model), or null. */
+  setupAgent?: object | null;
   planId: string | null;
   planApplicationId: string | null;
+  /** The service account and task of a kit that writes files. */
+  serviceAccountId?: string | null;
+  setupTaskId?: string | null;
 }
+
+type KitAsked = Pick<
+  ProjectStarterKit,
+  'versionId' | 'parameters' | 'setupAgent'
+>;
 
 /** Whether two requests ask for the same kit (or both for none). */
 export function sameKit(
-  a: Pick<ProjectStarterKit, 'versionId' | 'parameters'> | null | undefined,
-  b: Pick<ProjectStarterKit, 'versionId' | 'parameters'> | null | undefined,
+  a: KitAsked | null | undefined,
+  b: KitAsked | null | undefined,
 ): boolean {
   if (!a || !b) return !a && !b;
   return (
     a.versionId === b.versionId &&
-    canonicalJson(a.parameters) === canonicalJson(b.parameters)
+    canonicalJson(a.parameters) === canonicalJson(b.parameters) &&
+    canonicalJson(a.setupAgent ?? null) === canonicalJson(b.setupAgent ?? null)
   );
 }
 

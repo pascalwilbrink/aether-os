@@ -109,15 +109,15 @@ export const zOnboardingStatus = z.enum([
 export const zStep = z.enum([
   'organization',
   'structure',
-  'project',
   'modelKey',
+  'project',
   'invitations',
 ]);
 
 export const zSkippableStep = z.enum([
   'structure',
-  'project',
   'modelKey',
+  'project',
   'invitations',
 ]);
 
@@ -163,19 +163,32 @@ export const zStructureStepRequest = z.object({
 });
 
 /**
+ * The agent the plan makes for a kit's setup task (Archeion's shared
+ * `template:setup-agent@^1`): a model of Pylon's catalogue and, when
+ * the kit needs one, a sandbox image Hephaestus allows.
+ *
+ */
+export const zProjectSetupAgent = z.object({
+  modelProvider: z.string().min(1).max(50),
+  model: z.string().min(1).max(200),
+  sandboxImage: z.string().max(200).optional(),
+});
+
+/**
  * The project made from a starter kit's version (the organization's or
  * the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
  * for a provisioning plan making the project with its name, slug,
  * description and department, then applies it as a plan application
- * (`/plan-applications`). Only a kit whose plan has no setup task
- * (one writing no files): a setup task needs a service account and an
- * agent able to run, which a new organization has neither of
- * (`KIT_NEEDS_SETUP`).
+ * (`/plan-applications`). A kit that writes files gets its setup task,
+ * run as a service account the step makes; `setupAgent` when the kit
+ * names no agent of its own for it (Archeion's `PLAN_INVALID`
+ * otherwise, and when it does).
  *
  */
 export const zProjectStarterKit = z.object({
   versionId: z.uuid(),
   parameters: z.record(z.string(), z.unknown()).optional().default({}),
+  setupAgent: zProjectSetupAgent.nullish().default(null),
 });
 
 export const zProjectStepRequest = z.object({
@@ -256,6 +269,8 @@ export const zOnboardingSteps = z.object({
         versionId: z.uuid(),
         planId: z.uuid().nullable(),
         planApplicationId: z.uuid().nullable(),
+        serviceAccountId: z.uuid().nullable(),
+        setupTaskId: z.uuid().nullable(),
       })
       .nullable(),
   }),

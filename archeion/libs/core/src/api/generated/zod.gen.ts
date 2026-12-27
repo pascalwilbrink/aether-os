@@ -350,6 +350,15 @@ export const zCreateProvisioningPlanRequest = z.object({
     })
     .optional(),
   setupAgentId: z.uuid().optional(),
+  setupAgent: z
+    .object({
+      source: z.object({
+        versionId: z.uuid().optional(),
+        ref: z.string().min(1).max(300).optional(),
+      }),
+      parameters: z.record(z.string(), z.unknown()).optional().default({}),
+    })
+    .optional(),
 });
 
 export const zPlanStep = z.object({

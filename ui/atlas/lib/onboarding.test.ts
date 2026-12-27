@@ -21,7 +21,7 @@ const onboarding = (
   ({
     nextStep,
     steps: Object.fromEntries(
-      ["organization", "structure", "project", "modelKey", "invitations"].map(
+      ["organization", "structure", "modelKey", "project", "invitations"].map(
         (key) => [
           key,
           { status: statuses[key as keyof Onboarding["steps"]] ?? "pending" },
@@ -68,7 +68,11 @@ describe("names and slugs", () => {
 });
 
 describe("structure", () => {
-  const row = (key: string, name: string) => ({ key, name, slug: slugify(name) });
+  const row = (key: string, name: string) => ({
+    key,
+    name,
+    slug: slugify(name),
+  });
 
   it("leaves out empty rows, and departments teams can't be in any more", () => {
     const request = structureRequest(
@@ -83,7 +87,9 @@ describe("structure", () => {
   it("wants something, without repeated slugs", () => {
     expect(structureError(structureRequest([], []))).toMatch(/skip/);
     expect(
-      structureError(structureRequest([row("a", "Sales"), row("b", "sales")], [])),
+      structureError(
+        structureRequest([row("a", "Sales"), row("b", "sales")], []),
+      ),
     ).toMatch(/Two departments/);
   });
 });
@@ -97,7 +103,10 @@ describe("colleagues", () => {
   });
 
   it("leaves out empty rows and checks the rest", () => {
-    const rows = invitationRows([person("Ada", " Ada@Example.com "), person("", "")]);
+    const rows = invitationRows([
+      person("Ada", " Ada@Example.com "),
+      person("", ""),
+    ]);
     expect(rows).toEqual([person("Ada", "ada@example.com")]);
     expect(invitationsError(rows)).toBeNull();
     expect(invitationsError([])).toMatch(/skip/);
@@ -109,8 +118,12 @@ describe("colleagues", () => {
 describe("the model key", () => {
   it("needs a key, or a URL for Ollama", () => {
     expect(modelKeyError({ provider: "openai", apiKey: "" })).toMatch(/key/);
-    expect(modelKeyError({ provider: "openai", apiKey: "12345678" })).toBeNull();
-    expect(modelKeyError({ provider: "ollama", baseUrl: "nope" })).toMatch(/URL/);
+    expect(
+      modelKeyError({ provider: "openai", apiKey: "12345678" }),
+    ).toBeNull();
+    expect(modelKeyError({ provider: "ollama", baseUrl: "nope" })).toMatch(
+      /URL/,
+    );
     expect(
       modelKeyError({ provider: "ollama", baseUrl: "http://localhost:11434" }),
     ).toBeNull();

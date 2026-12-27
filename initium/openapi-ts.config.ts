@@ -67,6 +67,17 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Pistis's API: the service account a setup task runs as, made with the
+  // person's token (libs/applications).
+  {
+    input: 'node_modules/@aether-os/contracts/pistis.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/pistis/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
   // Hephaestus's API: a plan's setup task, with the person's token.
   {
     input: 'node_modules/@aether-os/contracts/hephaestus.openapi.yaml',

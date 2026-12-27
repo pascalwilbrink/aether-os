@@ -90,19 +90,27 @@ test('sets up an organization with a project (Atlas onboarding)', async () => {
 
   // A token for the new organization, then the steps that follow.
   await page.getByRole('button', { name: 'Skip' }).click(); // structure
+  await page.getByRole('button', { name: 'Skip' }).click(); // models
   await page.getByLabel('Project name').fill(project.name);
   await page.getByLabel('Slug').fill(project.slug);
-  // It may start from a kit that writes no files (the shared agent kit),
-  // never one with a setup task (the presentation); this one starts empty.
+  // It may start from any kit: the shared agent kit, or one that writes
+  // files (the presentation), which asks for its setup agent's model.
   const startFrom = page.getByLabel('Start from');
   await expect(
     startFrom.getByRole('option', { name: /An agent for the project's work/ }),
   ).toBeAttached();
-  await expect(
-    startFrom.getByRole('option', { name: /presentation/i }),
-  ).toHaveCount(0);
+  const presentation = startFrom.getByRole('option', {
+    name: /presentation/i,
+  });
+  await expect(presentation).toBeAttached();
+  await startFrom.selectOption({
+    label: (await presentation.textContent())!.trim(),
+  });
+  await expect(page.getByLabel("The setup agent's model")).toBeVisible();
+  // This one starts empty.
+  await startFrom.selectOption({ label: 'An empty project' });
+  await expect(page.getByLabel("The setup agent's model")).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click(); // models
   await page.getByRole('button', { name: 'Skip' }).click(); // people
   await page.getByRole('button', { name: 'Finish and open Atlas' }).click();
 

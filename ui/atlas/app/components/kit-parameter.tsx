@@ -18,13 +18,16 @@ export function KitParameter({
   field,
   initial,
   models,
+  inputName,
 }: {
   field: ParameterField;
+  /** The input's name, when it isn't one of the kit's parameters. */
+  inputName?: string;
   /** What it starts with: the field's default, or what was sent. */
   initial: string;
   models: ModelChoice[] | null;
 }) {
-  const name = parameterInput(field.name);
+  const name = inputName ?? parameterInput(field.name);
   const hint = field.description ? (
     <span className="block text-xs text-zinc-500">{field.description}</span>
   ) : null;

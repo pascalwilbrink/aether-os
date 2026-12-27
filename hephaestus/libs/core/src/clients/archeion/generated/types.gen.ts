@@ -507,9 +507,24 @@ export type CreateProvisioningPlanRequest = {
     departmentId?: string | null;
   };
   /**
-   * The agent that runs the setup task when the root's `spec.setup` names none (or it has none).
+   * The agent that runs the setup task when the root's `spec.setup` names none (or it has none). Not with `setupAgent`.
    */
   setupAgentId?: string;
+  /**
+   * A new agent for the setup task, made by the plan (a step `setupAgent`, before the task) when the root's `spec.setup` names none: a template rendering one Agora agent and nothing else (the shared `template:setup-agent@^1`, say) and its parameters. Not with `setupAgentId`, and only for a root whose files need an agent (`PLAN_INVALID` otherwise).
+   */
+  setupAgent?: {
+    /**
+     * The agent template's version: exactly one of `versionId` and `ref`.
+     */
+    source: {
+      versionId?: string;
+      ref?: string;
+    };
+    parameters?: {
+      [key: string]: unknown;
+    };
+  };
 };
 
 export type PlanStep = {

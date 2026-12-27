@@ -61,10 +61,13 @@ export interface Caller {
 /** An application still `running` after this long stopped half way. */
 const STALE_MS = 10 * 60 * 1000;
 
+/** Archeion's shared template for a setup agent (`../../archeion/examples/setup-agent`). */
+const SETUP_AGENT_TEMPLATE = 'template:setup-agent@^1';
+
 class ApplicationError extends DomainError {
   constructor(
     message: string,
-    code: 'APPLICATION_INVALID' | 'APPLICATION_RUNNING' | 'KIT_NEEDS_SETUP',
+    code: 'APPLICATION_INVALID' | 'APPLICATION_RUNNING',
   ) {
     super(message, code);
   }
@@ -158,9 +161,10 @@ export class PlanApplicationsService {
   /**
    * A new project from a starter kit, for the onboarding: Archeion's plan
    * for it (the same `idempotencyKey`, the same plan), applied, or resumed
-   * when an earlier attempt stopped. Only a kit whose plan has no setup
-   * task (`KIT_NEEDS_SETUP`): nothing runs one in a new organization. A
-   * step that stops again is thrown as its refusal.
+   * when an earlier attempt stopped. A kit that writes files gets its
+   * setup task, run as a service account made for it (`setupAccount`) and,
+   * with `setupAgent`, by an agent the plan makes from Archeion's shared
+   * setup-agent template. A step that stops again is thrown as its refusal.
    */
   async projectFromKit(
     organizationId: string,
@@ -176,17 +180,34 @@ export class PlanApplicationsService {
         source: { versionId: request.versionId },
         parameters: request.parameters,
         project: request.project,
+        ...(request.setupAgent
+          ? {
+              setupAgent: {
+                source: { ref: SETUP_AGENT_TEMPLATE },
+                parameters: { ...request.setupAgent },
+              },
+            }
+          : {}),
       },
       idempotencyKey,
     );
-    if (plan.steps.some((step) => step.service === 'hephaestus')) {
-      throw new ApplicationError(
-        'This kit writes files with a setup task, which needs a service account and an agent that can run: make a project from it in Templates & kits once the organization is set up.',
-        'KIT_NEEDS_SETUP',
-      );
-    }
+    // A setup task runs as a service account of its own, made (or taken
+    // over) before the plan is applied.
+    const setup = plan.steps.find((step) => step.service === 'hephaestus');
+    const serviceAccountId = setup
+      ? await this.gateway.setupAccount(
+          caller.token,
+          caller.principal.sub,
+          organizationId,
+          {
+            name: `Setup: ${request.project.name}`.slice(0, 200),
+            description: `The setup task of the project ${request.project.slug} (starter kit plan ${plan.id}) runs as this account. Made when the organization was set up.`,
+          },
+        )
+      : undefined;
     const applied = await this.apply(organizationId, caller, {
       planId: plan.id,
+      ...(serviceAccountId ? { serviceAccountId } : {}),
     });
     let application = applied.application;
     // An earlier attempt's application goes on where it stopped.
@@ -205,6 +226,11 @@ export class PlanApplicationsService {
       projectId: application.projectId,
       planId: plan.id,
       planApplicationId: application.id,
+      serviceAccountId: serviceAccountId ?? null,
+      setupTaskId: setup
+        ? (application.steps.find((step) => step.key === setup.key)
+            ?.resourceId ?? null)
+        : null,
       makesAutomation: plan.steps.some(
         (step) => step.service === 'kairos' && step.type === 'automation',
       ),

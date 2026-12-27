@@ -71,6 +71,8 @@ describe('The shared catalog (e2e)', () => {
     }
   });
 
+  // It loads, checks and publishes every example Archeion ships with, then
+  // composes plans from them: more than vitest's 5 s on a busy CI runner.
   it('loads the examples Archeion ships with, once, and shows them to anyone', async () => {
     const examples = sharedCatalogDirectory();
     expect(examples).toMatch(/archeion[/\\]examples$/);
@@ -83,6 +85,7 @@ describe('The shared catalog (e2e)', () => {
       'project-agent-agent': 'added',
       'project-agent-automation': 'added',
       'project-agent-skill': 'added',
+      'setup-agent': 'added',
       'slidev-presentation': 'added',
     });
     expect(await loader.load(examples as string)).toEqual({
@@ -92,6 +95,7 @@ describe('The shared catalog (e2e)', () => {
       'project-agent-agent': 'unchanged',
       'project-agent-automation': 'unchanged',
       'project-agent-skill': 'unchanged',
+      'setup-agent': 'unchanged',
       'slidev-presentation': 'unchanged',
     });
     // Kept in Archeion's database, not Loculus, and without events.
@@ -210,7 +214,45 @@ describe('The shared catalog (e2e)', () => {
       ['agent', 'agora', 'agent', null],
       ['work', 'kairos', 'automation', '$ref:steps.project.id'],
     ]);
-  });
+
+    // A kit that writes files, its setup task run by an agent the plan
+    // makes from the shared setup-agent template.
+    const presentation = (
+      await member
+        .post(`${base()}/provisioning-plans`)
+        .set('Idempotency-Key', uuidv7())
+        .send({
+          source: { ref: 'starter-kit:slidev-presentation@^1' },
+          parameters: { title: 'Quarterly review', author: 'Platform team' },
+          project: { name: 'Review', slug: 'review' },
+          setupAgent: {
+            source: { ref: 'template:setup-agent@^1' },
+            parameters: { modelProvider: 'ollama', model: 'llama3' },
+          },
+        })
+        .expect(201)
+    ).body as {
+      steps: {
+        key: string;
+        origin: string;
+        request: Record<string, unknown>;
+        dependsOn: string[];
+      }[];
+    };
+    expect(presentation.steps.map((step) => step.key)).toEqual([
+      'project',
+      'setupAgent',
+      'setup',
+    ]);
+    expect(presentation.steps[1]).toMatchObject({
+      origin: 'setup-agent@1.0.0',
+      request: { name: 'Setup agent' },
+    });
+    expect(presentation.steps[2]).toMatchObject({
+      request: { agentId: '$ref:steps.setupAgent.id' },
+      dependsOn: ['project', 'setupAgent'],
+    });
+  }, 30_000);
 
   it('waits for a dependency, then publishes a kit once it’s there', async () => {
     expect(await load({ kit: starterKit('laravel-app') })).toEqual({

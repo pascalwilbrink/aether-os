@@ -1,6 +1,11 @@
 import type { Composition } from '@archeion/composition';
 
-import { buildPlan, stepRef, type PlanRoot } from './build-plan.js';
+import {
+  buildPlan,
+  SETUP_AGENT_KEY,
+  stepRef,
+  type PlanRoot,
+} from './build-plan.js';
 
 const root: PlanRoot = {
   versionId: '0190a000-0000-7000-8000-000000000001',
@@ -118,6 +123,53 @@ describe('buildPlan', () => {
     expect(existing.steps).toHaveLength(1);
     expect(existing.steps[0].projectId).toBe(projectId);
     expect(existing.steps[0].dependsOn).toEqual([]);
+  });
+
+  it('makes its own setup agent, before the task, when asked', () => {
+    const setupAgent = {
+      origin: 'setup-agent@1.0.0',
+      request: { name: 'Setup agent', description: 'Finishes it.' },
+    };
+    const plan = buildPlan(composition([project]), root, {}, null, {
+      setupAgent,
+    });
+    if ('problems' in plan) throw new Error(JSON.stringify(plan.problems));
+    expect(plan.steps.map((step) => step.key)).toEqual([
+      'project',
+      SETUP_AGENT_KEY,
+      'setup',
+    ]);
+    expect(plan.steps[1]).toEqual({
+      key: SETUP_AGENT_KEY,
+      origin: 'setup-agent@1.0.0',
+      service: 'agora',
+      type: 'agent',
+      request: setupAgent.request,
+      dependsOn: [],
+      projectId: null,
+    });
+    expect(plan.steps[2].request).toMatchObject({
+      agentId: stepRef(SETUP_AGENT_KEY),
+    });
+    expect(plan.steps[2].dependsOn).toEqual(['project', SETUP_AGENT_KEY]);
+
+    // Not for a root whose setup runs its own agent, nor without files.
+    const own = buildPlan(
+      composition([builder]),
+      root,
+      {},
+      { title: 'Set up', instructions: 'Go.', agent: 'builder' },
+      { projectId, setupAgent },
+    );
+    expect('problems' in own && own.problems.map((p) => p.path)).toEqual([
+      'setupAgent',
+    ]);
+    const none = buildPlan(composition([project], false), root, {}, null, {
+      setupAgent,
+    });
+    expect('problems' in none && none.problems.map((p) => p.path)).toEqual([
+      'setupAgent',
+    ]);
   });
 
   it('makes no setup task without files', () => {

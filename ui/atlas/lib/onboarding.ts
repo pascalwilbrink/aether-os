@@ -20,19 +20,15 @@ export const ONBOARDING_STEPS: {
     key: "organization",
     label: "Organization",
     title: "Create your organization",
-    description: "Everything in Aether-os belongs to one. You become its owner.",
+    description:
+      "Everything in Aether-os belongs to one. You become its owner.",
   },
   {
     key: "structure",
     label: "Structure",
     title: "Shape how you work",
-    description: "Departments group projects and people; teams work together across them.",
-  },
-  {
-    key: "project",
-    label: "Project",
-    title: "Start a first project",
-    description: "Agents, tasks and knowledge live in projects.",
+    description:
+      "Departments group projects and people; teams work together across them.",
   },
   {
     key: "modelKey",
@@ -41,10 +37,18 @@ export const ONBOARDING_STEPS: {
     description: "Your agents call models with your organization's own key.",
   },
   {
+    key: "project",
+    label: "Project",
+    title: "Start a first project",
+    description:
+      "Agents, tasks and knowledge live in projects, and a project can start from a kit.",
+  },
+  {
     key: "invitations",
     label: "People",
     title: "Invite your colleagues",
-    description: "They get their role once they sign up with the address you enter.",
+    description:
+      "They get their role once they sign up with the address you enter.",
   },
   {
     key: "review",
@@ -221,5 +225,7 @@ export function modelKeyError(
       ? null
       : "Enter the server's URL, starting with http:// or https://.";
   }
-  return (request.apiKey ?? "").length >= 8 ? null : "Enter the provider's API key.";
+  return (request.apiKey ?? "").length >= 8
+    ? null
+    : "Enter the provider's API key.";
 }

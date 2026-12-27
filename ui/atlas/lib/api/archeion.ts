@@ -143,15 +143,17 @@ const latestVersionOf = (
   );
 
 /**
- * The kits a project can start from without a setup task (none writes
- * files, so nothing needs a service account or a running agent yet): the
- * organization's, then the shared ones it doesn't replace by name, each at
- * its latest published version. What the onboarding's project step offers.
+ * The kits a project can start from: the organization's, then the shared
+ * ones it doesn't replace by name, each at its latest published version,
+ * and whether its setup task needs an agent made for it (it writes files
+ * and names no agent of its own). What the onboarding's project step offers.
  */
-export async function kitsWithoutSetup(
+export async function onboardingKits(
   token: string,
   organizationId: string,
-): Promise<{ kit: StarterKit; version: StarterKitVersion }[]> {
+): Promise<
+  { kit: StarterKit; version: StarterKitVersion; needsSetupAgent: boolean }[]
+> {
   const [own, shared] = await Promise.all([
     listStarterKits(token, organizationId),
     listSharedStarterKits(token),
@@ -165,5 +167,8 @@ export async function kitsWithoutSetup(
   );
   return kits
     .map((kit, index) => ({ kit, version: versions[index] }))
-    .filter(({ version }) => !version.manifest.spec.setup);
+    .map(({ kit, version }) => {
+      const setup = version.manifest.spec.setup;
+      return { kit, version, needsSetupAgent: Boolean(setup && !setup.agent) };
+    });
 }

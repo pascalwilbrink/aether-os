@@ -1,0 +1,21 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: setup-agent
+  displayName: A setup agent
+  description: An agent that finishes what a starter kit wrote (installs, builds, checks), in a sandbox with the package registries.
+  version: 1.0.0
+  category: agents
+  tags: [agent, setup]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # A plan's setupAgent: made with the plan, then running its setup task
+  # when the kit names no agent of its own.
+  resource:
+    service: agora
+    type: agent
+    key: agent
+    request: templates/agent.yaml.hbs
+  requires:
+    archeion: ^1.0.0

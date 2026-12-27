@@ -23,7 +23,7 @@ import {
 import { CompositionsService } from '@archeion/catalog';
 import { TenancyService } from '@archeion/tenancy';
 
-import { buildPlan } from './build-plan.js';
+import { buildPlan, type SetupAgent } from './build-plan.js';
 import { PlansMapper } from './plans.mapper.js';
 import { ProvisioningPlanEntity } from './provisioning-plan.entity.js';
 
@@ -63,6 +63,14 @@ export class PlansService {
         'projectId or project: an existing project, or a new one.',
       );
     }
+    if (
+      request.setupAgentId !== undefined &&
+      request.setupAgent !== undefined
+    ) {
+      throw new BadRequestException(
+        'setupAgentId or setupAgent: an existing agent, or a new one.',
+      );
+    }
     await this.tenancy.assertOrganizationAcceptsWrites(organizationId);
 
     // Composed (reading packages from Loculus) before any transaction.
@@ -72,10 +80,14 @@ export class PlansService {
       request.source,
       parameters,
     );
+    const setupAgent = request.setupAgent
+      ? await this.setupAgent(organizationId, request.setupAgent)
+      : undefined;
     const built = buildPlan(composition, root, parameters, setup, {
       projectId: request.projectId,
       project: request.project,
       setupAgentId: request.setupAgentId,
+      setupAgent,
     });
     if ('problems' in built) {
       throw new ProblemException(
@@ -173,6 +185,44 @@ export class PlansService {
       throw new NotFoundException(`Provisioning plan ${id} not found`);
     }
     return this.mapper.toResponse(entity);
+  }
+
+  /**
+   * The plan's own setup agent, rendered from its template: exactly one
+   * Agora agent and nothing else, or `PLAN_INVALID`.
+   */
+  private async setupAgent(
+    organizationId: string,
+    asked: NonNullable<ApiTypes.CreateProvisioningPlanRequest['setupAgent']>,
+  ): Promise<SetupAgent> {
+    const { root, composition } = await this.compositions.composeForPlan(
+      organizationId,
+      asked.source,
+      asked.parameters ?? {},
+    );
+    const [agent, ...others] = composition.resources;
+    if (
+      !agent ||
+      others.length > 0 ||
+      composition.files.length > 0 ||
+      agent.service !== 'agora' ||
+      agent.type !== 'agent'
+    ) {
+      throw new ProblemException(
+        409,
+        'PLAN_INVALID',
+        `${root.name}@${root.version} can't be the setup agent.`,
+        {
+          problems: [
+            {
+              path: 'setupAgent.source',
+              message: `${root.name}@${root.version} has to make one Agora agent and nothing else.`,
+            },
+          ],
+        },
+      );
+    }
+    return { origin: `${root.name}@${root.version}`, request: agent.request };
   }
 
   @Transactional()

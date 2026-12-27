@@ -128,10 +128,10 @@ export type StepStatus = 'pending' | 'in_progress' | 'done' | 'skipped';
 export type OnboardingStatus = 'in_progress' | 'completed' | 'abandoned';
 
 export type Step =
-  'organization' | 'structure' | 'project' | 'modelKey' | 'invitations';
+  'organization' | 'structure' | 'modelKey' | 'project' | 'invitations';
 
 export type SkippableStep =
-  'structure' | 'project' | 'modelKey' | 'invitations';
+  'structure' | 'modelKey' | 'project' | 'invitations';
 
 /**
  * Pylon's providers.
@@ -182,10 +182,10 @@ export type ProjectStepRequest = {
  * the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
  * for a provisioning plan making the project with its name, slug,
  * description and department, then applies it as a plan application
- * (`/plan-applications`). Only a kit whose plan has no setup task
- * (one writing no files): a setup task needs a service account and an
- * agent able to run, which a new organization has neither of
- * (`KIT_NEEDS_SETUP`).
+ * (`/plan-applications`). A kit that writes files gets its setup task,
+ * run as a service account the step makes; `setupAgent` when the kit
+ * names no agent of its own for it (Archeion's `PLAN_INVALID`
+ * otherwise, and when it does).
  *
  */
 export type ProjectStarterKit = {
@@ -196,6 +196,19 @@ export type ProjectStarterKit = {
   parameters?: {
     [key: string]: unknown;
   };
+  setupAgent?: ProjectSetupAgent | null;
+};
+
+/**
+ * The agent the plan makes for a kit's setup task (Archeion's shared
+ * `template:setup-agent@^1`): a model of Pylon's catalogue and, when
+ * the kit needs one, a sandbox image Hephaestus allows.
+ *
+ */
+export type ProjectSetupAgent = {
+  modelProvider: string;
+  model: string;
+  sandboxImage?: string;
 };
 
 export type ModelKeyStepRequest = {
@@ -282,6 +295,14 @@ export type OnboardingSteps = {
       versionId: string;
       planId: string | null;
       planApplicationId: string | null;
+      /**
+       * The service account the setup task runs as; null without one.
+       */
+      serviceAccountId: string | null;
+      /**
+       * Hephaestus's setup task, writing the kit's files; null without one.
+       */
+      setupTaskId: string | null;
     };
   };
   modelKey: {
