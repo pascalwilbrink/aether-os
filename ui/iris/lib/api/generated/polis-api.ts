@@ -109,7 +109,10 @@ export interface paths {
          *     Until then `cancel-deletion` brings it back. The body repeats the
          *     organization's slug, so a slip of the hand deletes nothing
          *     (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
-         *     again changes nothing.
+         *     again changes nothing. The person must have signed in within 5
+         *     minutes (`docs/mfa.md`, Fresh sign-in): an older sign-in is
+         *     `401 REAUTHENTICATION_REQUIRED` with `maxAge`, and the web apps send
+         *     them through Pistis again.
          */
         post: operations["deleteOrganization"];
         delete?: never;
@@ -1354,6 +1357,24 @@ export interface components {
             };
         };
         /**
+         * @description `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+         *     operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+         *     the token's `auth_time` is older than `maxAge` seconds, or it has no
+         *     second factor in its `amr` when `mfa` is true. Sign in through
+         *     Pistis again (`max_age`) and repeat the request.
+         */
+        ReauthenticationRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"] & {
+                    maxAge?: number;
+                    mfa?: boolean;
+                };
+            };
+        };
+        /**
          * @description `FORBIDDEN`: the token is valid but lacks the permission
          *     (`x-permission` on the operation). Another organization's resources
          *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
@@ -1680,7 +1701,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
+            401: components["responses"]["ReauthenticationRequired"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description `ORGANIZATION_DELETED`: it's gone already; `CONFIRMATION_MISMATCH`: the slug isn't the organization's */

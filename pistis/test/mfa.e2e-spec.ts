@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
+import { decodeJwt } from 'jose';
 import { vi } from 'vitest';
 
 import { AccountsService, UsersService } from '@pistis/users';
@@ -125,25 +126,51 @@ describe('second factors (e2e)', () => {
   }
 
   /** Iris's authorization code flow up to the password; the interaction's path. */
-  async function signIn(agent: Agent) {
+  async function signIn(
+    agent: Agent,
+    options: { maxAge?: number; password?: boolean } = {},
+  ) {
     const verifier = randomBytes(32).toString('base64url');
     const params = new URLSearchParams({
       client_id: 'iris',
       response_type: 'code',
       redirect_uri: REDIRECT_URI,
-      scope: 'openid profile email api',
+      scope: 'openid profile email api offline_access',
+      prompt: 'consent',
       state: 'state-1',
       resource: `urn:aether-os:org:${ORG}`,
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256',
+      ...(options.maxAge === undefined
+        ? {}
+        : { max_age: String(options.maxAge) }),
     });
     const res = await agent.get(`/oidc/auth?${params}`).expect(303);
     const interaction = path(res.headers.location);
+    if (options.password === false) {
+      return { interaction, login: await agent.get(interaction), verifier };
+    }
     const login = await agent
       .post(`${interaction}/login`)
       .type('form')
       .send({ login: LOGIN, password: PASSWORD });
-    return { interaction, login };
+    return { interaction, login, verifier };
+  }
+
+  /** The tokens for a code, as Iris redeems it. */
+  async function exchange(code: string, verifier: string) {
+    const res = await request(app.getHttpServer())
+      .post('/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: 'iris',
+        code_verifier: verifier,
+      })
+      .expect(200);
+    return res.body as { access_token: string; refresh_token: string };
   }
 
   /** Follows redirects to the client's redirect URI: the code it got. */
@@ -160,17 +187,15 @@ describe('second factors (e2e)', () => {
 
   const userEvents = async () =>
     (
-      await app
-        .get(DataSource)
-        .query<
-          {
-            message: {
-              eventType: string;
-              aggregateId: string;
-              payload: Record<string, unknown>;
-            };
-          }[]
-        >('SELECT message FROM outbox ORDER BY created_at, id')
+      await app.get(DataSource).query<
+        {
+          message: {
+            eventType: string;
+            aggregateId: string;
+            payload: Record<string, unknown>;
+          };
+        }[]
+      >('SELECT message FROM outbox ORDER BY created_at, id')
     ).map((row) => row.message);
 
   it('adds an authenticator app: MFA on, recovery codes shown once, the person emailed, the secret sealed', async () => {
@@ -260,6 +285,59 @@ describe('second factors (e2e)', () => {
       method: 'password',
       reason: 'invalid_second_factor',
     });
+  });
+
+  it('puts when and how the person signed in on their tokens, and asks again past max_age', async () => {
+    await start();
+    const signedIn = Math.floor(Date.now() / 1000);
+
+    // A password alone.
+    const before = request.agent(app.getHttpServer());
+    const first = await signIn(before);
+    const firstCode = await finish(before, first.login);
+    const plain = decodeJwt(
+      (await exchange(firstCode!, first.verifier)).access_token,
+    );
+    expect(plain.amr).toEqual(['pwd']);
+    expect(plain.auth_time).toBeGreaterThanOrEqual(signedIn);
+
+    // With an app: the code too, kept through a refresh.
+    const { secret } = await addApp(await securitySession());
+    const browser = request.agent(app.getHttpServer());
+    const second = await signIn(browser);
+    const done = await browser
+      .post(`${second.interaction}/second-factor`)
+      .type('form')
+      .send({ code: codeFor(secret, 1) })
+      .expect(303);
+    const tokens = await exchange(
+      (await finish(browser, done))!,
+      second.verifier,
+    );
+    const strong = decodeJwt(tokens.access_token);
+    expect(strong.amr).toEqual(['pwd', 'otp', 'mfa']);
+    const refreshed = await request(app.getHttpServer())
+      .post('/oidc/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+        client_id: 'iris',
+      })
+      .expect(200);
+    const again = decodeJwt(
+      (refreshed.body as { access_token: string }).access_token,
+    );
+    expect(again.auth_time).toBe(strong.auth_time);
+    expect(again.amr).toEqual(['pwd', 'otp', 'mfa']);
+
+    // Pistis's session signs them in again without a page...
+    const quiet = await signIn(browser, { password: false });
+    expect(quiet.login.status).toBe(303);
+    // ...unless the app asks for a sign-in newer than its own.
+    const fresh = await signIn(browser, { maxAge: 0, password: false });
+    expect(fresh.login.status).toBe(200);
+    expect(fresh.login.text).toContain('name="password"');
   });
 
   it('signs in with a recovery code once, and tells the person', async () => {

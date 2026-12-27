@@ -190,7 +190,10 @@ paths:
         Until then `cancel-deletion` brings it back. The body repeats the
         organization's slug, so a slip of the hand deletes nothing
         (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
-        again changes nothing.
+        again changes nothing. The person must have signed in within 5
+        minutes (`docs/mfa.md`, Fresh sign-in): an older sign-in is
+        `401 REAUTHENTICATION_REQUIRED` with `maxAge`, and the web apps send
+        them through Pistis again.
       parameters:
         - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
       requestBody:
@@ -207,7 +210,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OrganizationResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        "401": { $ref: "#/components/responses/ReauthenticationRequired" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
@@ -1570,6 +1573,10 @@ components:
   responses:
     Unauthorized:
       { $ref: "./common.openapi.yaml#/components/responses/Unauthorized" }
+    ReauthenticationRequired:
+      {
+        $ref: "./common.openapi.yaml#/components/responses/ReauthenticationRequired",
+      }
     Forbidden: { $ref: "./common.openapi.yaml#/components/responses/Forbidden" }
     ValidationError:
       { $ref: "./common.openapi.yaml#/components/responses/BadRequest" }

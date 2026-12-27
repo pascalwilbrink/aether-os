@@ -13,6 +13,7 @@ import {
   Authenticated,
   PlatformAccess,
   RequirePermission,
+  RequireRecentSignIn,
   Created,
   ZodSerializerDto,
   RATE_LIMITS,
@@ -90,9 +91,13 @@ export class OrganizationsController {
     return this.organizations.activate(organizationId);
   }
 
-  /** docs/deletion.md: the grace period starts; owners who are people. */
+  /**
+   * docs/deletion.md: the grace period starts; owners who are people, who
+   * signed in within 5 minutes (docs/mfa.md, Fresh sign-in).
+   */
   @Post(':organizationId/delete')
   @RequirePermission('org:delete')
+  @RequireRecentSignIn(300)
   @HttpCode(HttpStatus.OK)
   @ZodSerializerDto(OrganizationResponse)
   @ETag()

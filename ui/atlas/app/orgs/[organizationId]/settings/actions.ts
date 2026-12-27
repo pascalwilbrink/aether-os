@@ -11,6 +11,7 @@ import {
 import { requireAdmin } from "@/lib/auth/current";
 import { textOf, type FormState } from "@/lib/forms";
 import { confirmsSlug } from "@/lib/organization-deletion";
+import { reauthenticationOf } from "@/lib/reauthentication";
 import { orgPath } from "@/lib/pages";
 
 // Each Server Function checks the person itself: it's its own endpoint.
@@ -42,7 +43,7 @@ export async function deleteOrganizationAction(
     );
   } catch (error) {
     unstable_rethrow(error);
-    return { error: messageOf(error) };
+    return reauthenticationOf(error, path) ?? { error: messageOf(error) };
   }
   revalidatePath(orgPath(organizationId), "layout");
   return {};

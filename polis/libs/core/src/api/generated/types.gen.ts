@@ -989,11 +989,17 @@ export type DeleteOrganizationErrors = {
      */
     400: CommonOpenapiProblem;
     /**
-     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-     * access token (signature, issuer, audience, expiry).
+     * `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+     * operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+     * the token's `auth_time` is older than `maxAge` seconds, or it has no
+     * second factor in its `amr` when `mfa` is true. Sign in through
+     * Pistis again (`max_age`) and repeat the request.
      *
      */
-    401: CommonOpenapiProblem;
+    401: CommonOpenapiProblem & {
+        maxAge?: number;
+        mfa?: boolean;
+    };
     /**
      * `FORBIDDEN`: the token is valid but lacks the permission
      * (`x-permission` on the operation). Another organization's resources

@@ -309,7 +309,10 @@ export const activateOrganization = <ThrowOnError extends boolean = false>(
  * Until then `cancel-deletion` brings it back. The body repeats the
  * organization's slug, so a slip of the hand deletes nothing
  * (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
- * again changes nothing.
+ * again changes nothing. The person must have signed in within 5
+ * minutes (`docs/mfa.md`, Fresh sign-in): an older sign-in is
+ * `401 REAUTHENTICATION_REQUIRED` with `maxAge`, and the web apps send
+ * them through Pistis again.
  *
  */
 export const deleteOrganization = <ThrowOnError extends boolean = false>(

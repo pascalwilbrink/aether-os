@@ -461,8 +461,14 @@ function signedIn(
   amr?: string[],
 ): InteractionResults {
   return {
-    // amr and acr on the session (docs/mfa.md); on tokens in step 2.
-    login: amr ? { accountId, amr, acr: 'urn:aether-os:mfa' } : { accountId },
+    // amr and acr on the session, and from it on tokens (docs/mfa.md): a
+    // password alone is `pwd`; an external provider's method isn't known yet
+    // (docs/mfa.md, External providers), so none.
+    login: amr
+      ? { accountId, amr, acr: 'urn:aether-os:mfa' }
+      : submission.method === 'password'
+        ? { accountId, amr: ['pwd'] }
+        : { accountId },
     [SIGN_IN_SUBMISSION]: submission,
   };
 }

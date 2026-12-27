@@ -41,6 +41,14 @@ export interface Principal {
    * (`AccessChanges`). Absent in principals made without a token.
    */
   readonly issuedAt?: number;
+  /**
+   * User tokens: when the person last signed in with their credentials
+   * (`auth_time`, seconds since the epoch) and how (`amr`, RFC 8176:
+   * `pwd`, `otp`, `mfa`, …; `docs/mfa.md`). A refresh keeps them. Absent
+   * for other principals and tokens issued before Pistis set them.
+   */
+  readonly authTime?: number;
+  readonly amr?: readonly string[];
 }
 
 const zUuid = z.uuid();
@@ -68,6 +76,8 @@ export const zAccessTokenClaims = z
     act: z.object({ sub: z.string() }).loose().optional(),
     scope: z.string().optional(),
     iat: z.number().optional(),
+    auth_time: z.number().optional(),
+    amr: z.array(z.string()).optional(),
   })
   .loose()
   .refine(
@@ -103,5 +113,11 @@ export function principalFromClaims(
     actor: claims.act ? { sub: claims.act.sub } : null,
     scopes: claims.scope?.split(' ').filter(Boolean) ?? [],
     ...(claims.iat === undefined ? {} : { issuedAt: claims.iat }),
+    ...(claims.sub_type === 'user' && claims.auth_time !== undefined
+      ? { authTime: claims.auth_time }
+      : {}),
+    ...(claims.sub_type === 'user' && claims.amr !== undefined
+      ? { amr: claims.amr }
+      : {}),
   };
 }

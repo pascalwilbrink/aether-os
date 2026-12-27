@@ -43,6 +43,14 @@ export function DeleteOrganizationForm({
         />
       </label>
       <FormError error={state.error} />
+      {state.reauthenticate ? (
+        <a
+          href={state.reauthenticate}
+          className="inline-block rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        >
+          Confirm it&apos;s you
+        </a>
+      ) : null}
       <button
         type="submit"
         disabled={pending || !confirmsSlug(typed, slug)}

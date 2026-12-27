@@ -17,10 +17,15 @@ export class ApiError extends Error {
     detail: string,
     /** The problem's `problems` (a field and what's wrong with it), when it lists any. */
     readonly problems: { path: string; message: string }[] = [],
+    /** A fresh sign-in's `maxAge` (`REAUTHENTICATION_REQUIRED`), in seconds. */
+    readonly maxAge?: number,
   ) {
     super(detail);
   }
 }
+
+/** A service's answer asking for a fresh sign-in first (`docs/mfa.md`). */
+export const REAUTHENTICATION_REQUIRED = "REAUTHENTICATION_REQUIRED";
 
 /** The problem code of a service that can't be reached or answers 502–504. */
 export const SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE";
@@ -70,6 +75,22 @@ export async function call<T>(
     );
   }
   if (response.status === 401) {
+    // A fresh sign-in asked for is the form's to answer ("Confirm it's
+    // you"); any other 401 is a token the service refused.
+    const problem = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      detail?: string;
+      maxAge?: unknown;
+    };
+    if (problem.code === REAUTHENTICATION_REQUIRED) {
+      throw new ApiError(
+        401,
+        REAUTHENTICATION_REQUIRED,
+        problem.detail ?? "Sign in again to do this",
+        [],
+        typeof problem.maxAge === "number" ? problem.maxAge : undefined,
+      );
+    }
     redirect(`/auth/expired?token=${tokenFingerprint(token)}`);
   }
   if (!response.ok) {

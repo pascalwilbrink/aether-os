@@ -15,6 +15,13 @@ export interface UserTokenOptions {
   /** Task tokens: the one project. */
   projectId?: string;
   expiresIn?: string;
+  /**
+   * A user's sign-in (`auth_time`, seconds since the epoch; `docs/mfa.md`):
+   * now unless given, `null` for a token without one. With `amr` (`['pwd']`
+   * unless given).
+   */
+  authTime?: number | null;
+  amr?: string[];
 }
 
 /**
@@ -60,6 +67,12 @@ export class TestTokens {
             }
           : {}),
         ...(options.projectId ? { project_id: options.projectId } : {}),
+        ...((options.subType ?? 'user') === 'user' && options.authTime !== null
+          ? {
+              auth_time: options.authTime ?? Math.floor(Date.now() / 1000),
+              amr: options.amr ?? ['pwd'],
+            }
+          : {}),
         scope: 'api',
       },
       options.expiresIn,

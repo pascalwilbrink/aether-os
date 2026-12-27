@@ -233,7 +233,7 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
    * isn't a member any more, or a suspended organization, gets no token.
    */
   private async extraTokenClaims(
-    _ctx: KoaContextWithOIDC,
+    ctx: KoaContextWithOIDC,
     token: Parameters<NonNullable<Configuration['extraTokenClaims']>>[1],
   ): Promise<Record<string, unknown> | undefined> {
     if (token.kind === 'ClientCredentials') {
@@ -247,8 +247,9 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
       token as { resourceServer?: { identifier(): string } }
     ).resourceServer?.identifier();
     const organizationId = resource ? organizationOf(resource) : null;
+    const signIn = signInClaims(ctx);
     if (!accountId || !organizationId) {
-      return { sub_type: 'user' };
+      return { sub_type: 'user', ...signIn };
     }
 
     const [roles, status, projectRoles] = await Promise.all([
@@ -268,6 +269,34 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
       org_id: organizationId,
       org_roles: roles,
       project_roles: projectRoles,
+      ...signIn,
     };
   }
+}
+
+/**
+ * When and how the person signed in (`docs/mfa.md`, On the token):
+ * `auth_time` and RFC 8176's `amr`, from the authorization code or the
+ * refresh token the access token is issued for. A refresh keeps them (it
+ * isn't a sign-in); a sign-in by Pistis's session keeps the session's.
+ */
+export function signInClaims(ctx: KoaContextWithOIDC): {
+  auth_time?: number;
+  amr?: string[];
+} {
+  const entities = ctx.oidc?.entities as
+    | Record<string, { authTime?: number; amr?: string[] } | undefined>
+    | undefined;
+  const source = entities?.AuthorizationCode ?? entities?.RefreshToken;
+  if (!source) {
+    return {};
+  }
+  return {
+    ...(typeof source.authTime === 'number'
+      ? { auth_time: source.authTime }
+      : {}),
+    ...(Array.isArray(source.amr) && source.amr.length > 0
+      ? { amr: source.amr }
+      : {}),
+  };
 }

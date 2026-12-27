@@ -1,6 +1,6 @@
 # Multi-factor authentication
 
-**Status:** design (2026-12-27); step 1 built (Build order: authenticator apps and recovery codes for password users, the second-factor page, the Security page, emails, rate limits, the operator's reset, `mfaEnabled`), with the two changes noted under Managing factors and Storage. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
+**Status:** design (2026-12-27); steps 1 and 2 built (Build order: authenticator apps and recovery codes for password users, the second-factor page, the Security page, emails, rate limits, the operator's reset, `mfaEnabled`; then `auth_time` and `amr` on tokens and the fresh sign-in), with the changes noted under Managing factors, Storage and Fresh sign-in. It answers **multi-factor authentication** in `missing.md` (section 2), and gives `deletion.md` the fresh sign-in it waits for (`auth_time`).
 
 Pistis is the only token issuer (`identity.md`), and its own password is the only credential it checks itself. A stolen or guessed password is today a whole account: every organization the person belongs to, as whatever role they hold there. This adds a second factor to Pistis's own sign-in, lets organizations require it, and puts when and how a person signed in on their tokens so services can ask for a recent, strong sign-in before what can't be undone.
 
@@ -83,6 +83,7 @@ User access tokens (not service accounts', task, automation or service tokens) g
   - Polis's `POST …/organizations/{id}/delete` (`deletion.md`: replaces the reason for `confirmSlug`, which stays as a guard against the wrong organization);
   - erasing an account (Pistis's `/account/delete` asks for the second factor on its own form today: the password it already asks for, and the code);
   - removing a factor, regenerating recovery codes and turning MFA off (Pistis's own pages, below).
+- **Built (step 2):** Pistis puts `auth_time` and `amr` on a person's access tokens (`extraTokenClaims`, from the authorization code or refresh token, which keep the sign-in's; `pwd`, or `pwd otp mfa` / `pwd mfa` after a second factor; nothing yet for external providers) and copies them onto session tokens, whose `act` keeps them from counting as fresh. Krepis's `Principal` has `authTime` and `amr` (users only); `@RequireRecentSignIn(seconds, { mfa })` and `checkRecentSignIn` answer `401 REAUTHENTICATION_REQUIRED` with `maxAge` and `mfa`, `403` for anything not a person acting for themselves. Polis's delete uses `@RequireRecentSignIn(300)`: no `mfa` asked, since someone with a factor always signs in with it. `@aether-os/sign-in`'s `routes.reauthenticate` sends `max_age` (checked again against the ID token's `auth_time`); `acr_values` isn't sent yet, as nothing asks for `mfa`. Atlas's and Iris's `call()` throw `REAUTHENTICATION_REQUIRED` as an `ApiError` instead of signing out; Atlas's delete form shows **Confirm it's you** (`lib/reauthentication.ts`). Erasing an account needed nothing more: Pistis's own page asks for the password and code.
 - Others to choose (open question 4): making someone an owner, revoking an owner, Pylon's model keys, Themis's publishing.
 
 ## Requiring it
@@ -123,7 +124,7 @@ User access tokens (not service accounts', task, automation or service tokens) g
 ## Build order
 
 1. **Built.** **Authenticator apps and recovery codes** for password users: storage, the second-factor page, the Security page and its session, emails, rate limits, the operator's reset, `mfaEnabled`. Tests: Pistis's e2e suites through the whole sign-in, RFC 6238's vectors.
-2. **`auth_time` and `amr` on tokens, and fresh sign-in:** Krepis's decorator, the sign-in library's `/auth/reauthenticate`, Polis's organization deletion and Pistis's account erasure using it; Atlas's Settings handling `REAUTHENTICATION_REQUIRED`.
+2. **Built.** **`auth_time` and `amr` on tokens, and fresh sign-in:** Krepis's decorator, the sign-in library's `/auth/reauthenticate`, Polis's organization deletion and Pistis's account erasure using it; Atlas's Settings handling `REAUTHENTICATION_REQUIRED`. Tests: Krepis's `auth.guard.spec.ts`, Pistis's `mfa.e2e-spec.ts` (the claims, a refresh, `max_age`) and `sessions.e2e-spec.ts`, Polis's `organization-deletion.e2e-spec.ts`, Atlas's `reauthentication.test.ts`, and the browser suite confirming before it deletes.
 3. **Passkeys and security keys** as second factors.
 4. **Requiring it:** Polis's `requireMfa`, Pistis enforcing it at sign-in and refresh, "must add one", Atlas's Settings and Members, `PISTIS_REQUIRE_MFA`.
 5. **External providers:** reading upstream `amr`/`acr`, `secondFactor: provider | pistis`.

@@ -16,6 +16,7 @@ export interface AccessRule {
   authenticated?: true;
   permission?: { name: Permission; project?: string };
   platform?: PlatformPermission;
+  recentSignIn?: { maxAgeSeconds: number; mfa: boolean };
 }
 
 const mergeAccess = (rule: AccessRule): MethodDecorator & ClassDecorator =>
@@ -64,6 +65,30 @@ export const RequirePermission = (
 export const PlatformAccess = (
   permission: PlatformPermission,
 ): MethodDecorator & ClassDecorator => mergeAccess({ platform: permission });
+
+export interface RequireRecentSignInOptions {
+  /** Also a second factor in that sign-in (`mfa` in the token's `amr`). */
+  mfa?: boolean;
+}
+
+/**
+ * The person signed in with their credentials no more than `maxAgeSeconds`
+ * ago (`docs/mfa.md`, Fresh sign-in), for what can't be undone. On top of
+ * the route's permission: people only (no service, service account or
+ * token with an actor: `403`); an older sign-in, or one without a second
+ * factor when `mfa` is asked for, is `401 REAUTHENTICATION_REQUIRED` with
+ * `maxAge` and `mfa`, which the web apps answer by sending the person
+ * through Pistis again (`@aether-os/sign-in`, `/auth/reauthenticate`).
+ * Someone with a second factor always uses it when signing in, so a
+ * recent sign-in is one with it.
+ */
+export const RequireRecentSignIn = (
+  maxAgeSeconds: number,
+  options: RequireRecentSignInOptions = {},
+): MethodDecorator & ClassDecorator =>
+  mergeAccess({
+    recentSignIn: { maxAgeSeconds, mfa: options.mfa ?? false },
+  });
 
 /** The authenticated principal (`@CurrentPrincipal() principal: Principal`). */
 export const CurrentPrincipal = createParamDecorator(

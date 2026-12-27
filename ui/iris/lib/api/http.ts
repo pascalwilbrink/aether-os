@@ -101,6 +101,19 @@ export async function call<T>(
     );
   }
   if (response.status === 401) {
+    const problem = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      detail?: string;
+    };
+    if (problem.code === "REAUTHENTICATION_REQUIRED") {
+      // A fresh sign-in asked for (docs/mfa.md): the form's to answer, by
+      // sending the person to /auth/reauthenticate; the session is fine.
+      throw new ApiError(
+        401,
+        problem.code,
+        problem.detail ?? "Sign in again to do this",
+      );
+    }
     // The token is invalid or expired (e.g. Pistis's keys changed, or the
     // session was revoked): the session is no use any more, so sign out.
     redirect(`/auth/expired?token=${tokenFingerprint(token)}`);

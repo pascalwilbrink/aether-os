@@ -21,6 +21,7 @@ import {
   PlatformAccess,
   Public,
   RequirePermission,
+  RequireRecentSignIn,
 } from './decorators.js';
 import type { Principal } from './principal.js';
 import { currentActor } from './request-context.js';
@@ -72,6 +73,20 @@ class ThingsController {
   @PlatformAccess('platform:read')
   organizations() {
     return { all: true };
+  }
+
+  @Post('organizations/:organizationId/delete')
+  @RequirePermission('org:manage')
+  @RequireRecentSignIn(300)
+  deleteOrganization() {
+    return { deleted: true };
+  }
+
+  @Post('organizations/:organizationId/keys')
+  @RequirePermission('org:manage')
+  @RequireRecentSignIn(300, { mfa: true })
+  rotateKeys() {
+    return { rotated: true };
   }
 
   @Get('forgotten')
@@ -201,6 +216,57 @@ describe('AuthGuard', () => {
     await get(
       'organizations',
       await tokens.user({ organizationId: ORG, roles: ['owner'] }),
+    ).expect(403);
+  });
+
+  it('asks for a recent sign-in, and a second factor when the route says so', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const owner = (claims: Record<string, unknown>) =>
+      tokens.sign({
+        sub: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a50',
+        sub_type: 'user',
+        org_id: ORG,
+        org_roles: ['owner'],
+        project_roles: {},
+        scope: 'api',
+        ...claims,
+      });
+
+    const fresh = await owner({ auth_time: now - 60, amr: ['pwd'] });
+    await post(`organizations/${ORG}/delete`, fresh).expect(201);
+
+    for (const stale of [
+      await owner({ auth_time: now - 301, amr: ['pwd', 'otp', 'mfa'] }),
+      await owner({}),
+    ]) {
+      const res = await post(`organizations/${ORG}/delete`, stale).expect(401);
+      expect(res.body).toMatchObject({
+        code: 'REAUTHENTICATION_REQUIRED',
+        maxAge: 300,
+        mfa: false,
+      });
+    }
+
+    const withoutFactor = await post(`organizations/${ORG}/keys`, fresh).expect(
+      401,
+    );
+    expect(withoutFactor.body).toMatchObject({
+      code: 'REAUTHENTICATION_REQUIRED',
+      mfa: true,
+    });
+    await post(
+      `organizations/${ORG}/keys`,
+      await owner({ auth_time: now - 10, amr: ['pwd', 'otp', 'mfa'] }),
+    ).expect(201);
+
+    // A service acting for the person, or a service account, isn't the person.
+    await post(
+      `organizations/${ORG}/delete`,
+      await owner({ auth_time: now, act: { sub: 'hephaestus' } }),
+    ).expect(403);
+    await post(
+      `organizations/${ORG}/delete`,
+      await owner({ sub_type: 'service_account', auth_time: now }),
     ).expect(403);
   });
 

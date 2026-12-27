@@ -8,6 +8,11 @@ export interface FormState {
   /** Set after a change was saved, to say so. */
   saved?: boolean;
   values?: FormValues;
+  /**
+   * Where to confirm it's them first (`/auth/reauthenticate…`), when a
+   * service asked for a fresh sign-in (`reauthenticationOf`).
+   */
+  reauthenticate?: string;
 }
 
 export interface FormValues {
