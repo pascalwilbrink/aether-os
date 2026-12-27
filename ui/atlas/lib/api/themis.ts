@@ -10,18 +10,12 @@ import { all, call, type Page } from "./http";
  * contracts/themis.openapi.yaml (`pnpm generate:api`).
  */
 export type PolicySet = components["schemas"]["PolicySetResponse"];
-export type PolicySetVersion =
-  components["schemas"]["PolicySetVersionResponse"];
+export type PolicySetVersion = components["schemas"]["PolicySetVersionResponse"];
 export type PolicySetScope = components["schemas"]["PolicySetScope"];
 
-const sets = (organizationId: string) =>
-  `/v1/organizations/${organizationId}/policy-sets`;
+const sets = (organizationId: string) => `/v1/organizations/${organizationId}/policy-sets`;
 
-const paged = <T>(
-  token: string,
-  path: string,
-  query: Record<string, string> = {},
-) =>
+const paged = <T>(token: string, path: string, query: Record<string, string> = {}) =>
   all((cursor) => {
     const search = new URLSearchParams({ limit: "100", ...query });
     if (cursor) search.set("cursor", cursor);
@@ -29,19 +23,8 @@ const paged = <T>(
   });
 
 /** The organization's and agent sets, or with `projectId` that project's (`org:read`). */
-export const listPolicySets = (
-  token: string,
-  organizationId: string,
-  projectId?: string,
-) =>
+export const listPolicySets = (token: string, organizationId: string, projectId?: string) =>
   paged<PolicySet>(token, sets(organizationId), projectId ? { projectId } : {});
 
-export const listPolicySetVersions = (
-  token: string,
-  organizationId: string,
-  policySetId: string,
-) =>
-  paged<PolicySetVersion>(
-    token,
-    `${sets(organizationId)}/${policySetId}/versions`,
-  );
+export const listPolicySetVersions = (token: string, organizationId: string, policySetId: string) =>
+  paged<PolicySetVersion>(token, `${sets(organizationId)}/${policySetId}/versions`);

@@ -1,18 +1,9 @@
 import { Suspense } from "react";
 
-import {
-  AgentIcon,
-  ClipboardCheckIcon,
-  ShieldCheckIcon,
-  ShieldIcon,
-} from "@aether-os/design";
+import { AgentIcon, ClipboardCheckIcon, ShieldCheckIcon, ShieldIcon } from "@aether-os/design";
 
 import { listProjects } from "@/lib/api/polis";
-import {
-  listPolicySets,
-  listPolicySetVersions,
-  type PolicySetVersion,
-} from "@/lib/api/themis";
+import { listPolicySets, listPolicySetVersions, type PolicySetVersion } from "@/lib/api/themis";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import { orgPath, orNull } from "@/lib/pages";
@@ -25,13 +16,7 @@ import {
 } from "@/lib/policies";
 import { loadPublishedAgents } from "@/lib/published-agents";
 
-import {
-  DetailSkeleton,
-  Empty,
-  Panel,
-  StatTiles,
-  shortDate,
-} from "../../../components/detail";
+import { DetailSkeleton, Empty, Panel, StatTiles, shortDate } from "../../../components/detail";
 import {
   AgentNames,
   Attention,
@@ -74,18 +59,16 @@ async function Content({ params }: Pick<Props, "params">) {
   const sets = (
     await Promise.all([
       listPolicySets(token, organizationId),
-      ...active.map((project) =>
-        listPolicySets(token, organizationId, project.id),
-      ),
+      ...active.map((project) => listPolicySets(token, organizationId, project.id)),
     ])
   ).flat();
   const versions = await Promise.all(
     sets.map(
       async (set) =>
-        [
-          set.id,
-          await listPolicySetVersions(token, organizationId, set.id),
-        ] as [string, PolicySetVersion[]],
+        [set.id, await listPolicySetVersions(token, organizationId, set.id)] as [
+          string,
+          PolicySetVersion[],
+        ],
     ),
   );
   const rows = policySetRows(
@@ -114,11 +97,7 @@ async function Content({ params }: Pick<Props, "params">) {
 
       <StatTiles
         stats={[
-          {
-            label: "Policy sets",
-            value: String(totals.sets),
-            Icon: ShieldIcon,
-          },
+          { label: "Policy sets", value: String(totals.sets), Icon: ShieldIcon },
           {
             label: "Enforced",
             value: String(totals.enforced),
@@ -142,16 +121,16 @@ async function Content({ params }: Pick<Props, "params">) {
       <Attention items={policyAttention(rows)} />
       {agents === null ? (
         <Unavailable>
-          Agora can&apos;t be reached right now, so which agents pin each agent
-          set isn&apos;t shown.
+          Agora can&apos;t be reached right now, so which agents pin each agent set isn&apos;t
+          shown.
         </Unavailable>
       ) : null}
 
       {rows.length === 0 ? (
         <Panel title="No policy sets yet">
           <Empty>
-            Only the platform&apos;s base policies apply. Write the
-            organization&apos;s first set in Iris.
+            Only the platform&apos;s base policies apply. Write the organization&apos;s first set in
+            Iris.
           </Empty>
         </Panel>
       ) : (
@@ -203,9 +182,7 @@ async function Content({ params }: Pick<Props, "params">) {
                         </span>
                       ) : null}
                     </Cell>
-                    <Cell muted>
-                      {row.draft === null ? "—" : `Version ${row.draft}`}
-                    </Cell>
+                    <Cell muted>{row.draft === null ? "—" : `Version ${row.draft}`}</Cell>
                     {group.value === "agent" ? (
                       <Cell>
                         <AgentNames

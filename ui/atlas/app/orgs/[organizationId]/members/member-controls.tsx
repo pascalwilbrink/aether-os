@@ -1,9 +1,4 @@
-import {
-  assignableRoles,
-  highestRole,
-  roleLabel,
-  type Member,
-} from "@/lib/members";
+import { assignableRoles, highestRole, roleLabel, type Member } from "@/lib/members";
 
 import { ActionButton } from "../../../components/action-button";
 import { RoleForm } from "../../../components/role-forms";
@@ -25,8 +20,7 @@ export function MemberControls({
 }) {
   const role = highestRole(member.roles);
   const self = member.userId === me.sub;
-  const ownerOnly =
-    member.roles.includes("owner") && !me.roles.includes("owner");
+  const ownerOnly = member.roles.includes("owner") && !me.roles.includes("owner");
   if (self || ownerOnly) {
     return (
       <span className="text-sm">
@@ -40,21 +34,13 @@ export function MemberControls({
   return (
     <div className="flex flex-wrap items-start gap-2">
       <RoleForm
-        action={changeRoleAction.bind(
-          null,
-          organizationId,
-          member.membershipId,
-        )}
+        action={changeRoleAction.bind(null, organizationId, member.membershipId)}
         roles={assignableRoles(me.roles)}
         current={role}
         label={`${member.name}'s role`}
       />
       <ActionButton
-        action={removeAccessAction.bind(
-          null,
-          organizationId,
-          member.membershipId,
-        )}
+        action={removeAccessAction.bind(null, organizationId, member.membershipId)}
         label="Remove access"
         pendingLabel="Removing…"
         confirm={`Take ${member.name}'s access away? They lose every role in the organization's projects too.`}

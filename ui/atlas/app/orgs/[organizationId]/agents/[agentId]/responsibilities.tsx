@@ -34,11 +34,7 @@ export function Responsibilities({
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const nameOf = new Map(persons.map(({ id, name }) => [id, name]));
-  const blank = (row: number): Row => ({
-    row,
-    description: "",
-    ownerPersonId: null,
-  });
+  const blank = (row: number): Row => ({ row, description: "", ownerPersonId: null });
 
   if (rows === null) {
     return (
@@ -49,9 +45,7 @@ export function Responsibilities({
           <ul className="space-y-3">
             {responsibilities.map(({ description, ownerPersonId }, index) => (
               <li key={index} className={CARD}>
-                <p className="text-zinc-900 dark:text-zinc-100">
-                  {description}
-                </p>
+                <p className="text-zinc-900 dark:text-zinc-100">{description}</p>
                 <p className="mt-2 text-sm text-zinc-500">
                   {ownerPersonId
                     ? `Owner · ${nameOf.get(ownerPersonId) ?? "Someone"}`
@@ -68,17 +62,12 @@ export function Responsibilities({
             onClick={() =>
               setRows(
                 responsibilities.length > 0
-                  ? responsibilities.map((responsibility, row) => ({
-                      ...responsibility,
-                      row,
-                    }))
+                  ? responsibilities.map((responsibility, row) => ({ ...responsibility, row }))
                   : [blank(0)],
               )
             }
           >
-            {responsibilities.length > 0
-              ? "Edit responsibilities"
-              : "Add a responsibility"}
+            {responsibilities.length > 0 ? "Edit responsibilities" : "Add a responsibility"}
           </button>
         ) : null}
       </div>
@@ -123,9 +112,7 @@ export function Responsibilities({
               <textarea
                 aria-label={`Responsibility ${index + 1}`}
                 value={row.description}
-                onChange={(event) =>
-                  change({ ...row, description: event.target.value })
-                }
+                onChange={(event) => change({ ...row, description: event.target.value })}
                 rows={2}
                 maxLength={500}
                 placeholder="e.g. Accelerate delivery while preserving engineering standards."
@@ -134,9 +121,7 @@ export function Responsibilities({
               <button
                 type="button"
                 aria-label={`Remove responsibility ${index + 1}`}
-                onClick={() =>
-                  setRows(rows.filter((other) => other.row !== row.row))
-                }
+                onClick={() => setRows(rows.filter((other) => other.row !== row.row))}
                 className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <CloseIcon width={16} height={16} />
@@ -165,12 +150,7 @@ export function Responsibilities({
       {rows.length < MAX ? (
         <button
           type="button"
-          onClick={() =>
-            setRows([
-              ...rows,
-              blank(Math.max(-1, ...rows.map((r) => r.row)) + 1),
-            ])
-          }
+          onClick={() => setRows([...rows, blank(Math.max(-1, ...rows.map((r) => r.row)) + 1)])}
           className={`${LINK} inline-flex items-center gap-1.5`}
         >
           <PlusIcon width={14} height={14} />

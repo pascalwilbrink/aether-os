@@ -8,13 +8,7 @@ import { organizationAction } from "./actions";
 import { NameFields } from "./name-fields";
 import { StepForm } from "./step-form";
 
-export function OrganizationStep({
-  name,
-  slug,
-}: {
-  name: string;
-  slug: string;
-}) {
+export function OrganizationStep({ name, slug }: { name: string; slug: string }) {
   const [value, setValue] = useState({ name, slug });
   return (
     <StepForm

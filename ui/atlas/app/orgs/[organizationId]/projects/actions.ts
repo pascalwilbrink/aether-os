@@ -44,25 +44,17 @@ export async function createProjectAction(
     description: textOf(form, "description"),
     departmentId: textOf(form, "departmentId"),
   });
-  if ("error" in checked)
-    return { error: checked.error, values: valuesOf(form) };
+  if ("error" in checked) return { error: checked.error, values: valuesOf(form) };
   let projectId: string;
   try {
-    projectId = (
-      await createProject(accessToken, organizationId, checked.project)
-    ).id;
+    projectId = (await createProject(accessToken, organizationId, checked.project)).id;
   } catch (error) {
     return { error: messageOf(error), values: valuesOf(form) };
   }
   let automated = true;
   if (form.get("automate") === "on") {
     try {
-      await createAutomation(
-        accessToken,
-        organizationId,
-        projectId,
-        NEW_PROJECT_AUTOMATION,
-      );
+      await createAutomation(accessToken, organizationId, projectId, NEW_PROJECT_AUTOMATION);
     } catch (error) {
       unstable_rethrow(error);
       // The project is there: its page says the automation isn't.
@@ -128,10 +120,7 @@ export async function grantProjectRoleAction(
   // `<subject type>:<ID>`: a person's user or a service account.
   const [subjectType, subject] = textOf(form, "subject").split(":");
   const role = textOf(form, "role");
-  if (
-    (subjectType !== "user" && subjectType !== "service_account") ||
-    !subject
-  ) {
+  if ((subjectType !== "user" && subjectType !== "service_account") || !subject) {
     return { error: "Choose someone." };
   }
   if (!isProjectRole(role)) return { error: "Choose a role." };
@@ -194,3 +183,4 @@ export async function removeProjectRoleAction(
   revalidatePath(path);
   return {};
 }
+

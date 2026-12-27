@@ -60,32 +60,21 @@ export default function ResourcePage({ params, searchParams }: Props) {
   );
 }
 
-async function Content({
-  params,
-  searchParams,
-}: Pick<Props, "params" | "searchParams">) {
+async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { organizationId, resourceId } = await params;
   const tab = tabFrom(RESOURCE_TABS, (await searchParams).tab);
   const base = orgPath(organizationId, `/knowledge/${resourceId}`);
   const { accessToken: token } = await requireAdmin(organizationId, base);
-  const resource = await orNotFound(
-    getKnowledgeResource(token, organizationId, resourceId),
-  );
+  const resource = await orNotFound(getKnowledgeResource(token, organizationId, resourceId));
   const [directory, versions, audit, categories] = await Promise.all([
     loadKnowledgeDirectory(token, organizationId),
     tab === "versions" || tab === "record"
       ? listKnowledgeVersions(token, organizationId, resourceId)
       : Promise.resolve([]),
-    tab === "record"
-      ? listKnowledgeAudit(token, organizationId, resourceId)
-      : Promise.resolve([]),
-    resource.categoryId
-      ? listKnowledgeCategories(token, organizationId)
-      : Promise.resolve([]),
+    tab === "record" ? listKnowledgeAudit(token, organizationId, resourceId) : Promise.resolve([]),
+    resource.categoryId ? listKnowledgeCategories(token, organizationId) : Promise.resolve([]),
   ]);
-  const categoryName = new Map(
-    categories.map((category) => [category.id, category.name]),
-  );
+  const categoryName = new Map(categories.map((category) => [category.id, category.name]));
   const now = new Date();
   const archived = resource.status === "archived";
   const status = resourceStatus(resource.status);
@@ -97,10 +86,7 @@ async function Content({
 
   return (
     <div className="space-y-8">
-      <BackLink
-        href={orgPath(organizationId, "/knowledge")}
-        label="Knowledge resources"
-      />
+      <BackLink href={orgPath(organizationId, "/knowledge")} label="Knowledge resources" />
 
       <DetailHeader
         Icon={BookIcon}
@@ -139,12 +125,7 @@ async function Content({
         </div>
       ) : null}
 
-      <Tabs
-        label="Resource sections"
-        tabs={RESOURCE_TABS}
-        current={tab}
-        base={base}
-      />
+      <Tabs label="Resource sections" tabs={RESOURCE_TABS} current={tab} base={base} />
 
       {tab === "overview" ? (
         <>
@@ -152,12 +133,7 @@ async function Content({
             <div className="px-6 pb-2">
               <Facts
                 facts={[
-                  [
-                    "Status",
-                    <Chip key="s" classes={status.classes}>
-                      {status.label}
-                    </Chip>,
-                  ],
+                  ["Status", <Chip key="s" classes={status.classes}>{status.label}</Chip>],
                   [
                     "Published version",
                     resource.publishedVersion
@@ -192,9 +168,8 @@ async function Content({
                   ],
                   [
                     "Applies to",
-                    resource.scopes
-                      .map((s) => directory.scopeName(s))
-                      .join(", ") || "Wherever its owner is",
+                    resource.scopes.map((s) => directory.scopeName(s)).join(", ") ||
+                      "Wherever its owner is",
                   ],
                   [
                     "Review",
@@ -204,31 +179,19 @@ async function Content({
                   ],
                   [
                     resource.status === "expired" ? "Expired" : "Expires",
-                    resource.expiresAt
-                      ? shortDate(resource.expiresAt)
-                      : "Never",
+                    resource.expiresAt ? shortDate(resource.expiresAt) : "Never",
                   ],
                   ...(resource.supersededBy
                     ? [
                         [
                           "Replaced by",
-                          <Link
-                            key="r"
-                            href={`/orgs/${organizationId}/knowledge/${resource.supersededBy}`}
-                            className="underline"
-                          >
+                          <Link key="r" href={`/orgs/${organizationId}/knowledge/${resource.supersededBy}`} className="underline">
                             Its replacement
                           </Link>,
                         ] as [string, React.ReactNode],
                       ]
                     : []),
-                  [
-                    "Category",
-                    resource.categoryId
-                      ? (categoryName.get(resource.categoryId) ??
-                        "A deleted category")
-                      : "None",
-                  ],
+                  ["Category", resource.categoryId ? (categoryName.get(resource.categoryId) ?? "A deleted category") : "None"],
                   ["Tags", resource.tags.join(", ") || "None"],
                   [
                     "Created",
@@ -240,30 +203,20 @@ async function Content({
             </div>
           </Panel>
           {indexing?.error ? (
-            <Panel
-              title="Why it isn't searchable"
-              description="Seshat's answer when it indexed the published version."
-            >
+            <Panel title="Why it isn't searchable" description="Seshat's answer when it indexed the published version.">
               <pre className="mx-6 mb-6 overflow-x-auto rounded-lg bg-zinc-100 p-3 text-xs dark:bg-zinc-900">
                 {indexing.error}
               </pre>
             </Panel>
           ) : null}
-          {resource.publishedVersion &&
-          (resource.status === "active" ||
-            resource.status === "under_review") ? (
+          {resource.publishedVersion && (resource.status === "active" || resource.status === "under_review") ? (
             <Panel
               title="Index it again"
               description="Asks Seshat to make the published version's passages anew, as after a failure or a change to how Seshat indexes."
             >
               <div className="px-6 pb-6">
                 <ReindexButton
-                  action={reindexResourceAction.bind(
-                    null,
-                    organizationId,
-                    resourceId,
-                    resource.version,
-                  )}
+                  action={reindexResourceAction.bind(null, organizationId, resourceId, resource.version)}
                   label="Index it again"
                 />
               </div>
@@ -276,12 +229,7 @@ async function Content({
             >
               <div className="px-6 pb-6">
                 <ArchiveForm
-                  action={archiveAction.bind(
-                    null,
-                    organizationId,
-                    resourceId,
-                    resource.version,
-                  )}
+                  action={archiveAction.bind(null, organizationId, resourceId, resource.version)}
                   title={resource.title}
                 />
               </div>
@@ -308,17 +256,12 @@ async function Content({
                   className="flex items-center justify-between px-6 py-3 text-sm"
                 >
                   <Link
-                    href={orgPath(
-                      organizationId,
-                      `/people/${steward.personId}`,
-                    )}
+                    href={orgPath(organizationId, `/people/${steward.personId}`)}
                     className="font-medium hover:underline"
                   >
                     {directory.personName(steward.personId)}
                   </Link>
-                  <span className="text-zinc-500">
-                    {stewardRoleLabel(steward.role)}
-                  </span>
+                  <span className="text-zinc-500">{stewardRoleLabel(steward.role)}</span>
                 </li>
               ))}
           </ul>
@@ -327,12 +270,7 @@ async function Content({
               <p className="mb-3 text-sm font-medium">Change the stewards</p>
               <StewardsForm
                 key={resource.version}
-                action={setStewardsAction.bind(
-                  null,
-                  organizationId,
-                  resourceId,
-                  resource.version,
-                )}
+                action={setStewardsAction.bind(null, organizationId, resourceId, resource.version)}
                 persons={directory.persons}
                 initial={resource.stewards}
               />
@@ -349,31 +287,17 @@ async function Content({
           <div className="px-6 pb-6">
             {archived ? (
               <p className="text-sm">
-                {resource.scopes
-                  .map((s) => directory.scopeName(s))
-                  .join(", ") || "Wherever its owner is"}
+                {resource.scopes.map((s) => directory.scopeName(s)).join(", ") ||
+                  "Wherever its owner is"}
               </p>
             ) : (
               <ScopesForm
                 key={resource.version}
-                action={setScopesAction.bind(
-                  null,
-                  organizationId,
-                  resourceId,
-                  resource.version,
-                )}
+                action={setScopesAction.bind(null, organizationId, resourceId, resource.version)}
                 groups={[
-                  {
-                    label: "Departments",
-                    type: "department",
-                    choices: directory.departments,
-                  },
+                  { label: "Departments", type: "department", choices: directory.departments },
                   { label: "Teams", type: "team", choices: directory.teams },
-                  {
-                    label: "Projects",
-                    type: "project",
-                    choices: directory.projects,
-                  },
+                  { label: "Projects", type: "project", choices: directory.projects },
                 ]}
                 checked={resource.scopes.map((s) => `${s.type}:${s.id}`)}
               />
@@ -383,44 +307,29 @@ async function Content({
       ) : null}
 
       {tab === "versions" ? (
-        <Panel
-          title={`Versions (${versions.length})`}
-          description="Newest first. Their content and differences are in Iris."
-        >
+        <Panel title={`Versions (${versions.length})`} description="Newest first. Their content and differences are in Iris.">
           {versions.length === 0 ? (
             <Empty>No versions.</Empty>
           ) : (
             <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {versions.map((version) => {
                 const state = versionState(version.state);
-                const searchable = version.indexing
-                  ? indexingOf(version)
-                  : null;
+                const searchable = version.indexing ? indexingOf(version) : null;
                 return (
                   <li key={version.id} className="px-6 py-3.5 text-sm">
                     <p className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={`${iris}/versions/${version.id}`}
-                        className="font-medium hover:underline"
-                      >
+                      <a href={`${iris}/versions/${version.id}`} className="font-medium hover:underline">
                         Version {version.number}
                       </a>
                       <Chip classes={state.classes}>{state.label}</Chip>
                       {searchable && version.state === "published" ? (
-                        <Chip classes={searchable.classes}>
-                          {searchable.label}
-                        </Chip>
+                        <Chip classes={searchable.classes}>{searchable.label}</Chip>
                       ) : null}
                     </p>
                     <p className="mt-1 text-zinc-500">
-                      {version.changeSummary
-                        ? `${version.changeSummary} · `
-                        : ""}
-                      by {actorLabel(version.authoredBy, directory.userName)},{" "}
-                      {shortDate(version.createdAt)}
-                      {version.publishedAt
-                        ? ` · published ${shortDate(version.publishedAt)}`
-                        : ""}
+                      {version.changeSummary ? `${version.changeSummary} · ` : ""}
+                      by {actorLabel(version.authoredBy, directory.userName)}, {shortDate(version.createdAt)}
+                      {version.publishedAt ? ` · published ${shortDate(version.publishedAt)}` : ""}
                     </p>
                   </li>
                 );
@@ -431,23 +340,15 @@ async function Content({
       ) : null}
 
       {tab === "record" ? (
-        <Panel
-          title="Record"
-          description="Every change to it and its versions, newest first, as Episteme wrote it."
-        >
+        <Panel title="Record" description="Every change to it and its versions, newest first, as Episteme wrote it.">
           {audit.length === 0 ? (
             <Empty>Nothing recorded.</Empty>
           ) : (
             <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {audit.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex flex-wrap justify-between gap-3 px-6 py-3 text-sm"
-                >
+                <li key={entry.id} className="flex flex-wrap justify-between gap-3 px-6 py-3 text-sm">
                   <span>
-                    {auditSentence(entry, directory.userName, (id) =>
-                      versionNumber.get(id),
-                    )}
+                    {auditSentence(entry, directory.userName, (id) => versionNumber.get(id))}
                   </span>
                   <time dateTime={entry.occurredAt} className="text-zinc-500">
                     {shortDate(entry.occurredAt)}

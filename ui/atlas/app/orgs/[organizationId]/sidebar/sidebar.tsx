@@ -53,10 +53,7 @@ export async function Sidebar({
       })),
     user: {
       name: session.name,
-      role:
-        roles.length > 0
-          ? `Organization ${roleLabel(highestRole(roles)).toLowerCase()}`
-          : null,
+      role: roles.length > 0 ? `Organization ${roleLabel(highestRole(roles)).toLowerCase()}` : null,
     },
   };
   return <SidebarView data={data} />;

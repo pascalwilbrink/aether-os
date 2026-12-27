@@ -4,3109 +4,3087 @@
  */
 
 export interface paths {
-  "/v1/organizations": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOrganizations"];
+        put?: never;
+        post: operations["createOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listOrganizations"];
-    put?: never;
-    post: operations["createOrganization"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/by-slug/{slug}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/v1/organizations/by-slug/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOrganizationBySlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getOrganizationBySlug"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getOrganization"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/suspend": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suspendOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post: operations["suspendOrganization"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/activate": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["activateOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post: operations["activateOrganization"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/settings": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The organization's settings. The `ETag` is the organization's
+         *     version: changing a setting is a new version of the organization.
+         */
+        get: operations["getOrganizationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description The organization's settings. The `ETag` is the organization's
-     *     version: changing a setting is a new version of the organization.
-     */
-    get: operations["getOrganizationSettings"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/settings/invitations": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/settings/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Replaces the invitation settings (`../docs/invitations.md`).
+         *     `requireVerifiedEmail` (on by default): an invitation is only applied
+         *     to a user whose email address is verified. Only owners may change it
+         *     (`403` for anyone else). Turning it off applies, in the same
+         *     transaction, every pending invitation whose person is linked to a
+         *     user. Unchanged → no new version and no event; a change publishes
+         *     `organization-settings.updated`.
+         */
+        put: operations["updateInvitationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    /**
-     * @description Replaces the invitation settings (`../docs/invitations.md`).
-     *     `requireVerifiedEmail` (on by default): an invitation is only applied
-     *     to a user whose email address is verified. Only owners may change it
-     *     (`403` for anyone else). Turning it off applies, in the same
-     *     transaction, every pending invitation whose person is linked to a
-     *     user. Unchanged → no new version and no event; a change publishes
-     *     `organization-settings.updated`.
-     */
-    put: operations["updateInvitationSettings"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/departments": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listDepartments"];
+        put?: never;
+        /**
+         * @description Creates an active department. Departments are optional: they group
+         *     an organization's projects (a project is in at most one). They grant
+         *     no permissions: roles stay on organization and project memberships.
+         */
+        post: operations["createDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listDepartments"];
-    put?: never;
-    /**
-     * @description Creates an active department. Departments are optional: they group
-     *     an organization's projects (a project is in at most one). They grant
-     *     no permissions: roles stay on organization and project memberships.
-     */
-    post: operations["createDepartment"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/departments/{departmentId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        departmentId: components["parameters"]["DepartmentId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/departments/{departmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getDepartment"];
+        /**
+         * @description Replaces the name and description (the slug stays). Unchanged → no
+         *     new version and no event. An archived department can't be changed
+         *     (`DEPARTMENT_ARCHIVED`).
+         */
+        put: operations["updateDepartment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getDepartment"];
-    /**
-     * @description Replaces the name and description (the slug stays). Unchanged → no
-     *     new version and no event. An archived department can't be changed
-     *     (`DEPARTMENT_ARCHIVED`).
-     */
-    put: operations["updateDepartment"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/departments/{departmentId}/archive": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        departmentId: components["parameters"]["DepartmentId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/departments/{departmentId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Archives the department (final). Refused while an active project is
+         *     in it (`DEPARTMENT_HAS_PROJECTS`): move those projects out first.
+         */
+        post: operations["archiveDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Archives the department (final). Refused while an active project is
-     *     in it (`DEPARTMENT_HAS_PROJECTS`): move those projects out first.
-     */
-    post: operations["archiveDepartment"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/persons/announce": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/v1/persons/announce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Publishes every person of every organization again as `person.updated`,
+         *     at their current version (no new version): the backfill for services
+         *     that keep a copy of the persons (Ergon) and missed ones created before
+         *     they subscribed. Deleted persons are gone and aren't announced.
+         *
+         *     Consumers keep what they have when it's as new, so running it again
+         *     is harmless.
+         */
+        post: operations["announcePersons"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Publishes every person of every organization again as `person.updated`,
-     *     at their current version (no new version): the backfill for services
-     *     that keep a copy of the persons (Ergon) and missed ones created before
-     *     they subscribed. Deleted persons are gone and aren't announced.
-     *
-     *     Consumers keep what they have when it's as new, so running it again
-     *     is harmless.
-     */
-    post: operations["announcePersons"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/persons": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/persons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listPersons"];
+        put?: never;
+        /**
+         * @description Records a person of the organization, in any of its active
+         *     departments (`DEPARTMENT_ARCHIVED`; another organization's is `404`).
+         *     The email address is unique in the organization
+         *     (`PERSON_EMAIL_TAKEN`, compared case-insensitively). A person is
+         *     linked to the Pistis user with the same email address (`userId`),
+         *     when exactly one user has it and no other person of the organization
+         *     is linked to them; otherwise when such a user is created later.
+         *     Persons grant nothing: roles stay on memberships. With `invitation`,
+         *     the person is invited in the same transaction (as `POST
+         *     …/persons/{personId}/invitation` would), and applied at once when
+         *     their user may have it already.
+         */
+        post: operations["createPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listPersons"];
-    put?: never;
-    /**
-     * @description Records a person of the organization, in any of its active
-     *     departments (`DEPARTMENT_ARCHIVED`; another organization's is `404`).
-     *     The email address is unique in the organization
-     *     (`PERSON_EMAIL_TAKEN`, compared case-insensitively). A person is
-     *     linked to the Pistis user with the same email address (`userId`),
-     *     when exactly one user has it and no other person of the organization
-     *     is linked to them; otherwise when such a user is created later.
-     *     Persons grant nothing: roles stay on memberships. With `invitation`,
-     *     the person is invited in the same transaction (as `POST
-     *     …/persons/{personId}/invitation` would), and applied at once when
-     *     their user may have it already.
-     */
-    post: operations["createPerson"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/persons/{personId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: string;
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/persons/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getPerson"];
+        /**
+         * @description Replaces the person's fields and departments (departments it joins
+         *     must be active; one it stays in may be archived). A new email
+         *     address links the person anew: to the one user with that address,
+         *     else to no one, and may apply their pending invitation. Unchanged →
+         *     no new version and no event. `invitation` is only for creating a
+         *     person (`400` here): invite with `POST …/invitation`.
+         */
+        put: operations["updatePerson"];
+        post?: never;
+        delete: operations["deletePerson"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getPerson"];
-    /**
-     * @description Replaces the person's fields and departments (departments it joins
-     *     must be active; one it stays in may be archived). A new email
-     *     address links the person anew: to the one user with that address,
-     *     else to no one, and may apply their pending invitation. Unchanged →
-     *     no new version and no event. `invitation` is only for creating a
-     *     person (`400` here): invite with `POST …/invitation`.
-     */
-    put: operations["updatePerson"];
-    post?: never;
-    delete: operations["deletePerson"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/persons/{personId}/invitation": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: components["parameters"]["PersonId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/persons/{personId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        /** @description The person's current or last invitation; `404` when they never had one. */
+        get: operations["getPersonInvitation"];
+        put?: never;
+        /**
+         * @description Invites the person into the organization with a role (`admin`,
+         *     `member` or `viewer`; never `owner`), `../docs/invitations.md`.
+         *     Polis grants it as a membership when the person is linked to a user
+         *     whose email address is verified (unless an owner turned
+         *     `requireVerifiedEmail` off), while the invitation is pending and
+         *     unexpired and its inviter is still an owner or admin. When all of
+         *     that holds already, it's applied at once and returned `accepted`.
+         *     `INVITATION_PENDING` when one is pending; `PERSON_HAS_ACCESS` when
+         *     the person's user is a member already.
+         */
+        post: operations["invitePerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** @description The person's current or last invitation; `404` when they never had one. */
-    get: operations["getPersonInvitation"];
-    put?: never;
-    /**
-     * @description Invites the person into the organization with a role (`admin`,
-     *     `member` or `viewer`; never `owner`), `../docs/invitations.md`.
-     *     Polis grants it as a membership when the person is linked to a user
-     *     whose email address is verified (unless an owner turned
-     *     `requireVerifiedEmail` off), while the invitation is pending and
-     *     unexpired and its inviter is still an owner or admin. When all of
-     *     that holds already, it's applied at once and returned `accepted`.
-     *     `INVITATION_PENDING` when one is pending; `PERSON_HAS_ACCESS` when
-     *     the person's user is a member already.
-     */
-    post: operations["invitePerson"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/persons/{personId}/invitation/revoke": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: components["parameters"]["PersonId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/persons/{personId}/invitation/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Revokes the person's pending invitation. Idempotent: a revoked one is
+         *     returned as it is; an accepted or expired one is `INVITATION_NOT_PENDING`.
+         */
+        post: operations["revokePersonInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Revokes the person's pending invitation. Idempotent: a revoked one is
-     *     returned as it is; an accepted or expired one is `INVITATION_NOT_PENDING`.
-     */
-    post: operations["revokePersonInvitation"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/invitations": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listInvitations"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/agent-placements/{agentId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
-        agentId: string;
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/agent-placements/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Where an agent sits in the organization: its department, its teams
+         *     and what it's responsible for. An agent that was never placed has an
+         *     empty placement at version 0.
+         */
+        get: operations["getAgentPlacement"];
+        /**
+         * @description Replaces the whole placement. A department or team the agent joins
+         *     must be active (`DEPARTMENT_ARCHIVED`, `TEAM_ARCHIVED`); one it stays
+         *     in may be archived. Owners are persons of the organization; deleting
+         *     a person leaves their responsibilities without an owner. Unchanged →
+         *     no new version and no event. A placement grants nothing.
+         */
+        put: operations["updateAgentPlacement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description Where an agent sits in the organization: its department, its teams
-     *     and what it's responsible for. An agent that was never placed has an
-     *     empty placement at version 0.
-     */
-    get: operations["getAgentPlacement"];
-    /**
-     * @description Replaces the whole placement. A department or team the agent joins
-     *     must be active (`DEPARTMENT_ARCHIVED`, `TEAM_ARCHIVED`); one it stays
-     *     in may be archived. Owners are persons of the organization; deleting
-     *     a person leaves their responsibilities without an owner. Unchanged →
-     *     no new version and no event. A placement grants nothing.
-     */
-    put: operations["updateAgentPlacement"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/teams": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listTeams"];
+        put?: never;
+        /**
+         * @description Creates an active team of the organization, in any of its active
+         *     departments (`DEPARTMENT_ARCHIVED`; another organization's is
+         *     `404`). Its slug is unique in the organization (`TEAM_SLUG_TAKEN`).
+         *     Teams grant nothing: roles stay on memberships. Its people are
+         *     persons, added with `…/members`.
+         */
+        post: operations["createTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listTeams"];
-    put?: never;
-    /**
-     * @description Creates an active team of the organization, in any of its active
-     *     departments (`DEPARTMENT_ARCHIVED`; another organization's is
-     *     `404`). Its slug is unique in the organization (`TEAM_SLUG_TAKEN`).
-     *     Teams grant nothing: roles stay on memberships. Its people are
-     *     persons, added with `…/members`.
-     */
-    post: operations["createTeam"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/teams/{teamId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getTeam"];
+        /**
+         * @description Replaces the name, description and departments (the slug stays;
+         *     departments it joins must be active, one it stays in may be
+         *     archived). Unchanged → no new version and no event. An archived team
+         *     can't be changed (`TEAM_ARCHIVED`).
+         */
+        put: operations["updateTeam"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getTeam"];
-    /**
-     * @description Replaces the name, description and departments (the slug stays;
-     *     departments it joins must be active, one it stays in may be
-     *     archived). Unchanged → no new version and no event. An archived team
-     *     can't be changed (`TEAM_ARCHIVED`).
-     */
-    put: operations["updateTeam"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/teams/{teamId}/archive": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/teams/{teamId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Archives the team (final); its members and departments stay, for the record. */
+        post: operations["archiveTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** @description Archives the team (final); its members and departments stay, for the record. */
-    post: operations["archiveTeam"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/teams/{teamId}/members": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/teams/{teamId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listTeamMembers"];
+        put?: never;
+        /**
+         * @description Adds a person of the organization to the team (another
+         *     organization's is `404`), once (`TEAM_MEMBER_EXISTS`); the team must
+         *     be active (`TEAM_ARCHIVED`). Deleting the person removes them from
+         *     their teams.
+         */
+        post: operations["addTeamMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listTeamMembers"];
-    put?: never;
-    /**
-     * @description Adds a person of the organization to the team (another
-     *     organization's is `404`), once (`TEAM_MEMBER_EXISTS`); the team must
-     *     be active (`TEAM_ARCHIVED`). Deleting the person removes them from
-     *     their teams.
-     */
-    post: operations["addTeamMember"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/teams/{teamId}/members/{personId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-        personId: string;
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/teams/{teamId}/members/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+                personId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Takes the person out of the team (`404` when they aren't in it); the team must be active. */
+        delete: operations["removeTeamMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** @description Takes the person out of the team (`404` when they aren't in it); the team must be active. */
-    delete: operations["removeTeamMember"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/projects": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listProjects"];
+        put?: never;
+        /**
+         * @description Creates an active project. Its creator gets the highest role their
+         *     organization role allows in it (a `member` becomes `approver`, a
+         *     service account `editor`), so they can open it; owners and admins get
+         *     none, being admins in every project already. With a `departmentId`
+         *     it's in that department, which must be active (`DEPARTMENT_ARCHIVED`;
+         *     another organization's is `404`).
+         */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listProjects"];
-    put?: never;
-    /**
-     * @description Creates an active project. Its creator gets the highest role their
-     *     organization role allows in it (a `member` becomes `approver`, a
-     *     service account `editor`), so they can open it; owners and admins get
-     *     none, being admins in every project already. With a `departmentId`
-     *     it's in that department, which must be active (`DEPARTMENT_ARCHIVED`;
-     *     another organization's is `404`).
-     */
-    post: operations["createProject"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/projects/{projectId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getProject"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/projects/{projectId}/archive": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/projects/{projectId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post: operations["archiveProject"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/projects/{projectId}/department": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/projects/{projectId}/department": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Moves the project into a department, or out of one (`null`). The
+         *     department must be active (`DEPARTMENT_ARCHIVED`) and the project
+         *     too (`PROJECT_ARCHIVED`). Unchanged → no new version and no event.
+         */
+        put: operations["setProjectDepartment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    /**
-     * @description Moves the project into a department, or out of one (`null`). The
-     *     department must be active (`DEPARTMENT_ARCHIVED`) and the project
-     *     too (`PROJECT_ARCHIVED`). Unchanged → no new version and no event.
-     */
-    put: operations["setProjectDepartment"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/memberships": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listMemberships"];
+        put?: never;
+        /** @description Adds a principal to the organization with one or more roles. */
+        post: operations["createMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listMemberships"];
-    put?: never;
-    /** @description Adds a principal to the organization with one or more roles. */
-    post: operations["createMembership"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/memberships/{membershipId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/memberships/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getMembership"];
+        /**
+         * @description Replaces the membership's roles. The organization keeps at least one
+         *     owner: taking `owner` from the last one is `LAST_OWNER`.
+         */
+        put: operations["updateMembership"];
+        post?: never;
+        /**
+         * @description Removes the principal from the organization; never its last owner
+         *     (`LAST_OWNER`).
+         */
+        delete: operations["deleteMembership"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getMembership"];
-    /**
-     * @description Replaces the membership's roles. The organization keeps at least one
-     *     owner: taking `owner` from the last one is `LAST_OWNER`.
-     */
-    put: operations["updateMembership"];
-    post?: never;
-    /**
-     * @description Removes the principal from the organization; never its last owner
-     *     (`LAST_OWNER`).
-     */
-    delete: operations["deleteMembership"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/roles": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The platform's fixed roles and what each may do: Krepis's one role →
+         *     permission table (`../docs/identity.md`, Permissions), the same for
+         *     every organization. Read only: roles can't be changed or added.
+         *     Atlas shows it on its Roles & permissions page.
+         */
+        get: operations["listRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description The platform's fixed roles and what each may do: Krepis's one role →
-     *     permission table (`../docs/identity.md`, Permissions), the same for
-     *     every organization. Read only: roles can't be changed or added.
-     *     Atlas shows it on its Roles & permissions page.
-     */
-    get: operations["listRoles"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/memberships": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/v1/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Every organization membership of one principal, across organizations,
+         *     with each organization's name and slug. Pistis uses it to put
+         *     organization and role claims in tokens; Iris to let a person choose an
+         *     organization (they can't read organizations before they have a token
+         *     for one).
+         */
+        get: operations["listMembershipsOfSubject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description Every organization membership of one principal, across organizations,
-     *     with each organization's name and slug. Pistis uses it to put
-     *     organization and role claims in tokens; Iris to let a person choose an
-     *     organization (they can't read organizations before they have a token
-     *     for one).
-     */
-    get: operations["listMembershipsOfSubject"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/projects/{projectId}/memberships": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/projects/{projectId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listProjectMemberships"];
+        put?: never;
+        /**
+         * @description Grants a member of the organization one role in the project. The
+         *     role can't exceed what the organization role allows (`member` →
+         *     `approver`, `viewer` → `viewer`; `PROJECT_ROLE_EXCEEDS_CAP`), and a
+         *     service account is never an `approver`. The principal must be a
+         *     member of the organization (`PROJECT_MEMBER_NOT_IN_ORGANIZATION`);
+         *     the project must be active (`PROJECT_ARCHIVED`).
+         */
+        post: operations["createProjectMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listProjectMemberships"];
-    put?: never;
-    /**
-     * @description Grants a member of the organization one role in the project. The
-     *     role can't exceed what the organization role allows (`member` →
-     *     `approver`, `viewer` → `viewer`; `PROJECT_ROLE_EXCEEDS_CAP`), and a
-     *     service account is never an `approver`. The principal must be a
-     *     member of the organization (`PROJECT_MEMBER_NOT_IN_ORGANIZATION`);
-     *     the project must be active (`PROJECT_ARCHIVED`).
-     */
-    post: operations["createProjectMembership"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/projects/{projectId}/memberships/{membershipId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/projects/{projectId}/memberships/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getProjectMembership"];
+        /** @description Replaces the role (same cap as granting). */
+        put: operations["updateProjectMembership"];
+        post?: never;
+        delete: operations["deleteProjectMembership"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getProjectMembership"];
-    /** @description Replaces the role (same cap as granting). */
-    put: operations["updateProjectMembership"];
-    post?: never;
-    delete: operations["deleteProjectMembership"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/project-memberships": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/v1/project-memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description One principal's project roles in one organization. Pistis uses it to
+         *     put `project_roles` in tokens.
+         */
+        get: operations["listProjectMembershipsOfSubject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description One principal's project roles in one organization. Pistis uses it to
-     *     put `project_roles` in tokens.
-     */
-    get: operations["listProjectMembershipsOfSubject"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    RoleDescription: {
-      role: string;
-      description: string;
+    schemas: {
+        RoleDescription: {
+            role: string;
+            description: string;
+        };
+        ProjectRoleCap: {
+            organizationRole: components["schemas"]["OrganizationRole"];
+            /**
+             * @description The highest project role it allows: owners and admins are admins
+             *     of every project; a member's grant counts up to `approver`, a
+             *     viewer's up to `viewer`.
+             * @enum {string}
+             */
+            highestProjectRole: "admin" | "approver" | "editor" | "viewer";
+        };
+        PermissionDescription: {
+            /** @example task:approve */
+            name: string;
+            /**
+             * @description Checked in the organization, or in a project with the project role.
+             * @enum {string}
+             */
+            scope: "organization" | "project";
+            description: string;
+            /** @description The roles that grant it (organization roles, or project roles for `project`). */
+            roles: string[];
+            /** @description Never held by a service account, whatever its roles. */
+            peopleOnly: boolean;
+            /** @description Also held by a session's agent, as far as the person's roles allow. */
+            inSessions: boolean;
+        };
+        RolesResponse: {
+            organizationRoles: components["schemas"]["RoleDescription"][];
+            /** @description Every project role, `admin` included (it only comes from the organization role). */
+            projectRoles: components["schemas"]["RoleDescription"][];
+            projectRoleCaps: components["schemas"]["ProjectRoleCap"][];
+            permissions: components["schemas"]["PermissionDescription"][];
+        };
+        /**
+         * @description Problem details (RFC 9457), served as `application/problem+json`.
+         *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
+         *     on `code`; `detail` is for people.
+         */
+        Problem: {
+            /**
+             * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
+             * @example urn:aether-os:problem:organization-suspended
+             */
+            type: string;
+            /** @description Short summary, the same for every occurrence of the type. */
+            title: string;
+            /** @description The HTTP status, repeated. */
+            status: number;
+            /** @description Explanation of this occurrence. Safe to show; not stable. */
+            detail: string;
+            /** @description The request path. */
+            instance: string;
+            /**
+             * @description Stable, machine-readable code: `VALIDATION_FAILED`,
+             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+             *     a domain error code listed by the operation.
+             */
+            code: string;
+            /** @description The request's trace ID, for finding it in Jaeger. */
+            traceId: string | null;
+            /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
+            errors: components["schemas"]["ProblemFieldError"][];
+        };
+        /** @enum {string} */
+        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER" | "INVITATION_PENDING" | "INVITATION_NOT_PENDING" | "PERSON_HAS_ACCESS";
+        /** @description Problem details for a business-rule violation. */
+        DomainProblem: components["schemas"]["Problem"] & {
+            code: components["schemas"]["DomainErrorCode"];
+        };
+        /** @description Lowercase letters, digits and single hyphens. */
+        Slug: string;
+        /** Format: date-time */
+        Timestamp: string;
+        /**
+         * @description Increases with every change; the same number as the `aggregateVersion`
+         *     of the resource's events, so a consumer can tell whether what it
+         *     fetched is newer than an event it receives.
+         */
+        Version: number;
+        /** @enum {string} */
+        OrganizationStatus: "active" | "suspended";
+        CreateOrganizationRequest: {
+            name: string;
+            slug: components["schemas"]["Slug"];
+        };
+        OrganizationResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            status: components["schemas"]["OrganizationStatus"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        InvitationSettings: {
+            /** @description Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off. */
+            requireVerifiedEmail: boolean;
+        };
+        OrganizationSettingsResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            invitations: components["schemas"]["InvitationSettings"];
+            /** @description The organization's version. */
+            version: components["schemas"]["Version"];
+        };
+        OrganizationPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["OrganizationResponse"][];
+        };
+        /** @enum {string} */
+        DepartmentStatus: "active" | "archived";
+        CreateDepartmentRequest: {
+            name: string;
+            /** @description Unique within the organization. */
+            slug: components["schemas"]["Slug"];
+            description: string;
+        };
+        UpdateDepartmentRequest: {
+            name: string;
+            description: string;
+        };
+        DepartmentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            slug: string;
+            description: string;
+            status: components["schemas"]["DepartmentStatus"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        DepartmentPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DepartmentResponse"][];
+        };
+        PersonRequest: {
+            name: string;
+            /**
+             * Format: email
+             * @description Unique in the organization (case-insensitive); stored in lowercase. Links the person to the Pistis user with this address.
+             */
+            email: string;
+            /** @default  */
+            description: string;
+            /** @description Their job title, e.g. "Backend engineer". Informational; permissions stay on memberships. */
+            role?: string | null;
+            /** @description As the person describes it; optional. */
+            gender?: string | null;
+            /**
+             * @description The organization's departments the person is in.
+             * @default []
+             */
+            departmentIds: string[];
+            /** @description Only when creating a person, who is invited with it. */
+            invitation?: components["schemas"]["InvitationRequest"];
+        };
+        PersonResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            email: string;
+            description: string;
+            role: string | null;
+            gender: string | null;
+            departmentIds: string[];
+            /**
+             * Format: uuid
+             * @description The Pistis user (their `sub`) with the same email address, once linked.
+             */
+            userId: string | null;
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+            /** @description The person's current or last invitation, or null. */
+            invitation: components["schemas"]["InvitationSummary"] | null;
+        };
+        /**
+         * @description The organization role an invitation grants; never `owner`.
+         * @enum {string}
+         */
+        InvitationRole: "admin" | "member" | "viewer";
+        /** @enum {string} */
+        InvitationStatus: "pending" | "accepted" | "revoked" | "expired";
+        InvitationRequest: {
+            role: components["schemas"]["InvitationRole"];
+            /** @default 30 */
+            expiresInDays: number;
+        };
+        InvitationSummary: {
+            /** Format: uuid */
+            id: string;
+            role: components["schemas"]["InvitationRole"];
+            status: components["schemas"]["InvitationStatus"];
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        InvitationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            personId: string;
+            role: components["schemas"]["InvitationRole"];
+            status: components["schemas"]["InvitationStatus"];
+            /** @description The inviter's `sub`; they must still be an owner or admin when it's applied. */
+            invitedBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description When it stopped being pending. */
+            decidedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Who revoked it (`sub`); null when it wasn't revoked by someone. */
+            revokedBy: string | null;
+            /** @description Why it was revoked. */
+            revokeReason: components["schemas"]["InvitationRevokeReason"] | null;
+            /**
+             * Format: uuid
+             * @description The membership it granted; null unless accepted, and when the user was a member already.
+             */
+            membershipId: string | null;
+            version: components["schemas"]["Version"];
+        };
+        /** @enum {string} */
+        InvitationRevokeReason: "revoked" | "inviter_lost_access" | "person_deleted";
+        InvitationPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["InvitationResponse"][];
+        };
+        AnnouncementResponse: {
+            /** @description How many were published. */
+            announced: number;
+        };
+        PersonPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["PersonResponse"][];
+        };
+        /** @enum {string} */
+        TeamStatus: "active" | "archived";
+        /** @description The organization's departments the team is in. */
+        TeamDepartmentIds: string[];
+        CreateTeamRequest: {
+            name: string;
+            /** @description Unique within the organization. */
+            slug: components["schemas"]["Slug"];
+            /** @default  */
+            description: string;
+            /** @default [] */
+            departmentIds: components["schemas"]["TeamDepartmentIds"];
+        };
+        AgentResponsibility: {
+            description: string;
+            /**
+             * Format: uuid
+             * @description The person answering for it, if any.
+             */
+            ownerPersonId: string | null;
+        };
+        UpdateAgentPlacementRequest: {
+            /** Format: uuid */
+            departmentId: string | null;
+            teamIds: string[];
+            responsibilities: components["schemas"]["AgentResponsibility"][];
+        };
+        AgentPlacementResponse: {
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            departmentId: string | null;
+            teamIds: string[];
+            responsibilities: components["schemas"]["AgentResponsibility"][];
+            /** @description Null when it was never placed. */
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description 0 when it was never placed; its `ETag`. */
+            version: number;
+        };
+        UpdateTeamRequest: {
+            name: string;
+            description: string;
+            departmentIds: components["schemas"]["TeamDepartmentIds"];
+        };
+        TeamResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            slug: string;
+            description: string;
+            departmentIds: string[];
+            status: components["schemas"]["TeamStatus"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        TeamPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["TeamResponse"][];
+        };
+        AddTeamMemberRequest: {
+            /**
+             * Format: uuid
+             * @description A person of the organization.
+             */
+            personId: string;
+        };
+        TeamMemberResponse: {
+            /** Format: uuid */
+            teamId: string;
+            /** Format: uuid */
+            personId: string;
+            addedBy: string;
+            addedAt: components["schemas"]["Timestamp"];
+        };
+        TeamMemberPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["TeamMemberResponse"][];
+        };
+        /** @enum {string} */
+        ProjectStatus: "active" | "archived";
+        CreateProjectRequest: {
+            name: string;
+            /** @description Unique within the organization. */
+            slug: components["schemas"]["Slug"];
+            description: string;
+            /**
+             * Format: uuid
+             * @description The department it's in; none when left out.
+             */
+            departmentId?: string | null;
+        };
+        SetProjectDepartmentRequest: {
+            /**
+             * Format: uuid
+             * @description The department to move it into; `null` takes it out of its department.
+             */
+            departmentId: string | null;
+        };
+        ProjectResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            name: string;
+            slug: string;
+            description: string;
+            /**
+             * Format: uuid
+             * @description The department it's in, if any.
+             */
+            departmentId: string | null;
+            status: components["schemas"]["ProjectStatus"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        ProjectPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ProjectResponse"][];
+        };
+        /**
+         * @description The kind of principal (`sub_type` in Pistis tokens).
+         * @enum {string}
+         */
+        SubjectType: "user" | "service_account";
+        /** @description The principal's Pistis `sub`. */
+        Subject: string;
+        /**
+         * @description A fixed organization role (see `docs/identity.md`).
+         * @enum {string}
+         */
+        OrganizationRole: "owner" | "admin" | "member" | "viewer";
+        /**
+         * @description One or more roles. Duplicates are ignored; responses list each role
+         *     once, in the order owner, admin, member, viewer.
+         */
+        OrganizationRoles: components["schemas"]["OrganizationRole"][];
+        CreateMembershipRequest: {
+            subjectType: components["schemas"]["SubjectType"];
+            subject: components["schemas"]["Subject"];
+            roles: components["schemas"]["OrganizationRoles"];
+        };
+        UpdateMembershipRequest: {
+            roles: components["schemas"]["OrganizationRoles"];
+        };
+        MembershipResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            subjectType: components["schemas"]["SubjectType"];
+            subject: string;
+            roles: components["schemas"]["OrganizationRole"][];
+            version: components["schemas"]["Version"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
+        MembershipPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MembershipResponse"][];
+        };
+        /**
+         * @description A project role that can be granted (`docs/identity.md`). Project
+         *     `admin` is never granted: organization owners and admins have it in
+         *     every project.
+         * @enum {string}
+         */
+        ProjectRole: "approver" | "editor" | "viewer";
+        CreateProjectMembershipRequest: {
+            subjectType: components["schemas"]["SubjectType"];
+            subject: components["schemas"]["Subject"];
+            role: components["schemas"]["ProjectRole"];
+        };
+        UpdateProjectMembershipRequest: {
+            role: components["schemas"]["ProjectRole"];
+        };
+        ProjectMembershipResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string;
+            subjectType: components["schemas"]["SubjectType"];
+            subject: string;
+            role: components["schemas"]["ProjectRole"];
+            version: components["schemas"]["Version"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
+        };
+        ProjectMembershipPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ProjectMembershipResponse"][];
+        };
+        SubjectMembershipResponse: components["schemas"]["MembershipResponse"] & {
+            organization: {
+                name: string;
+                slug: string;
+            };
+        };
+        SubjectMembershipPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SubjectMembershipResponse"][];
+        };
+        PageMeta: {
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
+        NextCursor: string | null;
+        /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
+        ProblemFieldError: {
+            /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
+            pointer: string | null;
+            /** @description Name of the invalid query or path parameter. */
+            parameter: string | null;
+            /** @enum {string} */
+            code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
+            detail: string;
+        };
     };
-    ProjectRoleCap: {
-      organizationRole: components["schemas"]["OrganizationRole"];
-      /**
-       * @description The highest project role it allows: owners and admins are admins
-       *     of every project; a member's grant counts up to `approver`, a
-       *     viewer's up to `viewer`.
-       * @enum {string}
-       */
-      highestProjectRole: "admin" | "approver" | "editor" | "viewer";
+    responses: {
+        /**
+         * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+         *     access token (signature, issuer, audience, expiry).
+         */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `FORBIDDEN`: the token is valid but lacks the permission
+         *     (`x-permission` on the operation). Another organization's resources
+         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+         *     Polis revoked or changed its principal's access in the
+         *     organization; get a fresh token and try again.
+         */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        ValidationError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
+        /** @description `NOT_FOUND`: the resource doesn't exist. */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
+        DomainError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DomainProblem"];
+            };
+        };
+        /**
+         * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+         *     `INVALID_CURSOR`.
+         */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+         *     `version`; someone changed it since it was read. Read it again and
+         *     retry.
+         */
+        VersionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
-    PermissionDescription: {
-      /** @example task:approve */
-      name: string;
-      /**
-       * @description Checked in the organization, or in a project with the project role.
-       * @enum {string}
-       */
-      scope: "organization" | "project";
-      description: string;
-      /** @description The roles that grant it (organization roles, or project roles for `project`). */
-      roles: string[];
-      /** @description Never held by a service account, whatever its roles. */
-      peopleOnly: boolean;
-      /** @description Also held by a session's agent, as far as the person's roles allow. */
-      inSessions: boolean;
+    parameters: {
+        OrganizationId: string;
+        ProjectId: string;
+        TeamId: string;
+        DepartmentId: string;
+        PersonId: string;
+        MembershipId: string;
+        /** @description Page size. */
+        Limit: number;
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        Cursor: string;
+        /**
+         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         *     or a bare `3` too, `*` for any). The change is refused with
+         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+         */
+        IfMatch: string;
     };
-    RolesResponse: {
-      organizationRoles: components["schemas"]["RoleDescription"][];
-      /** @description Every project role, `admin` included (it only comes from the organization role). */
-      projectRoles: components["schemas"]["RoleDescription"][];
-      projectRoleCaps: components["schemas"]["ProjectRoleCap"][];
-      permissions: components["schemas"]["PermissionDescription"][];
+    requestBodies: never;
+    headers: {
+        /**
+         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+         *     on a change (`docs/api.md`, Optimistic concurrency).
+         */
+        ETag: string;
+        /**
+         * @description Where the created resource is (a path under `/v1`, e.g.
+         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+         *     every `201` that created a resource a client can read back.
+         */
+        Location: string;
     };
-    /**
-     * @description Problem details (RFC 9457), served as `application/problem+json`.
-     *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
-     *     on `code`; `detail` is for people.
-     */
-    Problem: {
-      /**
-       * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
-       * @example urn:aether-os:problem:organization-suspended
-       */
-      type: string;
-      /** @description Short summary, the same for every occurrence of the type. */
-      title: string;
-      /** @description The HTTP status, repeated. */
-      status: number;
-      /** @description Explanation of this occurrence. Safe to show; not stable. */
-      detail: string;
-      /** @description The request path. */
-      instance: string;
-      /**
-       * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-       *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
-       *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
-       *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
-       *     a domain error code listed by the operation.
-       */
-      code: string;
-      /** @description The request's trace ID, for finding it in Jaeger. */
-      traceId: string | null;
-      /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
-      errors: components["schemas"]["ProblemFieldError"][];
-    };
-    /** @enum {string} */
-    DomainErrorCode:
-      | "ORGANIZATION_SLUG_TAKEN"
-      | "ORGANIZATION_SUSPENDED"
-      | "PROJECT_SLUG_TAKEN"
-      | "MEMBERSHIP_EXISTS"
-      | "PROJECT_ARCHIVED"
-      | "PROJECT_MEMBERSHIP_EXISTS"
-      | "PROJECT_MEMBER_NOT_IN_ORGANIZATION"
-      | "PROJECT_ROLE_EXCEEDS_CAP"
-      | "DEPARTMENT_SLUG_TAKEN"
-      | "DEPARTMENT_ARCHIVED"
-      | "DEPARTMENT_HAS_PROJECTS"
-      | "PERSON_EMAIL_TAKEN"
-      | "TEAM_SLUG_TAKEN"
-      | "TEAM_ARCHIVED"
-      | "TEAM_MEMBER_EXISTS"
-      | "LAST_OWNER"
-      | "INVITATION_PENDING"
-      | "INVITATION_NOT_PENDING"
-      | "PERSON_HAS_ACCESS";
-    /** @description Problem details for a business-rule violation. */
-    DomainProblem: components["schemas"]["Problem"] & {
-      code: components["schemas"]["DomainErrorCode"];
-    };
-    /** @description Lowercase letters, digits and single hyphens. */
-    Slug: string;
-    /** Format: date-time */
-    Timestamp: string;
-    /**
-     * @description Increases with every change; the same number as the `aggregateVersion`
-     *     of the resource's events, so a consumer can tell whether what it
-     *     fetched is newer than an event it receives.
-     */
-    Version: number;
-    /** @enum {string} */
-    OrganizationStatus: "active" | "suspended";
-    CreateOrganizationRequest: {
-      name: string;
-      slug: components["schemas"]["Slug"];
-    };
-    OrganizationResponse: {
-      /** Format: uuid */
-      id: string;
-      name: string;
-      slug: string;
-      status: components["schemas"]["OrganizationStatus"];
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-      version: components["schemas"]["Version"];
-    };
-    InvitationSettings: {
-      /** @description Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off. */
-      requireVerifiedEmail: boolean;
-    };
-    OrganizationSettingsResponse: {
-      /** Format: uuid */
-      organizationId: string;
-      invitations: components["schemas"]["InvitationSettings"];
-      /** @description The organization's version. */
-      version: components["schemas"]["Version"];
-    };
-    OrganizationPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["OrganizationResponse"][];
-    };
-    /** @enum {string} */
-    DepartmentStatus: "active" | "archived";
-    CreateDepartmentRequest: {
-      name: string;
-      /** @description Unique within the organization. */
-      slug: components["schemas"]["Slug"];
-      description: string;
-    };
-    UpdateDepartmentRequest: {
-      name: string;
-      description: string;
-    };
-    DepartmentResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      name: string;
-      slug: string;
-      description: string;
-      status: components["schemas"]["DepartmentStatus"];
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-      version: components["schemas"]["Version"];
-    };
-    DepartmentPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["DepartmentResponse"][];
-    };
-    PersonRequest: {
-      name: string;
-      /**
-       * Format: email
-       * @description Unique in the organization (case-insensitive); stored in lowercase. Links the person to the Pistis user with this address.
-       */
-      email: string;
-      /** @default  */
-      description: string;
-      /** @description Their job title, e.g. "Backend engineer". Informational; permissions stay on memberships. */
-      role?: string | null;
-      /** @description As the person describes it; optional. */
-      gender?: string | null;
-      /**
-       * @description The organization's departments the person is in.
-       * @default []
-       */
-      departmentIds: string[];
-      /** @description Only when creating a person, who is invited with it. */
-      invitation?: components["schemas"]["InvitationRequest"];
-    };
-    PersonResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      name: string;
-      email: string;
-      description: string;
-      role: string | null;
-      gender: string | null;
-      departmentIds: string[];
-      /**
-       * Format: uuid
-       * @description The Pistis user (their `sub`) with the same email address, once linked.
-       */
-      userId: string | null;
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-      version: components["schemas"]["Version"];
-      /** @description The person's current or last invitation, or null. */
-      invitation: components["schemas"]["InvitationSummary"] | null;
-    };
-    /**
-     * @description The organization role an invitation grants; never `owner`.
-     * @enum {string}
-     */
-    InvitationRole: "admin" | "member" | "viewer";
-    /** @enum {string} */
-    InvitationStatus: "pending" | "accepted" | "revoked" | "expired";
-    InvitationRequest: {
-      role: components["schemas"]["InvitationRole"];
-      /** @default 30 */
-      expiresInDays: number;
-    };
-    InvitationSummary: {
-      /** Format: uuid */
-      id: string;
-      role: components["schemas"]["InvitationRole"];
-      status: components["schemas"]["InvitationStatus"];
-      expiresAt: components["schemas"]["Timestamp"];
-    };
-    InvitationResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      personId: string;
-      role: components["schemas"]["InvitationRole"];
-      status: components["schemas"]["InvitationStatus"];
-      /** @description The inviter's `sub`; they must still be an owner or admin when it's applied. */
-      invitedBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      expiresAt: components["schemas"]["Timestamp"];
-      /** @description When it stopped being pending. */
-      decidedAt: components["schemas"]["Timestamp"] | null;
-      /** @description Who revoked it (`sub`); null when it wasn't revoked by someone. */
-      revokedBy: string | null;
-      /** @description Why it was revoked. */
-      revokeReason: components["schemas"]["InvitationRevokeReason"] | null;
-      /**
-       * Format: uuid
-       * @description The membership it granted; null unless accepted, and when the user was a member already.
-       */
-      membershipId: string | null;
-      version: components["schemas"]["Version"];
-    };
-    /** @enum {string} */
-    InvitationRevokeReason:
-      | "revoked"
-      | "inviter_lost_access"
-      | "person_deleted";
-    InvitationPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["InvitationResponse"][];
-    };
-    AnnouncementResponse: {
-      /** @description How many were published. */
-      announced: number;
-    };
-    PersonPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["PersonResponse"][];
-    };
-    /** @enum {string} */
-    TeamStatus: "active" | "archived";
-    /** @description The organization's departments the team is in. */
-    TeamDepartmentIds: string[];
-    CreateTeamRequest: {
-      name: string;
-      /** @description Unique within the organization. */
-      slug: components["schemas"]["Slug"];
-      /** @default  */
-      description: string;
-      /** @default [] */
-      departmentIds: components["schemas"]["TeamDepartmentIds"];
-    };
-    AgentResponsibility: {
-      description: string;
-      /**
-       * Format: uuid
-       * @description The person answering for it, if any.
-       */
-      ownerPersonId: string | null;
-    };
-    UpdateAgentPlacementRequest: {
-      /** Format: uuid */
-      departmentId: string | null;
-      teamIds: string[];
-      responsibilities: components["schemas"]["AgentResponsibility"][];
-    };
-    AgentPlacementResponse: {
-      /** Format: uuid */
-      agentId: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      departmentId: string | null;
-      teamIds: string[];
-      responsibilities: components["schemas"]["AgentResponsibility"][];
-      /** @description Null when it was never placed. */
-      updatedAt: components["schemas"]["Timestamp"] | null;
-      /** @description 0 when it was never placed; its `ETag`. */
-      version: number;
-    };
-    UpdateTeamRequest: {
-      name: string;
-      description: string;
-      departmentIds: components["schemas"]["TeamDepartmentIds"];
-    };
-    TeamResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      name: string;
-      slug: string;
-      description: string;
-      departmentIds: string[];
-      status: components["schemas"]["TeamStatus"];
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-      version: components["schemas"]["Version"];
-    };
-    TeamPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["TeamResponse"][];
-    };
-    AddTeamMemberRequest: {
-      /**
-       * Format: uuid
-       * @description A person of the organization.
-       */
-      personId: string;
-    };
-    TeamMemberResponse: {
-      /** Format: uuid */
-      teamId: string;
-      /** Format: uuid */
-      personId: string;
-      addedBy: string;
-      addedAt: components["schemas"]["Timestamp"];
-    };
-    TeamMemberPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["TeamMemberResponse"][];
-    };
-    /** @enum {string} */
-    ProjectStatus: "active" | "archived";
-    CreateProjectRequest: {
-      name: string;
-      /** @description Unique within the organization. */
-      slug: components["schemas"]["Slug"];
-      description: string;
-      /**
-       * Format: uuid
-       * @description The department it's in; none when left out.
-       */
-      departmentId?: string | null;
-    };
-    SetProjectDepartmentRequest: {
-      /**
-       * Format: uuid
-       * @description The department to move it into; `null` takes it out of its department.
-       */
-      departmentId: string | null;
-    };
-    ProjectResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      name: string;
-      slug: string;
-      description: string;
-      /**
-       * Format: uuid
-       * @description The department it's in, if any.
-       */
-      departmentId: string | null;
-      status: components["schemas"]["ProjectStatus"];
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-      version: components["schemas"]["Version"];
-    };
-    ProjectPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["ProjectResponse"][];
-    };
-    /**
-     * @description The kind of principal (`sub_type` in Pistis tokens).
-     * @enum {string}
-     */
-    SubjectType: "user" | "service_account";
-    /** @description The principal's Pistis `sub`. */
-    Subject: string;
-    /**
-     * @description A fixed organization role (see `docs/identity.md`).
-     * @enum {string}
-     */
-    OrganizationRole: "owner" | "admin" | "member" | "viewer";
-    /**
-     * @description One or more roles. Duplicates are ignored; responses list each role
-     *     once, in the order owner, admin, member, viewer.
-     */
-    OrganizationRoles: components["schemas"]["OrganizationRole"][];
-    CreateMembershipRequest: {
-      subjectType: components["schemas"]["SubjectType"];
-      subject: components["schemas"]["Subject"];
-      roles: components["schemas"]["OrganizationRoles"];
-    };
-    UpdateMembershipRequest: {
-      roles: components["schemas"]["OrganizationRoles"];
-    };
-    MembershipResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      subjectType: components["schemas"]["SubjectType"];
-      subject: string;
-      roles: components["schemas"]["OrganizationRole"][];
-      version: components["schemas"]["Version"];
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-    };
-    MembershipPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["MembershipResponse"][];
-    };
-    /**
-     * @description A project role that can be granted (`docs/identity.md`). Project
-     *     `admin` is never granted: organization owners and admins have it in
-     *     every project.
-     * @enum {string}
-     */
-    ProjectRole: "approver" | "editor" | "viewer";
-    CreateProjectMembershipRequest: {
-      subjectType: components["schemas"]["SubjectType"];
-      subject: components["schemas"]["Subject"];
-      role: components["schemas"]["ProjectRole"];
-    };
-    UpdateProjectMembershipRequest: {
-      role: components["schemas"]["ProjectRole"];
-    };
-    ProjectMembershipResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      projectId: string;
-      subjectType: components["schemas"]["SubjectType"];
-      subject: string;
-      role: components["schemas"]["ProjectRole"];
-      version: components["schemas"]["Version"];
-      createdBy: string;
-      createdAt: components["schemas"]["Timestamp"];
-      updatedAt: components["schemas"]["Timestamp"];
-    };
-    ProjectMembershipPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["ProjectMembershipResponse"][];
-    };
-    SubjectMembershipResponse: components["schemas"]["MembershipResponse"] & {
-      organization: {
-        name: string;
-        slug: string;
-      };
-    };
-    SubjectMembershipPage: components["schemas"]["PageMeta"] & {
-      items: components["schemas"]["SubjectMembershipResponse"][];
-    };
-    PageMeta: {
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /** @description Pass as `cursor` to get the next page; `null` on the last page. */
-    NextCursor: string | null;
-    /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
-    ProblemFieldError: {
-      /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
-      pointer: string | null;
-      /** @description Name of the invalid query or path parameter. */
-      parameter: string | null;
-      /** @enum {string} */
-      code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
-      detail: string;
-    };
-  };
-  responses: {
-    /**
-     * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-     *     access token (signature, issuer, audience, expiry).
-     */
-    Unauthorized: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /**
-     * @description `FORBIDDEN`: the token is valid but lacks the permission
-     *     (`x-permission` on the operation). Another organization's resources
-     *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-     *     Polis revoked or changed its principal's access in the
-     *     organization; get a fresh token and try again.
-     */
-    Forbidden: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    ValidationError: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content?: never;
-    };
-    /** @description `NOT_FOUND`: the resource doesn't exist. */
-    NotFound: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
-    DomainError: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["DomainProblem"];
-      };
-    };
-    /**
-     * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
-     *     `INVALID_CURSOR`.
-     */
-    BadRequest: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /**
-     * @description `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
-     *     `version`; someone changed it since it was read. Read it again and
-     *     retry.
-     */
-    VersionMismatch: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-  };
-  parameters: {
-    OrganizationId: string;
-    ProjectId: string;
-    TeamId: string;
-    DepartmentId: string;
-    PersonId: string;
-    MembershipId: string;
-    /** @description Page size. */
-    Limit: number;
-    /**
-     * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-     *     the first page. A cursor only works with the filters it was made with
-     *     (otherwise `400 INVALID_CURSOR`).
-     */
-    Cursor: string;
-    /**
-     * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-     *     or a bare `3` too, `*` for any). The change is refused with
-     *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-     *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-     */
-    IfMatch: string;
-  };
-  requestBodies: never;
-  headers: {
-    /**
-     * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
-     *     on a change (`docs/api.md`, Optimistic concurrency).
-     */
-    ETag: string;
-    /**
-     * @description Where the created resource is (a path under `/v1`, e.g.
-     *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
-     *     every `201` that created a resource a client can read back.
-     */
-    Location: string;
-  };
-  pathItems: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  listOrganizations: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-    };
-  };
-  createOrganization: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateOrganizationRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getOrganizationBySlug: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        slug: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  getOrganization: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  suspendOrganization: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Suspended (or already suspended) */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  activateOrganization: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Active (or already active) */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  getOrganizationSettings: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationSettingsResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateInvitationSettings: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["InvitationSettings"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrganizationSettingsResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listDepartments: {
-    parameters: {
-      query?: {
-        /** @description Only active, or only archived, departments. */
-        status?: components["schemas"]["DepartmentStatus"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DepartmentPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createDepartment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateDepartmentRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DepartmentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getDepartment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        departmentId: components["parameters"]["DepartmentId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DepartmentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateDepartment: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        departmentId: components["parameters"]["DepartmentId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateDepartmentRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DepartmentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  archiveDepartment: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        departmentId: components["parameters"]["DepartmentId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Archived (or already archived) */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["DepartmentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  announcePersons: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The events are in the outbox */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AnnouncementResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-    };
-  };
-  listPersons: {
-    parameters: {
-      query?: {
-        /** @description Only the persons in this department. */
-        departmentId?: string;
-        /** @description Only the person linked to this Pistis user. */
-        userId?: string;
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PersonPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createPerson: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["PersonRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PersonResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getPerson: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PersonResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updatePerson: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["PersonRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PersonResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  deletePerson: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Deleted */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  getPersonInvitation: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: components["parameters"]["PersonId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["InvitationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  invitePerson: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: components["parameters"]["PersonId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["InvitationRequest"];
-      };
-    };
-    responses: {
-      /** @description Invited (or applied at once) */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["InvitationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  revokePersonInvitation: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        personId: components["parameters"]["PersonId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Revoked */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["InvitationResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listInvitations: {
-    parameters: {
-      query?: {
-        status?: components["schemas"]["InvitationStatus"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["InvitationPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  getAgentPlacement: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
-        agentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AgentPlacementResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateAgentPlacement: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
-        agentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateAgentPlacementRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AgentPlacementResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listTeams: {
-    parameters: {
-      query?: {
-        status?: components["schemas"]["TeamStatus"];
-        /** @description Only the teams in this department. */
-        departmentId?: string;
-        /** @description Only the teams this person is in. */
-        personId?: string;
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createTeam: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateTeamRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getTeam: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateTeam: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateTeamRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  archiveTeam: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Archived (or already archived) */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listTeamMembers: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamMemberPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  addTeamMember: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["AddTeamMemberRequest"];
-      };
-    };
-    responses: {
-      /** @description Added */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["TeamMemberResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  removeTeamMember: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        teamId: components["parameters"]["TeamId"];
-        personId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Removed */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  listProjects: {
-    parameters: {
-      query?: {
-        /** @description Only the projects in this department. */
-        departmentId?: string;
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createProject: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateProjectRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getProject: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  archiveProject: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Archived (or already archived) */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  setProjectDepartment: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["SetProjectDepartmentRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listMemberships: {
-    parameters: {
-      query?: {
-        /** @description Only users, or only service accounts. */
-        subjectType?: components["schemas"]["SubjectType"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MembershipPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createMembership: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateMembershipRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MembershipResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getMembership: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MembershipResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateMembership: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateMembershipRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MembershipResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  deleteMembership: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Deleted */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listRoles: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The roles, the project role each organization role allows at most, and every permission */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RolesResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-    };
-  };
-  listMembershipsOfSubject: {
-    parameters: {
-      query: {
-        subjectType: components["schemas"]["SubjectType"];
-        subject: components["schemas"]["Subject"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["SubjectMembershipPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-    };
-  };
-  listProjectMemberships: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectMembershipPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createProjectMembership: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CreateProjectMembershipRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectMembershipResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-    };
-  };
-  getProjectMembership: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectMembershipResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateProjectMembership: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateProjectMembershipRequest"];
-      };
-    };
-    responses: {
-      /** @description Updated */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectMembershipResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  deleteProjectMembership: {
-    parameters: {
-      query?: never;
-      header?: {
-        /**
-         * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
-         *     or a bare `3` too, `*` for any). The change is refused with
-         *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
-         *     out to skip the check (`docs/api.md`, Optimistic concurrency).
-         */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        projectId: components["parameters"]["ProjectId"];
-        membershipId: components["parameters"]["MembershipId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Deleted */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-    };
-  };
-  listProjectMembershipsOfSubject: {
-    parameters: {
-      query: {
-        organizationId: string;
-        subjectType: components["schemas"]["SubjectType"];
-        subject: components["schemas"]["Subject"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ProjectMembershipPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-    };
-  };
+    listOrganizations: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getOrganizationBySlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    suspendOrganization: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suspended (or already suspended) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    activateOrganization: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active (or already active) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    getOrganizationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettingsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateInvitationSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettingsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listDepartments: {
+        parameters: {
+            query?: {
+                /** @description Only active, or only archived, departments. */
+                status?: components["schemas"]["DepartmentStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDepartmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateDepartment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDepartmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    archiveDepartment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived (or already archived) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    announcePersons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events are in the outbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPersons: {
+        parameters: {
+            query?: {
+                /** @description Only the persons in this department. */
+                departmentId?: string;
+                /** @description Only the person linked to this Pistis user. */
+                userId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePerson: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    deletePerson: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    getPersonInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    invitePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Invited (or applied at once) */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    revokePersonInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                personId: components["parameters"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["InvitationStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAgentPlacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPlacementResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAgentPlacement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                /** @description The agent's ID in Agora. Polis doesn't check that it exists. */
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgentPlacementRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPlacementResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listTeams: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["TeamStatus"];
+                /** @description Only the teams in this department. */
+                departmentId?: string;
+                /** @description Only the teams this person is in. */
+                personId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTeamRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTeamRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    archiveTeam: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived (or already archived) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listTeamMembers: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMemberPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTeamMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMemberResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    removeTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                teamId: components["parameters"]["TeamId"];
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                /** @description Only the projects in this department. */
+                departmentId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    archiveProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived (or already archived) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    setProjectDepartment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProjectDepartmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listMemberships: {
+        parameters: {
+            query?: {
+                /** @description Only users, or only service accounts. */
+                subjectType?: components["schemas"]["SubjectType"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMembershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateMembership: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMembershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    deleteMembership: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles, the project role each organization role allows at most, and every permission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMembershipsOfSubject: {
+        parameters: {
+            query: {
+                subjectType: components["schemas"]["SubjectType"];
+                subject: components["schemas"]["Subject"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectMembershipPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listProjectMemberships: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembershipPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProjectMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectMembershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembershipResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    getProjectMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembershipResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateProjectMembership: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectMembershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembershipResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    deleteProjectMembership: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                projectId: components["parameters"]["ProjectId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    listProjectMembershipsOfSubject: {
+        parameters: {
+            query: {
+                organizationId: string;
+                subjectType: components["schemas"]["SubjectType"];
+                subject: components["schemas"]["Subject"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMembershipPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
 }

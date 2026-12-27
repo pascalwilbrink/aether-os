@@ -14,16 +14,13 @@ export interface CategoryNode {
 /** Top-level categories by name, each with its children by name; orphans on top. */
 export function categoryTree(categories: KnowledgeCategory[]): CategoryNode[] {
   const ids = new Set(categories.map((category) => category.id));
-  const byName = (a: KnowledgeCategory, b: KnowledgeCategory) =>
-    a.name.localeCompare(b.name);
+  const byName = (a: KnowledgeCategory, b: KnowledgeCategory) => a.name.localeCompare(b.name);
   return categories
     .filter((category) => !category.parentId || !ids.has(category.parentId))
     .sort(byName)
     .map((category) => ({
       category,
-      children: categories
-        .filter((child) => child.parentId === category.id)
-        .sort(byName),
+      children: categories.filter((child) => child.parentId === category.id).sort(byName),
     }));
 }
 
@@ -32,10 +29,7 @@ export const totalResources = (node: CategoryNode) =>
   node.category.resourceCount +
   node.children.reduce((sum, child) => sum + child.resourceCount, 0);
 
-export const FIELD_TYPES: {
-  value: KnowledgeMetadataField["type"];
-  label: string;
-}[] = [
+export const FIELD_TYPES: { value: KnowledgeMetadataField["type"]; label: string }[] = [
   { value: "text", label: "Text" },
   { value: "number", label: "Number" },
   { value: "date", label: "Date" },
@@ -80,9 +74,7 @@ export function keyFromLabel(label: string): string {
     .filter(Boolean);
   const key = words
     .map((word, index) =>
-      index === 0
-        ? word.toLowerCase()
-        : word[0].toUpperCase() + word.slice(1).toLowerCase(),
+      index === 0 ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1).toLowerCase(),
     )
     .join("")
     .replace(/^[0-9]+/, "");
@@ -90,16 +82,12 @@ export function keyFromLabel(label: string): string {
 }
 
 /** The editor's rows (JSON) as fields, or the first thing wrong with them. */
-export function fieldsFrom(
-  json: string,
-): { fields: KnowledgeMetadataField[] } | { error: string } {
+export function fieldsFrom(json: string): { fields: KnowledgeMetadataField[] } | { error: string } {
   let rows: FieldRow[];
   try {
     rows = JSON.parse(json) as FieldRow[];
   } catch {
-    return {
-      error: "The fields couldn't be read. Reload the page and try again.",
-    };
+    return { error: "The fields couldn't be read. Reload the page and try again." };
   }
   if (!Array.isArray(rows)) return { error: "The fields couldn't be read." };
   const filled = rows.filter((row) => row.label.trim() || row.key.trim());
@@ -130,9 +118,7 @@ export function fieldsFrom(
       ),
     ];
     if (row.type === "select" && options.length === 0) {
-      return {
-        error: `${where} is a list: give its choices, separated by commas.`,
-      };
+      return { error: `${where} is a list: give its choices, separated by commas.` };
     }
     fields.push({
       key,

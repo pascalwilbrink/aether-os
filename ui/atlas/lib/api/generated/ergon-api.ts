@@ -4,2971 +4,2897 @@
  */
 
 export interface paths {
-  "/v1/organizations/{organizationId}/work-items": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A project's work items with `projectId`, otherwise the
+         *     organization's work outside any project. Newest first.
+         */
+        get: operations["listWorkItems"];
+        put?: never;
+        /**
+         * @description A work item, `backlog` unless `status` says `todo`. A child
+         *     (`parentId`) is in its parent's project, so `projectId` must match
+         *     the parent's (or be left out). `departmentId` and `teamId` must be
+         *     active ones of the organization in Polis (`400` otherwise).
+         */
+        post: operations["createWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description A project's work items with `projectId`, otherwise the
-     *     organization's work outside any project. Newest first.
-     */
-    get: operations["listWorkItems"];
-    put?: never;
-    /**
-     * @description A work item, `backlog` unless `status` says `todo`. A child
-     *     (`parentId`) is in its parent's project, so `projectId` must match
-     *     the parent's (or be left out). `departmentId` and `teamId` must be
-     *     active ones of the organization in Polis (`400` otherwise).
-     */
-    post: operations["createWorkItem"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkItem"];
+        /**
+         * @description Replaces the work item's content (the full representation; the
+         *     status changes only through transitions). Not for a `cancelled` work
+         *     item (`WORK_ITEM_CLOSED`).
+         */
+        put: operations["updateWorkItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getWorkItem"];
-    /**
-     * @description Replaces the work item's content (the full representation; the
-     *     status changes only through transitions). Not for a `cancelled` work
-     *     item (`WORK_ITEM_CLOSED`).
-     */
-    put: operations["updateWorkItem"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/transitions": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Moves the work item through its lifecycle (`WorkItemAction`). An
+         *     action the status doesn't allow is `INVALID_TRANSITION`; `complete`
+         *     on a work item that needs review is `REVIEW_REQUIRED` (it goes
+         *     through `submit` and `approve`); `complete` and `approve` while a
+         *     child is open are `CHILDREN_OPEN`.
+         */
+        post: operations["transitionWorkItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Moves the work item through its lifecycle (`WorkItemAction`). An
-     *     action the status doesn't allow is `INVALID_TRANSITION`; `complete`
-     *     on a work item that needs review is `REVIEW_REQUIRED` (it goes
-     *     through `submit` and `approve`); `complete` and `approve` while a
-     *     child is open are `CHILDREN_OPEN`.
-     */
-    post: operations["transitionWorkItem"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/activity": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listWorkActivity"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/comments": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        /** The discussion on a work item, oldest first (deleted ones as tombstones). */
+        get: operations["listWorkComments"];
+        put?: never;
+        /** Comment on a work item, as a person or an agent (on work of any status). */
+        post: operations["createWorkComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** The discussion on a work item, oldest first (deleted ones as tombstones). */
-    get: operations["listWorkComments"];
-    put?: never;
-    /** Comment on a work item, as a person or an agent (on work of any status). */
-    post: operations["createWorkComment"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        commentId: components["parameters"]["CommentId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkComment"];
+        /** Edit a comment; only its author can. The earlier text is kept as a revision. */
+        put: operations["updateWorkComment"];
+        post?: never;
+        /**
+         * Delete a comment: its text and earlier revisions are erased, a
+         *     tombstone stays in the discussion. Its author can, and so can the
+         *     organization's owners and admins (`org:manage`).
+         */
+        delete: operations["deleteWorkComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getWorkComment"];
-    /** Edit a comment; only its author can. The earlier text is kept as a revision. */
-    put: operations["updateWorkComment"];
-    post?: never;
-    /**
-     * Delete a comment: its text and earlier revisions are erased, a
-     *     tombstone stays in the discussion. Its author can, and so can the
-     *     organization's owners and admins (`org:manage`).
-     */
-    delete: operations["deleteWorkComment"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        commentId: components["parameters"]["CommentId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/comments/{commentId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        /** A comment's earlier texts, oldest first (none once it's deleted). */
+        get: operations["listWorkCommentRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** A comment's earlier texts, oldest first (none once it's deleted). */
-    get: operations["listWorkCommentRevisions"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        /** What belongs to the work (inputs, outputs, references, evidence, deliverables), oldest first; at most 200. */
+        get: operations["listWorkArtifacts"];
+        put?: never;
+        /**
+         * Link an artifact to the work with a role. The artifact is described
+         *     by where it lives; the same one (a file, a pull request, …) is kept
+         *     once in the organization and can be linked to several work items.
+         *     Ergon keeps the reference and metadata, never the content, and
+         *     checks nothing about it: reading it is checked by its owner.
+         */
+        post: operations["linkWorkArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** What belongs to the work (inputs, outputs, references, evidence, deliverables), oldest first; at most 200. */
-    get: operations["listWorkArtifacts"];
-    put?: never;
-    /**
-     * Link an artifact to the work with a role. The artifact is described
-     *     by where it lives; the same one (a file, a pull request, …) is kept
-     *     once in the organization and can be linked to several work items.
-     *     Ergon keeps the reference and metadata, never the content, and
-     *     checks nothing about it: reading it is checked by its owner.
-     */
-    post: operations["linkWorkArtifact"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts/{linkId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        linkId: components["parameters"]["LinkId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/artifacts/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                linkId: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink an artifact from the work; an artifact no work item links any more is forgotten. */
+        delete: operations["unlinkWorkArtifact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Unlink an artifact from the work; an artifact no work item links any more is forgotten. */
-    delete: operations["unlinkWorkArtifact"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/executions": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The attempts at the work: each Hephaestus task started for it (a
+         *     task whose `workContext` names it), with its status as Hephaestus
+         *     last announced it. Hephaestus stays the source of truth.
+         */
+        get: operations["listWorkExecutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description The attempts at the work: each Hephaestus task started for it (a
-     *     task whose `workContext` names it), with its status as Hephaestus
-     *     last announced it. Hephaestus stays the source of truth.
-     */
-    get: operations["listWorkExecutions"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/assignments": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkAssignments"];
+        put?: never;
+        /**
+         * @description Assigns someone a role on the work item. A work item has at most one
+         *     active `responsible` assignment: a new one ends the old one (a
+         *     reassignment). The same assignee can't hold the same role twice
+         *     (`ALREADY_ASSIGNED`). Not for a `done` or `cancelled` work item
+         *     (`WORK_ITEM_CLOSED`), a person, team, agent or council the
+         *     organization doesn't have (`UNKNOWN_ASSIGNEE`), or an archived one
+         *     (`TEAM_ARCHIVED`, `AGENT_ARCHIVED`, `COUNCIL_ARCHIVED`). A
+         *     `versionId` is only for an agent (`400`). Deleting the person in
+         *     Polis, archiving the team in Polis, or archiving the agent or
+         *     council in Agora ends their assignments. An assignment grants no
+         *     access to anything, and assigning a team or a council starts nothing
+         *     by itself: no agent is started for them, and the team's people
+         *     aren't assigned one by one.
+         */
+        post: operations["createWorkAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listWorkAssignments"];
-    put?: never;
-    /**
-     * @description Assigns someone a role on the work item. A work item has at most one
-     *     active `responsible` assignment: a new one ends the old one (a
-     *     reassignment). The same assignee can't hold the same role twice
-     *     (`ALREADY_ASSIGNED`). Not for a `done` or `cancelled` work item
-     *     (`WORK_ITEM_CLOSED`), a person, team, agent or council the
-     *     organization doesn't have (`UNKNOWN_ASSIGNEE`), or an archived one
-     *     (`TEAM_ARCHIVED`, `AGENT_ARCHIVED`, `COUNCIL_ARCHIVED`). A
-     *     `versionId` is only for an agent (`400`). Deleting the person in
-     *     Polis, archiving the team in Polis, or archiving the agent or
-     *     council in Agora ends their assignments. An assignment grants no
-     *     access to anything, and assigning a team or a council starts nothing
-     *     by itself: no agent is started for them, and the team's people
-     *     aren't assigned one by one.
-     */
-    post: operations["createWorkAssignment"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/assignments/{assignmentId}/end": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        assignmentId: components["parameters"]["AssignmentId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/assignments/{assignmentId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                assignmentId: components["parameters"]["AssignmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends an active assignment; ending an ended one returns it unchanged. */
+        post: operations["endWorkAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** @description Ends an active assignment; ending an ended one returns it unchanged. */
-    post: operations["endWorkAssignment"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWorkHandoffs"];
+        put?: never;
+        /**
+         * @description Asks someone to take over responsibility (`delegation`, `takeover`),
+         *     review the work (`review`) or help with it (`assistance`). Accepting
+         *     it assigns them: `responsible` for a delegation or a takeover (the
+         *     current responsible one's assignment ends), `reviewer` for a review,
+         *     `contributor` for assistance. A handoff moves no status: the work's
+         *     transitions stay explicit. One handoff waits at a time per work item
+         *     (`HANDOFF_PENDING`). Not for a `done` or `cancelled` work item
+         *     (`WORK_ITEM_CLOSED`), or someone the organization doesn't have or
+         *     archived (as for assignments). A person who takes over work
+         *     themselves (`takeover` to the caller's own person) is assigned at
+         *     once: the handoff is `accepted` when it's made.
+         */
+        post: operations["requestWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["listWorkHandoffs"];
-    put?: never;
-    /**
-     * @description Asks someone to take over responsibility (`delegation`, `takeover`),
-     *     review the work (`review`) or help with it (`assistance`). Accepting
-     *     it assigns them: `responsible` for a delegation or a takeover (the
-     *     current responsible one's assignment ends), `reviewer` for a review,
-     *     `contributor` for assistance. A handoff moves no status: the work's
-     *     transitions stay explicit. One handoff waits at a time per work item
-     *     (`HANDOFF_PENDING`). Not for a `done` or `cancelled` work item
-     *     (`WORK_ITEM_CLOSED`), or someone the organization doesn't have or
-     *     archived (as for assignments). A person who takes over work
-     *     themselves (`takeover` to the caller's own person) is assigned at
-     *     once: the handoff is `accepted` when it's made.
-     */
-    post: operations["requestWorkHandoff"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkHandoff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getWorkHandoff"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Assigns the one it's addressed to: `responsible` for a delegation or
+         *     a takeover (the current responsible one's assignment ends),
+         *     `reviewer` for a review, `contributor` for assistance; one who
+         *     already holds that role keeps it. Anyone who may change the work
+         *     decides, and is recorded as having decided. Only a `requested`
+         *     handoff (`HANDOFF_RESOLVED`), not on closed work
+         *     (`WORK_ITEM_CLOSED`), and not for someone archived since.
+         */
+        post: operations["acceptWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Assigns the one it's addressed to: `responsible` for a delegation or
-     *     a takeover (the current responsible one's assignment ends),
-     *     `reviewer` for a review, `contributor` for assistance; one who
-     *     already holds that role keeps it. Anyone who may change the work
-     *     decides, and is recorded as having decided. Only a `requested`
-     *     handoff (`HANDOFF_RESOLVED`), not on closed work
-     *     (`WORK_ITEM_CLOSED`), and not for someone archived since.
-     */
-    post: operations["acceptWorkHandoff"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Leaves everything as it was. Anyone who may change the work decides,
+         *     and is recorded as having decided. Only a `requested` handoff
+         *     (`HANDOFF_RESOLVED`).
+         */
+        post: operations["declineWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Leaves everything as it was. Anyone who may change the work decides,
-     *     and is recorded as having decided. Only a `requested` handoff
-     *     (`HANDOFF_RESOLVED`).
-     */
-    post: operations["declineWorkHandoff"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/handoffs/{handoffId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Withdraws it. Anyone who may change the work, and is recorded as
+         *     having done so. Only a `requested` handoff (`HANDOFF_RESOLVED`).
+         */
+        post: operations["cancelWorkHandoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Withdraws it. Anyone who may change the work, and is recorded as
-     *     having done so. Only a `requested` handoff (`HANDOFF_RESOLVED`).
-     */
-    post: operations["cancelWorkHandoff"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-items/{workItemId}/dependencies": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-items/{workItemId}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Every dependency the work item is on either side of (at most
+         *     `200`), oldest first.
+         */
+        get: operations["listWorkItemDependencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description Every dependency the work item is on either side of (at most
-     *     `200`), oldest first.
-     */
-    get: operations["listWorkItemDependencies"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-dependencies": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `from` `blocks` `to` (stored once; "blocked by" is the same edge from
+         *     the other side), or the two `relates_to` each other. Both work items
+         *     are in the organization, in any of its projects. A `blocks` edge that
+         *     would close a cycle is `DEPENDENCY_CYCLE`; a work item can't depend
+         *     on itself (`SELF_DEPENDENCY`), the same edge can't exist twice
+         *     (`DEPENDENCY_EXISTS`), and a work item has at most 200 dependencies
+         *     (`DEPENDENCY_LIMIT`).
+         */
+        post: operations["createWorkDependency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description `from` `blocks` `to` (stored once; "blocked by" is the same edge from
-     *     the other side), or the two `relates_to` each other. Both work items
-     *     are in the organization, in any of its projects. A `blocks` edge that
-     *     would close a cycle is `DEPENDENCY_CYCLE`; a work item can't depend
-     *     on itself (`SELF_DEPENDENCY`), the same edge can't exist twice
-     *     (`DEPENDENCY_EXISTS`), and a work item has at most 200 dependencies
-     *     (`DEPENDENCY_LIMIT`).
-     */
-    post: operations["createWorkDependency"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-dependencies/{dependencyId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        dependencyId: components["parameters"]["DependencyId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-dependencies/{dependencyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                dependencyId: components["parameters"]["DependencyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteWorkDependency"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations["deleteWorkDependency"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-queues": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-queues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /** @description A project's queues with `projectId`, otherwise the organization's for work outside any project. By name. */
+        get: operations["listWorkQueues"];
+        put?: never;
+        /**
+         * @description A named view of the work in a project (or outside any) that waits
+         *     for someone: its filter picks the work items, nothing is copied. A
+         *     name is used once per project (`WORK_QUEUE_EXISTS`); at most 100
+         *     queues per project (`WORK_QUEUE_LIMIT`).
+         */
+        post: operations["createWorkQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** @description A project's queues with `projectId`, otherwise the organization's for work outside any project. By name. */
-    get: operations["listWorkQueues"];
-    put?: never;
-    /**
-     * @description A named view of the work in a project (or outside any) that waits
-     *     for someone: its filter picks the work items, nothing is copied. A
-     *     name is used once per project (`WORK_QUEUE_EXISTS`); at most 100
-     *     queues per project (`WORK_QUEUE_LIMIT`).
-     */
-    post: operations["createWorkQueue"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-queues/{queueId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        queueId: components["parameters"]["QueueId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-queues/{queueId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkQueue"];
+        /** @description Replaces its name, description, owner and filter; its project stays. */
+        put: operations["updateWorkQueue"];
+        post?: never;
+        /** @description The queue goes; its work items stay as they are. */
+        delete: operations["deleteWorkQueue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getWorkQueue"];
-    /** @description Replaces its name, description, owner and filter; its project stays. */
-    put: operations["updateWorkQueue"];
-    post?: never;
-    /** @description The queue goes; its work items stay as they are. */
-    delete: operations["deleteWorkQueue"];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-queues/{queueId}/items": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        queueId: components["parameters"]["QueueId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-queues/{queueId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The work items its filter picks now, oldest first (first in, first
+         *     out); the filter is applied as the work is now, so an item leaves the
+         *     queue when it no longer matches (taken, done, moved on).
+         */
+        get: operations["listWorkQueueItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description The work items its filter picks now, oldest first (first in, first
-     *     out); the filter is applied as the work is now, so an item leaves the
-     *     queue when it no longer matches (taken, done, moved on).
-     */
-    get: operations["listWorkQueueItems"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-templates": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Without `projectId`, the organization's templates (usable in any
+         *     project and outside them); with it, the project's own and the
+         *     organization's (`projectId` null), together by name; active ones
+         *     unless `status` says otherwise.
+         */
+        get: operations["listWorkTemplates"];
+        put?: never;
+        /**
+         * @description A reusable definition of a kind of work: the work item's fields and
+         *     brief, its parts (children, one level), and who is responsible for
+         *     each by default. A name is used once per project, or once among the
+         *     organization's (`WORK_TEMPLATE_EXISTS`).
+         */
+        post: operations["createWorkTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * @description Without `projectId`, the organization's templates (usable in any
-     *     project and outside them); with it, the project's own and the
-     *     organization's (`projectId` null), together by name; active ones
-     *     unless `status` says otherwise.
-     */
-    get: operations["listWorkTemplates"];
-    put?: never;
-    /**
-     * @description A reusable definition of a kind of work: the work item's fields and
-     *     brief, its parts (children, one level), and who is responsible for
-     *     each by default. A name is used once per project, or once among the
-     *     organization's (`WORK_TEMPLATE_EXISTS`).
-     */
-    post: operations["createWorkTemplate"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-templates/{templateId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getWorkTemplate"];
+        /**
+         * @description Replaces its name, description and content (its project stays); not
+         *     an archived one (`WORK_TEMPLATE_ARCHIVED`). Work made from it before
+         *     keeps what it was made with, and the `templateVersion` it came from.
+         */
+        put: operations["updateWorkTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get: operations["getWorkTemplate"];
-    /**
-     * @description Replaces its name, description and content (its project stays); not
-     *     an archived one (`WORK_TEMPLATE_ARCHIVED`). Work made from it before
-     *     keeps what it was made with, and the `templateVersion` it came from.
-     */
-    put: operations["updateWorkTemplate"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-templates/{templateId}/archive": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-templates/{templateId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description No new work from it; the work made from it stays. Archiving an archived one changes nothing. */
+        post: operations["archiveWorkTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** @description No new work from it; the work made from it stays. Archiving an archived one changes nothing. */
-    post: operations["archiveWorkTemplate"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/organizations/{organizationId}/work-templates/{templateId}/work-items": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
+    "/v1/organizations/{organizationId}/work-templates/{templateId}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Makes the work the template describes, as `POST …/work-items` would:
+         *     the work item, then each part as its child, each with its default
+         *     responsible assigned (an agent made responsible is started by
+         *     Kairos's `ergon.work-assigned` automations, as when assigned by
+         *     hand). The request's fields replace the template's; a project's
+         *     template makes work only in its project (`400` on `projectId`
+         *     otherwise). Each work item records `templateId` and
+         *     `templateVersion`. All or nothing.
+         */
+        post: operations["createWorkFromTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * @description Makes the work the template describes, as `POST …/work-items` would:
-     *     the work item, then each part as its child, each with its default
-     *     responsible assigned (an agent made responsible is started by
-     *     Kairos's `ergon.work-assigned` automations, as when assigned by
-     *     hand). The request's fields replace the template's; a project's
-     *     template makes work only in its project (`400` on `projectId`
-     *     otherwise). Each work item records `templateId` and
-     *     `templateVersion`. All or nothing.
-     */
-    post: operations["createWorkFromTemplate"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /**
-     * @description Problem details (RFC 9457), served as `application/problem+json`.
-     *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
-     *     on `code`; `detail` is for people.
-     */
-    Problem: {
-      /**
-       * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
-       * @example urn:aether-os:problem:organization-suspended
-       */
-      type: string;
-      /** @description Short summary, the same for every occurrence of the type. */
-      title: string;
-      /** @description The HTTP status, repeated. */
-      status: number;
-      /** @description Explanation of this occurrence. Safe to show; not stable. */
-      detail: string;
-      /** @description The request path. */
-      instance: string;
-      /**
-       * @description Stable, machine-readable code: `VALIDATION_FAILED`,
-       *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
-       *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
-       *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
-       *     a domain error code listed by the operation.
-       */
-      code: string;
-      /** @description The request's trace ID, for finding it in Jaeger. */
-      traceId: string | null;
-      /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
-      errors: components["schemas"]["ProblemFieldError"][];
+    schemas: {
+        /**
+         * @description Problem details (RFC 9457), served as `application/problem+json`.
+         *     `code`, `traceId` and `errors` are Aether-os extensions. Clients switch
+         *     on `code`; `detail` is for people.
+         */
+        Problem: {
+            /**
+             * @description `urn:aether-os:problem:<code in kebab case>`, one per `code`.
+             * @example urn:aether-os:problem:organization-suspended
+             */
+            type: string;
+            /** @description Short summary, the same for every occurrence of the type. */
+            title: string;
+            /** @description The HTTP status, repeated. */
+            status: number;
+            /** @description Explanation of this occurrence. Safe to show; not stable. */
+            detail: string;
+            /** @description The request path. */
+            instance: string;
+            /**
+             * @description Stable, machine-readable code: `VALIDATION_FAILED`,
+             *     `INVALID_CURSOR`, `UNAUTHENTICATED`, `FORBIDDEN`,
+             *     `ACCESS_CHANGED`, `NOT_FOUND`, `VERSION_MISMATCH`,
+             *     `RATE_LIMITED`, `INTERNAL`, `UNAVAILABLE`, or
+             *     a domain error code listed by the operation.
+             */
+            code: string;
+            /** @description The request's trace ID, for finding it in Jaeger. */
+            traceId: string | null;
+            /** @description One entry per invalid input (`VALIDATION_FAILED`); otherwise empty. */
+            errors: components["schemas"]["ProblemFieldError"][];
+        };
+        /** @enum {string} */
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INVALID_TRANSITION" | "REVIEW_REQUIRED" | "CHILDREN_OPEN" | "WORK_ITEM_CLOSED" | "ALREADY_ASSIGNED" | "UNKNOWN_ASSIGNEE" | "AGENT_ARCHIVED" | "TEAM_ARCHIVED" | "COUNCIL_ARCHIVED" | "SELF_DEPENDENCY" | "DEPENDENCY_EXISTS" | "DEPENDENCY_CYCLE" | "DEPENDENCY_LIMIT" | "COMMENT_DELETED" | "ARTIFACT_ALREADY_LINKED" | "ARTIFACT_LIMIT" | "HANDOFF_PENDING" | "HANDOFF_RESOLVED" | "WORK_QUEUE_EXISTS" | "WORK_QUEUE_LIMIT" | "WORK_TEMPLATE_EXISTS" | "WORK_TEMPLATE_ARCHIVED";
+        /** @description Problem details for a business-rule violation. */
+        DomainProblem: components["schemas"]["Problem"] & {
+            code: components["schemas"]["DomainErrorCode"];
+        };
+        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
+        NextCursor: string | null;
+        /**
+         * @description Who did it, from their token: a person (`user`), a service account
+         *     (an agent's task, with `agentId`, `agentVersionId` and `taskId`), or a
+         *     platform service.
+         */
+        Actor: {
+            sub: string;
+            /** @enum {string} */
+            subType: "user" | "service_account" | "service";
+            /** Format: uuid */
+            agentId: string | null;
+            /** Format: uuid */
+            agentVersionId: string | null;
+            taskId: string | null;
+        };
+        /**
+         * @description A fixed set for now; configurable per organization later.
+         * @enum {string}
+         */
+        WorkItemType: "task" | "bug" | "feature" | "incident" | "research" | "improvement" | "review" | "initiative";
+        /** @enum {string} */
+        WorkItemStatus: "backlog" | "todo" | "in_progress" | "in_review" | "done" | "cancelled";
+        /** @enum {string} */
+        WorkItemPriority: "low" | "medium" | "high" | "urgent";
+        /**
+         * @description `plan` backlog → todo; `defer` todo → backlog; `start` todo →
+         *     in_progress; `stop` in_progress → todo; `submit` in_progress →
+         *     in_review; `request_changes` in_review → in_progress; `approve`
+         *     in_review → done; `complete` in_progress → done (only without
+         *     `needsReview`); `cancel` any open status → cancelled; `reopen` done →
+         *     in_progress, cancelled → todo.
+         * @enum {string}
+         */
+        WorkItemAction: "plan" | "defer" | "start" | "stop" | "submit" | "request_changes" | "approve" | "complete" | "cancel" | "reopen";
+        /**
+         * @description How the work came to exist.
+         * @enum {string}
+         */
+        WorkItemSourceKind: "person" | "agent" | "automation" | "external";
+        WorkItemSource: {
+            kind: components["schemas"]["WorkItemSourceKind"];
+            /** @description E.g. a Kairos run ID, or a GitHub issue's URL. */
+            reference?: string | null;
+        };
+        /** @description A requirement or constraint, as Hephaestus's task brief has them. */
+        WorkBriefItem: {
+            key: string;
+            description: string;
+        };
+        /** @description How it's decided that the work is done. */
+        WorkAcceptanceCriterion: {
+            key: string;
+            description: string;
+            check?: components["schemas"]["WorkCriterionCheck"];
+        };
+        /**
+         * @description A command that checks the criterion when an agent does the work, as
+         *     Hephaestus's `CommandCheck`: run in its task's sandbox (the agent
+         *     needs one), in the task's repository when it has one; exit code 0
+         *     passes, and a failure goes back to the agent. Without a check the
+         *     reviewer decides.
+         */
+        WorkCriterionCheck: {
+            /** @constant */
+            type: "command";
+            command: string;
+            /** @description 300 if left out. */
+            timeoutSeconds?: number;
+        };
+        WorkItemUpdate: {
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            /** @description What and why (Markdown). */
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            /** @description Whether it reaches `done` only through `in_review` (default false). */
+            needsReview?: boolean;
+            requirements?: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome?: string | null;
+            constraints?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
+            /** Format: date-time */
+            dueAt?: string | null;
+            /**
+             * Format: uuid
+             * @description The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
+             */
+            departmentId?: string | null;
+            /**
+             * Format: uuid
+             * @description The team that owns the work (Polis's, active, in the organization).
+             */
+            teamId?: string | null;
+        };
+        WorkItemRequest: {
+            /** Format: uuid */
+            projectId?: string | null;
+            /** Format: uuid */
+            parentId?: string | null;
+            /**
+             * @description Where it starts (default `backlog`).
+             * @enum {string}
+             */
+            status?: "backlog" | "todo";
+            source?: components["schemas"]["WorkItemSource"];
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            needsReview?: boolean;
+            requirements?: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome?: string | null;
+            constraints?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
+            /** Format: date-time */
+            dueAt?: string | null;
+            /**
+             * Format: uuid
+             * @description The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
+             */
+            departmentId?: string | null;
+            /**
+             * Format: uuid
+             * @description The team that owns the work (Polis's, active, in the organization).
+             */
+            teamId?: string | null;
+        };
+        WorkItemTransitionRequest: {
+            action: components["schemas"]["WorkItemAction"];
+            reason?: string;
+        };
+        WorkItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string | null;
+            /** Format: uuid */
+            parentId: string | null;
+            /** Format: uuid */
+            departmentId: string | null;
+            /** Format: uuid */
+            teamId: string | null;
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            description: string;
+            status: components["schemas"]["WorkItemStatus"];
+            /** @description Derived; an item that `blocks` this one is neither `done` nor `cancelled`. */
+            blocked: boolean;
+            priority: components["schemas"]["WorkItemPriority"];
+            needsReview: boolean;
+            requirements: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome: string | null;
+            constraints: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria: components["schemas"]["WorkAcceptanceCriterion"][];
+            /** Format: date-time */
+            dueAt: string | null;
+            /**
+             * Format: date-time
+             * @description When it was first started.
+             */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When it reached `done`; cleared when reopened.
+             */
+            completedAt: string | null;
+            source: {
+                kind: components["schemas"]["WorkItemSourceKind"];
+                reference: string | null;
+            };
+            /** @description The active `responsible` assignee, if any. */
+            responsible: null | components["schemas"]["Assignee"];
+            /**
+             * Format: uuid
+             * @description The work template it was made from, if any.
+             */
+            templateId: string | null;
+            /** @description The template's `version` it was made from. */
+            templateVersion: number | null;
+            createdBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        WorkItemPage: {
+            items: components["schemas"]["WorkItemResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description `person` (a person of the organization, Polis's ID), `team` (a team
+         *     of the organization, Polis's ID), `agent` or `council` (Agora's
+         *     IDs). Ergon knows persons, agents and councils from Polis's
+         *     `person.*` and Agora's `agent.*` and `council.*` events, and asks
+         *     Polis for a team; anyone else is `UNKNOWN_ASSIGNEE`.
+         * @enum {string}
+         */
+        AssigneeKind: "person" | "team" | "agent" | "council";
+        Assignee: {
+            kind: components["schemas"]["AssigneeKind"];
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The agent's version, when the assignment is pinned to one (agents only).
+             */
+            versionId?: string | null;
+        };
+        /**
+         * @description At most one active `responsible`; any number of the others.
+         * @enum {string}
+         */
+        WorkAssignmentRole: "responsible" | "contributor" | "reviewer" | "observer";
+        /** @enum {string} */
+        WorkAssignmentStatus: "active" | "ended";
+        WorkAssignmentRequest: {
+            assignee: components["schemas"]["Assignee"];
+            role: components["schemas"]["WorkAssignmentRole"];
+            reason?: string;
+        };
+        WorkAssignmentEndRequest: {
+            reason?: string;
+        };
+        WorkAssignmentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            assignee: {
+                kind: components["schemas"]["AssigneeKind"];
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                versionId: string | null;
+            };
+            role: components["schemas"]["WorkAssignmentRole"];
+            status: components["schemas"]["WorkAssignmentStatus"];
+            reason: string | null;
+            assignedBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            endedBy: null | components["schemas"]["Actor"];
+            endReason: string | null;
+        };
+        WorkAssignmentPage: {
+            items: components["schemas"]["WorkAssignmentResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description What's asked: `delegation` and `takeover` (to become responsible;
+         *     a takeover is taking work from whoever holds it, such as an agent
+         *     that failed), `review` (to review it), `assistance` (to help).
+         * @enum {string}
+         */
+        WorkHandoffKind: "review" | "delegation" | "assistance" | "takeover";
+        /** @enum {string} */
+        WorkHandoffStatus: "requested" | "accepted" | "declined" | "cancelled";
+        WorkHandoffRequest: {
+            kind: components["schemas"]["WorkHandoffKind"];
+            to: components["schemas"]["Assignee"];
+            reason: string;
+        };
+        WorkHandoffResolution: {
+            comment?: string;
+        };
+        WorkHandoffResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            kind: components["schemas"]["WorkHandoffKind"];
+            /** @description Who was responsible when it was asked; null when nobody was. */
+            from: null | components["schemas"]["AssigneeRef"];
+            to: components["schemas"]["AssigneeRef"];
+            reason: string;
+            status: components["schemas"]["WorkHandoffStatus"];
+            requestedBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            requestedAt: string;
+            resolvedBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** @description What whoever decided it said. */
+            comment: string | null;
+            /**
+             * Format: uuid
+             * @description The assignment accepting it made (or the one the addressee already held).
+             */
+            assignmentId: string | null;
+            /** @description 1 requested, 2 decided. */
+            version: number;
+        };
+        AssigneeRef: {
+            kind: components["schemas"]["AssigneeKind"];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            versionId: string | null;
+        };
+        WorkHandoffPage: {
+            items: components["schemas"]["WorkHandoffResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @enum {string} */
+        WorkDependencyKind: "blocks" | "relates_to";
+        WorkDependencyRequest: {
+            kind: components["schemas"]["WorkDependencyKind"];
+            /**
+             * Format: uuid
+             * @description For `blocks`, the work that must be finished first.
+             */
+            fromWorkItemId: string;
+            /**
+             * Format: uuid
+             * @description For `blocks`, the work that waits.
+             */
+            toWorkItemId: string;
+        };
+        WorkDependencyResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WorkDependencyKind"];
+            /** Format: uuid */
+            fromWorkItemId: string;
+            /** Format: uuid */
+            toWorkItemId: string;
+            createdBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkDependencyList: {
+            items: components["schemas"]["WorkDependencyResponse"][];
+        };
+        /** @enum {string} */
+        WorkActivityKind: "created" | "updated" | "status_changed" | "assignment_started" | "assignment_ended" | "dependency_added" | "dependency_removed" | "execution_started" | "execution_finished" | "comment_added" | "comment_edited" | "comment_deleted" | "artifact_linked" | "artifact_unlinked" | "handoff_requested" | "handoff_resolved";
+        /**
+         * @description One entry of the work item's record, append-only. `details` depends
+         *     on `kind`: `updated` lists the changed `fields`; `status_changed` has
+         *     `from`, `to`, `action` and `reason`; `assignment_*` the
+         *     `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
+         *     `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
+         *     `execution_*` the `executionId`, `taskId`, `agentId` and, when
+         *     finished, `status` and `failureReason`; `comment_*` the
+         *     `commentId` (never the text, which stays with the comment);
+         *     `artifact_*` the `linkId`, `artifactId`, `kind`, `role` and `title`.
+         */
+        WorkActivityResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            kind: components["schemas"]["WorkActivityKind"];
+            /** @description Null for Ergon's own work. */
+            actor: null | components["schemas"]["Actor"];
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkActivityPage: {
+            items: components["schemas"]["WorkActivityResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        WorkCommentRequest: {
+            /** @description Markdown. */
+            body: string;
+        };
+        /**
+         * @description A comment by a person or an agent (`author`, with the agent's version
+         *     when an agent wrote it). A deleted comment stays as a tombstone:
+         *     `body` null, `deletedAt` and `deletedBy` set.
+         */
+        WorkCommentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            body: string | null;
+            author: components["schemas"]["Actor"];
+            /** @description 1 when written, one more for each edit and the deletion. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** Format: date-time */
+            deletedAt: string | null;
+            deletedBy: null | components["schemas"]["Actor"];
+        };
+        WorkCommentPage: {
+            items: components["schemas"]["WorkCommentResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description A comment's text before an edit. */
+        WorkCommentRevisionResponse: {
+            /** @description The comment's version this text was. */
+            version: number;
+            body: string;
+            /**
+             * Format: date-time
+             * @description When this text was written (the comment, or the edit before).
+             */
+            createdAt: string;
+        };
+        WorkCommentRevisionList: {
+            items: components["schemas"]["WorkCommentRevisionResponse"][];
+        };
+        /**
+         * @description Where the artifact lives: `file` a Loculus file, `pull_request` a
+         *     GitHub pull request (its state kept from Proxenos's events),
+         *     `knowledge_item` a Seshat item, `task_artifact` a Hephaestus
+         *     artifact (its status kept from Hephaestus's events), `link` any
+         *     other `https` URL.
+         * @enum {string}
+         */
+        WorkArtifactKind: "file" | "pull_request" | "knowledge_item" | "task_artifact" | "link";
+        /** @enum {string} */
+        WorkArtifactRole: "input" | "output" | "reference" | "evidence" | "deliverable";
+        /**
+         * @description `role`, `kind` and the reference that kind needs: `fileId`;
+         *     `repository` (`owner/name`) and `number`; `knowledgeItemId`;
+         *     `taskId` and `artifactId`; `url`. Other references must be left out.
+         */
+        WorkArtifactLinkRequest: {
+            role: components["schemas"]["WorkArtifactRole"];
+            kind: components["schemas"]["WorkArtifactKind"];
+            /** @description What to call it; by default one is made from the reference. Kept from the first link. */
+            title?: string;
+            /** Format: uuid */
+            fileId?: string;
+            repository?: string;
+            number?: number;
+            /** Format: uuid */
+            knowledgeItemId?: string;
+            /** Format: uuid */
+            taskId?: string;
+            /**
+             * Format: uuid
+             * @description Hephaestus's artifact, with its `taskId`.
+             */
+            artifactId?: string;
+            /** Format: uri */
+            url?: string;
+        };
+        /**
+         * @description An artifact as Ergon knows it: what it is and where it lives, and,
+         *     for a pull request or a Hephaestus artifact, its last known `state`
+         *     (`open`, `closed`, `merged`; or Hephaestus's artifact status, e.g.
+         *     `draft`, `final`). Its content stays with its owner.
+         */
+        WorkArtifactResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WorkArtifactKind"];
+            title: string;
+            /** Format: uuid */
+            fileId: string | null;
+            repository: string | null;
+            number: number | null;
+            /** Format: uuid */
+            knowledgeItemId: string | null;
+            /** Format: uuid */
+            taskId: string | null;
+            /** Format: uuid */
+            artifactId: string | null;
+            url: string | null;
+            state: string | null;
+            /** Format: date-time */
+            stateUpdatedAt: string | null;
+            /** @description Null when Ergon linked it (a task's output). */
+            createdBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkArtifactLinkResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            role: components["schemas"]["WorkArtifactRole"];
+            /** @description Null when Ergon linked it (a task's output). */
+            linkedBy: null | components["schemas"]["Actor"];
+            /** Format: date-time */
+            linkedAt: string;
+            artifact: components["schemas"]["WorkArtifactResponse"];
+        };
+        WorkArtifactLinkList: {
+            items: components["schemas"]["WorkArtifactLinkResponse"][];
+        };
+        /**
+         * @description One attempt at the work, as its owner last announced it: a Hephaestus
+         *     task (`executor` `agent`) or a Kairos workflow run (`workflow`). When
+         *     either starts, a `backlog` or `todo` work item moves to
+         *     `in_progress`; when a task succeeds, an `in_progress` one moves to
+         *     `in_review` for a person to decide (never to `done` by itself); a
+         *     workflow run's end, or a failed or cancelled task, changes nothing
+         *     but its record (a workflow's task steps are tasks of their own).
+         */
+        WorkExecutionResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workItemId: string;
+            executor: components["schemas"]["WorkExecutor"];
+            /**
+             * Format: uuid
+             * @description Hephaestus's task (`agent`); null for a workflow run.
+             */
+            taskId: string | null;
+            /** Format: uuid */
+            agentId: string | null;
+            /** Format: uuid */
+            agentVersionId: string | null;
+            /**
+             * Format: uuid
+             * @description Kairos's workflow run (`workflow`); null for a task.
+             */
+            workflowRunId: string | null;
+            /** Format: uuid */
+            workflowId: string | null;
+            /** Format: uuid */
+            workflowVersionId: string | null;
+            /**
+             * @description The task's status in Hephaestus (`queued`, `running`,
+             *     `succeeded`, `failed`, …), or the workflow run's (`running`,
+             *     `succeeded`, `failed`, `cancelled`).
+             */
+            status: string;
+            /** @description A task's failure reason, or a workflow run's failure code. */
+            failureReason: string | null;
+            /**
+             * Format: uuid
+             * @description A succeeded task's outcome (Hephaestus's artifact).
+             */
+            primaryArtifactId: string | null;
+            /**
+             * Format: date-time
+             * @description When the task was created or the workflow run started.
+             */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
+         * @enum {string}
+         */
+        WorkExecutor: "agent" | "workflow";
+        /**
+         * @description Whose work it is: `none` for work nobody is responsible for (to be
+         *     taken), or one assignee responsible for it (`id` required).
+         */
+        WorkQueueResponsible: {
+            /** @enum {string} */
+            kind: "none" | "person" | "team" | "agent" | "council";
+            /** Format: uuid */
+            id?: string;
+        };
+        /**
+         * @description Which work items are in the queue: all of the given conditions,
+         *     each list meaning one of them. Without `statuses`, the open ones
+         *     (`backlog`, `todo`, `in_progress`, `in_review`).
+         */
+        WorkQueueFilter: {
+            statuses?: components["schemas"]["WorkItemStatus"][];
+            types?: components["schemas"]["WorkItemType"][];
+            priorities?: components["schemas"]["WorkItemPriority"][];
+            /**
+             * Format: uuid
+             * @description Work this department owns.
+             */
+            departmentId?: string;
+            /**
+             * Format: uuid
+             * @description Work this team owns.
+             */
+            teamId?: string;
+            responsible?: components["schemas"]["WorkQueueResponsible"];
+            /** @description Work this assignee is an active reviewer of (e.g. "needs review by team X"). */
+            reviewer?: components["schemas"]["WorkQueueAssignee"];
+        };
+        WorkQueueAssignee: {
+            kind: components["schemas"]["AssigneeKind"];
+            /** Format: uuid */
+            id: string;
+        };
+        WorkQueueUpdate: {
+            name: string;
+            description?: string;
+            /** @description Who looks after the queue (a person or a team), if anyone; it grants nothing. */
+            owner?: null | components["schemas"]["WorkQueueAssignee"];
+            filter: components["schemas"]["WorkQueueFilter"];
+        };
+        WorkQueueRequest: {
+            /** Format: uuid */
+            projectId?: string | null;
+            name: string;
+            description?: string;
+            owner?: null | components["schemas"]["WorkQueueAssignee"];
+            filter: components["schemas"]["WorkQueueFilter"];
+        };
+        WorkQueueResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string | null;
+            name: string;
+            description: string;
+            owner: null | components["schemas"]["WorkQueueAssignee"];
+            filter: components["schemas"]["WorkQueueFilter"];
+            createdBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        /** @enum {string} */
+        WorkTemplateStatus: "active" | "archived";
+        /** @description A part of the work, made as a child of the work item. */
+        WorkTemplatePart: {
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            needsReview?: boolean;
+            requirements?: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome?: string | null;
+            constraints?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
+            /** @description Who is responsible for work made from it, by default (checked like an assignment). */
+            responsible?: null | components["schemas"]["Assignee"];
+        };
+        /** @description The work item a template makes, and its parts. */
+        WorkTemplateContent: {
+            type: components["schemas"]["WorkItemType"];
+            title: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            needsReview?: boolean;
+            requirements?: components["schemas"]["WorkBriefItem"][];
+            expectedOutcome?: string | null;
+            constraints?: components["schemas"]["WorkBriefItem"][];
+            acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
+            /** @description Who is responsible for work made from it, by default (checked like an assignment). */
+            responsible?: null | components["schemas"]["Assignee"];
+            parts?: components["schemas"]["WorkTemplatePart"][];
+        };
+        WorkTemplateUpdate: {
+            name: string;
+            description?: string;
+            content: components["schemas"]["WorkTemplateContent"];
+        };
+        WorkTemplateRequest: {
+            /**
+             * Format: uuid
+             * @description The project it belongs to; none for the organization's, usable everywhere.
+             */
+            projectId?: string | null;
+            name: string;
+            description?: string;
+            content: components["schemas"]["WorkTemplateContent"];
+        };
+        WorkTemplateResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            projectId: string | null;
+            name: string;
+            description: string;
+            content: components["schemas"]["WorkTemplateContent"];
+            status: components["schemas"]["WorkTemplateStatus"];
+            createdBy: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        WorkTemplatePage: {
+            items: components["schemas"]["WorkTemplateResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description Where the work goes, and what replaces the template's fields. */
+        WorkFromTemplateRequest: {
+            /** Format: uuid */
+            projectId?: string | null;
+            /** Format: uuid */
+            parentId?: string | null;
+            /**
+             * @description Where the work item and its parts start (default `backlog`).
+             * @enum {string}
+             */
+            status?: "backlog" | "todo";
+            title?: string;
+            description?: string;
+            priority?: components["schemas"]["WorkItemPriority"];
+            /** Format: date-time */
+            dueAt?: string | null;
+            /** Format: uuid */
+            departmentId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+            source?: components["schemas"]["WorkItemSource"];
+        };
+        WorkQueuePage: {
+            items: components["schemas"]["WorkQueueResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        WorkExecutionPage: {
+            items: components["schemas"]["WorkExecutionResponse"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
+        ProblemFieldError: {
+            /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
+            pointer: string | null;
+            /** @description Name of the invalid query or path parameter. */
+            parameter: string | null;
+            /** @enum {string} */
+            code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
+            detail: string;
+        };
     };
-    /** @enum {string} */
-    DomainErrorCode:
-      | "ORGANIZATION_SUSPENDED"
-      | "PROJECT_ARCHIVED"
-      | "INVALID_TRANSITION"
-      | "REVIEW_REQUIRED"
-      | "CHILDREN_OPEN"
-      | "WORK_ITEM_CLOSED"
-      | "ALREADY_ASSIGNED"
-      | "UNKNOWN_ASSIGNEE"
-      | "AGENT_ARCHIVED"
-      | "TEAM_ARCHIVED"
-      | "COUNCIL_ARCHIVED"
-      | "SELF_DEPENDENCY"
-      | "DEPENDENCY_EXISTS"
-      | "DEPENDENCY_CYCLE"
-      | "DEPENDENCY_LIMIT"
-      | "COMMENT_DELETED"
-      | "ARTIFACT_ALREADY_LINKED"
-      | "ARTIFACT_LIMIT"
-      | "HANDOFF_PENDING"
-      | "HANDOFF_RESOLVED"
-      | "WORK_QUEUE_EXISTS"
-      | "WORK_QUEUE_LIMIT"
-      | "WORK_TEMPLATE_EXISTS"
-      | "WORK_TEMPLATE_ARCHIVED";
-    /** @description Problem details for a business-rule violation. */
-    DomainProblem: components["schemas"]["Problem"] & {
-      code: components["schemas"]["DomainErrorCode"];
+    responses: {
+        /**
+         * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+         *     access token (signature, issuer, audience, expiry).
+         */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `FORBIDDEN`: the token is valid but lacks the permission
+         *     (`x-permission` on the operation). Another organization's resources
+         *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+         *     Polis revoked or changed its principal's access in the
+         *     organization; get a fresh token and try again.
+         */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        ValidationError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
+        /** @description `NOT_FOUND`: the resource doesn't exist. */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description `UNAVAILABLE`: a service this request depends on can't be reached
+         *     right now. Safe to retry, after `Retry-After`.
+         */
+        Unavailable: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `VERSION_MISMATCH`: `If-Match` isn't the work item's current version. */
+        VersionMismatch: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
+        DomainError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DomainProblem"];
+            };
+        };
+        /**
+         * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+         *     `INVALID_CURSOR`.
+         */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
-    /** @description Pass as `cursor` to get the next page; `null` on the last page. */
-    NextCursor: string | null;
-    /**
-     * @description Who did it, from their token: a person (`user`), a service account
-     *     (an agent's task, with `agentId`, `agentVersionId` and `taskId`), or a
-     *     platform service.
-     */
-    Actor: {
-      sub: string;
-      /** @enum {string} */
-      subType: "user" | "service_account" | "service";
-      /** Format: uuid */
-      agentId: string | null;
-      /** Format: uuid */
-      agentVersionId: string | null;
-      taskId: string | null;
+    parameters: {
+        OrganizationId: string;
+        WorkItemId: string;
+        AssignmentId: string;
+        DependencyId: string;
+        CommentId: string;
+        HandoffId: string;
+        LinkId: string;
+        QueueId: string;
+        TemplateId: string;
+        /** @description Its `version` as read; leave it out to skip the check. */
+        ResourceIfMatch: string;
+        /** @description The comment's `version` as read; leave it out to skip the check. */
+        CommentIfMatch: string;
+        /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
+        IfMatch: string;
+        /** @description Page size. */
+        Limit: number;
+        /**
+         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+         *     the first page. A cursor only works with the filters it was made with
+         *     (otherwise `400 INVALID_CURSOR`).
+         */
+        Cursor: string;
     };
-    /**
-     * @description A fixed set for now; configurable per organization later.
-     * @enum {string}
-     */
-    WorkItemType:
-      | "task"
-      | "bug"
-      | "feature"
-      | "incident"
-      | "research"
-      | "improvement"
-      | "review"
-      | "initiative";
-    /** @enum {string} */
-    WorkItemStatus:
-      | "backlog"
-      | "todo"
-      | "in_progress"
-      | "in_review"
-      | "done"
-      | "cancelled";
-    /** @enum {string} */
-    WorkItemPriority: "low" | "medium" | "high" | "urgent";
-    /**
-     * @description `plan` backlog → todo; `defer` todo → backlog; `start` todo →
-     *     in_progress; `stop` in_progress → todo; `submit` in_progress →
-     *     in_review; `request_changes` in_review → in_progress; `approve`
-     *     in_review → done; `complete` in_progress → done (only without
-     *     `needsReview`); `cancel` any open status → cancelled; `reopen` done →
-     *     in_progress, cancelled → todo.
-     * @enum {string}
-     */
-    WorkItemAction:
-      | "plan"
-      | "defer"
-      | "start"
-      | "stop"
-      | "submit"
-      | "request_changes"
-      | "approve"
-      | "complete"
-      | "cancel"
-      | "reopen";
-    /**
-     * @description How the work came to exist.
-     * @enum {string}
-     */
-    WorkItemSourceKind: "person" | "agent" | "automation" | "external";
-    WorkItemSource: {
-      kind: components["schemas"]["WorkItemSourceKind"];
-      /** @description E.g. a Kairos run ID, or a GitHub issue's URL. */
-      reference?: string | null;
+    requestBodies: never;
+    headers: {
+        /**
+         * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
+         *     on a change (`docs/api.md`, Optimistic concurrency).
+         */
+        ETag: string;
+        /**
+         * @description Where the created resource is (a path under `/v1`, e.g.
+         *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
+         *     every `201` that created a resource a client can read back.
+         */
+        Location: string;
+        /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
     };
-    /** @description A requirement or constraint, as Hephaestus's task brief has them. */
-    WorkBriefItem: {
-      key: string;
-      description: string;
-    };
-    /** @description How it's decided that the work is done. */
-    WorkAcceptanceCriterion: {
-      key: string;
-      description: string;
-      check?: components["schemas"]["WorkCriterionCheck"];
-    };
-    /**
-     * @description A command that checks the criterion when an agent does the work, as
-     *     Hephaestus's `CommandCheck`: run in its task's sandbox (the agent
-     *     needs one), in the task's repository when it has one; exit code 0
-     *     passes, and a failure goes back to the agent. Without a check the
-     *     reviewer decides.
-     */
-    WorkCriterionCheck: {
-      /** @constant */
-      type: "command";
-      command: string;
-      /** @description 300 if left out. */
-      timeoutSeconds?: number;
-    };
-    WorkItemUpdate: {
-      type: components["schemas"]["WorkItemType"];
-      title: string;
-      /** @description What and why (Markdown). */
-      description?: string;
-      priority?: components["schemas"]["WorkItemPriority"];
-      /** @description Whether it reaches `done` only through `in_review` (default false). */
-      needsReview?: boolean;
-      requirements?: components["schemas"]["WorkBriefItem"][];
-      expectedOutcome?: string | null;
-      constraints?: components["schemas"]["WorkBriefItem"][];
-      acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
-      /** Format: date-time */
-      dueAt?: string | null;
-      /**
-       * Format: uuid
-       * @description The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
-       */
-      departmentId?: string | null;
-      /**
-       * Format: uuid
-       * @description The team that owns the work (Polis's, active, in the organization).
-       */
-      teamId?: string | null;
-    };
-    WorkItemRequest: {
-      /** Format: uuid */
-      projectId?: string | null;
-      /** Format: uuid */
-      parentId?: string | null;
-      /**
-       * @description Where it starts (default `backlog`).
-       * @enum {string}
-       */
-      status?: "backlog" | "todo";
-      source?: components["schemas"]["WorkItemSource"];
-      type: components["schemas"]["WorkItemType"];
-      title: string;
-      description?: string;
-      priority?: components["schemas"]["WorkItemPriority"];
-      needsReview?: boolean;
-      requirements?: components["schemas"]["WorkBriefItem"][];
-      expectedOutcome?: string | null;
-      constraints?: components["schemas"]["WorkBriefItem"][];
-      acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
-      /** Format: date-time */
-      dueAt?: string | null;
-      /**
-       * Format: uuid
-       * @description The department that owns the work (Polis's, active, in the organization); set by the UI, e.g. from the project's department.
-       */
-      departmentId?: string | null;
-      /**
-       * Format: uuid
-       * @description The team that owns the work (Polis's, active, in the organization).
-       */
-      teamId?: string | null;
-    };
-    WorkItemTransitionRequest: {
-      action: components["schemas"]["WorkItemAction"];
-      reason?: string;
-    };
-    WorkItemResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      projectId: string | null;
-      /** Format: uuid */
-      parentId: string | null;
-      /** Format: uuid */
-      departmentId: string | null;
-      /** Format: uuid */
-      teamId: string | null;
-      type: components["schemas"]["WorkItemType"];
-      title: string;
-      description: string;
-      status: components["schemas"]["WorkItemStatus"];
-      /** @description Derived; an item that `blocks` this one is neither `done` nor `cancelled`. */
-      blocked: boolean;
-      priority: components["schemas"]["WorkItemPriority"];
-      needsReview: boolean;
-      requirements: components["schemas"]["WorkBriefItem"][];
-      expectedOutcome: string | null;
-      constraints: components["schemas"]["WorkBriefItem"][];
-      acceptanceCriteria: components["schemas"]["WorkAcceptanceCriterion"][];
-      /** Format: date-time */
-      dueAt: string | null;
-      /**
-       * Format: date-time
-       * @description When it was first started.
-       */
-      startedAt: string | null;
-      /**
-       * Format: date-time
-       * @description When it reached `done`; cleared when reopened.
-       */
-      completedAt: string | null;
-      source: {
-        kind: components["schemas"]["WorkItemSourceKind"];
-        reference: string | null;
-      };
-      /** @description The active `responsible` assignee, if any. */
-      responsible: null | components["schemas"]["Assignee"];
-      /**
-       * Format: uuid
-       * @description The work template it was made from, if any.
-       */
-      templateId: string | null;
-      /** @description The template's `version` it was made from. */
-      templateVersion: number | null;
-      createdBy: components["schemas"]["Actor"];
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      updatedAt: string;
-      version: number;
-    };
-    WorkItemPage: {
-      items: components["schemas"]["WorkItemResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /**
-     * @description `person` (a person of the organization, Polis's ID), `team` (a team
-     *     of the organization, Polis's ID), `agent` or `council` (Agora's
-     *     IDs). Ergon knows persons, agents and councils from Polis's
-     *     `person.*` and Agora's `agent.*` and `council.*` events, and asks
-     *     Polis for a team; anyone else is `UNKNOWN_ASSIGNEE`.
-     * @enum {string}
-     */
-    AssigneeKind: "person" | "team" | "agent" | "council";
-    Assignee: {
-      kind: components["schemas"]["AssigneeKind"];
-      /** Format: uuid */
-      id: string;
-      /**
-       * Format: uuid
-       * @description The agent's version, when the assignment is pinned to one (agents only).
-       */
-      versionId?: string | null;
-    };
-    /**
-     * @description At most one active `responsible`; any number of the others.
-     * @enum {string}
-     */
-    WorkAssignmentRole: "responsible" | "contributor" | "reviewer" | "observer";
-    /** @enum {string} */
-    WorkAssignmentStatus: "active" | "ended";
-    WorkAssignmentRequest: {
-      assignee: components["schemas"]["Assignee"];
-      role: components["schemas"]["WorkAssignmentRole"];
-      reason?: string;
-    };
-    WorkAssignmentEndRequest: {
-      reason?: string;
-    };
-    WorkAssignmentResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      workItemId: string;
-      assignee: {
-        kind: components["schemas"]["AssigneeKind"];
-        /** Format: uuid */
-        id: string;
-        /** Format: uuid */
-        versionId: string | null;
-      };
-      role: components["schemas"]["WorkAssignmentRole"];
-      status: components["schemas"]["WorkAssignmentStatus"];
-      reason: string | null;
-      assignedBy: components["schemas"]["Actor"];
-      /** Format: date-time */
-      startedAt: string;
-      /** Format: date-time */
-      endedAt: string | null;
-      endedBy: null | components["schemas"]["Actor"];
-      endReason: string | null;
-    };
-    WorkAssignmentPage: {
-      items: components["schemas"]["WorkAssignmentResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /**
-     * @description What's asked: `delegation` and `takeover` (to become responsible;
-     *     a takeover is taking work from whoever holds it, such as an agent
-     *     that failed), `review` (to review it), `assistance` (to help).
-     * @enum {string}
-     */
-    WorkHandoffKind: "review" | "delegation" | "assistance" | "takeover";
-    /** @enum {string} */
-    WorkHandoffStatus: "requested" | "accepted" | "declined" | "cancelled";
-    WorkHandoffRequest: {
-      kind: components["schemas"]["WorkHandoffKind"];
-      to: components["schemas"]["Assignee"];
-      reason: string;
-    };
-    WorkHandoffResolution: {
-      comment?: string;
-    };
-    WorkHandoffResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      workItemId: string;
-      kind: components["schemas"]["WorkHandoffKind"];
-      /** @description Who was responsible when it was asked; null when nobody was. */
-      from: null | components["schemas"]["AssigneeRef"];
-      to: components["schemas"]["AssigneeRef"];
-      reason: string;
-      status: components["schemas"]["WorkHandoffStatus"];
-      requestedBy: components["schemas"]["Actor"];
-      /** Format: date-time */
-      requestedAt: string;
-      resolvedBy: null | components["schemas"]["Actor"];
-      /** Format: date-time */
-      resolvedAt: string | null;
-      /** @description What whoever decided it said. */
-      comment: string | null;
-      /**
-       * Format: uuid
-       * @description The assignment accepting it made (or the one the addressee already held).
-       */
-      assignmentId: string | null;
-      /** @description 1 requested, 2 decided. */
-      version: number;
-    };
-    AssigneeRef: {
-      kind: components["schemas"]["AssigneeKind"];
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      versionId: string | null;
-    };
-    WorkHandoffPage: {
-      items: components["schemas"]["WorkHandoffResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /** @enum {string} */
-    WorkDependencyKind: "blocks" | "relates_to";
-    WorkDependencyRequest: {
-      kind: components["schemas"]["WorkDependencyKind"];
-      /**
-       * Format: uuid
-       * @description For `blocks`, the work that must be finished first.
-       */
-      fromWorkItemId: string;
-      /**
-       * Format: uuid
-       * @description For `blocks`, the work that waits.
-       */
-      toWorkItemId: string;
-    };
-    WorkDependencyResponse: {
-      /** Format: uuid */
-      id: string;
-      kind: components["schemas"]["WorkDependencyKind"];
-      /** Format: uuid */
-      fromWorkItemId: string;
-      /** Format: uuid */
-      toWorkItemId: string;
-      createdBy: components["schemas"]["Actor"];
-      /** Format: date-time */
-      createdAt: string;
-    };
-    WorkDependencyList: {
-      items: components["schemas"]["WorkDependencyResponse"][];
-    };
-    /** @enum {string} */
-    WorkActivityKind:
-      | "created"
-      | "updated"
-      | "status_changed"
-      | "assignment_started"
-      | "assignment_ended"
-      | "dependency_added"
-      | "dependency_removed"
-      | "execution_started"
-      | "execution_finished"
-      | "comment_added"
-      | "comment_edited"
-      | "comment_deleted"
-      | "artifact_linked"
-      | "artifact_unlinked"
-      | "handoff_requested"
-      | "handoff_resolved";
-    /**
-     * @description One entry of the work item's record, append-only. `details` depends
-     *     on `kind`: `updated` lists the changed `fields`; `status_changed` has
-     *     `from`, `to`, `action` and `reason`; `assignment_*` the
-     *     `assignmentId`, `assignee`, `role` and `reason`; `dependency_*` the
-     *     `dependencyId`, `kind`, `fromWorkItemId` and `toWorkItemId`;
-     *     `execution_*` the `executionId`, `taskId`, `agentId` and, when
-     *     finished, `status` and `failureReason`; `comment_*` the
-     *     `commentId` (never the text, which stays with the comment);
-     *     `artifact_*` the `linkId`, `artifactId`, `kind`, `role` and `title`.
-     */
-    WorkActivityResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      workItemId: string;
-      kind: components["schemas"]["WorkActivityKind"];
-      /** @description Null for Ergon's own work. */
-      actor: null | components["schemas"]["Actor"];
-      details: {
-        [key: string]: unknown;
-      };
-      /** Format: date-time */
-      createdAt: string;
-    };
-    WorkActivityPage: {
-      items: components["schemas"]["WorkActivityResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    WorkCommentRequest: {
-      /** @description Markdown. */
-      body: string;
-    };
-    /**
-     * @description A comment by a person or an agent (`author`, with the agent's version
-     *     when an agent wrote it). A deleted comment stays as a tombstone:
-     *     `body` null, `deletedAt` and `deletedBy` set.
-     */
-    WorkCommentResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      workItemId: string;
-      body: string | null;
-      author: components["schemas"]["Actor"];
-      /** @description 1 when written, one more for each edit and the deletion. */
-      version: number;
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      editedAt: string | null;
-      /** Format: date-time */
-      deletedAt: string | null;
-      deletedBy: null | components["schemas"]["Actor"];
-    };
-    WorkCommentPage: {
-      items: components["schemas"]["WorkCommentResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /** @description A comment's text before an edit. */
-    WorkCommentRevisionResponse: {
-      /** @description The comment's version this text was. */
-      version: number;
-      body: string;
-      /**
-       * Format: date-time
-       * @description When this text was written (the comment, or the edit before).
-       */
-      createdAt: string;
-    };
-    WorkCommentRevisionList: {
-      items: components["schemas"]["WorkCommentRevisionResponse"][];
-    };
-    /**
-     * @description Where the artifact lives: `file` a Loculus file, `pull_request` a
-     *     GitHub pull request (its state kept from Proxenos's events),
-     *     `knowledge_item` a Seshat item, `task_artifact` a Hephaestus
-     *     artifact (its status kept from Hephaestus's events), `link` any
-     *     other `https` URL.
-     * @enum {string}
-     */
-    WorkArtifactKind:
-      | "file"
-      | "pull_request"
-      | "knowledge_item"
-      | "task_artifact"
-      | "link";
-    /** @enum {string} */
-    WorkArtifactRole:
-      | "input"
-      | "output"
-      | "reference"
-      | "evidence"
-      | "deliverable";
-    /**
-     * @description `role`, `kind` and the reference that kind needs: `fileId`;
-     *     `repository` (`owner/name`) and `number`; `knowledgeItemId`;
-     *     `taskId` and `artifactId`; `url`. Other references must be left out.
-     */
-    WorkArtifactLinkRequest: {
-      role: components["schemas"]["WorkArtifactRole"];
-      kind: components["schemas"]["WorkArtifactKind"];
-      /** @description What to call it; by default one is made from the reference. Kept from the first link. */
-      title?: string;
-      /** Format: uuid */
-      fileId?: string;
-      repository?: string;
-      number?: number;
-      /** Format: uuid */
-      knowledgeItemId?: string;
-      /** Format: uuid */
-      taskId?: string;
-      /**
-       * Format: uuid
-       * @description Hephaestus's artifact, with its `taskId`.
-       */
-      artifactId?: string;
-      /** Format: uri */
-      url?: string;
-    };
-    /**
-     * @description An artifact as Ergon knows it: what it is and where it lives, and,
-     *     for a pull request or a Hephaestus artifact, its last known `state`
-     *     (`open`, `closed`, `merged`; or Hephaestus's artifact status, e.g.
-     *     `draft`, `final`). Its content stays with its owner.
-     */
-    WorkArtifactResponse: {
-      /** Format: uuid */
-      id: string;
-      kind: components["schemas"]["WorkArtifactKind"];
-      title: string;
-      /** Format: uuid */
-      fileId: string | null;
-      repository: string | null;
-      number: number | null;
-      /** Format: uuid */
-      knowledgeItemId: string | null;
-      /** Format: uuid */
-      taskId: string | null;
-      /** Format: uuid */
-      artifactId: string | null;
-      url: string | null;
-      state: string | null;
-      /** Format: date-time */
-      stateUpdatedAt: string | null;
-      /** @description Null when Ergon linked it (a task's output). */
-      createdBy: null | components["schemas"]["Actor"];
-      /** Format: date-time */
-      createdAt: string;
-    };
-    WorkArtifactLinkResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      workItemId: string;
-      role: components["schemas"]["WorkArtifactRole"];
-      /** @description Null when Ergon linked it (a task's output). */
-      linkedBy: null | components["schemas"]["Actor"];
-      /** Format: date-time */
-      linkedAt: string;
-      artifact: components["schemas"]["WorkArtifactResponse"];
-    };
-    WorkArtifactLinkList: {
-      items: components["schemas"]["WorkArtifactLinkResponse"][];
-    };
-    /**
-     * @description One attempt at the work, as its owner last announced it: a Hephaestus
-     *     task (`executor` `agent`) or a Kairos workflow run (`workflow`). When
-     *     either starts, a `backlog` or `todo` work item moves to
-     *     `in_progress`; when a task succeeds, an `in_progress` one moves to
-     *     `in_review` for a person to decide (never to `done` by itself); a
-     *     workflow run's end, or a failed or cancelled task, changes nothing
-     *     but its record (a workflow's task steps are tasks of their own).
-     */
-    WorkExecutionResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      workItemId: string;
-      executor: components["schemas"]["WorkExecutor"];
-      /**
-       * Format: uuid
-       * @description Hephaestus's task (`agent`); null for a workflow run.
-       */
-      taskId: string | null;
-      /** Format: uuid */
-      agentId: string | null;
-      /** Format: uuid */
-      agentVersionId: string | null;
-      /**
-       * Format: uuid
-       * @description Kairos's workflow run (`workflow`); null for a task.
-       */
-      workflowRunId: string | null;
-      /** Format: uuid */
-      workflowId: string | null;
-      /** Format: uuid */
-      workflowVersionId: string | null;
-      /**
-       * @description The task's status in Hephaestus (`queued`, `running`,
-       *     `succeeded`, `failed`, …), or the workflow run's (`running`,
-       *     `succeeded`, `failed`, `cancelled`).
-       */
-      status: string;
-      /** @description A task's failure reason, or a workflow run's failure code. */
-      failureReason: string | null;
-      /**
-       * Format: uuid
-       * @description A succeeded task's outcome (Hephaestus's artifact).
-       */
-      primaryArtifactId: string | null;
-      /**
-       * Format: date-time
-       * @description When the task was created or the workflow run started.
-       */
-      startedAt: string;
-      /** Format: date-time */
-      finishedAt: string | null;
-      /** Format: date-time */
-      updatedAt: string;
-    };
-    /**
-     * @description What attempted the work - an agent (a Hephaestus task) or a workflow (a Kairos workflow run).
-     * @enum {string}
-     */
-    WorkExecutor: "agent" | "workflow";
-    /**
-     * @description Whose work it is: `none` for work nobody is responsible for (to be
-     *     taken), or one assignee responsible for it (`id` required).
-     */
-    WorkQueueResponsible: {
-      /** @enum {string} */
-      kind: "none" | "person" | "team" | "agent" | "council";
-      /** Format: uuid */
-      id?: string;
-    };
-    /**
-     * @description Which work items are in the queue: all of the given conditions,
-     *     each list meaning one of them. Without `statuses`, the open ones
-     *     (`backlog`, `todo`, `in_progress`, `in_review`).
-     */
-    WorkQueueFilter: {
-      statuses?: components["schemas"]["WorkItemStatus"][];
-      types?: components["schemas"]["WorkItemType"][];
-      priorities?: components["schemas"]["WorkItemPriority"][];
-      /**
-       * Format: uuid
-       * @description Work this department owns.
-       */
-      departmentId?: string;
-      /**
-       * Format: uuid
-       * @description Work this team owns.
-       */
-      teamId?: string;
-      responsible?: components["schemas"]["WorkQueueResponsible"];
-      /** @description Work this assignee is an active reviewer of (e.g. "needs review by team X"). */
-      reviewer?: components["schemas"]["WorkQueueAssignee"];
-    };
-    WorkQueueAssignee: {
-      kind: components["schemas"]["AssigneeKind"];
-      /** Format: uuid */
-      id: string;
-    };
-    WorkQueueUpdate: {
-      name: string;
-      description?: string;
-      /** @description Who looks after the queue (a person or a team), if anyone; it grants nothing. */
-      owner?: null | components["schemas"]["WorkQueueAssignee"];
-      filter: components["schemas"]["WorkQueueFilter"];
-    };
-    WorkQueueRequest: {
-      /** Format: uuid */
-      projectId?: string | null;
-      name: string;
-      description?: string;
-      owner?: null | components["schemas"]["WorkQueueAssignee"];
-      filter: components["schemas"]["WorkQueueFilter"];
-    };
-    WorkQueueResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      projectId: string | null;
-      name: string;
-      description: string;
-      owner: null | components["schemas"]["WorkQueueAssignee"];
-      filter: components["schemas"]["WorkQueueFilter"];
-      createdBy: components["schemas"]["Actor"];
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      updatedAt: string;
-      version: number;
-    };
-    /** @enum {string} */
-    WorkTemplateStatus: "active" | "archived";
-    /** @description A part of the work, made as a child of the work item. */
-    WorkTemplatePart: {
-      type: components["schemas"]["WorkItemType"];
-      title: string;
-      description?: string;
-      priority?: components["schemas"]["WorkItemPriority"];
-      needsReview?: boolean;
-      requirements?: components["schemas"]["WorkBriefItem"][];
-      expectedOutcome?: string | null;
-      constraints?: components["schemas"]["WorkBriefItem"][];
-      acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
-      /** @description Who is responsible for work made from it, by default (checked like an assignment). */
-      responsible?: null | components["schemas"]["Assignee"];
-    };
-    /** @description The work item a template makes, and its parts. */
-    WorkTemplateContent: {
-      type: components["schemas"]["WorkItemType"];
-      title: string;
-      description?: string;
-      priority?: components["schemas"]["WorkItemPriority"];
-      needsReview?: boolean;
-      requirements?: components["schemas"]["WorkBriefItem"][];
-      expectedOutcome?: string | null;
-      constraints?: components["schemas"]["WorkBriefItem"][];
-      acceptanceCriteria?: components["schemas"]["WorkAcceptanceCriterion"][];
-      /** @description Who is responsible for work made from it, by default (checked like an assignment). */
-      responsible?: null | components["schemas"]["Assignee"];
-      parts?: components["schemas"]["WorkTemplatePart"][];
-    };
-    WorkTemplateUpdate: {
-      name: string;
-      description?: string;
-      content: components["schemas"]["WorkTemplateContent"];
-    };
-    WorkTemplateRequest: {
-      /**
-       * Format: uuid
-       * @description The project it belongs to; none for the organization's, usable everywhere.
-       */
-      projectId?: string | null;
-      name: string;
-      description?: string;
-      content: components["schemas"]["WorkTemplateContent"];
-    };
-    WorkTemplateResponse: {
-      /** Format: uuid */
-      id: string;
-      /** Format: uuid */
-      organizationId: string;
-      /** Format: uuid */
-      projectId: string | null;
-      name: string;
-      description: string;
-      content: components["schemas"]["WorkTemplateContent"];
-      status: components["schemas"]["WorkTemplateStatus"];
-      createdBy: components["schemas"]["Actor"];
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      updatedAt: string;
-      version: number;
-    };
-    WorkTemplatePage: {
-      items: components["schemas"]["WorkTemplateResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /** @description Where the work goes, and what replaces the template's fields. */
-    WorkFromTemplateRequest: {
-      /** Format: uuid */
-      projectId?: string | null;
-      /** Format: uuid */
-      parentId?: string | null;
-      /**
-       * @description Where the work item and its parts start (default `backlog`).
-       * @enum {string}
-       */
-      status?: "backlog" | "todo";
-      title?: string;
-      description?: string;
-      priority?: components["schemas"]["WorkItemPriority"];
-      /** Format: date-time */
-      dueAt?: string | null;
-      /** Format: uuid */
-      departmentId?: string | null;
-      /** Format: uuid */
-      teamId?: string | null;
-      source?: components["schemas"]["WorkItemSource"];
-    };
-    WorkQueuePage: {
-      items: components["schemas"]["WorkQueueResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    WorkExecutionPage: {
-      items: components["schemas"]["WorkExecutionResponse"][];
-      nextCursor: components["schemas"]["NextCursor"];
-    };
-    /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
-    ProblemFieldError: {
-      /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
-      pointer: string | null;
-      /** @description Name of the invalid query or path parameter. */
-      parameter: string | null;
-      /** @enum {string} */
-      code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
-      detail: string;
-    };
-  };
-  responses: {
-    /**
-     * @description `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-     *     access token (signature, issuer, audience, expiry).
-     */
-    Unauthorized: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /**
-     * @description `FORBIDDEN`: the token is valid but lacks the permission
-     *     (`x-permission` on the operation). Another organization's resources
-     *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
-     *     Polis revoked or changed its principal's access in the
-     *     organization; get a fresh token and try again.
-     */
-    Forbidden: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    ValidationError: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content?: never;
-    };
-    /** @description `NOT_FOUND`: the resource doesn't exist. */
-    NotFound: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /**
-     * @description `UNAVAILABLE`: a service this request depends on can't be reached
-     *     right now. Safe to retry, after `Retry-After`.
-     */
-    Unavailable: {
-      headers: {
-        "Retry-After": components["headers"]["RetryAfter"];
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description `VERSION_MISMATCH`: `If-Match` isn't the work item's current version. */
-    VersionMismatch: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description A business rule forbids this (409, with a `DomainErrorCode`). */
-    DomainError: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["DomainProblem"];
-      };
-    };
-    /**
-     * @description The request is invalid: `VALIDATION_FAILED` (with `errors`) or
-     *     `INVALID_CURSOR`.
-     */
-    BadRequest: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-  };
-  parameters: {
-    OrganizationId: string;
-    WorkItemId: string;
-    AssignmentId: string;
-    DependencyId: string;
-    CommentId: string;
-    HandoffId: string;
-    LinkId: string;
-    QueueId: string;
-    TemplateId: string;
-    /** @description Its `version` as read; leave it out to skip the check. */
-    ResourceIfMatch: string;
-    /** @description The comment's `version` as read; leave it out to skip the check. */
-    CommentIfMatch: string;
-    /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
-    IfMatch: string;
-    /** @description Page size. */
-    Limit: number;
-    /**
-     * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-     *     the first page. A cursor only works with the filters it was made with
-     *     (otherwise `400 INVALID_CURSOR`).
-     */
-    Cursor: string;
-  };
-  requestBodies: never;
-  headers: {
-    /**
-     * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
-     *     on a change (`docs/api.md`, Optimistic concurrency).
-     */
-    ETag: string;
-    /**
-     * @description Where the created resource is (a path under `/v1`, e.g.
-     *     `/v1/organizations/{organizationId}/agents/{agentId}`): sent with
-     *     every `201` that created a resource a client can read back.
-     */
-    Location: string;
-    /**
-     * @description Seconds to wait before trying again (RFC 9110): with every `429`,
-     *     and every `503` (5 seconds unless the service knows better).
-     */
-    RetryAfter: number;
-  };
-  pathItems: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  listWorkItems: {
-    parameters: {
-      query?: {
-        projectId?: string;
-        status?: components["schemas"]["WorkItemStatus"];
-        /** @description Only the children of this work item. */
-        parentId?: string;
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createWorkItem: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkItemRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  getWorkItem: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The work item */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateWorkItem: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkItemUpdate"];
-      };
-    };
-    responses: {
-      /** @description The changed work item */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  transitionWorkItem: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
-        "If-Match"?: components["parameters"]["IfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkItemTransitionRequest"];
-      };
-    };
-    responses: {
-      /** @description The work item in its new status */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkActivity: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Oldest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkActivityPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  listWorkComments: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Comments */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkCommentPage"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createWorkComment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkCommentRequest"];
-      };
-    };
-    responses: {
-      /** @description Commented */
-      201: {
-        headers: {
-          /** @description The comment's version. */
-          ETag?: string;
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkCommentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  getWorkComment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        commentId: components["parameters"]["CommentId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The comment */
-      200: {
-        headers: {
-          /** @description The comment's version. */
-          ETag?: string;
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkCommentResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateWorkComment: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description The comment's `version` as read; leave it out to skip the check. */
-        "If-Match"?: components["parameters"]["CommentIfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        commentId: components["parameters"]["CommentId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkCommentRequest"];
-      };
-    };
-    responses: {
-      /** @description Edited */
-      200: {
-        headers: {
-          /** @description The comment's version. */
-          ETag?: string;
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkCommentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  deleteWorkComment: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description The comment's `version` as read; leave it out to skip the check. */
-        "If-Match"?: components["parameters"]["CommentIfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        commentId: components["parameters"]["CommentId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Deleted */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkCommentRevisions: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        commentId: components["parameters"]["CommentId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Earlier texts */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkCommentRevisionList"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  listWorkArtifacts: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Linked artifacts */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkArtifactLinkList"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  linkWorkArtifact: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkArtifactLinkRequest"];
-      };
-    };
-    responses: {
-      /** @description Linked */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkArtifactLinkResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  unlinkWorkArtifact: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        linkId: components["parameters"]["LinkId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Unlinked */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkExecutions: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkExecutionPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  listWorkAssignments: {
-    parameters: {
-      query?: {
-        status?: components["schemas"]["WorkAssignmentStatus"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first, ended ones too unless `status` says otherwise */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkAssignmentPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createWorkAssignment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkAssignmentRequest"];
-      };
-    };
-    responses: {
-      /** @description The new assignment */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkAssignmentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  endWorkAssignment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        assignmentId: components["parameters"]["AssignmentId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkAssignmentEndRequest"];
-      };
-    };
-    responses: {
-      /** @description The ended assignment */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkAssignmentResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkHandoffs: {
-    parameters: {
-      query?: {
-        status?: components["schemas"]["WorkHandoffStatus"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Newest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkHandoffPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  requestWorkHandoff: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkHandoffRequest"];
-      };
-    };
-    responses: {
-      /** @description The handoff, `requested` (or `accepted` for a takeover by the caller) */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkHandoffResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  getWorkHandoff: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The handoff */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkHandoffResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  acceptWorkHandoff: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkHandoffResolution"];
-      };
-    };
-    responses: {
-      /** @description The decided handoff */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkHandoffResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  declineWorkHandoff: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkHandoffResolution"];
-      };
-    };
-    responses: {
-      /** @description The decided handoff */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkHandoffResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  cancelWorkHandoff: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-        handoffId: components["parameters"]["HandoffId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkHandoffResolution"];
-      };
-    };
-    responses: {
-      /** @description The decided handoff */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkHandoffResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkItemDependencies: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        workItemId: components["parameters"]["WorkItemId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The work item's dependencies */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkDependencyList"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createWorkDependency: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkDependencyRequest"];
-      };
-    };
-    responses: {
-      /** @description The new dependency */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkDependencyResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  deleteWorkDependency: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        dependencyId: components["parameters"]["DependencyId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Removed */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkQueues: {
-    parameters: {
-      query?: {
-        projectId?: string;
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description By name */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkQueuePage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createWorkQueue: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkQueueRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkQueueResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  getWorkQueue: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        queueId: components["parameters"]["QueueId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The queue */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkQueueResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateWorkQueue: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Its `version` as read; leave it out to skip the check. */
-        "If-Match"?: components["parameters"]["ResourceIfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        queueId: components["parameters"]["QueueId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkQueueUpdate"];
-      };
-    };
-    responses: {
-      /** @description The changed queue */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkQueueResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  deleteWorkQueue: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        queueId: components["parameters"]["QueueId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Deleted */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  listWorkQueueItems: {
-    parameters: {
-      query?: {
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        queueId: components["parameters"]["QueueId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Oldest first */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemPage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  listWorkTemplates: {
-    parameters: {
-      query?: {
-        projectId?: string;
-        status?: components["schemas"]["WorkTemplateStatus"];
-        /** @description Page size. */
-        limit?: components["parameters"]["Limit"];
-        /**
-         * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
-         *     the first page. A cursor only works with the filters it was made with
-         *     (otherwise `400 INVALID_CURSOR`).
-         */
-        cursor?: components["parameters"]["Cursor"];
-      };
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description By name */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkTemplatePage"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  createWorkTemplate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkTemplateRequest"];
-      };
-    };
-    responses: {
-      /** @description Created */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkTemplateResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  getWorkTemplate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The template */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkTemplateResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-    };
-  };
-  updateWorkTemplate: {
-    parameters: {
-      query?: never;
-      header?: {
-        /** @description Its `version` as read; leave it out to skip the check. */
-        "If-Match"?: components["parameters"]["ResourceIfMatch"];
-      };
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkTemplateUpdate"];
-      };
-    };
-    responses: {
-      /** @description The changed template */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkTemplateResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      412: components["responses"]["VersionMismatch"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  archiveWorkTemplate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The archived template */
-      200: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkTemplateResponse"];
-        };
-      };
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
-  createWorkFromTemplate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        organizationId: components["parameters"]["OrganizationId"];
-        templateId: components["parameters"]["TemplateId"];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["WorkFromTemplateRequest"];
-      };
-    };
-    responses: {
-      /** @description The work item (its parts are its children) */
-      201: {
-        headers: {
-          ETag: components["headers"]["ETag"];
-          Location: components["headers"]["Location"];
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["WorkItemResponse"];
-        };
-      };
-      400: components["responses"]["BadRequest"];
-      401: components["responses"]["Unauthorized"];
-      403: components["responses"]["Forbidden"];
-      404: components["responses"]["NotFound"];
-      409: components["responses"]["DomainError"];
-      503: components["responses"]["Unavailable"];
-    };
-  };
+    listWorkItems: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: components["schemas"]["WorkItemStatus"];
+                /** @description Only the children of this work item. */
+                parentId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The work item */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed work item */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    transitionWorkItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The work item's `version` as read (`"3"` or `3`); leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The work item in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkActivity: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkActivityPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkComments: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Commented */
+            201: {
+                headers: {
+                    /** @description The comment's version. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comment */
+            200: {
+                headers: {
+                    /** @description The comment's version. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The comment's `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["CommentIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Edited */
+            200: {
+                headers: {
+                    /** @description The comment's version. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteWorkComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The comment's `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["CommentIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkCommentRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Earlier texts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCommentRevisionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Linked artifacts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkArtifactLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkWorkArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkArtifactLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Linked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkArtifactLinkResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    unlinkWorkArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                linkId: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkExecutions: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkExecutionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkAssignments: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkAssignmentStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, ended ones too unless `status` says otherwise */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAssignmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The new assignment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAssignmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    endWorkAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                assignmentId: components["parameters"]["AssignmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkAssignmentEndRequest"];
+            };
+        };
+        responses: {
+            /** @description The ended assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAssignmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkHandoffs: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["WorkHandoffStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffRequest"];
+            };
+        };
+        responses: {
+            /** @description The handoff, `requested` (or `accepted` for a takeover by the caller) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description The decided handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    declineWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description The decided handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    cancelWorkHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+                handoffId: components["parameters"]["HandoffId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkHandoffResolution"];
+            };
+        };
+        responses: {
+            /** @description The decided handoff */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkHandoffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkItemDependencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                workItemId: components["parameters"]["WorkItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The work item's dependencies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDependencyList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDependencyRequest"];
+            };
+        };
+        responses: {
+            /** @description The new dependency */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDependencyResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteWorkDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                dependencyId: components["parameters"]["DependencyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkQueues: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description By name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueuePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkQueueRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Its `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["ResourceIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkQueueUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed queue */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkQueueResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteWorkQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listWorkQueueItems: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                queueId: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWorkTemplates: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                status?: components["schemas"]["WorkTemplateStatus"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description By name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Its `version` as read; leave it out to skip the check. */
+                "If-Match"?: components["parameters"]["ResourceIfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    archiveWorkTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archived template */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTemplateResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createWorkFromTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkFromTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The work item (its parts are its children) */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
 }

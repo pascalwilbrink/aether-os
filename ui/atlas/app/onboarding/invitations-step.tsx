@@ -83,9 +83,7 @@ export function InvitationsStep({
                   aria-label={`Name of colleague ${index + 1}`}
                   value={row.name}
                   disabled={fixed}
-                  onChange={(event) =>
-                    change({ ...row, name: event.target.value })
-                  }
+                  onChange={(event) => change({ ...row, name: event.target.value })}
                   maxLength={200}
                   placeholder="Name"
                   className={FIELD}
@@ -95,9 +93,7 @@ export function InvitationsStep({
                   aria-label={`Email address of colleague ${index + 1}`}
                   value={row.email}
                   disabled={fixed}
-                  onChange={(event) =>
-                    change({ ...row, email: event.target.value })
-                  }
+                  onChange={(event) => change({ ...row, email: event.target.value })}
                   maxLength={320}
                   placeholder="name@company.com"
                   className={FIELD}
@@ -131,9 +127,7 @@ export function InvitationsStep({
                 departments={departments}
                 selected={row.departmentKeys}
                 disabled={fixed}
-                onChange={(departmentKeys) =>
-                  change({ ...row, departmentKeys })
-                }
+                onChange={(departmentKeys) => change({ ...row, departmentKeys })}
               />
             </li>
           );

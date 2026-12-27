@@ -100,12 +100,7 @@ export function teamPeople(cards: TeamCard[], persons: { id: string }[]) {
 
 // --- A team's page ---
 
-export type TeamTab =
-  | "overview"
-  | "members"
-  | "agents"
-  | "projects"
-  | "knowledge";
+export type TeamTab = "overview" | "members" | "agents" | "projects" | "knowledge";
 
 export const TEAM_TABS: { key: TeamTab; label: string; soon?: boolean }[] = [
   { key: "overview", label: "Overview" },
@@ -149,8 +144,7 @@ export function teamProjects(
         total: work.length,
         done,
         open: work.length - done,
-        blocked: work.filter((item) => item.status !== "done" && item.blocked)
-          .length,
+        blocked: work.filter((item) => item.status !== "done" && item.blocked).length,
       };
     })
     .filter((project) => project.total > 0)

@@ -1,20 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { KnowledgeCategory } from "./api/episteme";
-import {
-  categoryTree,
-  fieldsFrom,
-  keyFromLabel,
-  totalResources,
-  type FieldRow,
-} from "./taxonomy";
+import { categoryTree, fieldsFrom, keyFromLabel, totalResources, type FieldRow } from "./taxonomy";
 
-const category = (
-  id: string,
-  name: string,
-  parentId: string | null = null,
-  resourceCount = 0,
-): KnowledgeCategory => ({
+const category = (id: string, name: string, parentId: string | null = null, resourceCount = 0): KnowledgeCategory => ({
   id,
   name,
   parentId,
@@ -43,14 +32,8 @@ describe("taxonomy", () => {
       category("f", "Finance"),
       category("b", "Benefits", "p", 3),
     ]);
-    expect(tree.map((node) => node.category.name)).toEqual([
-      "Finance",
-      "People",
-    ]);
-    expect(tree[1].children.map((child) => child.name)).toEqual([
-      "Benefits",
-      "Hiring",
-    ]);
+    expect(tree.map((node) => node.category.name)).toEqual(["Finance", "People"]);
+    expect(tree[1].children.map((child) => child.name)).toEqual(["Benefits", "Hiring"]);
     expect(totalResources(tree[1])).toBe(6);
   });
 
@@ -71,42 +54,17 @@ describe("taxonomy", () => {
       ),
     ).toEqual({
       fields: [
-        {
-          key: "effectiveFrom",
-          label: "Effective from",
-          description: null,
-          type: "date",
-          required: true,
-          options: null,
-        },
-        {
-          key: "risk",
-          label: "Risk",
-          description: null,
-          type: "select",
-          required: false,
-          options: ["low", "high"],
-        },
+        { key: "effectiveFrom", label: "Effective from", description: null, type: "date", required: true, options: null },
+        { key: "risk", label: "Risk", description: null, type: "select", required: false, options: ["low", "high"] },
       ],
     });
-    expect(
-      fieldsFrom(JSON.stringify([row({ label: "Risk", type: "select" })])),
-    ).toEqual({
+    expect(fieldsFrom(JSON.stringify([row({ label: "Risk", type: "select" })]))).toEqual({
       error: "Field 1 is a list: give its choices, separated by commas.",
     });
-    expect(
-      fieldsFrom(
-        JSON.stringify([
-          row({ label: "A", key: "a" }),
-          row({ label: "B", key: "a" }),
-        ]),
-      ),
-    ).toEqual({
+    expect(fieldsFrom(JSON.stringify([row({ label: "A", key: "a" }), row({ label: "B", key: "a" })]))).toEqual({
       error: 'Two fields have the key "a".',
     });
-    expect(
-      fieldsFrom(JSON.stringify([row({ key: "Bad", label: "X" })])),
-    ).toHaveProperty("error");
+    expect(fieldsFrom(JSON.stringify([row({ key: "Bad", label: "X" })]))).toHaveProperty("error");
     expect(fieldsFrom("nope")).toHaveProperty("error");
   });
 });

@@ -38,11 +38,7 @@ const definition = {
   },
 };
 
-const version = (
-  id: string,
-  number: number,
-  status: "draft" | "published" | "deprecated",
-) => ({
+const version = (id: string, number: number, status: "draft" | "published" | "deprecated") => ({
   id,
   number,
   status,
@@ -53,12 +49,7 @@ const version = (
 const run = (
   id: string,
   status: "running" | "succeeded" | "failed" | "cancelled",
-  extra: {
-    at?: string;
-    step?: string | null;
-    versionId?: string;
-    automation?: boolean;
-  } = {},
+  extra: { at?: string; step?: string | null; versionId?: string; automation?: boolean } = {},
 ) => ({
   id,
   workflowVersionId: extra.versionId ?? "v2",
@@ -67,10 +58,7 @@ const run = (
   workItemId: null,
   status,
   currentStep: status === "running" ? (extra.step ?? "review") : null,
-  failure:
-    status === "failed"
-      ? { code: "STEP_FAILED", message: "build failed", stepKey: "build" }
-      : null,
+  failure: status === "failed" ? { code: "STEP_FAILED", message: "build failed", stepKey: "build" } : null,
   createdAt: extra.at ?? "2026-12-20T00:00:00Z",
   updatedAt: extra.at ?? "2026-12-20T00:00:00Z",
   endedAt: status === "running" ? null : (extra.at ?? "2026-12-20T00:00:00Z"),
@@ -80,11 +68,7 @@ const data: [string, WorkflowData][] = [
   [
     "w1",
     {
-      versions: [
-        version("v3", 3, "draft"),
-        version("v2", 2, "published"),
-        version("v1", 1, "deprecated"),
-      ],
+      versions: [version("v3", 3, "draft"), version("v2", 2, "published"), version("v1", 1, "deprecated")],
       recent: [
         run("r3", "failed", { at: "2026-12-23T00:00:00Z", automation: true }),
         run("r2", "failed", { at: "2026-12-01T00:00:00Z" }),
@@ -149,20 +133,13 @@ describe("workflowRows", () => {
 
   it("leaves a workflow without data empty", () => {
     const old = rows[2];
-    expect(old).toMatchObject({
-      published: null,
-      draft: null,
-      running: [],
-      lastRun: null,
-    });
+    expect(old).toMatchObject({ published: null, draft: null, running: [], lastRun: null });
   });
 });
 
 describe("stepSummary", () => {
   it("counts the steps in words", () => {
-    expect(stepSummary(rows[0].published!.stepTypes)).toBe(
-      "2 tasks, 1 approval, 1 end",
-    );
+    expect(stepSummary(rows[0].published!.stepTypes)).toBe("2 tasks, 1 approval, 1 end");
   });
 });
 
@@ -187,11 +164,6 @@ describe("approvalsWaiting and workflowAttention", () => {
   });
 
   it("totals the active workflows and runs", () => {
-    expect(workflowTotals(rows)).toEqual({
-      workflows: 2,
-      published: 1,
-      running: 3,
-      approvals: 1,
-    });
+    expect(workflowTotals(rows)).toEqual({ workflows: 2, published: 1, running: 3, approvals: 1 });
   });
 });

@@ -106,9 +106,7 @@ export function ProjectsGrid({
 
       {shown.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0
-            ? "No projects yet. Create one in Iris."
-            : "No projects match."}
+          {cards.length === 0 ? "No projects yet. Create one in Iris." : "No projects match."}
         </p>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
@@ -140,18 +138,14 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
         </span>
         <span
           className={`rounded-full border px-3 py-1 text-xs font-medium ${HEALTH_STYLE[card.health]}`}
-          title={
-            card.health === "unknown" ? "Ergon can't be reached" : undefined
-          }
+          title={card.health === "unknown" ? "Ergon can't be reached" : undefined}
         >
           {HEALTH_LABEL[card.health]}
         </span>
       </div>
 
       <div className="mt-5 flex items-start justify-between gap-4">
-        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">
-          {card.name}
-        </h2>
+        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
         <ArrowUpRightIcon
           width={16}
           height={16}
@@ -164,18 +158,12 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
 
       <p className="mt-auto flex items-center gap-2 pt-6 text-sm text-zinc-500">
         <BuildingIcon width={16} height={16} className="shrink-0" />
-        <span className="truncate">
-          {card.department?.name ?? "No department"}
-        </span>
+        <span className="truncate">{card.department?.name ?? "No department"}</span>
         {progress && progress.total > 0 ? (
           <>
             <span className="text-zinc-300 dark:text-zinc-700">·</span>
             <span className="shrink-0">
-              {plural(
-                progress.total - progress.done,
-                "open item",
-                "open items",
-              )}
+              {plural(progress.total - progress.done, "open item", "open items")}
               {progress.blocked > 0 ? `, ${progress.blocked} blocked` : ""}
             </span>
           </>
@@ -212,9 +200,7 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
         <div className="mt-5 flex items-center justify-between gap-4">
           <div className="flex -space-x-2">
             {card.people.length === 0 ? (
-              <span className="text-sm text-zinc-500">
-                No one has a role yet
-              </span>
+              <span className="text-sm text-zinc-500">No one has a role yet</span>
             ) : (
               <>
                 {card.people.slice(0, MAX_AVATARS).map((person) => (
@@ -245,13 +231,8 @@ function Card({ card, href }: { card: ProjectCard; href: string }) {
         <p className="mt-4 flex items-center gap-2 text-sm text-zinc-500">
           <CalendarIcon width={16} height={16} />
           {progress?.nextDue ? (
-            <span
-              className={
-                progress.overdue > 0 ? "text-amber-600 dark:text-amber-400" : ""
-              }
-            >
-              {progress.overdue > 0 ? "Overdue since" : "Next due"}{" "}
-              {dueDate(progress.nextDue)}
+            <span className={progress.overdue > 0 ? "text-amber-600 dark:text-amber-400" : ""}>
+              {progress.overdue > 0 ? "Overdue since" : "Next due"} {dueDate(progress.nextDue)}
             </span>
           ) : (
             "No due dates"

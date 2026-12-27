@@ -24,25 +24,20 @@ export interface ToolServerFormState {
   values?: Record<string, string>;
 }
 
-const listPath = (organizationId: string) =>
-  orgPath(organizationId, "/capabilities");
+const listPath = (organizationId: string) => orgPath(organizationId, "/capabilities");
 const serverPath = (organizationId: string, toolServerId: string) =>
   orgPath(organizationId, `/capabilities/tool-servers/${toolServerId}`);
 
 const textValues = (form: FormData): Record<string, string> =>
   Object.fromEntries(
-    [...form.entries()].filter(
-      (entry): entry is [string, string] => typeof entry[1] === "string",
-    ),
+    [...form.entries()].filter((entry): entry is [string, string] => typeof entry[1] === "string"),
   );
 
 /** Hephaestus's refusal in words (why it can't reach OpenBao or the server comes from Hephaestus). */
 function hephaestusMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.code === "ORGANIZATION_SUSPENDED")
-      return "The organization is suspended.";
-    if (error.code === "TOOL_SERVER_ALREADY_EXISTS")
-      return "A tool server with this name exists already.";
+    if (error.code === "ORGANIZATION_SUSPENDED") return "The organization is suspended.";
+    if (error.code === "TOOL_SERVER_ALREADY_EXISTS") return "A tool server with this name exists already.";
     // Hephaestus says what's wrong with the URL or authentication.
     if (error.code === "TOOL_SERVER_INVALID") return error.message;
     if (error.status === 403) {
@@ -58,18 +53,13 @@ export async function createToolServerAction(
   _state: ToolServerFormState,
   form: FormData,
 ): Promise<ToolServerFormState> {
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    listPath(organizationId),
-  );
+  const { accessToken } = await requireAdmin(organizationId, listPath(organizationId));
   const values = textValues(form);
   const request = toolServerFromForm(values, { creating: true });
   if ("error" in request) return { error: request.error, values };
   let toolServerId: string;
   try {
-    toolServerId = (
-      await createToolServer(accessToken, organizationId, request.body)
-    ).id;
+    toolServerId = (await createToolServer(accessToken, organizationId, request.body)).id;
   } catch (error) {
     return { error: hephaestusMessage(error), values };
   }
@@ -91,16 +81,11 @@ export async function updateToolServerAction(
   if ("error" in request) return { error: request.error, values };
   const { description, url, auth } = request.body;
   try {
-    const updated = await updateToolServer(
-      accessToken,
-      organizationId,
-      toolServerId,
-      {
-        description: description ?? "",
-        url,
-        auth,
-      },
-    );
+    const updated = await updateToolServer(accessToken, organizationId, toolServerId, {
+      description: description ?? "",
+      url,
+      auth,
+    });
     revalidatePath(path);
     return {
       notice:
@@ -118,10 +103,7 @@ export async function deleteToolServerAction(
   organizationId: string,
   toolServerId: string,
 ): Promise<{ error?: string }> {
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    serverPath(organizationId, toolServerId),
-  );
+  const { accessToken } = await requireAdmin(organizationId, serverPath(organizationId, toolServerId));
   try {
     await deleteToolServer(accessToken, organizationId, toolServerId);
   } catch (error) {
@@ -143,20 +125,12 @@ export async function setCredentialAction(
   const credential = credentialFromForm(String(form.get("credential") ?? ""));
   if ("error" in credential) return { error: credential.error };
   try {
-    await setToolServerCredential(
-      accessToken,
-      organizationId,
-      toolServerId,
-      credential.value,
-    );
+    await setToolServerCredential(accessToken, organizationId, toolServerId, credential.value);
   } catch (error) {
     return { error: hephaestusMessage(error) };
   }
   revalidatePath(path);
-  return {
-    notice:
-      "Saved. The credential is stored securely and won't be shown again.",
-  };
+  return { notice: "Saved. The credential is stored securely and won't be shown again." };
 }
 
 export async function deleteCredentialAction(

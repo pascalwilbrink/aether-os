@@ -3,12 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import {
-  AgentIcon,
-  ArrowRightIcon,
-  CouncilIcon,
-  IdBadgeIcon,
-} from "@aether-os/design";
+import { AgentIcon, ArrowRightIcon, CouncilIcon, IdBadgeIcon } from "@aether-os/design";
 
 import {
   filterCouncils,
@@ -33,13 +28,7 @@ const created = (iso: string) =>
   });
 
 /** The councils as cards: searched and filtered by status in the browser; each opens its page (`base`). */
-export function CouncilsGrid({
-  cards,
-  base,
-}: {
-  cards: CouncilCard[];
-  base: string;
-}) {
+export function CouncilsGrid({ cards, base }: { cards: CouncilCard[]; base: string }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CouncilStatusFilter>("active");
   const shown = filterCouncils(cards, query, status);
@@ -70,9 +59,7 @@ export function CouncilsGrid({
 
       {shown.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0
-            ? "No councils yet. Create the first one."
-            : "No councils match."}
+          {cards.length === 0 ? "No councils yet. Create the first one." : "No councils match."}
         </p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -111,9 +98,7 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
       </div>
 
       <div className="mt-5 flex items-start justify-between gap-4">
-        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">
-          {card.name}
-        </h2>
+        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
         <ArrowRightIcon
           width={16}
           height={16}
@@ -127,9 +112,7 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
       <p className="mt-auto flex items-center gap-2 pt-5 text-sm text-zinc-500">
         <IdBadgeIcon width={16} height={16} className="shrink-0" />
         <span className="truncate">
-          {card.facilitator
-            ? `Facilitated by ${card.facilitator.name}`
-            : "No facilitator yet"}
+          {card.facilitator ? `Facilitated by ${card.facilitator.name}` : "No facilitator yet"}
         </span>
       </p>
       {card.modes.length > 0 ? (
@@ -167,9 +150,7 @@ function Card({ card, href }: { card: CouncilCard; href: string }) {
       </div>
       <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
         <span>Created {created(card.createdAt)}</span>
-        <span>
-          {card.version === null ? "Agora" : `Agora · v${card.version}`}
-        </span>
+        <span>{card.version === null ? "Agora" : `Agora · v${card.version}`}</span>
       </div>
     </Link>
   );

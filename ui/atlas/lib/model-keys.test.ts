@@ -14,34 +14,17 @@ describe("model keys", () => {
     expect(keyFromForm("openai", { apiKey: " sk-proj-12345678 " })).toEqual({
       body: { apiKey: "sk-proj-12345678" },
     });
-    expect(keyFromForm("openai", { apiKey: "short" })).toEqual({
-      error: "Paste the whole API key.",
-    });
-    expect(
-      keyFromForm("ollama", {
-        baseUrl: "https://ollama.example.com/",
-        apiKey: "",
-      }),
-    ).toEqual({
+    expect(keyFromForm("openai", { apiKey: "short" })).toEqual({ error: "Paste the whole API key." });
+    expect(keyFromForm("ollama", { baseUrl: "https://ollama.example.com/", apiKey: "" })).toEqual({
       body: { baseUrl: "https://ollama.example.com" },
     });
-    expect(
-      keyFromForm("ollama", {
-        baseUrl: "http://localhost:11434",
-        apiKey: "ollama-key-1",
-      }),
-    ).toEqual({
+    expect(keyFromForm("ollama", { baseUrl: "http://localhost:11434", apiKey: "ollama-key-1" })).toEqual({
       body: { baseUrl: "http://localhost:11434", apiKey: "ollama-key-1" },
     });
     expect(keyFromForm("ollama", { baseUrl: "ollama.local" })).toMatchObject({
       error: expect.stringContaining("https://"),
     });
-    expect(
-      keyFromForm("ollama", {
-        baseUrl: "https://o.example.com",
-        apiKey: "abc",
-      }),
-    ).toMatchObject({
+    expect(keyFromForm("ollama", { baseUrl: "https://o.example.com", apiKey: "abc" })).toMatchObject({
       error: expect.stringContaining("leave it empty"),
     });
   });

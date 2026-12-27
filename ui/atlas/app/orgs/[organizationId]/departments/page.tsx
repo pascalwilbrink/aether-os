@@ -53,10 +53,7 @@ async function Content({ params }: Pick<Props, "params">) {
       label: "Departments",
       value: departments.filter((d) => d.status === "active").length,
     },
-    {
-      label: "Teams",
-      value: teams.filter((t) => t.status === "active").length,
-    },
+    { label: "Teams", value: teams.filter((t) => t.status === "active").length },
     { label: "People", value: persons.length },
     {
       label: "AI agents",
@@ -111,9 +108,7 @@ async function Content({ params }: Pick<Props, "params">) {
             <p className="text-sm text-zinc-500">{total.label}</p>
             <p
               className="mt-2 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50"
-              title={
-                total.value === null ? "Agora can't be reached" : undefined
-              }
+              title={total.value === null ? "Agora can't be reached" : undefined}
             >
               {total.value ?? "—"}
             </p>
@@ -132,11 +127,7 @@ async function Content({ params }: Pick<Props, "params">) {
 function Skeleton() {
   const block = "animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/50";
   return (
-    <div
-      className="space-y-6"
-      aria-busy="true"
-      aria-label="Loading departments"
-    >
+    <div className="space-y-6" aria-busy="true" aria-label="Loading departments">
       <div className={`h-20 w-96 ${block}`} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (

@@ -43,12 +43,8 @@ export function evaluatorRows(
     )
     .map((evaluator) => {
       const versions = versionsOf.get(evaluator.id) ?? [];
-      const published = versions.find(
-        (v) => v.id === evaluator.publishedVersionId,
-      );
-      const drafts = versions
-        .filter((v) => v.status === "draft")
-        .map((v) => v.version);
+      const published = versions.find((v) => v.id === evaluator.publishedVersionId);
+      const drafts = versions.filter((v) => v.status === "draft").map((v) => v.version);
       return {
         id: evaluator.id,
         name: evaluator.name,
@@ -137,10 +133,7 @@ export interface Names {
   agents: Map<string, string>;
 }
 
-export function evaluationRows(
-  evaluations: EvaluationLike[],
-  names: Names,
-): EvaluationRow[] {
+export function evaluationRows(evaluations: EvaluationLike[], names: Names): EvaluationRow[] {
   return [...evaluations]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((evaluation) => ({
@@ -152,10 +145,7 @@ export function evaluationRows(
       suiteId: evaluation.suiteId,
       suite: names.suites.get(evaluation.suiteId) ?? "A suite",
       suiteVersion: evaluation.suiteVersion,
-      agent: {
-        id: evaluation.agentId,
-        name: names.agents.get(evaluation.agentId) ?? "An agent",
-      },
+      agent: { id: evaluation.agentId, name: names.agents.get(evaluation.agentId) ?? "An agent" },
       status: evaluation.status,
       results: evaluation.summary.results,
       passRate: evaluation.summary.passRate,
@@ -177,9 +167,7 @@ export const percent = (rate: number | null) =>
 
 /** "$0.42", or "—" when not known yet. */
 export const dollars = (usd: number | null) =>
-  usd === null
-    ? "—"
-    : `$${usd < 0.01 && usd > 0 ? usd.toFixed(4) : usd.toFixed(2)}`;
+  usd === null ? "—" : `$${usd < 0.01 && usd > 0 ? usd.toFixed(4) : usd.toFixed(2)}`;
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -189,26 +177,19 @@ export function evaluationTotals(rows: EvaluationRow[], now: Date) {
   const recent = rows.filter(
     (row) => row.status === "completed" && Date.parse(row.createdAt) >= since,
   );
-  const rates = recent.flatMap((row) =>
-    row.passRate === null ? [] : [row.passRate],
-  );
+  const rates = recent.flatMap((row) => (row.passRate === null ? [] : [row.passRate]));
   const costs = rows.filter((row) => Date.parse(row.createdAt) >= since);
   return {
     running: rows.filter((row) => row.status === "running").length,
     completed30d: recent.length,
-    meanPassRate: rates.length
-      ? rates.reduce((a, b) => a + b, 0) / rates.length
-      : null,
+    meanPassRate: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null,
     cost30d: costs.reduce((sum, row) => sum + (row.costUsd ?? 0), 0),
   };
 }
 
 /** The best pass rate each agent reached per suite, from its completed evaluations. */
 export function agentSuiteResults(rows: EvaluationRow[]) {
-  const best = new Map<
-    string,
-    { agent: string; suite: string; passRate: number; runs: number }
-  >();
+  const best = new Map<string, { agent: string; suite: string; passRate: number; runs: number }>();
   for (const row of rows) {
     if (row.status !== "completed" || row.passRate === null) continue;
     const key = `${row.agent.id}:${row.suite}`;

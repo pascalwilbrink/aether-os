@@ -2,11 +2,7 @@
 
 import { useActionState, useState } from "react";
 
-import {
-  buttonClass,
-  inputClass,
-  secondaryButtonClass,
-} from "@aether-os/design";
+import { buttonClass, inputClass, secondaryButtonClass } from "@aether-os/design";
 
 import type { FormState } from "@/lib/forms";
 import { STEWARD_ROLES, type StewardRole } from "@/lib/governance";
@@ -27,9 +23,7 @@ export function StewardsForm({
   initial: { personId: string; role: StewardRole }[];
 }) {
   const [state, run, pending] = useActionState(action, {});
-  const [rows, setRows] = useState(
-    initial.length ? initial : [{ personId: "", role: "owner" as StewardRole }],
-  );
+  const [rows, setRows] = useState(initial.length ? initial : [{ personId: "", role: "owner" as StewardRole }]);
   const change = (index: number, patch: Partial<(typeof rows)[number]>) =>
     setRows(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
   return (
@@ -40,9 +34,7 @@ export function StewardsForm({
           <select
             aria-label={`Steward ${index + 1}`}
             value={row.personId}
-            onChange={(event) =>
-              change(index, { personId: event.target.value })
-            }
+            onChange={(event) => change(index, { personId: event.target.value })}
             className={`${inputClass} mt-0 max-w-xs`}
           >
             <option value="">Choose a person</option>
@@ -55,9 +47,7 @@ export function StewardsForm({
           <select
             aria-label={`Steward ${index + 1}'s role`}
             value={row.role}
-            onChange={(event) =>
-              change(index, { role: event.target.value as StewardRole })
-            }
+            onChange={(event) => change(index, { role: event.target.value as StewardRole })}
             className={`${inputClass} mt-0 max-w-xs`}
           >
             {STEWARD_ROLES.map((role) => (
@@ -79,9 +69,7 @@ export function StewardsForm({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() =>
-            setRows([...rows, { personId: "", role: "maintainer" }])
-          }
+          onClick={() => setRows([...rows, { personId: "", role: "maintainer" }])}
           className={secondaryButtonClass}
         >
           Add a steward
@@ -102,11 +90,7 @@ export function ScopesForm({
   checked,
 }: {
   action: Action;
-  groups: {
-    label: string;
-    type: "department" | "team" | "project";
-    choices: Choice[];
-  }[];
+  groups: { label: string; type: "department" | "team" | "project"; choices: Choice[] }[];
   checked: string[];
 }) {
   const [state, run, pending] = useActionState(action, {});
@@ -120,10 +104,7 @@ export function ScopesForm({
               <p className="text-zinc-400">None</p>
             ) : (
               choices.map((choice) => (
-                <label
-                  key={choice.id}
-                  className="flex items-center gap-2 py-0.5"
-                >
+                <label key={choice.id} className="flex items-center gap-2 py-0.5">
                   <input
                     type="checkbox"
                     name={`scope:${type}:${choice.id}`}
@@ -145,13 +126,7 @@ export function ScopesForm({
 }
 
 /** Archives it, with a reason for the record. */
-export function ArchiveForm({
-  action,
-  title,
-}: {
-  action: Action;
-  title: string;
-}) {
+export function ArchiveForm({ action, title }: { action: Action; title: string }) {
   const [state, run, pending] = useActionState(action, {});
   return (
     <form
@@ -169,12 +144,7 @@ export function ArchiveForm({
       <label className="block">
         Why{" "}
         <span className="text-zinc-500">(optional, kept in its record)</span>
-        <input
-          name="reason"
-          maxLength={2000}
-          placeholder="e.g. Replaced by the 2027 travel policy"
-          className={inputClass}
-        />
+        <input name="reason" maxLength={2000} placeholder="e.g. Replaced by the 2027 travel policy" className={inputClass} />
       </label>
       <button
         type="submit"

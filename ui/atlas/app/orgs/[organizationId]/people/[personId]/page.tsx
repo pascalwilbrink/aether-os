@@ -79,24 +79,24 @@ async function Content({ params }: Pick<Props, "params">) {
           </Card>
         </Section>
         <div className="space-y-8">
-          <Section title="Access">
-            <PersonAccess
-              session={session}
-              organizationId={organizationId}
-              person={person}
-            />
-          </Section>
-          <Section title="Teams">
-            <LinkList
-              empty="Not in a team. Add them from a team's page."
-              items={teams.map((team) => ({
-                id: team.id,
-                href: orgPath(organizationId, `/teams/${team.id}`),
-                label: team.name,
-                detail: <ArchivedBadge status={team.status} />,
-              }))}
-            />
-          </Section>
+        <Section title="Access">
+          <PersonAccess
+            session={session}
+            organizationId={organizationId}
+            person={person}
+          />
+        </Section>
+        <Section title="Teams">
+          <LinkList
+            empty="Not in a team. Add them from a team's page."
+            items={teams.map((team) => ({
+              id: team.id,
+              href: orgPath(organizationId, `/teams/${team.id}`),
+              label: team.name,
+              detail: <ArchivedBadge status={team.status} />,
+            }))}
+          />
+        </Section>
         </div>
       </div>
     </>

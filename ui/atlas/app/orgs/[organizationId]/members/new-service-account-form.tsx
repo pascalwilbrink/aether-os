@@ -62,10 +62,7 @@ export function NewServiceAccountForm({
       </button>
       <FormError error={state.error} />
       {state.saved ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-700 dark:text-emerald-400"
-        >
+        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
           Created. Give it a role in a project to run tasks there.
         </p>
       ) : null}

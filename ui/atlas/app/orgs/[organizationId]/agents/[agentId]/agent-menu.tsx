@@ -33,10 +33,7 @@ export function AgentMenu({
   base: string;
   /** The agent in Iris, where single tools of a server are chosen. */
   irisAgent: string;
-  versionAction: (
-    state: CreateAgentState,
-    form: FormData,
-  ) => Promise<CreateAgentState>;
+  versionAction: (state: CreateAgentState, form: FormData) => Promise<CreateAgentState>;
   archiveAction: () => Promise<FormState>;
   options: FactoryOptions;
   /** The next version's number and the draft it starts from. */
@@ -81,11 +78,7 @@ export function AgentMenu({
                 role="menu"
                 className="absolute right-0 z-30 mt-2 w-60 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
               >
-                <a
-                  role="menuitem"
-                  href={irisAgent}
-                  className={`${ITEM} flex items-center justify-between`}
-                >
+                <a role="menuitem" href={irisAgent} className={`${ITEM} flex items-center justify-between`}>
                   Choose single tools in Iris
                   <ArrowUpRightIcon width={14} height={14} />
                 </a>
@@ -111,9 +104,7 @@ export function AgentMenu({
                   </button>
                 </form>
                 {archived.error ? (
-                  <p className="px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
-                    {archived.error}
-                  </p>
+                  <p className="px-3 py-2 text-xs text-rose-600 dark:text-rose-400">{archived.error}</p>
                 ) : null}
               </div>
             ) : null}

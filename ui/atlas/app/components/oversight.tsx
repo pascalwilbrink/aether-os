@@ -27,14 +27,8 @@ export function PageTop({
 }) {
   return (
     <>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-zinc-500"
-      >
-        <Link
-          href={home}
-          className="hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
+        <Link href={home} className="hover:text-zinc-900 dark:hover:text-zinc-100">
           {section}
         </Link>
         <span className="text-zinc-300 dark:text-zinc-700">/</span>
@@ -45,9 +39,7 @@ export function PageTop({
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             {title}
             {count === undefined ? null : (
-              <span className="text-base font-normal text-zinc-500">
-                {count}
-              </span>
+              <span className="text-base font-normal text-zinc-500">{count}</span>
             )}
           </h1>
           <p className="mt-2 max-w-3xl text-zinc-500">{description}</p>
@@ -59,13 +51,7 @@ export function PageTop({
 }
 
 /** A link out to the page in Iris where the thing is written. */
-export function IrisLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
+export function IrisLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
@@ -78,29 +64,16 @@ export function IrisLink({
 }
 
 /** A name linked to its page in Iris, opening there. */
-export function OutLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
+export function OutLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a
-      href={href}
-      className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
-    >
+    <a href={href} className="font-medium text-zinc-900 hover:underline dark:text-zinc-100">
       {children}
     </a>
   );
 }
 
 /** What needs an owner's or admin's attention, a sentence each; nothing when there's none. */
-export function Attention({
-  items,
-}: {
-  items: { key: string; text: string }[];
-}) {
+export function Attention({ items }: { items: { key: string; text: string }[] }) {
   if (items.length === 0) return null;
   return (
     <section
@@ -130,24 +103,12 @@ const TONES = {
 
 export type Tone = keyof typeof TONES;
 
-export function ToneChip({
-  tone,
-  children,
-}: {
-  tone: Tone;
-  children: ReactNode;
-}) {
+export function ToneChip({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <Chip classes={TONES[tone]}>{children}</Chip>;
 }
 
 /** A panel's table: headings, then rows of cells. */
-export function Table({
-  headings,
-  children,
-}: {
-  headings: string[];
-  children: ReactNode;
-}) {
+export function Table({ headings, children }: { headings: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto border-t border-zinc-200 dark:border-zinc-800">
       <table className="w-full text-left text-sm">
@@ -160,25 +121,15 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {children}
-        </tbody>
+        <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">{children}</tbody>
       </table>
     </div>
   );
 }
 
-export function Cell({
-  children,
-  muted,
-}: {
-  children: ReactNode;
-  muted?: boolean;
-}) {
+export function Cell({ children, muted }: { children: ReactNode; muted?: boolean }) {
   return (
-    <td
-      className={`px-6 py-3.5 align-top ${muted ? "text-zinc-500" : "text-zinc-700 dark:text-zinc-300"}`}
-    >
+    <td className={`px-6 py-3.5 align-top ${muted ? "text-zinc-500" : "text-zinc-700 dark:text-zinc-300"}`}>
       {children}
     </td>
   );

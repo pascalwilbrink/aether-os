@@ -52,8 +52,7 @@ export function TeamForm({
             className={`${inputClass} font-mono`}
           />
           <span className="text-xs text-zinc-500">
-            Lowercase letters, digits and single dashes; can&apos;t change
-            later.
+            Lowercase letters, digits and single dashes; can&apos;t change later.
           </span>
         </label>
       )}
@@ -69,9 +68,7 @@ export function TeamForm({
       </label>
       <DepartmentsField
         // Re-checked from what was submitted after a refusal.
-        key={
-          state.values ? JSON.stringify(state.values.departmentIds) : "initial"
-        }
+        key={state.values ? JSON.stringify(state.values.departmentIds) : "initial"}
         departments={departments}
         checked={state.values?.departmentIds ?? initial?.departmentIds ?? []}
       />

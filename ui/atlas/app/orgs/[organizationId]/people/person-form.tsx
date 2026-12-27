@@ -88,9 +88,7 @@ export function PersonForm({
       </label>
       <DepartmentsField
         // Re-checked from what was submitted after a refusal.
-        key={
-          state.values ? JSON.stringify(state.values.departmentIds) : "initial"
-        }
+        key={state.values ? JSON.stringify(state.values.departmentIds) : "initial"}
         departments={departments}
         checked={state.values?.departmentIds ?? initial?.departmentIds ?? []}
       />
@@ -121,8 +119,8 @@ export function PersonForm({
       )}
       <p className="text-xs text-zinc-500">
         The role is a job title, for information: what someone may do in
-        Aether-os comes from their membership. Someone is linked to the user who
-        signs up with the same email address.
+        Aether-os comes from their membership. Someone is linked to the user
+        who signs up with the same email address.
       </p>
       <FormStatus state={state} />
       <button type="submit" disabled={pending} className={buttonClass}>

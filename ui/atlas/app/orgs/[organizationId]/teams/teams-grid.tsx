@@ -40,9 +40,7 @@ export function TeamsGrid({
   const [status, setStatus] = useState<TeamStatusFilter>("active");
 
   const shown = filterTeams(cards, query, department, status);
-  const ofStatus = cards.filter(
-    (card) => status === "all" || card.status === status,
-  );
+  const ofStatus = cards.filter((card) => status === "all" || card.status === status);
 
   return (
     <div className="space-y-5">
@@ -80,9 +78,7 @@ export function TeamsGrid({
 
       {shown.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center text-zinc-500 dark:border-zinc-800">
-          {cards.length === 0
-            ? "No teams yet. Create the first one."
-            : "No teams match."}
+          {cards.length === 0 ? "No teams yet. Create the first one." : "No teams match."}
         </p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -105,9 +101,7 @@ function Card({ card, href }: { card: TeamCard; href: string }) {
       className="group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-violet-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-violet-500/40"
     >
       <div className="flex items-start justify-between">
-        <span
-          className={`flex size-12 items-center justify-center rounded-xl ${tintOf(card.id)}`}
-        >
+        <span className={`flex size-12 items-center justify-center rounded-xl ${tintOf(card.id)}`}>
           <UsersIcon />
         </span>
         {card.status === "active" ? (
@@ -123,9 +117,7 @@ function Card({ card, href }: { card: TeamCard; href: string }) {
         )}
       </div>
 
-      <h2 className="mt-5 text-lg font-medium text-zinc-900 dark:text-zinc-100">
-        {card.name}
-      </h2>
+      <h2 className="mt-5 text-lg font-medium text-zinc-900 dark:text-zinc-100">{card.name}</h2>
       <p className="mt-1.5 line-clamp-2 text-sm text-zinc-500">
         {card.description || <span className="italic">No description</span>}
       </p>

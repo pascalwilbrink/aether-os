@@ -39,11 +39,7 @@ export const listCouncils = (token: string, organizationId: string) =>
 export type AgentVersion = components["schemas"]["AgentVersionResponse"];
 
 /** An agent's versions (drafts, the published one, deprecated ones). */
-export const listAgentVersions = (
-  token: string,
-  organizationId: string,
-  agentId: string,
-) =>
+export const listAgentVersions = (token: string, organizationId: string, agentId: string) =>
   all((cursor) =>
     call<Page<AgentVersion>>(
       config.agoraUrl,
@@ -52,25 +48,13 @@ export const listAgentVersions = (
     ),
   );
 
-export const getAgent = (
-  token: string,
-  organizationId: string,
-  agentId: string,
-) =>
-  call<Agent>(
-    config.agoraUrl,
-    `/v1/organizations/${organizationId}/agents/${agentId}`,
-    token,
-  );
+export const getAgent = (token: string, organizationId: string, agentId: string) =>
+  call<Agent>(config.agoraUrl, `/v1/organizations/${organizationId}/agents/${agentId}`, token);
 
 export type CouncilVersion = components["schemas"]["CouncilVersionResponse"];
 
 /** A council's versions (drafts, the published one, deprecated ones). */
-export const listCouncilVersions = (
-  token: string,
-  organizationId: string,
-  councilId: string,
-) =>
+export const listCouncilVersions = (token: string, organizationId: string, councilId: string) =>
   all((cursor) =>
     call<Page<CouncilVersion>>(
       config.agoraUrl,
@@ -79,20 +63,11 @@ export const listCouncilVersions = (
     ),
   );
 
-export const getCouncil = (
-  token: string,
-  organizationId: string,
-  councilId: string,
-) =>
-  call<Council>(
-    config.agoraUrl,
-    `/v1/organizations/${organizationId}/councils/${councilId}`,
-    token,
-  );
+export const getCouncil = (token: string, organizationId: string, councilId: string) =>
+  call<Council>(config.agoraUrl, `/v1/organizations/${organizationId}/councils/${councilId}`, token);
 
 export type Skill = components["schemas"]["SkillResponse"];
-export type NewAgentVersion =
-  components["schemas"]["CreateAgentVersionRequest"];
+export type NewAgentVersion = components["schemas"]["CreateAgentVersionRequest"];
 
 /** The organization's active skills (for an agent version to pin). */
 export const listActiveSkills = (token: string, organizationId: string) =>
@@ -122,15 +97,10 @@ export const createAgent = (
   organizationId: string,
   body: { name: string; description: string },
 ) =>
-  call<Agent>(
-    config.agoraUrl,
-    `/v1/organizations/${organizationId}/agents`,
-    token,
-    {
-      method: "POST",
-      body,
-    },
-  );
+  call<Agent>(config.agoraUrl, `/v1/organizations/${organizationId}/agents`, token, {
+    method: "POST",
+    body,
+  });
 
 /** A draft version of an agent (`agent:write`); Agora checks its model, tools and skills. */
 export const createAgentVersion = (
@@ -161,11 +131,7 @@ export const publishAgentVersion = (
   );
 
 /** Archives an agent (`agent:write`): no new versions or tasks; it can't be undone. */
-export const archiveAgent = (
-  token: string,
-  organizationId: string,
-  agentId: string,
-) =>
+export const archiveAgent = (token: string, organizationId: string, agentId: string) =>
   call<Agent>(
     config.agoraUrl,
     `/v1/organizations/${organizationId}/agents/${agentId}/archive`,
@@ -179,15 +145,10 @@ export const createCouncil = (
   organizationId: string,
   body: { key: string; name: string; description: string },
 ) =>
-  call<Council>(
-    config.agoraUrl,
-    `/v1/organizations/${organizationId}/councils`,
-    token,
-    {
-      method: "POST",
-      body,
-    },
-  );
+  call<Council>(config.agoraUrl, `/v1/organizations/${organizationId}/councils`, token, {
+    method: "POST",
+    body,
+  });
 
 /** A draft version of a council (`council:write`); Agora checks its agents are active and published. */
 export const createCouncilVersion = (
@@ -218,11 +179,7 @@ export const publishCouncilVersion = (
   );
 
 /** Archives a council (`council:write`): no new versions or sessions; it can't be undone. */
-export const archiveCouncil = (
-  token: string,
-  organizationId: string,
-  councilId: string,
-) =>
+export const archiveCouncil = (token: string, organizationId: string, councilId: string) =>
   call<Council>(
     config.agoraUrl,
     `/v1/organizations/${organizationId}/councils/${councilId}/archive`,

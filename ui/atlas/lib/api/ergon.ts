@@ -27,10 +27,7 @@ export const listProjectWorkItems = (
   });
 
 /** The organization's work outside any project (`org:work:read`). */
-export const listOrganizationWorkItems = (
-  token: string,
-  organizationId: string,
-) =>
+export const listOrganizationWorkItems = (token: string, organizationId: string) =>
   all((cursor) => {
     const search = new URLSearchParams({ limit: "100" });
     if (cursor) search.set("cursor", cursor);

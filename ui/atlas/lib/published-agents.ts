@@ -6,10 +6,7 @@ import { listAgents, listAgentVersions, type AgentVersion } from "./api/agora";
 export interface PublishedAgent {
   id: string;
   name: string;
-  version: Pick<
-    AgentVersion,
-    "id" | "version" | "tools" | "skills" | "policySetVersionId"
-  >;
+  version: Pick<AgentVersion, "id" | "version" | "tools" | "skills" | "policySetVersionId">;
 }
 
 /**

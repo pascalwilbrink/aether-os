@@ -23,29 +23,20 @@ export interface MemberRow {
   role: string;
 }
 
-export const PARTICIPATION: {
-  value: Participation;
-  label: string;
-  hint: string;
-}[] = [
+export const PARTICIPATION: { value: Participation; label: string; hint: string }[] = [
   { value: "required", label: "Required", hint: "always takes part" },
-  {
-    value: "conditional",
-    label: "Conditional",
-    hint: "when the facilitator judges it applies",
-  },
+  { value: "conditional", label: "Conditional", hint: "when the facilitator judges it applies" },
   { value: "optional", label: "Optional", hint: "only when invited" },
 ];
 
 /** The modes, and the setting that allows each (facilitated always is). */
-export const MODES: { value: CouncilMode; label: string; setting?: string }[] =
-  [
-    { value: "facilitated", label: "Facilitated" },
-    { value: "direct", label: "Direct", setting: "allowDirectInteraction" },
-    { value: "discussion", label: "Deliberation", setting: "allowDiscussion" },
-    { value: "planning", label: "Planning", setting: "allowPlanning" },
-    { value: "delegation", label: "Delegation", setting: "allowDelegation" },
-  ];
+export const MODES: { value: CouncilMode; label: string; setting?: string }[] = [
+  { value: "facilitated", label: "Facilitated" },
+  { value: "direct", label: "Direct", setting: "allowDirectInteraction" },
+  { value: "discussion", label: "Deliberation", setting: "allowDiscussion" },
+  { value: "planning", label: "Planning", setting: "allowPlanning" },
+  { value: "delegation", label: "Delegation", setting: "allowDelegation" },
+];
 
 /** What the settings checkboxes say. */
 export const SETTINGS = [
@@ -97,14 +88,11 @@ export function councilVersionFromForm(
   for (const row of rows) {
     const agentId = String(row.agentId ?? "").trim();
     if (!agentId) continue;
-    if (agentId === facilitator)
-      return { error: "The facilitator can't also be a member." };
+    if (agentId === facilitator) return { error: "The facilitator can't also be a member." };
     if (members.some((member) => member.agentId === agentId)) {
       return { error: "Each agent is a member once." };
     }
-    const participation = PARTICIPATION.some(
-      (p) => p.value === row.participation,
-    )
+    const participation = PARTICIPATION.some((p) => p.value === row.participation)
       ? (row.participation as Participation)
       : "required";
     const when = String(row.when ?? "").trim();
@@ -130,22 +118,14 @@ export function councilVersionFromForm(
     allowDelegation: checked(fields, "allowDelegation"),
     requireSynthesis: checked(fields, "requireSynthesis"),
   };
-  const mode = MODES.find(
-    (entry) => entry.value === (fields.defaultMode || "facilitated"),
-  );
+  const mode = MODES.find((entry) => entry.value === (fields.defaultMode || "facilitated"));
   if (!mode) return { error: "Choose a default mode." };
   if (mode.setting && !settings[mode.setting as keyof typeof settings]) {
     return { error: `The default mode (${mode.label}) has to be allowed.` };
   }
   const maxRounds = Number(fields.maxRounds || 3);
-  if (
-    !Number.isInteger(maxRounds) ||
-    maxRounds < 1 ||
-    maxRounds > COUNCIL_LIMITS.maxRounds
-  ) {
-    return {
-      error: `A deliberation has 1 to ${COUNCIL_LIMITS.maxRounds} rounds.`,
-    };
+  if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > COUNCIL_LIMITS.maxRounds) {
+    return { error: `A deliberation has 1 to ${COUNCIL_LIMITS.maxRounds} rounds.` };
   }
   return {
     request: {
@@ -155,10 +135,7 @@ export function councilVersionFromForm(
       discussion: {
         maxRounds,
         allowAgentResponses: checked(fields, "allowAgentResponses"),
-        requireFacilitatorConclusion: checked(
-          fields,
-          "requireFacilitatorConclusion",
-        ),
+        requireFacilitatorConclusion: checked(fields, "requireFacilitatorConclusion"),
       },
     },
   };
@@ -202,8 +179,6 @@ export function fieldsFromVersion(version?: CouncilVersion): CouncilFields {
     requireSynthesis: on(version.settings.requireSynthesis),
     maxRounds: String(version.discussion.maxRounds),
     allowAgentResponses: on(version.discussion.allowAgentResponses),
-    requireFacilitatorConclusion: on(
-      version.discussion.requireFacilitatorConclusion,
-    ),
+    requireFacilitatorConclusion: on(version.discussion.requireFacilitatorConclusion),
   };
 }

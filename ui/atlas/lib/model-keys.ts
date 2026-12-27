@@ -23,16 +23,11 @@ export function keyFromForm(
 ): { body: { apiKey?: string; baseUrl?: string } } | { error: string } {
   const apiKey = (fields.apiKey ?? "").trim();
   if (!isSelfHosted(provider)) {
-    return apiKey.length < 8
-      ? { error: "Paste the whole API key." }
-      : { body: { apiKey } };
+    return apiKey.length < 8 ? { error: "Paste the whole API key." } : { body: { apiKey } };
   }
   const baseUrl = (fields.baseUrl ?? "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\/./.test(baseUrl)) {
-    return {
-      error:
-        "The server's URL starts with https:// (e.g. https://ollama.example.com).",
-    };
+    return { error: "The server's URL starts with https:// (e.g. https://ollama.example.com)." };
   }
   if (apiKey && apiKey.length < 8) {
     return { error: "Paste the whole API key, or leave it empty." };

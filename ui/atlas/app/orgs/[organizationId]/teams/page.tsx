@@ -61,11 +61,7 @@ async function Content({ params }: Pick<Props, "params">) {
   const people = teamPeople(cards, persons);
   const activeTeams = cards.filter((card) => card.status === "active");
 
-  const totals: {
-    label: string;
-    value: number;
-    Icon: ComponentType<SVGProps<SVGSVGElement>>;
-  }[] = [
+  const totals: { label: string; value: number; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
     { label: "Teams", value: activeTeams.length, Icon: UsersIcon },
     {
       label: "Departments with teams",
@@ -75,23 +71,13 @@ async function Content({ params }: Pick<Props, "params">) {
       Icon: HierarchyIcon,
     },
     { label: "People in teams", value: people.inTeams, Icon: IdBadgeIcon },
-    {
-      label: "People without a team",
-      value: people.withoutTeam,
-      Icon: IdBadgeIcon,
-    },
+    { label: "People without a team", value: people.withoutTeam, Icon: IdBadgeIcon },
   ];
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-zinc-500"
-      >
-        <Link
-          href={orgPath(organizationId)}
-          className="hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
+        <Link href={orgPath(organizationId)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
           Organization
         </Link>
         <span className="text-zinc-300 dark:text-zinc-700">/</span>
@@ -102,13 +88,10 @@ async function Content({ params }: Pick<Props, "params">) {
         <div>
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Teams
-            <span className="text-base font-normal text-zinc-500">
-              {activeTeams.length}
-            </span>
+            <span className="text-base font-normal text-zinc-500">{activeTeams.length}</span>
           </h1>
           <p className="mt-2 text-zinc-500">
-            Groups of people working together, across any of the
-            organization&apos;s departments.
+            Groups of people working together, across any of the organization&apos;s departments.
           </p>
         </div>
         <CreateDialog
@@ -135,9 +118,7 @@ async function Content({ params }: Pick<Props, "params">) {
             </span>
             <div>
               <p className="text-sm text-zinc-500">{label}</p>
-              <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                {value}
-              </p>
+              <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</p>
             </div>
           </div>
         ))}

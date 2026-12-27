@@ -24,12 +24,7 @@ type Props = PageProps<"/orgs/[organizationId]/settings">;
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
 /** Where the organization's other settings are managed, each a page of its own. */
-const ELSEWHERE: {
-  path: string;
-  title: string;
-  text: string;
-  Icon: IconType;
-}[] = [
+const ELSEWHERE: { path: string; title: string; text: string; Icon: IconType }[] = [
   {
     path: "/models",
     title: "Models & providers",
@@ -83,10 +78,7 @@ export default function SettingsPage({ params }: Props) {
 
 async function Content({ params }: Pick<Props, "params">) {
   const { organizationId } = await params;
-  const { accessToken: token } = await requireAdmin(
-    organizationId,
-    orgPath(organizationId, "/settings"),
-  );
+  const { accessToken: token } = await requireAdmin(organizationId, orgPath(organizationId, "/settings"));
   const [organization, settings] = await Promise.all([
     getOrganization(token, organizationId),
     getOrganizationSettings(token, organizationId),
@@ -108,8 +100,8 @@ async function Content({ params }: Pick<Props, "params">) {
           role="alert"
           className="rounded-2xl border border-red-200 bg-red-50 px-6 py-4 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
         >
-          The organization is suspended: every service refuses changes until the
-          platform&apos;s operators activate it again.
+          The organization is suspended: every service refuses changes until the platform&apos;s operators
+          activate it again.
         </p>
       ) : null}
 
@@ -119,17 +111,11 @@ async function Content({ params }: Pick<Props, "params">) {
       >
         <dl className="grid gap-x-6 gap-y-3 border-t border-zinc-200 px-6 py-5 text-sm sm:grid-cols-[10rem_1fr] dark:border-zinc-800">
           <dt className="text-zinc-500">Name</dt>
-          <dd className="text-zinc-900 dark:text-zinc-100">
-            {organization.name}
-          </dd>
+          <dd className="text-zinc-900 dark:text-zinc-100">{organization.name}</dd>
           <dt className="text-zinc-500">Slug</dt>
-          <dd className="font-mono text-zinc-900 dark:text-zinc-100">
-            {organization.slug}
-          </dd>
+          <dd className="font-mono text-zinc-900 dark:text-zinc-100">{organization.slug}</dd>
           <dt className="text-zinc-500">ID</dt>
-          <dd className="font-mono break-all text-zinc-900 dark:text-zinc-100">
-            {organization.id}
-          </dd>
+          <dd className="font-mono break-all text-zinc-900 dark:text-zinc-100">{organization.id}</dd>
         </dl>
       </Panel>
 
@@ -139,12 +125,7 @@ async function Content({ params }: Pick<Props, "params">) {
         aside={
           isOwner ? (
             <ActionButton
-              action={setRequireVerifiedEmailAction.bind(
-                null,
-                organizationId,
-                !requireVerified,
-                settings.version,
-              )}
+              action={setRequireVerifiedEmailAction.bind(null, organizationId, !requireVerified, settings.version)}
               label={requireVerified ? "Turn off" : "Turn on"}
               pendingLabel="Saving…"
               confirm={
@@ -172,9 +153,7 @@ async function Content({ params }: Pick<Props, "params">) {
       </Panel>
 
       <section className="space-y-3">
-        <h2 className="font-medium text-zinc-900 dark:text-zinc-100">
-          Elsewhere
-        </h2>
+        <h2 className="font-medium text-zinc-900 dark:text-zinc-100">Elsewhere</h2>
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {ELSEWHERE.map(({ path, title, text, Icon }) => (
             <li key={path}>
@@ -182,18 +161,10 @@ async function Content({ params }: Pick<Props, "params">) {
                 href={orgPath(organizationId, path)}
                 className="flex h-full gap-4 rounded-2xl border border-zinc-200 bg-white px-5 py-4 hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#141418] dark:hover:border-zinc-700"
               >
-                <Icon
-                  width={20}
-                  height={20}
-                  className="mt-0.5 shrink-0 text-violet-500"
-                />
+                <Icon width={20} height={20} className="mt-0.5 shrink-0 text-violet-500" />
                 <span>
-                  <span className="block font-medium text-zinc-900 dark:text-zinc-100">
-                    {title}
-                  </span>
-                  <span className="mt-1 block text-sm text-zinc-500">
-                    {text}
-                  </span>
+                  <span className="block font-medium text-zinc-900 dark:text-zinc-100">{title}</span>
+                  <span className="mt-1 block text-sm text-zinc-500">{text}</span>
                 </span>
               </Link>
             </li>

@@ -73,30 +73,19 @@ export function councilCards(
   return councils
     .map((council) => {
       const all = versions.get(council.id) ?? [];
-      const published =
-        all.find((v) => v.id === council.latestVersionId) ?? null;
+      const published = all.find((v) => v.id === council.latestVersionId) ?? null;
       const drafts = all.filter((v) => v.status === "draft");
-      const shown =
-        published ??
-        [...drafts].sort((a, b) => b.version - a.version)[0] ??
-        null;
+      const shown = published ?? [...drafts].sort((a, b) => b.version - a.version)[0] ?? null;
       return {
         id: council.id,
         key: council.key,
         name: council.name,
         description: council.description,
         status: council.status,
-        publication: (published
-          ? "published"
-          : drafts.length > 0
-            ? "draft"
-            : "none") as Publication,
+        publication: (published ? "published" : drafts.length > 0 ? "draft" : "none") as Publication,
         version: shown?.version ?? null,
         facilitator: shown
-          ? {
-              id: shown.facilitator.agentId,
-              name: nameOf(shown.facilitator.agentId),
-            }
+          ? { id: shown.facilitator.agentId, name: nameOf(shown.facilitator.agentId) }
           : null,
         members:
           shown?.members.map((m) => ({
@@ -158,11 +147,7 @@ export function councilTotals(cards: CouncilCard[]) {
 
 export type CouncilTab = "overview" | "members" | "versions" | "activity";
 
-export const COUNCIL_TABS: {
-  key: CouncilTab;
-  label: string;
-  soon?: boolean;
-}[] = [
+export const COUNCIL_TABS: { key: CouncilTab; label: string; soon?: boolean }[] = [
   { key: "overview", label: "Overview" },
   { key: "members", label: "Members" },
   { key: "versions", label: "Versions" },
@@ -193,12 +178,7 @@ export interface Participant {
 export function participants(
   version: {
     facilitator: { agentId: string };
-    members: {
-      agentId: string;
-      participation: Participation;
-      role?: string;
-      when?: string;
-    }[];
+    members: { agentId: string; participation: Participation; role?: string; when?: string }[];
   },
   agents: {
     id: string;

@@ -48,8 +48,7 @@ export function DepartmentForm({
             className={`${inputClass} font-mono`}
           />
           <span className="text-xs text-zinc-500">
-            Lowercase letters, digits and single dashes; can&apos;t change
-            later.
+            Lowercase letters, digits and single dashes; can&apos;t change later.
           </span>
         </label>
       )}

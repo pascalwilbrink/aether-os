@@ -1,19 +1,10 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  AgentIcon,
-  BookIcon,
-  BriefcaseIcon,
-  BuildingIcon,
-  UsersIcon,
-} from "@aether-os/design";
+import { AgentIcon, BookIcon, BriefcaseIcon, BuildingIcon, UsersIcon } from "@aether-os/design";
 
 import { listAgents } from "@/lib/api/agora";
-import {
-  listOrganizationWorkItems,
-  listProjectWorkItems,
-} from "@/lib/api/ergon";
+import { listOrganizationWorkItems, listProjectWorkItems } from "@/lib/api/ergon";
 import { listDepartmentKnowledge, type KnowledgeItem } from "@/lib/api/seshat";
 import {
   getDepartment,
@@ -97,59 +88,39 @@ async function agentsOf(
     const inProjects = await Promise.all(
       projects
         .filter((project) => project.status === "active")
-        .map((project) =>
-          listProjectWorkItems(token, organizationId, project.id),
-        ),
+        .map((project) => listProjectWorkItems(token, organizationId, project.id)),
     );
-    return departmentAgents(
-      departmentId,
-      projectIds,
-      [...outside, ...inProjects.flat()],
-      agents,
-    );
+    return departmentAgents(departmentId, projectIds, [...outside, ...inProjects.flat()], agents);
   } catch (error) {
     unstable_rethrow(error);
     return null;
   }
 }
 
-async function Content({
-  params,
-  searchParams,
-}: Pick<Props, "params" | "searchParams">) {
+async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { organizationId, departmentId } = await params;
   const tab = tabOf((await searchParams).tab);
   const base = orgPath(organizationId, `/departments/${departmentId}`);
   const { accessToken: token } = await requireAdmin(organizationId, base);
-  const department = await orNotFound(
-    getDepartment(token, organizationId, departmentId),
-  );
-  const [organization, persons, teams, projects, knowledge] = await Promise.all(
-    [
-      getOrganization(token, organizationId),
-      listPersons(token, organizationId, { departmentId }),
-      listTeams(token, organizationId, { departmentId }),
-      listProjectsInDepartment(token, organizationId, departmentId),
-      // Seshat only adds the knowledge: the page works without it.
-      listDepartmentKnowledge(token, organizationId, departmentId).catch(
-        (error: unknown) => {
-          unstable_rethrow(error);
-          return null;
-        },
-      ),
-    ],
-  );
+  const department = await orNotFound(getDepartment(token, organizationId, departmentId));
+  const [organization, persons, teams, projects, knowledge] = await Promise.all([
+    getOrganization(token, organizationId),
+    listPersons(token, organizationId, { departmentId }),
+    listTeams(token, organizationId, { departmentId }),
+    listProjectsInDepartment(token, organizationId, departmentId),
+    // Seshat only adds the knowledge: the page works without it.
+    listDepartmentKnowledge(token, organizationId, departmentId).catch((error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    }),
+  ]);
   const teamMembers =
     tab === "teams"
       ? new Map(
           await Promise.all(
             teams.map(
               async (team) =>
-                [
-                  team.id,
-                  (await listTeamMembers(token, organizationId, team.id))
-                    .length,
-                ] as const,
+                [team.id, (await listTeamMembers(token, organizationId, team.id)).length] as const,
             ),
           ),
         )
@@ -157,9 +128,7 @@ async function Content({
 
   const active = department.status === "active";
   const activeTeams = teams.filter((team) => team.status === "active");
-  const activeProjects = projects.filter(
-    (project) => project.status === "active",
-  );
+  const activeProjects = projects.filter((project) => project.status === "active");
   const agents = await agentsOf(
     token,
     organizationId,
@@ -183,10 +152,7 @@ async function Content({
 
   return (
     <div className="space-y-8">
-      <BackLink
-        href={orgPath(organizationId, "/departments")}
-        label="Departments"
-      />
+      <BackLink href={orgPath(organizationId, "/departments")} label="Departments" />
 
       <DetailHeader
         Icon={BuildingIcon}
@@ -203,27 +169,18 @@ async function Content({
               variant="secondary"
             >
               <DepartmentForm
-                action={updateDepartmentAction.bind(
-                  null,
-                  organizationId,
-                  departmentId,
-                )}
+                action={updateDepartmentAction.bind(null, organizationId, departmentId)}
                 initial={department}
                 submitLabel="Save"
               />
               <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
                 <p className="text-sm font-medium">Archive</p>
                 <p className="mt-1 mb-3 text-sm text-zinc-500">
-                  An archived department takes no new projects, people or teams,
-                  and can&apos;t be restored. Polis refuses while it has active
-                  projects.
+                  An archived department takes no new projects, people or teams, and can&apos;t be
+                  restored. Polis refuses while it has active projects.
                 </p>
                 <ActionButton
-                  action={archiveDepartmentAction.bind(
-                    null,
-                    organizationId,
-                    departmentId,
-                  )}
+                  action={archiveDepartmentAction.bind(null, organizationId, departmentId)}
                   label="Archive department"
                   pendingLabel="Archiving…"
                   confirm={`Archive ${department.name}? It takes no new projects, people or teams afterwards, and can't be undone.`}
@@ -237,12 +194,7 @@ async function Content({
 
       <StatTiles stats={stats} />
 
-      <Tabs
-        label="Department sections"
-        tabs={DEPARTMENT_TABS}
-        current={tab}
-        base={base}
-      />
+      <Tabs label="Department sections" tabs={DEPARTMENT_TABS} current={tab} base={base} />
 
       <TabContent
         tab={tab}
@@ -296,10 +248,7 @@ function TabContent({
 
   if (tab === "teams") {
     return (
-      <Panel
-        title="Teams"
-        description="Teams with this department among theirs."
-      >
+      <Panel title="Teams" description="Teams with this department among theirs.">
         <Rows
           empty="No teams are in it."
           items={teams.map((team) => ({
@@ -311,9 +260,7 @@ function TabContent({
             detail: team.description || "No description",
             aside: (
               <>
-                {teamMembers
-                  ? plural(teamMembers.get(team.id) ?? 0, "member", "members")
-                  : null}
+                {teamMembers ? plural(teamMembers.get(team.id) ?? 0, "member", "members") : null}
                 {team.status === "archived" ? <Badge>Archived</Badge> : null}
               </>
             ),
@@ -325,10 +272,7 @@ function TabContent({
 
   if (tab === "people") {
     return (
-      <Panel
-        title="People"
-        description="The people in this department (someone can be in many)."
-      >
+      <Panel title="People" description="The people in this department (someone can be in many).">
         <Rows
           empty="No one is in it."
           items={persons.map((person) => ({
@@ -400,8 +344,7 @@ function TabContent({
             tint: VIOLET,
             title: project.name,
             detail: project.description || "No description",
-            aside:
-              project.status === "archived" ? <Badge>Archived</Badge> : null,
+            aside: project.status === "archived" ? <Badge>Archived</Badge> : null,
           }))}
         />
       </Panel>
@@ -426,8 +369,7 @@ function TabContent({
   }
 
   // Overview
-  const latest =
-    knowledge?.filter((item) => item.status === "accepted").slice(0, 4) ?? null;
+  const latest = knowledge?.filter((item) => item.status === "accepted").slice(0, 4) ?? null;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Panel title="Organizational context">
@@ -436,12 +378,7 @@ function TabContent({
           <div className="mt-5">
             <Facts
               facts={[
-                [
-                  "Slug",
-                  <span key="slug" className="font-mono">
-                    {department.slug}
-                  </span>,
-                ],
+                ["Slug", <span key="slug" className="font-mono">{department.slug}</span>],
                 ["Created", shortDate(department.createdAt)],
                 ["Service of record", "Polis"],
               ]}
@@ -458,9 +395,7 @@ function TabContent({
         }
       >
         {latest === null ? (
-          <p className="px-6 pb-8 text-sm text-zinc-500">
-            Seshat can&apos;t be reached right now.
-          </p>
+          <p className="px-6 pb-8 text-sm text-zinc-500">Seshat can&apos;t be reached right now.</p>
         ) : latest.length === 0 ? (
           <p className="px-6 pb-8 text-sm text-zinc-500">
             No accepted knowledge yet. It&apos;s written and reviewed in Iris.
@@ -473,10 +408,7 @@ function TabContent({
                   key={item.id}
                   className="flex items-center gap-4 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800"
                 >
-                  <RowIcon
-                    icon={<BookIcon width={18} height={18} />}
-                    tint={VIOLET}
-                  />
+                  <RowIcon icon={<BookIcon width={18} height={18} />} tint={VIOLET} />
                   <RowText title={item.title} detail={capitalize(item.type)} />
                 </li>
               ))}
@@ -488,10 +420,8 @@ function TabContent({
   );
 }
 
-const VIOLET =
-  "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300";
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
+const VIOLET = "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300";
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const KNOWLEDGE_STATUS: Record<KnowledgeItem["status"], string> = {
   accepted:
@@ -515,10 +445,7 @@ function KnowledgeRows({ items }: { items: KnowledgeItem[] }) {
       {items.map((item) => (
         <li key={item.id} className="flex items-center gap-4 px-6 py-3.5">
           <RowIcon icon={<BookIcon width={18} height={18} />} tint={VIOLET} />
-          <RowText
-            title={item.title}
-            detail={`${capitalize(item.type)} · version ${item.version}`}
-          />
+          <RowText title={item.title} detail={`${capitalize(item.type)} · version ${item.version}`} />
           <span
             className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${KNOWLEDGE_STATUS[item.status]}`}
           >

@@ -13,11 +13,7 @@ export interface ServiceHealth {
 
 const SERVICES = () => [
   { name: "Pistis", role: "Sign-in and users", url: config.pistisUrl },
-  {
-    name: "Polis",
-    role: "Organization, people and projects",
-    url: config.polisUrl,
-  },
+  { name: "Polis", role: "Organization, people and projects", url: config.polisUrl },
   { name: "Agora", role: "Agents and councils", url: config.agoraUrl },
 ];
 

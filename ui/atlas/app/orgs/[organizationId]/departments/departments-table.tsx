@@ -129,10 +129,7 @@ export function DepartmentsTable({
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {shown.items.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="px-6 py-12 text-center text-zinc-500"
-                  >
+                  <td colSpan={5} className="px-6 py-12 text-center text-zinc-500">
                     {rows.length === 0
                       ? "No departments yet. Create the first one."
                       : "No departments match."}

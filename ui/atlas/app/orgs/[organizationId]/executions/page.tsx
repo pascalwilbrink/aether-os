@@ -1,11 +1,6 @@
 import { Suspense } from "react";
 
-import {
-  AlertIcon,
-  CheckCircleIcon,
-  ClipboardCheckIcon,
-  PulseIcon,
-} from "@aether-os/design";
+import { AlertIcon, CheckCircleIcon, ClipboardCheckIcon, PulseIcon } from "@aether-os/design";
 
 import { listAgents } from "@/lib/api/agora";
 import { listRecentTasks } from "@/lib/api/hephaestus";
@@ -23,13 +18,7 @@ import {
 } from "@/lib/executions";
 import { orgPath, orNull } from "@/lib/pages";
 
-import {
-  DetailSkeleton,
-  Empty,
-  Panel,
-  StatTiles,
-  shortDate,
-} from "../../../components/detail";
+import { DetailSkeleton, Empty, Panel, StatTiles, shortDate } from "../../../components/detail";
 import {
   Attention,
   Cell,
@@ -57,15 +46,9 @@ export default function ExecutionsPage({ params }: Props) {
 }
 
 /** Kairos's running workflow runs, with the workflows' names; null when Kairos doesn't answer. */
-async function loadRuns(
-  token: string,
-  organizationId: string,
-  projectIds: string[],
-) {
+async function loadRuns(token: string, organizationId: string, projectIds: string[]) {
   const workflows = (
-    await Promise.all(
-      projectIds.map((id) => listWorkflows(token, organizationId, id)),
-    )
+    await Promise.all(projectIds.map((id) => listWorkflows(token, organizationId, id)))
   ).flat();
   const runs = await Promise.all(
     workflows.map((w) =>
@@ -102,17 +85,14 @@ async function Content({ params }: Pick<Props, "params">) {
     Promise.all(
       active.flatMap((p) => [
         listRecentTasks(token, organizationId, p.id),
-        listRecentTasks(token, organizationId, p.id, {
-          status: "awaiting_review",
-        }),
+        listRecentTasks(token, organizationId, p.id, { status: "awaiting_review" }),
         listRecentTasks(token, organizationId, p.id, { status: "paused" }),
       ]),
     ),
   ]);
   const principals = new Map<string, string>();
   for (const user of users ?? []) principals.set(user.id, user.displayName);
-  for (const account of accounts ?? [])
-    principals.set(account.id, account.name);
+  for (const account of accounts ?? []) principals.set(account.id, account.name);
   const now = new Date();
   const found = executions(
     uniqueTasks(taskLists),
@@ -122,18 +102,14 @@ async function Content({ params }: Pick<Props, "params">) {
       agents: new Map((agents ?? []).map((a) => [a.id, a.name])),
       principals,
       workflows: new Map(
-        (kairos?.workflows ?? []).map((w) => [
-          w.id,
-          { name: w.name, projectId: w.projectId },
-        ]),
+        (kairos?.workflows ?? []).map((w) => [w.id, { name: w.name, projectId: w.projectId }]),
       ),
     },
     now,
   );
   const project = (projectId: string) =>
     `${config.irisUrl}/orgs/${organizationId}/projects/${projectId}`;
-  const taskLink = (task: TaskRow) =>
-    `${project(task.project.id)}/tasks/${task.id}`;
+  const taskLink = (task: TaskRow) => `${project(task.project.id)}/tasks/${task.id}`;
 
   return (
     <div className="space-y-6">
@@ -163,25 +139,20 @@ async function Content({ params }: Pick<Props, "params">) {
             value: String(found.succeededThisWeek),
             Icon: CheckCircleIcon,
           },
-          {
-            label: "Failed this week",
-            value: String(found.failed.length),
-            Icon: AlertIcon,
-          },
+          { label: "Failed this week", value: String(found.failed.length), Icon: AlertIcon },
         ]}
       />
 
       <Attention items={executionAttention(found, now)} />
       {kairos === null ? (
         <Unavailable>
-          Kairos can&apos;t be reached right now, so workflow runs aren&apos;t
-          shown.
+          Kairos can&apos;t be reached right now, so workflow runs aren&apos;t shown.
         </Unavailable>
       ) : null}
       {agents === null || users === null || accounts === null ? (
         <Unavailable>
-          Agora or Pistis can&apos;t be reached right now, so some agents and
-          people aren&apos;t named.
+          Agora or Pistis can&apos;t be reached right now, so some agents and people aren&apos;t
+          named.
         </Unavailable>
       ) : null}
 
@@ -192,17 +163,13 @@ async function Content({ params }: Pick<Props, "params">) {
         {found.needsPerson.length === 0 ? (
           <Empty>Nothing waits on anyone.</Empty>
         ) : (
-          <Table
-            headings={["Task", "Project", "Agent", "Waiting for", "Since"]}
-          >
+          <Table headings={["Task", "Project", "Agent", "Waiting for", "Since"]}>
             {found.needsPerson.map((task) => (
               <tr key={task.id}>
                 <Cell>
                   <OutLink href={taskLink(task)}>{task.title}</OutLink>
                   {task.subtask ? (
-                    <span className="mt-1 block text-xs text-zinc-500">
-                      A subtask
-                    </span>
+                    <span className="mt-1 block text-xs text-zinc-500">A subtask</span>
                   ) : null}
                 </Cell>
                 <Cell muted>{task.project.name}</Cell>
@@ -212,9 +179,7 @@ async function Content({ params }: Pick<Props, "params">) {
                     {task.status === "paused" ? "A budget" : "A review"}
                   </ToneChip>
                   {task.pausedFor ? (
-                    <span className="mt-1 block text-xs text-zinc-500">
-                      {task.pausedFor}
-                    </span>
+                    <span className="mt-1 block text-xs text-zinc-500">{task.pausedFor}</span>
                   ) : null}
                 </Cell>
                 <Cell muted>{shortDate(task.since)}</Cell>
@@ -231,16 +196,7 @@ async function Content({ params }: Pick<Props, "params">) {
         {found.going.length + found.runs.length === 0 ? (
           <Empty>Nothing is going on right now.</Empty>
         ) : (
-          <Table
-            headings={[
-              "What",
-              "Project",
-              "Agent or step",
-              "Started by",
-              "State",
-              "Started",
-            ]}
-          >
+          <Table headings={["What", "Project", "Agent or step", "Started by", "State", "Started"]}>
             {found.going.map((task) => (
               <tr key={task.id}>
                 <Cell>
@@ -272,9 +228,7 @@ async function Content({ params }: Pick<Props, "params">) {
             {found.runs.map((run) => (
               <tr key={run.id}>
                 <Cell>
-                  <OutLink
-                    href={`${project(run.project.id)}/workflows/${run.workflowId}/runs/${run.id}`}
-                  >
+                  <OutLink href={`${project(run.project.id)}/workflows/${run.workflowId}/runs/${run.id}`}>
                     {run.workflow}
                   </OutLink>
                   <span className="mt-1 block text-xs text-zinc-500">
@@ -282,12 +236,8 @@ async function Content({ params }: Pick<Props, "params">) {
                   </span>
                 </Cell>
                 <Cell muted>{run.project.name}</Cell>
-                <Cell>
-                  {run.step ? <code className="text-xs">{run.step}</code> : "—"}
-                </Cell>
-                <Cell muted>
-                  {run.byAutomation ? "An automation" : "Someone, by hand"}
-                </Cell>
+                <Cell>{run.step ? <code className="text-xs">{run.step}</code> : "—"}</Cell>
+                <Cell muted>{run.byAutomation ? "An automation" : "Someone, by hand"}</Cell>
                 <Cell>
                   <ToneChip tone="info">Running</ToneChip>
                 </Cell>
@@ -311,9 +261,7 @@ async function Content({ params }: Pick<Props, "params">) {
                 <Cell>
                   <OutLink href={taskLink(task)}>{task.title}</OutLink>
                   {task.attempt > 1 ? (
-                    <span className="mt-1 block text-xs text-zinc-500">
-                      Attempt {task.attempt}
-                    </span>
+                    <span className="mt-1 block text-xs text-zinc-500">Attempt {task.attempt}</span>
                   ) : null}
                 </Cell>
                 <Cell muted>{task.project.name}</Cell>
@@ -327,8 +275,8 @@ async function Content({ params }: Pick<Props, "params">) {
       </Panel>
 
       <p className="text-sm text-zinc-500">
-        Counted from each project&apos;s newest 100 tasks, plus every task
-        waiting for a review or paused.
+        Counted from each project&apos;s newest 100 tasks, plus every task waiting for a review or
+        paused.
       </p>
     </div>
   );

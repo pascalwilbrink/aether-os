@@ -45,11 +45,7 @@ export function RoleForm({
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          disabled={pending}
-          className={secondaryButtonClass}
-        >
+        <button type="submit" disabled={pending} className={secondaryButtonClass}>
           {pending ? "Saving…" : "Change"}
         </button>
       </div>
@@ -92,12 +88,7 @@ export function GrantForm({
       ) : (
         <label className="block min-w-56 flex-1 text-sm">
           Who
-          <select
-            name="subject"
-            required
-            defaultValue=""
-            className={inputClass}
-          >
+          <select name="subject" required defaultValue="" className={inputClass}>
             <option value="" disabled>
               Choose someone
             </option>
@@ -111,11 +102,7 @@ export function GrantForm({
       )}
       <label className="block text-sm">
         Role
-        <select
-          name="role"
-          defaultValue={defaultRole}
-          className={`${inputClass} w-36`}
-        >
+        <select name="role" defaultValue={defaultRole} className={`${inputClass} w-36`}>
           {roles.map(({ role, label, hint }) => (
             <option key={role} value={role} title={hint}>
               {label}

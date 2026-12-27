@@ -29,10 +29,7 @@ export async function createCouncilAction(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    orgPath(organizationId, "/councils"),
-  );
+  const { accessToken } = await requireAdmin(organizationId, orgPath(organizationId, "/councils"));
   const values = valuesOf(form);
   const name = textOf(form, "name");
   const key = textOf(form, "key");
@@ -71,33 +68,20 @@ export async function createCouncilVersionAction(
   form: FormData,
 ): Promise<CouncilFormState> {
   const path = councilPath(organizationId, councilId);
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    `${path}?tab=versions`,
-  );
+  const { accessToken } = await requireAdmin(organizationId, `${path}?tab=versions`);
   const values = valuesOf(form);
   const parsed = councilVersionFromForm(values.text);
   if ("error" in parsed) return { error: parsed.error, values };
   const publish = values.text.publish === "on";
   let created;
   try {
-    created = await createCouncilVersion(
-      accessToken,
-      organizationId,
-      councilId,
-      parsed.request,
-    );
+    created = await createCouncilVersion(accessToken, organizationId, councilId, parsed.request);
   } catch (error) {
     return { error: messageOf(error), values };
   }
   if (publish) {
     try {
-      await publishCouncilVersion(
-        accessToken,
-        organizationId,
-        councilId,
-        created.id,
-      );
+      await publishCouncilVersion(accessToken, organizationId, councilId, created.id);
     } catch (error) {
       revalidatePath(path);
       return {
@@ -121,17 +105,9 @@ export async function publishCouncilVersionAction(
   versionId: string,
 ): Promise<FormState> {
   const path = councilPath(organizationId, councilId);
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    `${path}?tab=versions`,
-  );
+  const { accessToken } = await requireAdmin(organizationId, `${path}?tab=versions`);
   try {
-    await publishCouncilVersion(
-      accessToken,
-      organizationId,
-      councilId,
-      versionId,
-    );
+    await publishCouncilVersion(accessToken, organizationId, councilId, versionId);
   } catch (error) {
     return { error: messageOf(error) };
   }

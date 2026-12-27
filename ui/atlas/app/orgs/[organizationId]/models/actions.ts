@@ -6,11 +6,7 @@ import { parseLimit } from "@/lib/budgets";
 import { isProvider, keyFromForm } from "@/lib/model-keys";
 import { ApiError } from "@/lib/api/http";
 import { messageOf } from "@/lib/api/messages";
-import {
-  deleteModelKey,
-  setModelKey,
-  setOrganizationBudget,
-} from "@/lib/api/pylon";
+import { deleteModelKey, setModelKey, setOrganizationBudget } from "@/lib/api/pylon";
 import { requireAdmin } from "@/lib/auth/current";
 import { orgPath } from "@/lib/pages";
 
@@ -27,10 +23,8 @@ const pagePath = (organizationId: string) => orgPath(organizationId, "/models");
 /** Pylon's refusal in words: why it can't store keys (OpenBao) comes from Pylon itself. */
 function pylonMessage(error: unknown, forbidden: string): string {
   if (error instanceof ApiError) {
-    if (error.status === 403 && error.code !== "ORGANIZATION_SUSPENDED")
-      return forbidden;
-    if (error.code === "ORGANIZATION_SUSPENDED")
-      return "The organization is suspended.";
+    if (error.status === 403 && error.code !== "ORGANIZATION_SUSPENDED") return forbidden;
+    if (error.code === "ORGANIZATION_SUSPENDED") return "The organization is suspended.";
   }
   return messageOf(error);
 }
@@ -41,10 +35,7 @@ export async function setOrganizationBudgetAction(
   _state: NoticeFormState,
   form: FormData,
 ): Promise<NoticeFormState> {
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    pagePath(organizationId),
-  );
+  const { accessToken } = await requireAdmin(organizationId, pagePath(organizationId));
   const limit = String(form.get("limit") ?? "");
   const parsed = parseLimit(limit);
   if ("error" in parsed) return { error: parsed.error, limit };
@@ -52,17 +43,12 @@ export async function setOrganizationBudgetAction(
     await setOrganizationBudget(accessToken, organizationId, parsed.limitUsd);
   } catch (error) {
     return {
-      error: pylonMessage(
-        error,
-        "Only the organization's owners and admins set its budget.",
-      ),
+      error: pylonMessage(error, "Only the organization's owners and admins set its budget."),
       limit,
     };
   }
   revalidatePath(pagePath(organizationId));
-  return {
-    notice: parsed.limitUsd === null ? "The limit is removed." : "Saved.",
-  };
+  return { notice: parsed.limitUsd === null ? "The limit is removed." : "Saved." };
 }
 
 /** Stores (or replaces) the organization's key for a provider; it's never shown again. */
@@ -72,10 +58,7 @@ export async function setModelKeyAction(
   _state: NoticeFormState,
   form: FormData,
 ): Promise<NoticeFormState> {
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    pagePath(organizationId),
-  );
+  const { accessToken } = await requireAdmin(organizationId, pagePath(organizationId));
   if (!isProvider(provider)) return { error: "Unknown provider." };
   const key = keyFromForm(provider, {
     apiKey: String(form.get("apiKey") ?? ""),
@@ -85,17 +68,10 @@ export async function setModelKeyAction(
   try {
     await setModelKey(accessToken, organizationId, provider, key.body);
   } catch (error) {
-    return {
-      error: pylonMessage(
-        error,
-        "Only the organization's owners and admins set provider keys.",
-      ),
-    };
+    return { error: pylonMessage(error, "Only the organization's owners and admins set provider keys.") };
   }
   revalidatePath(pagePath(organizationId));
-  return {
-    notice: "Saved. The key is stored securely and won't be shown again.",
-  };
+  return { notice: "Saved. The key is stored securely and won't be shown again." };
 }
 
 /** Removes the organization's key for a provider: its calls use the platform's, or an agent's own. */
@@ -103,20 +79,12 @@ export async function deleteModelKeyAction(
   organizationId: string,
   provider: string,
 ): Promise<{ error?: string }> {
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    pagePath(organizationId),
-  );
+  const { accessToken } = await requireAdmin(organizationId, pagePath(organizationId));
   if (!isProvider(provider)) return { error: "Unknown provider." };
   try {
     await deleteModelKey(accessToken, organizationId, provider);
   } catch (error) {
-    return {
-      error: pylonMessage(
-        error,
-        "Only the organization's owners and admins remove provider keys.",
-      ),
-    };
+    return { error: pylonMessage(error, "Only the organization's owners and admins remove provider keys.") };
   }
   revalidatePath(pagePath(organizationId));
   return {};

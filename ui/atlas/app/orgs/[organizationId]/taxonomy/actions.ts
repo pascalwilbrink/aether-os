@@ -25,8 +25,7 @@ const changed = (organizationId: string): FormState => {
 };
 
 const token = async (organizationId: string) =>
-  (await requireAdmin(organizationId, orgPath(organizationId, "/taxonomy")))
-    .accessToken;
+  (await requireAdmin(organizationId, orgPath(organizationId, "/taxonomy"))).accessToken;
 
 const categoryFrom = (form: FormData) => ({
   name: textOf(form, "name"),
@@ -41,8 +40,7 @@ export async function createCategoryAction(
 ): Promise<FormState> {
   const accessToken = await token(organizationId);
   const body = categoryFrom(form);
-  if (!body.name)
-    return { error: "Give the category a name.", values: valuesOf(form) };
+  if (!body.name) return { error: "Give the category a name.", values: valuesOf(form) };
   try {
     await createKnowledgeCategory(accessToken, organizationId, body);
   } catch (error) {
@@ -60,16 +58,9 @@ export async function updateCategoryAction(
 ): Promise<FormState> {
   const accessToken = await token(organizationId);
   const body = categoryFrom(form);
-  if (!body.name)
-    return { error: "Give the category a name.", values: valuesOf(form) };
+  if (!body.name) return { error: "Give the category a name.", values: valuesOf(form) };
   try {
-    await updateKnowledgeCategory(
-      accessToken,
-      organizationId,
-      categoryId,
-      body,
-      version,
-    );
+    await updateKnowledgeCategory(accessToken, organizationId, categoryId, body, version);
   } catch (error) {
     return { error: messageOf(error), values: valuesOf(form) };
   }
@@ -83,12 +74,7 @@ export async function deleteCategoryAction(
 ): Promise<FormState> {
   const accessToken = await token(organizationId);
   try {
-    await deleteKnowledgeCategory(
-      accessToken,
-      organizationId,
-      categoryId,
-      version,
-    );
+    await deleteKnowledgeCategory(accessToken, organizationId, categoryId, version);
   } catch (error) {
     return { error: messageOf(error) };
   }
@@ -107,19 +93,9 @@ export async function setSchemaAction(
   if ("error" in result) return { error: result.error };
   try {
     if (result.fields.length === 0) {
-      await deleteKnowledgeTypeSchema(
-        accessToken,
-        organizationId,
-        knowledgeType,
-      );
+      await deleteKnowledgeTypeSchema(accessToken, organizationId, knowledgeType);
     } else {
-      await setKnowledgeTypeSchema(
-        accessToken,
-        organizationId,
-        knowledgeType,
-        result.fields,
-        version,
-      );
+      await setKnowledgeTypeSchema(accessToken, organizationId, knowledgeType, result.fields, version);
     }
   } catch (error) {
     return { error: messageOf(error) };

@@ -49,9 +49,7 @@ export function PlacementForm({
         <select
           value={shown.departmentId ?? ""}
           disabled={disabled}
-          onChange={(event) =>
-            change({ departmentId: event.target.value || null })
-          }
+          onChange={(event) => change({ departmentId: event.target.value || null })}
           className={FIELD}
         >
           <option value="">No department</option>
@@ -78,9 +76,7 @@ export function PlacementForm({
                   disabled={pending}
                   aria-label={`Take the agent out of ${name}`}
                   onClick={() =>
-                    change({
-                      teamIds: shown.teamIds.filter((team) => team !== id),
-                    })
+                    change({ teamIds: shown.teamIds.filter((team) => team !== id) })
                   }
                   className="-mr-1 rounded p-0.5 text-zinc-400 hover:text-zinc-900 disabled:opacity-50 dark:hover:text-zinc-100"
                 >
@@ -116,9 +112,7 @@ export function PlacementForm({
           ) : null}
           {members.length === 0 && (!editable || others.length === 0) ? (
             <p className="text-sm text-zinc-500">
-              {teams.length === 0
-                ? "The organization has no teams."
-                : "In no team."}
+              {teams.length === 0 ? "The organization has no teams." : "In no team."}
             </p>
           ) : null}
         </div>

@@ -19,23 +19,14 @@ describe("toolServerFromForm", () => {
         auth: { type: "none" },
       },
     });
-    expect(
-      toolServerFromForm({ ...base, authType: "header" }, { creating: true }),
-    ).toMatchObject({
+    expect(toolServerFromForm({ ...base, authType: "header" }, { creating: true })).toMatchObject({
       body: { auth: { type: "header", headerName: "Authorization" } },
     });
     expect(
-      toolServerFromForm(
-        { ...base, authType: "header", headerName: "X-Api-Key" },
-        { creating: true },
-      ),
-    ).toMatchObject({
-      body: { auth: { type: "header", headerName: "X-Api-Key" } },
-    });
+      toolServerFromForm({ ...base, authType: "header", headerName: "X-Api-Key" }, { creating: true }),
+    ).toMatchObject({ body: { auth: { type: "header", headerName: "X-Api-Key" } } });
     // Editing keeps the name: it isn't checked.
-    expect(
-      toolServerFromForm({ ...base, name: "" }, { creating: false }),
-    ).toMatchObject({
+    expect(toolServerFromForm({ ...base, name: "" }, { creating: false })).toMatchObject({
       body: { url: base.url.trim() },
     });
   });
@@ -43,10 +34,7 @@ describe("toolServerFromForm", () => {
   it.each([
     [{ ...base, name: "1docs" }, "A name is lowercase letters"],
     [{ ...base, name: "my_docs" }, "A name is lowercase letters"],
-    [
-      { ...base, url: "tools.example.com" },
-      "The URL is the server's MCP endpoint",
-    ],
+    [{ ...base, url: "tools.example.com" }, "The URL is the server's MCP endpoint"],
     [{ ...base, url: "https://" }, "isn't a URL"],
     [{ ...base, authType: "magic" }, "Choose how Aether-os signs in"],
     [{ ...base, authType: "header", headerName: "X Api" }, "A header name is"],
@@ -58,11 +46,7 @@ describe("toolServerFromForm", () => {
 
 describe("credentialFromForm", () => {
   it("takes a whole credential", () => {
-    expect(credentialFromForm(" Bearer abcdefgh ")).toEqual({
-      value: "Bearer abcdefgh",
-    });
-    expect(credentialFromForm("short")).toMatchObject({
-      error: expect.stringContaining("whole credential"),
-    });
+    expect(credentialFromForm(" Bearer abcdefgh ")).toEqual({ value: "Bearer abcdefgh" });
+    expect(credentialFromForm("short")).toMatchObject({ error: expect.stringContaining("whole credential") });
   });
 });

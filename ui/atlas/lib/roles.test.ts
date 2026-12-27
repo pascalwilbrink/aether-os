@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  areaOf,
-  permissionCounts,
-  permissionGroups,
-  roleHolders,
-} from "./roles";
+import { areaOf, permissionCounts, permissionGroups, roleHolders } from "./roles";
 
-const permission = (
-  name: string,
-  scope: "organization" | "project",
-  roles: string[],
-) => ({
+const permission = (name: string, scope: "organization" | "project", roles: string[]) => ({
   name,
   scope,
   description: "",
@@ -21,25 +12,10 @@ const permission = (
 });
 
 const permissions = [
-  permission("org:read", "organization", [
-    "owner",
-    "admin",
-    "member",
-    "viewer",
-  ]),
+  permission("org:read", "organization", ["owner", "admin", "member", "viewer"]),
   permission("org:audit:read", "organization", ["owner", "admin"]),
-  permission("agent:read", "organization", [
-    "owner",
-    "admin",
-    "member",
-    "viewer",
-  ]),
-  permission("org:knowledge:read", "organization", [
-    "owner",
-    "admin",
-    "member",
-    "viewer",
-  ]),
+  permission("agent:read", "organization", ["owner", "admin", "member", "viewer"]),
+  permission("org:knowledge:read", "organization", ["owner", "admin", "member", "viewer"]),
   permission("zebra:feed", "organization", ["owner"]),
   permission("task:approve", "project", ["admin", "approver"]),
   permission("task:read", "project", ["admin", "approver", "editor", "viewer"]),
@@ -65,25 +41,18 @@ describe("permissionGroups", () => {
       "zebra",
     ]);
     expect(permissionGroups(permissions, "project")).toEqual([
-      expect.objectContaining({
-        label: "Tasks",
-        permissions: [permissions[5], permissions[6]],
-      }),
+      expect.objectContaining({ label: "Tasks", permissions: [permissions[5], permissions[6]] }),
     ]);
   });
 });
 
 describe("permissionCounts", () => {
   it("counts what each role holds in a scope", () => {
-    expect(
-      permissionCounts(permissions, "organization", ["owner", "viewer"]),
-    ).toEqual({
+    expect(permissionCounts(permissions, "organization", ["owner", "viewer"])).toEqual({
       owner: 5,
       viewer: 3,
     });
-    expect(
-      permissionCounts(permissions, "project", ["approver", "viewer"]),
-    ).toEqual({
+    expect(permissionCounts(permissions, "project", ["approver", "viewer"])).toEqual({
       approver: 2,
       viewer: 1,
     });

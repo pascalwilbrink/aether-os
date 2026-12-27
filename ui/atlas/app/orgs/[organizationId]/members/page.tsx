@@ -5,11 +5,7 @@ import { loadAccess } from "@/lib/access";
 import { listServiceAccounts } from "@/lib/api/pistis";
 import { listMemberships } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
-import {
-  assignableRoles,
-  serviceAccountRows,
-  withoutAccess,
-} from "@/lib/members";
+import { assignableRoles, serviceAccountRows, withoutAccess } from "@/lib/members";
 import { orgPath } from "@/lib/pages";
 
 import { GrantForm } from "../../../components/role-forms";

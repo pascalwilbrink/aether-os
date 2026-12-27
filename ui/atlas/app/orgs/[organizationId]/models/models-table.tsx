@@ -22,20 +22,14 @@ import { FilterSelect, SearchField } from "../../../components/filters";
 const PAGE_SIZE = 15;
 
 const PROVIDER_TINT: Record<string, string> = {
-  anthropic:
-    "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300",
-  openai:
-    "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
+  anthropic: "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300",
+  openai: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300",
   google: "bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300",
-  mistral:
-    "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
+  mistral: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
   ollama: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
 };
 
-const STATUS: Record<
-  ModelRow["status"],
-  { label: string; className: string; hint: string }
-> = {
+const STATUS: Record<ModelRow["status"], { label: string; className: string; hint: string }> = {
   active: {
     label: "Available",
     className:
@@ -57,13 +51,7 @@ const STATUS: Record<
 };
 
 /** Pylon's catalogue: searched, filtered by provider and status, and paged in the browser. */
-export function ModelsTable({
-  rows,
-  agentsBase,
-}: {
-  rows: ModelRow[];
-  agentsBase: string;
-}) {
+export function ModelsTable({ rows, agentsBase }: { rows: ModelRow[]; agentsBase: string }) {
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("all");
   const [status, setStatus] = useState<ModelStatusFilter>("active");
@@ -102,9 +90,7 @@ export function ModelsTable({
         <FilterSelect
           label="Status"
           value={status}
-          onChange={reset((value: string) =>
-            setStatus(value as ModelStatusFilter),
-          )}
+          onChange={reset((value: string) => setStatus(value as ModelStatusFilter))}
           options={[
             { value: "active", label: "Available" },
             { value: "deprecated", label: "Deprecated" },
@@ -127,33 +113,21 @@ export function ModelsTable({
                 <th className="px-4 py-4 font-semibold">Context / output</th>
                 <th className="px-4 py-4 font-semibold">Price in / out</th>
                 <th className="px-4 py-4 font-semibold">Used by</th>
-                <th className="px-4 py-4 text-right font-semibold">
-                  Cost today
-                </th>
-                <th className="px-4 py-4 text-right font-semibold">
-                  This month
-                </th>
+                <th className="px-4 py-4 text-right font-semibold">Cost today</th>
+                <th className="px-4 py-4 text-right font-semibold">This month</th>
                 <th className="px-6 py-4 font-semibold">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {shown.items.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="px-6 py-12 text-center text-zinc-500"
-                  >
-                    {rows.length === 0
-                      ? "The catalogue is empty."
-                      : "No models match."}
+                  <td colSpan={8} className="px-6 py-12 text-center text-zinc-500">
+                    {rows.length === 0 ? "The catalogue is empty." : "No models match."}
                   </td>
                 </tr>
               ) : (
                 shown.items.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="hover:bg-zinc-50 dark:hover:bg-white/[0.02]"
-                  >
+                  <tr key={row.id} className="hover:bg-zinc-50 dark:hover:bg-white/[0.02]">
                     <td className="px-6 py-3.5">
                       <div className="flex items-center gap-3">
                         <span
@@ -162,9 +136,7 @@ export function ModelsTable({
                           <ChipIcon width={18} height={18} />
                         </span>
                         <div className="min-w-0">
-                          <p className="font-medium text-zinc-900 dark:text-zinc-100">
-                            {row.name}
-                          </p>
+                          <p className="font-medium text-zinc-900 dark:text-zinc-100">{row.name}</p>
                           <p className="truncate font-mono text-xs text-zinc-500">
                             {row.model}
                             {row.kind === "embedding" ? " · embeddings" : ""}
@@ -176,8 +148,7 @@ export function ModelsTable({
                       {providerLabel(row.provider)}
                     </td>
                     <td className="px-4 py-3.5 text-zinc-600 tabular-nums dark:text-zinc-300">
-                      {tokens(row.contextWindow)} /{" "}
-                      {tokens(row.maxOutputTokens)}
+                      {tokens(row.contextWindow)} / {tokens(row.maxOutputTokens)}
                     </td>
                     <td
                       className="px-4 py-3.5 text-zinc-600 tabular-nums dark:text-zinc-300"
@@ -189,9 +160,7 @@ export function ModelsTable({
                     </td>
                     <td className="px-4 py-3.5 text-zinc-600 dark:text-zinc-300">
                       {row.agents.length === 0 ? (
-                        <span className="text-zinc-400 dark:text-zinc-600">
-                          —
-                        </span>
+                        <span className="text-zinc-400 dark:text-zinc-600">—</span>
                       ) : row.agents.length === 1 ? (
                         <Link
                           href={`${agentsBase}/${row.agents[0].id}`}

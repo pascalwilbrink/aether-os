@@ -7,12 +7,7 @@
 type Status = "active" | "paused" | "archived";
 type RunStatus = "requested" | "created" | "skipped" | "rejected";
 
-export type TriggerKind =
-  | "schedule"
-  | "github.issue"
-  | "ergon.work-assigned"
-  | "hephaestus.task"
-  | "event";
+export type TriggerKind = "schedule" | "github.issue" | "ergon.work-assigned" | "hephaestus.task" | "event";
 
 interface TriggerLike {
   type: TriggerKind;
@@ -58,27 +53,17 @@ export interface Names {
   serviceAccounts: Map<string, string>;
 }
 
-export const TRIGGER_KINDS: {
-  value: TriggerKind;
-  label: string;
-  description: string;
-}[] = [
-  {
-    value: "schedule",
-    label: "Schedules",
-    description: "Fire at the times a cron expression names.",
-  },
+export const TRIGGER_KINDS: { value: TriggerKind; label: string; description: string }[] = [
+  { value: "schedule", label: "Schedules", description: "Fire at the times a cron expression names." },
   {
     value: "github.issue",
     label: "GitHub issues",
-    description:
-      "Fire on issues and comments in repositories linked to the project.",
+    description: "Fire on issues and comments in repositories linked to the project.",
   },
   {
     value: "ergon.work-assigned",
     label: "Work assigned to an agent",
-    description:
-      "Fire when an agent is made responsible for a work item in Ergon.",
+    description: "Fire when an agent is made responsible for a work item in Ergon.",
   },
   {
     value: "hephaestus.task",
@@ -88,8 +73,7 @@ export const TRIGGER_KINDS: {
   {
     value: "event",
     label: "Platform events",
-    description:
-      "Fire on an event from the catalogue that matches a condition.",
+    description: "Fire on an event from the catalogue that matches a condition.",
   },
 ];
 
@@ -108,22 +92,15 @@ export function triggerSummary(trigger: TriggerLike, names: Names): string {
       return `${str(trigger.cron) ?? "?"} (${str(trigger.timezone) ?? "UTC"})`;
     case "github.issue": {
       const label = str(trigger.label);
-      const base =
-        GITHUB_EVENTS[str(trigger.event) ?? ""] ?? "A GitHub issue event";
-      return label
-        ? `${base}${trigger.event === "github.issue.labeled" ? "" : ", labelled"} "${label}"`
-        : base;
+      const base = GITHUB_EVENTS[str(trigger.event) ?? ""] ?? "A GitHub issue event";
+      return label ? `${base}${trigger.event === "github.issue.labeled" ? "" : ", labelled"} "${label}"` : base;
     }
     case "ergon.work-assigned": {
       const agent = str(trigger.agentId);
-      return agent
-        ? `Work assigned to ${names.agents.get(agent) ?? "an agent"}`
-        : "Work assigned to any agent";
+      return agent ? `Work assigned to ${names.agents.get(agent) ?? "an agent"}` : "Work assigned to any agent";
     }
     case "hephaestus.task": {
-      const outcomes = Array.isArray(trigger.outcomes)
-        ? (trigger.outcomes as string[])
-        : [];
+      const outcomes = Array.isArray(trigger.outcomes) ? (trigger.outcomes as string[]) : [];
       const agent = str(trigger.agentId);
       return `A task ${outcomes.join(" or ") || "ended"}${agent ? ` (${names.agents.get(agent) ?? "an agent"})` : ""}`;
     }
@@ -142,28 +119,17 @@ export function actionSummary(
 ): { text: string; workflowId: string | null } {
   if (action.workflow) {
     const workflow = names.workflows.get(action.workflow.workflowId);
-    return {
-      text: `The workflow ${workflow?.name ?? "(gone)"}`,
-      workflowId: action.workflow.workflowId,
-    };
+    return { text: `The workflow ${workflow?.name ?? "(gone)"}`, workflowId: action.workflow.workflowId };
   }
   if (action.task) {
-    return {
-      text: `A task for ${names.agents.get(action.task.agentId) ?? "an agent"}: ${action.task.title}`,
-      workflowId: null,
-    };
+    return { text: `A task for ${names.agents.get(action.task.agentId) ?? "an agent"}: ${action.task.title}`, workflowId: null };
   }
   if (action.template) {
-    const version = action.template.version
-      ? `version ${action.template.version}`
-      : "its latest version";
+    const version = action.template.version ? `version ${action.template.version}` : "its latest version";
     return { text: `A task from a template (${version})`, workflowId: null };
   }
   if (trigger.type === "ergon.work-assigned") {
-    return {
-      text: "The work item's task, for the assigned agent",
-      workflowId: null,
-    };
+    return { text: "The work item's task, for the assigned agent", workflowId: null };
   }
   return { text: "—", workflowId: null };
 }
@@ -183,13 +149,7 @@ export interface TriggerRow {
   maxActiveTasks: number | null;
   needsReview: boolean;
   nextFireAt: string | null;
-  lastRun: {
-    id: string;
-    status: RunStatus;
-    at: string;
-    taskId: string | null;
-    workflowRunId: string | null;
-  } | null;
+  lastRun: { id: string; status: RunStatus; at: string; taskId: string | null; workflowRunId: string | null } | null;
   /** Its runs in the last week (of the newest loaded): started, and refused or skipped. */
   week: { started: number; rejected: number; skipped: number };
   latestRejection: { code: string; message: string; at: string } | null;
@@ -207,17 +167,9 @@ export function triggerRows(
   return automations
     .map((automation) => {
       const runs = runsOf.get(automation.id) ?? [];
-      const week = runs.filter(
-        (run) => now.getTime() - Date.parse(run.createdAt) < 7 * DAY,
-      );
-      const rejected = runs.find(
-        (run) => run.status === "rejected" && run.rejection,
-      );
-      const action = actionSummary(
-        automation.action,
-        automation.trigger,
-        names,
-      );
+      const week = runs.filter((run) => now.getTime() - Date.parse(run.createdAt) < 7 * DAY);
+      const rejected = runs.find((run) => run.status === "rejected" && run.rejection);
+      const action = actionSummary(automation.action, automation.trigger, names);
       const accountId = automation.action.serviceAccountId;
       const last = runs[0];
       return {
@@ -254,15 +206,14 @@ export function triggerRows(
             }
           : null,
         week: {
-          started: week.filter(
-            (run) => run.status === "created" || run.status === "requested",
-          ).length,
+          started: week.filter((run) => run.status === "created" || run.status === "requested").length,
           rejected: week.filter((run) => run.status === "rejected").length,
           skipped: week.filter((run) => run.status === "skipped").length,
         },
-        latestRejection: rejected?.rejection
-          ? { ...rejected.rejection, at: rejected.createdAt }
-          : null,
+        latestRejection:
+          rejected?.rejection
+            ? { ...rejected.rejection, at: rejected.createdAt }
+            : null,
         updatedAt: automation.updatedAt,
       };
     })
@@ -274,32 +225,21 @@ export function triggerRows(
     );
 }
 
-const STATUS_ORDER: Record<Status, number> = {
-  active: 0,
-  paused: 1,
-  archived: 2,
-};
+const STATUS_ORDER: Record<Status, number> = { active: 0, paused: 1, archived: 2 };
 
 /** The rows by trigger kind, in TRIGGER_KINDS' order, leaving out empty groups. */
 export const triggerGroups = (rows: TriggerRow[]) =>
-  TRIGGER_KINDS.map((kind) => ({
-    ...kind,
-    rows: rows.filter((row) => row.kind === kind.value),
-  })).filter((group) => group.rows.length > 0);
+  TRIGGER_KINDS.map((kind) => ({ ...kind, rows: rows.filter((row) => row.kind === kind.value) })).filter(
+    (group) => group.rows.length > 0,
+  );
 
-export const AUTOMATION_STATUS: Record<
-  Status,
-  { label: string; tone: "good" | "warn" | "muted" }
-> = {
+export const AUTOMATION_STATUS: Record<Status, { label: string; tone: "good" | "warn" | "muted" }> = {
   active: { label: "Active", tone: "good" },
   paused: { label: "Paused", tone: "warn" },
   archived: { label: "Archived", tone: "muted" },
 };
 
-export const RUN_STATUS: Record<
-  RunStatus,
-  { label: string; tone: "good" | "bad" | "info" | "muted" }
-> = {
+export const RUN_STATUS: Record<RunStatus, { label: string; tone: "good" | "bad" | "info" | "muted" }> = {
   requested: { label: "Sent", tone: "info" },
   created: { label: "Started", tone: "good" },
   skipped: { label: "Skipped", tone: "muted" },

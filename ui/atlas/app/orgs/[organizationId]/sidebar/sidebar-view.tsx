@@ -264,18 +264,8 @@ function Panel({
         <div
           className={`mt-1 flex ${collapsed ? "flex-col items-center gap-1" : "items-center gap-1"}`}
         >
-          <FooterLink
-            href={HELP_URL}
-            label="Help center"
-            Icon={HelpIcon}
-            collapsed={collapsed}
-          />
-          <FooterLink
-            href={SUPPORT_URL}
-            label="Support"
-            Icon={LifebuoyIcon}
-            collapsed={collapsed}
-          />
+          <FooterLink href={HELP_URL} label="Help center" Icon={HelpIcon} collapsed={collapsed} />
+          <FooterLink href={SUPPORT_URL} label="Support" Icon={LifebuoyIcon} collapsed={collapsed} />
         </div>
       </div>
     </nav>

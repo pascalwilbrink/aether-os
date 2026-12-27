@@ -12,7 +12,12 @@ import {
   updateTeam,
 } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
-import { departmentIdsOf, textOf, valuesOf, type FormState } from "@/lib/forms";
+import {
+  departmentIdsOf,
+  textOf,
+  valuesOf,
+  type FormState,
+} from "@/lib/forms";
 import { orgPath } from "@/lib/pages";
 
 // Each Server Function checks the person itself: it's its own endpoint.

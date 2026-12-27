@@ -11,11 +11,7 @@ const person = (
   role: string | null = null,
 ) => ({ id, name, email: `${id}@example.com`, role, departmentIds, userId });
 
-const member = (
-  userId: string,
-  roles: Member["roles"],
-  disabled = false,
-): Member => ({
+const member = (userId: string, roles: Member["roles"], disabled = false): Member => ({
   membershipId: `m-${userId}`,
   userId,
   name: userId,
@@ -47,10 +43,7 @@ describe("personRows", () => {
       ["Cy", { kind: "not_signed_up" }],
     ]);
     expect(rows[0].teams).toEqual([{ id: "t1", name: "Platform" }]);
-    expect(rows[1].departments.map((d) => d.name)).toEqual([
-      "Engineering",
-      "Finance",
-    ]);
+    expect(rows[1].departments.map((d) => d.name)).toEqual(["Engineering", "Finance"]);
   });
 });
 
@@ -84,20 +77,12 @@ describe("peopleTotals", () => {
 });
 
 describe("invitations", () => {
-  const pending = {
-    id: "i1",
-    role: "viewer" as const,
-    status: "pending" as const,
-    expiresAt: "2027-01-01T00:00:00Z",
-  };
+  const pending = { id: "i1", role: "viewer" as const, status: "pending" as const, expiresAt: "2027-01-01T00:00:00Z" };
   const invited = personRows(
     [
       { ...person("p4", "Di", null), invitation: pending },
       { ...person("p5", "Ed", "u5"), invitation: pending },
-      {
-        ...person("p6", "Fa", null),
-        invitation: { ...pending, status: "expired" as const },
-      },
+      { ...person("p6", "Fa", null), invitation: { ...pending, status: "expired" as const } },
     ],
     [],
     [],
@@ -114,13 +99,7 @@ describe("invitations", () => {
   });
 
   it("filters and counts them", () => {
-    expect(
-      filterPeople(invited, "", "all", "invited").map((r) => r.id),
-    ).toEqual(["p4", "p5"]);
-    expect(peopleTotals(invited)).toMatchObject({
-      people: 3,
-      signedUp: 1,
-      invited: 2,
-    });
+    expect(filterPeople(invited, "", "all", "invited").map((r) => r.id)).toEqual(["p4", "p5"]);
+    expect(peopleTotals(invited)).toMatchObject({ people: 3, signedUp: 1, invited: 2 });
   });
 });

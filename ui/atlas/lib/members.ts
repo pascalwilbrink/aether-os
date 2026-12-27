@@ -20,20 +20,12 @@ export const ORGANIZATION_ROLES: {
     label: "Admin",
     hint: "Manages the organization, its people and projects; admin in every project",
   },
-  {
-    role: "member",
-    label: "Member",
-    hint: "Works in the projects they're given",
-  },
+  { role: "member", label: "Member", hint: "Works in the projects they're given" },
   { role: "viewer", label: "Viewer", hint: "Reads, nothing more" },
 ];
 
 /** Project roles that can be granted (project admins are the organization's owners and admins). */
-export const PROJECT_ROLES: {
-  role: ProjectRole;
-  label: string;
-  hint: string;
-}[] = [
+export const PROJECT_ROLES: { role: ProjectRole; label: string; hint: string }[] = [
   {
     role: "approver",
     label: "Approver",
@@ -88,9 +80,7 @@ export function members(
 ): Member[] {
   const userById = new Map(users.map((user) => [user.id, user]));
   const personByUser = new Map(
-    persons.flatMap((person) =>
-      person.userId ? [[person.userId, person]] : [],
-    ),
+    persons.flatMap((person) => (person.userId ? [[person.userId, person]] : [])),
   );
   return memberships
     .filter((membership) => membership.subjectType === "user")
@@ -114,18 +104,13 @@ export function members(
 }
 
 /** People who've signed up (linked to a user) but have no access yet. */
-export function withoutAccess(
-  persons: Person[],
-  memberships: Membership[],
-): Person[] {
+export function withoutAccess(persons: Person[], memberships: Membership[]): Person[] {
   const memberIds = new Set(
     memberships
       .filter((membership) => membership.subjectType === "user")
       .map((membership) => membership.subject),
   );
-  return persons.filter(
-    (person) => person.userId && !memberIds.has(person.userId),
-  );
+  return persons.filter((person) => person.userId && !memberIds.has(person.userId));
 }
 
 /** Someone (or a service account) with a role in a project. */
@@ -186,8 +171,7 @@ export function grantableProjectRoles(
   subjectType: SubjectType,
   roles: OrganizationRole[],
 ): ProjectRole[] {
-  const viewerOnly =
-    roles.length > 0 && roles.every((role) => role === "viewer");
+  const viewerOnly = roles.length > 0 && roles.every((role) => role === "viewer");
   if (viewerOnly) return ["viewer"];
   return subjectType === "service_account"
     ? ["editor", "viewer"]
@@ -199,9 +183,7 @@ export const SERVICE_ACCOUNT_ROLES = ORGANIZATION_ROLES.filter(
   ({ role }) => role === "member" || role === "viewer",
 );
 
-export const isServiceAccountRole = (
-  value: unknown,
-): value is OrganizationRole =>
+export const isServiceAccountRole = (value: unknown): value is OrganizationRole =>
   SERVICE_ACCOUNT_ROLES.some((entry) => entry.role === value);
 
 /** A service account, with its organization membership if it has one. */
@@ -221,10 +203,7 @@ export function serviceAccountRows(
       .map((membership) => [membership.subject, membership]),
   );
   return accounts
-    .map((account) => ({
-      account,
-      membership: bySubject.get(account.id) ?? null,
-    }))
+    .map((account) => ({ account, membership: bySubject.get(account.id) ?? null }))
     .sort((a, b) => a.account.name.localeCompare(b.account.name));
 }
 
@@ -234,9 +213,7 @@ export function accountsWithoutProjectRole(
   grants: ProjectMembership[],
 ): ServiceAccount[] {
   const granted = new Set(
-    grants
-      .filter((g) => g.subjectType === "service_account")
-      .map((g) => g.subject),
+    grants.filter((g) => g.subjectType === "service_account").map((g) => g.subject),
   );
   return rows
     .filter(

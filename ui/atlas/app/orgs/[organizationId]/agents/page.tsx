@@ -27,10 +27,7 @@ export default function Agents({ params, searchParams }: Props) {
   );
 }
 
-async function Content({
-  params,
-  searchParams,
-}: Pick<Props, "params" | "searchParams">) {
+async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { organizationId } = await params;
   const openFactory = (await searchParams).create === "1";
   const path = orgPath(organizationId, "/agents");
@@ -43,11 +40,7 @@ async function Content({
   const versions = new Map(
     await Promise.all(
       agents.map(
-        async (agent) =>
-          [
-            agent.id,
-            await listAgentVersions(token, organizationId, agent.id),
-          ] as const,
+        async (agent) => [agent.id, await listAgentVersions(token, organizationId, agent.id)] as const,
       ),
     ),
   );
@@ -55,16 +48,8 @@ async function Content({
   const totals = agentTotals(cards);
 
   const stats = [
-    {
-      label: "Total definitions",
-      value: totals.total,
-      tone: "text-zinc-900 dark:text-zinc-50",
-    },
-    {
-      label: "Active",
-      value: totals.active,
-      tone: "text-emerald-600 dark:text-emerald-400",
-    },
+    { label: "Total definitions", value: totals.total, tone: "text-zinc-900 dark:text-zinc-50" },
+    { label: "Active", value: totals.active, tone: "text-emerald-600 dark:text-emerald-400" },
     {
       label: "Published",
       value: totals.published,
@@ -84,14 +69,8 @@ async function Content({
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-zinc-500"
-      >
-        <Link
-          href={orgPath(organizationId)}
-          className="hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
+        <Link href={orgPath(organizationId)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
           AI workforce
         </Link>
         <span className="text-zinc-300 dark:text-zinc-700">/</span>
@@ -102,13 +81,11 @@ async function Content({
         <div>
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Agents
-            <span className="text-base font-normal text-zinc-500">
-              {totals.active}
-            </span>
+            <span className="text-base font-normal text-zinc-500">{totals.active}</span>
           </h1>
           <p className="mt-2 text-zinc-500">
-            The organization&apos;s agent definitions (Agora): what each can
-            use, and whether a version is published to run.
+            The organization&apos;s agent definitions (Agora): what each can use, and whether a
+            version is published to run.
           </p>
         </div>
         <AgentFactory
@@ -127,11 +104,7 @@ async function Content({
             className="rounded-2xl border border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-[#141418]"
           >
             <p className="text-sm text-zinc-500">{stat.label}</p>
-            <p
-              className={`mt-2 text-3xl font-bold tracking-tight ${stat.tone}`}
-            >
-              {stat.value}
-            </p>
+            <p className={`mt-2 text-3xl font-bold tracking-tight ${stat.tone}`}>{stat.value}</p>
           </div>
         ))}
       </div>

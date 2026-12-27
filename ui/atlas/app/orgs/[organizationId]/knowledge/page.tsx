@@ -11,10 +11,7 @@ import {
   inputClass,
 } from "@aether-os/design";
 
-import {
-  listKnowledgeIndexing,
-  listKnowledgeResources,
-} from "@/lib/api/episteme";
+import { listKnowledgeIndexing, listKnowledgeResources } from "@/lib/api/episteme";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import {
@@ -36,12 +33,7 @@ import { loadKnowledgeDirectory } from "@/lib/knowledge-directory";
 import { orgPath } from "@/lib/pages";
 
 import { Chip } from "../../../components/chip";
-import {
-  DetailSkeleton,
-  Empty,
-  Panel,
-  StatTiles,
-} from "../../../components/detail";
+import { DetailSkeleton, Empty, Panel, StatTiles } from "../../../components/detail";
 import { reindexAction } from "./actions";
 import { ReindexButton } from "./reindex-button";
 
@@ -61,10 +53,7 @@ export default function KnowledgePage({ params, searchParams }: Props) {
   );
 }
 
-async function Content({
-  params,
-  searchParams,
-}: Pick<Props, "params" | "searchParams">) {
+async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { organizationId } = await params;
   const path = orgPath(organizationId, "/knowledge");
   const { accessToken: token } = await requireAdmin(organizationId, path);
@@ -90,15 +79,12 @@ async function Content({
         <div>
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Knowledge resources
-            <span className="text-base font-normal text-zinc-500">
-              {totals.resources}
-            </span>
+            <span className="text-base font-normal text-zinc-500">{totals.resources}</span>
           </h1>
           <p className="mt-2 max-w-3xl text-zinc-500">
-            The organization&apos;s governed knowledge (policies, procedures,
-            runbooks…): who owns it, where it applies, and whether people and
-            agents can find it. Writing, reviewing and publishing happen in
-            Iris.
+            The organization&apos;s governed knowledge (policies, procedures, runbooks…): who
+            owns it, where it applies, and whether people and agents can find it. Writing,
+            reviewing and publishing happen in Iris.
           </p>
         </div>
         <a
@@ -112,26 +98,10 @@ async function Content({
 
       <StatTiles
         stats={[
-          {
-            label: "Resources",
-            value: String(totals.resources),
-            Icon: BookIcon,
-          },
-          {
-            label: "Published",
-            value: String(totals.published),
-            Icon: CheckCircleIcon,
-          },
-          {
-            label: "In review",
-            value: String(totals.inReview),
-            Icon: ClipboardCheckIcon,
-          },
-          {
-            label: "Need attention",
-            value: String(totals.attention),
-            Icon: AlertIcon,
-          },
+          { label: "Resources", value: String(totals.resources), Icon: BookIcon },
+          { label: "Published", value: String(totals.published), Icon: CheckCircleIcon },
+          { label: "In review", value: String(totals.inReview), Icon: ClipboardCheckIcon },
+          { label: "Need attention", value: String(totals.attention), Icon: AlertIcon },
         ]}
       />
 
@@ -141,10 +111,7 @@ async function Content({
         aside={
           <div className="flex flex-wrap gap-2">
             {failed.length > 0 ? (
-              <ReindexButton
-                action={reindexAction.bind(null, organizationId, "failed")}
-                label="Index the failed again"
-              />
+              <ReindexButton action={reindexAction.bind(null, organizationId, "failed")} label="Index the failed again" />
             ) : null}
             <ReindexButton
               action={reindexAction.bind(null, organizationId, "all")}
@@ -159,19 +126,11 @@ async function Content({
         ) : (
           <ul className="divide-y divide-zinc-200 border-t border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
             {[...failed, ...pending].map((entry) => (
-              <li
-                key={entry.versionId}
-                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-6 py-3"
-              >
-                <Link
-                  href={`${path}/${entry.resource.id}`}
-                  className="font-medium hover:underline"
-                >
+              <li key={entry.versionId} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-6 py-3">
+                <Link href={`${path}/${entry.resource.id}`} className="font-medium hover:underline">
                   {entry.resource.title}
                 </Link>
-                <span className="text-xs text-zinc-500">
-                  version {entry.versionNumber}
-                </span>
+                <span className="text-xs text-zinc-500">version {entry.versionNumber}</span>
                 <span
                   className={
                     entry.indexing.status === "failed"
@@ -207,19 +166,10 @@ async function Content({
         </div>
       ) : null}
 
-      <form
-        method="get"
-        className="flex flex-wrap items-end gap-3"
-        aria-label="Filter the knowledge"
-      >
+      <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter the knowledge">
         <label className="min-w-56 flex-1 text-sm">
           Title
-          <input
-            name="q"
-            defaultValue={filter.q}
-            placeholder="Words in the title"
-            className={inputClass}
-          />
+          <input name="q" defaultValue={filter.q} placeholder="Words in the title" className={inputClass} />
         </label>
         <Select
           name="owner"
@@ -227,14 +177,8 @@ async function Content({
           value={filter.owner}
           options={[
             { value: "organization", label: "The organization" },
-            ...directory.departments.map((d) => ({
-              value: `department:${d.id}`,
-              label: d.name,
-            })),
-            ...directory.projects.map((p) => ({
-              value: `project:${p.id}`,
-              label: p.name,
-            })),
+            ...directory.departments.map((d) => ({ value: `department:${d.id}`, label: d.name })),
+            ...directory.projects.map((p) => ({ value: `project:${p.id}`, label: p.name })),
           ]}
         />
         <Select
@@ -247,59 +191,36 @@ async function Content({
           name="type"
           label="Kind"
           value={filter.type}
-          options={KNOWLEDGE_TYPES.map(({ value, label }) => ({
-            value,
-            label,
-          }))}
+          options={KNOWLEDGE_TYPES.map(({ value, label }) => ({ value, label }))}
         />
         <Select
           name="status"
           label="Status"
           value={filter.status}
-          options={RESOURCE_STATUSES.map(({ value, label }) => ({
-            value,
-            label,
-          }))}
+          options={RESOURCE_STATUSES.map(({ value, label }) => ({ value, label }))}
           anyLabel="Any but archived"
         />
         <Select
           name="steward"
           label="Steward"
           value={filter.steward}
-          options={directory.persons.map((p) => ({
-            value: p.id,
-            label: p.name,
-          }))}
+          options={directory.persons.map((p) => ({ value: p.id, label: p.name }))}
         />
         <label className="flex items-center gap-2 pb-2.5 text-sm">
-          <input
-            type="checkbox"
-            name="attention"
-            value="1"
-            defaultChecked={filter.attention}
-          />
+          <input type="checkbox" name="attention" value="1" defaultChecked={filter.attention} />
           Needs attention
         </label>
         <button type="submit" className={buttonClass}>
           Filter
         </button>
         {filtered ? (
-          <Link
-            href={path}
-            className="pb-2.5 text-sm text-zinc-500 hover:underline"
-          >
+          <Link href={path} className="pb-2.5 text-sm text-zinc-500 hover:underline">
             Clear
           </Link>
         ) : null}
       </form>
 
-      <Panel
-        title={
-          filtered
-            ? `Matching (${shown.length})`
-            : `All knowledge (${shown.length})`
-        }
-      >
+      <Panel title={filtered ? `Matching (${shown.length})` : `All knowledge (${shown.length})`}>
         {shown.length === 0 ? (
           <Empty>
             {filtered
@@ -326,23 +247,13 @@ async function Content({
                     </Link>
                     <Chip classes={status.classes}>{status.label}</Chip>
                     {resource.publishedVersion ? (
-                      <span className="text-xs text-zinc-500">
-                        v{resource.publishedVersion.number}
-                      </span>
+                      <span className="text-xs text-zinc-500">v{resource.publishedVersion.number}</span>
                     ) : null}
-                    {indexing ? (
-                      <Chip classes={indexing.classes}>{indexing.label}</Chip>
-                    ) : null}
+                    {indexing ? <Chip classes={indexing.classes}>{indexing.label}</Chip> : null}
                     {resource.openVersion ? (
-                      <Chip
-                        classes={
-                          versionState(resource.openVersion.state).classes
-                        }
-                      >
+                      <Chip classes={versionState(resource.openVersion.state).classes}>
                         v{resource.openVersion.number}{" "}
-                        {versionState(
-                          resource.openVersion.state,
-                        ).label.toLowerCase()}
+                        {versionState(resource.openVersion.state).label.toLowerCase()}
                       </Chip>
                     ) : null}
                   </div>

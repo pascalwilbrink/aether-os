@@ -29,11 +29,7 @@ export function NewProjectForm({
 
   return (
     // Keyed on the refused values, so the fields start from them after React resets the form.
-    <form
-      key={JSON.stringify(state.values ?? null)}
-      action={run}
-      className="space-y-3"
-    >
+    <form key={JSON.stringify(state.values ?? null)} action={run} className="space-y-3">
       <label className="block text-sm">
         Name
         <input
@@ -58,8 +54,8 @@ export function NewProjectForm({
           className={`${inputClass} font-mono`}
         />
         <span className="text-xs text-zinc-500">
-          Lowercase letters, digits and single dashes; unique in the
-          organization, and can&apos;t change later.
+          Lowercase letters, digits and single dashes; unique in the organization, and
+          can&apos;t change later.
         </span>
       </label>
       <label className="block text-sm">
@@ -74,11 +70,7 @@ export function NewProjectForm({
       </label>
       <label className="block text-sm">
         Department
-        <select
-          name="departmentId"
-          defaultValue={value("departmentId")}
-          className={inputClass}
-        >
+        <select name="departmentId" defaultValue={value("departmentId")} className={inputClass}>
           <option value="">None</option>
           {departments.map((department) => (
             <option key={department.id} value={department.id}>
@@ -97,8 +89,8 @@ export function NewProjectForm({
         <span>
           Start agents on work they&apos;re made responsible for
           <span className="block text-xs text-zinc-500">
-            An automation, changed later in Iris; what agents produce waits for
-            a person&apos;s approval.
+            An automation, changed later in Iris; what agents produce waits for a
+            person&apos;s approval.
           </span>
         </span>
       </label>

@@ -27,9 +27,7 @@ export function PageHeader({
         <div>
           <h1 className="text-2xl font-semibold">{title}</h1>
           {description ? (
-            <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-              {description}
-            </p>
+            <p className="mt-1 text-zinc-600 dark:text-zinc-400">{description}</p>
           ) : null}
         </div>
         {children ? <div className="flex gap-2">{children}</div> : null}
@@ -93,9 +91,7 @@ export function LinkList({
           >
             <span className="font-medium">{item.label}</span>
             {item.detail ? (
-              <span className="text-right text-sm text-zinc-500">
-                {item.detail}
-              </span>
+              <span className="text-right text-sm text-zinc-500">{item.detail}</span>
             ) : null}
           </Link>
         </li>

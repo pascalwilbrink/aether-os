@@ -20,9 +20,7 @@ const server = (
   description: "",
   url: `https://${name}.example/mcp`,
   auth: { type: auth, headerName: auth === "header" ? "X-Api-Key" : null },
-  credential: credential
-    ? { hint: "…abcd", updatedAt: "2026-12-01T00:00:00Z" }
-    : null,
+  credential: credential ? { hint: "…abcd", updatedAt: "2026-12-01T00:00:00Z" } : null,
 });
 
 const agents: AgentCapabilities[] = [
@@ -57,48 +55,22 @@ const servers = toolServerRows(
 );
 const skills = skillRows(
   [
-    {
-      id: "k2",
-      name: "old",
-      description: "",
-      status: "archived",
-      latestVersion: 2,
-    },
-    {
-      id: "k1",
-      name: "testing",
-      description: "",
-      status: "active",
-      latestVersion: 3,
-    },
+    { id: "k2", name: "old", description: "", status: "archived", latestVersion: 2 },
+    { id: "k1", name: "testing", description: "", status: "active", latestVersion: 3 },
   ],
   agents,
 );
 
 describe("toolServerRows", () => {
   it("names who signs in how, the credential's state and the agents using it", () => {
-    expect(
-      servers.map((s) => [s.name, s.auth, s.credential, s.usedBy]),
-    ).toEqual([
-      [
-        "github",
-        "A credential in X-Api-Key",
-        "missing",
-        [{ id: "a1", name: "Builder", tools: ["create_issue"] }],
-      ],
-      [
-        "seshat",
-        "The task's own token",
-        "not-needed",
-        [{ id: "a1", name: "Builder", tools: null }],
-      ],
+    expect(servers.map((s) => [s.name, s.auth, s.credential, s.usedBy])).toEqual([
+      ["github", "A credential in X-Api-Key", "missing", [{ id: "a1", name: "Builder", tools: ["create_issue"] }]],
+      ["seshat", "The task's own token", "not-needed", [{ id: "a1", name: "Builder", tools: null }]],
     ]);
   });
 
   it("knows a header credential that's set", () => {
-    expect(
-      toolServerRows([server("s1", "x", "header", true)], [])[0],
-    ).toMatchObject({
+    expect(toolServerRows([server("s1", "x", "header", true)], [])[0]).toMatchObject({
       credential: "set",
       hint: "…abcd",
     });
@@ -115,19 +87,8 @@ describe("missingToolServers", () => {
 
 describe("skillRows", () => {
   it("puts active skills first and marks pins behind the latest", () => {
-    expect(
-      skills.map((s) => [
-        s.name,
-        s.usedBy.map((u) => [u.name, u.version, u.behind]),
-      ]),
-    ).toEqual([
-      [
-        "testing",
-        [
-          ["Builder", "1", true],
-          ["Reviewer", "3", false],
-        ],
-      ],
+    expect(skills.map((s) => [s.name, s.usedBy.map((u) => [u.name, u.version, u.behind])])).toEqual([
+      ["testing", [["Builder", "1", true], ["Reviewer", "3", false]]],
       ["old", [["Reviewer", "2", false]]],
     ]);
   });
@@ -135,13 +96,7 @@ describe("skillRows", () => {
 
 describe("capabilityAttention and totals", () => {
   it("says what needs looking at", () => {
-    expect(
-      capabilityAttention(
-        servers,
-        missingToolServers(servers, agents),
-        skills,
-      ).map((a) => a.text),
-    ).toEqual([
+    expect(capabilityAttention(servers, missingToolServers(servers, agents), skills).map((a) => a.text)).toEqual([
       "github needs a credential: its tools fail for Builder.",
       "Builder names a tool server gone that no longer exists.",
       "old is archived, but Reviewer still pins it.",

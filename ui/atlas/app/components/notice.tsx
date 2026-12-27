@@ -20,9 +20,7 @@ export function Notice({ error }: { error: string | undefined }) {
       className="mb-6 rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200"
     >
       {MESSAGES[error] ??
-        (error.includes(" ")
-          ? error
-          : "Something went wrong. Please try again.")}
+        (error.includes(" ") ? error : "Something went wrong. Please try again.")}
     </p>
   );
 }

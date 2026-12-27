@@ -1,21 +1,13 @@
 import "server-only";
 
-import {
-  listDepartments,
-  listPersons,
-  listProjects,
-  listTeams,
-} from "./api/polis";
+import { listDepartments, listPersons, listProjects, listTeams } from "./api/polis";
 import type { Owner } from "./governance";
 
 /**
  * Polis's people, departments, teams and projects, to name a resource's
  * owner, stewards and scopes, and to choose new ones.
  */
-export async function loadKnowledgeDirectory(
-  token: string,
-  organizationId: string,
-) {
+export async function loadKnowledgeDirectory(token: string, organizationId: string) {
   const [persons, departments, teams, projects] = await Promise.all([
     listPersons(token, organizationId),
     listDepartments(token, organizationId),
@@ -52,6 +44,4 @@ export async function loadKnowledgeDirectory(
   };
 }
 
-export type KnowledgeDirectory = Awaited<
-  ReturnType<typeof loadKnowledgeDirectory>
->;
+export type KnowledgeDirectory = Awaited<ReturnType<typeof loadKnowledgeDirectory>>;

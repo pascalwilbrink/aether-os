@@ -65,10 +65,7 @@ export default function TeamPage({ params, searchParams }: Props) {
   );
 }
 
-async function Content({
-  params,
-  searchParams,
-}: Pick<Props, "params" | "searchParams">) {
+async function Content({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { organizationId, teamId } = await params;
   const tab = tabFrom(TEAM_TABS, (await searchParams).tab);
   const base = orgPath(organizationId, `/teams/${teamId}`);
@@ -101,19 +98,13 @@ async function Content({
     .filter((person): person is Person => person !== undefined)
     .sort((a, b) => a.name.localeCompare(b.name));
   const memberIds = new Set(members.map((member) => member.personId));
-  const teamDepartments = departments.filter((d) =>
-    team.departmentIds.includes(d.id),
-  );
+  const teamDepartments = departments.filter((d) => team.departmentIds.includes(d.id));
   const contributions = work === null ? null : teamProjects(teamId, work);
   const unavailable = work === null ? "Ergon can't be reached" : undefined;
 
   const stats = [
     { label: "People", value: String(teamPersons.length), Icon: UsersIcon },
-    {
-      label: "Departments",
-      value: String(teamDepartments.length),
-      Icon: HierarchyIcon,
-    },
+    { label: "Departments", value: String(teamDepartments.length), Icon: HierarchyIcon },
     {
       label: "Projects",
       value: contributions === null ? "—" : String(contributions.length),
@@ -123,9 +114,7 @@ async function Content({
     {
       label: "Open work items",
       value:
-        contributions === null
-          ? "—"
-          : String(contributions.reduce((sum, p) => sum + p.open, 0)),
+        contributions === null ? "—" : String(contributions.reduce((sum, p) => sum + p.open, 0)),
       title: unavailable,
       Icon: CheckCircleIcon,
     },
@@ -175,8 +164,8 @@ async function Content({
               <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-800">
                 <p className="text-sm font-medium">Archive</p>
                 <p className="mt-1 mb-3 text-sm text-zinc-500">
-                  An archived team keeps its members but takes no changes, and
-                  can&apos;t be restored.
+                  An archived team keeps its members but takes no changes, and can&apos;t be
+                  restored.
                 </p>
                 <ActionButton
                   action={archiveTeamAction.bind(null, organizationId, teamId)}
@@ -209,33 +198,18 @@ async function Content({
           ) : (
             <ul className="divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {teamPersons.map((person) => (
-                <li
-                  key={person.id}
-                  className="flex items-center gap-4 px-6 py-3.5"
-                >
-                  <RowIcon
-                    icon={initials(person.name)}
-                    tint={tintOf(person.id)}
-                    round
-                  />
+                <li key={person.id} className="flex items-center gap-4 px-6 py-3.5">
+                  <RowIcon icon={initials(person.name)} tint={tintOf(person.id)} round />
                   <Link
                     href={orgPath(organizationId, `/people/${person.id}`)}
                     className="min-w-0 flex-1 hover:underline"
                   >
-                    <RowText
-                      title={person.name}
-                      detail={person.role ?? person.email}
-                    />
+                    <RowText title={person.name} detail={person.role ?? person.email} />
                   </Link>
                   {person.userId ? null : <Badge>Not signed up</Badge>}
                   {active ? (
                     <ActionButton
-                      action={removeTeamMemberAction.bind(
-                        null,
-                        organizationId,
-                        teamId,
-                        person.id,
-                      )}
+                      action={removeTeamMemberAction.bind(null, organizationId, teamId, person.id)}
                       label="Remove"
                       pendingLabel="Removing…"
                     />
@@ -248,9 +222,7 @@ async function Content({
             <div className="border-t border-zinc-200 px-6 py-5 dark:border-zinc-800">
               <AddMemberForm
                 action={addTeamMemberAction.bind(null, organizationId, teamId)}
-                candidates={persons.filter(
-                  (person) => !memberIds.has(person.id),
-                )}
+                candidates={persons.filter((person) => !memberIds.has(person.id))}
               />
             </div>
           ) : null}
@@ -269,26 +241,17 @@ async function Content({
               title="Team participants"
               description="The people working together here."
               aside={
-                active ? (
-                  <PanelLink href={`${base}?tab=members`}>
-                    Manage members
-                  </PanelLink>
-                ) : null
+                active ? <PanelLink href={`${base}?tab=members`}>Manage members</PanelLink> : null
               }
             >
               <Rows items={memberRows} empty="No one is in the team yet." />
             </Panel>
           </div>
           <div className="lg:col-span-2">
-            <Panel
-              title="Current work"
-              description="Projects this team has work in."
-            >
+            <Panel title="Current work" description="Projects this team has work in.">
               <WorkRows
                 organizationId={organizationId}
-                projects={
-                  contributions?.filter((project) => project.open > 0) ?? null
-                }
+                projects={contributions?.filter((project) => project.open > 0) ?? null}
                 empty="No open work assigned to this team."
               />
             </Panel>
@@ -309,8 +272,7 @@ function WorkRows({
   projects: TeamProject[] | null;
   empty?: string;
 }) {
-  if (projects === null)
-    return <Empty>Ergon can&apos;t be reached right now.</Empty>;
+  if (projects === null) return <Empty>Ergon can&apos;t be reached right now.</Empty>;
   return (
     <Rows
       empty={empty}

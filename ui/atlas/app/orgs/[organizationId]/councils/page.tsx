@@ -47,10 +47,7 @@ async function Content({ params }: Pick<Props, "params">) {
     await Promise.all(
       councils.map(
         async (council) =>
-          [
-            council.id,
-            await listCouncilVersions(token, organizationId, council.id),
-          ] as const,
+          [council.id, await listCouncilVersions(token, organizationId, council.id)] as const,
       ),
     ),
   );
@@ -81,10 +78,7 @@ async function Content({ params }: Pick<Props, "params">) {
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-zinc-500"
-      >
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-zinc-500">
         <Link
           href={orgPath(organizationId, "/agents")}
           className="hover:text-zinc-900 dark:hover:text-zinc-100"
@@ -99,13 +93,11 @@ async function Content({ params }: Pick<Props, "params">) {
         <div>
           <h1 className="flex items-baseline gap-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Councils
-            <span className="text-base font-normal text-zinc-500">
-              {totals.active}
-            </span>
+            <span className="text-base font-normal text-zinc-500">{totals.active}</span>
           </h1>
           <p className="mt-2 text-zinc-500">
-            Teams of agents (Agora): a facilitator and members who deliberate,
-            plan and delegate together. Sessions with them start in Iris.
+            Teams of agents (Agora): a facilitator and members who deliberate, plan and delegate
+            together. Sessions with them start in Iris.
           </p>
         </div>
         <CreateDialog
@@ -113,9 +105,7 @@ async function Content({ params }: Pick<Props, "params">) {
           title="New council"
           description="Name it and say what it's for; its facilitator and members come in its first version."
         >
-          <NewCouncilForm
-            action={createCouncilAction.bind(null, organizationId)}
-          />
+          <NewCouncilForm action={createCouncilAction.bind(null, organizationId)} />
         </CreateDialog>
       </header>
 
@@ -131,9 +121,7 @@ async function Content({ params }: Pick<Props, "params">) {
             </span>
             <div>
               <p className="text-sm text-zinc-500">{label}</p>
-              <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                {value}
-              </p>
+              <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{value}</p>
             </div>
           </div>
         ))}

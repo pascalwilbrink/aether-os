@@ -22,11 +22,7 @@ export async function reindexAction(
   const path = orgPath(organizationId, "/knowledge");
   const { accessToken } = await requireAdmin(organizationId, path);
   try {
-    const { requested, truncated } = await reindexKnowledge(
-      accessToken,
-      organizationId,
-      only,
-    );
+    const { requested, truncated } = await reindexKnowledge(accessToken, organizationId, only);
     revalidatePath(path, "layout");
     return {
       message:
@@ -46,17 +42,9 @@ export async function reindexResourceAction(
   version: number,
 ): Promise<ReindexState> {
   const path = orgPath(organizationId, "/knowledge");
-  const { accessToken } = await requireAdmin(
-    organizationId,
-    `${path}/${resourceId}`,
-  );
+  const { accessToken } = await requireAdmin(organizationId, `${path}/${resourceId}`);
   try {
-    await reindexKnowledgeResource(
-      accessToken,
-      organizationId,
-      resourceId,
-      version,
-    );
+    await reindexKnowledgeResource(accessToken, organizationId, resourceId, version);
     revalidatePath(path, "layout");
     return { message: "Asked Seshat to index it again." };
   } catch (error) {

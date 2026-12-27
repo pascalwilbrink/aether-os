@@ -14,36 +14,21 @@ import { call } from "./http";
 export type ToolServer = components["schemas"]["ToolServerResponse"];
 export type ToolSummary = components["schemas"]["ToolDescription"];
 
-const toolServersOf = (organizationId: string) =>
-  `/v1/organizations/${organizationId}/tool-servers`;
+const toolServersOf = (organizationId: string) => `/v1/organizations/${organizationId}/tool-servers`;
 
 export const listToolServers = (token: string, organizationId: string) =>
-  call<{ items: ToolServer[] }>(
-    config.hephaestusUrl,
-    toolServersOf(organizationId),
-    token,
-  ).then((list) => list.items);
-
-export const getToolServer = (
-  token: string,
-  organizationId: string,
-  toolServerId: string,
-) =>
-  call<ToolServer>(
-    config.hephaestusUrl,
-    `${toolServersOf(organizationId)}/${toolServerId}`,
-    token,
+  call<{ items: ToolServer[] }>(config.hephaestusUrl, toolServersOf(organizationId), token).then(
+    (list) => list.items,
   );
+
+export const getToolServer = (token: string, organizationId: string, toolServerId: string) =>
+  call<ToolServer>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}`, token);
 
 export const createToolServer = (
   token: string,
   organizationId: string,
   body: components["schemas"]["CreateToolServerRequest"],
-) =>
-  call<ToolServer>(config.hephaestusUrl, toolServersOf(organizationId), token, {
-    method: "POST",
-    body,
-  });
+) => call<ToolServer>(config.hephaestusUrl, toolServersOf(organizationId), token, { method: "POST", body });
 
 /** Its description, URL and authentication (the name stays); a new URL or authentication drops its credential. */
 export const updateToolServer = (
@@ -52,29 +37,15 @@ export const updateToolServer = (
   toolServerId: string,
   body: components["schemas"]["UpdateToolServerRequest"],
 ) =>
-  call<ToolServer>(
-    config.hephaestusUrl,
-    `${toolServersOf(organizationId)}/${toolServerId}`,
-    token,
-    {
-      method: "PUT",
-      body,
-    },
-  );
+  call<ToolServer>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}`, token, {
+    method: "PUT",
+    body,
+  });
 
-export const deleteToolServer = (
-  token: string,
-  organizationId: string,
-  toolServerId: string,
-) =>
-  call<void>(
-    config.hephaestusUrl,
-    `${toolServersOf(organizationId)}/${toolServerId}`,
-    token,
-    {
-      method: "DELETE",
-    },
-  );
+export const deleteToolServer = (token: string, organizationId: string, toolServerId: string) =>
+  call<void>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}`, token, {
+    method: "DELETE",
+  });
 
 /** Stored in OpenBao; never returned. */
 export const setToolServerCredential = (
@@ -83,36 +54,18 @@ export const setToolServerCredential = (
   toolServerId: string,
   value: string,
 ) =>
-  call<ToolServer>(
-    config.hephaestusUrl,
-    `${toolServersOf(organizationId)}/${toolServerId}/credential`,
-    token,
-    {
-      method: "PUT",
-      body: { value },
-    },
-  );
+  call<ToolServer>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}/credential`, token, {
+    method: "PUT",
+    body: { value },
+  });
 
-export const deleteToolServerCredential = (
-  token: string,
-  organizationId: string,
-  toolServerId: string,
-) =>
-  call<void>(
-    config.hephaestusUrl,
-    `${toolServersOf(organizationId)}/${toolServerId}/credential`,
-    token,
-    {
-      method: "DELETE",
-    },
-  );
+export const deleteToolServerCredential = (token: string, organizationId: string, toolServerId: string) =>
+  call<void>(config.hephaestusUrl, `${toolServersOf(organizationId)}/${toolServerId}/credential`, token, {
+    method: "DELETE",
+  });
 
 /** What the server offers now (Hephaestus connects to it, so it can be slow or fail). */
-export const listToolServerTools = (
-  token: string,
-  organizationId: string,
-  toolServerId: string,
-) =>
+export const listToolServerTools = (token: string, organizationId: string, toolServerId: string) =>
   call<{ items: ToolSummary[] }>(
     config.hephaestusUrl,
     `${toolServersOf(organizationId)}/${toolServerId}/tools`,

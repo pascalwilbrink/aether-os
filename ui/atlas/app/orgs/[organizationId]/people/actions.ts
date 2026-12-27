@@ -42,10 +42,7 @@ export async function createPersonAction(
   // Invited with it when "Invite them" is checked (Polis takes it only on create).
   let invitation: PersonRequest["invitation"];
   if (form.get("invite") === "on") {
-    const parsed = invitationFrom(
-      textOf(form, "invitationRole"),
-      textOf(form, "invitationDays"),
-    );
+    const parsed = invitationFrom(textOf(form, "invitationRole"), textOf(form, "invitationDays"));
     if ("error" in parsed) {
       return { error: parsed.error, values: valuesOf(form) };
     }
@@ -53,12 +50,7 @@ export async function createPersonAction(
   }
   let id: string;
   try {
-    id = (
-      await createPerson(accessToken, organizationId, {
-        ...personOf(form),
-        invitation,
-      })
-    ).id;
+    id = (await createPerson(accessToken, organizationId, { ...personOf(form), invitation })).id;
   } catch (error) {
     return { error: messageOf(error), values: valuesOf(form) };
   }

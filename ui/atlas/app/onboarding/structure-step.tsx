@@ -84,12 +84,7 @@ export function StructureStep({
         onAdd={() =>
           setTeams([
             ...teams,
-            {
-              key: newKey("team", teams),
-              name: "",
-              slug: "",
-              departmentKeys: [],
-            },
+            { key: newKey("team", teams), name: "", slug: "", departmentKeys: [] },
           ])
         }
         extra={(team, change) => (
@@ -164,9 +159,7 @@ function Rows<T extends DepartmentRow>({
                   disabled={fixed}
                   aria-label={`Remove ${row.name || `${what} ${index + 1}`}`}
                   title={fixed ? "Created already" : undefined}
-                  onClick={() =>
-                    onChange(rows.filter((r) => r.key !== row.key))
-                  }
+                  onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
                   className="mt-2 rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-30 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 >
                   <CloseIcon width={18} height={18} />

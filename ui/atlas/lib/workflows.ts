@@ -4,14 +4,7 @@
  * failed lately) and what needs attention. Tested (`workflows.test.ts`).
  */
 
-type StepType =
-  | "task"
-  | "wait"
-  | "approval"
-  | "event"
-  | "branch"
-  | "end"
-  | "work";
+type StepType = "task" | "wait" | "approval" | "event" | "branch" | "end" | "work";
 type RunStatus = "running" | "succeeded" | "failed" | "cancelled";
 
 interface WorkflowLike {
@@ -79,12 +72,7 @@ export interface WorkflowRow {
   /** The newest draft's number, waiting to be published. */
   draft: number | null;
   running: WaitingRun[];
-  lastRun: {
-    id: string;
-    status: RunStatus;
-    at: string;
-    failure: string | null;
-  } | null;
+  lastRun: { id: string; status: RunStatus; at: string; failure: string | null } | null;
   /** Runs that failed in the last week (of the newest loaded). */
   failedLately: number;
   /** Whether automations start it (some of its newest runs came from one). */
@@ -93,15 +81,7 @@ export interface WorkflowRow {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
-const STEP_ORDER: StepType[] = [
-  "task",
-  "work",
-  "approval",
-  "event",
-  "wait",
-  "branch",
-  "end",
-];
+const STEP_ORDER: StepType[] = ["task", "work", "approval", "event", "wait", "branch", "end"];
 
 const STEP_LABELS: Record<StepType, [string, string]> = {
   task: ["task", "tasks"],
@@ -115,9 +95,7 @@ const STEP_LABELS: Record<StepType, [string, string]> = {
 
 /** "3 tasks, 1 approval". */
 export const stepSummary = (types: [StepType, number][]) =>
-  types
-    .map(([type, n]) => `${n} ${STEP_LABELS[type][n === 1 ? 0 : 1]}`)
-    .join(", ");
+  types.map(([type, n]) => `${n} ${STEP_LABELS[type][n === 1 ? 0 : 1]}`).join(", ");
 
 export function workflowRows(
   workflows: WorkflowLike[],
@@ -127,18 +105,12 @@ export function workflowRows(
 ): WorkflowRow[] {
   return workflows
     .map((workflow) => {
-      const data = dataOf.get(workflow.id) ?? {
-        versions: [],
-        recent: [],
-        running: [],
-      };
+      const data = dataOf.get(workflow.id) ?? { versions: [], recent: [], running: [] };
       const byId = new Map(data.versions.map((v) => [v.id, v]));
       const published = workflow.publishedVersionId
         ? byId.get(workflow.publishedVersionId)
         : undefined;
-      const drafts = data.versions
-        .filter((v) => v.status === "draft")
-        .map((v) => v.number);
+      const drafts = data.versions.filter((v) => v.status === "draft").map((v) => v.number);
       const counts = new Map<StepType, number>();
       for (const step of Object.values(published?.definition.steps ?? {})) {
         counts.set(step.type, (counts.get(step.type) ?? 0) + 1);
@@ -148,10 +120,7 @@ export function workflowRows(
         id: workflow.id,
         name: workflow.name,
         description: workflow.description,
-        project: {
-          id: workflow.projectId,
-          name: projectNames.get(workflow.projectId) ?? "A project",
-        },
+        project: { id: workflow.projectId, name: projectNames.get(workflow.projectId) ?? "A project" },
         status: workflow.status,
         published: published
           ? {
@@ -171,10 +140,7 @@ export function workflowRows(
             versionNumber: run.workflowVersionNumber,
             stepKey: run.currentStep!,
             // Known when the run's version was among those loaded.
-            stepType:
-              byId.get(run.workflowVersionId)?.definition.steps[
-                run.currentStep!
-              ]?.type ?? null,
+            stepType: byId.get(run.workflowVersionId)?.definition.steps[run.currentStep!]?.type ?? null,
             since: run.updatedAt,
           })),
         lastRun: last
@@ -187,12 +153,9 @@ export function workflowRows(
           : null,
         failedLately: data.recent.filter(
           (run) =>
-            run.status === "failed" &&
-            now.getTime() - Date.parse(run.endedAt ?? run.updatedAt) < 7 * DAY,
+            run.status === "failed" && now.getTime() - Date.parse(run.endedAt ?? run.updatedAt) < 7 * DAY,
         ).length,
-        startedByAutomations: data.recent.some(
-          (run) => run.automationId !== null,
-        ),
+        startedByAutomations: data.recent.some((run) => run.automationId !== null),
         updatedAt: workflow.updatedAt,
       };
     })
@@ -216,20 +179,13 @@ export function approvalsWaiting(rows: WorkflowRow[]) {
 }
 
 /** What the workflow's state means, in a few words. */
-export function workflowState(row: WorkflowRow): {
-  label: string;
-  tone: "good" | "warn" | "muted";
-} {
+export function workflowState(row: WorkflowRow): { label: string; tone: "good" | "warn" | "muted" } {
   if (row.status === "archived") return { label: "Archived", tone: "muted" };
-  if (row.published)
-    return { label: `Version ${row.published.number} published`, tone: "good" };
+  if (row.published) return { label: `Version ${row.published.number} published`, tone: "good" };
   return { label: "Nothing published", tone: "warn" };
 }
 
-export const RUN_STATUS: Record<
-  RunStatus,
-  { label: string; tone: "good" | "bad" | "info" | "muted" }
-> = {
+export const RUN_STATUS: Record<RunStatus, { label: string; tone: "good" | "bad" | "info" | "muted" }> = {
   running: { label: "Running", tone: "info" },
   succeeded: { label: "Succeeded", tone: "good" },
   failed: { label: "Failed", tone: "bad" },

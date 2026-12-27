@@ -23,9 +23,7 @@ const ready = (extra: Partial<AgentDraft> = {}): AgentDraft => ({
 describe("stepError", () => {
   it("needs a name, a model and instructions", () => {
     expect(stepError(emptyDraft(), "identity")).toBe("Give the agent a name.");
-    expect(stepError(ready({ model: "" }), "configuration")).toBe(
-      "Choose a model.",
-    );
+    expect(stepError(ready({ model: "" }), "configuration")).toBe("Choose a model.");
     expect(stepError(ready({ instructions: " " }), "configuration")).toBe(
       "Write the agent's instructions.",
     );
@@ -33,42 +31,23 @@ describe("stepError", () => {
     expect(firstIncompleteStep(ready())).toBeNull();
   });
   it("checks numbers and hosts", () => {
-    expect(stepError(ready({ temperature: "3" }), "configuration")).toMatch(
-      /0 to 2/,
-    );
-    expect(stepError(ready({ maxTokens: "1.5" }), "configuration")).toMatch(
-      /whole number/,
-    );
+    expect(stepError(ready({ temperature: "3" }), "configuration")).toMatch(/0 to 2/);
+    expect(stepError(ready({ maxTokens: "1.5" }), "configuration")).toMatch(/whole number/);
     expect(
-      stepError(
-        ready({ networkAccess: "restricted", sandboxRequired: false }),
-        "configuration",
-      ),
+      stepError(ready({ networkAccess: "restricted", sandboxRequired: false }), "configuration"),
     ).toMatch(/sandbox/);
     expect(
       stepError(
-        ready({
-          networkAccess: "restricted",
-          sandboxRequired: true,
-          allowedHosts: "api.x.com, bad host!",
-        }),
+        ready({ networkAccess: "restricted", sandboxRequired: true, allowedHosts: "api.x.com, bad host!" }),
         "configuration",
       ),
-    ).toBe(
-      '"bad" isn\'t a host name (e.g. api.example.com, or *.example.com).',
-    );
+    ).toBe('"bad" isn\'t a host name (e.g. api.example.com, or *.example.com).');
   });
 });
 
 describe("defaultInstructions", () => {
   it("starts from the identity", () => {
-    expect(
-      defaultInstructions({
-        name: "Reviewer",
-        description: "Reviews code.",
-        purpose: "Safe merges",
-      }),
-    ).toBe(
+    expect(defaultInstructions({ name: "Reviewer", description: "Reviews code.", purpose: "Safe merges" })).toBe(
       "You are Reviewer of this organization.\n\nReviews code.\n\nYou're responsible for: Safe merges",
     );
   });
@@ -93,11 +72,7 @@ describe("agentRequest", () => {
         agent: { name: "Reviewer", description: "Reviews code." },
         version: {
           instructions: "Review pull requests.",
-          model: {
-            provider: "anthropic",
-            model: "claude-sonnet-5-5",
-            temperature: 0.3,
-          },
+          model: { provider: "anthropic", model: "claude-sonnet-5-5", temperature: 0.3 },
           capabilities: ["code-review"],
           tools: [{ name: "github", enabled: true }],
           skills: [{ name: "review", version: "2", enabled: true }],
@@ -139,10 +114,7 @@ describe("draftFromVersion", () => {
         allowedHosts: ["api.github.com"],
       },
     };
-    const draft = draftFromVersion(
-      { name: "Reviewer", description: "" },
-      version,
-    );
+    const draft = draftFromVersion({ name: "Reviewer", description: "" }, version);
     expect(draft).toMatchObject({
       model: "openai/gpt-5",
       temperature: "0.2",
@@ -150,12 +122,10 @@ describe("draftFromVersion", () => {
       allowedHosts: "api.github.com",
     });
     const result = agentRequest(draft);
-    expect(
-      "request" in result && result.request.version.runtime.allowedHosts,
-    ).toEqual(["api.github.com"]);
-    expect(draftFromVersion({ name: "New", description: "" }, null).model).toBe(
-      "",
-    );
+    expect("request" in result && result.request.version.runtime.allowedHosts).toEqual([
+      "api.github.com",
+    ]);
+    expect(draftFromVersion({ name: "New", description: "" }, null).model).toBe("");
   });
 });
 
@@ -180,9 +150,7 @@ describe("the sandbox's settings", () => {
   };
 
   it("keeps them, the steps, the vocabulary and the policy pin in the next version", () => {
-    const result = agentRequest(
-      draftFromVersion({ name: "Dev", description: "" }, version),
-    );
+    const result = agentRequest(draftFromVersion({ name: "Dev", description: "" }, version));
     expect("request" in result && result.request.version).toMatchObject({
       runtime,
       policySetVersionId: "pin-1",
@@ -204,20 +172,12 @@ describe("the sandbox's settings", () => {
   });
   it("checks the numbers", () => {
     const sandbox = { sandboxRequired: true };
-    expect(stepError(ready({ maxSteps: "201" }), "configuration")).toMatch(
-      /1 to 200/,
-    );
+    expect(stepError(ready({ maxSteps: "201" }), "configuration")).toMatch(/1 to 200/);
     expect(
-      stepError(
-        ready({ ...sandbox, sandboxMemoryMb: "2 GB" }),
-        "configuration",
-      ),
+      stepError(ready({ ...sandbox, sandboxMemoryMb: "2 GB" }), "configuration"),
     ).toMatch(/memory/);
     expect(
-      stepError(
-        ready({ ...sandbox, sandboxWorkspaceMb: "8" }),
-        "configuration",
-      ),
+      stepError(ready({ ...sandbox, sandboxWorkspaceMb: "8" }), "configuration"),
     ).toMatch(/at least 16/);
   });
 });
@@ -226,19 +186,12 @@ describe("editPlan", () => {
   const current = ready();
   it("renames, writes a version, or publishes the draft as needed", () => {
     expect(editPlan(current, "published", { ...current })).toBeNull();
-    expect(
-      editPlan(current, "published", { ...current, name: "Critic" }),
-    ).toEqual({
+    expect(editPlan(current, "published", { ...current, name: "Critic" })).toEqual({
       rename: true,
       newVersion: false,
       publishCurrent: false,
     });
-    expect(
-      editPlan(current, "published", {
-        ...current,
-        instructions: "Review well.",
-      }),
-    ).toEqual({
+    expect(editPlan(current, "published", { ...current, instructions: "Review well." })).toEqual({
       rename: false,
       newVersion: true,
       publishCurrent: false,
@@ -248,11 +201,7 @@ describe("editPlan", () => {
       newVersion: false,
       publishCurrent: true,
     });
-    expect(
-      editPlan(current, "draft", { ...current, publish: false }),
-    ).toBeNull();
-    expect(editPlan(current, null, { ...current })).toMatchObject({
-      newVersion: true,
-    });
+    expect(editPlan(current, "draft", { ...current, publish: false })).toBeNull();
+    expect(editPlan(current, null, { ...current })).toMatchObject({ newVersion: true });
   });
 });
