@@ -37,10 +37,22 @@ export interface GitHubRepositoryRef {
   fullName: string;
 }
 
+/** A repository to create in an installation's organization. */
+export interface NewGitHubRepository {
+  name: string;
+  description: string;
+  private: boolean;
+}
+
 /** GitHub's per-token permissions (docs/git.md: never `workflows`). */
 export type GitHubPermissions = Partial<
   Record<
-    'contents' | 'metadata' | 'pull_requests' | 'issues' | 'checks',
+    | 'contents'
+    | 'metadata'
+    | 'pull_requests'
+    | 'issues'
+    | 'checks'
+    | 'administration',
     'read' | 'write'
   >
 >;
@@ -76,6 +88,25 @@ export abstract class GitHubApp {
 
   /** Every repository the installation covers. */
   abstract repositories(installationId: string): Promise<GitHubRepository[]>;
+
+  /**
+   * Creates a repository in the organization `owner` the installation is on
+   * (an installation token with `administration: write`), with a first
+   * commit (GitHub's README), so it has a default branch for tasks to work
+   * from. `RepositoryNameTakenError` when the name exists there,
+   * `GitHubPermissionMissingError` when the app may not create repositories.
+   */
+  abstract createRepository(
+    installationId: string,
+    owner: string,
+    repository: NewGitHubRepository,
+  ): Promise<GitHubRepository>;
+
+  /** A repository by `owner/name`, as the installation sees it; null when it can't. */
+  abstract repository(
+    installationId: string,
+    fullName: string,
+  ): Promise<GitHubRepository | null>;
 
   /** An installation token for one repository with these permissions (at most an hour). */
   abstract createToken(
@@ -148,6 +179,26 @@ export class RepositoryBlobTooLargeError extends DomainError {
     super(
       `Blob ${sha} is larger than ${maxBytes} bytes, the most Proxenos reads.`,
       'REPOSITORY_BLOB_TOO_LARGE',
+    );
+  }
+}
+
+/** A repository with that name exists in the organization already: 409. */
+export class RepositoryNameTakenError extends DomainError {
+  constructor(fullName: string) {
+    super(
+      `GitHub has a repository ${fullName} already: choose another name.`,
+      'REPOSITORY_NAME_TAKEN',
+    );
+  }
+}
+
+/** The GitHub App wasn't granted what this needs (e.g. `administration: write`): 409. */
+export class GitHubPermissionMissingError extends DomainError {
+  constructor(what: string) {
+    super(
+      `The GitHub App may not ${what}: grant it the permission on GitHub (the app's settings), then accept it on the installation.`,
+      'GITHUB_PERMISSION_MISSING',
     );
   }
 }

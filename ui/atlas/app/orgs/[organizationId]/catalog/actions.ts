@@ -13,7 +13,7 @@ import { applyPlan, resumePlanApplication } from "@/lib/api/initium";
 import { messageOf } from "@/lib/api/messages";
 import { requireAdmin } from "@/lib/auth/current";
 import { optionalTextOf, textOf, valuesOf, type FormState } from "@/lib/forms";
-import { parameterFields, parametersFrom } from "@/lib/kits";
+import { NEW_REPOSITORY, parameterFields, parametersFrom } from "@/lib/kits";
 import { newProjectFrom } from "@/lib/new-project";
 import { orgPath } from "@/lib/pages";
 
@@ -119,12 +119,30 @@ export async function applyPlanAction(
   const path = planPath(organizationId, planId);
   const { accessToken } = await requireAdmin(organizationId, path);
   const serviceAccountId = optionalTextOf(form, "serviceAccountId");
-  const repositoryId = optionalTextOf(form, "repositoryId");
+  const choice = optionalTextOf(form, "repositoryId");
+  const installationId = optionalTextOf(form, "newRepositoryInstallationId");
+  const name = optionalTextOf(form, "newRepositoryName");
+  if (choice === NEW_REPOSITORY && (!installationId || !name)) {
+    return {
+      error: "Choose the GitHub organization and a name for the repository.",
+      values: valuesOf(form),
+    };
+  }
   try {
     await applyPlan(accessToken, organizationId, {
       planId,
       ...(serviceAccountId ? { serviceAccountId } : {}),
-      ...(repositoryId ? { repositoryId } : {}),
+      ...(choice === NEW_REPOSITORY
+        ? {
+            newRepository: {
+              installationId: installationId as string,
+              name: name as string,
+              private: form.get("newRepositoryPrivate") === "on",
+            },
+          }
+        : choice
+          ? { repositoryId: choice }
+          : {}),
     });
   } catch (error) {
     return { error: messageOf(error), values: valuesOf(form) };

@@ -69,6 +69,38 @@ describe('applicationSteps', () => {
     expect(steps[1].projectId).toBe('p1');
   });
 
+  it('creates a new repository before linking it', () => {
+    const steps = applicationSteps(
+      plan([
+        step('project', 'polis', 'project'),
+        step('setup', 'hephaestus', 'task', '$ref:steps.project.id'),
+      ]),
+      {
+        serviceAccountId: 'sa',
+        newRepository: { installationId: 'i', name: 'site' },
+      },
+    );
+    expect(steps.map((s) => s.key)).toEqual([
+      'project',
+      'access',
+      'newRepository',
+      'repository',
+      'setup',
+    ]);
+    expect(steps[2]).toMatchObject({
+      service: 'proxenos',
+      type: 'repository',
+      projectId: null,
+      request: { installationId: 'i', name: 'site' },
+    });
+    expect(steps[3].request).toEqual({
+      repositoryId: '$ref:steps.newRepository.id',
+    });
+    expect(steps[4].request).toMatchObject({
+      repository: { linkId: '$ref:steps.repository.id' },
+    });
+  });
+
   it('refuses what it can’t apply', () => {
     expect(() =>
       applicationSteps(plan([step('setup', 'hephaestus', 'task', 'p1')]), {}),

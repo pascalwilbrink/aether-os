@@ -198,6 +198,29 @@ export class HttpPlanGateway extends PlanGateway {
     return task.id;
   }
 
+  async createRepository(
+    token: string,
+    organizationId: string,
+    installationId: string,
+    repository: { name: string; description?: string; private?: boolean },
+    idempotencyKey: string,
+  ): Promise<string> {
+    const made = await this.call('Proxenos', token, (client, auth) =>
+      ProxenosApi.createRepository({
+        client,
+        auth,
+        path: { organizationId, installationId },
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: {
+          name: repository.name,
+          description: repository.description,
+          private: repository.private,
+        },
+      }),
+    );
+    return made.id;
+  }
+
   async linkRepository(
     token: string,
     organizationId: string,

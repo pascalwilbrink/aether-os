@@ -49,6 +49,16 @@ export class FakeGitHub {
     string,
     { commit: string; files: Map<string, Buffer> }
   >();
+  /** Installations whose app may not create repositories (no `administration: write`). */
+  readonly withoutAdministration = new Set<string>();
+  /** Every repository created through the API, with what was asked. */
+  readonly createdRepositories: {
+    installationId: string;
+    owner: string;
+    body: Record<string, unknown>;
+  }[] = [];
+  /** The next repository created answers 502, as if the answer were lost. */
+  loseNextCreation = false;
   /** Every blob read, by SHA. */
   readonly blobReads: string[] = [];
   /** Every installation token asked for. */
@@ -102,6 +112,9 @@ export class FakeGitHub {
     this.permissionsUnavailable = false;
     this.contents.clear();
     this.blobReads.length = 0;
+    this.withoutAdministration.clear();
+    this.createdRepositories.length = 0;
+    this.loseNextCreation = false;
   }
 
   /** The repository's files at a new head commit (its SHA, returned). */
@@ -277,6 +290,98 @@ export class FakeGitHub {
       }
       this.blobReads.push(ref);
       return { status: 200, body: bytes };
+    }
+    const orgRepos = /^\/orgs\/([^/]+)\/repos$/.exec(path);
+    if (orgRepos && request.method === 'POST') {
+      const id = this.installationTokens.get(auth.replace(/^Bearer /, ''));
+      const installation = id ? this.installations.get(id) : undefined;
+      if (!installation)
+        return { status: 401, body: { message: 'Bad credentials' } };
+      const owner = decodeURIComponent(orgRepos[1]);
+      if (
+        installation.account.login !== owner ||
+        installation.account.type !== 'Organization' ||
+        this.withoutAdministration.has(installation.id)
+      ) {
+        return {
+          status: 403,
+          body: { message: 'Resource not accessible by integration' },
+        };
+      }
+      const asked = JSON.parse(body || '{}') as Record<string, unknown>;
+      const fullName = `${owner}/${String(asked.name)}`;
+      const taken = [...this.installations.values()].some((other) =>
+        other.repositories.some(
+          (repository) =>
+            repository.fullName.toLowerCase() === fullName.toLowerCase(),
+        ),
+      );
+      if (taken) {
+        return {
+          status: 422,
+          body: {
+            message: 'Repository creation failed.',
+            errors: [
+              {
+                resource: 'Repository',
+                code: 'custom',
+                field: 'name',
+                message: 'name already exists on this account',
+              },
+            ],
+          },
+        };
+      }
+      const repository = {
+        id: String(900_000 + this.createdRepositories.length + 1),
+        fullName,
+        defaultBranch: 'main',
+        private: asked.private !== false,
+      };
+      // An app's own repository joins its installation's selection.
+      installation.repositories.push(repository);
+      this.createdRepositories.push({
+        installationId: installation.id,
+        owner,
+        body: asked,
+      });
+      if (asked.auto_init === true) {
+        this.setFiles(fullName, { 'README.md': `# ${String(asked.name)}\n` });
+      }
+      if (this.loseNextCreation) {
+        this.loseNextCreation = false;
+        return { status: 502, body: { message: 'Bad Gateway' } };
+      }
+      return {
+        status: 201,
+        body: {
+          id: Number(repository.id),
+          full_name: repository.fullName,
+          default_branch: repository.defaultBranch,
+          private: repository.private,
+        },
+      };
+    }
+    const repo = /^\/repos\/([^/]+)\/([^/]+)$/.exec(path);
+    if (repo && request.method === 'GET') {
+      const id = this.installationTokens.get(auth.replace(/^Bearer /, ''));
+      const installation = id ? this.installations.get(id) : undefined;
+      if (!installation)
+        return { status: 401, body: { message: 'Bad credentials' } };
+      const fullName = `${decodeURIComponent(repo[1])}/${decodeURIComponent(repo[2])}`;
+      const repository = installation.repositories.find(
+        (item) => item.fullName.toLowerCase() === fullName.toLowerCase(),
+      );
+      if (!repository) return { status: 404, body: { message: 'Not Found' } };
+      return {
+        status: 200,
+        body: {
+          id: Number(repository.id),
+          full_name: repository.fullName,
+          default_branch: repository.defaultBranch,
+          private: repository.private,
+        },
+      };
     }
     if (path === '/installation/repositories') {
       const id = this.installationTokens.get(auth.replace(/^Bearer /, ''));

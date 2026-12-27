@@ -209,6 +209,7 @@ export function stepLabel(step: { service: string; type: string }): string {
     "agora/skill": "Skill, with its first version",
     "hephaestus/task":
       "Setup task: writes the files, then an agent finishes the work",
+    "proxenos/repository": "New repository on GitHub",
     "proxenos/repository-link": "Repository linked to the project",
     "kairos/automation": "Automation in the project",
     "polis/project-role":
@@ -241,6 +242,22 @@ export function planHasProject(plan: {
   );
 }
 
+/**
+ * A new repository's name to suggest: the slug of the project the plan
+ * makes, else the kit's name, kept to GitHub's characters.
+ */
+export function repositoryNameFor(plan: {
+  source: { name: string };
+  steps: { service: string; type: string; request: Record<string, unknown> }[];
+}): string {
+  const project = plan.steps.find(
+    (step) => step.service === "polis" && step.type === "project",
+  );
+  const slug = project?.request.slug;
+  const name = typeof slug === "string" && slug ? slug : plan.source.name;
+  return name.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 100);
+}
+
 /** Whether a plan has a setup task, which runs as a service account. */
 export const planHasSetup = (plan: { steps: { service: string }[] }) =>
   plan.steps.some((step) => step.service === "hephaestus");
@@ -253,3 +270,9 @@ export const APPLICATION_LABEL: Record<
   stopped: "Stopped",
   completed: "Done",
 };
+
+/**
+ * The apply form's repository choice that asks Proxenos for a new
+ * repository on GitHub (Initium's `newRepository`).
+ */
+export const NEW_REPOSITORY = "new";

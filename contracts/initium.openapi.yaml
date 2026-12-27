@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -360,6 +360,11 @@ paths:
           Proxenos, linked to the plan's project (a `repository` step after
           the project's) and worked in by the setup task; refused for a
           plan without a project (`APPLICATION_INVALID`).
+        - `newRepository`: a repository Proxenos creates on GitHub for it
+          instead (a `newRepository` step before the `repository` step,
+          with `Idempotency-Key` `plan-application:<id>:newRepository`, so
+          a resumed application never makes two); not with `repositoryId`
+          (`400`).
       requestBody:
         required: true
         content:
@@ -544,6 +549,31 @@ components:
           type: string
           format: uuid
           description: One of the organization's repositories in Proxenos, linked to the plan's project.
+        newRepository:
+          $ref: "#/components/schemas/NewPlanRepository"
+    NewPlanRepository:
+      type: object
+      additionalProperties: false
+      required: [installationId, name]
+      description: |
+        A repository Proxenos creates on GitHub for the plan's project (a
+        `newRepository` step, `proxenos` / `repository`, right before the
+        `repository` step linking it): in the organization the installation
+        is on, private unless asked otherwise, with a first commit, so the
+        setup task commits its files there. Not with `repositoryId`.
+        Creating repositories needs `org:manage` in Proxenos.
+      properties:
+        installationId:
+          type: string
+          format: uuid
+          description: One of the organization's GitHub installations in Proxenos, on a GitHub organization.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "^[A-Za-z0-9._-]+$"
+        description: { type: string, maxLength: 350 }
+        private: { type: boolean, default: true }
     ApplicationStatus:
       type: string
       description: "`running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done."
@@ -610,7 +640,9 @@ components:
           type: [string, "null"]
           description: The setup task, once made (Hephaestus).
         serviceAccountId: { type: [string, "null"] }
-        repositoryId: { type: [string, "null"] }
+        repositoryId:
+          type: [string, "null"]
+          description: The repository linked to the project, chosen, or the new one once Proxenos made it.
         steps:
           type: array
           description: In the order they're applied.

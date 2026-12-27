@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proxenos API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Connections to external systems (see `../docs/git.md`). For now: the
     GitHub App. An organization **connects** the app (installs it on a GitHub
@@ -204,6 +204,62 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/InstallationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/installations/{installationId}/repositories:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/InstallationId"
+    post:
+      tags: [repositories]
+      operationId: createRepository
+      x-permission: "`org:manage`"
+      description: |
+        Creates a repository on GitHub in the organization the installation
+        is on (`../docs/git.md`, New repositories), with a first commit
+        (GitHub's README) so it has a default branch, and records it as one
+        of the installation's repositories (`available`, announced with
+        `git.installation-changed`), ready to link to a project.
+
+        - Only an active installation on a GitHub organization
+          (`INSTALLATION_NOT_ORGANIZATION` on a personal account: a GitHub
+          App can't create repositories there), with the app granted
+          `administration: write` (`GITHUB_PERMISSION_MISSING`).
+        - `REPOSITORY_NAME_TAKEN` when the organization has the name already.
+        - `Idempotency-Key` required, per caller: the same key returns the
+          repository it created (`200`), also when GitHub's answer was lost
+          (the repository with that name, then, is taken over); the same
+          key with another installation or name is
+          `IDEMPOTENCY_KEY_REUSED`.
+        - `REPOSITORY_NOT_COVERED` when GitHub made it but the installation
+          doesn't cover it (its selection left it out): add it on GitHub,
+          then sync.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewRepositoryRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepositoryResponse" }
+        "200":
+          description: Already created with this `Idempotency-Key`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepositoryResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/DomainError" }
@@ -506,6 +562,11 @@ components:
         - REPOSITORY_UNAVAILABLE
         - REPOSITORY_ALREADY_LINKED
         - REPOSITORY_BLOB_TOO_LARGE
+        - INSTALLATION_NOT_ORGANIZATION
+        - GITHUB_PERMISSION_MISSING
+        - REPOSITORY_NAME_TAKEN
+        - REPOSITORY_NOT_COVERED
+        - IDEMPOTENCY_KEY_REUSED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -634,6 +695,22 @@ components:
         status: { $ref: "#/components/schemas/RepositoryStatus" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }
+    NewRepositoryRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "^[A-Za-z0-9._-]+$"
+          description: The repository's name in the organization (GitHub's characters; not `.` or `..`).
+        description: { type: string, maxLength: 350, default: "" }
+        private:
+          type: boolean
+          default: true
+          description: Private unless asked otherwise.
     RepositoryPage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"

@@ -279,6 +279,11 @@ export interface paths {
          *       Proxenos, linked to the plan's project (a `repository` step after
          *       the project's) and worked in by the setup task; refused for a
          *       plan without a project (`APPLICATION_INVALID`).
+         *     - `newRepository`: a repository Proxenos creates on GitHub for it
+         *       instead (a `newRepository` step before the `repository` step,
+         *       with `Idempotency-Key` `plan-application:<id>:newRepository`, so
+         *       a resumed application never makes two); not with `repositoryId`
+         *       (`400`).
          */
         post: operations["applyPlan"];
         delete?: never;
@@ -403,6 +408,26 @@ export interface components {
              * @description One of the organization's repositories in Proxenos, linked to the plan's project.
              */
             repositoryId?: string;
+            newRepository?: components["schemas"]["NewPlanRepository"];
+        };
+        /**
+         * @description A repository Proxenos creates on GitHub for the plan's project (a
+         *     `newRepository` step, `proxenos` / `repository`, right before the
+         *     `repository` step linking it): in the organization the installation
+         *     is on, private unless asked otherwise, with a first commit, so the
+         *     setup task commits its files there. Not with `repositoryId`.
+         *     Creating repositories needs `org:manage` in Proxenos.
+         */
+        NewPlanRepository: {
+            /**
+             * Format: uuid
+             * @description One of the organization's GitHub installations in Proxenos, on a GitHub organization.
+             */
+            installationId: string;
+            name: string;
+            description?: string;
+            /** @default true */
+            private: boolean;
         };
         /**
          * @description `running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done.
@@ -442,6 +467,7 @@ export interface components {
             /** @description The setup task, once made (Hephaestus). */
             taskId: string | null;
             serviceAccountId: string | null;
+            /** @description The repository linked to the project, chosen, or the new one once Proxenos made it. */
             repositoryId: string | null;
             /** @description In the order they're applied. */
             steps: components["schemas"]["ApplicationStep"][];

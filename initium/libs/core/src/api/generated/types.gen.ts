@@ -55,6 +55,26 @@ export type ApplyPlanRequest = {
    * One of the organization's repositories in Proxenos, linked to the plan's project.
    */
   repositoryId?: string;
+  newRepository?: NewPlanRepository;
+};
+
+/**
+ * A repository Proxenos creates on GitHub for the plan's project (a
+ * `newRepository` step, `proxenos` / `repository`, right before the
+ * `repository` step linking it): in the organization the installation
+ * is on, private unless asked otherwise, with a first commit, so the
+ * setup task commits its files there. Not with `repositoryId`.
+ * Creating repositories needs `org:manage` in Proxenos.
+ *
+ */
+export type NewPlanRepository = {
+  /**
+   * One of the organization's GitHub installations in Proxenos, on a GitHub organization.
+   */
+  installationId: string;
+  name: string;
+  description?: string;
+  private?: boolean;
 };
 
 /**
@@ -104,6 +124,9 @@ export type PlanApplicationResponse = {
    */
   taskId: string | null;
   serviceAccountId: string | null;
+  /**
+   * The repository linked to the project, chosen, or the new one once Proxenos made it.
+   */
   repositoryId: string | null;
   /**
    * In the order they're applied.

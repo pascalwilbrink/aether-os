@@ -45,10 +45,31 @@ export const zKey = z
   .max(50)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+/**
+ * A repository Proxenos creates on GitHub for the plan's project (a
+ * `newRepository` step, `proxenos` / `repository`, right before the
+ * `repository` step linking it): in the organization the installation
+ * is on, private unless asked otherwise, with a first commit, so the
+ * setup task commits its files there. Not with `repositoryId`.
+ * Creating repositories needs `org:manage` in Proxenos.
+ *
+ */
+export const zNewPlanRepository = z.object({
+  installationId: z.uuid(),
+  name: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[A-Za-z0-9._-]+$/),
+  description: z.string().max(350).optional(),
+  private: z.boolean().optional().default(true),
+});
+
 export const zApplyPlanRequest = z.object({
   planId: z.uuid(),
   serviceAccountId: z.uuid().optional(),
   repositoryId: z.uuid().optional(),
+  newRepository: zNewPlanRepository.optional(),
 });
 
 /**

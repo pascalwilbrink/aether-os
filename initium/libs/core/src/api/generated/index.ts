@@ -77,6 +77,7 @@ export type {
   ListPlanApplicationsResponses,
   ModelKeyStepRequest,
   ModelProvider,
+  NewPlanRepository,
   NextCursor,
   OnboardingId,
   OnboardingPage,

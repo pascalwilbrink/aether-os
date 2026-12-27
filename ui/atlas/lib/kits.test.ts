@@ -8,6 +8,7 @@ import {
   parametersFrom,
   planHasProject,
   planHasSetup,
+  repositoryNameFor,
   stepLabel,
   stepName,
 } from "./kits";
@@ -186,5 +187,19 @@ describe("plans", () => {
     ).toBe(true);
     expect(planHasSetup({ steps })).toBe(false);
     expect(planHasSetup({ steps: [{ service: "hephaestus" }] })).toBe(true);
+  });
+
+  it("suggests a new repository's name from the project's slug", () => {
+    const project = {
+      service: "polis",
+      type: "project",
+      request: { name: "Shop", slug: "shop" },
+    };
+    expect(
+      repositoryNameFor({ source: { name: "kit" }, steps: [project] }),
+    ).toBe("shop");
+    expect(repositoryNameFor({ source: { name: "my kit" }, steps: [] })).toBe(
+      "my-kit",
+    );
   });
 });

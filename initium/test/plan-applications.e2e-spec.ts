@@ -180,6 +180,71 @@ describe('Plan applications (e2e)', () => {
     });
   });
 
+  it('creates a new repository for the project and links it', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const p = plan();
+    owners.add(p);
+    const installationId = uuidv7();
+    const base = `/v1/organizations/${ORG}/plan-applications`;
+    // Not both an existing and a new repository.
+    await olga
+      .post(base)
+      .send({
+        planId: p.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        repositoryId: REPOSITORY,
+        newRepository: { installationId, name: 'site' },
+      })
+      .expect(400);
+
+    // Proxenos doesn't answer the first time: resumed, made once.
+    owners.down('createRepository');
+    const stopped = await olga
+      .post(base)
+      .send({
+        planId: p.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        newRepository: { installationId, name: 'site', private: false },
+      })
+      .expect(201);
+    expect(stopped.body).toMatchObject({
+      status: 'stopped',
+      repositoryId: null,
+    });
+    expect(
+      stopped.body.steps.find(
+        (s: { key: string }) => s.key === 'newRepository',
+      ),
+    ).toMatchObject({ status: 'failed', error: { status: 503 } });
+    const done = await olga
+      .post(`${base}/${stopped.body.id}/resume`)
+      .expect(200);
+    const [[key, made]] = [...owners.repositories];
+    expect(key).toBe(`plan-application:${stopped.body.id}:newRepository`);
+    expect(made).toMatchObject({
+      installationId,
+      name: 'site',
+      private: false,
+    });
+    expect(done.body).toMatchObject({
+      status: 'completed',
+      repositoryId: made.id,
+    });
+    expect(done.body.steps.map((s: { key: string }) => s.key)).toEqual([
+      'project',
+      'access',
+      'newRepository',
+      'repository',
+      'builder',
+      'setup',
+    ]);
+    const [link] = owners.links;
+    expect(link.repositoryId).toBe(made.id);
+    expect([...owners.tasks.values()][0].body).toMatchObject({
+      repository: { linkId: link.id },
+    });
+  });
+
   it('makes a plan’s automation in its project, for its agent, once', async () => {
     const olga = await asPerson(app, OLGA, ORG);
     const base = plan();

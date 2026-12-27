@@ -17,6 +17,7 @@ import {
   isUniqueViolation,
   ProblemException,
   Transactional,
+  ValidationProblemException,
   type ApiTypes,
   type Page,
   type PageRequest,
@@ -105,6 +106,17 @@ export class PlanApplicationsService {
     created: boolean;
   }> {
     assertMember(caller.principal, organizationId);
+    if (request.repositoryId && request.newRepository) {
+      throw new ValidationProblemException([
+        {
+          pointer: '/newRepository',
+          parameter: null,
+          code: 'INVALID',
+          detail:
+            'Either an existing repository (repositoryId) or a new one, not both.',
+        },
+      ]);
+    }
     const before = await this.applications.findOneBy({
       organizationId,
       planId: request.planId,
@@ -464,6 +476,22 @@ export class PlanApplicationsService {
           org,
           projectId as string,
           request,
+        );
+        return;
+      }
+      case 'proxenos/repository': {
+        const { installationId, ...repository } = request as {
+          installationId: string;
+          name: string;
+          description?: string;
+          private?: boolean;
+        };
+        step.resourceId = await this.gateway.createRepository(
+          token,
+          org,
+          installationId,
+          repository,
+          `plan-application:${entity.id}:${step.key}`,
         );
         return;
       }

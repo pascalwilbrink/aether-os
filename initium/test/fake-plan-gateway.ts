@@ -30,6 +30,11 @@ export class FakePlanGateway implements PlanGateway {
   >();
   readonly links: { id: string; projectId: string; repositoryId: string }[] =
     [];
+  /** Repositories `createRepository` made, by idempotency key. */
+  readonly repositories = new Map<
+    string,
+    { id: string; installationId: string; name: string; private?: boolean }
+  >();
   readonly roles: {
     id: string;
     projectId: string;
@@ -264,6 +269,27 @@ export class FakePlanGateway implements PlanGateway {
       const task = { id: randomUUID(), projectId, body };
       this.tasks.set(idempotencyKey, task);
       return task.id;
+    });
+  }
+
+  createRepository(
+    token: string,
+    _organizationId: string,
+    installationId: string,
+    repository: { name: string; description?: string; private?: boolean },
+    idempotencyKey: string,
+  ): Promise<string> {
+    return this.run('createRepository', token, () => {
+      const existing = this.repositories.get(idempotencyKey);
+      if (existing) return existing.id;
+      const made = {
+        id: randomUUID(),
+        installationId,
+        name: repository.name,
+        private: repository.private,
+      };
+      this.repositories.set(idempotencyKey, made);
+      return made.id;
     });
   }
 

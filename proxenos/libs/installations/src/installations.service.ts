@@ -237,6 +237,7 @@ export class InstallationsService {
     const before = {
       status: entity.status,
       accountLogin: entity.accountLogin,
+      accountType: entity.accountType,
       repositorySelection: entity.repositorySelection,
     };
     let added: RepositoryRef[] = [];
@@ -260,6 +261,7 @@ export class InstallationsService {
       removed.length > 0 ||
       before.status !== entity.status ||
       before.accountLogin !== entity.accountLogin ||
+      before.accountType !== entity.accountType ||
       before.repositorySelection !== entity.repositorySelection;
     if (changed) {
       this.touch(entity, now);

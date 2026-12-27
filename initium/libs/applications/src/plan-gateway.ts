@@ -74,6 +74,19 @@ export abstract class PlanGateway {
     idempotencyKey: string,
   ): Promise<string>;
 
+  /**
+   * Proxenos's ID of a repository it created on GitHub in the
+   * installation's organization; the same `idempotencyKey` returns the one
+   * it made before.
+   */
+  abstract createRepository(
+    token: string,
+    organizationId: string,
+    installationId: string,
+    repository: { name: string; description?: string; private?: boolean },
+    idempotencyKey: string,
+  ): Promise<string>;
+
   /** The link's ID: a repository linked to the project already is taken over. */
   abstract linkRepository(
     token: string,
