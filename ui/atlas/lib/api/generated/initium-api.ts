@@ -116,8 +116,11 @@ export interface paths {
          *     application with the person's token. When the plan makes an
          *     automation of its own, the step makes none. A step that stops half
          *     way answers with the step's refusal; sending it again resumes the
-         *     application. A kit whose plan has a setup task is refused
-         *     (`KIT_NEEDS_SETUP`).
+         *     application. A kit that writes files has a setup task: it runs as a
+         *     service account the step makes in Pistis (a `member` of the
+         *     organization, with the person's token; taken over on a retry) and,
+         *     when the kit names no agent for it, as an agent the plan makes from
+         *     `setupAgent` (Archeion's shared `setup-agent` template on that model).
          */
         post: operations["createOnboardingProject"];
         delete?: never;
@@ -459,9 +462,9 @@ export interface components {
         /** @enum {string} */
         OnboardingStatus: "in_progress" | "completed" | "abandoned";
         /** @enum {string} */
-        Step: "organization" | "structure" | "project" | "modelKey" | "invitations";
+        Step: "organization" | "structure" | "modelKey" | "project" | "invitations";
         /** @enum {string} */
-        SkippableStep: "structure" | "project" | "modelKey" | "invitations";
+        SkippableStep: "structure" | "modelKey" | "project" | "invitations";
         /**
          * @description Pylon's providers.
          * @enum {string}
@@ -511,10 +514,10 @@ export interface components {
          *     the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
          *     for a provisioning plan making the project with its name, slug,
          *     description and department, then applies it as a plan application
-         *     (`/plan-applications`). Only a kit whose plan has no setup task
-         *     (one writing no files): a setup task needs a service account and an
-         *     agent able to run, which a new organization has neither of
-         *     (`KIT_NEEDS_SETUP`).
+         *     (`/plan-applications`). A kit that writes files gets its setup task,
+         *     run as a service account the step makes; `setupAgent` when the kit
+         *     names no agent of its own for it (Archeion's `PLAN_INVALID`
+         *     otherwise, and when it does).
          */
         ProjectStarterKit: {
             /** Format: uuid */
@@ -526,6 +529,18 @@ export interface components {
             parameters: {
                 [key: string]: unknown;
             };
+            /** @default null */
+            setupAgent: components["schemas"]["ProjectSetupAgent"] | null;
+        };
+        /**
+         * @description The agent the plan makes for a kit's setup task (Archeion's shared
+         *     `template:setup-agent@^1`): a model of Pylon's catalogue and, when
+         *     the kit needs one, a sandbox image Hephaestus allows.
+         */
+        ProjectSetupAgent: {
+            modelProvider: string;
+            model: string;
+            sandboxImage?: string;
         };
         ModelKeyStepRequest: {
             provider: components["schemas"]["ModelProvider"];
@@ -611,6 +626,16 @@ export interface components {
                     planId: string | null;
                     /** Format: uuid */
                     planApplicationId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The service account the setup task runs as; null without one.
+                     */
+                    serviceAccountId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description Hephaestus's setup task, writing the kit's files; null without one.
+                     */
+                    setupTaskId: string | null;
                 };
             };
             modelKey: {

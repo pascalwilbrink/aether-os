@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { ArrowRightIcon } from "@aether-os/design";
 
+import { config } from "@/lib/config";
+
 import {
   ONBOARDING_STEPS,
   providerLabel,
@@ -86,7 +88,7 @@ const OUTCOMES = {
 
 function Summary({
   step,
-  onboarding: { steps },
+  onboarding: { steps, organizationId },
 }: {
   step: SavedStep;
   onboarding: Onboarding;
@@ -124,17 +126,34 @@ function Summary({
         </ul>
       );
     }
-    case "project":
+    case "project": {
+      const { projectId, starterKit } = steps.project;
       return (
-        <Item
-          name={steps.project.name}
-          detail={
-            steps.project.starterKit
-              ? `${steps.project.slug} · started from a kit`
-              : steps.project.slug
-          }
-        />
+        <>
+          <Item
+            name={steps.project.name}
+            detail={
+              starterKit
+                ? `${steps.project.slug} · started from a kit`
+                : steps.project.slug
+            }
+          />
+          {starterKit?.setupTaskId && projectId && organizationId ? (
+            <p className="mt-1 text-sm">
+              <a
+                href={`${config.irisUrl}/orgs/${organizationId}/projects/${projectId}/tasks/${starterKit.setupTaskId}`}
+                className="text-sky-700 underline-offset-2 hover:underline dark:text-sky-400"
+              >
+                Its setup task, in Iris
+              </a>{" "}
+              <span className="text-zinc-500">
+                writes the kit’s files and finishes the setup.
+              </span>
+            </p>
+          ) : null}
+        </>
       );
+    }
     case "modelKey":
       return (
         <Item

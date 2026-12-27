@@ -161,29 +161,6 @@ describe('Onboarding (e2e)', () => {
     ).body.organizationId as string;
     const owner = await asPerson(app, OLGA, orgId);
 
-    // A kit that writes files has a setup task: not in an onboarding.
-    const withSetup = uuidv7();
-    owners.kitSteps.set(withSetup, [
-      {
-        key: 'setup',
-        origin: '',
-        service: 'hephaestus',
-        type: 'task',
-        request: { title: 'Set up', description: 'Install it.' },
-        dependsOn: ['project'],
-        projectId: '$ref:steps.project.id',
-      },
-    ]);
-    const refused = await owner
-      .post(`/v1/onboardings/${id}/project`)
-      .send({
-        name: 'Research',
-        slug: 'research',
-        starterKit: { versionId: withSetup },
-      })
-      .expect(409);
-    expect(refused.body.code).toBe('KIT_NEEDS_SETUP');
-
     // The agent kit: a skill, the agent pinning it by name, its automation.
     const kit = uuidv7();
     owners.kitSteps.set(kit, [
@@ -265,7 +242,7 @@ describe('Onboarding (e2e)', () => {
       .expect(200);
     const project = polis.groups.filter((g) => g.slug === 'research');
     expect(project).toHaveLength(1);
-    expect(owners.madePlans.size).toBe(2);
+    expect(owners.madePlans.size).toBe(1);
     const [made] = [...owners.madePlans.values()].slice(-1);
     expect(made.body).toMatchObject({
       source: { versionId: kit },
@@ -286,8 +263,12 @@ describe('Onboarding (e2e)', () => {
         versionId: kit,
         planId: made.plan.id,
         planApplicationId: expect.any(String),
+        serviceAccountId: null,
+        setupTaskId: null,
       },
     });
+    // No setup task: no service account.
+    expect(owners.accounts).toEqual([]);
     expect(owners.skills).toHaveLength(1);
     expect(owners.agents).toHaveLength(1);
     expect(owners.versions).toEqual([
@@ -319,6 +300,95 @@ describe('Onboarding (e2e)', () => {
     ]);
     // The kit's automation starts its agent: the onboarding's isn't made.
     expect(kairos.automations).toEqual([]);
+  });
+
+  it('makes the first project from a kit that writes files, with a setup agent and account', async () => {
+    const olga = await asPerson(app, OLGA);
+    const { id } = (await olga.post('/v1/onboardings').expect(201)).body as {
+      id: string;
+    };
+    const orgId = (
+      await olga
+        .post(`/v1/onboardings/${id}/organization`)
+        .send({ name: 'Acme', slug: 'acme' })
+        .expect(200)
+    ).body.organizationId as string;
+    const owner = await asPerson(app, OLGA, orgId);
+
+    const kit = uuidv7();
+    owners.kitSteps.set(kit, [
+      {
+        key: 'setup',
+        origin: '',
+        service: 'hephaestus',
+        type: 'task',
+        request: {
+          title: 'Set up Quarterly review',
+          description: 'Install it, build it.',
+          agentId: '$ref:steps.setupAgent.id',
+        },
+        dependsOn: ['project', 'setupAgent'],
+        projectId: '$ref:steps.project.id',
+      },
+    ]);
+    const body = {
+      name: 'Review',
+      slug: 'review',
+      starterKit: {
+        versionId: kit,
+        parameters: { title: 'Quarterly review' },
+        setupAgent: { modelProvider: 'ollama', model: 'llama3' },
+      },
+    };
+    // The task can't be made yet: the step stops after the account.
+    owners.down('createTask');
+    await owner.post(`/v1/onboardings/${id}/project`).send(body).expect(503);
+    expect(owners.accounts).toHaveLength(1);
+
+    owners.failuresCleared();
+    const done = await owner
+      .post(`/v1/onboardings/${id}/project`)
+      .send(body)
+      .expect(200);
+    // The same account, taken over; a member, and the project's editor.
+    expect(owners.accounts).toEqual([
+      expect.objectContaining({
+        name: 'Setup: Review',
+        createdBy: OLGA,
+        member: true,
+      }),
+    ]);
+    const [account] = owners.accounts;
+    const project = polis.groups.find((g) => g.slug === 'review')!;
+    expect(owners.roles).toEqual([
+      expect.objectContaining({
+        projectId: project.id,
+        serviceAccountId: account.id,
+        role: 'editor',
+      }),
+    ]);
+    const [made] = [...owners.madePlans.values()];
+    expect(made.body).toMatchObject({
+      setupAgent: {
+        source: { ref: 'template:setup-agent@^1' },
+        parameters: { modelProvider: 'ollama', model: 'llama3' },
+      },
+    });
+    expect(owners.agents.map((agent) => agent.name)).toEqual(['Setup agent']);
+    const [task] = [...owners.tasks.values()];
+    expect(task).toMatchObject({
+      projectId: project.id,
+      body: { agentId: owners.agents[0].id, title: 'Set up Quarterly review' },
+    });
+    expect(done.body.steps.project.starterKit).toEqual({
+      versionId: kit,
+      planId: made.plan.id,
+      planApplicationId: expect.any(String),
+      serviceAccountId: account.id,
+      setupTaskId: task.id,
+    });
+    // No kit automation: the onboarding's own one is made.
+    expect(kairos.automations).toHaveLength(1);
   });
 
   it('keeps onboardings to the person, and to people', async () => {

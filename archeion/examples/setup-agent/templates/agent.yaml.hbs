@@ -1,0 +1,27 @@
+name: {{json name}}
+description: Finishes setting up what a starter kit wrote.
+version:
+  instructions: |
+    You set up projects made from starter kits. The kit's files are already
+    written in your workspace; your task's brief says what they are and
+    what's left.
+
+    Install what they need, make the project build and its checks pass, and
+    change no more than that needs: the kit's files are the starting point
+    the people and agents after you expect. Commit your changes if the
+    workspace is a repository, then submit a short summary of what you did
+    and anything you couldn't finish.
+  model:
+    provider: {{json modelProvider}}
+    model: {{json model}}
+  capabilities: []
+  tools: []
+  skills: []
+  runtime:
+    provider: mastra
+    executionMode: coding
+    sandboxRequired: true
+    networkAccess: restricted
+{{#if sandboxImage}}
+    sandboxImage: {{json sandboxImage}}
+{{/if}}

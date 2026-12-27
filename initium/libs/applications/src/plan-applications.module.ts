@@ -45,6 +45,7 @@ import { PlanGateway } from './plan-gateway.js';
         agoraUrl: config.get('AGORA_URL', { infer: true }),
         hephaestusUrl: config.get('HEPHAESTUS_URL', { infer: true }),
         proxenosUrl: config.get('PROXENOS_URL', { infer: true }),
+        pistisUrl: config.get('PISTIS_URL', { infer: true }),
         timeoutMs: config.get('UPSTREAM_TIMEOUT_MS', { infer: true }),
       }),
     },

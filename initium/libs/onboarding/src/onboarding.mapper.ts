@@ -45,6 +45,9 @@ export class OnboardingMapper {
                 versionId: steps.project.starterKit.versionId,
                 planId: steps.project.starterKit.planId,
                 planApplicationId: steps.project.starterKit.planApplicationId,
+                serviceAccountId:
+                  steps.project.starterKit.serviceAccountId ?? null,
+                setupTaskId: steps.project.starterKit.setupTaskId ?? null,
               }
             : null,
         },

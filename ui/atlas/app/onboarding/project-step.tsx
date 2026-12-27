@@ -3,7 +3,9 @@
 import { useRef, useState } from "react";
 
 import {
+  modelFrom,
   parametersFrom,
+  SETUP_AGENT_MODEL,
   type ModelChoice,
   type ParameterField,
 } from "@/lib/kits";
@@ -15,8 +17,19 @@ import { NameFields } from "./name-fields";
 import { StepForm, type StepProps } from "./step-form";
 import { FIELD, LABEL } from "./styles";
 
-/** A kit the first project can start from (one without a setup task). */
+type SetupAgent = {
+  modelProvider: string;
+  model: string;
+  sandboxImage?: string;
+};
+
+const SETUP_AGENT_INPUT = "setupAgent.model";
+const SANDBOX_IMAGE_INPUT = "setupAgent.sandboxImage";
+
+/** A kit the first project can start from. */
 export interface KitOption {
+  /** It writes files and names no agent for its setup task: one is made. */
+  needsSetupAgent: boolean;
   versionId: string;
   name: string;
   version: string;
@@ -29,8 +42,9 @@ export interface KitOption {
  * The first project: its name, slug, description and department, and what
  * it starts from: nothing, or a starter kit (its parameters as fields), whose
  * plan Initium applies with the person's token (an agent with its skill and
- * automation, say). Only kits that write no files are offered: their setup
- * task would need a service account and an agent able to run.
+ * automation, say). A kit that writes files gets a setup task, run as a
+ * service account Initium makes and, when the kit names no agent for it, by
+ * a setup agent on the model chosen here (Archeion's `setup-agent`).
  */
 export function ProjectStep({
   id,
@@ -52,31 +66,55 @@ export function ProjectStep({
   const parameters = useRef<HTMLFieldSetElement>(null);
   const kit = kits?.find((k) => k.versionId === kitId) ?? null;
 
+  const formData = () => {
+    const form = parameters.current?.form;
+    return form ? new FormData(form) : new FormData();
+  };
   const readParameters = () => {
     if (!kit) return { parameters: {} };
-    const form = parameters.current?.form;
-    const data = form ? new FormData(form) : new FormData();
+    const data = formData();
     return parametersFrom(kit.fields, (name) => String(data.get(name) ?? ""));
+  };
+  /** The setup agent asked for, when the kit needs one. */
+  const readSetupAgent = ():
+    | { setupAgent: SetupAgent | null }
+    | { error: string } => {
+    if (!kit?.needsSetupAgent) return { setupAgent: null };
+    const data = formData();
+    const model = modelFrom(String(data.get(SETUP_AGENT_INPUT) ?? ""));
+    if (!model) return { error: "Choose the setup agent's model." };
+    const sandboxImage = String(data.get(SANDBOX_IMAGE_INPUT) ?? "").trim();
+    return {
+      setupAgent: { ...model, ...(sandboxImage ? { sandboxImage } : {}) },
+    };
   };
 
   return (
     <StepForm
       check={() => {
         const read = readParameters();
+        const agent = readSetupAgent();
         return (
-          namedError("project", named) ?? ("error" in read ? read.error : null)
+          namedError("project", named) ??
+          ("error" in read ? read.error : null) ??
+          ("error" in agent ? agent.error : null)
         );
       }}
       submit={() => {
         const read = readParameters();
+        const agent = readSetupAgent();
         return projectAction(id, {
           name: named.name.trim(),
           slug: named.slug,
           description: description.trim(),
           departmentKey: departmentKey || null,
           starterKit:
-            kit && "parameters" in read
-              ? { versionId: kit.versionId, parameters: read.parameters }
+            kit && "parameters" in read && "setupAgent" in agent
+              ? {
+                  versionId: kit.versionId,
+                  parameters: read.parameters,
+                  setupAgent: agent.setupAgent,
+                }
               : null,
         });
       }}
@@ -156,6 +194,31 @@ export function ProjectStep({
                   models={models}
                 />
               ))}
+              {kit.needsSetupAgent ? (
+                <div className="space-y-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <p className="text-sm text-zinc-500">
+                    This kit writes files. Aether-os makes a service account and
+                    a setup agent for it, and starts a task that finishes the
+                    setup in the new project. The task uses the model key you
+                    connected.
+                  </p>
+                  <KitParameter
+                    field={SETUP_AGENT_MODEL}
+                    initial=""
+                    models={models}
+                    inputName={SETUP_AGENT_INPUT}
+                  />
+                  <label className={LABEL}>
+                    The setup agent’s sandbox image (optional)
+                    <input
+                      name={SANDBOX_IMAGE_INPUT}
+                      maxLength={200}
+                      placeholder="The default image"
+                      className={FIELD}
+                    />
+                  </label>
+                </div>
+              ) : null}
             </fieldset>
           ) : null}
         </div>

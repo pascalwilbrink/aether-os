@@ -4,6 +4,8 @@ import type { Principal } from '@initium/core';
 export interface KitProjectRequest {
   versionId: string;
   parameters: Record<string, unknown>;
+  /** The agent the plan makes for the kit's setup task, when it names none. */
+  setupAgent: KitSetupAgent | null;
   project: {
     name: string;
     slug: string;
@@ -12,11 +14,21 @@ export interface KitProjectRequest {
   };
 }
 
+/** The setup agent's model (and sandbox image) on Archeion's `setup-agent` template. */
+export interface KitSetupAgent {
+  modelProvider: string;
+  model: string;
+  sandboxImage?: string;
+}
+
 /** The project it made, and how. */
 export interface KitProject {
   projectId: string;
   planId: string;
   planApplicationId: string;
+  /** The service account its setup task runs as, and the task; null without one. */
+  serviceAccountId: string | null;
+  setupTaskId: string | null;
   /** Whether the kit made a Kairos automation (then the onboarding makes none). */
   makesAutomation: boolean;
 }

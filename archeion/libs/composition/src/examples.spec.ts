@@ -133,6 +133,7 @@ describe('the examples', () => {
       'project-agent-agent',
       'project-agent-automation',
       'project-agent-skill',
+      'setup-agent',
       'slidev-presentation',
     ]);
     for (const name of names) {
@@ -373,6 +374,46 @@ describe('the examples', () => {
           networkAccess: 'restricted',
         },
       },
+    });
+  });
+
+  it('setup-agent makes one agent with a sandbox and the registries', async () => {
+    const composed = await resources('setup-agent', {
+      modelProvider: 'ollama',
+      model: 'llama3',
+    });
+    expect(composed.files).toEqual([]);
+    expect(composed.resources).toHaveLength(1);
+    expect(composed.resources[0]).toMatchObject({
+      key: 'agent',
+      service: 'agora',
+      type: 'agent',
+      request: {
+        name: 'Setup agent',
+        version: {
+          model: { provider: 'ollama', model: 'llama3' },
+          runtime: {
+            executionMode: 'coding',
+            sandboxRequired: true,
+            networkAccess: 'restricted',
+          },
+        },
+      },
+    });
+    const runtime = (
+      composed.resources[0].request as { version: { runtime: object } }
+    ).version.runtime;
+    expect(runtime).not.toHaveProperty('sandboxImage');
+
+    const php = await resources('setup-agent', {
+      name: 'Laravel setup',
+      modelProvider: 'ollama',
+      model: 'llama3',
+      sandboxImage: 'aether-os/sandbox-php',
+    });
+    expect(php.resources[0].request).toMatchObject({
+      name: 'Laravel setup',
+      version: { runtime: { sandboxImage: 'aether-os/sandbox-php' } },
     });
   });
 });

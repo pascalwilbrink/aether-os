@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Archeion API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Templates and starter kits (`../docs/archeion.md`,
     `../archeion/CLAUDE.md`): an organization's catalog of reusable,
@@ -1838,7 +1838,28 @@ components:
         setupAgentId:
           type: string
           format: uuid
-          description: The agent that runs the setup task when the root's `spec.setup` names none (or it has none).
+          description: The agent that runs the setup task when the root's `spec.setup` names none (or it has none). Not with `setupAgent`.
+        setupAgent:
+          type: object
+          additionalProperties: false
+          required: [source]
+          description: >-
+            A new agent for the setup task, made by the plan (a step `setupAgent`, before the task) when the root's
+            `spec.setup` names none: a template rendering one Agora agent and nothing else (the shared
+            `template:setup-agent@^1`, say) and its parameters. Not with `setupAgentId`, and only for a root whose files
+            need an agent (`PLAN_INVALID` otherwise).
+          properties:
+            source:
+              type: object
+              additionalProperties: false
+              description: "The agent template's version: exactly one of `versionId` and `ref`."
+              properties:
+                versionId: { type: string, format: uuid }
+                ref: { type: string, minLength: 1, maxLength: 300 }
+            parameters:
+              type: object
+              additionalProperties: true
+              default: {}
     PlanStep:
       type: object
       additionalProperties: false

@@ -34,6 +34,28 @@ type Schema = {
 export const modelValue = (provider: string, model: string) =>
   `${provider}/${model}`;
 
+/** A model field's value (`provider/model`) read back; null when it isn't one. */
+export function modelFrom(
+  raw: string,
+): { modelProvider: string; model: string } | null {
+  const value = raw.trim();
+  const at = value.indexOf("/");
+  if (at <= 0 || at === value.length - 1) return null;
+  return { modelProvider: value.slice(0, at), model: value.slice(at + 1) };
+}
+
+/** The setup agent's model, as a model field (onboarding, `KitParameter`). */
+export const SETUP_AGENT_MODEL: ParameterField = {
+  name: "setupAgent",
+  label: "The setup agent's model",
+  description:
+    "The kit writes files, then an agent finishes the setup (installs, builds, checks). Onboarding makes that agent on this model.",
+  required: true,
+  kind: "model",
+  choices: [],
+  initial: "",
+};
+
 /** A model the model field offers. */
 export interface ModelChoice {
   value: string;
@@ -149,12 +171,10 @@ export function parametersFrom(
       continue;
     }
     if (field.kind === "model") {
-      const at = raw.indexOf("/");
-      if (at <= 0 || at === raw.length - 1) {
-        return { error: "Choose a model." };
-      }
-      parameters.modelProvider = raw.slice(0, at);
-      parameters.model = raw.slice(at + 1);
+      const model = modelFrom(raw);
+      if (!model) return { error: "Choose a model." };
+      parameters.modelProvider = model.modelProvider;
+      parameters.model = model.model;
     } else if (field.kind === "number" || field.kind === "integer") {
       const number = Number(raw);
       if (

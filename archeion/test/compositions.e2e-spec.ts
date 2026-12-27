@@ -491,6 +491,7 @@ describe('Compositions and renders (e2e)', () => {
     expect(first.stdout).toContain('✓ laravel-feature@1.0.0 published');
     expect(first.stdout).toContain('✓ slidev-presentation@1.0.0 published');
     expect(first.stdout).toContain('✓ project-agent@1.0.0 published');
+    expect(first.stdout).toContain('✓ setup-agent@1.0.0 published');
     const again = await seed();
     expect(again.stdout).toContain('· laravel-feature@1.0.0 is there already');
 

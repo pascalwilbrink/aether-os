@@ -10,7 +10,19 @@ export interface PlanTarget {
   projectId?: string;
   project?: ApiTypes.CreateProvisioningPlanRequest['project'];
   setupAgentId?: string;
+  /** A new agent for the setup task: its create request, rendered. */
+  setupAgent?: SetupAgent;
 }
+
+/** The plan's own setup agent: one Agora agent from a template. */
+export interface SetupAgent {
+  /** `<name>@<version>` of the template it came from. */
+  origin: string;
+  request: Record<string, unknown>;
+}
+
+/** The step a plan's own setup agent is made in. */
+export const SETUP_AGENT_KEY = 'setupAgent';
 
 /** The plan's root: what the setup task scaffolds. */
 export interface PlanRoot {
@@ -163,11 +175,34 @@ export function buildPlan(
       }
     } else if (target.setupAgentId) {
       agentId = target.setupAgentId;
+    } else if (target.setupAgent) {
+      if (keys.has(SETUP_AGENT_KEY)) {
+        problems.push({
+          path: 'setupAgent',
+          message: `The composition makes a step called ${SETUP_AGENT_KEY}, the key of the setup agent's.`,
+        });
+      }
+      steps.push({
+        key: SETUP_AGENT_KEY,
+        origin: target.setupAgent.origin,
+        service: 'agora',
+        type: 'agent',
+        request: target.setupAgent.request,
+        dependsOn: [],
+        projectId: null,
+      });
+      agentId = stepRef(SETUP_AGENT_KEY);
     } else {
       problems.push({
         path: 'setupAgentId',
         message:
-          'An agent runs the setup task: the root names none (spec.setup.agent), so choose one (setupAgentId).',
+          'An agent runs the setup task: the root names none (spec.setup.agent), so choose one (setupAgentId) or have the plan make one (setupAgent).',
+      });
+    }
+    if (setup?.agent && target.setupAgent) {
+      problems.push({
+        path: 'setupAgent',
+        message: `The root's setup task runs its own agent (${setup.agent}): leave setupAgent out.`,
       });
     }
     if (projectId && agentId) {
@@ -200,6 +235,14 @@ export function buildPlan(
         conflicts: file.conflicts,
       });
     }
+  }
+
+  if (composition.files.length === 0 && target.setupAgent) {
+    problems.push({
+      path: 'setupAgent',
+      message:
+        'The plan writes no files, so it has no setup task to make an agent for: leave setupAgent out.',
+    });
   }
 
   return problems.length > 0 ? { problems } : { steps: inOrder(steps), files };

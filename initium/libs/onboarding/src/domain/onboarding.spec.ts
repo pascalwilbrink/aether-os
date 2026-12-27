@@ -92,7 +92,7 @@ describe('onboarding rules', () => {
     steps.invitations.status = 'in_progress';
     expect(code(() => complete(steps))).toBe('STEP_IN_PROGRESS');
     steps.invitations.status = 'done';
-    expect(complete(steps)).toEqual(['structure', 'project', 'modelKey']);
+    expect(complete(steps)).toEqual(['structure', 'modelKey', 'project']);
     expect(steps.project.status).toBe('skipped');
   });
 

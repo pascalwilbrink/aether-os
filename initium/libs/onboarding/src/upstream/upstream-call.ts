@@ -9,7 +9,8 @@ export type UpstreamService =
   | 'Archeion'
   | 'Agora'
   | 'Hephaestus'
-  | 'Proxenos';
+  | 'Proxenos'
+  | 'Pistis';
 
 /** What the generated clients return for a request. */
 export interface UpstreamResult<T> {

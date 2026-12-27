@@ -106,4 +106,17 @@ export abstract class PlanGateway {
     projectId: string,
     body: Record<string, unknown>,
   ): Promise<string>;
+
+  /**
+   * The ID of a service account a setup task runs as, a `member` of the
+   * organization (Pistis's account, Polis's membership). An active one with
+   * that name that `principal` made is taken over, and so is a membership it
+   * has already, so a retry doesn't make a second.
+   */
+  abstract setupAccount(
+    token: string,
+    principal: string,
+    organizationId: string,
+    account: { name: string; description: string },
+  ): Promise<string>;
 }

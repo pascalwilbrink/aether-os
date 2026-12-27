@@ -275,6 +275,7 @@ export class OnboardingService {
       ? {
           versionId: body.starterKit.versionId,
           parameters: body.starterKit.parameters ?? {},
+          setupAgent: body.starterKit.setupAgent ?? null,
         }
       : null;
     const before = await this.change(id, sub, (o) => {
@@ -332,6 +333,8 @@ export class OnboardingService {
         ...kit,
         planId: made.planId,
         planApplicationId: made.planApplicationId,
+        serviceAccountId: made.serviceAccountId,
+        setupTaskId: made.setupTaskId,
       };
     } else {
       projectId = await this.createOrAdopt(

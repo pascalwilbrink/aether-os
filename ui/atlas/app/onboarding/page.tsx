@@ -10,7 +10,7 @@ import {
   ThemeSwitch,
 } from "@aether-os/design";
 
-import { kitsWithoutSetup } from "@/lib/api/archeion";
+import { onboardingKits } from "@/lib/api/archeion";
 import { currentOnboarding } from "@/lib/api/initium";
 import { kitModelChoices } from "@/lib/kit-models";
 import { parameterFields } from "@/lib/kits";
@@ -274,10 +274,11 @@ async function ProjectChoices({
   ) => ReactNode;
 }) {
   const [kits, models] = await Promise.all([
-    kitsWithoutSetup(token, organizationId).then(
+    onboardingKits(token, organizationId).then(
       (found) =>
         found.map(
-          ({ kit, version }): KitOption => ({
+          ({ kit, version, needsSetupAgent }): KitOption => ({
+            needsSetupAgent,
             versionId: version.id,
             name: kit.displayName,
             version: version.version,

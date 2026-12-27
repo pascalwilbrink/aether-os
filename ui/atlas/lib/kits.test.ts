@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  modelFrom,
   modelValue,
   parameterFields,
   parameterInput,
@@ -74,6 +75,22 @@ describe("parametersFrom", () => {
     expect(parametersFrom(fields, form({ name: "a", links: "[" }))).toEqual({
       error: "links isn't valid JSON.",
     });
+  });
+});
+
+describe("modelFrom", () => {
+  it("reads provider/model back, the model keeping its own slashes", () => {
+    expect(modelFrom(" ollama/llama3 ")).toEqual({
+      modelProvider: "ollama",
+      model: "llama3",
+    });
+    expect(modelFrom("openrouter/meta/llama")).toEqual({
+      modelProvider: "openrouter",
+      model: "meta/llama",
+    });
+    expect(modelFrom("")).toBeNull();
+    expect(modelFrom("/llama3")).toBeNull();
+    expect(modelFrom("ollama/")).toBeNull();
   });
 });
 

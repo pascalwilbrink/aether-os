@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -201,8 +201,11 @@ paths:
         application with the person's token. When the plan makes an
         automation of its own, the step makes none. A step that stops half
         way answers with the step's refusal; sending it again resumes the
-        application. A kit whose plan has a setup task is refused
-        (`KIT_NEEDS_SETUP`).
+        application. A kit that writes files has a setup task: it runs as a
+        service account the step makes in Pistis (a `member` of the
+        organization, with the person's token; taken over on a retry) and,
+        when the kit names no agent for it, as an agent the plan makes from
+        `setupAgent` (Archeion's shared `setup-agent` template on that model).
       requestBody:
         required: true
         content:
@@ -638,10 +641,10 @@ components:
       enum: [in_progress, completed, abandoned]
     Step:
       type: string
-      enum: [organization, structure, project, modelKey, invitations]
+      enum: [organization, structure, modelKey, project, invitations]
     SkippableStep:
       type: string
-      enum: [structure, project, modelKey, invitations]
+      enum: [structure, modelKey, project, invitations]
     ModelProvider:
       type: string
       description: Pylon's providers.
@@ -722,10 +725,10 @@ components:
         the shared catalog's, `../docs/archeion.md`): Initium asks Archeion
         for a provisioning plan making the project with its name, slug,
         description and department, then applies it as a plan application
-        (`/plan-applications`). Only a kit whose plan has no setup task
-        (one writing no files): a setup task needs a service account and an
-        agent able to run, which a new organization has neither of
-        (`KIT_NEEDS_SETUP`).
+        (`/plan-applications`). A kit that writes files gets its setup task,
+        run as a service account the step makes; `setupAgent` when the kit
+        names no agent of its own for it (Archeion's `PLAN_INVALID`
+        otherwise, and when it does).
       properties:
         versionId: { type: string, format: uuid }
         parameters:
@@ -733,6 +736,23 @@ components:
           additionalProperties: true
           default: {}
           description: The kit's parameters, checked by Archeion.
+        setupAgent:
+          oneOf:
+            - $ref: "#/components/schemas/ProjectSetupAgent"
+            - type: "null"
+          default: null
+    ProjectSetupAgent:
+      type: object
+      additionalProperties: false
+      required: [modelProvider, model]
+      description: |
+        The agent the plan makes for a kit's setup task (Archeion's shared
+        `template:setup-agent@^1`): a model of Pylon's catalogue and, when
+        the kit needs one, a sandbox image Hephaestus allows.
+      properties:
+        modelProvider: { type: string, minLength: 1, maxLength: 50 }
+        model: { type: string, minLength: 1, maxLength: 200 }
+        sandboxImage: { type: string, maxLength: 200 }
     ModelKeyStepRequest:
       type: object
       additionalProperties: false
@@ -868,11 +888,19 @@ components:
               oneOf:
                 - type: "null"
                 - type: object
-                  required: [versionId, planId, planApplicationId]
+                  required: [versionId, planId, planApplicationId, serviceAccountId, setupTaskId]
                   properties:
                     versionId: { type: string, format: uuid }
                     planId: { type: [string, "null"], format: uuid }
                     planApplicationId: { type: [string, "null"], format: uuid }
+                    serviceAccountId:
+                      type: [string, "null"]
+                      format: uuid
+                      description: The service account the setup task runs as; null without one.
+                    setupTaskId:
+                      type: [string, "null"]
+                      format: uuid
+                      description: Hephaestus's setup task, writing the kit's files; null without one.
         modelKey:
           type: object
           required: [status, provider]

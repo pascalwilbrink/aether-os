@@ -12,10 +12,12 @@ import {
   createArcheionHttpClient,
   createHephaestusHttpClient,
   createKairosHttpClient,
+  createPistisHttpClient,
   createPolisHttpClient,
   createProxenosHttpClient,
   HephaestusApi,
   KairosApi,
+  PistisApi,
   PolisApi,
   ProxenosApi,
 } from '@initium/core';
@@ -60,6 +62,7 @@ export class HttpPlanGateway extends PlanGateway {
       Proxenos: timed(options.proxenosUrl, createProxenosHttpClient),
       Polis: timed(options.polisUrl, createPolisHttpClient),
       Kairos: timed(options.kairosUrl, createKairosHttpClient),
+      Pistis: timed(options.pistisUrl, createPistisHttpClient),
     };
   }
 
@@ -226,6 +229,76 @@ export class HttpPlanGateway extends PlanGateway {
       );
       if (!link) throw error;
       return link.id;
+    }
+  }
+
+  async setupAccount(
+    token: string,
+    principal: string,
+    organizationId: string,
+    account: { name: string; description: string },
+  ): Promise<string> {
+    const id =
+      (await this.madeAccount(
+        token,
+        principal,
+        organizationId,
+        account.name,
+      )) ??
+      (
+        await this.call('Pistis', token, (client, auth) =>
+          PistisApi.createServiceAccount({
+            client,
+            auth,
+            path: { organizationId },
+            body: account,
+          }),
+        )
+      ).id;
+    try {
+      await this.call('Polis', token, (client, auth) =>
+        PolisApi.createMembership({
+          client,
+          auth,
+          path: { organizationId },
+          body: {
+            subjectType: 'service_account',
+            subject: id,
+            roles: ['member'],
+          },
+        }),
+      );
+    } catch (error) {
+      if (!isUpstreamProblem(error, 'MEMBERSHIP_EXISTS')) throw error;
+    }
+    return id;
+  }
+
+  /** An active service account with that name that `principal` made. */
+  private async madeAccount(
+    token: string,
+    principal: string,
+    organizationId: string,
+    name: string,
+  ): Promise<string | null> {
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Pistis', token, (client, auth) =>
+        PistisApi.listServiceAccounts({
+          client,
+          auth,
+          path: { organizationId },
+          query: { limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) =>
+          item.name === name &&
+          item.createdBy === principal &&
+          item.status === 'active',
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) return null;
+      cursor = page.nextCursor;
     }
   }
 
