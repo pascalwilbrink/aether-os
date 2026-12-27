@@ -71,6 +71,8 @@ describe('The shared catalog (e2e)', () => {
     }
   });
 
+  // It loads, checks and publishes every example Archeion ships with, then
+  // composes plans from them: more than vitest's 5 s on a busy CI runner.
   it('loads the examples Archeion ships with, once, and shows them to anyone', async () => {
     const examples = sharedCatalogDirectory();
     expect(examples).toMatch(/archeion[/\\]examples$/);
@@ -250,7 +252,7 @@ describe('The shared catalog (e2e)', () => {
       request: { agentId: '$ref:steps.setupAgent.id' },
       dependsOn: ['project', 'setupAgent'],
     });
-  });
+  }, 30_000);
 
   it('waits for a dependency, then publishes a kit once it’s there', async () => {
     expect(await load({ kit: starterKit('laravel-app') })).toEqual({
