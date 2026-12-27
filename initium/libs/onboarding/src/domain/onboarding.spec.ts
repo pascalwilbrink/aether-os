@@ -10,6 +10,7 @@ import {
   skip,
   slugify,
   structurePlan,
+  withAddedSteps,
   withCreated,
   type OnboardingSteps,
 } from './onboarding.js';
@@ -47,6 +48,7 @@ describe('onboarding rules', () => {
       'structure',
       'project',
       'modelKey',
+      'github',
       'invitations',
     ] as const) {
       steps[step].status = 'skipped';
@@ -92,7 +94,12 @@ describe('onboarding rules', () => {
     steps.invitations.status = 'in_progress';
     expect(code(() => complete(steps))).toBe('STEP_IN_PROGRESS');
     steps.invitations.status = 'done';
-    expect(complete(steps)).toEqual(['structure', 'modelKey', 'project']);
+    expect(complete(steps)).toEqual([
+      'structure',
+      'modelKey',
+      'github',
+      'project',
+    ]);
     expect(steps.project.status).toBe('skipped');
   });
 
@@ -226,5 +233,13 @@ describe('onboarding rules', () => {
         'departmentId',
       ),
     ).toBe(false);
+  });
+
+  it('gives rows made before the GitHub step one, skipped once they’re over', () => {
+    const { github: _github, ...old } = newSteps();
+    const open = withAddedSteps(old as OnboardingSteps, 'in_progress');
+    expect(open.github.status).toBe('pending');
+    const closed = withAddedSteps(old as OnboardingSteps, 'completed');
+    expect(closed.github.status).toBe('skipped');
   });
 });

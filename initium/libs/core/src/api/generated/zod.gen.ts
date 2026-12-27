@@ -10,7 +10,8 @@ import * as z from 'zod';
  * `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
  * onboarding's (or the route's) organization. Plan applications:
  * `APPLICATION_INVALID` (what applying the plan needs is missing),
- * `APPLICATION_RUNNING` (being applied).
+ * `APPLICATION_RUNNING` (being applied). `INSTALLATION_NOT_ACTIVE`
+ * (the GitHub step's installation is suspended or deleted).
  *
  */
 export const zDomainErrorCode = z.enum([
@@ -23,6 +24,7 @@ export const zDomainErrorCode = z.enum([
   'ORGANIZATION_TOKEN_REQUIRED',
   'APPLICATION_INVALID',
   'APPLICATION_RUNNING',
+  'INSTALLATION_NOT_ACTIVE',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -131,6 +133,7 @@ export const zStep = z.enum([
   'organization',
   'structure',
   'modelKey',
+  'github',
   'project',
   'invitations',
 ]);
@@ -138,6 +141,7 @@ export const zStep = z.enum([
 export const zSkippableStep = z.enum([
   'structure',
   'modelKey',
+  'github',
   'project',
   'invitations',
 ]);
@@ -184,6 +188,27 @@ export const zStructureStepRequest = z.object({
 });
 
 /**
+ * A repository Proxenos creates on GitHub for the project, in the
+ * installation the `github` step chose, which must be done and on a
+ * GitHub organization (`400` otherwise): the plan application's
+ * `newRepository`.
+ *
+ */
+export const zProjectNewRepository = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[A-Za-z0-9._-]+$/),
+  description: z.string().max(350).optional(),
+  private: z.boolean().optional().default(true),
+});
+
+export const zGitHubStepRequest = z.object({
+  installationId: z.uuid(),
+});
+
+/**
  * The agent the plan makes for a kit's setup task (Archeion's shared
  * `template:setup-agent@^1`): a model of Pylon's catalogue and, when
  * the kit needs one, a sandbox image Hephaestus allows.
@@ -210,6 +235,8 @@ export const zProjectStarterKit = z.object({
   versionId: z.uuid(),
   parameters: z.record(z.string(), z.unknown()).optional().default({}),
   setupAgent: zProjectSetupAgent.nullish().default(null),
+  repositoryId: z.uuid().nullish().default(null),
+  newRepository: zProjectNewRepository.nullish().default(null),
 });
 
 export const zProjectStepRequest = z.object({
@@ -292,7 +319,16 @@ export const zOnboardingSteps = z.object({
         planApplicationId: z.uuid().nullable(),
         serviceAccountId: z.uuid().nullable(),
         setupTaskId: z.uuid().nullable(),
+        repositoryId: z.uuid().nullish(),
       })
+      .nullable(),
+  }),
+  github: z.object({
+    status: zStepStatus,
+    installationId: z.uuid().nullable(),
+    account: z.string().nullable(),
+    accountType: z
+      .union([z.literal('Organization'), z.literal('User')])
       .nullable(),
   }),
   modelKey: z.object({
@@ -464,6 +500,17 @@ export const zSetOnboardingModelKeyPath = z.object({
  * The onboarding after the step
  */
 export const zSetOnboardingModelKeyResponse = zOnboardingResponse;
+
+export const zChooseOnboardingGitHubBody = zGitHubStepRequest;
+
+export const zChooseOnboardingGitHubPath = z.object({
+  onboardingId: z.uuid(),
+});
+
+/**
+ * The onboarding after the step
+ */
+export const zChooseOnboardingGitHubResponse = zOnboardingResponse;
 
 export const zInviteOnboardingColleaguesBody = zInvitationsStepRequest;
 

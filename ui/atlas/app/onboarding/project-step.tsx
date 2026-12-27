@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 
 import {
   modelFrom,
+  NEW_REPOSITORY,
   parametersFrom,
   SETUP_AGENT_MODEL,
   type ModelChoice,
   type ParameterField,
 } from "@/lib/kits";
-import { namedError } from "@/lib/onboarding";
+import { kitRepositoryFrom, namedError } from "@/lib/onboarding";
 
 import { KitParameter } from "../components/kit-parameter";
 import { projectAction } from "./actions";
@@ -25,6 +26,13 @@ type SetupAgent = {
 
 const SETUP_AGENT_INPUT = "setupAgent.model";
 const SANDBOX_IMAGE_INPUT = "setupAgent.sandboxImage";
+
+/** The GitHub step's installation: its repositories, and whether a new one can be made. */
+export interface RepositoryChoices {
+  account: string;
+  mayCreate: boolean;
+  existing: { id: string; fullName: string }[];
+}
 
 /** A kit the first project can start from. */
 export interface KitOption {
@@ -53,18 +61,35 @@ export function ProjectStep({
   departments,
   kits,
   models,
+  repositories,
 }: StepProps & {
   departments: { key: string; name: string }[];
   /** Null when Archeion doesn't answer: the project starts empty. */
   kits: KitOption[] | null;
   models: ModelChoice[] | null;
+  /** Null without the GitHub step: a kit's project then has no repository. */
+  repositories: RepositoryChoices | null;
 }) {
+  const [repository, setRepository] = useState("");
+  const [repositoryName, setRepositoryName] = useState<string | null>(null);
+  const [repositoryPrivate, setRepositoryPrivate] = useState(true);
   const [named, setNamed] = useState({ name: "", slug: "" });
   const [description, setDescription] = useState("");
   const [departmentKey, setDepartmentKey] = useState("");
   const [kitId, setKitId] = useState("");
   const parameters = useRef<HTMLFieldSetElement>(null);
   const kit = kits?.find((k) => k.versionId === kitId) ?? null;
+  // The new repository's name follows the project's slug until edited.
+  const newName = repositoryName ?? named.slug;
+  const readRepository = () =>
+    repositories
+      ? kitRepositoryFrom(
+          repository,
+          NEW_REPOSITORY,
+          newName,
+          repositoryPrivate,
+        )
+      : ({ repositoryId: null, newRepository: null } as const);
 
   const formData = () => {
     const form = parameters.current?.form;
@@ -94,15 +119,18 @@ export function ProjectStep({
       check={() => {
         const read = readParameters();
         const agent = readSetupAgent();
+        const linked = kit ? readRepository() : null;
         return (
           namedError("project", named) ??
           ("error" in read ? read.error : null) ??
-          ("error" in agent ? agent.error : null)
+          ("error" in agent ? agent.error : null) ??
+          (linked && "error" in linked ? linked.error : null)
         );
       }}
       submit={() => {
         const read = readParameters();
         const agent = readSetupAgent();
+        const linked = readRepository();
         return projectAction(id, {
           name: named.name.trim(),
           slug: named.slug,
@@ -114,6 +142,9 @@ export function ProjectStep({
                   versionId: kit.versionId,
                   parameters: read.parameters,
                   setupAgent: agent.setupAgent,
+                  ...("error" in linked
+                    ? { repositoryId: null, newRepository: null }
+                    : linked),
                 }
               : null,
         });
@@ -217,6 +248,62 @@ export function ProjectStep({
                       className={FIELD}
                     />
                   </label>
+                </div>
+              ) : null}
+              {repositories ? (
+                <div className="space-y-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <label className={LABEL}>
+                    Repository
+                    <select
+                      value={repository}
+                      onChange={(event) => setRepository(event.target.value)}
+                      className={FIELD}
+                    >
+                      <option value="">No repository</option>
+                      {repositories.mayCreate ? (
+                        <option value={NEW_REPOSITORY}>
+                          A new repository in {repositories.account}…
+                        </option>
+                      ) : null}
+                      {repositories.existing.map(
+                        ({ id: repositoryId, fullName }) => (
+                          <option key={repositoryId} value={repositoryId}>
+                            {fullName}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  {repository === NEW_REPOSITORY ? (
+                    <>
+                      <label className={LABEL}>
+                        Its name on GitHub
+                        <input
+                          value={newName}
+                          onChange={(event) =>
+                            setRepositoryName(event.target.value)
+                          }
+                          maxLength={100}
+                          className={`${FIELD} font-mono`}
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={repositoryPrivate}
+                          onChange={(event) =>
+                            setRepositoryPrivate(event.target.checked)
+                          }
+                          className="size-4 accent-violet-600"
+                        />
+                        Private
+                      </label>
+                    </>
+                  ) : null}
+                  <p className="text-sm text-zinc-500">
+                    It&apos;s linked to the project, and the kit&apos;s setup
+                    task commits its files there.
+                  </p>
                 </div>
               ) : null}
             </fieldset>

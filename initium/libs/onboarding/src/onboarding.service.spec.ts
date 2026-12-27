@@ -5,6 +5,7 @@ import type { Principal } from '@initium/core';
 
 import { FakePolis, subOf } from '../../../test/fake-polis.js';
 import { FakeKairos } from '../../../test/fake-kairos.js';
+import { FakeProxenos } from '../../../test/fake-proxenos.js';
 import { FakePylon } from '../../../test/fake-pylon.js';
 import { newSteps } from './domain/index.js';
 import type { OnboardingEntity } from './onboarding.entity.js';
@@ -107,6 +108,8 @@ describe('OnboardingService', () => {
   let polis: FakePolis;
   let pylon: FakePylon;
   let kairos: FakeKairos;
+  let proxenos: FakeProxenos;
+  let kits: KitProjects['make'];
   let store: MemoryStore;
   let service: OnboardingService;
   const olga = person('olga');
@@ -115,6 +118,8 @@ describe('OnboardingService', () => {
     polis = new FakePolis();
     pylon = new FakePylon();
     kairos = new FakeKairos();
+    proxenos = new FakeProxenos();
+    kits = () => Promise.reject(new Error('No kits in these tests'));
     store = new MemoryStore();
     service = new OnboardingService(
       store as unknown as OnboardingStore,
@@ -122,9 +127,8 @@ describe('OnboardingService', () => {
       polis,
       pylon,
       kairos,
-      {
-        make: () => Promise.reject(new Error('No kits in these tests')),
-      } as KitProjects,
+      { make: (...args) => kits(...args) } as KitProjects,
+      proxenos,
     );
   });
 
@@ -429,6 +433,78 @@ describe('OnboardingService', () => {
     expect(kairos.automations).toEqual([]);
   });
 
+  it('records the GitHub installation, then gives the kit’s project a new repository in it', async () => {
+    const { id, org } = await withOrganization();
+    const organizationId = org.principal.organizationId!;
+    const installationId = randomUUID();
+    const personal = randomUUID();
+    proxenos.add(organizationId, {
+      id: installationId,
+      status: 'active',
+      account: { login: 'acme', type: 'Organization' },
+    });
+    proxenos.add(organizationId, {
+      id: personal,
+      status: 'suspended',
+      account: { login: 'olga', type: 'User' },
+    });
+    const kit = {
+      versionId: randomUUID(),
+      parameters: {},
+      newRepository: { name: 'website' },
+    };
+    const project = { name: 'Website', slug: 'website', starterKit: kit };
+    // The installation comes first.
+    expect((await problem(service.project(id, org, project))).status).toBe(400);
+    expect(
+      (await problem(service.github(id, org, { installationId: personal })))
+        .code,
+    ).toBe('INSTALLATION_NOT_ACTIVE');
+    expect(
+      (await problem(service.github(id, org, { installationId: randomUUID() })))
+        .status,
+    ).toBe(404);
+    const chosen = await service.github(id, org, { installationId });
+    expect(chosen.steps.github).toEqual({
+      status: 'done',
+      installationId,
+      account: 'acme',
+      accountType: 'Organization',
+    });
+    expect(proxenos.tokens.every((token) => token === org.token)).toBe(true);
+    expect(
+      (
+        await problem(
+          service.project(id, org, {
+            ...project,
+            starterKit: { ...kit, repositoryId: randomUUID() },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+
+    const asked: Parameters<KitProjects['make']>[2][] = [];
+    const repositoryId = randomUUID();
+    kits = (_org, _caller, request) => {
+      asked.push(request);
+      return Promise.resolve({
+        projectId: randomUUID(),
+        planId: randomUUID(),
+        planApplicationId: randomUUID(),
+        serviceAccountId: null,
+        setupTaskId: null,
+        repositoryId,
+        makesAutomation: false,
+      });
+    };
+    const done = await service.project(id, org, project);
+    expect(asked[0]).toMatchObject({
+      repositoryId: null,
+      newRepository: { name: 'website', installationId },
+    });
+    expect(done.steps.project.starterKit?.repositoryId).toBe(repositoryId);
+  });
+
   it('passes the model key on to Pylon and keeps only the provider', async () => {
     const { id, org } = await withOrganization();
     expect(
@@ -550,6 +626,7 @@ describe('OnboardingService', () => {
         structure: { status: 'skipped' },
         project: { status: 'skipped' },
         modelKey: { status: 'done' },
+        github: { status: 'skipped' },
         invitations: { status: 'skipped' },
       },
     });

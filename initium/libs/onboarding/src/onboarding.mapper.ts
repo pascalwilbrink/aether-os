@@ -48,10 +48,13 @@ export class OnboardingMapper {
                 serviceAccountId:
                   steps.project.starterKit.serviceAccountId ?? null,
                 setupTaskId: steps.project.starterKit.setupTaskId ?? null,
+                repositoryId:
+                  steps.project.starterKit.linkedRepositoryId ?? null,
               }
             : null,
         },
         modelKey: { ...steps.modelKey },
+        github: { ...steps.github },
         invitations: {
           status: steps.invitations.status,
           invitations: steps.invitations.invitations.map((i) => ({ ...i })),

@@ -4,6 +4,7 @@ import {
   currentStep,
   invitationRows,
   invitationsError,
+  kitRepositoryFrom,
   mayOpen,
   modelKeyError,
   namedError,
@@ -21,12 +22,17 @@ const onboarding = (
   ({
     nextStep,
     steps: Object.fromEntries(
-      ["organization", "structure", "modelKey", "project", "invitations"].map(
-        (key) => [
-          key,
-          { status: statuses[key as keyof Onboarding["steps"]] ?? "pending" },
-        ],
-      ),
+      [
+        "organization",
+        "structure",
+        "modelKey",
+        "github",
+        "project",
+        "invitations",
+      ].map((key) => [
+        key,
+        { status: statuses[key as keyof Onboarding["steps"]] ?? "pending" },
+      ]),
     ),
   }) as unknown as Onboarding;
 
@@ -127,5 +133,26 @@ describe("the model key", () => {
     expect(
       modelKeyError({ provider: "ollama", baseUrl: "http://localhost:11434" }),
     ).toBeNull();
+  });
+});
+
+describe("the kit's repository", () => {
+  it("is none, one of the organization's, or a new one with a name GitHub takes", () => {
+    expect(kitRepositoryFrom("", "new", "", true)).toEqual({
+      repositoryId: null,
+      newRepository: null,
+    });
+    expect(kitRepositoryFrom("r-1", "new", "site", true)).toEqual({
+      repositoryId: "r-1",
+      newRepository: null,
+    });
+    expect(kitRepositoryFrom("new", "new", " site.v2 ", false)).toEqual({
+      repositoryId: null,
+      newRepository: { name: "site.v2", private: false },
+    });
+    expect(kitRepositoryFrom("new", "new", "my site", true)).toHaveProperty(
+      "error",
+    );
+    expect(kitRepositoryFrom("new", "new", "", true)).toHaveProperty("error");
   });
 });

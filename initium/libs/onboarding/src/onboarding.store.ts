@@ -14,7 +14,11 @@ import {
   type PageRequest,
 } from '@initium/core';
 
-import { newSteps, type OnboardingStatus } from './domain/index.js';
+import {
+  newSteps,
+  withAddedSteps,
+  type OnboardingStatus,
+} from './domain/index.js';
 import { OnboardingEntity } from './onboarding.entity.js';
 
 /** An event to publish with a change (the store fills in the envelope). */
@@ -46,15 +50,15 @@ export class OnboardingStore {
   async get(id: string, sub: string): Promise<OnboardingEntity> {
     const found = await this.onboardings.findOneBy({ id, userSub: sub });
     if (!found) throw notFound(id);
-    return found;
+    return current(found);
   }
 
-  page(
+  async page(
     sub: string,
     status: OnboardingStatus | undefined,
     page: PageRequest,
   ): Promise<Page<OnboardingEntity>> {
-    return findPage(
+    const found = await findPage(
       this.onboardings,
       {
         where: status ? { userSub: sub, status } : { userSub: sub },
@@ -63,6 +67,7 @@ export class OnboardingStore {
       },
       page,
     );
+    return { ...found, items: found.items.map(current) };
   }
 
   /** The person's onboarding in progress, or a new one (`created`). */
@@ -93,6 +98,7 @@ export class OnboardingStore {
       lock: { mode: 'pessimistic_write' },
     });
     if (!onboarding) throw notFound(id);
+    current(onboarding);
     const events = mutate(onboarding);
     if (events === false) return onboarding;
 
@@ -110,8 +116,12 @@ export class OnboardingStore {
     return onboarding;
   }
 
-  private inProgress(sub: string): Promise<OnboardingEntity | null> {
-    return this.onboardings.findOneBy({ userSub: sub, status: 'in_progress' });
+  private async inProgress(sub: string): Promise<OnboardingEntity | null> {
+    const found = await this.onboardings.findOneBy({
+      userSub: sub,
+      status: 'in_progress',
+    });
+    return found && current(found);
   }
 
   @Transactional()
@@ -142,4 +152,10 @@ export class OnboardingStore {
 
 function notFound(id: string): NotFoundException {
   return new NotFoundException(`Onboarding ${id} not found`);
+}
+
+/** A row made before a step was added, given it (`withAddedSteps`). */
+function current(onboarding: OnboardingEntity): OnboardingEntity {
+  onboarding.steps = withAddedSteps(onboarding.steps, onboarding.status);
+  return onboarding;
 }

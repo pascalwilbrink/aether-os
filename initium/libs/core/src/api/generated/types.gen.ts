@@ -14,7 +14,8 @@ export type Problem = CommonOpenapiProblem;
  * `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
  * onboarding's (or the route's) organization. Plan applications:
  * `APPLICATION_INVALID` (what applying the plan needs is missing),
- * `APPLICATION_RUNNING` (being applied).
+ * `APPLICATION_RUNNING` (being applied). `INSTALLATION_NOT_ACTIVE`
+ * (the GitHub step's installation is suspended or deleted).
  *
  */
 export type DomainErrorCode =
@@ -26,7 +27,8 @@ export type DomainErrorCode =
   | 'STEP_PLAN_CHANGED'
   | 'ORGANIZATION_TOKEN_REQUIRED'
   | 'APPLICATION_INVALID'
-  | 'APPLICATION_RUNNING';
+  | 'APPLICATION_RUNNING'
+  | 'INSTALLATION_NOT_ACTIVE';
 
 export type NextCursor = CommonOpenapiNextCursor;
 
@@ -151,10 +153,15 @@ export type StepStatus = 'pending' | 'in_progress' | 'done' | 'skipped';
 export type OnboardingStatus = 'in_progress' | 'completed' | 'abandoned';
 
 export type Step =
-  'organization' | 'structure' | 'modelKey' | 'project' | 'invitations';
+  | 'organization'
+  | 'structure'
+  | 'modelKey'
+  | 'github'
+  | 'project'
+  | 'invitations';
 
 export type SkippableStep =
-  'structure' | 'modelKey' | 'project' | 'invitations';
+  'structure' | 'modelKey' | 'github' | 'project' | 'invitations';
 
 /**
  * Pylon's providers.
@@ -220,6 +227,33 @@ export type ProjectStarterKit = {
     [key: string]: unknown;
   };
   setupAgent?: ProjectSetupAgent | null;
+  /**
+   * One of the organization's repositories in Proxenos, linked to the
+   * project (the setup task commits there). Not with `newRepository`.
+   *
+   */
+  repositoryId?: string | null;
+  newRepository?: ProjectNewRepository | null;
+};
+
+/**
+ * A repository Proxenos creates on GitHub for the project, in the
+ * installation the `github` step chose, which must be done and on a
+ * GitHub organization (`400` otherwise): the plan application's
+ * `newRepository`.
+ *
+ */
+export type ProjectNewRepository = {
+  name: string;
+  description?: string;
+  private?: boolean;
+};
+
+export type GitHubStepRequest = {
+  /**
+   * One of the organization's installations in Proxenos.
+   */
+  installationId: string;
 };
 
 /**
@@ -326,7 +360,23 @@ export type OnboardingSteps = {
        * Hephaestus's setup task, writing the kit's files; null without one.
        */
       setupTaskId: string | null;
+      /**
+       * The repository linked to the project (chosen, or created), Proxenos's; null without one.
+       */
+      repositoryId?: string | null;
     };
+  };
+  /**
+   * The installation chosen; `accountType` `Organization` can have new repositories.
+   */
+  github: {
+    status: StepStatus;
+    installationId: string | null;
+    /**
+     * The GitHub account's login.
+     */
+    account: string | null;
+    accountType: 'Organization' | 'User' | null;
   };
   modelKey: {
     status: StepStatus;
@@ -880,6 +930,70 @@ export type SetOnboardingModelKeyResponses = {
 
 export type SetOnboardingModelKeyResponse =
   SetOnboardingModelKeyResponses[keyof SetOnboardingModelKeyResponses];
+
+export type ChooseOnboardingGitHubData = {
+  body: GitHubStepRequest;
+  path: {
+    onboardingId: string;
+  };
+  query?: never;
+  url: '/v1/onboardings/{onboardingId}/github';
+};
+
+export type ChooseOnboardingGitHubErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`), or Polis
+   * or Pylon refused it: their problem's status and `code` are passed on
+   * (e.g. `ORGANIZATION_SLUG_TAKEN`, `PERSON_EMAIL_TAKEN`,
+   * `MODEL_KEY_INVALID`).
+   *
+   */
+  409: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ChooseOnboardingGitHubError =
+  ChooseOnboardingGitHubErrors[keyof ChooseOnboardingGitHubErrors];
+
+export type ChooseOnboardingGitHubResponses = {
+  /**
+   * The onboarding after the step
+   */
+  200: OnboardingResponse;
+};
+
+export type ChooseOnboardingGitHubResponse =
+  ChooseOnboardingGitHubResponses[keyof ChooseOnboardingGitHubResponses];
 
 export type InviteOnboardingColleaguesData = {
   body: InvitationsStepRequest;

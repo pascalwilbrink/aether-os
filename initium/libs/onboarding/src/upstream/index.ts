@@ -5,3 +5,5 @@ export * from './http-pylon.gateway.js';
 export * from './polis-gateway.js';
 export * from './pylon-gateway.js';
 export * from './upstream-call.js';
+export * from './http-proxenos.gateway.js';
+export * from './proxenos-gateway.js';

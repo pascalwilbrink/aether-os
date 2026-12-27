@@ -37,6 +37,13 @@ export const ONBOARDING_STEPS: {
     description: "Your agents call models with your organization's own key.",
   },
   {
+    key: "github",
+    label: "GitHub",
+    title: "Connect GitHub",
+    description:
+      "A project's code lives in a repository, and a kit can start one for you.",
+  },
+  {
     key: "project",
     label: "Project",
     title: "Start a first project",
@@ -228,4 +235,38 @@ export function modelKeyError(
   return (request.apiKey ?? "").length >= 8
     ? null
     : "Enter the provider's API key.";
+}
+
+/** The project step's repository choice: none, one of the organization's, or `NEW_REPOSITORY`. */
+export type KitRepository =
+  | { repositoryId: string | null; newRepository: null }
+  | {
+      repositoryId: null;
+      newRepository: { name: string; private: boolean };
+    };
+
+/**
+ * The kit's repository as Initium takes it (`starterKit.repositoryId` or
+ * `newRepository`), or what's wrong with the new one's name.
+ */
+export function kitRepositoryFrom(
+  choice: string,
+  newChoice: string,
+  name: string,
+  isPrivate: boolean,
+): KitRepository | { error: string } {
+  if (choice !== newChoice) {
+    return { repositoryId: choice || null, newRepository: null };
+  }
+  const trimmed = name.trim();
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(trimmed)) {
+    return {
+      error:
+        "The new repository's name needs 1 to 100 letters, digits, dots, dashes or underscores.",
+    };
+  }
+  return {
+    repositoryId: null,
+    newRepository: { name: trimmed, private: isPrivate },
+  };
 }

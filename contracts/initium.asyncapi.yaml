@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Initium events
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Events Initium publishes to the `initium.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -181,11 +181,11 @@ components:
         onboardingId: { $ref: "#/components/schemas/Uuid" }
         userId: { type: string }
         step:
-          { enum: [organization, structure, project, modelKey, invitations] }
+          { enum: [organization, structure, project, modelKey, github, invitations] }
         outcome: { enum: [done, skipped] }
         createdIds:
           type: array
-          description: What the step created in Polis (organization, departments, teams, project, persons); empty for a skipped step or the model key.
+          description: What the step created in Polis (organization, departments, teams, project, persons); empty for a skipped step, the model key or GitHub.
           items: { $ref: "#/components/schemas/Uuid" }
     OnboardingClosed:
       type: object
@@ -203,6 +203,7 @@ components:
             structure: { $ref: "#/components/schemas/StepStatus" }
             project: { $ref: "#/components/schemas/StepStatus" }
             modelKey: { $ref: "#/components/schemas/StepStatus" }
+            github: { $ref: "#/components/schemas/StepStatus" }
             invitations: { $ref: "#/components/schemas/StepStatus" }
     StepStatus:
       enum: [pending, in_progress, done, skipped]

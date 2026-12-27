@@ -70,7 +70,7 @@ At the default 3 repetitions that's 4 × 48 tasks, each with a judge's call, cap
 
 1. a user with a password (Pistis's operator API, as the flow makes one);
 2. signing in to Atlas on Pistis's own form;
-3. Atlas's onboarding: the organization, structure and the model key skipped, a project (every kit offered; one that writes files asks for its setup agent's model; this one starts empty), colleagues skipped, finished (Initium), ending on the catalog with its welcome and the shared starter kits;
+3. Atlas's onboarding: the organization, structure, the model key and GitHub skipped, a project (every kit offered; one that writes files asks for its setup agent's model; this one starts empty), colleagues skipped, finished (Initium), ending on the catalog with its welcome and the shared starter kits;
 4. a department (its dialog), a project created in it (its dialog, the slug following the name, the department chosen, with its automation for assigned work), moved out of it and archived (its page), the person on Members as the owner, the monthly budget on Models & providers, a tool server added (its page says nothing answers at its URL) and removed (Capabilities), a council (two agents made and published through Agora's API, the council created in its dialog, version 1 written with a facilitator and a member and published, its members, then archived), the verified email requirement turned off and on (Settings) and the Invitations page's link to it;
 5. signing in to Iris (Pistis remembers the person, or its form again), `/orgs` linking to Atlas's onboarding, the organization, its first-visit tour skipped;
 6. the onboarding's project in Iris, its Settings tab linking to Atlas for its roles and the organization's budget;

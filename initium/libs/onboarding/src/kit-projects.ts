@@ -6,6 +6,14 @@ export interface KitProjectRequest {
   parameters: Record<string, unknown>;
   /** The agent the plan makes for the kit's setup task, when it names none. */
   setupAgent: KitSetupAgent | null;
+  /** The repository the project gets: one of the organization's, or a new one. */
+  repositoryId: string | null;
+  newRepository: {
+    installationId: string;
+    name: string;
+    description?: string;
+    private?: boolean;
+  } | null;
   project: {
     name: string;
     slug: string;
@@ -29,6 +37,8 @@ export interface KitProject {
   /** The service account its setup task runs as, and the task; null without one. */
   serviceAccountId: string | null;
   setupTaskId: string | null;
+  /** The repository linked to the project; null without one. */
+  repositoryId: string | null;
   /** Whether the kit made a Kairos automation (then the onboarding makes none). */
   makesAutomation: boolean;
 }

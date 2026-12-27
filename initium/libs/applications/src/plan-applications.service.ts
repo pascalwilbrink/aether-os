@@ -220,6 +220,10 @@ export class PlanApplicationsService {
     const applied = await this.apply(organizationId, caller, {
       planId: plan.id,
       ...(serviceAccountId ? { serviceAccountId } : {}),
+      ...(request.repositoryId ? { repositoryId: request.repositoryId } : {}),
+      ...(request.newRepository
+        ? { newRepository: request.newRepository }
+        : {}),
     });
     let application = applied.application;
     // An earlier attempt's application goes on where it stopped.
@@ -239,6 +243,7 @@ export class PlanApplicationsService {
       planId: plan.id,
       planApplicationId: application.id,
       serviceAccountId: serviceAccountId ?? null,
+      repositoryId: application.repositoryId ?? null,
       setupTaskId: setup
         ? (application.steps.find((step) => step.key === setup.key)
             ?.resourceId ?? null)

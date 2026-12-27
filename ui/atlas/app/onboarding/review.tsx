@@ -154,6 +154,17 @@ function Summary({
         </>
       );
     }
+    case "github":
+      return (
+        <Item
+          name={steps.github.account}
+          detail={
+            steps.github.accountType === "Organization"
+              ? "GitHub organization"
+              : "GitHub account"
+          }
+        />
+      );
     case "modelKey":
       return (
         <Item
