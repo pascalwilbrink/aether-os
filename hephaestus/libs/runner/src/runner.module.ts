@@ -51,6 +51,7 @@ import { DockerSandboxesClient } from './docker-sandboxes-client.js';
 import { DockerSandboxesDriver } from './docker-sandboxes-driver.js';
 import { NoSandboxProvisioner } from './no-sandbox-provisioner.js';
 import { Deliveries } from './deliveries.js';
+import { TaskOutcomes } from './task-outcomes.js';
 import { Housekeeping } from './housekeeping.js';
 import { PausedTasks } from './paused-tasks.js';
 import { GitClient } from './git-client.js';
@@ -334,6 +335,7 @@ import {
     { provide: PullRequests, useFactory: () => new GitHubPullRequests() },
     TaskRepositoryAccess,
     Deliveries,
+    TaskOutcomes,
     PausedTasks,
     Housekeeping,
     ExecutionMapper,

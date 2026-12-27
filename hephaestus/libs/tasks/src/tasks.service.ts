@@ -866,6 +866,37 @@ export class TasksService {
     });
   }
 
+  /**
+   * What a finished task's outcome needs from the task (docs/outcomes.md),
+   * for the runner (no tenancy check); null if unknown.
+   */
+  async outcomeFacts(
+    organizationId: string,
+    taskId: string,
+  ): Promise<{
+    projectId: string;
+    agentId: string;
+    agentVersionId: string;
+    status: TaskStatus;
+    pausedSeconds: number;
+    reviewWaitSeconds: number;
+    pinned: { itemId: string; version: number }[];
+  } | null> {
+    const task = await this.tasks.findOneBy({ id: taskId, organizationId });
+    if (!task) {
+      return null;
+    }
+    return {
+      projectId: task.projectId,
+      agentId: task.agentId,
+      agentVersionId: task.agentVersionId,
+      status: task.status,
+      pausedSeconds: task.pausedSeconds,
+      reviewWaitSeconds: task.reviewWaitSeconds,
+      pinned: task.context.map(({ itemId, version }) => ({ itemId, version })),
+    };
+  }
+
   /** A task's status, for the runner (no tenancy check); null if unknown. */
   /** A task, for the runner (no caller, no access check). */
   async get(taskId: string): Promise<TaskResponse> {
@@ -1023,6 +1054,18 @@ export class TasksService {
   ): Promise<void> {
     const from = task.status;
     const now = new Date();
+    const spent = Math.max(
+      0,
+      Math.round((now.getTime() - (task.statusSince ?? now).getTime()) / 1000),
+    );
+    if (from === 'paused' && to !== 'paused') {
+      task.pausedSeconds += spent;
+    } else if (from === 'awaiting_review' && to !== 'awaiting_review') {
+      task.reviewWaitSeconds += spent;
+    }
+    if (from !== to) {
+      task.statusSince = now;
+    }
     task.status = to;
     if (to !== 'paused') {
       task.pausedFor = null;

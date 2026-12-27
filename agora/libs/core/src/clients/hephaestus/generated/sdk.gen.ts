@@ -49,6 +49,9 @@ import type {
   CreateWorkspaceData,
   CreateWorkspaceErrors,
   CreateWorkspaceResponses,
+  DeleteMyTaskFeedbackData,
+  DeleteMyTaskFeedbackErrors,
+  DeleteMyTaskFeedbackResponses,
   DeleteRoutineCredentialData,
   DeleteRoutineCredentialErrors,
   DeleteRoutineCredentialResponses,
@@ -64,6 +67,9 @@ import type {
   EndSessionData,
   EndSessionErrors,
   EndSessionResponses,
+  GetMyTaskFeedbackData,
+  GetMyTaskFeedbackErrors,
+  GetMyTaskFeedbackResponses,
   GetRoutineCredentialData,
   GetRoutineCredentialErrors,
   GetRoutineCredentialResponses,
@@ -115,6 +121,9 @@ import type {
   ListTaskExecutionsData,
   ListTaskExecutionsErrors,
   ListTaskExecutionsResponses,
+  ListTaskFeedbackData,
+  ListTaskFeedbackErrors,
+  ListTaskFeedbackResponses,
   ListTaskKnowledgeUsedData,
   ListTaskKnowledgeUsedErrors,
   ListTaskKnowledgeUsedResponses,
@@ -136,6 +145,9 @@ import type {
   ListWorkspacesData,
   ListWorkspacesErrors,
   ListWorkspacesResponses,
+  PutMyTaskFeedbackData,
+  PutMyTaskFeedbackErrors,
+  PutMyTaskFeedbackResponses,
   RejectArtifactData,
   RejectArtifactErrors,
   RejectArtifactResponses,
@@ -820,6 +832,99 @@ export const listTaskKnowledgeUsed = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/knowledge-used',
     ...options,
+  });
+
+/**
+ * People's ratings of the task's result (../docs/outcomes.md,
+ * Feedback): `good` or `bad`, each with its optional comment, newest
+ * first, and how many of each. One per person; a person who was
+ * erased shows as `givenBy: null`.
+ *
+ */
+export const listTaskFeedback = <ThrowOnError extends boolean = false>(
+  options: Options<ListTaskFeedbackData, ThrowOnError>,
+): RequestResult<
+  ListTaskFeedbackResponses,
+  ListTaskFeedbackErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListTaskFeedbackResponses,
+    ListTaskFeedbackErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback',
+    ...options,
+  });
+
+/**
+ * Withdraws the caller's rating (`task.feedback-withdrawn`); `204` again when there's none.
+ */
+export const deleteMyTaskFeedback = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteMyTaskFeedbackData, ThrowOnError>,
+): RequestResult<
+  DeleteMyTaskFeedbackResponses,
+  DeleteMyTaskFeedbackErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteMyTaskFeedbackResponses,
+    DeleteMyTaskFeedbackErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine',
+    ...options,
+  });
+
+/**
+ * The caller's own rating of the task; 404 when they haven't given one.
+ */
+export const getMyTaskFeedback = <ThrowOnError extends boolean = false>(
+  options: Options<GetMyTaskFeedbackData, ThrowOnError>,
+): RequestResult<
+  GetMyTaskFeedbackResponses,
+  GetMyTaskFeedbackErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetMyTaskFeedbackResponses,
+    GetMyTaskFeedbackErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine',
+    ...options,
+  });
+
+/**
+ * Rates the task's result, or changes the caller's rating (one per
+ * person per task). Only a finished task (`succeeded`, `failed`,
+ * `cancelled`): `409 TASK_NOT_FINISHED` otherwise. Publishes
+ * `task.feedback-recorded` without the comment, which stays in
+ * Hephaestus.
+ *
+ */
+export const putMyTaskFeedback = <ThrowOnError extends boolean = false>(
+  options: Options<PutMyTaskFeedbackData, ThrowOnError>,
+): RequestResult<
+  PutMyTaskFeedbackResponses,
+  PutMyTaskFeedbackErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutMyTaskFeedbackResponses,
+    PutMyTaskFeedbackErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**

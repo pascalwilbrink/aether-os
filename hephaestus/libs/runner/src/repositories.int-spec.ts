@@ -996,6 +996,21 @@ describe('Repositories in sandboxes (Docker, Postgres)', () => {
     const pullRequest = (await artifacts(created.id)).find(
       (a) => a.kind === 'pull_request',
     );
+    // Only a change of state is told (docs/outcomes.md): opening again isn't.
+    await event('merged', 3);
+    const told = (await moduleRef
+      .get(DataSource)
+      .query(
+        `SELECT message->'payload' AS payload FROM outbox WHERE routing_key = 'artifact.delivery-changed'`,
+      )) as { payload: unknown }[];
+    expect(told.map((row) => row.payload)).toEqual([
+      {
+        artifactId: pullRequest?.id,
+        taskId: created.id,
+        kind: 'pull_request',
+        state: 'merged',
+      },
+    ]);
     expect(pullRequest).toMatchObject({
       pullRequest: { number: 42, state: 'merged' },
     });

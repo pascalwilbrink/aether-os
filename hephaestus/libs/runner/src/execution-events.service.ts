@@ -27,6 +27,30 @@ export class ExecutionEventsService {
     private readonly knowledge: ExecutionKnowledgeService,
   ) {}
 
+  /**
+   * The names of the skills a task's agent opened or read (Mastra's `skill`
+   * and `skill_read` tools), from its executions' activity
+   * (docs/outcomes.md). A name that's a path is its last part.
+   */
+  async skillsReadByTask(taskId: string): Promise<string[]> {
+    const rows = await this.events
+      .createQueryBuilder('event')
+      .innerJoin('executions', 'execution', 'execution.id = event.execution_id')
+      .select('event.input', 'input')
+      .where('execution.task_id = :taskId', { taskId })
+      .andWhere("event.type = 'tool_call'")
+      .andWhere("event.tool_name IN ('skill', 'skill_read')")
+      .getRawMany<{ input: string | null }>();
+    const names = new Set<string>();
+    for (const { input } of rows) {
+      const name = skillNameIn(input);
+      if (name) {
+        names.add(name);
+      }
+    }
+    return [...names];
+  }
+
   /** An execution's activity log, to record into. */
   activityFor(executionId: string): ExecutionActivity {
     return new ExecutionActivity(
@@ -112,4 +136,14 @@ export class ExecutionEventsService {
       executionStatus,
     };
   }
+}
+
+/** The skill a `skill` or `skill_read` call named (`name` or `skillName`). */
+export function skillNameIn(input: string | null): string | null {
+  const match = /"(?:name|skillName)"\s*:\s*"([^"]{1,200})"/.exec(input ?? '');
+  if (!match) {
+    return null;
+  }
+  const parts = match[1].split('/').filter(Boolean);
+  return parts.at(-1) ?? null;
 }

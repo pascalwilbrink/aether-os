@@ -69,6 +69,11 @@ const TASK_FAILURE: Record<
 export class ExecutionsService {
   private readonly logger = new Logger(ExecutionsService.name);
 
+  /** How many times a task's agent ran (docs/outcomes.md). */
+  countForTask(taskId: string): Promise<number> {
+    return this.executions.countBy({ taskId });
+  }
+
   constructor(
     @InjectRepository(ExecutionEntity)
     private readonly executions: Repository<ExecutionEntity>,

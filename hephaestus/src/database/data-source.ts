@@ -32,6 +32,7 @@ import { CouncilPlanEntity } from '../../libs/sessions/src/council-plan.entity.j
 import { SessionSynthesisEntity } from '../../libs/sessions/src/session-synthesis.entity.js';
 import { SessionEntity } from '../../libs/sessions/src/session.entity.js';
 import { TaskEntity } from '../../libs/tasks/src/task.entity.js';
+import { TaskFeedbackEntity } from '../../libs/tasks/src/feedback/task-feedback.entity.js';
 import { WorkspaceEntity } from '../../libs/workspaces/src/workspace.entity.js';
 import { migrations } from './migrations/index.js';
 
@@ -68,6 +69,7 @@ export default new DataSource(
       CouncilVersionEntity,
       WorkspaceEntity,
       TaskEntity,
+      TaskFeedbackEntity,
       ExecutionEntity,
       ExecutionEventEntity,
       ExecutionKnowledgeEntity,

@@ -22,6 +22,7 @@ export type DomainErrorCode =
   | 'TASK_FIELDS_INVALID'
   | 'TASK_DEPENDENCY_INVALID'
   | 'TASK_INVALID_TRANSITION'
+  | 'TASK_NOT_FINISHED'
   | 'TASK_PARENT_FINISHED'
   | 'TASK_REVIEW_ROUNDS_EXHAUSTED'
   | 'TASK_TEMPLATE_ARCHIVED'
@@ -1401,6 +1402,41 @@ export type KnowledgeUse = {
   uses: number;
   firstUsedAt: string;
   lastUsedAt: string;
+};
+
+export type TaskFeedbackRating = 'good' | 'bad';
+
+export type TaskFeedbackRequest = {
+  rating: TaskFeedbackRating;
+  /**
+   * What was good or bad about it; kept in Hephaestus only, never in an event.
+   */
+  comment?: string | null;
+};
+
+export type TaskFeedback = {
+  id: string;
+  taskId: string;
+  rating: TaskFeedbackRating;
+  comment: string | null;
+  /**
+   * The person's Pistis `sub`; null once their account was erased.
+   */
+  givenBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TaskFeedbackPage = PageMeta & {
+  items: Array<TaskFeedback>;
+  /**
+   * How many rated it good.
+   */
+  good: number;
+  /**
+   * How many rated it bad.
+   */
+  bad: number;
 };
 
 export type KnowledgeUsePage = PageMeta & {
@@ -4226,6 +4262,230 @@ export type ListTaskKnowledgeUsedResponses = {
 
 export type ListTaskKnowledgeUsedResponse =
   ListTaskKnowledgeUsedResponses[keyof ListTaskKnowledgeUsedResponses];
+
+export type ListTaskFeedbackData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    taskId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback';
+};
+
+export type ListTaskFeedbackErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListTaskFeedbackError =
+  ListTaskFeedbackErrors[keyof ListTaskFeedbackErrors];
+
+export type ListTaskFeedbackResponses = {
+  /**
+   * Newest first
+   */
+  200: TaskFeedbackPage;
+};
+
+export type ListTaskFeedbackResponse =
+  ListTaskFeedbackResponses[keyof ListTaskFeedbackResponses];
+
+export type DeleteMyTaskFeedbackData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    taskId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine';
+};
+
+export type DeleteMyTaskFeedbackErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type DeleteMyTaskFeedbackError =
+  DeleteMyTaskFeedbackErrors[keyof DeleteMyTaskFeedbackErrors];
+
+export type DeleteMyTaskFeedbackResponses = {
+  /**
+   * Withdrawn
+   */
+  204: void;
+};
+
+export type DeleteMyTaskFeedbackResponse =
+  DeleteMyTaskFeedbackResponses[keyof DeleteMyTaskFeedbackResponses];
+
+export type GetMyTaskFeedbackData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    projectId: string;
+    taskId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine';
+};
+
+export type GetMyTaskFeedbackErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetMyTaskFeedbackError =
+  GetMyTaskFeedbackErrors[keyof GetMyTaskFeedbackErrors];
+
+export type GetMyTaskFeedbackResponses = {
+  /**
+   * OK
+   */
+  200: TaskFeedback;
+};
+
+export type GetMyTaskFeedbackResponse =
+  GetMyTaskFeedbackResponses[keyof GetMyTaskFeedbackResponses];
+
+export type PutMyTaskFeedbackData = {
+  body: TaskFeedbackRequest;
+  path: {
+    organizationId: string;
+    projectId: string;
+    taskId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine';
+};
+
+export type PutMyTaskFeedbackErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type PutMyTaskFeedbackError =
+  PutMyTaskFeedbackErrors[keyof PutMyTaskFeedbackErrors];
+
+export type PutMyTaskFeedbackResponses = {
+  /**
+   * The rating as it is now
+   */
+  200: TaskFeedback;
+};
+
+export type PutMyTaskFeedbackResponse =
+  PutMyTaskFeedbackResponses[keyof PutMyTaskFeedbackResponses];
 
 export type GetTaskTreeBudgetData = {
   body?: never;

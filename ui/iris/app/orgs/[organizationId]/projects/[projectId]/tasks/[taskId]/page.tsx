@@ -12,7 +12,9 @@ import {
   getTask,
   getTaskTreeBudget,
   listArtifacts,
+  getMyTaskFeedback,
   listKnowledgeUsed,
+  listTaskFeedback,
   listExecutionEvents,
   listExecutions,
 } from "@/lib/api/hephaestus";
@@ -42,8 +44,12 @@ import {
 
 import { setTaskBudgetAction } from "../../actions";
 import { ReviewForm } from "../../review-form";
+import { TaskFeedbackForm } from "./task-feedback";
 import { TaskActions } from "../../task-actions";
-import { CopilotPageContext, InlineCopilotSlot } from "@/app/components/page-context";
+import {
+  CopilotPageContext,
+  InlineCopilotSlot,
+} from "@/app/components/page-context";
 import { AgentReviews } from "./agent-reviews";
 import { ActivityTimeline } from "./activity-timeline";
 
@@ -508,6 +514,12 @@ async function TaskView({
         <InlineCopilotSlot className="text-sm text-zinc-500 empty:before:content-['No_agent_has_a_published_version_to_ask_yet.']" />
       </section>
 
+      {["succeeded", "failed", "cancelled"].includes(task.status) ? (
+        <Suspense fallback={null}>
+          <FeedbackSection token={token} ref_={ref} />
+        </Suspense>
+      ) : null}
+
       {executions.items.length > 0 ? (
         <Suspense fallback={null}>
           <KnowledgeUsedSection
@@ -638,6 +650,60 @@ async function ActivityLoader({
 }
 
 /**
+ * How people rated the result (docs/outcomes.md, Feedback): their own
+ * rating to give or change, and how many found it good or bad. Hephaestus
+ * not answering leaves it out.
+ */
+async function FeedbackSection({
+  token,
+  ref_,
+}: {
+  token: string;
+  ref_: { organizationId: string; projectId: string; taskId: string };
+}) {
+  const loaded = await Promise.all([
+    getMyTaskFeedback(token, ref_.organizationId, ref_.projectId, ref_.taskId),
+    listTaskFeedback(token, ref_.organizationId, ref_.projectId, ref_.taskId),
+  ]).catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
+  if (!loaded) return null;
+  const [mine, all] = loaded;
+  const others = all.items.filter(
+    (item) => item.comment && item.id !== mine?.id,
+  );
+  return (
+    <section id="feedback" className="space-y-3">
+      <h2 className="font-medium">Was the result good?</h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        Your rating counts towards how this agent version is doing.
+        {all.good + all.bad > 0
+          ? ` So far ${all.good} good and ${all.bad} bad.`
+          : ""}
+      </p>
+      <TaskFeedbackForm task={ref_} mine={mine} />
+      {others.length > 0 ? (
+        <details className="text-sm">
+          <summary className="cursor-pointer">Others&apos; comments</summary>
+          <ul className="mt-1 space-y-1">
+            {others.map((item) => (
+              <li key={item.id}>
+                <span className="text-xs text-zinc-500">
+                  {item.rating === "good" ? "Good" : "Bad"} ·{" "}
+                  {item.givenBy ?? "Deleted user"}:
+                </span>{" "}
+                {item.comment}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+/**
  * The knowledge each execution used (docs/knowledge.md, Search): what its
  * agent opened, and what only came back in its searches; knowledge pinned on
  * the task is in its brief. Hephaestus not answering leaves it out.
@@ -691,7 +757,9 @@ async function KnowledgeUsedSection({
             Execution {group.number}
           </h3>
           {group.read.length > 0 ? (
-            <ul className="list-disc space-y-0.5 pl-5">{group.read.map(line)}</ul>
+            <ul className="list-disc space-y-0.5 pl-5">
+              {group.read.map(line)}
+            </ul>
           ) : (
             <p className="text-zinc-600 dark:text-zinc-400">
               It opened nothing.

@@ -12,12 +12,14 @@ import type {
   Execution,
   ExecutionEventPage,
   KnowledgeUse,
+  TaskFeedback,
+  TaskFeedbackPage,
   Task,
   TaskStatus,
   TaskTemplate,
   TaskTemplateVersion,
 } from "./index";
-import { call } from "./http";
+import { ApiError, call } from "./http";
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -156,6 +158,63 @@ export async function listKnowledgeUsed(
   }
   return items;
 }
+
+// --- Ratings of a task's result (docs/outcomes.md, Feedback) ---
+
+/** The task's ratings, newest first, with how many were good and bad. */
+export const listTaskFeedback = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+) =>
+  hephaestus<TaskFeedbackPage>(
+    `${tasksOf(organizationId, projectId)}/${taskId}/feedback?limit=20`,
+    token,
+  );
+
+/** The signed-in person's rating of the task, or null. */
+export async function getMyTaskFeedback(
+  token: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+): Promise<TaskFeedback | null> {
+  try {
+    return await hephaestus<TaskFeedback>(
+      `${tasksOf(organizationId, projectId)}/${taskId}/feedback/mine`,
+      token,
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export const rateTask = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+  body: ApiSchema<"TaskFeedbackRequest">,
+) =>
+  hephaestus<TaskFeedback>(
+    `${tasksOf(organizationId, projectId)}/${taskId}/feedback/mine`,
+    token,
+    { method: "PUT", body },
+  );
+
+export const withdrawTaskFeedback = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+) =>
+  hephaestus<void>(
+    `${tasksOf(organizationId, projectId)}/${taskId}/feedback/mine`,
+    token,
+    { method: "DELETE" },
+  );
 
 export type ReviewDecision = "approve" | "reject" | "request-changes";
 

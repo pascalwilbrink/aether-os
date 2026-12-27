@@ -1,6 +1,6 @@
 # Agent outcomes: are agents getting better?
 
-**Status:** design (2026-12-27), nothing built. Queued after multi-factor authentication (`mfa.md`). It details phase 2 of `learning.md` (learning signals) and adds what that phase left out: **looking at them over time**, per agent and per version, so an organization can tell whether its agents are improving, holding steady or getting worse.
+**Status:** design (2026-12-27); step 1 built (the signals in Hephaestus: feedback, `artifact.delivery-changed`, `task.outcome-recorded`, Iris's rating on the task page). Queued after multi-factor authentication (`mfa.md`). It details phase 2 of `learning.md` (learning signals) and adds what that phase left out: **looking at them over time**, per agent and per version, so an organization can tell whether its agents are improving, holding steady or getting worse.
 
 Today the answer to "are my agents getting smarter?" is "nobody can tell". Hephaestus records how every task went (verification rounds, reviews, failures, cost), Kriterion evaluates an exact agent version on a suite, and Pylon knows what everything cost. But no service puts a task's outcome next to its agent version, and no page shows a trend. Agents only change through versions people publish and knowledge people accept (`learning.md`). So the question is really two questions: **did the version we published do better than the one before**, and **is this agent's work getting better over the weeks**.
 
@@ -12,7 +12,7 @@ Today the answer to "are my agents getting smarter?" is "nobody can tell". Hepha
 | **Production and evaluation stay apart** | Two kinds of evidence, never added together. **Production outcomes** are every real task: realistic, but noisy (tasks differ week to week). **Evaluations** are a suite run against one exact version (`kriterion/CLAUDE.md`): comparable, but only as good as the suite. Pages show both side by side. Tasks Kriterion requested for evaluations (`requestedBy` `kriterion`) never count as production. |
 | **The unit** | A **top-level task or subtask with an agent version**, once it reaches a final state (`succeeded`, `failed`, `cancelled`). Session turns and council deliberations aren't counted in the first form (no definition of done to measure against); a council's delegated tasks are ordinary tasks and count. |
 | **Outcomes change after the task ends** | A pull request is merged days later, and a person rates the work a week later. So an outcome is **one row per task, updated** from several events (each change bumping its version), not an immutable record. Trends read the row as it is now. |
-| **Feedback** | People rate a task's result `good` or `bad`, with an optional comment, on the task page in Iris (`POST …/tasks/{taskId}/feedback`, `task:read`, one per person per task, replaceable, `DELETE` withdraws it). Kept in Hephaestus with the task, published as `task.feedback-recorded` **without the comment** (the comment stays in Hephaestus). People only in the first form; service accounts rating outcomes (a deploy that failed) is an open question. |
+| **Feedback** | People rate a task's result `good` or `bad`, with an optional comment, on the task page in Iris (`PUT …/tasks/{taskId}/feedback/mine`, `task:read`, a person's own token only, a finished task only (`TASK_NOT_FINISHED`), one per person per task, replaceable, `DELETE …/feedback/mine` withdraws it; `GET …/feedback` lists them with the counts). Kept in Hephaestus with the task, published as `task.feedback-recorded` **without the comment** (the comment stays in Hephaestus). People only in the first form; service accounts rating outcomes (a deploy that failed) is an open question. |
 | **No content anywhere** | Outcomes hold IDs, counts, states, scores and amounts: never a brief, an artifact, a prompt, a review comment or a feedback comment. A page that wants the content links to the task in Iris, read with the person's own permissions. |
 | **Honest comparisons** | Every rate shows how many tasks it's based on and a 95% interval (Wilson's, for proportions). Two versions are called **better** or **worse** only when their intervals don't overlap and each has at least 20 outcomes; otherwise **no clear difference** (or **too few to tell**). Because the mix of work shifts, a comparison can be restricted to **the same templates** (tasks from task templates both versions ran), which the version comparison does by default when there are enough. |
 | **Over time** | Trends are **per week** (ISO weeks, UTC), per agent, with the version that ran marked on the line, so a change after publishing a version is visible as such. Weeks with fewer than 5 outcomes are drawn but faded. |
@@ -39,7 +39,7 @@ Kriterion's `task_outcomes`, one row per task:
 | `judgeScore` (the mean of the latest judgement per `judge` criterion) | `judgement.recorded` (Kriterion's own) |
 | `costUsd` | `task.succeeded` / `task.failed` (Pylon's metering of the task tree is the source for totals) |
 | `feedbackGood`, `feedbackBad` (counts) | `task.feedback-recorded` |
-| `skillVersionIds`, `knowledgeItemIds` (what the agent read or had pinned) | `task.outcome-recorded` (below) |
+| `skills` (name and version, as pinned), `knowledge` (source, ID, version, `pinned` / `found` / `read`) | `task.outcome-recorded` (below) |
 | `version`, `updatedAt` | each change |
 
 ## Measures
@@ -59,9 +59,9 @@ For a set of outcomes (an agent version, a week, a template, a project):
 
 New, in `contracts/hephaestus.asyncapi.yaml` (`events.md`):
 
-- `task.feedback-recorded` / `task.feedback-withdrawn`: `taskId`, `feedbackId`, `rating`, the person as the actor; no comment.
-- `artifact.delivery-changed`: `artifactId`, `taskId`, `kind` (`pull_request`), `state` (`open`, `merged`, `closed`).
-- `task.outcome-recorded`: when a task reaches a final state, what only Hephaestus knows: the skill versions the agent read (`skill` tool calls) and the knowledge items it retrieved or had pinned (already recorded per execution for the task page), by ID and version, and the time it spent paused or waiting for review. IDs and numbers only.
+- `task.feedback-recorded` / `task.feedback-withdrawn`: `taskId`, `feedbackId`, `agentVersionId`, `rating` (and `previousRating` when it changed), the person as the actor; no comment. The feedback is the aggregate; the same rating again (a new comment) tells nothing.
+- `artifact.delivery-changed`: `artifactId`, `taskId`, `kind` (`pull_request`), `state` (`open`, `merged`, `closed`), only when the state changed, from Proxenos's `git.pull-request.updated`.
+- `task.outcome-recorded`: when a task reaches a final state, what only Hephaestus knows: the skill versions the agent read (`skill` tool calls) and the knowledge items it retrieved or had pinned (already recorded per execution for the task page), by ID and version, and the time it spent paused or waiting for review. IDs and numbers only. Built: in the same transaction as the final event, on an aggregate of its own (a retried task that ends again sends another); `executions`, `pausedSeconds` and `reviewWaitSeconds` (counted on the task as it leaves `paused` and `awaiting_review`), the pinned skills whose `skill` or `skill_read` calls the activity log has, by name and version, and the knowledge (pinned first, then what the knowledge tools returned, each item once at its latest version, `read` over `found`, at most 500).
 
 New, in `contracts/kriterion.asyncapi.yaml`: `agent-version.regression-detected` (`agentId`, `agentVersionId`, `previousAgentVersionId`, the measure, both rates and their counts). Kerykes consumes it (a new notification type, `agent-regression`).
 
@@ -90,7 +90,7 @@ Summaries are computed with SQL over `task_outcomes` (indexed by organization, a
 
 ## Build order
 
-1. **Signals in Hephaestus:** feedback (API, table, events, Iris's buttons), `artifact.delivery-changed`, `task.outcome-recorded` with the skills and knowledge used. Tests: Hephaestus e2e.
+1. **Signals in Hephaestus** (built): feedback (API, table, events, Iris's buttons), `artifact.delivery-changed`, `task.outcome-recorded` with the skills and knowledge used. Tests: Hephaestus e2e (`test/outcomes.e2e-spec.ts`, and the pull request's states in `repositories.int-spec.ts`).
 2. **Outcomes in Kriterion:** `task_outcomes` folded from the events (idempotent, out of order), the summary and comparison API with intervals, `org:insights:read` in Krepis, retention, purges, the backfill. Tests: Kriterion e2e with Hephaestus's events replayed, the interval math on known values.
 3. **Pages:** Iris's Outcomes tab and Atlas's Agent quality page, the flow's browser suite covering both.
 4. **Regressions:** `agent-version.regression-detected`, Kerykes's notification, the regression marked on both pages.

@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Hephaestus events and commands
-  version: 0.14.0
+  version: 0.15.0
   description: |
     Events Hephaestus publishes to the `hephaestus.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -58,6 +58,12 @@ channels:
       artifactCreated: { $ref: "#/components/messages/artifactCreated" }
       artifactStatusChanged:
         { $ref: "#/components/messages/artifactStatusChanged" }
+      artifactDeliveryChanged:
+        { $ref: "#/components/messages/artifactDeliveryChanged" }
+      taskFeedbackRecorded: { $ref: "#/components/messages/taskFeedbackRecorded" }
+      taskFeedbackWithdrawn:
+        { $ref: "#/components/messages/taskFeedbackWithdrawn" }
+      taskOutcomeRecorded: { $ref: "#/components/messages/taskOutcomeRecorded" }
       sessionStarted: { $ref: "#/components/messages/sessionStarted" }
       sessionEnded: { $ref: "#/components/messages/sessionEnded" }
       deliberationRoundConcluded:
@@ -103,6 +109,10 @@ operations:
       - $ref: "#/channels/hephaestusEvents/messages/taskResumed"
       - $ref: "#/channels/hephaestusEvents/messages/artifactCreated"
       - $ref: "#/channels/hephaestusEvents/messages/artifactStatusChanged"
+      - $ref: "#/channels/hephaestusEvents/messages/artifactDeliveryChanged"
+      - $ref: "#/channels/hephaestusEvents/messages/taskFeedbackRecorded"
+      - $ref: "#/channels/hephaestusEvents/messages/taskFeedbackWithdrawn"
+      - $ref: "#/channels/hephaestusEvents/messages/taskOutcomeRecorded"
       - $ref: "#/channels/hephaestusEvents/messages/sessionStarted"
       - $ref: "#/channels/hephaestusEvents/messages/sessionEnded"
       - $ref: "#/channels/hephaestusEvents/messages/deliberationRoundConcluded"
@@ -272,6 +282,46 @@ components:
             properties:
               eventType: { const: artifact.status-changed }
               payload: { $ref: "#/components/schemas/ArtifactStatusChanged" }
+    artifactDeliveryChanged:
+      name: artifact.delivery-changed
+      summary: A delivered artifact's state outside Aether-os changed (a `pull_request` artifact's pull request opened, merged or closed on GitHub); docs/outcomes.md.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: artifact.delivery-changed }
+              payload: { $ref: "#/components/schemas/ArtifactDeliveryChanged" }
+    taskFeedbackRecorded:
+      name: task.feedback-recorded
+      summary: A person rated a finished task's result, or changed their rating (docs/outcomes.md, Feedback); the aggregate is the rating. Never the comment.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: task.feedback-recorded }
+              payload: { $ref: "#/components/schemas/TaskFeedbackRecorded" }
+    taskFeedbackWithdrawn:
+      name: task.feedback-withdrawn
+      summary: A person withdrew their rating of a task.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: task.feedback-withdrawn }
+              payload: { $ref: "#/components/schemas/TaskFeedbackWithdrawn" }
+    taskOutcomeRecorded:
+      name: task.outcome-recorded
+      summary: What only Hephaestus knows about a task that reached a final state (docs/outcomes.md), for Kriterion's outcomes; published right after `task.succeeded`, `task.failed` or `task.cancelled`, in the same transaction; its own aggregate (a new UUID, version 1; a retried task that ends again sends another, the latest by `occurredAt` counting). IDs and numbers only.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: task.outcome-recorded }
+              payload: { $ref: "#/components/schemas/TaskOutcomeRecorded" }
     taskCreated:
       name: task.created
       summary: A task (or subtask) was created; its agent version is pinned.
@@ -618,6 +668,106 @@ components:
         revisionOf: { type: [string, "null"], format: uuid }
     ArtifactStatus:
       enum: [pending, draft, final, rejected, changes_requested, partial]
+    ArtifactDeliveryChanged:
+      type: object
+      additionalProperties: false
+      required: [artifactId, taskId, kind, state]
+      properties:
+        artifactId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        kind: { type: string, const: pull_request }
+        state:
+          type: string
+          enum: [open, merged, closed]
+          description: "`closed`: closed without being merged."
+    TaskFeedbackRecorded:
+      type: object
+      additionalProperties: false
+      required: [feedbackId, taskId, agentVersionId, rating, previousRating]
+      properties:
+        feedbackId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId:
+          $ref: "#/components/schemas/Uuid"
+          description: The version that did the work.
+        rating: { type: string, enum: [good, bad] }
+        previousRating:
+          description: The person's rating before this one; null for a first rating.
+          oneOf:
+            - type: string
+              enum: [good, bad]
+            - type: "null"
+    TaskFeedbackWithdrawn:
+      type: object
+      additionalProperties: false
+      required: [feedbackId, taskId, agentVersionId, rating]
+      properties:
+        feedbackId: { $ref: "#/components/schemas/Uuid" }
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        rating:
+          description: The rating withdrawn.
+          type: string
+          enum: [good, bad]
+    TaskOutcomeRecorded:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          taskId,
+          agentVersionId,
+          status,
+          executions,
+          pausedSeconds,
+          reviewWaitSeconds,
+          skills,
+          knowledge,
+        ]
+      properties:
+        taskId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        status:
+          type: string
+          enum: [succeeded, failed, cancelled]
+        executions:
+          type: integer
+          minimum: 0
+          description: How many times the agent ran (verification rounds, revisions and retries included).
+        pausedSeconds:
+          type: integer
+          minimum: 0
+          description: Time spent paused on a budget.
+        reviewWaitSeconds:
+          type: integer
+          minimum: 0
+          description: Time spent waiting for a person's review.
+        skills:
+          type: array
+          description: The pinned skill versions the agent read (Mastra's `skill` and `skill_read` tools), each once.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, version]
+            properties:
+              name:
+                type: string
+                description: The skill's name, as the agent version pins it.
+              version:
+                type: string
+                description: The pinned version (semver).
+        knowledge:
+          type: array
+          description: The knowledge the agent used (the task page's knowledge used, each item once, at its latest version), and what was pinned on the task (`use` `pinned`).
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, refId, version, use]
+            properties:
+              source: { type: string, enum: [seshat, episteme] }
+              refId: { $ref: "#/components/schemas/Uuid" }
+              version: { type: [integer, "null"], minimum: 1 }
+              use: { type: string, enum: [pinned, found, read] }
     TaskFailed:
       type: object
       additionalProperties: false

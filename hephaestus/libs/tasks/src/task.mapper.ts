@@ -117,6 +117,9 @@ export class TaskMapper {
       idempotencyKey: task.idempotencyKey,
       createdAt: now,
       updatedAt: now,
+      statusSince: now,
+      pausedSeconds: 0,
+      reviewWaitSeconds: 0,
       finishedAt: null,
       version: 1,
     } satisfies TaskEntity);
