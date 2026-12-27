@@ -476,10 +476,10 @@ export interface components {
             lastSignInAt: string | null;
         };
         /**
-         * @description `totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order).
+         * @description `totp`: an authenticator app (RFC 6238). `webauthn`: a passkey or security key (`docs/mfa.md`, Passkeys and security keys).
          * @enum {string}
          */
-        UserFactorKind: "totp";
+        UserFactorKind: "totp" | "webauthn";
         UserFactorResponse: {
             /** Format: uuid */
             id: string;
@@ -489,6 +489,8 @@ export interface components {
             createdAt: components["schemas"]["Timestamp"];
             /** Format: date-time */
             lastUsedAt: string | null;
+            /** @description A `webauthn` factor's: true for a synced passkey, false for a security key (or a passkey kept on one device); null for an authenticator app. */
+            backedUp?: boolean | null;
         };
         UserFactorsResponse: {
             mfaEnabled: boolean;

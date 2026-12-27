@@ -77,11 +77,12 @@ export class InteractionsController {
   ): Promise<void> {
     const details = await this.oidc.provider.interactionDetails(req, res);
     if (details.prompt.name === 'login') {
+      const pending = await this.secondFactor.find(uid);
       res
         .type('html')
         .send(
-          (await this.secondFactor.find(uid))
-            ? secondFactorPage(uid)
+          pending
+            ? await this.secondFactorPage(uid, pending.accountId)
             : this.signInPage(uid),
         );
       return;
@@ -135,7 +136,10 @@ export class InteractionsController {
           return;
         }
         await this.secondFactor.begin(uid, user.id);
-        res.status(200).type('html').send(secondFactorPage(uid));
+        res
+          .status(200)
+          .type('html')
+          .send(await this.secondFactorPage(uid, user.id));
         return;
       }
       await this.oidc.provider.interactionFinished(
@@ -183,7 +187,8 @@ export class InteractionsController {
 
   /**
    * The second factor, after the password (`docs/mfa.md`, Signing in): a
-   * code from an authenticator app or a recovery code. Wrong codes count
+   * code from an authenticator app or a recovery code, or a passkey's
+   * answer (`credential`, with its `challengeId`). Wrong ones count
    * per user and per address; past the user's limit the pending sign-in
    * ends and the person starts again with their password.
    */
@@ -222,8 +227,18 @@ export class InteractionsController {
         );
       return;
     }
+    // A passkey's answer (`credential`, `challengeId`), or a code.
+    const passkey = typeof body.credential === 'string' && body.credential;
     const code = typeof body.code === 'string' ? body.code.slice(0, 64) : '';
-    const result = code ? await this.secondFactor.verify(userId, code) : null;
+    const result = passkey
+      ? await this.secondFactor.verifyPasskey(
+          userId,
+          body.credential,
+          body.challengeId,
+        )
+      : code
+        ? await this.secondFactor.verify(userId, code)
+        : null;
     if (!result) {
       const more = await this.limits.secondFactorFailed(
         clientAddress(req),
@@ -253,8 +268,10 @@ export class InteractionsController {
         .status(401)
         .type('html')
         .send(
-          secondFactorPage(uid, {
-            error: "That code didn't work. Try the newest one from your app.",
+          await this.secondFactorPage(uid, userId, {
+            error: passkey
+              ? "That passkey didn't work. Try again, or use a code."
+              : "That code didn't work. Try the newest one from your app.",
           }),
         );
       return;
@@ -267,6 +284,18 @@ export class InteractionsController {
       signedIn(userId, { method: 'password', provider: null }, amrOf(result)),
       { mergeWithLastSubmission: false },
     );
+  }
+
+  /** The second-factor page, offering the user's passkeys (a new challenge) when they have any. */
+  private async secondFactorPage(
+    uid: string,
+    userId: string,
+    options: { error?: string } = {},
+  ): Promise<string> {
+    return secondFactorPage(uid, {
+      ...options,
+      passkey: await this.secondFactor.passkeyPrompt(userId),
+    });
   }
 
   /** Leaves the second-factor page for the password form (someone else). */

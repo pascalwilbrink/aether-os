@@ -11,6 +11,7 @@ import { EmailTokens1798200000000 } from './1798200000000-EmailTokens.js';
 import { ServiceAccountVersions1798800000000 } from './1798800000000-ServiceAccountVersions.js';
 import { UserDeletion1799400000000 } from './1799400000000-UserDeletion.js';
 import { SecondFactors1800200000000 } from './1800200000000-SecondFactors.js';
+import { WebAuthnFactors1800300000000 } from './1800300000000-WebAuthnFactors.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -32,4 +33,5 @@ export const migrations = [
   ServiceAccountVersions1798800000000,
   UserDeletion1799400000000,
   SecondFactors1800200000000,
+  WebAuthnFactors1800300000000,
 ];

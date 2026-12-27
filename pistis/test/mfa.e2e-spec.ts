@@ -18,6 +18,7 @@ import {
   type RateLimitSettings,
 } from './app.js';
 import { FakePolisDirectory } from './fake-polis-directory.js';
+import { passkeyOfferIn, SoftAuthenticator } from './soft-authenticator.js';
 
 const ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const REDIRECT_URI = 'http://localhost:3000/auth/callback';
@@ -30,6 +31,9 @@ const path = (location: string) => {
   const url = new URL(location, 'http://127.0.0.1');
   return url.pathname + url.search;
 };
+
+/** Pistis's pages' origin in the tests (`PISTIS_ISSUER`, `test/setup.ts`). */
+const ORIGIN = 'http://127.0.0.1';
 
 const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)![1];
 
@@ -392,6 +396,183 @@ describe('second factors (e2e)', () => {
     // And the password again doesn't buy more guesses.
     const again = await signIn(request.agent(app.getHttpServer()));
     expect(again.login.status).toBe(429);
+  });
+
+  /** Adds a passkey on the Security page; the page after it. */
+  async function addPasskey(
+    agent: Agent,
+    authenticator: SoftAuthenticator,
+    name = 'YubiKey',
+  ) {
+    const page = await agent.get('/account/security').expect(200);
+    const setup = await agent
+      .post('/account/security/passkeys')
+      .type('form')
+      .send({ csrf: csrfOf(page.text), name })
+      .expect(200);
+    const offer = passkeyOfferIn(setup.text);
+    expect(offer.action).toBe('/account/security/passkeys/confirm');
+    const form = {
+      csrf: csrfOf(setup.text),
+      name,
+      challengeId: offer.challengeId,
+      credential: JSON.stringify(authenticator.create(offer.options as never)),
+    };
+    const added = await agent.post(offer.action).type('form').send(form);
+    return { added, form };
+  }
+
+  /** Signs in as Iris does, answering the second factor with `authenticator`. */
+  async function signInWithPasskey(
+    authenticator: SoftAuthenticator,
+    origin = ORIGIN,
+  ) {
+    const browser = request.agent(app.getHttpServer());
+    const started = await signIn(browser);
+    expect(started.login.status).toBe(200);
+    const offer = passkeyOfferIn(started.login.text);
+    expect(offer.action).toBe(`${started.interaction}/second-factor`);
+    const answer = await browser
+      .post(offer.action)
+      .type('form')
+      .send({
+        challengeId: offer.challengeId,
+        credential: JSON.stringify(
+          authenticator.get(offer.options as never, origin),
+        ),
+      });
+    return { browser, started, offer, answer };
+  }
+
+  it('adds a security key, signs in with it (hwk), and refuses a cloned one', async () => {
+    await start();
+    const key = new SoftAuthenticator(ORIGIN);
+    const agent = await securitySession();
+    const { added, form } = await addPasskey(agent, key);
+    // The first factor: MFA is on, the recovery codes shown once.
+    expect(added.status).toBe(200);
+    expect(added.text).toContain('Your recovery codes');
+    expect((await app.get(UsersService).findById(userId)).mfaEnabled).toBe(
+      true,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(emails.sent.some((email) => email.text.includes('YubiKey'))).toBe(
+      true,
+    );
+
+    // Its challenge worked once.
+    const again = await agent
+      .post('/account/security/passkeys/confirm')
+      .type('form')
+      .send(form);
+    expect(again.status).not.toBe(200);
+
+    // Signing in: the key's answer finishes it, with hwk.
+    const first = await signInWithPasskey(key);
+    expect(first.answer.status).toBe(303);
+    const tokens = await exchange(
+      (await finish(first.browser, first.answer))!,
+      first.started.verifier,
+    );
+    expect(decodeJwt(tokens.access_token).amr).toEqual(['pwd', 'hwk', 'mfa']);
+
+    // A copy of the key (its counter behind) and another origin are refused.
+    key.counter = 0;
+    const cloned = await signInWithPasskey(key);
+    expect(cloned.answer.status).toBe(401);
+    expect(cloned.answer.text).toContain('That passkey didn');
+    key.counter = 10;
+    const phished = await signInWithPasskey(key, 'https://pistis.example.org');
+    expect(phished.answer.status).toBe(401);
+    const counted = await app
+      .get(DataSource)
+      .query<{ sign_count: string; backed_up: boolean }[]>(
+        'SELECT sign_count, backed_up FROM user_factors',
+      );
+    expect(counted).toEqual([{ sign_count: '1', backed_up: false }]);
+
+    // The challenge of a page is used once, whatever the answer.
+    const used = await first.browser
+      .post(first.offer.action)
+      .type('form')
+      .send({
+        challengeId: first.offer.challengeId,
+        credential: JSON.stringify(key.get(first.offer.options as never)),
+      });
+    expect(used.status).not.toBe(303);
+  });
+
+  it('signs in with a synced passkey (swk) beside an app, and on the Security page', async () => {
+    await start();
+    const { secret } = await addApp(await securitySession());
+    const passkey = new SoftAuthenticator(ORIGIN, true);
+    const { added } = await addPasskey(
+      await securitySession(() => codeFor(secret, 1)),
+      passkey,
+      'Laptop',
+    );
+    expect(added.status).toBe(200);
+    expect(added.text).toContain('The passkey is added.');
+    expect(added.text).toContain('Passkey (synced)');
+
+    const signedIn = await signInWithPasskey(passkey);
+    expect(signedIn.answer.status).toBe(303);
+    const tokens = await exchange(
+      (await finish(signedIn.browser, signedIn.answer))!,
+      signedIn.started.verifier,
+    );
+    expect(decodeJwt(tokens.access_token).amr).toEqual(['pwd', 'swk', 'mfa']);
+    // A synced passkey keeps no counter: again is fine.
+    expect((await signInWithPasskey(passkey)).answer.status).toBe(303);
+
+    // The Security page's own sign-in takes it too.
+    const agent = request.agent(app.getHttpServer());
+    const codePage = await agent
+      .post('/account/security/login')
+      .type('form')
+      .send({ login: LOGIN, password: PASSWORD })
+      .expect(200);
+    const offer = passkeyOfferIn(codePage.text);
+    await agent
+      .post(offer.action)
+      .type('form')
+      .send({
+        csrf: csrfOf(codePage.text),
+        challengeId: offer.challengeId,
+        credential: JSON.stringify(passkey.get(offer.options as never)),
+      })
+      .expect(303);
+    const dashboard = await agent.get('/account/security').expect(200);
+    expect(dashboard.text).toContain('Laptop');
+
+    // The operator sees both; removing the passkey leaves the app.
+    const listed = await (
+      await operatorAgent(app)
+    )
+      .get(`/v1/users/${userId}/factors`)
+      .expect(200);
+    expect(listed.body.items).toEqual([
+      expect.objectContaining({ kind: 'totp', backedUp: null }),
+      expect.objectContaining({
+        kind: 'webauthn',
+        name: 'Laptop',
+        backedUp: true,
+      }),
+    ]);
+    const passkeyId = listed.body.items[1].id as string;
+    await agent
+      .post(`/account/security/factors/${passkeyId}/remove`)
+      .type('form')
+      .send({ csrf: csrfOf(dashboard.text) })
+      .expect(200);
+    expect((await app.get(UsersService).findById(userId)).mfaEnabled).toBe(
+      true,
+    );
+    // No passkey left: the sign-in offers none.
+    const browser = request.agent(app.getHttpServer());
+    const plain = await signIn(browser);
+    expect(plain.login.status).toBe(200);
+    expect(plain.login.text).not.toContain('passkey-options');
   });
 
   it('needs a recent sign-in for changes, and turns MFA off with the last app', async () => {

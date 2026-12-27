@@ -10,4 +10,5 @@ export * from './email-token.entity.js';
 export { isEmailToken } from './email-tokens.js';
 export { UserParams } from './dto/user.params.js';
 export * from './mfa/mfa.service.js';
+export * from './mfa/passkeys.service.js';
 export { normalizeTotpCode } from './mfa/totp.js';

@@ -343,30 +343,118 @@ ${errorLine(options.error)}
  * (`docs/mfa.md`, Signing in): a code from an authenticator app, or a
  * recovery code.
  */
+/** A passkey offered on a page: WebAuthn's options and the ID of their challenge. */
+export interface PasskeyOffer {
+  options: unknown;
+  challengeId: string;
+}
+
+export interface SecondFactorPageOptions {
+  error?: string;
+  /** The person's passkeys, when they have any. */
+  passkey?: PasskeyOffer | null;
+}
+
 export function secondFactorPage(
   uid: string,
-  options: { error?: string } = {},
+  options: SecondFactorPageOptions = {},
 ): string {
+  const action = `/interaction/${escape(uid)}/second-factor`;
   return page(
     "Confirm it's you",
     `<h1>Confirm it&apos;s you</h1>
 ${errorLine(options.error)}
-<p>Enter the 6-digit code from your authenticator app.</p>
-<form method="post" action="/interaction/${escape(uid)}/second-factor">
-  <label>Code<input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="32" autofocus></label>
+${passkeyForm(action, options.passkey, 'get')}
+<p>Enter the 6-digit code from your authenticator app${options.passkey ? ', if you have one' : ''}.</p>
+<form method="post" action="${action}">
+  <label>Code<input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="32"${options.passkey ? '' : ' autofocus'}></label>
   <button type="submit">Continue</button>
 </form>
-<p class="hint">Lost your phone? Enter one of your recovery codes instead.</p>
+<p class="hint">Lost your phone or key? Enter one of your recovery codes instead.</p>
 <p class="links"><a href="/interaction/${escape(uid)}/restart">Sign in as someone else</a></p>`,
   );
+}
+
+/**
+ * A form that answers a WebAuthn ceremony and posts the result as
+ * `credential` (JSON) with `challengeId` (and `extra`'s fields): the options
+ * in a JSON script element, a few lines of script calling
+ * `navigator.credentials` (`get` to sign in, `create` to add one). Without
+ * script or WebAuthn, it says so and the form stays put.
+ */
+function passkeyForm(
+  action: string,
+  offer: PasskeyOffer | null | undefined,
+  mode: 'get' | 'create',
+  extra = '',
+  label = 'Use a passkey or security key',
+): string {
+  if (!offer) return '';
+  const json = JSON.stringify(offer.options).replace(/</g, '\\u003c');
+  return `<form method="post" action="${action}" id="passkey-form">
+  ${extra}
+  <input type="hidden" name="challengeId" value="${escape(offer.challengeId)}">
+  <input type="hidden" name="credential" value="">
+  <button type="submit">${escape(label)}</button>
+  <p class="hint" id="passkey-status" role="status"></p>
+</form>
+<script type="application/json" id="passkey-options">${json}</script>
+<script>${passkeyScript(mode)}</script>
+${mode === 'get' ? '<p class="or">or</p>' : ''}`;
+}
+
+/** The script of `passkeyForm`: base64url in and out, as `@simplewebauthn/server` expects. */
+function passkeyScript(mode: 'get' | 'create'): string {
+  return `(() => {
+  const form = document.getElementById('passkey-form');
+  const status = document.getElementById('passkey-status');
+  const options = JSON.parse(document.getElementById('passkey-options').textContent);
+  const bytes = (text) => { const b = text.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(b + '==='.slice((b.length + 3) % 4)), (c) => c.charCodeAt(0)); };
+  const text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+  const ids = (list) => (list || []).map((item) => ({ ...item, id: bytes(item.id) }));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!window.PublicKeyCredential) { status.textContent = "This browser can't use passkeys."; return; }
+    status.textContent = '';
+    try {
+      const credential = ${
+        mode === 'create'
+          ? `await navigator.credentials.create({ publicKey: { ...options, challenge: bytes(options.challenge), user: { ...options.user, id: bytes(options.user.id) }, excludeCredentials: ids(options.excludeCredentials) } })`
+          : `await navigator.credentials.get({ publicKey: { ...options, challenge: bytes(options.challenge), allowCredentials: ids(options.allowCredentials) } })`
+      };
+      const r = credential.response;
+      const response = ${
+        mode === 'create'
+          ? `{ clientDataJSON: text(r.clientDataJSON), attestationObject: text(r.attestationObject), transports: r.getTransports ? r.getTransports() : [] }`
+          : `{ clientDataJSON: text(r.clientDataJSON), authenticatorData: text(r.authenticatorData), signature: text(r.signature), userHandle: r.userHandle ? text(r.userHandle) : undefined }`
+      };
+      form.elements.credential.value = JSON.stringify({ id: credential.id, rawId: text(credential.rawId), type: credential.type, response, clientExtensionResults: credential.getClientExtensionResults(), authenticatorAttachment: credential.authenticatorAttachment || undefined });
+      form.submit();
+    } catch (error) {
+      status.textContent = 'No passkey was used' + (error && error.name === 'NotAllowedError' ? ' (cancelled, or none of yours is on this device).' : ': ' + (error && error.message ? error.message : error));
+    }
+  });
+})();`;
 }
 
 /** A factor as the Security page lists it. */
 export interface SecurityFactor {
   id: string;
+  kind: 'totp' | 'webauthn';
   name: string;
   createdAt: string;
   lastUsedAt: string | null;
+  backedUp: boolean | null;
+}
+
+/** What kind of factor it is, as the Security page says it. */
+export function factorKindLabel(
+  factor: Pick<SecurityFactor, 'kind' | 'backedUp'>,
+): string {
+  if (factor.kind === 'totp') return 'Authenticator app';
+  return factor.backedUp
+    ? 'Passkey (synced)'
+    : 'Security key or device passkey';
 }
 
 function csrfField(csrf: string): string {
@@ -398,11 +486,13 @@ ${options.notice ? `<p role="status">${escape(options.notice)}</p>` : ''}
 export function securityCodePage(options: {
   csrf: string;
   error?: string;
+  passkey?: PasskeyOffer | null;
 }): string {
   return page(
     'Security',
     `<h1>Confirm it&apos;s you</h1>
 ${errorLine(options.error)}
+${passkeyForm('/account/security/second-factor', options.passkey, 'get', csrfField(options.csrf))}
 <p>Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
 <form method="post" action="/account/security/second-factor">
   ${csrfField(options.csrf)}
@@ -428,7 +518,7 @@ export function securityPage(options: SecurityPageOptions): string {
     .map(
       (
         factor,
-      ) => `<li><span><strong>${escape(factor.name)}</strong><br><small class="hint">Authenticator app · added ${day(factor.createdAt)}${factor.lastUsedAt ? ` · last used ${day(factor.lastUsedAt)}` : ''}</small></span>
+      ) => `<li><span><strong>${escape(factor.name)}</strong><br><small class="hint">${factorKindLabel(factor)} · added ${day(factor.createdAt)}${factor.lastUsedAt ? ` · last used ${day(factor.lastUsedAt)}` : ''}</small></span>
   <form method="post" action="/account/security/factors/${escape(factor.id)}/remove">${csrf}<button type="submit" class="secondary">Remove</button></form></li>`,
     )
     .join('\n');
@@ -442,19 +532,24 @@ ${options.notice ? `<p role="status">${escape(options.notice)}</p>` : ''}
 <h2>Two-step sign-in</h2>
 ${
   enabled
-    ? `<p>On: signing in asks for a code from one of these after your password.</p>
+    ? `<p>On: signing in asks for one of these after your password.</p>
 <ul class="factors">${factors}</ul>`
-    : '<p>Off: signing in asks for your password only. Add an authenticator app (Google Authenticator, 1Password, Authy, …) to ask for a code from it too.</p>'
+    : '<p>Off: signing in asks for your password only. Add an authenticator app (Google Authenticator, 1Password, Authy, …), a passkey or a security key to be asked for it too.</p>'
 }
 <form method="post" action="/account/security/totp">
   ${csrf}
   <label>Name it<input name="name" required maxlength="64" placeholder="Phone" value="${enabled ? '' : 'Phone'}"></label>
   <button type="submit">Add an authenticator app</button>
 </form>
+<form method="post" action="/account/security/passkeys">
+  ${csrf}
+  <label>Name it<input name="name" required maxlength="64" placeholder="Laptop, or YubiKey"></label>
+  <button type="submit" class="secondary">Add a passkey or security key</button>
+</form>
 ${
   enabled
     ? `<h2>Recovery codes</h2>
-<p>${options.recoveryCodesLeft} of 10 left. Each signs you in once if you lose your authenticator app.</p>
+<p>${options.recoveryCodesLeft} of 10 left. Each signs you in once if you lose your app or key.</p>
 <form method="post" action="/account/security/recovery-codes">
   ${csrf}
   <button type="submit" class="secondary">Make new recovery codes</button>
@@ -503,8 +598,31 @@ export function recoveryCodesPage(
     'Recovery codes',
     `<h1>Your recovery codes</h1>
 <p>${escape(intro)}</p>
-<p><strong>Keep them somewhere safe: this is the only time they&apos;re shown.</strong> Each works once, instead of a code from your app.</p>
+<p><strong>Keep them somewhere safe: this is the only time they&apos;re shown.</strong> Each works once, instead of your app or key.</p>
 <ul class="codes">${codes.map((code) => `<li>${escape(code)}</li>`).join('')}</ul>
 <p class="links"><a href="/account/security">I&apos;ve saved them</a></p>`,
+  );
+}
+
+/** Adding a passkey or security key: the browser asks for it when the button is pressed. */
+export function passkeySetupPage(options: {
+  csrf: string;
+  name: string;
+  offer: PasskeyOffer;
+  error?: string;
+}): string {
+  return page(
+    'Add a passkey',
+    `<h1>Add &quot;${escape(options.name)}&quot;</h1>
+${errorLine(options.error)}
+<p>Your browser will ask where to keep the passkey: this device, your phone, a password manager, or a security key you plug in or tap.</p>
+${passkeyForm(
+  '/account/security/passkeys/confirm',
+  options.offer,
+  'create',
+  `${csrfField(options.csrf)}<input type="hidden" name="name" value="${escape(options.name)}">`,
+  'Create the passkey',
+)}
+<p class="links"><a href="/account/security">Cancel</a></p>`,
   );
 }

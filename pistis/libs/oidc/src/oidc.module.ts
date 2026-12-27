@@ -23,6 +23,8 @@ import { PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
 import { SignInAudit } from './sign-in-audit.js';
 import { SecondFactorSignIn } from './second-factor-sign-in.js';
+import { WebAuthnChallenges } from './webauthn-challenges.js';
+import { PasskeyCeremonies } from './passkey-ceremonies.js';
 import { AccountSessions } from './account-sessions.js';
 import { SecurityController } from './security.controller.js';
 import { SetupController } from './setup.controller.js';
@@ -58,6 +60,8 @@ import { UserErasureController } from './user-erasure.controller.js';
     RateLimits,
     SignInAudit,
     SecondFactorSignIn,
+    WebAuthnChallenges,
+    PasskeyCeremonies,
     AccountSessions,
     SetupSessions,
     OrganizationUsersService,

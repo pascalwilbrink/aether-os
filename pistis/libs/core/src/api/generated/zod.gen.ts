@@ -48,16 +48,17 @@ export const zUserResponse = z.object({
 });
 
 /**
- * `totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order).
+ * `totp`: an authenticator app (RFC 6238). `webauthn`: a passkey or security key (`docs/mfa.md`, Passkeys and security keys).
  */
-export const zUserFactorKind = z.enum(['totp']);
+export const zUserFactorKind = z.enum(['totp', 'webauthn']);
 
 export const zUserFactorResponse = z.object({
     id: z.uuid(),
     kind: zUserFactorKind,
     name: z.string(),
     createdAt: zTimestamp,
-    lastUsedAt: z.iso.datetime().nullable()
+    lastUsedAt: z.iso.datetime().nullable(),
+    backedUp: z.boolean().nullish()
 });
 
 export const zUserFactorsResponse = z.object({

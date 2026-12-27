@@ -15,7 +15,9 @@ import {
 
 import { type AccountSession, AccountSessions } from './account-sessions.js';
 import { clientAddress } from './interactions.controller.js';
+import { PasskeyCeremonies } from './passkey-ceremonies.js';
 import {
+  passkeySetupPage,
   recoveryCodesPage,
   securityCodePage,
   securityPage,
@@ -37,8 +39,8 @@ const SIGN_IN_AGAIN = 'Sign in again to make changes.';
 
 /**
  * Pistis's Security page (`/account/security`, `docs/mfa.md`, Managing
- * factors), for password users: their authenticator apps (add, remove) and
- * recovery codes (made again). It signs in on its own form (password, then
+ * factors), for password users: their authenticator apps, passkeys and
+ * security keys (add, remove) and recovery codes (made again). It signs in on its own form (password, then
  * the second factor when there is one; counted like the sign-in page's) to
  * a session of its own (`AccountSessions`); changes need that sign-in to be
  * under 5 minutes old. Every change is emailed to the person
@@ -53,6 +55,7 @@ export class SecurityController {
     private readonly users: UsersService,
     private readonly mfa: MfaService,
     private readonly limits: RateLimits,
+    private readonly passkeys: PasskeyCeremonies,
   ) {}
 
   @Get()
@@ -63,7 +66,7 @@ export class SecurityController {
       return;
     }
     if (!session.complete) {
-      send(res, 200, securityCodePage({ csrf: this.sessions.csrf(session) }));
+      send(res, 200, await this.codePage(session));
       return;
     }
     await this.dashboard(res, 200, session);
@@ -141,7 +144,7 @@ export class SecurityController {
       return;
     }
     const session = this.sessions.start(res, user.id, false);
-    send(res, 200, securityCodePage({ csrf: this.sessions.csrf(session) }));
+    send(res, 200, await this.codePage(session));
   }
 
   @Post('second-factor')
@@ -160,11 +163,20 @@ export class SecurityController {
       return;
     }
     const allowed = await this.limits.secondFactorAllowed(session.userId);
+    const passkey = typeof body.credential === 'string' && body.credential;
     const code = typeof body.code === 'string' ? body.code.slice(0, 64) : '';
-    const result =
-      allowed.allowed && code
-        ? await this.mfa.verify(session.userId, code)
-        : null;
+    const result = !allowed.allowed
+      ? null
+      : passkey
+        ? await this.passkeys.authenticate(
+            session.userId,
+            body.credential,
+            body.challengeId,
+            'security',
+          )
+        : code
+          ? await this.mfa.verify(session.userId, code)
+          : null;
     if (!result) {
       const more =
         allowed.allowed &&
@@ -186,9 +198,10 @@ export class SecurityController {
       send(
         res,
         401,
-        securityCodePage({
-          csrf: this.sessions.csrf(session),
-          error: "That code didn't work. Try the newest one from your app.",
+        await this.codePage(session, {
+          error: passkey
+            ? "That passkey didn't work. Try again, or use a code."
+            : "That code didn't work. Try the newest one from your app.",
         }),
       );
       return;
@@ -277,6 +290,74 @@ export class SecurityController {
     }
   }
 
+  /** Starts adding a passkey or security key: the page asks the browser for one. */
+  @Post('passkeys')
+  async addPasskey(
+    @Body() body: Form,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const session = this.freshSession(req, res, body);
+    if (!session) return;
+    const name = zName.safeParse(body.name);
+    if (!name.success) {
+      await this.dashboard(res, 400, session, {
+        error: 'Name the passkey or key, so you can tell it from others.',
+      });
+      return;
+    }
+    send(res, 200, await this.passkeyPage(session, name.data));
+  }
+
+  /** Keeps the browser's new credential; the first factor's recovery codes are shown once. */
+  @Post('passkeys/confirm')
+  async confirmPasskey(
+    @Body() body: Form,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const session = this.freshSession(req, res, body);
+    if (!session) return;
+    const name = zName.safeParse(body.name);
+    if (!name.success) {
+      await this.dashboard(res, 400, session, {
+        error: 'Name the passkey or key, so you can tell it from others.',
+      });
+      return;
+    }
+    const added = await this.passkeys.register(
+      session.userId,
+      name.data,
+      body.credential,
+      body.challengeId,
+    );
+    if (!added) {
+      send(
+        res,
+        400,
+        await this.passkeyPage(session, name.data, {
+          error:
+            "That didn't work: the passkey may be added already, or the page waited too long. Try again.",
+        }),
+      );
+      return;
+    }
+    if (added.recoveryCodes) {
+      send(
+        res,
+        200,
+        recoveryCodesPage(
+          added.recoveryCodes,
+          'Two-step sign-in is on: signing in asks for your passkey or key after your password.',
+        ),
+      );
+      return;
+    }
+    await this.dashboard(res, 200, session, {
+      notice: 'The passkey is added.',
+    });
+  }
+
   @Post('factors/:factorId/remove')
   async remove(
     @Param('factorId') factorId: string,
@@ -294,8 +375,8 @@ export class SecurityController {
       removed ? 200 : 404,
       session,
       removed
-        ? { notice: 'The app is removed.' }
-        : { error: 'That app is gone already.' },
+        ? { notice: 'It is removed.' }
+        : { error: 'That one is gone already.' },
     );
   }
 
@@ -310,7 +391,7 @@ export class SecurityController {
     const codes = await this.mfa.regenerateRecoveryCodes(session.userId);
     if (!codes) {
       await this.dashboard(res, 409, session, {
-        error: 'Add an authenticator app first.',
+        error: 'Add an authenticator app or a passkey first.',
       });
       return;
     }
@@ -381,6 +462,37 @@ export class SecurityController {
         ...messages,
       }),
     );
+  }
+
+  /** The second step of the page's own sign-in, offering the user's passkeys. */
+  private async codePage(
+    session: AccountSession,
+    options: { error?: string } = {},
+  ): Promise<string> {
+    return securityCodePage({
+      csrf: this.sessions.csrf(session),
+      passkey: await this.passkeys.authenticationPrompt(
+        session.userId,
+        'security',
+      ),
+      ...options,
+    });
+  }
+
+  private async passkeyPage(
+    session: AccountSession,
+    name: string,
+    options: { error?: string } = {},
+  ): Promise<string> {
+    return passkeySetupPage({
+      csrf: this.sessions.csrf(session),
+      name,
+      offer: await this.passkeys.registrationPrompt(
+        session.userId,
+        await this.accountLabel(session.userId),
+      ),
+      ...options,
+    });
   }
 
   private async setupPage(

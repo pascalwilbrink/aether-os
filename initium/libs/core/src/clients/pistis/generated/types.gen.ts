@@ -73,9 +73,9 @@ export type UserResponse = {
 };
 
 /**
- * `totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order).
+ * `totp`: an authenticator app (RFC 6238). `webauthn`: a passkey or security key (`docs/mfa.md`, Passkeys and security keys).
  */
-export type UserFactorKind = 'totp';
+export type UserFactorKind = 'totp' | 'webauthn';
 
 export type UserFactorResponse = {
   id: string;
@@ -86,6 +86,10 @@ export type UserFactorResponse = {
   name: string;
   createdAt: Timestamp;
   lastUsedAt: string | null;
+  /**
+   * A `webauthn` factor's: true for a synced passkey, false for a security key (or a passkey kept on one device); null for an authenticator app.
+   */
+  backedUp?: boolean | null;
 };
 
 export type UserFactorsResponse = {

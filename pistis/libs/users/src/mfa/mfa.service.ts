@@ -29,13 +29,18 @@ import {
   normalizeTotpCode,
   otpauthUri,
 } from './totp.js';
-import { UserFactorEntity } from './user-factor.entity.js';
+import { UserFactorEntity, type UserFactorKind } from './user-factor.entity.js';
 
 export const MFA_OPTIONS = Symbol('MFA_OPTIONS');
 
 export interface MfaOptions {
   /** The Security page, for emails: `<pages>/account/security`. */
   securityUrl: string;
+  /**
+   * WebAuthn's relying party (`PasskeysService`): Pistis's pages' origin
+   * (`https://pistis.example.com`) and its host name, the credentials' RP ID.
+   */
+  webauthn: { origin: string; rpId: string; rpName: string };
 }
 
 /** How long an authenticator app being added waits for its first code. */
@@ -44,10 +49,12 @@ export const TOTP_SETUP_SECONDS = 10 * 60;
 /** A factor as the person and the operator see it: never its secret. */
 export interface FactorSummary {
   id: string;
-  kind: 'totp';
+  kind: UserFactorKind;
   name: string;
   createdAt: string;
   lastUsedAt: string | null;
+  /** A passkey's: synced (true) or bound to one device (false); null for an app. */
+  backedUp: boolean | null;
 }
 
 export interface UserFactors {
@@ -66,9 +73,11 @@ export interface TotpSetup {
   uri: string;
 }
 
-/** How a second factor was proved (`amr` later: `otp`, or a recovery code). */
+/** How a second factor was proved (`amrOf` in `@pistis/oidc` turns it into `amr`). */
 export type SecondFactorResult =
-  { method: 'otp' } | { method: 'recovery_code'; recoveryCodesLeft: number };
+  | { method: 'otp' }
+  | { method: 'recovery_code'; recoveryCodesLeft: number }
+  | { method: 'webauthn'; backedUp: boolean };
 
 /** The setup is gone: confirmed already, replaced, or older than 10 minutes. */
 export class TotpSetupExpiredError extends Error {}
@@ -199,14 +208,38 @@ export class MfaService implements OnModuleInit, OnModuleDestroy {
       { id: factor.id },
       { confirmedAt: now, lastStep: step, lastUsedAt: now },
     );
+    return this.factorAdded(userId, factor.name, now);
+  }
+
+  /**
+   * After a factor of any kind was added (in the caller's transaction, the
+   * user's row locked): the first turns MFA on and returns the new recovery
+   * codes, to show once; null otherwise. The person is emailed.
+   */
+  async factorAdded(
+    userId: string,
+    name: string,
+    now = new Date(),
+  ): Promise<string[] | null> {
     const user = await this.users.findById(userId);
     let recoveryCodes: string[] | null = null;
     if (!user.mfaEnabled) {
       await this.users.setMfaEnabled(userId, true);
       recoveryCodes = await this.replaceRecoveryCodes(userId, now);
     }
-    this.notify(user, { kind: 'factor-added', name: factor.name }, now);
+    this.notify(user, { kind: 'factor-added', name }, now);
     return recoveryCodes;
+  }
+
+  /** Emails the person that a recovery code was used; how many are left. */
+  private async recoveryCodeUsed(userId: string, now: Date): Promise<number> {
+    const left = await this.codes.countBy({ userId, usedAt: IsNull() });
+    this.notify(
+      await this.users.findById(userId),
+      { kind: 'recovery-code-used', left },
+      now,
+    );
+    return left;
   }
 
   /**
@@ -233,16 +266,10 @@ export class MfaService implements OnModuleInit, OnModuleDestroy {
       { usedAt: now },
     );
     if (!used.affected) return null;
-    const recoveryCodesLeft = await this.codes.countBy({
-      userId,
-      usedAt: IsNull(),
-    });
-    this.notify(
-      await this.users.findById(userId),
-      { kind: 'recovery-code-used', left: recoveryCodesLeft },
-      now,
-    );
-    return { method: 'recovery_code', recoveryCodesLeft };
+    return {
+      method: 'recovery_code',
+      recoveryCodesLeft: await this.recoveryCodeUsed(userId, now),
+    };
   }
 
   /** Removes a factor; the last one turns MFA off and drops the recovery codes. False if it isn't theirs. */
@@ -389,6 +416,9 @@ export class MfaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private secretOf(factor: UserFactorEntity): Buffer {
+    if (!factor.secretCiphertext || !factor.keyId) {
+      throw new Error(`Factor ${factor.id} has no TOTP secret`);
+    }
     return this.box.open(
       { ciphertext: factor.secretCiphertext, keyId: factor.keyId },
       sealContext(factor.id, factor.userId),
@@ -433,5 +463,6 @@ function summary(factor: UserFactorEntity): FactorSummary {
     name: factor.name,
     createdAt: factor.createdAt.toISOString(),
     lastUsedAt: factor.lastUsedAt?.toISOString() ?? null,
+    backedUp: factor.kind === 'webauthn' ? factor.backedUp === true : null,
   };
 }

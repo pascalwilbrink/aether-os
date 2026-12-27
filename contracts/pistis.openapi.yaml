@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pistis API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Authentication for Aether-os (see `../docs/identity.md`). Pistis owns
     **users** and the **external identities** linked to them: a user signs in
@@ -725,8 +725,8 @@ components:
           format: date-time
     UserFactorKind:
       type: string
-      enum: [totp]
-      description: "`totp`: an authenticator app (RFC 6238). Passkeys and security keys (`webauthn`) come later (`docs/mfa.md`, Build order)."
+      enum: [totp, webauthn]
+      description: "`totp`: an authenticator app (RFC 6238). `webauthn`: a passkey or security key (`docs/mfa.md`, Passkeys and security keys)."
     UserFactorResponse:
       type: object
       required: [id, kind, name, createdAt, lastUsedAt]
@@ -738,6 +738,9 @@ components:
         lastUsedAt:
           type: [string, "null"]
           format: date-time
+        backedUp:
+          type: [boolean, "null"]
+          description: "A `webauthn` factor's: true for a synced passkey, false for a security key (or a passkey kept on one device); null for an authenticator app."
     UserFactorsResponse:
       type: object
       required: [mfaEnabled, items, recoveryCodesLeft]
