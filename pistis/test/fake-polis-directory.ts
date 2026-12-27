@@ -73,6 +73,25 @@ export class FakePolisDirectory implements PolisDirectory {
     return Promise.resolve({ subjects, nextCursor: null });
   }
 
+  /** Organizations where the user is the only owner (named by their ID). */
+  soleOwnerships(
+    userId: string,
+  ): Promise<{ organizationId: string; name: string }[]> {
+    const sole: { organizationId: string; name: string }[] = [];
+    for (const [key, roles] of this.memberships) {
+      const [subject, organizationId] = key.split('/');
+      if (subject !== userId || !roles.includes('owner')) continue;
+      const others = [...this.memberships].some(
+        ([other, otherRoles]) =>
+          other.endsWith(`/${organizationId}`) &&
+          !other.startsWith(`${userId}/`) &&
+          otherRoles.includes('owner'),
+      );
+      if (!others) sole.push({ organizationId, name: organizationId });
+    }
+    return Promise.resolve(sole);
+  }
+
   organizationStatus(
     organizationId: string,
   ): Promise<'active' | 'suspended' | null> {

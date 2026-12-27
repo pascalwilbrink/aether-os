@@ -6,6 +6,7 @@ import { HealthRegistry, type Env } from '@kerykes/core';
 import { DirectoryModule } from '@kerykes/directory';
 import { MembershipsModule } from '@kerykes/memberships';
 
+import { AccountErasure } from './account-erasure.js';
 import { DigestSender } from './digest-sender.js';
 import { EmailDispatcher } from './email-dispatcher.js';
 import {
@@ -49,6 +50,7 @@ import { PreferencesService } from './preferences.service.js';
   controllers: [NotificationsController, PreferencesController],
   providers: [
     NotificationsService,
+    AccountErasure,
     InboxService,
     NotificationMapper,
     EventsListener,

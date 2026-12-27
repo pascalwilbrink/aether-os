@@ -50,6 +50,7 @@ Rules:
 | Event | Payload | Consumers |
 |---|---|---|
 | `user.created` / `user.updated` / `user.disabled` / `user.enabled` | The user as they are now (a snapshot): `userId`, `displayName`, `email`, `status`; `aggregateVersion` is the user's version (1 when created, one more per change), so consumers keep the newest; `organizationId` and `projectId` null (users are platform-wide). `user.updated` is also re-sent for every user, at the same version, by `POST /v1/users/announce` (the backfill) | Polis (its copy of users, and persons' links) |
+| `user.deleted` | `userId` only: the account was erased (`deletion.md`, Erasing a person's account); `aggregateVersion` the tombstone's version, also re-sent by `POST /v1/users/announce` | Polis (its copy, memberships, persons' links), Kerykes (the user's notifications and preferences) |
 | `service-account.created` / `service-account.disabled` / `service-account.enabled` | `serviceAccountId`, `name`, `status`, at the account's `version`; its organization | Mnemon (`audit.md`) |
 | `api-key.created` / `api-key.revoked` | `apiKeyId`, `serviceAccountId`, `name`, `prefix`, `expiresAt` (never the key or its hash); the key is the aggregate (1 created, 2 revoked) | Mnemon |
 | `sign-in.succeeded` | `userId`, `clientId`, `method` (`password`, `external`, `session`), `provider`; the organization an app was granted at consent; the actor is the person | Mnemon |
@@ -69,6 +70,7 @@ Rules:
 | `tenant-purge.completed` (every service's own exchange) | `organizationId`, `projectId` (null for the organization), `service`, `deletedRows` | Polis (purges its own rows once every service has); `../contracts/tenant-purge.asyncapi.yaml` |
 | `project.created` / `project.archived` / `project.deleted` | `projectId` (and on `project.created` its `departmentId`, or null) | Hephaestus, Kairos, Themis, Seshat |
 | `person.created` / `person.updated` / `person.deleted` | `personId`, and `userId` (the linked Pistis user, or null) and `departmentIds` on created and updated; IDs only, no personal data. `person.updated` is also re-sent for every person, at the same version, by `POST /v1/persons/announce` (the backfill) | Ergon (whom work can be assigned to); later Kerykes, Seshat |
+| `person-account.deleted` | `personId`, `userId`: the person's user erased their account, and the person is unlinked (`deletion.md`); the person is the aggregate | Kerykes (`person_account_deleted` to the owners and admins) |
 | `team.created` / `team.updated` / `team.archived` | `teamId`, `departmentIds` | Ergon (`team.archived`: ends the team's assignments); later Kerykes, Iris |
 | `team-member.added` / `team-member.removed` | `teamId`, `personId`; removed also when the person was deleted | later Kerykes, Iris |
 | `agent-placement.changed` | `agentId` (Agora's, the aggregate), `departmentId` (or null), `teamIds`; also when only its responsibilities changed, or their owner was deleted (read them from Polis) | later Iris, Ergon |

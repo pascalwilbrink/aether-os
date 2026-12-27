@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Polis events
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Events Polis publishes to the `polis.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -70,6 +70,7 @@ channels:
       personCreated: { $ref: "#/components/messages/personCreated" }
       personUpdated: { $ref: "#/components/messages/personUpdated" }
       personDeleted: { $ref: "#/components/messages/personDeleted" }
+      personAccountDeleted: { $ref: "#/components/messages/personAccountDeleted" }
       personInvitationCreated: { $ref: "#/components/messages/personInvitationCreated" }
       personInvitationAccepted: { $ref: "#/components/messages/personInvitationAccepted" }
       personInvitationRevoked: { $ref: "#/components/messages/personInvitationRevoked" }
@@ -107,6 +108,7 @@ operations:
       - $ref: "#/channels/polisEvents/messages/personCreated"
       - $ref: "#/channels/polisEvents/messages/personUpdated"
       - $ref: "#/channels/polisEvents/messages/personDeleted"
+      - $ref: "#/channels/polisEvents/messages/personAccountDeleted"
       - $ref: "#/channels/polisEvents/messages/personInvitationCreated"
       - $ref: "#/channels/polisEvents/messages/personInvitationAccepted"
       - $ref: "#/channels/polisEvents/messages/personInvitationRevoked"
@@ -348,6 +350,16 @@ components:
             properties:
               eventType: { const: person.deleted }
               payload: { $ref: "#/components/schemas/PersonDeleted" }
+    personAccountDeleted:
+      name: person-account.deleted
+      summary: "The account a person was linked to was erased (Pistis's `user.deleted`, `docs/deletion.md`): the person is unlinked and kept, for the organization's owners and admins to delete or keep (Kerykes tells them). `aggregateId` is the person, at the version of its unlink's `person.updated`; `organizationId` is the person's organization."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: person-account.deleted }
+              payload: { $ref: "#/components/schemas/PersonAccountDeleted" }
     personInvitationCreated:
       name: person-invitation.created
       summary: "A person was invited into the organization with a role."
@@ -619,6 +631,15 @@ components:
       required: [personId]
       properties:
         personId: { $ref: "#/components/schemas/Uuid" }
+    PersonAccountDeleted:
+      type: object
+      additionalProperties: false
+      required: [personId, userId]
+      properties:
+        personId: { $ref: "#/components/schemas/Uuid" }
+        userId:
+          $ref: "#/components/schemas/Uuid"
+          description: The erased user the person was linked to.
     PersonInvitationCreated:
       type: object
       additionalProperties: false

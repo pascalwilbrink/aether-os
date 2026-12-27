@@ -33,7 +33,10 @@ export type NextCursor = CommonOpenapiNextCursor;
  * provisioning plan (Initium), `plan_application_stopped` (it stopped
  * at a step, `plan-application.stopped`); and for the owners and admins
  * of an organization another one offered a template or starter kit
- * (Archeion), `catalog_share_offered` (`catalog-share.offered`).
+ * (Archeion), `catalog_share_offered` (`catalog-share.offered`); and
+ * for an organization's owners and admins, `person_account_deleted`
+ * (the account one of its persons was linked to was erased, Polis's
+ * `person-account.deleted`: delete the person or keep it).
  *
  */
 export type NotificationType =
@@ -53,7 +56,8 @@ export type NotificationType =
   | 'knowledge_expired'
   | 'knowledge_indexing_failed'
   | 'plan_application_stopped'
-  | 'catalog_share_offered';
+  | 'catalog_share_offered'
+  | 'person_account_deleted';
 
 export type NotificationResponse = {
   id: string;

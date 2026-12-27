@@ -1,4 +1,5 @@
 import { AccountController } from './account.controller.js';
+import { AccountErasureService } from './account-erasure.service.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -31,6 +32,7 @@ import {
 } from './token-signer.js';
 import { TokenExchange } from './token-exchange.js';
 import { UpstreamSignInService } from './upstream/upstream-sign-in.service.js';
+import { UserErasureController } from './user-erasure.controller.js';
 
 @Module({
   imports: [
@@ -44,6 +46,7 @@ import { UpstreamSignInService } from './upstream/upstream-sign-in.service.js';
     JwksController,
     OrganizationUsersController,
     SetupController,
+    UserErasureController,
   ],
   providers: [
     OidcProviderService,
@@ -52,6 +55,7 @@ import { UpstreamSignInService } from './upstream/upstream-sign-in.service.js';
     SignInAudit,
     SetupSessions,
     OrganizationUsersService,
+    AccountErasureService,
     {
       provide: SIGNING_KEYS,
       inject: [ConfigService],

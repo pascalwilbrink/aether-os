@@ -32,6 +32,14 @@ export abstract class PolisDirectory {
     page: { limit: number; cursor?: string },
   ): Promise<{ subjects: string[]; nextCursor: string | null }>;
 
+  /**
+   * The organizations where the user is the only owner (`docs/deletion.md`:
+   * their account can't be erased while they are), with their names.
+   */
+  abstract soleOwnerships(
+    userId: string,
+  ): Promise<{ organizationId: string; name: string }[]>;
+
   /** The organization's status, or null if it doesn't exist. */
   abstract organizationStatus(
     organizationId: string,

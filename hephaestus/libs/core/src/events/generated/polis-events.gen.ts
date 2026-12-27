@@ -163,6 +163,14 @@ export interface OrganizationSuspended {
 }
 
 /**
+ * Payload of `person-account.deleted`.
+ */
+export interface PersonAccountDeleted {
+  personId: string;
+  userId: string;
+}
+
+/**
  * Payload of `person-invitation.accepted`.
  */
 export interface PersonInvitationAccepted {
@@ -398,6 +406,7 @@ export interface PolisEventPayloads {
   'organization.deletion-requested': OrganizationDeletionRequested;
   'organization.reactivated': OrganizationReactivated;
   'organization.suspended': OrganizationSuspended;
+  'person-account.deleted': PersonAccountDeleted;
   'person-invitation.accepted': PersonInvitationAccepted;
   'person-invitation.created': PersonInvitationCreated;
   'person-invitation.expired': PersonInvitationExpired;
@@ -437,6 +446,7 @@ export const POLIS_EVENT_TYPES = [
   'organization.deletion-requested',
   'organization.reactivated',
   'organization.suspended',
+  'person-account.deleted',
   'person-invitation.accepted',
   'person-invitation.created',
   'person-invitation.expired',

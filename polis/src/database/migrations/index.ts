@@ -13,6 +13,7 @@ import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.
 import { Invitations1797583432641 } from './1797583432641-Invitations.js';
 import { AgentPlacements1797600000000 } from './1797600000000-AgentPlacements.js';
 import { OrganizationDeletion1799900000000 } from './1799900000000-OrganizationDeletion.js';
+import { UserTombstones1800000000000 } from './1800000000000-UserTombstones.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -36,4 +37,5 @@ export const migrations = [
   Invitations1797583432641,
   AgentPlacements1797600000000,
   OrganizationDeletion1799900000000,
+  UserTombstones1800000000000,
 ];

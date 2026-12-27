@@ -6,7 +6,7 @@ import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
  * owns users; this copy lets Polis know who exists without calling it.
  */
 @Entity({ name: 'users' })
-@Check('ck_users_status', `status IN ('active', 'disabled')`)
+@Check('ck_users_status', `status IN ('active', 'disabled', 'deleted')`)
 export class UserEntity {
   /** The user's Pistis `sub`. */
   @PrimaryColumn({ type: 'uuid' })
@@ -20,7 +20,8 @@ export class UserEntity {
   email: string | null;
 
   @Column({ type: 'text' })
-  status: 'active' | 'disabled';
+  /** `deleted`: the account was erased; name and address cleared. */
+  status: 'active' | 'disabled' | 'deleted';
 
   /**
    * Whether Pistis says `email` is verified (its `emailVerified`; false

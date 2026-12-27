@@ -91,7 +91,7 @@ export function members(
         membershipId: membership.id,
         userId: membership.subject,
         name:
-          user?.displayName ??
+          (user?.status === "deleted" ? "Deleted user" : user?.displayName) ??
           person?.name ??
           `Unknown user ${membership.subject.slice(0, 8)}`,
         email: user?.email ?? person?.email ?? null,

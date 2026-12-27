@@ -39,7 +39,18 @@ export interface paths {
         /** @description Replaces the user's profile (display name and contact email); a change publishes `user.updated`. */
         put: operations["updateUser"];
         post?: never;
-        delete?: never;
+        /**
+         * @description Erases the user's account (`docs/deletion.md`): their identities,
+         *     password, emailed links, sessions, grants and refresh tokens are
+         *     deleted, signing them out everywhere, and the user is kept as a
+         *     tombstone (`status: deleted`, display name and email cleared), so
+         *     their `sub` is never issued again. Publishes `user.deleted`; Polis
+         *     removes their memberships and unlinks their persons, Kerykes deletes
+         *     their notifications. Refused while they're an organization's only
+         *     owner (`SOLE_OWNER`, the organizations in `detail`). Erasing a
+         *     deleted user again is `204`.
+         */
+        delete: operations["deleteUser"];
         options?: never;
         head?: never;
         patch?: never;
@@ -367,7 +378,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "IDENTITY_ALREADY_LINKED" | "USER_LAST_PROVIDER" | "PASSWORD_ALREADY_SET" | "PASSWORD_PROVIDER_RESERVED" | "SERVICE_ACCOUNT_DISABLED";
+        DomainErrorCode: "IDENTITY_ALREADY_LINKED" | "USER_LAST_PROVIDER" | "PASSWORD_ALREADY_SET" | "PASSWORD_PROVIDER_RESERVED" | "SERVICE_ACCOUNT_DISABLED" | "SOLE_OWNER";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -381,8 +392,11 @@ export interface components {
          *     over the user (`docs/identity.md`).
          */
         Email: string;
-        /** @enum {string} */
-        UserStatus: "active" | "disabled";
+        /**
+         * @description `deleted`: the account was erased (`docs/deletion.md`); only a tombstone is left, its display name and email cleared, and it's shown as a deleted user.
+         * @enum {string}
+         */
+        UserStatus: "active" | "disabled" | "deleted";
         /** @description Exactly one of `provider` and `password`. */
         CreateUserRequest: {
             displayName: string;
@@ -808,6 +822,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["VersionMismatch"];
+        };
+    };
+    deleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erased */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     disableUser: {

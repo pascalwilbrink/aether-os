@@ -24,6 +24,9 @@ import type {
   CreateUserData,
   CreateUserErrors,
   CreateUserResponses,
+  DeleteUserData,
+  DeleteUserErrors,
+  DeleteUserResponses,
   DisableServiceAccountData,
   DisableServiceAccountErrors,
   DisableServiceAccountResponses,
@@ -127,6 +130,31 @@ export const createUser = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * Erases the user's account (`docs/deletion.md`): their identities,
+ * password, emailed links, sessions, grants and refresh tokens are
+ * deleted, signing them out everywhere, and the user is kept as a
+ * tombstone (`status: deleted`, display name and email cleared), so
+ * their `sub` is never issued again. Publishes `user.deleted`; Polis
+ * removes their memberships and unlinks their persons, Kerykes deletes
+ * their notifications. Refused while they're an organization's only
+ * owner (`SOLE_OWNER`, the organizations in `detail`). Erasing a
+ * deleted user again is `204`.
+ *
+ */
+export const deleteUser = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteUserData, ThrowOnError>,
+): RequestResult<DeleteUserResponses, DeleteUserErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    DeleteUserResponses,
+    DeleteUserErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/users/{userId}',
+    ...options,
   });
 
 export const getUser = <ThrowOnError extends boolean = false>(

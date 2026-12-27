@@ -30,6 +30,7 @@ export const POLIS_SUBSCRIPTIONS = [
   'person-invitation.created',
   'person-invitation.accepted',
   'person-invitation.expired',
+  'person-account.deleted',
 ] as const;
 
 /** Hephaestus's events that need people (docs/notifications.md, Notifications). */
@@ -104,6 +105,8 @@ export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
         episteme: EPISTEME_SUBSCRIPTIONS,
         initium: INITIUM_SUBSCRIPTIONS,
         archeion: ARCHEION_SUBSCRIPTIONS,
+        // Erased accounts: their notifications and preferences go.
+        pistis: ['user.deleted'],
       },
       rabbitmq: {
         inject: [ConfigService],

@@ -189,10 +189,13 @@ export interface components {
          *     provisioning plan (Initium), `plan_application_stopped` (it stopped
          *     at a step, `plan-application.stopped`); and for the owners and admins
          *     of an organization another one offered a template or starter kit
-         *     (Archeion), `catalog_share_offered` (`catalog-share.offered`).
+         *     (Archeion), `catalog_share_offered` (`catalog-share.offered`); and
+         *     for an organization's owners and admins, `person_account_deleted`
+         *     (the account one of its persons was linked to was erased, Polis's
+         *     `person-account.deleted`: delete the person or keep it).
          * @enum {string}
          */
-        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped" | "catalog_share_offered";
+        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped" | "catalog_share_offered" | "person_account_deleted";
         NotificationResponse: {
             /** Format: uuid */
             id: string;

@@ -7,3 +7,4 @@ export * from './upstream/upstream-sign-in.service.js';
 export * from './token-signer.js';
 export * from './token-exchange.js';
 export * from './rate-limits.js';
+export * from './account-erasure.service.js';

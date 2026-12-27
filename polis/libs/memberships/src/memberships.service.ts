@@ -12,9 +12,12 @@ import {
   findPage,
   isUniqueViolation,
   mapPage,
+  OnDomainEvent,
   PolisEvents,
   Transactional,
+  type DomainEvent,
   type MembershipEventBase,
+  type PistisEvents,
   type Page,
   type PageRequest,
   assertIfMatch,
@@ -241,6 +244,36 @@ export class MembershipsService {
       organizationId,
       payload: base,
     });
+  }
+
+  /**
+   * An erased account (Pistis's `user.deleted`, `docs/deletion.md`): every
+   * membership of the user goes, each with `membership.revoked` (so every
+   * service refuses their tokens, and their project roles go with it,
+   * `ProjectMembershipsService`), whatever the organization's state and
+   * even for an owner: Pistis refused to erase an organization's only
+   * owner, so another owner remains unless one was removed in between.
+   */
+  @OnDomainEvent('pistis.user.deleted')
+  async onUserDeleted(
+    event: DomainEvent<PistisEvents.PistisEventPayloads['user.deleted']>,
+  ): Promise<void> {
+    const memberships = await this.memberships.find({
+      where: { subjectType: 'user', subject: event.payload.userId },
+      order: { id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const entity of memberships) {
+      const base = this.eventBase(entity);
+      await this.memberships.remove(entity);
+      await this.events.emit({
+        eventType: 'membership.revoked',
+        aggregateId: base.membershipId,
+        aggregateVersion: entity.version + 1,
+        organizationId: entity.organizationId,
+        payload: base,
+      });
+    }
   }
 
   /** A principal's roles in an organization, or null if not a member. */

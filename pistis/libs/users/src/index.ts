@@ -8,3 +8,4 @@ export * from './root-account.service.js';
 export * from './account-emails.service.js';
 export * from './email-token.entity.js';
 export { isEmailToken } from './email-tokens.js';
+export { UserParams } from './dto/user.params.js';

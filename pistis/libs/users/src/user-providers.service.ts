@@ -105,6 +105,16 @@ export class UserProvidersService {
     await this.users.refreshEmailVerified(userId);
   }
 
+  /**
+   * Deletes every identity of the user, their password credential with
+   * them (an erased account, `docs/deletion.md`). In the caller's
+   * transaction.
+   */
+  @Transactional()
+  async removeAll(userId: string): Promise<void> {
+    await this.providers.delete({ userId });
+  }
+
   /** The user's identity at a provider, if any. */
   async findForUser(
     userId: string,

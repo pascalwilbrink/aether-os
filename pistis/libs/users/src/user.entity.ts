@@ -4,7 +4,7 @@ import type { UserStatus } from './user-transitions.js';
 
 /** A person, as Pistis knows them. `id` is their `sub` in every token. */
 @Entity({ name: 'users' })
-@Check('ck_users_status', `status IN ('active', 'disabled')`)
+@Check('ck_users_status', `status IN ('active', 'disabled', 'deleted')`)
 // Keyset pagination: newest first, tie-broken by ID.
 @Index('ix_users_created_at_id', ['createdAt', 'id'])
 export class UserEntity {
@@ -37,6 +37,10 @@ export class UserEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   lastSignInAt: Date | null;
+
+  /** When the account was erased (`status: deleted`, a tombstone). */
+  @Column({ type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
 
   /**
    * 1 when created, one more with every change other services hear of (the

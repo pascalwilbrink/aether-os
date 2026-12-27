@@ -936,4 +936,57 @@ describe('Notifications (e2e)', () => {
       expect(await app.get(EmailDispatcher).tick(due)).toBe(0);
     });
   });
+  it("tells the owners and admins when a person's account is erased, and forgets the erased user", async () => {
+    const personId = uuidv7();
+    await deliver(
+      'polis',
+      event(
+        'person-account.deleted',
+        { personId, userId: EDITOR },
+        { aggregateId: personId, aggregateVersion: 3, projectId: null },
+      ),
+    );
+    const [notification] = await inbox(OWNER);
+    expect(notification).toMatchObject({
+      type: 'person_account_deleted',
+      projectId: null,
+      link: `/orgs/${organizationId}/people/${personId}`,
+    });
+    expect(await inbox(APPROVER)).toEqual([]);
+
+    // The erased user's own notifications and preferences go.
+    await deliver('hephaestus', failed(uuidv7()));
+    expect(await inbox(EDITOR)).toHaveLength(1);
+    await (
+      await as(EDITOR)
+    )
+      .put(`/v1/organizations/${organizationId}/notification-preferences`)
+      .send({
+        email: [{ type: 'task_failed', delivery: 'off' }],
+        digestHour: 9,
+        timeZone: 'UTC',
+      })
+      .expect(200);
+    await deliver(
+      'pistis',
+      event(
+        'user.deleted',
+        { userId: EDITOR },
+        { organizationId: null, projectId: null, aggregateId: EDITOR },
+      ),
+    );
+    const db = app.get(DataSource);
+    expect(
+      await db.query('SELECT id FROM notifications WHERE recipient = $1', [
+        EDITOR,
+      ]),
+    ).toEqual([]);
+    expect(
+      await db.query(
+        'SELECT user_id FROM notification_preferences WHERE user_id = $1',
+        [EDITOR],
+      ),
+    ).toEqual([]);
+    expect(await inbox(OWNER)).toHaveLength(1);
+  });
 });

@@ -19,7 +19,11 @@ export const USER_EVENTS = [
   'user.updated',
   'user.disabled',
   'user.enabled',
+  'user.deleted',
 ] as const;
+
+/** Pistis's `user.deleted`: the erased user's ID only. */
+export type UserDeletion = PistisEvents.PistisEventPayloads['user.deleted'];
 
 /**
  * Polis's copy of Pistis's users. Each user event from Pistis (through the
@@ -53,6 +57,47 @@ export class UsersService {
   @OnDomainEvent('pistis.user.enabled')
   onUserEnabled(event: DomainEvent<UserSnapshot>): Promise<void> {
     return this.record(event);
+  }
+
+  @OnDomainEvent('pistis.user.deleted')
+  onUserDeleted(event: DomainEvent<UserDeletion>): Promise<void> {
+    return this.forget(event);
+  }
+
+  /**
+   * An erased account (`docs/deletion.md`): the copy becomes a tombstone
+   * (`deleted`, name and address cleared) at the event's version, so an
+   * older event arriving late can't bring them back. `MembershipsService`
+   * and `PersonsService` handle the same event.
+   */
+  async forget(event: DomainEvent<UserDeletion>): Promise<void> {
+    const now = new Date();
+    await this.users
+      .createQueryBuilder('copy')
+      .insert()
+      .values({
+        id: event.payload.userId,
+        displayName: '',
+        email: null,
+        status: 'deleted',
+        emailVerified: false,
+        createdAt: new Date(event.occurredAt),
+        receivedAt: now,
+        version: event.aggregateVersion,
+      })
+      .orUpdate(
+        [
+          'display_name',
+          'email',
+          'status',
+          'email_verified',
+          'received_at',
+          'version',
+        ],
+        ['id'],
+        { overwriteCondition: { where: 'copy.version < EXCLUDED.version' } },
+      )
+      .execute();
   }
 
   /**

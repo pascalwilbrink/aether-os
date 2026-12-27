@@ -12,11 +12,22 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { Public, zPassword } from '@pistis/core';
-import { AccountEmailsService, EmailLinkInvalidError } from '@pistis/users';
+import {
+  AccountEmailsService,
+  EmailLinkInvalidError,
+  PasswordsService,
+  UsersService,
+} from '@pistis/users';
+
+import {
+  AccountErasureService,
+  SoleOwnerError,
+} from './account-erasure.service.js';
 
 import { clientAddress } from './interactions.controller.js';
 import {
   accountMessagePage,
+  deleteAccountPage,
   emailRequestedPage,
   forgotPasswordPage,
   resetPasswordPage,
@@ -29,6 +40,11 @@ import { RateLimits } from './rate-limits.js';
 type Form = Record<string, unknown>;
 
 const zLoginForm = z.object({ login: z.string().trim().min(1).max(320) });
+const zDeleteForm = z.object({
+  login: z.string().trim().min(1).max(320),
+  password: z.string().min(1).max(256),
+  confirm: z.string().trim().min(1).max(320),
+});
 const zToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 const LINK_DID_NOT_WORK =
@@ -50,6 +66,9 @@ export class AccountController {
   constructor(
     private readonly emails: AccountEmailsService,
     private readonly limits: RateLimits,
+    private readonly passwords: PasswordsService,
+    private readonly users: UsersService,
+    private readonly erasure: AccountErasureService,
   ) {}
 
   @Get('forgot-password')
@@ -207,6 +226,106 @@ export class AccountController {
       if (!(error instanceof EmailLinkInvalidError)) throw error;
       send(res, 410, linkDidNotWork('/account/verify-email'));
     }
+  }
+
+  @Get('delete')
+  deleteAccount(@Res() res: Response) {
+    send(res, 200, deleteAccountPage());
+  }
+
+  /**
+   * Erases the account whose login and password these are, once its email
+   * address is typed again (`docs/deletion.md`). Counted like a password
+   * sign-in: a wrong password is a failure, and past the limits the page
+   * answers `429` before the password is checked.
+   */
+  @Post('delete')
+  async erase(
+    @Body() body: Form,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const form = zDeleteForm.safeParse(body);
+    if (!form.success) {
+      send(
+        res,
+        400,
+        deleteAccountPage({
+          error: 'Enter your login, password and email address.',
+        }),
+      );
+      return;
+    }
+    const { login, password, confirm } = form.data;
+    const address = clientAddress(req);
+    const allowed = await this.limits.signInAllowed(address, login);
+    if (!allowed.allowed) {
+      res.set('Retry-After', String(allowed.retryAfterSeconds));
+      send(
+        res,
+        429,
+        deleteAccountPage({
+          error: 'Too many failed attempts. Try again later.',
+          login,
+        }),
+      );
+      return;
+    }
+    const identity = await this.passwords.verify(login, password);
+    if (!identity) {
+      await this.limits.signInFailed(address, login);
+      send(
+        res,
+        401,
+        deleteAccountPage({ error: 'The login or password is wrong.', login }),
+      );
+      return;
+    }
+    await this.limits.signInSucceeded(login);
+    const user = await this.users.findById(identity.userId);
+    if (
+      user.status !== 'active' ||
+      !user.email ||
+      user.email.trim().toLowerCase() !== confirm.toLowerCase()
+    ) {
+      send(
+        res,
+        400,
+        deleteAccountPage({
+          error:
+            user.status === 'active' && user.email
+              ? "That isn't your account's email address."
+              : "This account can't be deleted here. Ask your platform's operator.",
+          login,
+        }),
+      );
+      return;
+    }
+    try {
+      await this.erasure.erase(user.id);
+    } catch (error) {
+      if (!(error instanceof SoleOwnerError)) throw error;
+      send(
+        res,
+        409,
+        deleteAccountPage({
+          error: `You're the only owner of ${error.organizations
+            .map((organization) => organization.name)
+            .join(', ')}. Give it another owner in Atlas, or delete it, first.`,
+          login,
+        }),
+      );
+      return;
+    }
+    this.logger.log('An account was erased on its own request');
+    send(
+      res,
+      200,
+      accountMessagePage(
+        'Your account is deleted',
+        "You're signed out everywhere, and your name, email address and sign-ins are erased. You can close this window.",
+      ),
+    );
   }
 
   /** Counts the request; past a limit, `Retry-After` is set and false returned. */
