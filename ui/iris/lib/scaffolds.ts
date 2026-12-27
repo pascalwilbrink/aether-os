@@ -1,4 +1,5 @@
 import type {
+  CatalogShare,
   CatalogStarterKit,
   CatalogTemplate,
   ExecutionScaffold,
@@ -13,9 +14,12 @@ export interface ScaffoldOption {
 }
 
 /**
- * What can scaffold a task: published file templates, then starter kits, by
- * name; then the shared catalog's (the platform's own), each marked
- * "shared" and left out when the organization has its own of that name.
+ * What can scaffold a task, in the order Archeion resolves names
+ * (docs/archeion.md, Sharing between organizations): published file
+ * templates, then starter kits, by name; then what other organizations
+ * shared and this one accepted, marked with who shared it; then the shared
+ * catalog's (the platform's own), marked "shared". An item is left out when
+ * one before it has its kind and name.
  */
 export function scaffoldOptions(
   templates: CatalogTemplate[],
@@ -24,6 +28,7 @@ export function scaffoldOptions(
     templates: [],
     kits: [],
   },
+  accepted: CatalogShare[] = [],
 ): ScaffoldOption[] {
   const of = (
     kind: string,
@@ -44,9 +49,39 @@ export function scaffoldOptions(
     new Set(names.map((item) => item.name));
   const ownTemplates = own(templates);
   const ownKits = own(kits);
+  // Accepted shares whose item can still scaffold: active, published, and
+  // for a template, a file template.
+  const usable = accepted.filter(
+    (share) =>
+      share.status === "accepted" &&
+      share.item.status === "active" &&
+      share.item.latestVersion &&
+      (share.kind === "starter-kit" || share.item.templateType === "files"),
+  );
+  const fromShare = (share: CatalogShare): ScaffoldOption[] => {
+    const kind = share.kind === "starter-kit" ? "starter kit" : "template";
+    const latest = share.item.latestVersion!;
+    return [
+      {
+        versionId: latest.id,
+        label: `${share.item.displayName} (${kind} ${share.name}@${latest.version}, from ${share.ownerOrganizationName})`,
+        description: share.item.description,
+      },
+    ];
+  };
+  const acceptedTemplates = usable.filter(
+    (share) => share.kind === "template" && !ownTemplates.has(share.name),
+  );
+  const acceptedKits = usable.filter(
+    (share) => share.kind === "starter-kit" && !ownKits.has(share.name),
+  );
+  for (const share of acceptedTemplates) ownTemplates.add(share.name);
+  for (const share of acceptedKits) ownKits.add(share.name);
   return [
     ...templates.flatMap((t) => of("template", t)).sort(byLabel),
     ...kits.flatMap((k) => of("starter kit", k)).sort(byLabel),
+    ...acceptedTemplates.flatMap(fromShare).sort(byLabel),
+    ...acceptedKits.flatMap(fromShare).sort(byLabel),
     ...shared.templates
       .filter((t) => !ownTemplates.has(t.name))
       .flatMap((t) => of("shared template", t))

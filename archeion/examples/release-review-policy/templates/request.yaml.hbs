@@ -1,0 +1,29 @@
+name: >-
+  {{product}} release review
+description: >-
+  Reviewers of {{product}}'s releases read and comment: they never change
+  what they review.
+scope: agent
+version:
+  modules:
+    - path: tool_call.rego
+      content: |
+        package policy.tool_call
+
+        default decision := {"decision": "allow"}
+
+        decision := {"decision": "deny", "reason": "Reviewers don't change what they review."} if {
+        	input.tool_name in data.policy.params.denied
+        }
+    - path: tool_call_test.rego
+      content: |
+        package policy.tool_call_test
+
+        import data.policy.tool_call
+
+        test_denied if {
+        	tool_call.decision.decision == "deny" with input as {"tool_name": "write_file"}
+        		with data.policy.params.denied as ["write_file"]
+        }
+  params:
+    denied: {{json deniedTools}}

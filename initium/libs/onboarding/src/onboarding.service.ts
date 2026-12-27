@@ -47,6 +47,7 @@ import {
   isUpstreamProblem,
   KairosGateway,
   PolisGateway,
+  ProxenosGateway,
   PylonGateway,
   type Created,
   type GroupKind,
@@ -79,6 +80,7 @@ export class OnboardingService {
     private readonly pylon: PylonGateway,
     private readonly kairos: KairosGateway,
     private readonly kitProjects: KitProjects,
+    private readonly proxenos: ProxenosGateway,
   ) {}
 
   async start(
@@ -276,8 +278,16 @@ export class OnboardingService {
           versionId: body.starterKit.versionId,
           parameters: body.starterKit.parameters ?? {},
           setupAgent: body.starterKit.setupAgent ?? null,
+          repositoryId: body.starterKit.repositoryId ?? null,
+          newRepository: body.starterKit.newRepository ?? null,
         }
       : null;
+    if (kit?.repositoryId && kit.newRepository) {
+      throw invalid(
+        '/starterKit/newRepository',
+        'Choose an existing repository or a new one, not both.',
+      );
+    }
     const before = await this.change(id, sub, (o) => {
       this.assertOrganizationStep(o, caller.principal);
       const step = o.steps.project;
@@ -288,6 +298,21 @@ export class OnboardingService {
         step.departmentKey === plan.departmentKey &&
         sameKit(step.starterKit, kit);
       if (!mayRun(o.steps, 'project', same)) return false;
+      if (kit?.newRepository) {
+        const github = o.steps.github;
+        if (github.status !== 'done' || !github.installationId) {
+          throw invalid(
+            '/starterKit/newRepository',
+            'Choose the GitHub installation first (the github step).',
+          );
+        }
+        if (github.accountType !== 'Organization') {
+          throw invalid(
+            '/starterKit/newRepository',
+            `New repositories are made on a GitHub organization; ${github.account ?? 'this installation'} is a personal account.`,
+          );
+        }
+      }
       if (plan.departmentKey) {
         asValidation(() =>
           assertDepartmentKeys(
@@ -314,7 +339,16 @@ export class OnboardingService {
         organizationId,
         caller,
         {
-          ...kit,
+          versionId: kit.versionId,
+          parameters: kit.parameters,
+          setupAgent: kit.setupAgent,
+          repositoryId: kit.repositoryId,
+          newRepository: kit.newRepository
+            ? {
+                ...kit.newRepository,
+                installationId: before.steps.github.installationId!,
+              }
+            : null,
           project: {
             name: plan.name,
             slug: plan.slug,
@@ -335,6 +369,7 @@ export class OnboardingService {
         planApplicationId: made.planApplicationId,
         serviceAccountId: made.serviceAccountId,
         setupTaskId: made.setupTaskId,
+        linkedRepositoryId: made.repositoryId,
       };
     } else {
       projectId = await this.createOrAdopt(
@@ -418,6 +453,52 @@ export class OnboardingService {
         const first = o.steps.modelKey.status !== 'done';
         o.steps.modelKey = { status: 'done', provider: body.provider };
         return first ? [finished(o, 'modelKey', 'done', [])] : [];
+      }),
+    );
+  }
+
+  // ---------- GitHub ----------
+
+  /**
+   * The installation the organization connected (connecting is Proxenos's,
+   * through Atlas), checked with the person's token and recorded, so the
+   * project's kit can have a repository in it. Choosing again replaces it.
+   */
+  async github(
+    id: string,
+    caller: Caller,
+    body: ApiTypes.GitHubStepRequest,
+  ): Promise<Response> {
+    const sub = caller.principal.sub;
+    const before = await this.change(id, sub, (o) => {
+      this.assertOrganizationStep(o, caller.principal);
+      mayRun(o.steps, 'github', true);
+      return false;
+    });
+    const installation = await this.proxenos.installation(
+      caller.token,
+      before.organizationId!,
+      body.installationId,
+    );
+    if (installation.status !== 'active') {
+      throw new OnboardingError(
+        `The GitHub installation on ${installation.account.login} is ${installation.status}.`,
+        'INSTALLATION_NOT_ACTIVE',
+      );
+    }
+    return this.respond(
+      await this.change(id, sub, (o) => {
+        const first = o.steps.github.status !== 'done';
+        o.steps.github = {
+          status: 'done',
+          installationId: installation.id,
+          account: installation.account.login,
+          accountType: installation.account.type,
+        };
+        return first
+          ? [finished(o, 'github', 'done', [])]
+          : // Chosen again: no event, as with the model key.
+            [];
       }),
     );
   }
@@ -684,6 +765,12 @@ function assertPerson(principal: Principal): void {
 }
 
 /** A `PlanError` as a validation problem pointing at the field. */
+function invalid(pointer: string, detail: string): ValidationProblemException {
+  return new ValidationProblemException([
+    { pointer, parameter: null, code: 'INVALID', detail },
+  ]);
+}
+
 function asValidation<T>(run: () => T): T {
   try {
     return run();

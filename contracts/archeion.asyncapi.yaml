@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Archeion events
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Events Archeion publishes to the `archeion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -11,7 +11,10 @@ info:
     Delivery is at least once (transactional outbox and relay): deduplicate
     on `eventId`. Template events have the **template** as aggregate and its
     `version` as `aggregateVersion`, starter kit events the **starter kit**;
-    none has a project. Payloads carry IDs, names, semantic versions and
+    none has a project. Share events (`catalog-share.*`) have the **share**
+    as aggregate: an offer and a revocation are the owning organization's
+    (`organizationId`), an acceptance and a refusal the receiving one's;
+    each payload carries both organizations' IDs. Payloads carry IDs, names, semantic versions and
     checksums, never a package's files (read them from Archeion's API).
 
 defaultContentType: application/json
@@ -59,6 +62,14 @@ channels:
         { $ref: "#/components/messages/starterKitVersionDeprecated" }
       provisioningPlanCreated:
         { $ref: "#/components/messages/provisioningPlanCreated" }
+      catalogShareOffered:
+        { $ref: "#/components/messages/catalogShareOffered" }
+      catalogShareAccepted:
+        { $ref: "#/components/messages/catalogShareAccepted" }
+      catalogShareDeclined:
+        { $ref: "#/components/messages/catalogShareDeclined" }
+      catalogShareRevoked:
+        { $ref: "#/components/messages/catalogShareRevoked" }
 
 operations:
   publishArcheionEvents:
@@ -80,9 +91,53 @@ operations:
       - $ref: "#/channels/archeionEvents/messages/starterKitVersionPublished"
       - $ref: "#/channels/archeionEvents/messages/starterKitVersionDeprecated"
       - $ref: "#/channels/archeionEvents/messages/provisioningPlanCreated"
+      - $ref: "#/channels/archeionEvents/messages/catalogShareOffered"
+      - $ref: "#/channels/archeionEvents/messages/catalogShareAccepted"
+      - $ref: "#/channels/archeionEvents/messages/catalogShareDeclined"
+      - $ref: "#/channels/archeionEvents/messages/catalogShareRevoked"
 
 components:
   messages:
+    catalogShareOffered:
+      name: catalog-share.offered
+      summary: "An organization offered one of its templates or starter kits to another (Sharing between organizations)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: catalog-share.offered }
+              payload: { $ref: "#/components/schemas/CatalogShareChanged" }
+    catalogShareAccepted:
+      name: catalog-share.accepted
+      summary: "The receiving organization accepted a share: its versions compose there."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: catalog-share.accepted }
+              payload: { $ref: "#/components/schemas/CatalogShareChanged" }
+    catalogShareDeclined:
+      name: catalog-share.declined
+      summary: "The receiving organization declined a share (or stopped using an accepted one)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: catalog-share.declined }
+              payload: { $ref: "#/components/schemas/CatalogShareChanged" }
+    catalogShareRevoked:
+      name: catalog-share.revoked
+      summary: "The owning organization revoked a share."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: catalog-share.revoked }
+              payload: { $ref: "#/components/schemas/CatalogShareChanged" }
     provisioningPlanCreated:
       name: provisioning-plan.created
       summary: "A provisioning plan was made (the plan is the aggregate; IDs, names and versions only, never its parameters)."
@@ -315,6 +370,31 @@ components:
       properties:
         templateId: { $ref: "#/components/schemas/Uuid" }
         name: { type: string }
+    CatalogShareChanged:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          shareId,
+          kind,
+          itemId,
+          name,
+          ownerOrganizationId,
+          organizationId,
+          status,
+        ]
+      properties:
+        shareId: { $ref: "#/components/schemas/Uuid" }
+        kind: { type: string, enum: [template, starter-kit] }
+        itemId: { $ref: "#/components/schemas/Uuid" }
+        name: { type: string }
+        ownerOrganizationId: { $ref: "#/components/schemas/Uuid" }
+        organizationId:
+          $ref: "#/components/schemas/Uuid"
+          description: The organization it's offered to.
+        status:
+          type: string
+          enum: [offered, accepted, declined, revoked]
     TemplateArchived:
       type: object
       additionalProperties: false

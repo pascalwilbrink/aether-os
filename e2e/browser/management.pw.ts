@@ -91,6 +91,11 @@ test('sets up an organization with a project (Atlas onboarding)', async () => {
   // A token for the new organization, then the steps that follow.
   await page.getByRole('button', { name: 'Skip' }).click(); // structure
   await page.getByRole('button', { name: 'Skip' }).click(); // models
+  // GitHub: without Proxenos (or a GitHub App) it says so; skipped either way.
+  await expect(
+    page.getByRole('heading', { name: 'Connect GitHub' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Skip' }).click(); // GitHub
   await page.getByLabel('Project name').fill(project.name);
   await page.getByLabel('Slug').fill(project.slug);
   // It may start from any kit: the shared agent kit, or one that writes
@@ -118,7 +123,7 @@ test('sets up an organization with a project (Atlas onboarding)', async () => {
   await expect(page).toHaveURL(/\/orgs\/[0-9a-f-]{36}\/catalog\?welcome=1$/);
   await expect(page.getByText('Your organization is set up.')).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Shared starter kits' }),
+    page.getByRole('heading', { name: "The platform's starter kits" }),
   ).toBeVisible();
   organizationId = new URL(page.url()).pathname.split('/')[2];
 });

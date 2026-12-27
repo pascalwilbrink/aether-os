@@ -42,7 +42,8 @@ import {
   highestVersion,
   type ResolveVersion,
 } from './dependencies.js';
-import { SHARED_CATALOG } from './shared-catalog.js';
+import { CatalogShareRecords } from './catalog-share-records.service.js';
+import { isShared } from './shared-catalog.js';
 import { nextVersionStatus } from './version-transitions.js';
 
 export interface VersionFilters {
@@ -76,6 +77,7 @@ export class CatalogVersionsService {
     private readonly catalog: CatalogService,
     private readonly access: AccessControl,
     private readonly store: CatalogPackages,
+    private readonly shares: CatalogShareRecords,
   ) {}
 
   /** Checks a package without keeping anything (`POST …/validations`). */
@@ -520,30 +522,61 @@ export class CatalogVersionsService {
 
   /**
    * A version of the organization's in any status, or a published or
-   * deprecated one of the shared catalog, with its item (composing a
-   * version by ID); 404 otherwise.
+   * deprecated one of the shared catalog or of an item another
+   * organization shared with it and it accepted, with its item (composing
+   * a version by ID); 404 otherwise.
    */
   async findInOrganization(
     organizationId: string,
     versionId: string,
   ): Promise<{ version: CatalogVersionEntity; item: CatalogItemEntity }> {
-    const version = await this.versions.findOne({
-      where: [
-        { id: versionId, organizationId },
-        {
-          id: versionId,
-          organizationId: SHARED_CATALOG,
-          status: In(['published', 'deprecated']),
-        },
-      ],
-    });
-    if (!version) throw new NotFoundException(`Version ${versionId} not found`);
+    const version = await this.versions.findOneBy({ id: versionId });
+    const visible =
+      version !== null &&
+      (version.organizationId === organizationId ||
+        (version.status !== 'draft' &&
+          (isShared(version.organizationId) ||
+            (await this.shares.isAccepted(version.itemId, organizationId)))));
+    if (!version || !visible) {
+      throw new NotFoundException(`Version ${versionId} not found`);
+    }
     const item = await this.catalog.assertExists(
       version.kind,
       version.organizationId,
       version.itemId,
     );
     return { version, item };
+  }
+
+  /** A shared item's published and deprecated versions, newest first (another organization reading a share). */
+  async listOffered(
+    itemId: string,
+    page: PageRequest,
+  ): Promise<Page<VersionResponse>> {
+    const entities = await findPage(
+      this.versions,
+      {
+        where: { itemId, status: ['published', 'deprecated'] },
+        sortBy: 'createdAt',
+        direction: 'DESC',
+      },
+      page,
+    );
+    return mapPage(entities, (entity) => this.mapper.toVersionResponse(entity));
+  }
+
+  /** One of them; a draft, or another item's, is a 404. */
+  async findOfferedById(
+    itemId: string,
+    versionId: string,
+  ): Promise<VersionResponse> {
+    const version = await this.versions.findOneBy({
+      id: versionId,
+      itemId,
+      status: In(['published', 'deprecated']),
+    });
+    if (!version) throw new NotFoundException(`Version ${versionId} not found`);
+    return this.mapper.toVersionResponse(version);
   }
 
   /** An item's published and deprecated versions, which compositions choose from. */

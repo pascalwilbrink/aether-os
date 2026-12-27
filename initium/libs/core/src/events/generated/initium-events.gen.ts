@@ -15,6 +15,7 @@ export interface OnboardingAbandoned {
     structure: 'pending' | 'in_progress' | 'done' | 'skipped';
     project: 'pending' | 'in_progress' | 'done' | 'skipped';
     modelKey: 'pending' | 'in_progress' | 'done' | 'skipped';
+    github?: 'pending' | 'in_progress' | 'done' | 'skipped';
     invitations: 'pending' | 'in_progress' | 'done' | 'skipped';
   };
 }
@@ -33,6 +34,7 @@ export interface OnboardingCompleted {
     structure: 'pending' | 'in_progress' | 'done' | 'skipped';
     project: 'pending' | 'in_progress' | 'done' | 'skipped';
     modelKey: 'pending' | 'in_progress' | 'done' | 'skipped';
+    github?: 'pending' | 'in_progress' | 'done' | 'skipped';
     invitations: 'pending' | 'in_progress' | 'done' | 'skipped';
   };
 }
@@ -54,10 +56,16 @@ export interface OnboardingStarted {
 export interface OnboardingStepFinished {
   onboardingId: string;
   userId: string;
-  step: 'organization' | 'structure' | 'project' | 'modelKey' | 'invitations';
+  step:
+    | 'organization'
+    | 'structure'
+    | 'project'
+    | 'modelKey'
+    | 'github'
+    | 'invitations';
   outcome: 'done' | 'skipped';
   /**
-   * What the step created in Polis (organization, departments, teams, project, persons); empty for a skipped step or the model key.
+   * What the step created in Polis (organization, departments, teams, project, persons); empty for a skipped step, the model key or GitHub.
    */
   createdIds: string[];
 }

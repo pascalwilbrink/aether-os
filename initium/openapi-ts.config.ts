@@ -88,6 +88,36 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Ergon's API: a plan's work templates, with the person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/ergon.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/ergon/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
+  // Themis's API: a plan's policy sets, with the person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/themis.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/themis/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
+  // Episteme's API: a plan's knowledge resources, with the person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/episteme.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/episteme/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
   // Proxenos's API: the repository linked to a plan's project, with the
   // person's token.
   {

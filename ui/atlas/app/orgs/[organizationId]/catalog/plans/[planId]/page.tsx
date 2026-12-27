@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { getPlan } from "@/lib/api/archeion";
 import { applicationOfPlan, type PlanApplication } from "@/lib/api/initium";
 import { listServiceAccounts } from "@/lib/api/pistis";
-import { listRepositories } from "@/lib/api/proxenos";
+import { listInstallations, listRepositories } from "@/lib/api/proxenos";
 import { requireAdmin } from "@/lib/auth/current";
 import { config } from "@/lib/config";
 import {
   APPLICATION_LABEL,
   planHasProject,
   planHasSetup,
+  repositoryNameFor,
   stepLabel,
   stepName,
 } from "@/lib/kits";
@@ -50,14 +51,23 @@ async function Content({ params }: Pick<Props, "params">) {
   const token = session.accessToken;
   const plan = await orNotFound(getPlan(token, organizationId, planId));
   const application = await applicationOfPlan(token, organizationId, planId);
-  const [accounts, repositories] = application
-    ? [[], []]
+  const [accounts, repositories, installations] = application
+    ? [[], [], []]
     : await Promise.all([
         planHasSetup(plan)
           ? listServiceAccounts(token, organizationId)
           : Promise.resolve([]),
         planHasProject(plan)
           ? orNull(listRepositories(token, organizationId)).then((r) => r ?? [])
+          : Promise.resolve([]),
+        planHasProject(plan)
+          ? orNull(listInstallations(token, organizationId)).then((r) =>
+              (r ?? []).filter(
+                (installation) =>
+                  installation.status === "active" &&
+                  installation.account.type === "Organization",
+              ),
+            )
           : Promise.resolve([]),
       ]);
   const progress = new Map(
@@ -167,6 +177,11 @@ async function Content({ params }: Pick<Props, "params">) {
                     }))
                   : null
               }
+              installations={installations.map((installation) => ({
+                id: installation.id,
+                name: installation.account.login,
+              }))}
+              defaultName={repositoryNameFor(plan)}
             />
           </Card>
         </Section>

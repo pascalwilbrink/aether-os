@@ -8,18 +8,24 @@ import {
 import {
   AgoraApi,
   ArcheionApi,
+  EpistemeApi,
+  ErgonApi,
   createAgoraHttpClient,
   createArcheionHttpClient,
+  createEpistemeHttpClient,
+  createErgonHttpClient,
   createHephaestusHttpClient,
   createKairosHttpClient,
   createPistisHttpClient,
   createPolisHttpClient,
   createProxenosHttpClient,
+  createThemisHttpClient,
   HephaestusApi,
   KairosApi,
   PistisApi,
   PolisApi,
   ProxenosApi,
+  ThemisApi,
 } from '@initium/core';
 import {
   isUpstreamProblem,
@@ -29,7 +35,11 @@ import {
   type UpstreamService,
 } from '@initium/onboarding';
 
-import { PlanGateway, type ProvisioningPlan } from './plan-gateway.js';
+import {
+  PlanGateway,
+  type ProvisioningPlan,
+  type VersionedKind,
+} from './plan-gateway.js';
 
 type Client = ReturnType<typeof createArcheionHttpClient>;
 
@@ -60,6 +70,9 @@ export class HttpPlanGateway extends PlanGateway {
       Agora: timed(options.agoraUrl, createAgoraHttpClient),
       Hephaestus: timed(options.hephaestusUrl, createHephaestusHttpClient),
       Proxenos: timed(options.proxenosUrl, createProxenosHttpClient),
+      Ergon: timed(options.ergonUrl, createErgonHttpClient),
+      Themis: timed(options.themisUrl, createThemisHttpClient),
+      Episteme: timed(options.epistemeUrl, createEpistemeHttpClient),
       Polis: timed(options.polisUrl, createPolisHttpClient),
       Kairos: timed(options.kairosUrl, createKairosHttpClient),
       Pistis: timed(options.pistisUrl, createPistisHttpClient),
@@ -196,6 +209,29 @@ export class HttpPlanGateway extends PlanGateway {
       }),
     );
     return task.id;
+  }
+
+  async createRepository(
+    token: string,
+    organizationId: string,
+    installationId: string,
+    repository: { name: string; description?: string; private?: boolean },
+    idempotencyKey: string,
+  ): Promise<string> {
+    const made = await this.call('Proxenos', token, (client, auth) =>
+      ProxenosApi.createRepository({
+        client,
+        auth,
+        path: { organizationId, installationId },
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: {
+          name: repository.name,
+          description: repository.description,
+          private: repository.private,
+        },
+      }),
+    );
+    return made.id;
   }
 
   async linkRepository(
@@ -379,6 +415,380 @@ export class HttpPlanGateway extends PlanGateway {
       }),
     );
     return automation.id;
+  }
+
+  async createTaskTemplate(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const name = (body as { name?: unknown }).name;
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Hephaestus', token, (client, auth) =>
+        HephaestusApi.listTaskTemplates({
+          client,
+          auth,
+          path: { organizationId },
+          query: { projectId, limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) =>
+          item.projectId === projectId &&
+          item.name === name &&
+          item.createdBy === principal &&
+          item.status === 'active',
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const template = await this.call('Hephaestus', token, (client, auth) =>
+      HephaestusApi.createTaskTemplate({
+        client,
+        auth,
+        path: { organizationId },
+        body: {
+          ...body,
+          projectId,
+        } as unknown as HephaestusApi.CreateTaskTemplateRequest,
+      }),
+    );
+    return template.id;
+  }
+
+  async createWorkTemplate(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const name = (body as { name?: unknown }).name;
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Ergon', token, (client, auth) =>
+        ErgonApi.listWorkTemplates({
+          client,
+          auth,
+          path: { organizationId },
+          query: { projectId, limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) =>
+          item.projectId === projectId &&
+          item.name === name &&
+          item.createdBy.sub === principal,
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const template = await this.call('Ergon', token, (client, auth) =>
+      ErgonApi.createWorkTemplate({
+        client,
+        auth,
+        path: { organizationId },
+        body: { ...body, projectId } as unknown as ErgonApi.WorkTemplateRequest,
+      }),
+    );
+    return template.id;
+  }
+
+  async createVersioned(
+    token: string,
+    principal: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const made = await this.findVersioned(
+      token,
+      principal,
+      organizationId,
+      kind,
+      projectId,
+      body,
+    );
+    if (made) return made;
+    switch (kind) {
+      case 'council': {
+        try {
+          const council = await this.call('Agora', token, (client, auth) =>
+            AgoraApi.createCouncil({
+              client,
+              auth,
+              path: { organizationId },
+              body: body as unknown as AgoraApi.CreateCouncilRequest,
+            }),
+          );
+          return council.id;
+        } catch (error) {
+          // Made between the look and the create: taken over if ours.
+          if (!isUpstreamProblem(error, 'COUNCIL_ALREADY_EXISTS')) throw error;
+          const again = await this.findVersioned(
+            token,
+            principal,
+            organizationId,
+            kind,
+            projectId,
+            body,
+          );
+          if (again) return again;
+          throw error;
+        }
+      }
+      case 'workflow': {
+        const workflow = await this.call('Kairos', token, (client, auth) =>
+          KairosApi.createWorkflow({
+            client,
+            auth,
+            path: { organizationId, projectId: projectId as string },
+            body: body as unknown as KairosApi.WorkflowRequest,
+          }),
+        );
+        return workflow.id;
+      }
+      case 'policy-set': {
+        const set = await this.call('Themis', token, (client, auth) =>
+          ThemisApi.createPolicySet({
+            client,
+            auth,
+            path: { organizationId },
+            body: {
+              ...body,
+              ...(projectId ? { projectId } : {}),
+            } as unknown as ThemisApi.CreatePolicySetRequest,
+          }),
+        );
+        return set.id;
+      }
+    }
+  }
+
+  /** An active one `principal` made with the same key or name, or null. */
+  private async findVersioned(
+    token: string,
+    principal: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    body: Record<string, unknown>,
+  ): Promise<string | null> {
+    for (let cursor: string | undefined; ;) {
+      const query = { limit: 100, ...(cursor ? { cursor } : {}) };
+      let page: {
+        items: {
+          id: string;
+          name: string;
+          status: string;
+          createdBy: string;
+          key?: string;
+          projectId?: string | null;
+          scope?: string;
+        }[];
+        nextCursor?: string | null;
+      };
+      switch (kind) {
+        case 'council':
+          page = await this.call('Agora', token, (client, auth) =>
+            AgoraApi.listCouncils({
+              client,
+              auth,
+              path: { organizationId },
+              query,
+            }),
+          );
+          break;
+        case 'workflow':
+          page = await this.call('Kairos', token, (client, auth) =>
+            KairosApi.listWorkflows({
+              client,
+              auth,
+              path: { organizationId, projectId: projectId as string },
+              query: { ...query, status: 'active' },
+            }),
+          );
+          break;
+        case 'policy-set':
+          page = await this.call('Themis', token, (client, auth) =>
+            ThemisApi.listPolicySets({
+              client,
+              auth,
+              path: { organizationId },
+              query: { ...query, ...(projectId ? { projectId } : {}) },
+            }),
+          );
+          break;
+      }
+      const made = page.items.find(
+        (item) =>
+          item.createdBy === principal &&
+          item.status === 'active' &&
+          (kind === 'council'
+            ? item.key === body.key
+            : item.name === body.name &&
+              (kind !== 'policy-set' ||
+                (item.scope === body.scope &&
+                  (item.projectId ?? null) === projectId))),
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) return null;
+      cursor = page.nextCursor;
+    }
+  }
+
+  async createVersionOf(
+    token: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    resourceId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    // Each checked against its owner's schema by Archeion when the plan was made.
+    switch (kind) {
+      case 'council':
+        return (
+          await this.call('Agora', token, (client, auth) =>
+            AgoraApi.createCouncilVersion({
+              client,
+              auth,
+              path: { organizationId, councilId: resourceId },
+              body: body as unknown as AgoraApi.CreateCouncilVersionRequest,
+            }),
+          )
+        ).id;
+      case 'workflow':
+        return (
+          await this.call('Kairos', token, (client, auth) =>
+            KairosApi.createWorkflowVersion({
+              client,
+              auth,
+              path: {
+                organizationId,
+                projectId: projectId as string,
+                workflowId: resourceId,
+              },
+              body: body as unknown as KairosApi.WorkflowVersionRequest,
+            }),
+          )
+        ).id;
+      case 'policy-set':
+        return (
+          await this.call('Themis', token, (client, auth) =>
+            ThemisApi.createPolicySetVersion({
+              client,
+              auth,
+              path: { organizationId, policySetId: resourceId },
+              body: body as unknown as ThemisApi.PolicySetVersionRequest,
+            }),
+          )
+        ).id;
+    }
+  }
+
+  async publishVersionOf(
+    token: string,
+    organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    resourceId: string,
+    versionId: string,
+  ): Promise<void> {
+    switch (kind) {
+      case 'council':
+        await this.call('Agora', token, (client, auth) =>
+          AgoraApi.publishCouncilVersion({
+            client,
+            auth,
+            path: { organizationId, councilId: resourceId, versionId },
+          }),
+        );
+        return;
+      case 'workflow':
+        await this.call('Kairos', token, (client, auth) =>
+          KairosApi.publishWorkflowVersion({
+            client,
+            auth,
+            path: {
+              organizationId,
+              projectId: projectId as string,
+              workflowId: resourceId,
+              versionId,
+            },
+          }),
+        );
+        return;
+      case 'policy-set':
+        await this.call('Themis', token, (client, auth) =>
+          ThemisApi.publishPolicySetVersion({
+            client,
+            auth,
+            path: { organizationId, policySetId: resourceId, versionId },
+          }),
+        );
+        return;
+    }
+  }
+
+  async personOf(
+    token: string,
+    organizationId: string,
+    userId: string,
+  ): Promise<string | null> {
+    const page = await this.call('Polis', token, (client, auth) =>
+      PolisApi.listPersons({
+        client,
+        auth,
+        path: { organizationId },
+        query: { userId, limit: 1 },
+      }),
+    );
+    return page.items[0]?.id ?? null;
+  }
+
+  async createKnowledgeResource(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Episteme', token, (client, auth) =>
+        EpistemeApi.listKnowledgeResources({
+          client,
+          auth,
+          path: { organizationId },
+          query: { projectId, limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) =>
+          item.projectId === projectId &&
+          item.title === body.title &&
+          item.createdBy.sub === principal,
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const resource = await this.call('Episteme', token, (client, auth) =>
+      EpistemeApi.createKnowledgeResource({
+        client,
+        auth,
+        path: { organizationId },
+        body: {
+          ...body,
+          projectId,
+        } as unknown as EpistemeApi.KnowledgeResourceCreateRequest,
+      }),
+    );
+    return resource.id;
   }
 
   private call<T>(

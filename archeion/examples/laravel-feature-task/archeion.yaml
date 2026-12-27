@@ -1,0 +1,20 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: Template
+metadata:
+  name: laravel-feature-task
+  displayName: New Laravel feature (task template)
+  description: A task template in the project for adding a feature to its Laravel application. Every task from it starts with the laravel-feature template's controller, service, repository, request, routes and test, which the agent implements.
+  version: 1.0.0
+  category: laravel
+  tags: [php, laravel, feature, task-template]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  # Hephaestus's task template, in the plan's project.
+  resource:
+    service: hephaestus
+    type: task-template
+    key: newFeature
+    request: templates/task-template.yaml.hbs
+  requires:
+    archeion: ^1.0.0

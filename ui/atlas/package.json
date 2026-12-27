@@ -14,6 +14,7 @@
   "dependencies": {
     "@aether-os/design": "workspace:*",
     "@aether-os/sign-in": "workspace:*",
+    "fflate": "^0.8.3",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

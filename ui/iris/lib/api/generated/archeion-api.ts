@@ -396,6 +396,247 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/templates/{templateId}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /** @description Its shares, newest first, revoked ones included. */
+        get: operations["listTemplateShares"];
+        put?: never;
+        /**
+         * @description Offers the template to another organization (`../docs/archeion.md`,
+         *     Sharing between organizations): a share, `offered`, until that
+         *     organization accepts or declines it. The template must be active
+         *     (`CATALOG_ARCHIVED`); the organization one Polis knows (`404`), not
+         *     this one (`400`). Offering again returns the share as it is, a
+         *     revoked one reopened as `offered` (`201`).
+         */
+        post: operations["shareTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/templates/{templateId}/shares/{shareId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Ends the share, whatever its status: the other organization no
+         *     longer sees the template or composes its versions. Revoking a revoked
+         *     one returns it unchanged.
+         */
+        post: operations["revokeTemplateShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        /** @description Its shares, newest first, revoked ones included. */
+        get: operations["listStarterKitShares"];
+        put?: never;
+        /**
+         * @description Offers the starter kit to another organization (`../docs/archeion.md`,
+         *     Sharing between organizations): a share, `offered`, until that
+         *     organization accepts or declines it. The starter kit must be active
+         *     (`CATALOG_ARCHIVED`); the organization one Polis knows (`404`), not
+         *     this one (`400`). Offering again returns the share as it is, a
+         *     revoked one reopened as `offered` (`201`).
+         */
+        post: operations["shareStarterKit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares/{shareId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                starterKitId: components["parameters"]["StarterKitId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Ends the share, whatever its status: the other organization no
+         *     longer sees the starter kit or composes its versions. Revoking a revoked
+         *     one returns it unchanged.
+         */
+        post: operations["revokeStarterKitShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/catalog-shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Templates and starter kits other organizations offered this one,
+         *     newest first; revoked shares left out.
+         */
+        get: operations["listCatalogShares"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/catalog-shares/{shareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        /** @description One offered to this organization (a revoked one is a 404). */
+        get: operations["getCatalogShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/catalog-shares/{shareId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Accepts an offered (or declined) share: its versions compose here,
+         *     and its name resolves after the organization's own items. Refused
+         *     when another accepted share has the same kind and name
+         *     (`CATALOG_SHARE_NAME_TAKEN`). Accepting an accepted one returns it.
+         */
+        post: operations["acceptCatalogShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/catalog-shares/{shareId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Declines an offered share, or stops using an accepted one: its
+         *     versions no longer compose here. Declining a declined one returns
+         *     it.
+         */
+        post: operations["declineCatalogShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/catalog-shares/{shareId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The shared item's published and deprecated versions, newest first,
+         *     while the share is offered or accepted (declined: a 404).
+         */
+        get: operations["listCatalogShareVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/catalog-shares/{shareId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        /** @description One of them; a draft is a 404. */
+        get: operations["getCatalogShareVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shared/templates": {
         parameters: {
             query?: never;
@@ -735,7 +976,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "CATALOG_ARCHIVED" | "CATALOG_DRAFT_EXISTS" | "CATALOG_NAME_TAKEN" | "CATALOG_VERSION_INVALID_TRANSITION" | "CATALOG_VERSION_NOT_DRAFT" | "CATALOG_VERSION_TAKEN" | "DEPENDENCY_CYCLE" | "DEPENDENCY_UNRESOLVED" | "ORGANIZATION_SUSPENDED" | "PACKAGE_INVALID" | "PARAMETERS_INVALID" | "PLAN_INVALID" | "RENDER_FAILED" | "RENDER_TOO_LARGE" | "RESOURCE_CONFLICT" | "VERSION_CONFLICT";
+        DomainErrorCode: "CATALOG_ARCHIVED" | "CATALOG_DRAFT_EXISTS" | "CATALOG_NAME_TAKEN" | "CATALOG_SHARE_NAME_TAKEN" | "CATALOG_VERSION_INVALID_TRANSITION" | "CATALOG_VERSION_NOT_DRAFT" | "CATALOG_VERSION_TAKEN" | "DEPENDENCY_CYCLE" | "DEPENDENCY_UNRESOLVED" | "ORGANIZATION_SUSPENDED" | "PACKAGE_INVALID" | "PARAMETERS_INVALID" | "PLAN_INVALID" | "RENDER_FAILED" | "RENDER_TOO_LARGE" | "RESOURCE_CONFLICT" | "VERSION_CONFLICT";
         PackageProblem: {
             /** @description Where: a file (`templates/README.md.hbs`), a place in the manifest (`archeion.yaml#spec.files.source`), or a dependency (`dependencies.lead`); empty for the package as a whole. */
             path: string;
@@ -874,7 +1115,7 @@ export interface components {
         ResourceService: "polis" | "agora" | "kairos" | "themis" | "hephaestus" | "ergon" | "episteme";
         ResourceSpec: {
             service: components["schemas"]["ResourceService"];
-            /** @description The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types). */
+            /** @description The resource: `department`, `team`, `project` (Polis), `agent`, `skill`, `council` (Agora), `automation`, `workflow` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon), `policy-set` (Themis), `resource` (Episteme) for now (`../docs/archeion.md`, Resource types). */
             type: string;
             /** @description The step's key in a plan, rendered (`{{name}}`). */
             key: string;
@@ -1111,7 +1352,7 @@ export interface components {
             /** @description The composition's node it came from (its `key`); `project` and `setup` come from the plan itself. */
             origin: string;
             service: components["schemas"]["ResourceService"];
-            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying). */
+            /** @description `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`), `council` (its create request, with `version`, its first version, published when applied); `kairos`: `automation` (in the step's project), `workflow` (in the step's project, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project); `themis`: `policy-set` (a policy set without `projectId`, a `project` set in the step's project, with `version`, its first version, checked and published when applied; its result's `versionId` is what an agent version pins); `episteme`: `resource` (a knowledge resource of the step's project without `projectId`, `departmentId` and `stewards`: the person applying the plan is its owner steward; its first version stays a draft). */
             type: string;
             /** @description The request body; `$ref:steps.<key>.id` stands for another step's result (a skill step's `$ref:steps.<key>.name` for its name). */
             request: {
@@ -1316,6 +1557,71 @@ export interface components {
         StarterKitVersionPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["StarterKitVersionResponse"][];
         };
+        /** @enum {string} */
+        CatalogKindName: "template" | "starter-kit";
+        /**
+         * @description `offered` (waiting for the other organization), `accepted`, `declined` (by the other organization), `revoked` (by the owner, final).
+         * @enum {string}
+         */
+        CatalogShareStatus: "offered" | "accepted" | "declined" | "revoked";
+        CreateCatalogShareRequest: {
+            /**
+             * Format: uuid
+             * @description The organization it's offered to.
+             */
+            organizationId: string;
+        };
+        /** @description The shared template or starter kit as it is now. */
+        SharedItemSummary: {
+            displayName: string;
+            description: string;
+            category: string | null;
+            tags: string[];
+            /** @description A template's type; null for a starter kit. */
+            templateType: components["schemas"]["TemplateType"] | null;
+            status: components["schemas"]["CatalogStatus"];
+            latestVersion: components["schemas"]["VersionRef"] | null;
+        };
+        CatalogShareResponse: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["CatalogKindName"];
+            /** Format: uuid */
+            itemId: string;
+            name: components["schemas"]["CatalogName"];
+            item: components["schemas"]["SharedItemSummary"];
+            /**
+             * Format: uuid
+             * @description The organization whose item it is.
+             */
+            ownerOrganizationId: string;
+            /** @description Its name when it was offered. */
+            ownerOrganizationName: string;
+            /**
+             * Format: uuid
+             * @description The organization it's offered to.
+             */
+            organizationId: string;
+            /** @description Its name when it was offered. */
+            organizationName: string;
+            status: components["schemas"]["CatalogShareStatus"];
+            offeredBy: string;
+            offeredAt: components["schemas"]["Timestamp"];
+            /** @description Who accepted or declined it last. */
+            decidedBy: string | null;
+            decidedAt: components["schemas"]["Timestamp"] | null;
+            revokedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Grows with every change to the share; its `ETag`. */
+            version: number;
+        };
+        CatalogSharePage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CatalogShareResponse"][];
+        };
+        /** @description A version of the shared item, as its owner reads it. */
+        SharedVersionResponse: components["schemas"]["TemplateVersionResponse"] | components["schemas"]["StarterKitVersionResponse"];
+        SharedVersionPage: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SharedVersionResponse"][];
+        };
         /** @description Pass as `cursor` to get the next page; `null` on the last page. */
         NextCursor: string | null;
         /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
@@ -1425,6 +1731,7 @@ export interface components {
         TemplateId: string;
         StarterKitId: string;
         VersionId: string;
+        ShareId: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -2361,6 +2668,414 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listTemplateShares: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogSharePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    shareTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Offered already (or accepted, or declined) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            /** @description Offered */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revokeTemplateShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                templateId: components["parameters"]["TemplateId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listStarterKitShares: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogSharePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    shareStarterKit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                starterKitId: components["parameters"]["StarterKitId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCatalogShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Offered already (or accepted, or declined) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            /** @description Offered */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revokeStarterKitShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                starterKitId: components["parameters"]["StarterKitId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCatalogShares: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                status?: components["schemas"]["CatalogShareStatus"];
+                kind?: components["schemas"]["CatalogKindName"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogSharePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCatalogShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptCatalogShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    declineCatalogShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declined */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogShareResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCatalogShareVersions: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCatalogShareVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                shareId: components["parameters"]["ShareId"];
+                versionId: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedVersionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSharedTemplates: {

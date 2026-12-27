@@ -276,6 +276,7 @@ The aggregate is the template or starter kit (`aggregateVersion` its `version`);
 | `template-version.created` / `.updated` / `.published` | `templateId`, `templateVersionId`, `version` (semver), `sha256` (the package's) | Mnemon (later Hephaestus's scaffolds, Initium) |
 | `template-version.deprecated` | `templateId`, `templateVersionId`, `version` | Mnemon |
 | `starter-kit.*` and `starter-kit-version.*` | the same, with `starterKitId` and `starterKitVersionId` (no `type`) | Mnemon |
+| `catalog-share.offered` / `.revoked` (the owner's), `.accepted` / `.declined` (the receiving organization's); the share is the aggregate | `shareId`, `kind`, `itemId`, `name`, `ownerOrganizationId`, `organizationId` (the receiving one), `status` | Mnemon; Kerykes (`.offered`: telling the receiving organization's owners and admins) |
 
 Archeion consumes Polis's `membership.*` (access changes) only.
 

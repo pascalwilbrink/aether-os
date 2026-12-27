@@ -6,6 +6,7 @@ export const zDomainErrorCode = z.enum([
   'CATALOG_ARCHIVED',
   'CATALOG_DRAFT_EXISTS',
   'CATALOG_NAME_TAKEN',
+  'CATALOG_SHARE_NAME_TAKEN',
   'CATALOG_VERSION_INVALID_TRANSITION',
   'CATALOG_VERSION_NOT_DRAFT',
   'CATALOG_VERSION_TAKEN',
@@ -504,6 +505,62 @@ export const zStarterKitVersionResponse = z.object({
   revision: z.int().gte(1),
 });
 
+export const zCatalogKindName = z.enum(['template', 'starter-kit']);
+
+/**
+ * `offered` (waiting for the other organization), `accepted`, `declined` (by the other organization), `revoked` (by the owner, final).
+ */
+export const zCatalogShareStatus = z.enum([
+  'offered',
+  'accepted',
+  'declined',
+  'revoked',
+]);
+
+export const zCreateCatalogShareRequest = z.object({
+  organizationId: z.uuid(),
+});
+
+/**
+ * The shared template or starter kit as it is now.
+ */
+export const zSharedItemSummary = z.object({
+  displayName: z.string(),
+  description: z.string(),
+  category: z.string().nullable(),
+  tags: z.array(z.string()),
+  templateType: zTemplateType.nullable(),
+  status: zCatalogStatus,
+  latestVersion: zVersionRef.nullable(),
+});
+
+export const zCatalogShareResponse = z.object({
+  id: z.uuid(),
+  kind: zCatalogKindName,
+  itemId: z.uuid(),
+  name: zCatalogName,
+  item: zSharedItemSummary,
+  ownerOrganizationId: z.uuid(),
+  ownerOrganizationName: z.string(),
+  organizationId: z.uuid(),
+  organizationName: z.string(),
+  status: zCatalogShareStatus,
+  offeredBy: z.string(),
+  offeredAt: zTimestamp,
+  decidedBy: z.string().nullable(),
+  decidedAt: zTimestamp.nullable(),
+  revokedAt: zTimestamp.nullable(),
+  version: z.int().gte(1),
+});
+
+/**
+ * A version of the shared item, as its owner reads it.
+ */
+export const zSharedVersionResponse = z.union([
+  zTemplateVersionResponse,
+  zStarterKitVersionResponse,
+]);
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -540,6 +597,18 @@ export const zStarterKitPage = zPageMeta.and(
 export const zStarterKitVersionPage = zPageMeta.and(
   z.object({
     items: z.array(zStarterKitVersionResponse),
+  }),
+);
+
+export const zCatalogSharePage = zPageMeta.and(
+  z.object({
+    items: z.array(zCatalogShareResponse),
+  }),
+);
+
+export const zSharedVersionPage = zPageMeta.and(
+  z.object({
+    items: z.array(zSharedVersionResponse),
   }),
 );
 
@@ -589,6 +658,8 @@ export const zTemplateId = z.uuid();
 export const zStarterKitId = z.uuid();
 
 export const zVersionId = z.uuid();
+
+export const zShareId = z.uuid();
 
 /**
  * Page size.
@@ -991,6 +1062,154 @@ export const zGetStarterKitVersionPackagePath = z.object({
  * OK
  */
 export const zGetStarterKitVersionPackageResponse = zPackageDownload;
+
+export const zListTemplateSharesPath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+export const zListTemplateSharesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListTemplateSharesResponse = zCatalogSharePage;
+
+export const zShareTemplateBody = zCreateCatalogShareRequest;
+
+export const zShareTemplatePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+});
+
+/**
+ * Offered already (or accepted, or declined)
+ */
+export const zShareTemplateResponse = zCatalogShareResponse;
+
+export const zRevokeTemplateSharePath = z.object({
+  organizationId: z.uuid(),
+  templateId: z.uuid(),
+  shareId: z.uuid(),
+});
+
+/**
+ * Revoked
+ */
+export const zRevokeTemplateShareResponse = zCatalogShareResponse;
+
+export const zListStarterKitSharesPath = z.object({
+  organizationId: z.uuid(),
+  starterKitId: z.uuid(),
+});
+
+export const zListStarterKitSharesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListStarterKitSharesResponse = zCatalogSharePage;
+
+export const zShareStarterKitBody = zCreateCatalogShareRequest;
+
+export const zShareStarterKitPath = z.object({
+  organizationId: z.uuid(),
+  starterKitId: z.uuid(),
+});
+
+/**
+ * Offered already (or accepted, or declined)
+ */
+export const zShareStarterKitResponse = zCatalogShareResponse;
+
+export const zRevokeStarterKitSharePath = z.object({
+  organizationId: z.uuid(),
+  starterKitId: z.uuid(),
+  shareId: z.uuid(),
+});
+
+/**
+ * Revoked
+ */
+export const zRevokeStarterKitShareResponse = zCatalogShareResponse;
+
+export const zListCatalogSharesPath = z.object({
+  organizationId: z.uuid(),
+});
+
+export const zListCatalogSharesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+  status: zCatalogShareStatus.optional(),
+  kind: zCatalogKindName.optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListCatalogSharesResponse = zCatalogSharePage;
+
+export const zGetCatalogSharePath = z.object({
+  organizationId: z.uuid(),
+  shareId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetCatalogShareResponse = zCatalogShareResponse;
+
+export const zAcceptCatalogSharePath = z.object({
+  organizationId: z.uuid(),
+  shareId: z.uuid(),
+});
+
+/**
+ * Accepted
+ */
+export const zAcceptCatalogShareResponse = zCatalogShareResponse;
+
+export const zDeclineCatalogSharePath = z.object({
+  organizationId: z.uuid(),
+  shareId: z.uuid(),
+});
+
+/**
+ * Declined
+ */
+export const zDeclineCatalogShareResponse = zCatalogShareResponse;
+
+export const zListCatalogShareVersionsPath = z.object({
+  organizationId: z.uuid(),
+  shareId: z.uuid(),
+});
+
+export const zListCatalogShareVersionsQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * Newest first
+ */
+export const zListCatalogShareVersionsResponse = zSharedVersionPage;
+
+export const zGetCatalogShareVersionPath = z.object({
+  organizationId: z.uuid(),
+  shareId: z.uuid(),
+  versionId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetCatalogShareVersionResponse = zSharedVersionResponse;
 
 export const zListSharedTemplatesQuery = z.object({
   limit: z.int().gte(1).lte(100).optional().default(50),

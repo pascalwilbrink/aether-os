@@ -18,3 +18,6 @@ export type * as EpistemeEvents from './generated/episteme-events.gen.js';
 
 /** Initium's events: plan applications that stopped (../contracts/initium.asyncapi.yaml). */
 export type * as InitiumEvents from './generated/initium-events.gen.js';
+
+/** Archeion's events: templates and starter kits offered to an organization (../contracts/archeion.asyncapi.yaml). */
+export type * as ArcheionEvents from './generated/archeion-events.gen.js';

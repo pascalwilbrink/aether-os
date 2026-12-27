@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A release reviewer",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What the agent is called."
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "What it looks at in a release."
+    },
+    "product": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What's released, e.g. Invoicing."
+    },
+    "modelProvider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The provider of the model the agents run on (Pylon's catalogue)."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The model the agents run on (Pylon's catalogue)."
+    }
+  },
+  "required": [
+    "name",
+    "role",
+    "product",
+    "modelProvider",
+    "model"
+  ],
+  "additionalProperties": false
+}

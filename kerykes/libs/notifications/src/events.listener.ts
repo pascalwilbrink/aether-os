@@ -58,6 +58,11 @@ export class EventsListener {
     await this.notifications.notify('initium', event);
   }
 
+  @OnDomainEvent('archeion.catalog-share.offered')
+  async onArcheionEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('archeion', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   @OnDomainEvent('polis.person-invitation.accepted')

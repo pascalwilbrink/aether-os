@@ -306,6 +306,142 @@ describe('GitHub: connecting, links, tokens, webhooks (e2e)', () => {
     ]);
   });
 
+  describe('new repositories', () => {
+    /** Creating `body` with `key`; `.expect(status)` sends it. */
+    const create = (
+      installationId: string,
+      body: object,
+      key = 'key-1',
+      roles: Parameters<typeof asMember>[2] = ['owner'],
+    ) => ({
+      expect: async (status: number) =>
+        (await asMember(app, orgId, roles))
+          .post(
+            `/v1/organizations/${orgId}/installations/${installationId}/repositories`,
+          )
+          .set('idempotency-key', `${orgId}:${key}`)
+          .send(body)
+          .expect(status),
+    });
+
+    it('creates one in the installation’s organization, ready to link', async () => {
+      const { installation } = await connected();
+      const res = await create(installation.id, {
+        name: 'shop',
+        description: 'The shop',
+      }).expect(201);
+      expect(res.body).toMatchObject({
+        organizationId: orgId,
+        installationId: installation.id,
+        fullName: 'acme/shop',
+        defaultBranch: 'main',
+        private: true,
+        status: 'available',
+      });
+      expect(github.createdRepositories).toEqual([
+        {
+          installationId: '77',
+          owner: 'acme',
+          body: {
+            name: 'shop',
+            description: 'The shop',
+            private: true,
+            auto_init: true,
+          },
+        },
+      ]);
+      // Only administration (and metadata) for creating.
+      expect(
+        github.tokenRequests.some(
+          (token) =>
+            JSON.stringify(token.body.permissions) ===
+            JSON.stringify({ administration: 'write', metadata: 'read' }),
+        ),
+      ).toBe(true);
+
+      // The same key: the same repository, made once.
+      const again = await create(installation.id, {
+        name: 'shop',
+        description: 'The shop',
+      }).expect(200);
+      expect(again.body.id).toBe(res.body.id);
+      expect(github.createdRepositories).toHaveLength(1);
+      // The same key for another name.
+      expect(
+        (await create(installation.id, { name: 'other' }).expect(409)).body
+          .code,
+      ).toBe('IDEMPOTENCY_KEY_REUSED');
+
+      // Linked like any other.
+      const linked = await link(res.body.id);
+      expect(linked.id).toEqual(expect.any(String));
+      const events = await outboxEvents(app);
+      const changed = events.filter(
+        (e) => e.eventType === 'git.installation-changed',
+      );
+      expect(changed.at(-1)?.payload).toMatchObject({
+        repositoriesAdded: [expect.objectContaining({ fullName: 'acme/shop' })],
+      });
+    });
+
+    it('takes over the repository when GitHub’s answer was lost', async () => {
+      const { installation } = await connected();
+      github.loseNextCreation = true;
+      await create(installation.id, { name: 'lost', private: false }).expect(
+        503,
+      );
+      const res = await create(installation.id, {
+        name: 'lost',
+        private: false,
+      }).expect(201);
+      expect(res.body).toMatchObject({ fullName: 'acme/lost', private: false });
+      expect(github.createdRepositories).toHaveLength(1);
+    });
+
+    it('refuses names taken, personal accounts and a missing permission', async () => {
+      const { installation } = await connected();
+      expect(
+        (await create(installation.id, { name: 'api' }).expect(409)).body.code,
+      ).toBe('REPOSITORY_NAME_TAKEN');
+      // A refused first attempt leaves the key free.
+      await create(installation.id, { name: 'free' }).expect(201);
+
+      github.withoutAdministration.add('77');
+      expect(
+        (await create(installation.id, { name: 'denied' }, 'key-2').expect(409))
+          .body.code,
+      ).toBe('GITHUB_PERMISSION_MISSING');
+      github.withoutAdministration.clear();
+
+      // GitHub's validation.
+      await create(installation.id, { name: 'no spaces' }, 'key-3').expect(400);
+      await (
+        await asMember(app, orgId, ['owner'])
+      )
+        .post(
+          `/v1/organizations/${orgId}/installations/${installation.id}/repositories`,
+        )
+        .send({ name: 'no-key' })
+        .expect(400);
+      // Owners and admins only.
+      await create(installation.id, { name: 'member' }, 'key-4', [
+        'member',
+      ]).expect(403);
+
+      github.installations.get('77')!.account.type = 'User';
+      const owner = await asMember(app, orgId, ['owner']);
+      await owner
+        .post(
+          `/v1/organizations/${orgId}/installations/${installation.id}/sync`,
+        )
+        .expect(200);
+      expect(
+        (await create(installation.id, { name: 'mine' }, 'key-5').expect(409))
+          .body.code,
+      ).toBe('INSTALLATION_NOT_ORGANIZATION');
+    });
+  });
+
   it('gives a task a token for one repository, read or write', async () => {
     const { api, web } = await connected();
     const linked = await link(api.id);

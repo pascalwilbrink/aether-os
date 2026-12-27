@@ -12,6 +12,9 @@ import type {
   ConnectGitHubData,
   ConnectGitHubErrors,
   ConnectGitHubResponses,
+  CreateRepositoryData,
+  CreateRepositoryErrors,
+  CreateRepositoryResponses,
   CreateRepositoryTokenData,
   CreateRepositoryTokenErrors,
   CreateRepositoryTokenResponses,
@@ -194,6 +197,49 @@ export const syncInstallation = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/installations/{installationId}/sync',
     ...options,
+  });
+
+/**
+ * Creates a repository on GitHub in the organization the installation
+ * is on (`../docs/git.md`, New repositories), with a first commit
+ * (GitHub's README) so it has a default branch, and records it as one
+ * of the installation's repositories (`available`, announced with
+ * `git.installation-changed`), ready to link to a project.
+ *
+ * - Only an active installation on a GitHub organization
+ * (`INSTALLATION_NOT_ORGANIZATION` on a personal account: a GitHub
+ * App can't create repositories there), with the app granted
+ * `administration: write` (`GITHUB_PERMISSION_MISSING`).
+ * - `REPOSITORY_NAME_TAKEN` when the organization has the name already.
+ * - `Idempotency-Key` required, per caller: the same key returns the
+ * repository it created (`200`), also when GitHub's answer was lost
+ * (the repository with that name, then, is taken over); the same
+ * key with another installation or name is
+ * `IDEMPOTENCY_KEY_REUSED`.
+ * - `REPOSITORY_NOT_COVERED` when GitHub made it but the installation
+ * doesn't cover it (its selection left it out): add it on GitHub,
+ * then sync.
+ *
+ */
+export const createRepository = <ThrowOnError extends boolean = false>(
+  options: Options<CreateRepositoryData, ThrowOnError>,
+): RequestResult<
+  CreateRepositoryResponses,
+  CreateRepositoryErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateRepositoryResponses,
+    CreateRepositoryErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/installations/{installationId}/repositories',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**

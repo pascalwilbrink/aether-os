@@ -55,6 +55,7 @@ const ORGANIZATION_PERMISSIONS: Partial<
   knowledge_expired: 'org:knowledge:read',
   knowledge_indexing_failed: 'org:knowledge:read',
   plan_application_stopped: 'org:template:read',
+  catalog_share_offered: 'org:template:publish',
 };
 
 @Injectable()

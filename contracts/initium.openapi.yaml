@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Initium API
-  version: 0.6.0
+  version: 0.10.0
   description: |
     Onboarding (`../initium/CLAUDE.md`): a person who has signed in (a Pistis
     user) creates an organization from scratch and sets it up, step by step:
@@ -12,6 +12,7 @@ info:
     | `structure` | Its departments and teams | Polis |
     | `project` | Its first project, optionally in one of those departments | Polis |
     | `modelKey` | The organization's key for a model provider | Pylon (OpenBao) |
+    | `github` | The GitHub installation the organization connected, for the project's repository | Proxenos |
     | `invitations` | Colleagues: a person in Polis for each, and access (a membership) for those who have signed up already | Polis |
 
     The organization comes first and can't be skipped; the other steps can
@@ -246,6 +247,35 @@ paths:
         "409": { $ref: "#/components/responses/DomainError" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/onboardings/{onboardingId}/github:
+    parameters:
+      - $ref: "#/components/parameters/OnboardingId"
+    post:
+      tags: [steps]
+      operationId: chooseOnboardingGitHub
+      x-permission: "the person who started it, with a token for its organization (Proxenos checks `org:read`)"
+      description: |
+        Records the GitHub installation the organization connected
+        (connecting is Proxenos's: `POST …/github/connect`, which Atlas
+        starts and GitHub returns from), so the project step's starter kit
+        can link one of its repositories or, on a GitHub organization, a
+        new one Proxenos creates. The installation must be the
+        organization's and active (`INSTALLATION_NOT_ACTIVE`). Sending it
+        again chooses another.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GitHubStepRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Onboarding" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/onboardings/{onboardingId}/invitations:
     parameters:
       - $ref: "#/components/parameters/OnboardingId"
@@ -360,6 +390,11 @@ paths:
           Proxenos, linked to the plan's project (a `repository` step after
           the project's) and worked in by the setup task; refused for a
           plan without a project (`APPLICATION_INVALID`).
+        - `newRepository`: a repository Proxenos creates on GitHub for it
+          instead (a `newRepository` step before the `repository` step,
+          with `Idempotency-Key` `plan-application:<id>:newRepository`, so
+          a resumed application never makes two); not with `repositoryId`
+          (`400`).
       requestBody:
         required: true
         content:
@@ -499,7 +534,8 @@ components:
         `ORGANIZATION_TOKEN_REQUIRED` means the token isn't for the
         onboarding's (or the route's) organization. Plan applications:
         `APPLICATION_INVALID` (what applying the plan needs is missing),
-        `APPLICATION_RUNNING` (being applied).
+        `APPLICATION_RUNNING` (being applied). `INSTALLATION_NOT_ACTIVE`
+        (the GitHub step's installation is suspended or deleted).
       enum:
         - ONBOARDING_CLOSED
         - INVALID_TRANSITION
@@ -510,6 +546,7 @@ components:
         - ORGANIZATION_TOKEN_REQUIRED
         - APPLICATION_INVALID
         - APPLICATION_RUNNING
+        - INSTALLATION_NOT_ACTIVE
     NextCursor: { $ref: "./common.openapi.yaml#/components/schemas/NextCursor" }
 
     # ---------- shared ----------
@@ -544,6 +581,31 @@ components:
           type: string
           format: uuid
           description: One of the organization's repositories in Proxenos, linked to the plan's project.
+        newRepository:
+          $ref: "#/components/schemas/NewPlanRepository"
+    NewPlanRepository:
+      type: object
+      additionalProperties: false
+      required: [installationId, name]
+      description: |
+        A repository Proxenos creates on GitHub for the plan's project (a
+        `newRepository` step, `proxenos` / `repository`, right before the
+        `repository` step linking it): in the organization the installation
+        is on, private unless asked otherwise, with a first commit, so the
+        setup task commits its files there. Not with `repositoryId`.
+        Creating repositories needs `org:manage` in Proxenos.
+      properties:
+        installationId:
+          type: string
+          format: uuid
+          description: One of the organization's GitHub installations in Proxenos, on a GitHub organization.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "^[A-Za-z0-9._-]+$"
+        description: { type: string, maxLength: 350 }
+        private: { type: boolean, default: true }
     ApplicationStatus:
       type: string
       description: "`running`: being applied; `stopped`: a step was refused or its owner didn't answer (`resume`); `completed`: every step done."
@@ -559,7 +621,7 @@ components:
         key:
           type: string
           description: "The plan's step key; `repository` for the repository link."
-        service: { type: string, enum: [polis, agora, hephaestus, proxenos, kairos] }
+        service: { type: string, enum: [polis, agora, hephaestus, proxenos, kairos, ergon, themis, episteme] }
         type: { type: string }
         status: { $ref: "#/components/schemas/ApplicationStepStatus" }
         resourceId:
@@ -610,7 +672,9 @@ components:
           type: [string, "null"]
           description: The setup task, once made (Hephaestus).
         serviceAccountId: { type: [string, "null"] }
-        repositoryId: { type: [string, "null"] }
+        repositoryId:
+          type: [string, "null"]
+          description: The repository linked to the project, chosen, or the new one once Proxenos made it.
         steps:
           type: array
           description: In the order they're applied.
@@ -641,10 +705,10 @@ components:
       enum: [in_progress, completed, abandoned]
     Step:
       type: string
-      enum: [organization, structure, modelKey, project, invitations]
+      enum: [organization, structure, modelKey, github, project, invitations]
     SkippableStep:
       type: string
-      enum: [structure, modelKey, project, invitations]
+      enum: [structure, modelKey, github, project, invitations]
     ModelProvider:
       type: string
       description: Pylon's providers.
@@ -741,6 +805,44 @@ components:
             - $ref: "#/components/schemas/ProjectSetupAgent"
             - type: "null"
           default: null
+        repositoryId:
+          type: [string, "null"]
+          format: uuid
+          default: null
+          description: |
+            One of the organization's repositories in Proxenos, linked to the
+            project (the setup task commits there). Not with `newRepository`.
+        newRepository:
+          oneOf:
+            - $ref: "#/components/schemas/ProjectNewRepository"
+            - type: "null"
+          default: null
+    ProjectNewRepository:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: |
+        A repository Proxenos creates on GitHub for the project, in the
+        installation the `github` step chose, which must be done and on a
+        GitHub organization (`400` otherwise): the plan application's
+        `newRepository`.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: "^[A-Za-z0-9._-]+$"
+        description: { type: string, maxLength: 350 }
+        private: { type: boolean, default: true }
+    GitHubStepRequest:
+      type: object
+      additionalProperties: false
+      required: [installationId]
+      properties:
+        installationId:
+          type: string
+          format: uuid
+          description: One of the organization's installations in Proxenos.
     ProjectSetupAgent:
       type: object
       additionalProperties: false
@@ -833,7 +935,7 @@ components:
         version: { type: integer, minimum: 1 }
     OnboardingSteps:
       type: object
-      required: [organization, structure, project, modelKey, invitations]
+      required: [organization, structure, project, modelKey, github, invitations]
       properties:
         organization:
           type: object
@@ -901,6 +1003,23 @@ components:
                       type: [string, "null"]
                       format: uuid
                       description: Hephaestus's setup task, writing the kit's files; null without one.
+                    repositoryId:
+                      type: [string, "null"]
+                      format: uuid
+                      description: The repository linked to the project (chosen, or created), Proxenos's; null without one.
+        github:
+          type: object
+          required: [status, installationId, account, accountType]
+          description: The installation chosen; `accountType` `Organization` can have new repositories.
+          properties:
+            status: { $ref: "#/components/schemas/StepStatus" }
+            installationId: { type: [string, "null"], format: uuid }
+            account: { type: [string, "null"], description: "The GitHub account's login." }
+            accountType:
+              oneOf:
+                - type: string
+                  enum: [Organization, User]
+                - type: "null"
         modelKey:
           type: object
           required: [status, provider]

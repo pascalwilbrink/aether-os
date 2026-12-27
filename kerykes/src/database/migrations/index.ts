@@ -9,6 +9,7 @@ import { KnowledgeNotifications1798300000000 } from './1798300000000-KnowledgeNo
 import { IndexingFailedNotifications1798400000000 } from './1798400000000-IndexingFailedNotifications.js';
 import { NotificationPreferences1798500000000 } from './1798500000000-NotificationPreferences.js';
 import { PlanApplicationNotifications1798600000000 } from './1798600000000-PlanApplicationNotifications.js';
+import { CatalogShareNotifications1799800000000 } from './1799800000000-CatalogShareNotifications.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -23,4 +24,5 @@ export const migrations = [
   IndexingFailedNotifications1798400000000,
   NotificationPreferences1798500000000,
   PlanApplicationNotifications1798600000000,
+  CatalogShareNotifications1799800000000,
 ];

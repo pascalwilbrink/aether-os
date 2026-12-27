@@ -22,6 +22,9 @@ export interface UpstreamOptions {
   agoraUrl?: string;
   hephaestusUrl?: string;
   proxenosUrl?: string;
+  ergonUrl?: string;
+  themisUrl?: string;
+  epistemeUrl?: string;
   pistisUrl?: string;
   /** Per call; docs/engineering.md's default is 5 seconds. */
   timeoutMs: number;

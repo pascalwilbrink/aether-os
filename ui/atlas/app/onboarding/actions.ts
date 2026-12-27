@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  chooseGitHub,
   completeOnboarding,
   createOrganization,
   createProject,
@@ -21,7 +22,9 @@ import {
   type SkippableStep,
   type StructureRequest,
 } from "@/lib/api/initium";
+import { ApiError } from "@/lib/api/http";
 import { messageOf } from "@/lib/api/messages";
+import { connectGitHub } from "@/lib/api/proxenos";
 import { requireSession } from "@/lib/auth/current";
 
 // Each Server Function checks the session itself: it's its own endpoint.
@@ -90,6 +93,40 @@ export async function modelKeyAction(
   body: ModelKeyRequest,
 ): Promise<StepState> {
   return run((token) => setModelKey(token, id, body));
+}
+
+export async function githubAction(
+  id: string,
+  installationId: string,
+): Promise<StepState> {
+  return run((token) => chooseGitHub(token, id, { installationId }));
+}
+
+/**
+ * Starts connecting the GitHub App for the onboarding's organization
+ * (Proxenos, `org:manage`), then sends the person to GitHub; GitHub and
+ * Proxenos bring them back to this step with `?github=`.
+ */
+export async function connectGitHubAction(
+  organizationId: string,
+): Promise<StepState> {
+  const { accessToken } = await requireSession(PATH);
+  let installUrl: string;
+  try {
+    ({ installUrl } = await connectGitHub(
+      accessToken,
+      organizationId,
+      `${PATH}?step=github`,
+    ));
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError && error.status >= 500
+          ? "GitHub can't be reached from Aether-os right now, or no GitHub App is set up for it yet. Skip this step, and connect it later on the Integrations page."
+          : messageOf(error),
+    };
+  }
+  redirect(installUrl);
 }
 
 export async function invitationsAction(

@@ -1,5 +1,6 @@
 export interface OrganizationState {
   id: string;
+  name: string;
   status: 'active' | 'suspended';
 }
 

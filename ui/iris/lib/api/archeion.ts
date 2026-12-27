@@ -1,7 +1,7 @@
 import "server-only";
 
 import { config } from "../config";
-import type { CatalogStarterKit, CatalogTemplate } from "./index";
+import type { CatalogShare, CatalogStarterKit, CatalogTemplate } from "./index";
 import { call, orUnavailable } from "./http";
 import { scaffoldOptions } from "../scaffolds";
 
@@ -36,18 +36,33 @@ export const listSharedStarterKits = (token: string) =>
   archeion<Page<CatalogStarterKit>>("/v1/shared/starter-kits?limit=100", token);
 
 /**
- * What a task can be scaffolded from: the organization's, then the shared
- * catalog's; none when Archeion doesn't answer.
+ * What other organizations shared with this one and it accepted (one page
+ * of 100): their published versions scaffold here too.
+ */
+export const listAcceptedShares = (token: string, organizationId: string) =>
+  archeion<Page<CatalogShare>>(
+    `/v1/organizations/${organizationId}/catalog-shares?status=accepted&limit=100`,
+    token,
+  );
+
+/**
+ * What a task can be scaffolded from: the organization's, what other
+ * organizations shared with it, then the shared catalog's; none when
+ * Archeion doesn't answer.
  */
 export async function scaffoldChoices(token: string, organizationId: string) {
-  const [templates, kits, sharedTemplates, sharedKits] = await Promise.all([
-    orUnavailable(listFileTemplates(token, organizationId)),
-    orUnavailable(listStarterKits(token, organizationId)),
-    orUnavailable(listSharedFileTemplates(token)),
-    orUnavailable(listSharedStarterKits(token)),
-  ]);
-  return scaffoldOptions(templates.items, kits.items, {
-    templates: sharedTemplates.items,
-    kits: sharedKits.items,
-  });
+  const [templates, kits, accepted, sharedTemplates, sharedKits] =
+    await Promise.all([
+      orUnavailable(listFileTemplates(token, organizationId)),
+      orUnavailable(listStarterKits(token, organizationId)),
+      orUnavailable(listAcceptedShares(token, organizationId)),
+      orUnavailable(listSharedFileTemplates(token)),
+      orUnavailable(listSharedStarterKits(token)),
+    ]);
+  return scaffoldOptions(
+    templates.items,
+    kits.items,
+    { templates: sharedTemplates.items, kits: sharedKits.items },
+    accepted.items,
+  );
 }

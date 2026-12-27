@@ -10,6 +10,7 @@ export type DomainErrorCode =
   | 'CATALOG_ARCHIVED'
   | 'CATALOG_DRAFT_EXISTS'
   | 'CATALOG_NAME_TAKEN'
+  | 'CATALOG_SHARE_NAME_TAKEN'
   | 'CATALOG_VERSION_INVALID_TRANSITION'
   | 'CATALOG_VERSION_NOT_DRAFT'
   | 'CATALOG_VERSION_TAKEN'
@@ -228,7 +229,7 @@ export type ResourceService =
 export type ResourceSpec = {
   service: ResourceService;
   /**
-   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types).
+   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill`, `council` (Agora), `automation`, `workflow` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon), `policy-set` (Themis), `resource` (Episteme) for now (`../docs/archeion.md`, Resource types).
    */
   type: string;
   /**
@@ -538,7 +539,7 @@ export type PlanStep = {
   origin: string;
   service: ResourceService;
   /**
-   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying).
+   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`), `council` (its create request, with `version`, its first version, published when applied); `kairos`: `automation` (in the step's project), `workflow` (in the step's project, with `version`, its first version, published when applied); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project); `themis`: `policy-set` (a policy set without `projectId`, a `project` set in the step's project, with `version`, its first version, checked and published when applied; its result's `versionId` is what an agent version pins); `episteme`: `resource` (a knowledge resource of the step's project without `projectId`, `departmentId` and `stewards`: the person applying the plan is its owner steward; its first version stays a draft).
    */
   type: string;
   /**
@@ -775,6 +776,88 @@ export type StarterKitVersionPage = PageMeta & {
   items: Array<StarterKitVersionResponse>;
 };
 
+export type CatalogKindName = 'template' | 'starter-kit';
+
+/**
+ * `offered` (waiting for the other organization), `accepted`, `declined` (by the other organization), `revoked` (by the owner, final).
+ */
+export type CatalogShareStatus =
+  'offered' | 'accepted' | 'declined' | 'revoked';
+
+export type CreateCatalogShareRequest = {
+  /**
+   * The organization it's offered to.
+   */
+  organizationId: string;
+};
+
+/**
+ * The shared template or starter kit as it is now.
+ */
+export type SharedItemSummary = {
+  displayName: string;
+  description: string;
+  category: string | null;
+  tags: Array<string>;
+  /**
+   * A template's type; null for a starter kit.
+   */
+  templateType: TemplateType | null;
+  status: CatalogStatus;
+  latestVersion: VersionRef | null;
+};
+
+export type CatalogShareResponse = {
+  id: string;
+  kind: CatalogKindName;
+  itemId: string;
+  name: CatalogName;
+  item: SharedItemSummary;
+  /**
+   * The organization whose item it is.
+   */
+  ownerOrganizationId: string;
+  /**
+   * Its name when it was offered.
+   */
+  ownerOrganizationName: string;
+  /**
+   * The organization it's offered to.
+   */
+  organizationId: string;
+  /**
+   * Its name when it was offered.
+   */
+  organizationName: string;
+  status: CatalogShareStatus;
+  offeredBy: string;
+  offeredAt: Timestamp;
+  /**
+   * Who accepted or declined it last.
+   */
+  decidedBy: string | null;
+  decidedAt: Timestamp | null;
+  revokedAt: Timestamp | null;
+  /**
+   * Grows with every change to the share; its `ETag`.
+   */
+  version: number;
+};
+
+export type CatalogSharePage = PageMeta & {
+  items: Array<CatalogShareResponse>;
+};
+
+/**
+ * A version of the shared item, as its owner reads it.
+ */
+export type SharedVersionResponse =
+  TemplateVersionResponse | StarterKitVersionResponse;
+
+export type SharedVersionPage = PageMeta & {
+  items: Array<SharedVersionResponse>;
+};
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -849,6 +932,8 @@ export type TemplateId = string;
 export type StarterKitId = string;
 
 export type VersionId = string;
+
+export type ShareId = string;
 
 /**
  * Page size.
@@ -2548,6 +2633,733 @@ export type GetStarterKitVersionPackageResponses = {
 
 export type GetStarterKitVersionPackageResponse =
   GetStarterKitVersionPackageResponses[keyof GetStarterKitVersionPackageResponses];
+
+export type ListTemplateSharesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    templateId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/templates/{templateId}/shares';
+};
+
+export type ListTemplateSharesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListTemplateSharesError =
+  ListTemplateSharesErrors[keyof ListTemplateSharesErrors];
+
+export type ListTemplateSharesResponses = {
+  /**
+   * Newest first
+   */
+  200: CatalogSharePage;
+};
+
+export type ListTemplateSharesResponse =
+  ListTemplateSharesResponses[keyof ListTemplateSharesResponses];
+
+export type ShareTemplateData = {
+  body: CreateCatalogShareRequest;
+  path: {
+    organizationId: string;
+    templateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/templates/{templateId}/shares';
+};
+
+export type ShareTemplateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ShareTemplateError = ShareTemplateErrors[keyof ShareTemplateErrors];
+
+export type ShareTemplateResponses = {
+  /**
+   * Offered already (or accepted, or declined)
+   */
+  200: CatalogShareResponse;
+  /**
+   * Offered
+   */
+  201: CatalogShareResponse;
+};
+
+export type ShareTemplateResponse =
+  ShareTemplateResponses[keyof ShareTemplateResponses];
+
+export type RevokeTemplateShareData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    templateId: string;
+    shareId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/templates/{templateId}/shares/{shareId}/revoke';
+};
+
+export type RevokeTemplateShareErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RevokeTemplateShareError =
+  RevokeTemplateShareErrors[keyof RevokeTemplateShareErrors];
+
+export type RevokeTemplateShareResponses = {
+  /**
+   * Revoked
+   */
+  200: CatalogShareResponse;
+};
+
+export type RevokeTemplateShareResponse =
+  RevokeTemplateShareResponses[keyof RevokeTemplateShareResponses];
+
+export type ListStarterKitSharesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    starterKitId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares';
+};
+
+export type ListStarterKitSharesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListStarterKitSharesError =
+  ListStarterKitSharesErrors[keyof ListStarterKitSharesErrors];
+
+export type ListStarterKitSharesResponses = {
+  /**
+   * Newest first
+   */
+  200: CatalogSharePage;
+};
+
+export type ListStarterKitSharesResponse =
+  ListStarterKitSharesResponses[keyof ListStarterKitSharesResponses];
+
+export type ShareStarterKitData = {
+  body: CreateCatalogShareRequest;
+  path: {
+    organizationId: string;
+    starterKitId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares';
+};
+
+export type ShareStarterKitErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ShareStarterKitError =
+  ShareStarterKitErrors[keyof ShareStarterKitErrors];
+
+export type ShareStarterKitResponses = {
+  /**
+   * Offered already (or accepted, or declined)
+   */
+  200: CatalogShareResponse;
+  /**
+   * Offered
+   */
+  201: CatalogShareResponse;
+};
+
+export type ShareStarterKitResponse =
+  ShareStarterKitResponses[keyof ShareStarterKitResponses];
+
+export type RevokeStarterKitShareData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    starterKitId: string;
+    shareId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares/{shareId}/revoke';
+};
+
+export type RevokeStarterKitShareErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RevokeStarterKitShareError =
+  RevokeStarterKitShareErrors[keyof RevokeStarterKitShareErrors];
+
+export type RevokeStarterKitShareResponses = {
+  /**
+   * Revoked
+   */
+  200: CatalogShareResponse;
+};
+
+export type RevokeStarterKitShareResponse =
+  RevokeStarterKitShareResponses[keyof RevokeStarterKitShareResponses];
+
+export type ListCatalogSharesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+    status?: CatalogShareStatus;
+    kind?: CatalogKindName;
+  };
+  url: '/v1/organizations/{organizationId}/catalog-shares';
+};
+
+export type ListCatalogSharesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+};
+
+export type ListCatalogSharesError =
+  ListCatalogSharesErrors[keyof ListCatalogSharesErrors];
+
+export type ListCatalogSharesResponses = {
+  /**
+   * Newest first
+   */
+  200: CatalogSharePage;
+};
+
+export type ListCatalogSharesResponse =
+  ListCatalogSharesResponses[keyof ListCatalogSharesResponses];
+
+export type GetCatalogShareData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    shareId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}';
+};
+
+export type GetCatalogShareErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetCatalogShareError =
+  GetCatalogShareErrors[keyof GetCatalogShareErrors];
+
+export type GetCatalogShareResponses = {
+  /**
+   * OK
+   */
+  200: CatalogShareResponse;
+};
+
+export type GetCatalogShareResponse =
+  GetCatalogShareResponses[keyof GetCatalogShareResponses];
+
+export type AcceptCatalogShareData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    shareId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/accept';
+};
+
+export type AcceptCatalogShareErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type AcceptCatalogShareError =
+  AcceptCatalogShareErrors[keyof AcceptCatalogShareErrors];
+
+export type AcceptCatalogShareResponses = {
+  /**
+   * Accepted
+   */
+  200: CatalogShareResponse;
+};
+
+export type AcceptCatalogShareResponse =
+  AcceptCatalogShareResponses[keyof AcceptCatalogShareResponses];
+
+export type DeclineCatalogShareData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    shareId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/decline';
+};
+
+export type DeclineCatalogShareErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`; a package's or dependencies' problems in `problems`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeclineCatalogShareError =
+  DeclineCatalogShareErrors[keyof DeclineCatalogShareErrors];
+
+export type DeclineCatalogShareResponses = {
+  /**
+   * Declined
+   */
+  200: CatalogShareResponse;
+};
+
+export type DeclineCatalogShareResponse =
+  DeclineCatalogShareResponses[keyof DeclineCatalogShareResponses];
+
+export type ListCatalogShareVersionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    shareId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/versions';
+};
+
+export type ListCatalogShareVersionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListCatalogShareVersionsError =
+  ListCatalogShareVersionsErrors[keyof ListCatalogShareVersionsErrors];
+
+export type ListCatalogShareVersionsResponses = {
+  /**
+   * Newest first
+   */
+  200: SharedVersionPage;
+};
+
+export type ListCatalogShareVersionsResponse =
+  ListCatalogShareVersionsResponses[keyof ListCatalogShareVersionsResponses];
+
+export type GetCatalogShareVersionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    shareId: string;
+    versionId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/versions/{versionId}';
+};
+
+export type GetCatalogShareVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetCatalogShareVersionError =
+  GetCatalogShareVersionErrors[keyof GetCatalogShareVersionErrors];
+
+export type GetCatalogShareVersionResponses = {
+  /**
+   * OK
+   */
+  200: SharedVersionResponse;
+};
+
+export type GetCatalogShareVersionResponse =
+  GetCatalogShareVersionResponses[keyof GetCatalogShareVersionResponses];
 
 export type ListSharedTemplatesData = {
   body?: never;

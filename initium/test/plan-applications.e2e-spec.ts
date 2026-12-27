@@ -180,6 +180,71 @@ describe('Plan applications (e2e)', () => {
     });
   });
 
+  it('creates a new repository for the project and links it', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const p = plan();
+    owners.add(p);
+    const installationId = uuidv7();
+    const base = `/v1/organizations/${ORG}/plan-applications`;
+    // Not both an existing and a new repository.
+    await olga
+      .post(base)
+      .send({
+        planId: p.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        repositoryId: REPOSITORY,
+        newRepository: { installationId, name: 'site' },
+      })
+      .expect(400);
+
+    // Proxenos doesn't answer the first time: resumed, made once.
+    owners.down('createRepository');
+    const stopped = await olga
+      .post(base)
+      .send({
+        planId: p.id,
+        serviceAccountId: SERVICE_ACCOUNT,
+        newRepository: { installationId, name: 'site', private: false },
+      })
+      .expect(201);
+    expect(stopped.body).toMatchObject({
+      status: 'stopped',
+      repositoryId: null,
+    });
+    expect(
+      stopped.body.steps.find(
+        (s: { key: string }) => s.key === 'newRepository',
+      ),
+    ).toMatchObject({ status: 'failed', error: { status: 503 } });
+    const done = await olga
+      .post(`${base}/${stopped.body.id}/resume`)
+      .expect(200);
+    const [[key, made]] = [...owners.repositories];
+    expect(key).toBe(`plan-application:${stopped.body.id}:newRepository`);
+    expect(made).toMatchObject({
+      installationId,
+      name: 'site',
+      private: false,
+    });
+    expect(done.body).toMatchObject({
+      status: 'completed',
+      repositoryId: made.id,
+    });
+    expect(done.body.steps.map((s: { key: string }) => s.key)).toEqual([
+      'project',
+      'access',
+      'newRepository',
+      'repository',
+      'builder',
+      'setup',
+    ]);
+    const [link] = owners.links;
+    expect(link.repositoryId).toBe(made.id);
+    expect([...owners.tasks.values()][0].body).toMatchObject({
+      repository: { linkId: link.id },
+    });
+  });
+
   it('makes a plan’s automation in its project, for its agent, once', async () => {
     const olga = await asPerson(app, OLGA, ORG);
     const base = plan();
@@ -236,6 +301,219 @@ describe('Plan applications (e2e)', () => {
             agentId: owners.agents[0].id,
           },
           action: {},
+        },
+      },
+    ]);
+  });
+
+  it('makes a plan’s task and work templates in its project, with its setup task', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const base = plan();
+    const p = plan({
+      steps: [
+        ...base.steps,
+        {
+          key: 'features',
+          service: 'hephaestus',
+          type: 'task-template',
+          request: {
+            name: 'New feature in Site',
+            title: 'Add {{feature}}',
+            instructions: 'Implement {{feature}}.',
+            inputs: [{ name: 'feature' }],
+          },
+          dependsOn: ['project'],
+          projectId: '$ref:steps.project.id',
+        },
+        {
+          key: 'release',
+          service: 'ergon',
+          type: 'work-template',
+          request: {
+            name: 'Release',
+            content: { type: 'task', title: 'Release Site' },
+          },
+          dependsOn: ['project'],
+          projectId: '$ref:steps.project.id',
+        },
+      ],
+    } as Partial<ProvisioningPlan>);
+    owners.add(p);
+    // Ergon doesn't answer the first time: the step stops, and resumes
+    // without a second task template.
+    owners.down('createWorkTemplate');
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id, serviceAccountId: uuidv7() })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    const release = stopped.body.steps.find(
+      (step: { key: string }) => step.key === 'release',
+    );
+    expect(release).toMatchObject({ service: 'ergon', status: 'failed' });
+    const resumed = await olga
+      .post(
+        `/v1/organizations/${ORG}/plan-applications/${stopped.body.id}/resume`,
+      )
+      .expect(200);
+    expect(resumed.body.status).toBe('completed');
+    // The setup task is still the one with the service account.
+    expect(resumed.body.taskId).toBe([...owners.tasks.values()][0].id);
+    const project = polis.groups.find((g) => g.slug === 'site')!;
+    expect(
+      owners.templates.map((t) => [
+        t.kind,
+        t.projectId,
+        t.createdBy,
+        t.body.name,
+      ]),
+    ).toEqual([
+      ['task', project.id, OLGA, 'New feature in Site'],
+      ['work', project.id, OLGA, 'Release'],
+    ]);
+  });
+
+  it('makes a plan’s policy set, council, workflow and knowledge, versions published and pinned', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const [project, builder] = plan().steps;
+    const inProject = '$ref:steps.project.id';
+    const p = plan({
+      steps: [
+        project,
+        {
+          key: 'guard',
+          service: 'themis',
+          type: 'policy-set',
+          request: {
+            name: 'Guardrails',
+            scope: 'agent',
+            version: {
+              modules: [{ path: 'p.rego', content: 'package policy' }],
+            },
+          },
+          dependsOn: [],
+          projectId: null,
+        },
+        {
+          ...builder,
+          request: {
+            name: 'site-builder',
+            description: 'Builds it',
+            version: {
+              instructions: 'Build.',
+              policySetVersionId: '$ref:steps.guard.versionId',
+            },
+          },
+          dependsOn: ['guard'],
+        },
+        {
+          key: 'council',
+          service: 'agora',
+          type: 'council',
+          request: {
+            key: 'site-council',
+            name: 'Site council',
+            description: '',
+            version: {
+              facilitator: { agentId: '$ref:steps.builder.id' },
+              members: [],
+            },
+          },
+          dependsOn: ['builder'],
+          projectId: null,
+        },
+        {
+          key: 'workflow',
+          service: 'kairos',
+          type: 'workflow',
+          request: {
+            name: 'Review',
+            version: { definition: { start: 'end', steps: {} } },
+          },
+          dependsOn: ['project'],
+          projectId: inProject,
+        },
+        {
+          key: 'checklist',
+          service: 'episteme',
+          type: 'resource',
+          request: {
+            knowledgeType: 'procedure',
+            title: 'Checklist',
+            content: '# Checklist',
+          },
+          dependsOn: ['project'],
+          projectId: inProject,
+        },
+      ],
+    } as Partial<ProvisioningPlan>);
+    owners.add(p);
+
+    // Themis doesn't answer the policy set's publishing: the step stops
+    // with the set and its version recorded.
+    owners.down('publishVersionOf');
+    const resume = (id: string) =>
+      olga
+        .post(`/v1/organizations/${ORG}/plan-applications/${id}/resume`)
+        .expect(200);
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    expect(stopped.body.steps[1]).toMatchObject({
+      key: 'guard',
+      status: 'failed',
+    });
+
+    // Resumed, it publishes that version (no second set or version), then
+    // stops at the knowledge: Olga isn't a person of the organization yet.
+    const again = await resume(stopped.body.id);
+    expect(again.body.status).toBe('stopped');
+    expect(
+      again.body.steps.find((s: { key: string }) => s.key === 'checklist'),
+    ).toMatchObject({
+      status: 'failed',
+      error: { code: 'APPLICATION_INVALID' },
+    });
+    const person = uuidv7();
+    owners.persons.set(OLGA, person);
+    const resumed = await resume(stopped.body.id);
+    const site = polis.groups.find((g) => g.slug === 'site')!;
+    const guard = owners.versioned.find((v) => v.kind === 'policy-set')!;
+    expect(resumed.body.status).toBe('completed');
+
+    expect(
+      owners.versioned.map((v) => [
+        v.kind,
+        v.projectId,
+        v.createdBy,
+        v.versions.map((version) => version.published),
+      ]),
+    ).toEqual([
+      ['policy-set', null, OLGA, [true]],
+      ['council', null, OLGA, [true]],
+      ['workflow', site.id, OLGA, [true]],
+    ]);
+    // The policy set's request without its version; the agent pins it.
+    expect(guard.body).toEqual({ name: 'Guardrails', scope: 'agent' });
+    expect(owners.versions[0].body.policySetVersionId).toBe(
+      guard.versions[0].id,
+    );
+    const council = owners.versioned.find((v) => v.kind === 'council')!;
+    expect(council.versions[0].body.facilitator).toEqual({
+      agentId: owners.agents[0].id,
+    });
+    expect(owners.knowledge).toEqual([
+      {
+        id: expect.any(String),
+        projectId: site.id,
+        createdBy: OLGA,
+        body: {
+          knowledgeType: 'procedure',
+          title: 'Checklist',
+          content: '# Checklist',
+          stewards: [{ role: 'owner', personId: person }],
         },
       },
     ]);

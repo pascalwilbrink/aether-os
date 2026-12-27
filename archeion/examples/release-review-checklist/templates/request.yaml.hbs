@@ -1,0 +1,24 @@
+knowledgeType: procedure
+title: >-
+  {{product}} release checklist
+description: >-
+  What every release of {{product}} is checked for before it goes out.
+tags: [release, review]
+changeSummary: From the release-review kit.
+content: |
+  # {{product}} release checklist
+
+  Before a release of {{product}} goes out:
+
+  1. **Changes.** Every change in it is linked to its work item, and the
+     release notes say what changed for the people using it.
+  2. **Tests.** The test suites pass on the commit being released.
+  3. **Migrations.** Database migrations run forwards on a copy of
+     production's data, and the release says what happens if they're rolled
+     back.
+  4. **Security.** No new secrets in the code; dependencies changed are
+     checked for known vulnerabilities.
+  5. **Rollback.** Someone named can roll it back, and knows how.
+
+  A release with a blocking finding doesn't go out until it's fixed or a
+  person accepts it in writing.

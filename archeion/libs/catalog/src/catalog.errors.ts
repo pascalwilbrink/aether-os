@@ -63,3 +63,12 @@ export function packageProblems(
 ): ProblemException {
   return new ProblemException(409, code, detail, { problems });
 }
+
+export class CatalogShareNameTakenError extends DomainError {
+  constructor(kind: string, name: string) {
+    super(
+      `The organization accepted another ${kind} named ${name} already: decline that one first.`,
+      'CATALOG_SHARE_NAME_TAKEN',
+    );
+  }
+}

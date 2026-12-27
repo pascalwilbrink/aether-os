@@ -1,6 +1,7 @@
 import {
   createZodDto,
   zGetOnboardingPath,
+  zGitHubStepRequest,
   zInvitationsStepRequest,
   zListOnboardingsQuery,
   zModelKeyStepRequest,
@@ -21,6 +22,7 @@ export class OrganizationStepRequest extends createZodDto(
 ) {}
 export class StructureStepRequest extends createZodDto(zStructureStepRequest) {}
 export class ProjectStepRequest extends createZodDto(zProjectStepRequest) {}
+export class GitHubStepRequest extends createZodDto(zGitHubStepRequest) {}
 export class ModelKeyStepRequest extends createZodDto(zModelKeyStepRequest) {}
 export class InvitationsStepRequest extends createZodDto(
   zInvitationsStepRequest,

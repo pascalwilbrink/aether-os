@@ -8,7 +8,12 @@ export const zDomainErrorCode = z.enum([
     'INSTALLATION_NOT_ACTIVE',
     'REPOSITORY_UNAVAILABLE',
     'REPOSITORY_ALREADY_LINKED',
-    'REPOSITORY_BLOB_TOO_LARGE'
+    'REPOSITORY_BLOB_TOO_LARGE',
+    'INSTALLATION_NOT_ORGANIZATION',
+    'GITHUB_PERMISSION_MISSING',
+    'REPOSITORY_NAME_TAKEN',
+    'REPOSITORY_NOT_COVERED',
+    'IDEMPOTENCY_KEY_REUSED'
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -64,6 +69,12 @@ export const zRepositoryResponse = z.object({
     status: zRepositoryStatus,
     createdAt: zTimestamp,
     updatedAt: zTimestamp
+});
+
+export const zNewRepositoryRequest = z.object({
+    name: z.string().min(1).max(100).regex(/^[A-Za-z0-9._-]+$/),
+    description: z.string().max(350).optional().default(''),
+    private: z.boolean().optional().default(true)
 });
 
 export const zLinkRepositoryRequest = z.object({
@@ -285,6 +296,22 @@ export const zSyncInstallationPath = z.object({
  * OK
  */
 export const zSyncInstallationResponse = zInstallationResponse;
+
+export const zCreateRepositoryBody = zNewRepositoryRequest;
+
+export const zCreateRepositoryHeaders = z.object({
+    'Idempotency-Key': z.string().min(1).max(200)
+});
+
+export const zCreateRepositoryPath = z.object({
+    organizationId: z.uuid(),
+    installationId: z.uuid()
+});
+
+/**
+ * Already created with this `Idempotency-Key`
+ */
+export const zCreateRepositoryResponse = zRepositoryResponse;
 
 export const zListRepositoriesPath = z.object({
     organizationId: z.uuid()

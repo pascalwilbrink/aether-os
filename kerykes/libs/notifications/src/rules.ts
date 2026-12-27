@@ -1,4 +1,5 @@
 import type {
+  ArcheionEvents,
   DomainEvent,
   EpistemeEvents,
   ErgonEvents,
@@ -20,6 +21,7 @@ type Ergon = ErgonEvents.ErgonEventPayloads;
 type Kairos = KairosEvents.KairosEventPayloads;
 type Episteme = EpistemeEvents.EpistemeEventPayloads;
 type Initium = InitiumEvents.InitiumEventPayloads;
+type Archeion = ArcheionEvents.ArcheionEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -182,9 +184,44 @@ export function planFor(
       return planApplicationStopped(
         event as DomainEvent<Initium['plan-application.stopped']>,
       );
+    case 'archeion.catalog-share.offered':
+      return catalogShareOffered(
+        event as DomainEvent<Archeion['catalog-share.offered']>,
+      );
     default:
       return null;
   }
+}
+
+/**
+ * Another organization offered one of its templates or starter kits to
+ * this one (Archeion, docs/archeion.md, Sharing between organizations): the
+ * receiving organization's owners and admins, who accept or decline it on
+ * the share's page in Atlas (through Iris's redirect), emailed. Once per
+ * offer: offering again after a revoke raises the share's version. Never
+ * the item's name: another organization wrote it.
+ */
+function catalogShareOffered(
+  event: DomainEvent<Archeion['catalog-share.offered']>,
+): NotificationPlan | null {
+  const { shareId, kind, organizationId } = event.payload;
+  if (!organizationId || organizationId === event.organizationId) return null;
+  const item = kind === 'starter-kit' ? 'starter kit' : 'template';
+  return {
+    type: 'catalog_share_offered',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'org:template:publish' },
+    groupKey: `catalog-share:${shareId}:${event.aggregateVersion}`,
+    email: true,
+    link: `/orgs/${organizationId}/catalog/shares/${shareId}`,
+    render: () => ({
+      title: `A ${item} was shared with your organization`,
+      body: `Another organization offered your organization one of its ${item}s. Nothing is added to your catalog until you accept it: look at its versions, then accept or decline it.`,
+    }),
+  };
 }
 
 /**

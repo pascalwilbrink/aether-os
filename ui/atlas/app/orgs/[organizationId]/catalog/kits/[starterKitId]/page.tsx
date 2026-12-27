@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { getUsableStarterKit } from "@/lib/api/archeion";
+import { getUsableStarterKit, listItemShares } from "@/lib/api/archeion";
 import { listDepartments, listProjects } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { kitModelChoices } from "@/lib/kit-models";
@@ -10,24 +9,29 @@ import { orgPath, orNotFound } from "@/lib/pages";
 import { loadPublishedAgents } from "@/lib/published-agents";
 
 import {
+  ArchivedBadge,
   Card,
   Loading,
   PageHeader,
   Section,
 } from "../../../../../components/ui";
 import { createPlanAction } from "../../actions";
+import { ArchiveButton, Sharing } from "../../sharing";
+import { Versions } from "../../versions";
 import { KitForm } from "./kit-form";
 
 type Props = PageProps<"/orgs/[organizationId]/catalog/kits/[starterKitId]">;
 
 /**
  * A starter kit, the organization's or the shared catalog's (marked
- * "Shared"): what it is, its versions, and **New project from this
+ * "Shared"): what it is, its versions (the organization's own with
+ * **Publish**, **Deprecate** and **Download**), and **New project from this
  * kit**: the version (`?version=`, its latest published by default), its
  * parameters (from the version's schema), the project (new, or an existing
  * one) and, when the kit names no agent for its setup task, the agent that
  * runs it. Sent, it becomes a provisioning plan (nothing made yet), shown
- * on its own page before it's applied.
+ * on its own page before it's applied. The organization's own kit also
+ * has **Archive** and who it's shared with (`Sharing`).
  */
 export default function KitPage({ params, searchParams }: Props) {
   return (
@@ -49,11 +53,15 @@ async function Content({
   const { kit, versions } = await orNotFound(
     getUsableStarterKit(token, organizationId, starterKitId),
   );
-  const [projects, departments, agents, models] = await Promise.all([
+  const own = kit.organizationId !== null;
+  const [projects, departments, agents, models, shares] = await Promise.all([
     listProjects(token, organizationId),
     listDepartments(token, organizationId),
     loadPublishedAgents(token, organizationId),
     kitModelChoices(token),
+    own
+      ? listItemShares(token, organizationId, "starter-kits", kit.id)
+      : Promise.resolve([]),
   ]);
   // A published version by default; a draft or deprecated one only when chosen.
   const version =
@@ -80,33 +88,28 @@ async function Content({
           href: orgPath(organizationId, "/catalog"),
           label: "Templates & kits",
         }}
-      />
+      >
+        <ArchivedBadge status={kit.status} />
+        {own && kit.status === "active" ? (
+          <ArchiveButton
+            organizationId={organizationId}
+            kind="starter-kits"
+            itemId={kit.id}
+            name={kit.name}
+          />
+        ) : null}
+      </PageHeader>
       <Section title="Versions">
-        <Card>
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
-            {versions.map((v) => (
-              <li
-                key={v.id}
-                className="flex items-center justify-between gap-4 py-2.5"
-              >
-                <span>
-                  <span className="font-medium">v{v.version}</span>
-                  <span className="ml-2 text-zinc-500">{v.status}</span>
-                </span>
-                {v.id === version?.id ? (
-                  <span className="text-zinc-500">Chosen below</span>
-                ) : (
-                  <Link
-                    href={`${base}?version=${v.id}`}
-                    className="text-violet-600 hover:text-violet-500 dark:text-violet-400"
-                  >
-                    Use this version
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <Versions
+          organizationId={organizationId}
+          kind="starter-kits"
+          itemId={kit.id}
+          versions={versions}
+          chosenId={version?.id ?? null}
+          own={own && kit.status === "active"}
+          base={base}
+          chosenLabel="Chosen below"
+        />
       </Section>
       <Section title="New project from this kit">
         {!version ? (
@@ -151,6 +154,17 @@ async function Content({
           </Card>
         )}
       </Section>
+      {own ? (
+        <Section title="Shared with other organizations">
+          <Sharing
+            organizationId={organizationId}
+            kind="starter-kits"
+            itemId={kit.id}
+            active={kit.status === "active"}
+            shares={shares}
+          />
+        </Section>
+      ) : null}
     </div>
   );
 }

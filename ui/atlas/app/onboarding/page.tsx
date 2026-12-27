@@ -12,6 +12,8 @@ import {
 
 import { onboardingKits } from "@/lib/api/archeion";
 import { currentOnboarding } from "@/lib/api/initium";
+import { listInstallations, listRepositories } from "@/lib/api/proxenos";
+import { connectResult } from "@/lib/github";
 import { kitModelChoices } from "@/lib/kit-models";
 import { parameterFields } from "@/lib/kits";
 import { requireSession } from "@/lib/auth/current";
@@ -25,10 +27,15 @@ import {
 } from "@/lib/onboarding";
 import { THEME_KEY } from "@/lib/theme";
 
+import { GitHubStep, type InstallationOption } from "./github-step";
 import { InvitationsStep } from "./invitations-step";
 import { ModelKeyStep } from "./model-key-step";
 import { OrganizationStep } from "./organization-step";
-import { ProjectStep, type KitOption } from "./project-step";
+import {
+  ProjectStep,
+  type KitOption,
+  type RepositoryChoices,
+} from "./project-step";
 import { Finished, Review } from "./review";
 import { StructureStep } from "./structure-step";
 
@@ -81,7 +88,11 @@ async function Wizard({
     );
   }
 
-  const shown = stepToShow(onboarding, (await searchParams).step);
+  const query = await searchParams;
+  const shown = stepToShow(onboarding, query.step);
+  const one = (value: string | string[] | undefined) =>
+    typeof value === "string" ? value : undefined;
+  const returned = connectResult(one(query.github), one(query.reason));
   const index = ONBOARDING_STEPS.findIndex((step) => step.key === shown);
   const { title, description } = ONBOARDING_STEPS[index];
 
@@ -116,6 +127,15 @@ async function Wizard({
             : undefined
         }
         next={`/onboarding?step=${ONBOARDING_STEPS[index + 1]?.key}`}
+        returned={
+          returned?.ok
+            ? {
+                ok: true,
+                message:
+                  "GitHub is connected. Choose where the project's repository goes.",
+              }
+            : returned
+        }
       />
     </>
   );
@@ -196,12 +216,14 @@ function Step({
   token,
   back,
   next,
+  returned,
 }: {
   shown: StepKey;
   onboarding: Onboarding | null;
   token: string;
   back?: string;
   next: string;
+  returned: { ok: boolean; message: string } | null;
 }) {
   if (!onboarding || shown === "organization") {
     const step = onboarding?.steps.organization;
@@ -234,12 +256,29 @@ function Step({
         <ProjectChoices
           token={token}
           organizationId={onboarding.organizationId!}
-          step={(kits, models) => (
+          github={steps.github}
+          step={(kits, models, repositories) => (
             <ProjectStep
               {...common}
               departments={departments}
               kits={kits}
               models={models}
+              repositories={repositories}
+            />
+          )}
+        />
+      );
+    case "github":
+      return (
+        <GitHubChoices
+          token={token}
+          organizationId={onboarding.organizationId!}
+          step={(installations) => (
+            <GitHubStep
+              {...common}
+              organizationId={onboarding.organizationId!}
+              installations={installations}
+              returned={returned}
             />
           )}
         />
@@ -264,16 +303,19 @@ function Step({
 async function ProjectChoices({
   token,
   organizationId,
+  github,
   step,
 }: {
   token: string;
   organizationId: string;
+  github: Onboarding["steps"]["github"];
   step: (
     kits: KitOption[] | null,
     models: Awaited<ReturnType<typeof kitModelChoices>>,
+    repositories: RepositoryChoices | null,
   ) => ReactNode;
 }) {
-  const [kits, models] = await Promise.all([
+  const [kits, models, repositories] = await Promise.all([
     onboardingKits(token, organizationId).then(
       (found) =>
         found.map(
@@ -293,6 +335,65 @@ async function ProjectChoices({
       },
     ),
     kitModelChoices(token),
+    repositoryChoices(token, organizationId, github),
   ]);
-  return step(kits, models);
+  return step(kits, models, repositories);
+}
+
+/**
+ * The repositories a kit's project may get, from the GitHub step's
+ * installation: its repositories, and a new one on a GitHub organization.
+ * Null without the step (or Proxenos).
+ */
+async function repositoryChoices(
+  token: string,
+  organizationId: string,
+  github: Onboarding["steps"]["github"],
+): Promise<RepositoryChoices | null> {
+  if (github.status !== "done" || !github.installationId) return null;
+  const installationId = github.installationId;
+  const existing = await listRepositories(token, organizationId).then(
+    (found) =>
+      found
+        .filter((repository) => repository.installationId === installationId)
+        .map(({ id, fullName }) => ({ id, fullName })),
+    (error: unknown) => {
+      unstable_rethrow(error);
+      return [];
+    },
+  );
+  return {
+    account: github.account ?? "",
+    mayCreate: github.accountType === "Organization",
+    existing,
+  };
+}
+
+/** The organization's active installations; null when Proxenos doesn't answer. */
+async function GitHubChoices({
+  token,
+  organizationId,
+  step,
+}: {
+  token: string;
+  organizationId: string;
+  step: (installations: InstallationOption[] | null) => ReactNode;
+}) {
+  const installations = await listInstallations(token, organizationId).then(
+    (found) =>
+      found
+        .filter((installation) => installation.status === "active")
+        .map(
+          ({ id, account }): InstallationOption => ({
+            id,
+            login: account.login,
+            type: account.type,
+          }),
+        ),
+    (error: unknown) => {
+      unstable_rethrow(error);
+      return null;
+    },
+  );
+  return step(installations);
 }

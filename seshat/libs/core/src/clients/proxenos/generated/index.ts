@@ -2,6 +2,7 @@
 
 export {
   connectGitHub,
+  createRepository,
   createRepositoryToken,
   getInstallation,
   getRepositoryBlob,
@@ -28,6 +29,11 @@ export type {
   ConnectGitHubErrors,
   ConnectGitHubResponse,
   ConnectGitHubResponses,
+  CreateRepositoryData,
+  CreateRepositoryError,
+  CreateRepositoryErrors,
+  CreateRepositoryResponse,
+  CreateRepositoryResponses,
   CreateRepositoryTokenData,
   CreateRepositoryTokenError,
   CreateRepositoryTokenErrors,
@@ -96,6 +102,7 @@ export type {
   ListRepositoryLinksErrors,
   ListRepositoryLinksResponse,
   ListRepositoryLinksResponses,
+  NewRepositoryRequest,
   NextCursor,
   OrganizationId,
   PageMeta,

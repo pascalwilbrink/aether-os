@@ -13,12 +13,14 @@ export type ModelProvider =
 
 /**
  * In the order they're offered: the model key before the project, so the
- * agents a starter kit makes (and its setup task) have a key when they run.
+ * agents a starter kit makes (and its setup task) have a key when they run,
+ * and GitHub too, so a kit's project can have a repository.
  */
 export const STEPS = [
   'organization',
   'structure',
   'modelKey',
+  'github',
   'project',
   'invitations',
 ] as const;
@@ -77,7 +79,28 @@ export interface OnboardingSteps {
     starterKit?: ProjectStarterKit | null;
   };
   modelKey: { status: StepStatus; provider: ModelProvider | null };
+  /** The GitHub installation chosen (Proxenos's); absent in rows made before it. */
+  github: GitHubStep;
   invitations: { status: StepStatus; invitations: InvitationItem[] };
+}
+
+export interface GitHubStep {
+  status: StepStatus;
+  installationId: string | null;
+  /** The GitHub account's login. */
+  account: string | null;
+  /** `Organization` can have new repositories made by the app. */
+  accountType: 'Organization' | 'User' | null;
+}
+
+/** A starter kit's repository: an existing one, or one Proxenos creates. */
+export interface KitRepositoryAsked {
+  repositoryId?: string | null;
+  newRepository?: {
+    name: string;
+    description?: string;
+    private?: boolean;
+  } | null;
 }
 
 /** A project step's starter kit: what was asked for, and what applied it. */
@@ -92,11 +115,15 @@ export interface ProjectStarterKit {
   /** The service account and task of a kit that writes files. */
   serviceAccountId?: string | null;
   setupTaskId?: string | null;
+  /** The repository asked for (`repositoryId`, `newRepository`), and the one linked. */
+  repositoryId?: string | null;
+  newRepository?: KitRepositoryAsked['newRepository'];
+  linkedRepositoryId?: string | null;
 }
 
 type KitAsked = Pick<
   ProjectStarterKit,
-  'versionId' | 'parameters' | 'setupAgent'
+  'versionId' | 'parameters' | 'setupAgent' | 'repositoryId' | 'newRepository'
 >;
 
 /** Whether two requests ask for the same kit (or both for none). */
@@ -108,7 +135,11 @@ export function sameKit(
   return (
     a.versionId === b.versionId &&
     canonicalJson(a.parameters) === canonicalJson(b.parameters) &&
-    canonicalJson(a.setupAgent ?? null) === canonicalJson(b.setupAgent ?? null)
+    canonicalJson(a.setupAgent ?? null) ===
+      canonicalJson(b.setupAgent ?? null) &&
+    (a.repositoryId ?? null) === (b.repositoryId ?? null) &&
+    canonicalJson(a.newRepository ?? null) ===
+      canonicalJson(b.newRepository ?? null)
   );
 }
 
@@ -146,7 +177,34 @@ export function newSteps(): OnboardingSteps {
       starterKit: null,
     },
     modelKey: { status: 'pending', provider: null },
+    github: newGitHubStep(),
     invitations: { status: 'pending', invitations: [] },
+  };
+}
+
+const newGitHubStep = (): GitHubStep => ({
+  status: 'pending',
+  installationId: null,
+  account: null,
+  accountType: null,
+});
+
+/**
+ * A row's steps with the ones added since it was made: an onboarding begun
+ * before the GitHub step offers it while it's open, and shows it skipped
+ * once it's over.
+ */
+export function withAddedSteps(
+  steps: OnboardingSteps,
+  status: OnboardingStatus,
+): OnboardingSteps {
+  if (steps.github) return steps;
+  return {
+    ...steps,
+    github: {
+      ...newGitHubStep(),
+      status: status === 'in_progress' ? 'pending' : 'skipped',
+    },
   };
 }
 
@@ -220,8 +278,8 @@ export function mayRun(
     throw new OnboardingRuleError(`The ${step} step was skipped.`, 'STEP_DONE');
   }
   if (status === 'done') {
-    // The model key may be replaced; anything else done is only repeated.
-    if (step === 'modelKey') return true;
+    // The model key and the installation may be replaced; anything else done is only repeated.
+    if (step === 'modelKey' || step === 'github') return true;
     if (samePlan) return false;
     throw new OnboardingRuleError(`The ${step} step is done.`, 'STEP_DONE');
   }

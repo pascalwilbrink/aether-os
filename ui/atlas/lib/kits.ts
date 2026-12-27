@@ -209,8 +209,16 @@ export function stepLabel(step: { service: string; type: string }): string {
     "agora/skill": "Skill, with its first version",
     "hephaestus/task":
       "Setup task: writes the files, then an agent finishes the work",
+    "proxenos/repository": "New repository on GitHub",
     "proxenos/repository-link": "Repository linked to the project",
     "kairos/automation": "Automation in the project",
+    "hephaestus/task-template": "Task template in the project",
+    "ergon/work-template": "Work template in the project",
+    "agora/council": "Council, its first version published",
+    "kairos/workflow": "Workflow in the project, its first version published",
+    "themis/policy-set": "Policy set, its first version checked and published",
+    "episteme/resource":
+      "Knowledge in the project, a draft for review, with you as its owner",
     "polis/project-role":
       "The setup task’s service account made an editor of the project",
   };
@@ -241,9 +249,29 @@ export function planHasProject(plan: {
   );
 }
 
+/**
+ * A new repository's name to suggest: the slug of the project the plan
+ * makes, else the kit's name, kept to GitHub's characters.
+ */
+export function repositoryNameFor(plan: {
+  source: { name: string };
+  steps: { service: string; type: string; request: Record<string, unknown> }[];
+}): string {
+  const project = plan.steps.find(
+    (step) => step.service === "polis" && step.type === "project",
+  );
+  const slug = project?.request.slug;
+  const name = typeof slug === "string" && slug ? slug : plan.source.name;
+  return name.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 100);
+}
+
 /** Whether a plan has a setup task, which runs as a service account. */
-export const planHasSetup = (plan: { steps: { service: string }[] }) =>
-  plan.steps.some((step) => step.service === "hephaestus");
+export const planHasSetup = (plan: {
+  steps: { service: string; type: string }[];
+}) =>
+  plan.steps.some(
+    (step) => step.service === "hephaestus" && step.type === "task",
+  );
 
 export const APPLICATION_LABEL: Record<
   "running" | "stopped" | "completed",
@@ -253,3 +281,173 @@ export const APPLICATION_LABEL: Record<
   stopped: "Stopped",
   completed: "Done",
 };
+
+/**
+ * The apply form's repository choice that asks Proxenos for a new
+ * repository on GitHub (Initium's `newRepository`).
+ */
+export const NEW_REPOSITORY = "new";
+
+/** A file of a package as Archeion takes it (`PackageFileInput`). */
+export interface PackageFile {
+  path: string;
+  content: string;
+  encoding: "utf8" | "base64";
+}
+
+/** Archeion's limits on a package (`PackageRequest`): 500 files, 10 MiB. */
+export const PACKAGE_LIMITS = { files: 500, bytes: 10 * 1024 * 1024 };
+
+/**
+ * A chosen folder's files as a package: paths relative to the folder (its
+ * own name dropped, as a browser gives `webkitRelativePath`), text as UTF-8
+ * and anything else as base64, sorted, hidden files at its root and
+ * `.DS_Store` left out. An error when there's nothing to send, no
+ * `archeion.yaml` at its root, or it's past Archeion's limits.
+ */
+export function packageFrom(
+  files: { path: string; bytes: Uint8Array }[],
+): { files: PackageFile[] } | { error: string } {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const slashed = files.map((file) => ({
+    ...file,
+    path: file.path.replace(/\\/g, "/"),
+  }));
+  // A folder's files all start with its name: drop it.
+  const first = slashed[0]?.path.split("/")[0];
+  const inFolder =
+    slashed.length > 0 &&
+    slashed.every((file) => file.path.startsWith(`${first}/`));
+  const result: PackageFile[] = [];
+  let bytes = 0;
+  for (const file of slashed) {
+    const path = inFolder ? file.path.slice(first!.length + 1) : file.path;
+    const name = path.split("/").pop() ?? "";
+    if (name === ".DS_Store" || (!path.includes("/") && name.startsWith(".")))
+      continue;
+    bytes += file.bytes.byteLength;
+    let text: string | null;
+    try {
+      text = decoder.decode(file.bytes);
+    } catch {
+      text = null;
+    }
+    result.push(
+      text === null
+        ? {
+            path,
+            content: base64Of(file.bytes),
+            encoding: "base64",
+          }
+        : { path, content: text, encoding: "utf8" },
+    );
+  }
+  result.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  if (result.length === 0) return { error: "Choose the package's folder." };
+  if (!result.some((file) => file.path === "archeion.yaml")) {
+    return {
+      error:
+        "There's no archeion.yaml at the folder's root: choose the package's own folder.",
+    };
+  }
+  if (result.length > PACKAGE_LIMITS.files) {
+    return {
+      error: `A package has at most ${PACKAGE_LIMITS.files} files; this one has ${result.length}.`,
+    };
+  }
+  if (bytes > PACKAGE_LIMITS.bytes) {
+    return { error: "A package is at most 10 MiB." };
+  }
+  return { files: result };
+}
+
+function base64Of(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/**
+ * A template's type from its manifest: `resource` when its `spec` has a
+ * `resource` key, else `files` (Archeion checks the package itself; this
+ * only says which kind of template to create for it).
+ */
+export function templateTypeOf(manifest: string): "resource" | "files" {
+  const lines = manifest.split(/\r?\n/);
+  const spec = lines.findIndex((line) => /^spec:\s*(#.*)?$/.test(line));
+  if (spec === -1) {
+    return /^spec:\s*\{.*\bresource\s*:/m.test(manifest) ? "resource" : "files";
+  }
+  let indent: number | null = null;
+  for (const line of lines.slice(spec + 1)) {
+    if (/^\s*(#.*)?$/.test(line)) continue;
+    const own = line.length - line.trimStart().length;
+    if (own === 0) break;
+    indent ??= own;
+    if (own === indent && /^resource\s*:/.test(line.trimStart()))
+      return "resource";
+  }
+  return "files";
+}
+
+/** What a catalog version may do next, by its status (Archeion's transitions). */
+export function versionActions(status: string): ("publish" | "deprecate")[] {
+  return status === "draft"
+    ? ["publish"]
+    : status === "published"
+      ? ["deprecate"]
+      : [];
+}
+
+/**
+ * A zip's entries as the files `packageFrom` reads: folders and the
+ * `__MACOSX/` a Mac adds left out (a single top folder is dropped there).
+ */
+export function zipEntries(
+  entries: Record<string, Uint8Array>,
+): { path: string; bytes: Uint8Array }[] {
+  return Object.entries(entries)
+    .filter(
+      ([path]) =>
+        !path.endsWith("/") &&
+        !path.startsWith("__MACOSX/") &&
+        !path.includes("/__MACOSX/"),
+    )
+    .map(([path, bytes]) => ({ path, bytes }));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The organization an item is offered to: its ID, as Polis gives it. */
+export function shareRecipient(
+  value: string,
+  ownId: string,
+): { organizationId: string } | { error: string } {
+  const organizationId = value.trim().toLowerCase();
+  if (!UUID.test(organizationId)) {
+    return {
+      error:
+        "Enter the organization's ID (its owners find it on their Settings page).",
+    };
+  }
+  if (organizationId === ownId.toLowerCase()) {
+    return {
+      error: "That's this organization: its items are its own already.",
+    };
+  }
+  return { organizationId };
+}
+
+/** A share's status, as the owner and the other organization read it. */
+export function shareStatusLabel(
+  status: "offered" | "accepted" | "declined" | "revoked",
+): string {
+  return {
+    offered: "Offered, waiting for them to accept",
+    accepted: "Accepted",
+    declined: "Declined",
+    revoked: "Revoked",
+  }[status];
+}

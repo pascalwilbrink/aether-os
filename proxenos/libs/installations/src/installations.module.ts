@@ -16,6 +16,8 @@ import { InstallationsService } from './installations.service.js';
 import { PullRequestEntity } from './pull-request.entity.js';
 import { PullRequestsService } from './pull-requests.service.js';
 import { RepositoriesService } from './repositories.service.js';
+import { RepositoryCreationEntity } from './repository-creation.entity.js';
+import { RepositoryCreationsService } from './repository-creations.service.js';
 import { RepositoryEntity } from './repository.entity.js';
 import { RepositoryMapper } from './repository.mapper.js';
 
@@ -26,6 +28,7 @@ import { RepositoryMapper } from './repository.mapper.js';
       RepositoryEntity,
       ConnectRequestEntity,
       PullRequestEntity,
+      RepositoryCreationEntity,
     ]),
     GitHubModule,
     TenancyModule,
@@ -38,6 +41,7 @@ import { RepositoryMapper } from './repository.mapper.js';
     RepositoryMapper,
     ConnectService,
     PullRequestsService,
+    RepositoryCreationsService,
   ],
   exports: [
     InstallationsService,

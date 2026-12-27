@@ -16,6 +16,7 @@ export type OrganizationRequest = Schemas["OrganizationStepRequest"];
 export type StructureRequest = Schemas["StructureStepRequest"];
 export type ProjectRequest = Schemas["ProjectStepRequest"];
 export type ModelKeyRequest = Schemas["ModelKeyStepRequest"];
+export type GitHubRequest = Schemas["GitHubStepRequest"];
 export type InvitationsRequest = Schemas["InvitationsStepRequest"];
 
 const post = (token: string, path: string, body?: unknown) =>
@@ -56,6 +57,10 @@ export const createProject = (
 /** Passed on to Pylon; Initium never keeps the key. */
 export const setModelKey = (token: string, id: string, body: ModelKeyRequest) =>
   post(token, `/${encodeURIComponent(id)}/model-key`, body);
+
+/** The GitHub installation the project's repository goes in (Proxenos's). */
+export const chooseGitHub = (token: string, id: string, body: GitHubRequest) =>
+  post(token, `/${encodeURIComponent(id)}/github`, body);
 
 export const inviteColleagues = (
   token: string,

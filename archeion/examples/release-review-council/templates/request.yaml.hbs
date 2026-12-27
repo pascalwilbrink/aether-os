@@ -1,0 +1,15 @@
+key: {{kebab product}}-release-review
+name: >-
+  {{product}} release review
+description: >-
+  Decides whether a release of {{product}} goes out: the lead facilitates,
+  the reviewer looks for what would block it.
+version:
+  facilitator:
+    agentId: '{{ref "lead" "id"}}'
+  members:
+    - agentId: '{{ref "reviewer" "id"}}'
+      participation: required
+      role: >-
+        Find what would block the release, with evidence, before anything
+        else.

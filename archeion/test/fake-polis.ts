@@ -15,6 +15,7 @@ export class FakePolis implements PolisClient {
     }
     return Promise.resolve({
       id: organizationId,
+      name: `Organization ${organizationId.slice(0, 8)}`,
       status: this.suspended.has(organizationId) ? 'suspended' : 'active',
     });
   }

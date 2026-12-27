@@ -12,7 +12,12 @@ export type DomainErrorCode =
   | 'INSTALLATION_NOT_ACTIVE'
   | 'REPOSITORY_UNAVAILABLE'
   | 'REPOSITORY_ALREADY_LINKED'
-  | 'REPOSITORY_BLOB_TOO_LARGE';
+  | 'REPOSITORY_BLOB_TOO_LARGE'
+  | 'INSTALLATION_NOT_ORGANIZATION'
+  | 'GITHUB_PERMISSION_MISSING'
+  | 'REPOSITORY_NAME_TAKEN'
+  | 'REPOSITORY_NOT_COVERED'
+  | 'IDEMPOTENCY_KEY_REUSED';
 
 /**
  * Problem details for a business-rule violation.
@@ -96,6 +101,18 @@ export type RepositoryResponse = {
   status: RepositoryStatus;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+export type NewRepositoryRequest = {
+  /**
+   * The repository's name in the organization (GitHub's characters; not `.` or `..`).
+   */
+  name: string;
+  description?: string;
+  /**
+   * Private unless asked otherwise.
+   */
+  private?: boolean;
 };
 
 export type RepositoryPage = PageMeta & {
@@ -595,6 +612,74 @@ export type SyncInstallationResponses = {
 
 export type SyncInstallationResponse =
   SyncInstallationResponses[keyof SyncInstallationResponses];
+
+export type CreateRepositoryData = {
+  body: NewRepositoryRequest;
+  headers: {
+    'Idempotency-Key': string;
+  };
+  path: {
+    organizationId: string;
+    installationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/installations/{installationId}/repositories';
+};
+
+export type CreateRepositoryErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type CreateRepositoryError =
+  CreateRepositoryErrors[keyof CreateRepositoryErrors];
+
+export type CreateRepositoryResponses = {
+  /**
+   * Already created with this `Idempotency-Key`
+   */
+  200: RepositoryResponse;
+  /**
+   * Created
+   */
+  201: RepositoryResponse;
+};
+
+export type CreateRepositoryResponse =
+  CreateRepositoryResponses[keyof CreateRepositoryResponses];
 
 export type ListRepositoriesData = {
   body?: never;

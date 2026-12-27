@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "New Laravel feature (task template)",
+  "type": "object",
+  "properties": {
+    "appName": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60,
+      "description": "The application's name, in the template's name and the tasks' titles."
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "default": "App",
+      "description": "The application's root PHP namespace, passed to the feature's scaffold."
+    }
+  },
+  "required": ["appName"],
+  "additionalProperties": false
+}

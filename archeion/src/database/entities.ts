@@ -7,6 +7,7 @@ import {
 
 import {
   CatalogItemEntity,
+  CatalogShareEntity,
   CatalogVersionEntity,
   SharedPackageEntity,
 } from '@archeion/catalog';
@@ -21,5 +22,6 @@ export const entities = [
   CatalogItemEntity,
   CatalogVersionEntity,
   SharedPackageEntity,
+  CatalogShareEntity,
   ProvisioningPlanEntity,
 ];

@@ -7,13 +7,16 @@ import { SecretStore, SecretStoreUnavailableError } from '@proxenos/core';
 import {
   GitHubApp,
   GitHubNotConfiguredError,
+  GitHubPermissionMissingError,
   GitHubUnavailableError,
   RepositoryBlobTooLargeError,
+  RepositoryNameTakenError,
   type GitHubFileTree,
   type GitHubInstallation,
   type GitHubPermissions,
   type GitHubRepositoryRef,
   type GitHubRepository,
+  type NewGitHubRepository,
   type RepositoryPermission,
 } from './github-app.js';
 import { isValidWebhookSignature } from './webhook-signature.js';
@@ -189,6 +192,69 @@ export class HttpGitHubApp extends GitHubApp {
       repository_ids: [Number(repositoryId)],
       permissions,
     });
+  }
+
+  async createRepository(
+    installationId: string,
+    owner: string,
+    repository: NewGitHubRepository,
+  ): Promise<GitHubRepository> {
+    const { token } = await this.installationToken(installationId, {
+      permissions: { administration: 'write', metadata: 'read' },
+    });
+    const response = await this.api(
+      `/orgs/${encodeURIComponent(owner)}/repos`,
+      `Bearer ${token}`,
+      {
+        method: 'POST',
+        body: {
+          name: repository.name,
+          description: repository.description || undefined,
+          private: repository.private,
+          // A first commit, so the default branch exists for tasks.
+          auto_init: true,
+        },
+        allow403: true,
+        allow422: true,
+      },
+    );
+    if (response.status === 403) {
+      throw new GitHubPermissionMissingError(
+        `create repositories in ${owner} (administration: write)`,
+      );
+    }
+    if (response.status === 422) {
+      // GitHub's validation failure: the name exists, or isn't one it takes.
+      const body = (await this.json(response)) as {
+        errors?: { field?: string; message?: string }[];
+      };
+      if (
+        body.errors?.some((error) =>
+          /already exists/i.test(error.message ?? ''),
+        )
+      ) {
+        throw new RepositoryNameTakenError(`${owner}/${repository.name}`);
+      }
+      throw new GitHubUnavailableError(
+        `GitHub refused the repository ${owner}/${repository.name}: ${JSON.stringify(body.errors ?? [])}`,
+      );
+    }
+    return toRepository(await this.json(response));
+  }
+
+  async repository(
+    installationId: string,
+    fullName: string,
+  ): Promise<GitHubRepository | null> {
+    const { token } = await this.installationToken(installationId, {
+      permissions: { metadata: 'read' },
+    });
+    const response = await this.api(repoPath(fullName), `Bearer ${token}`, {
+      allow404: true,
+    });
+    return response.status === 404
+      ? null
+      : toRepository(await this.json(response));
   }
 
   async botIdentity(): Promise<{ name: string; email: string }> {
@@ -429,6 +495,8 @@ export class HttpGitHubApp extends GitHubApp {
       body?: unknown;
       allow404?: boolean;
       allow409?: boolean;
+      allow403?: boolean;
+      allow422?: boolean;
     } = {},
   ): Promise<Response> {
     return this.request(
@@ -445,6 +513,8 @@ export class HttpGitHubApp extends GitHubApp {
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
         allow404: init.allow404,
         allow409: init.allow409,
+        allow403: init.allow403,
+        allow422: init.allow422,
       },
     );
   }
@@ -457,6 +527,7 @@ export class HttpGitHubApp extends GitHubApp {
       body?: string;
       allow404?: boolean;
       allow409?: boolean;
+      allow403?: boolean;
       allow422?: boolean;
     },
   ): Promise<Response> {
@@ -480,6 +551,7 @@ export class HttpGitHubApp extends GitHubApp {
     const allowed =
       (init.allow404 && response.status === 404) ||
       (init.allow409 && response.status === 409) ||
+      (init.allow403 && response.status === 403) ||
       (init.allow422 && response.status === 422);
     if (!response.ok && !allowed) {
       throw new GitHubUnavailableError(
@@ -524,3 +596,19 @@ const PERMISSIONS: RepositoryPermission[] = [
 
 /** So `new URL('x', base)` keeps a base path (GitHub Enterprise's `/api/v3`). */
 const withSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
+
+/** GitHub's repository as Proxenos keeps it. */
+function toRepository(value: unknown): GitHubRepository {
+  const repository = value as {
+    id: number;
+    full_name: string;
+    default_branch: string;
+    private: boolean;
+  };
+  return {
+    id: String(repository.id),
+    fullName: repository.full_name,
+    defaultBranch: repository.default_branch,
+    private: repository.private,
+  };
+}

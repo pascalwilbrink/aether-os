@@ -9,6 +9,9 @@ import type {
   TDataShape,
 } from './client/index.js';
 import type {
+  AcceptCatalogShareData,
+  AcceptCatalogShareErrors,
+  AcceptCatalogShareResponses,
   ArchiveStarterKitData,
   ArchiveStarterKitErrors,
   ArchiveStarterKitResponses,
@@ -33,12 +36,21 @@ import type {
   CreateTemplateVersionData,
   CreateTemplateVersionErrors,
   CreateTemplateVersionResponses,
+  DeclineCatalogShareData,
+  DeclineCatalogShareErrors,
+  DeclineCatalogShareResponses,
   DeprecateStarterKitVersionData,
   DeprecateStarterKitVersionErrors,
   DeprecateStarterKitVersionResponses,
   DeprecateTemplateVersionData,
   DeprecateTemplateVersionErrors,
   DeprecateTemplateVersionResponses,
+  GetCatalogShareData,
+  GetCatalogShareErrors,
+  GetCatalogShareResponses,
+  GetCatalogShareVersionData,
+  GetCatalogShareVersionErrors,
+  GetCatalogShareVersionResponses,
   GetProvisioningPlanData,
   GetProvisioningPlanErrors,
   GetProvisioningPlanResponses,
@@ -72,6 +84,12 @@ import type {
   GetTemplateVersionPackageErrors,
   GetTemplateVersionPackageResponses,
   GetTemplateVersionResponses,
+  ListCatalogSharesData,
+  ListCatalogSharesErrors,
+  ListCatalogSharesResponses,
+  ListCatalogShareVersionsData,
+  ListCatalogShareVersionsErrors,
+  ListCatalogShareVersionsResponses,
   ListProvisioningPlansData,
   ListProvisioningPlansErrors,
   ListProvisioningPlansResponses,
@@ -89,12 +107,18 @@ import type {
   ListSharedTemplateVersionsResponses,
   ListStarterKitsData,
   ListStarterKitsErrors,
+  ListStarterKitSharesData,
+  ListStarterKitSharesErrors,
+  ListStarterKitSharesResponses,
   ListStarterKitsResponses,
   ListStarterKitVersionsData,
   ListStarterKitVersionsErrors,
   ListStarterKitVersionsResponses,
   ListTemplatesData,
   ListTemplatesErrors,
+  ListTemplateSharesData,
+  ListTemplateSharesErrors,
+  ListTemplateSharesResponses,
   ListTemplatesResponses,
   ListTemplateVersionsData,
   ListTemplateVersionsErrors,
@@ -108,6 +132,18 @@ import type {
   RenderVersionData,
   RenderVersionErrors,
   RenderVersionResponses,
+  RevokeStarterKitShareData,
+  RevokeStarterKitShareErrors,
+  RevokeStarterKitShareResponses,
+  RevokeTemplateShareData,
+  RevokeTemplateShareErrors,
+  RevokeTemplateShareResponses,
+  ShareStarterKitData,
+  ShareStarterKitErrors,
+  ShareStarterKitResponses,
+  ShareTemplateData,
+  ShareTemplateErrors,
+  ShareTemplateResponses,
   UpdateStarterKitData,
   UpdateStarterKitErrors,
   UpdateStarterKitResponses,
@@ -674,6 +710,279 @@ export const getStarterKitVersionPackage = <
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/versions/{versionId}/package',
+    ...options,
+  });
+
+/**
+ * Its shares, newest first, revoked ones included.
+ */
+export const listTemplateShares = <ThrowOnError extends boolean = false>(
+  options: Options<ListTemplateSharesData, ThrowOnError>,
+): RequestResult<
+  ListTemplateSharesResponses,
+  ListTemplateSharesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListTemplateSharesResponses,
+    ListTemplateSharesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/templates/{templateId}/shares',
+    ...options,
+  });
+
+/**
+ * Offers the template to another organization (`../docs/archeion.md`,
+ * Sharing between organizations): a share, `offered`, until that
+ * organization accepts or declines it. The template must be active
+ * (`CATALOG_ARCHIVED`); the organization one Polis knows (`404`), not
+ * this one (`400`). Offering again returns the share as it is, a
+ * revoked one reopened as `offered` (`201`).
+ *
+ */
+export const shareTemplate = <ThrowOnError extends boolean = false>(
+  options: Options<ShareTemplateData, ThrowOnError>,
+): RequestResult<ShareTemplateResponses, ShareTemplateErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    ShareTemplateResponses,
+    ShareTemplateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/templates/{templateId}/shares',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ends the share, whatever its status: the other organization no
+ * longer sees the template or composes its versions. Revoking a revoked
+ * one returns it unchanged.
+ *
+ */
+export const revokeTemplateShare = <ThrowOnError extends boolean = false>(
+  options: Options<RevokeTemplateShareData, ThrowOnError>,
+): RequestResult<
+  RevokeTemplateShareResponses,
+  RevokeTemplateShareErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RevokeTemplateShareResponses,
+    RevokeTemplateShareErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/templates/{templateId}/shares/{shareId}/revoke',
+    ...options,
+  });
+
+/**
+ * Its shares, newest first, revoked ones included.
+ */
+export const listStarterKitShares = <ThrowOnError extends boolean = false>(
+  options: Options<ListStarterKitSharesData, ThrowOnError>,
+): RequestResult<
+  ListStarterKitSharesResponses,
+  ListStarterKitSharesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListStarterKitSharesResponses,
+    ListStarterKitSharesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares',
+    ...options,
+  });
+
+/**
+ * Offers the starter kit to another organization (`../docs/archeion.md`,
+ * Sharing between organizations): a share, `offered`, until that
+ * organization accepts or declines it. The starter kit must be active
+ * (`CATALOG_ARCHIVED`); the organization one Polis knows (`404`), not
+ * this one (`400`). Offering again returns the share as it is, a
+ * revoked one reopened as `offered` (`201`).
+ *
+ */
+export const shareStarterKit = <ThrowOnError extends boolean = false>(
+  options: Options<ShareStarterKitData, ThrowOnError>,
+): RequestResult<
+  ShareStarterKitResponses,
+  ShareStarterKitErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ShareStarterKitResponses,
+    ShareStarterKitErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ends the share, whatever its status: the other organization no
+ * longer sees the starter kit or composes its versions. Revoking a revoked
+ * one returns it unchanged.
+ *
+ */
+export const revokeStarterKitShare = <ThrowOnError extends boolean = false>(
+  options: Options<RevokeStarterKitShareData, ThrowOnError>,
+): RequestResult<
+  RevokeStarterKitShareResponses,
+  RevokeStarterKitShareErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RevokeStarterKitShareResponses,
+    RevokeStarterKitShareErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/starter-kits/{starterKitId}/shares/{shareId}/revoke',
+    ...options,
+  });
+
+/**
+ * Templates and starter kits other organizations offered this one,
+ * newest first; revoked shares left out.
+ *
+ */
+export const listCatalogShares = <ThrowOnError extends boolean = false>(
+  options: Options<ListCatalogSharesData, ThrowOnError>,
+): RequestResult<
+  ListCatalogSharesResponses,
+  ListCatalogSharesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListCatalogSharesResponses,
+    ListCatalogSharesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/catalog-shares',
+    ...options,
+  });
+
+/**
+ * One offered to this organization (a revoked one is a 404).
+ */
+export const getCatalogShare = <ThrowOnError extends boolean = false>(
+  options: Options<GetCatalogShareData, ThrowOnError>,
+): RequestResult<
+  GetCatalogShareResponses,
+  GetCatalogShareErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetCatalogShareResponses,
+    GetCatalogShareErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}',
+    ...options,
+  });
+
+/**
+ * Accepts an offered (or declined) share: its versions compose here,
+ * and its name resolves after the organization's own items. Refused
+ * when another accepted share has the same kind and name
+ * (`CATALOG_SHARE_NAME_TAKEN`). Accepting an accepted one returns it.
+ *
+ */
+export const acceptCatalogShare = <ThrowOnError extends boolean = false>(
+  options: Options<AcceptCatalogShareData, ThrowOnError>,
+): RequestResult<
+  AcceptCatalogShareResponses,
+  AcceptCatalogShareErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AcceptCatalogShareResponses,
+    AcceptCatalogShareErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/accept',
+    ...options,
+  });
+
+/**
+ * Declines an offered share, or stops using an accepted one: its
+ * versions no longer compose here. Declining a declined one returns
+ * it.
+ *
+ */
+export const declineCatalogShare = <ThrowOnError extends boolean = false>(
+  options: Options<DeclineCatalogShareData, ThrowOnError>,
+): RequestResult<
+  DeclineCatalogShareResponses,
+  DeclineCatalogShareErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DeclineCatalogShareResponses,
+    DeclineCatalogShareErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/decline',
+    ...options,
+  });
+
+/**
+ * The shared item's published and deprecated versions, newest first,
+ * while the share is offered or accepted (declined: a 404).
+ *
+ */
+export const listCatalogShareVersions = <ThrowOnError extends boolean = false>(
+  options: Options<ListCatalogShareVersionsData, ThrowOnError>,
+): RequestResult<
+  ListCatalogShareVersionsResponses,
+  ListCatalogShareVersionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListCatalogShareVersionsResponses,
+    ListCatalogShareVersionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/versions',
+    ...options,
+  });
+
+/**
+ * One of them; a draft is a 404.
+ */
+export const getCatalogShareVersion = <ThrowOnError extends boolean = false>(
+  options: Options<GetCatalogShareVersionData, ThrowOnError>,
+): RequestResult<
+  GetCatalogShareVersionResponses,
+  GetCatalogShareVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetCatalogShareVersionResponses,
+    GetCatalogShareVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/catalog-shares/{shareId}/versions/{versionId}',
     ...options,
   });
 

@@ -56,7 +56,7 @@ export class HttpPolisClient extends PolisClient {
       return null;
     }
 
-    return { id: result.id, status: result.status };
+    return { id: result.id, name: result.name, status: result.status };
   }
 
   /**

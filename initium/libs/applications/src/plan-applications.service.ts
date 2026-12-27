@@ -17,6 +17,7 @@ import {
   isUniqueViolation,
   ProblemException,
   Transactional,
+  ValidationProblemException,
   type ApiTypes,
   type Page,
   type PageRequest,
@@ -31,7 +32,7 @@ import {
 
 import { PlanApplicationEntity } from './plan-application.entity.js';
 import { PlanApplicationsMapper } from './plan-applications.mapper.js';
-import { PlanGateway } from './plan-gateway.js';
+import { PlanGateway, type VersionedKind } from './plan-gateway.js';
 import {
   ApplicationPlanError,
   applicationSteps,
@@ -105,6 +106,17 @@ export class PlanApplicationsService {
     created: boolean;
   }> {
     assertMember(caller.principal, organizationId);
+    if (request.repositoryId && request.newRepository) {
+      throw new ValidationProblemException([
+        {
+          pointer: '/newRepository',
+          parameter: null,
+          code: 'INVALID',
+          detail:
+            'Either an existing repository (repositoryId) or a new one, not both.',
+        },
+      ]);
+    }
     const before = await this.applications.findOneBy({
       organizationId,
       planId: request.planId,
@@ -193,7 +205,9 @@ export class PlanApplicationsService {
     );
     // A setup task runs as a service account of its own, made (or taken
     // over) before the plan is applied.
-    const setup = plan.steps.find((step) => step.service === 'hephaestus');
+    const setup = plan.steps.find(
+      (step) => step.service === 'hephaestus' && step.type === 'task',
+    );
     const serviceAccountId = setup
       ? await this.gateway.setupAccount(
           caller.token,
@@ -208,6 +222,10 @@ export class PlanApplicationsService {
     const applied = await this.apply(organizationId, caller, {
       planId: plan.id,
       ...(serviceAccountId ? { serviceAccountId } : {}),
+      ...(request.repositoryId ? { repositoryId: request.repositoryId } : {}),
+      ...(request.newRepository
+        ? { newRepository: request.newRepository }
+        : {}),
     });
     let application = applied.application;
     // An earlier attempt's application goes on where it stopped.
@@ -227,6 +245,7 @@ export class PlanApplicationsService {
       planId: plan.id,
       planApplicationId: application.id,
       serviceAccountId: serviceAccountId ?? null,
+      repositoryId: application.repositoryId ?? null,
       setupTaskId: setup
         ? (application.steps.find((step) => step.key === setup.key)
             ?.resourceId ?? null)
@@ -315,6 +334,10 @@ export class PlanApplicationsService {
     const results = new Map<string, string>();
     const recordResult = (step: StepRecord) => {
       results.set(step.key, step.resourceId as string);
+      if (step.versionId) {
+        // An agent version pins a policy set's version by it.
+        results.set(resultKey(step.key, 'versionId'), step.versionId);
+      }
       if (step.service === 'agora' && step.type === 'skill') {
         // An agent version pins a skill by name.
         const { name } = filled(step.request, results) as { name: string };
@@ -467,6 +490,76 @@ export class PlanApplicationsService {
         );
         return;
       }
+      case 'hephaestus/task-template': {
+        step.resourceId = await this.gateway.createTaskTemplate(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          request,
+        );
+        return;
+      }
+      case 'ergon/work-template': {
+        step.resourceId = await this.gateway.createWorkTemplate(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          request,
+        );
+        return;
+      }
+      case 'agora/council':
+      case 'kairos/workflow':
+      case 'themis/policy-set': {
+        const { version, ...body } = request as {
+          version?: Record<string, unknown>;
+        };
+        await this.versioned(
+          entity,
+          step,
+          { principal, token },
+          step.type as VersionedKind,
+          projectId,
+          body,
+          version,
+        );
+        return;
+      }
+      case 'episteme/resource': {
+        const personId = await this.gateway.personOf(token, org, principal.sub);
+        if (!personId) {
+          throw new ApplicationError(
+            "You're not a person of the organization in Polis, so you can't be the knowledge resource's steward.",
+            'APPLICATION_INVALID',
+          );
+        }
+        step.resourceId = await this.gateway.createKnowledgeResource(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          { ...request, stewards: [{ role: 'owner', personId }] },
+        );
+        return;
+      }
+      case 'proxenos/repository': {
+        const { installationId, ...repository } = request as {
+          installationId: string;
+          name: string;
+          description?: string;
+          private?: boolean;
+        };
+        step.resourceId = await this.gateway.createRepository(
+          token,
+          org,
+          installationId,
+          repository,
+          `plan-application:${entity.id}:${step.key}`,
+        );
+        return;
+      }
       case 'proxenos/repository-link': {
         step.resourceId = await this.gateway.linkRepository(
           token,
@@ -482,6 +575,53 @@ export class PlanApplicationsService {
           'APPLICATION_INVALID',
         );
     }
+  }
+
+  /**
+   * A council, workflow or policy set, then its first version, published:
+   * each recorded as it comes back, so a resume goes on from there.
+   */
+  private async versioned(
+    entity: PlanApplicationEntity,
+    step: StepRecord,
+    { principal, token }: Caller,
+    kind: VersionedKind,
+    projectId: string | null,
+    body: Record<string, unknown>,
+    version: Record<string, unknown> | undefined,
+  ): Promise<void> {
+    const org = entity.organizationId;
+    if (!step.resourceId) {
+      step.resourceId = await this.gateway.createVersioned(
+        token,
+        principal.sub,
+        org,
+        kind,
+        projectId,
+        body,
+      );
+      await this.record(entity);
+    }
+    if (!version) return;
+    if (!step.versionId) {
+      step.versionId = await this.gateway.createVersionOf(
+        token,
+        org,
+        kind,
+        projectId,
+        step.resourceId,
+        version,
+      );
+      await this.record(entity);
+    }
+    await this.gateway.publishVersionOf(
+      token,
+      org,
+      kind,
+      projectId,
+      step.resourceId,
+      step.versionId,
+    );
   }
 
   /**

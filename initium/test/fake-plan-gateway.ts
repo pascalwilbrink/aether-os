@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto';
 
 import { NotFoundException } from '@nestjs/common';
 
-import type { PlanGateway, ProvisioningPlan } from '@initium/applications';
+import type {
+  PlanGateway,
+  ProvisioningPlan,
+  VersionedKind,
+} from '@initium/applications';
 import { ProblemException, type ArcheionApi } from '@initium/core';
 
 type Method = Exclude<keyof PlanGateway, 'plan'>;
@@ -30,6 +34,11 @@ export class FakePlanGateway implements PlanGateway {
   >();
   readonly links: { id: string; projectId: string; repositoryId: string }[] =
     [];
+  /** Repositories `createRepository` made, by idempotency key. */
+  readonly repositories = new Map<
+    string,
+    { id: string; installationId: string; name: string; private?: boolean }
+  >();
   readonly roles: {
     id: string;
     projectId: string;
@@ -42,9 +51,39 @@ export class FakePlanGateway implements PlanGateway {
     createdBy: string;
     body: Record<string, unknown>;
   }[] = [];
+  /** Task templates (Hephaestus) and work templates (Ergon) made. */
+  readonly templates: {
+    id: string;
+    kind: 'task' | 'work';
+    projectId: string;
+    createdBy: string;
+    body: Record<string, unknown>;
+  }[] = [];
   readonly skills: {
     id: string;
     name: string;
+    createdBy: string;
+    body: Record<string, unknown>;
+  }[] = [];
+  /** Councils, workflows and policy sets made, and their versions. */
+  readonly versioned: {
+    id: string;
+    kind: VersionedKind;
+    projectId: string | null;
+    createdBy: string;
+    body: Record<string, unknown>;
+    versions: {
+      id: string;
+      body: Record<string, unknown>;
+      published: boolean;
+    }[];
+  }[] = [];
+  /** Polis's persons by Pistis user. */
+  readonly persons = new Map<string, string>();
+  /** Knowledge resources made in Episteme. */
+  readonly knowledge: {
+    id: string;
+    projectId: string;
     createdBy: string;
     body: Record<string, unknown>;
   }[] = [];
@@ -267,6 +306,27 @@ export class FakePlanGateway implements PlanGateway {
     });
   }
 
+  createRepository(
+    token: string,
+    _organizationId: string,
+    installationId: string,
+    repository: { name: string; description?: string; private?: boolean },
+    idempotencyKey: string,
+  ): Promise<string> {
+    return this.run('createRepository', token, () => {
+      const existing = this.repositories.get(idempotencyKey);
+      if (existing) return existing.id;
+      const made = {
+        id: randomUUID(),
+        installationId,
+        name: repository.name,
+        private: repository.private,
+      };
+      this.repositories.set(idempotencyKey, made);
+      return made.id;
+    });
+  }
+
   linkRepository(
     token: string,
     _organizationId: string,
@@ -322,6 +382,157 @@ export class FakePlanGateway implements PlanGateway {
       this.automations.push(made);
       return made.id;
     });
+  }
+
+  createTaskTemplate(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createTaskTemplate', token, () =>
+      this.template('task', principal, projectId, body),
+    );
+  }
+
+  createWorkTemplate(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createWorkTemplate', token, () =>
+      this.template('work', principal, projectId, body),
+    );
+  }
+
+  /** One with the name `principal` made in the project is taken over. */
+  private template(
+    kind: 'task' | 'work',
+    principal: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): string {
+    const existing = this.templates.find(
+      (t) =>
+        t.kind === kind &&
+        t.projectId === projectId &&
+        t.createdBy === principal &&
+        t.body.name === body.name,
+    );
+    if (existing) return existing.id;
+    const made = {
+      id: randomUUID(),
+      kind,
+      projectId,
+      createdBy: principal,
+      body,
+    };
+    this.templates.push(made);
+    return made.id;
+  }
+
+  createVersioned(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    kind: VersionedKind,
+    projectId: string | null,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createVersioned', token, () => {
+      const existing = this.versioned.find(
+        (v) =>
+          v.kind === kind &&
+          v.projectId === projectId &&
+          v.createdBy === principal &&
+          (kind === 'council'
+            ? v.body.key === body.key
+            : v.body.name === body.name),
+      );
+      if (existing) return existing.id;
+      const made = {
+        id: randomUUID(),
+        kind,
+        projectId,
+        createdBy: principal,
+        body,
+        versions: [],
+      };
+      this.versioned.push(made);
+      return made.id;
+    });
+  }
+
+  createVersionOf(
+    token: string,
+    _organizationId: string,
+    _kind: VersionedKind,
+    _projectId: string | null,
+    resourceId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createVersionOf', token, () => {
+      const version = { id: randomUUID(), body, published: false };
+      this.versionedById(resourceId).versions.push(version);
+      return version.id;
+    });
+  }
+
+  publishVersionOf(
+    token: string,
+    _organizationId: string,
+    _kind: VersionedKind,
+    _projectId: string | null,
+    resourceId: string,
+    versionId: string,
+  ): Promise<void> {
+    return this.run('publishVersionOf', token, () => {
+      const version = this.versionedById(resourceId).versions.find(
+        (v) => v.id === versionId,
+      );
+      if (!version) {
+        throw new ProblemException(404, 'HTTP_404', 'No such version');
+      }
+      version.published = true;
+    });
+  }
+
+  personOf(
+    token: string,
+    _organizationId: string,
+    userId: string,
+  ): Promise<string | null> {
+    return this.run('personOf', token, () => this.persons.get(userId) ?? null);
+  }
+
+  createKnowledgeResource(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createKnowledgeResource', token, () => {
+      const existing = this.knowledge.find(
+        (k) =>
+          k.projectId === projectId &&
+          k.createdBy === principal &&
+          k.body.title === body.title,
+      );
+      if (existing) return existing.id;
+      const made = { id: randomUUID(), projectId, createdBy: principal, body };
+      this.knowledge.push(made);
+      return made.id;
+    });
+  }
+
+  private versionedById(id: string) {
+    const found = this.versioned.find((v) => v.id === id);
+    if (!found) throw new ProblemException(404, 'HTTP_404', 'Not found');
+    return found;
   }
 
   private run<T>(method: Method, token: string, call: () => T): Promise<T> {

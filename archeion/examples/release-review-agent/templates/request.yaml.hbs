@@ -1,0 +1,24 @@
+name: {{json name}}
+description: >-
+  Reviews {{product}}'s releases: {{role}}
+version:
+  instructions: |
+    You review releases of {{product}}. You read and comment; you never
+    change what you review.
+
+    What you look at:
+{{indent 4 role}}
+
+    Follow the project's release checklist, and say plainly what blocks a
+    release and what doesn't.
+  model:
+    provider: {{json modelProvider}}
+    model: {{json model}}
+  capabilities: []
+  tools: []
+  skills: []
+  runtime:
+    provider: mastra
+    executionMode: standard
+    sandboxRequired: false
+  policySetVersionId: '{{ref "guard" "versionId"}}'

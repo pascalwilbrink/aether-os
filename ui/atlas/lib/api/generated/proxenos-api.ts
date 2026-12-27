@@ -138,6 +138,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/installations/{installationId}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                installationId: components["parameters"]["InstallationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Creates a repository on GitHub in the organization the installation
+         *     is on (`../docs/git.md`, New repositories), with a first commit
+         *     (GitHub's README) so it has a default branch, and records it as one
+         *     of the installation's repositories (`available`, announced with
+         *     `git.installation-changed`), ready to link to a project.
+         *
+         *     - Only an active installation on a GitHub organization
+         *       (`INSTALLATION_NOT_ORGANIZATION` on a personal account: a GitHub
+         *       App can't create repositories there), with the app granted
+         *       `administration: write` (`GITHUB_PERMISSION_MISSING`).
+         *     - `REPOSITORY_NAME_TAKEN` when the organization has the name already.
+         *     - `Idempotency-Key` required, per caller: the same key returns the
+         *       repository it created (`200`), also when GitHub's answer was lost
+         *       (the repository with that name, then, is taken over); the same
+         *       key with another installation or name is
+         *       `IDEMPOTENCY_KEY_REUSED`.
+         *     - `REPOSITORY_NOT_COVERED` when GitHub made it but the installation
+         *       doesn't cover it (its selection left it out): add it on GitHub,
+         *       then sync.
+         */
+        post: operations["createRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/repositories": {
         parameters: {
             query?: never;
@@ -341,7 +381,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INSTALLATION_NOT_ACTIVE" | "REPOSITORY_UNAVAILABLE" | "REPOSITORY_ALREADY_LINKED" | "REPOSITORY_BLOB_TOO_LARGE";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "INSTALLATION_NOT_ACTIVE" | "REPOSITORY_UNAVAILABLE" | "REPOSITORY_ALREADY_LINKED" | "REPOSITORY_BLOB_TOO_LARGE" | "INSTALLATION_NOT_ORGANIZATION" | "GITHUB_PERMISSION_MISSING" | "REPOSITORY_NAME_TAKEN" | "REPOSITORY_NOT_COVERED" | "IDEMPOTENCY_KEY_REUSED";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -417,6 +457,17 @@ export interface components {
             status: components["schemas"]["RepositoryStatus"];
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
+        };
+        NewRepositoryRequest: {
+            /** @description The repository's name in the organization (GitHub's characters; not `.` or `..`). */
+            name: string;
+            /** @default  */
+            description: string;
+            /**
+             * @description Private unless asked otherwise.
+             * @default true
+             */
+            private: boolean;
         };
         RepositoryPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["RepositoryResponse"][];
@@ -807,6 +858,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstallationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createRepository: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                installationId: components["parameters"]["InstallationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Already created with this `Idempotency-Key` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

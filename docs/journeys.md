@@ -480,4 +480,4 @@ sequenceDiagram
     Note over Heph: the setup task runs as in journey 11
 ```
 
-**Not built yet:** teams and automations in a plan, Kerykes telling the person when an application stops, Initium's onboarding offering starter kits, repositories created by Proxenos; the whole flow in `../e2e/` covers it without a repository.
+**Since built:** teams and automations in a plan, Kerykes telling the person when an application stops, Initium's onboarding offering starter kits (with a GitHub step before the project, so its kit can have a repository), repositories created by Proxenos. The whole flow in `../e2e/` covers it without a repository.

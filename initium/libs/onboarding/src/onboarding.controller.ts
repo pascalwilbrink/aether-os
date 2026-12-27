@@ -25,6 +25,7 @@ import {
 import {
   InvitationsStepRequest,
   ListOnboardingsQuery,
+  GitHubStepRequest,
   ModelKeyStepRequest,
   OnboardingPage,
   OnboardingParams,
@@ -136,6 +137,22 @@ export class OnboardingController {
     @Body() body: ModelKeyStepRequest,
   ) {
     return this.onboardings.modelKey(
+      onboardingId,
+      caller(principal, authorization),
+      body,
+    );
+  }
+
+  @Post(':onboardingId/github')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(OnboardingResponse)
+  github(
+    @Param() { onboardingId }: OnboardingParams,
+    @CurrentPrincipal() principal: Principal,
+    @Headers('authorization') authorization: string,
+    @Body() body: GitHubStepRequest,
+  ) {
+    return this.onboardings.github(
       onboardingId,
       caller(principal, authorization),
       body,

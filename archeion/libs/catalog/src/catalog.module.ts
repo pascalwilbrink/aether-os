@@ -5,6 +5,15 @@ import { PackagesModule } from '@archeion/packages';
 import { TenancyModule } from '@archeion/tenancy';
 
 import { CatalogItemEntity } from './catalog-item.entity.js';
+import { CatalogShareRecords } from './catalog-share-records.service.js';
+import { CatalogShareEntity } from './catalog-share.entity.js';
+import { CatalogShareMapper } from './catalog-share.mapper.js';
+import {
+  CatalogSharesController,
+  StarterKitSharesController,
+  TemplateSharesController,
+} from './catalog-shares.controller.js';
+import { CatalogSharesService } from './catalog-shares.service.js';
 import { CatalogPackages } from './catalog-packages.service.js';
 import { CatalogVersionEntity } from './catalog-version.entity.js';
 import { CatalogVersionsService } from './catalog-versions.service.js';
@@ -29,6 +38,7 @@ import { ValidationsController } from './validations.controller.js';
       CatalogItemEntity,
       CatalogVersionEntity,
       SharedPackageEntity,
+      CatalogShareEntity,
     ]),
     TenancyModule,
     PackagesModule,
@@ -40,6 +50,9 @@ import { ValidationsController } from './validations.controller.js';
     CompositionsController,
     SharedTemplatesController,
     SharedStarterKitsController,
+    TemplateSharesController,
+    StarterKitSharesController,
+    CatalogSharesController,
   ],
   providers: [
     CatalogService,
@@ -48,6 +61,9 @@ import { ValidationsController } from './validations.controller.js';
     CompositionsService,
     CatalogPackages,
     SharedCatalogLoader,
+    CatalogShareRecords,
+    CatalogShareMapper,
+    CatalogSharesService,
   ],
   exports: [CatalogService, CatalogVersionsService, CompositionsService],
 })

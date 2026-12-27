@@ -129,10 +129,18 @@ describe('the examples', () => {
     expect(names).toEqual([
       'laravel-application',
       'laravel-feature',
+      'laravel-feature-task',
+      'laravel-project',
       'project-agent',
       'project-agent-agent',
       'project-agent-automation',
       'project-agent-skill',
+      'release-review',
+      'release-review-agent',
+      'release-review-checklist',
+      'release-review-council',
+      'release-review-policy',
+      'release-review-workflow',
       'setup-agent',
       'slidev-presentation',
     ]);
@@ -353,6 +361,86 @@ describe('the examples', () => {
         "Starts Research assistant on the work it's made responsible for in this project.",
       trigger: { type: 'ergon.work-assigned', agentId: '$ref:steps.agent.id' },
       action: {},
+    });
+  });
+
+  it('laravel-project writes the skeleton and makes a task template whose tasks start from laravel-feature', async () => {
+    const composed = await resources('laravel-project', {
+      appName: 'Invoicing',
+      namespace: 'Billing',
+    });
+    expect(composed.files.map((file) => file.path)).toContain('composer.json');
+    expect(
+      composed.resources.map((r) => [r.key, r.service, r.type, r.dependsOn]),
+    ).toEqual([['features', 'hephaestus', 'task-template', []]]);
+    const [template] = composed.resources.map((r) => r.request);
+    expect(template).toMatchObject({
+      name: 'New feature in Invoicing',
+      title: 'Add {{feature}} to Invoicing',
+      inputs: [{ name: 'feature' }, { name: 'details' }],
+      scaffold: {
+        ref: 'template:laravel-feature@^1',
+        parameters: { feature: '{{feature}}', namespace: 'Billing' },
+      },
+    });
+    expect(template.instructions).toContain(
+      'Implement the feature {{feature}} in the Laravel application Invoicing.',
+    );
+  });
+
+  it('release-review makes guardrails, agents pinning them, a council, a checklist and a workflow', async () => {
+    const composed = await resources('release-review', {
+      product: 'Invoicing',
+      modelProvider: 'anthropic',
+      model: 'a-model',
+    });
+    expect(composed.files).toEqual([]);
+    expect(
+      composed.resources.map((r) => [r.key, r.service, r.type, r.dependsOn]),
+    ).toEqual([
+      ['guard', 'themis', 'policy-set', []],
+      ['lead', 'agora', 'agent', ['guard']],
+      ['reviewer', 'agora', 'agent', ['guard']],
+      ['council', 'agora', 'council', ['lead', 'reviewer']],
+      ['checklist', 'episteme', 'resource', []],
+      ['workflow', 'kairos', 'workflow', ['reviewer']],
+    ]);
+    const request = (key: string) =>
+      composed.resources.find((r) => r.key === key)!.request;
+    expect(request('guard')).toMatchObject({
+      name: 'Invoicing release review',
+      scope: 'agent',
+      version: {
+        params: { denied: ['execute_command', 'write_file', 'delete_file'] },
+      },
+    });
+    expect(request('lead')).toMatchObject({
+      name: 'Invoicing release lead',
+      version: { policySetVersionId: '$ref:steps.guard.versionId' },
+    });
+    expect(request('council')).toMatchObject({
+      key: 'invoicing-release-review',
+      version: {
+        facilitator: { agentId: '$ref:steps.lead.id' },
+        members: [{ agentId: '$ref:steps.reviewer.id' }],
+      },
+    });
+    expect(request('checklist')).toMatchObject({
+      knowledgeType: 'procedure',
+      title: 'Invoicing release checklist',
+    });
+    expect(request('checklist')).not.toHaveProperty('stewards');
+    expect(request('workflow')).toMatchObject({
+      name: 'Review a release of Invoicing',
+      version: {
+        definition: {
+          start: 'review',
+          steps: {
+            review: { task: { agentId: '$ref:steps.reviewer.id' } },
+            approve: { type: 'approval', timeout: 'P7D' },
+          },
+        },
+      },
     });
   });
 

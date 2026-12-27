@@ -7,6 +7,7 @@ import { asPerson, client, createApp } from './app.js';
 import type { FakeKairos } from './fake-kairos.js';
 import type { FakePlanGateway } from './fake-plan-gateway.js';
 import type { FakePolis } from './fake-polis.js';
+import type { FakeProxenos } from './fake-proxenos.js';
 import type { FakePylon } from './fake-pylon.js';
 import { outboxEvents } from './outbox.js';
 import { tokens } from './tokens.js';
@@ -17,10 +18,11 @@ describe('Onboarding (e2e)', () => {
   let pylon: FakePylon;
   let kairos: FakeKairos;
   let owners: FakePlanGateway;
+  let proxenos: FakeProxenos;
   const OLGA = uuidv7();
 
   beforeEach(async () => {
-    ({ app, polis, pylon, kairos, owners } = await createApp());
+    ({ app, polis, pylon, kairos, owners, proxenos } = await createApp());
   });
 
   afterEach(async () => {
@@ -135,6 +137,8 @@ describe('Onboarding (e2e)', () => {
       'onboarding.step-finished',
       'onboarding.step-finished',
       'onboarding.step-finished',
+      'onboarding.step-finished',
+      // The GitHub step, skipped when completing.
       'onboarding.step-finished',
       'onboarding.completed',
     ]);
@@ -265,6 +269,7 @@ describe('Onboarding (e2e)', () => {
         planApplicationId: expect.any(String),
         serviceAccountId: null,
         setupTaskId: null,
+        repositoryId: null,
       },
     });
     // No setup task: no service account.
@@ -386,9 +391,67 @@ describe('Onboarding (e2e)', () => {
       planApplicationId: expect.any(String),
       serviceAccountId: account.id,
       setupTaskId: task.id,
+      repositoryId: null,
     });
     // No kit automation: the onboarding's own one is made.
     expect(kairos.automations).toHaveLength(1);
+  });
+
+  it('gives the kit’s project a new repository in the GitHub organization chosen', async () => {
+    const olga = await asPerson(app, OLGA);
+    const { id } = (await olga.post('/v1/onboardings').expect(201)).body as {
+      id: string;
+    };
+    const orgId = (
+      await olga
+        .post(`/v1/onboardings/${id}/organization`)
+        .send({ name: 'Acme', slug: 'acme' })
+        .expect(200)
+    ).body.organizationId as string;
+    const owner = await asPerson(app, OLGA, orgId);
+    const installationId = uuidv7();
+    proxenos.add(orgId, {
+      id: installationId,
+      status: 'active',
+      account: { login: 'acme-gh', type: 'Organization' },
+    });
+
+    const kit = uuidv7();
+    owners.kitSteps.set(kit, []);
+    const body = {
+      name: 'Site',
+      slug: 'site',
+      starterKit: {
+        versionId: kit,
+        newRepository: { name: 'site', private: true },
+      },
+    };
+    // The installation comes first.
+    await owner.post(`/v1/onboardings/${id}/project`).send(body).expect(400);
+    const chosen = await owner
+      .post(`/v1/onboardings/${id}/github`)
+      .send({ installationId })
+      .expect(200);
+    expect(chosen.body.steps.github).toEqual({
+      status: 'done',
+      installationId,
+      account: 'acme-gh',
+      accountType: 'Organization',
+    });
+    expect(chosen.body.nextStep).toBe('structure');
+
+    const done = await owner
+      .post(`/v1/onboardings/${id}/project`)
+      .send(body)
+      .expect(200);
+    const [made] = [...owners.repositories.values()];
+    expect(made).toMatchObject({ installationId, name: 'site', private: true });
+    const [link] = owners.links;
+    expect(link).toMatchObject({
+      repositoryId: made.id,
+      projectId: done.body.steps.project.projectId,
+    });
+    expect(done.body.steps.project.starterKit.repositoryId).toBe(made.id);
   });
 
   it('keeps onboardings to the person, and to people', async () => {

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Release reviews",
+  "type": "object",
+  "properties": {
+    "product": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What's released, e.g. Invoicing."
+    },
+    "modelProvider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The provider of the model the agents run on (Pylon's catalogue)."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The model the agents run on (Pylon's catalogue)."
+    }
+  },
+  "required": [
+    "product",
+    "modelProvider",
+    "model"
+  ],
+  "additionalProperties": false
+}

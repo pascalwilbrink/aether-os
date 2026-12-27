@@ -1,4 +1,4 @@
-import { PROJECT_RESOURCES, type ApiTypes } from '@archeion/core';
+import { inPlanProject, type ApiTypes } from '@archeion/core';
 import type { Composition } from '@archeion/composition';
 import type { PackageProblem } from '@archeion/packages';
 
@@ -128,8 +128,11 @@ export function buildPlan(
     });
   }
   for (const resource of resources) {
-    const inProject =
-      PROJECT_RESOURCES[resource.service]?.includes(resource.type) ?? false;
+    const inProject = inPlanProject(
+      resource.service,
+      resource.type,
+      resource.request,
+    );
     const projectId = inProject
       ? projectFor(`${resource.service} ${resource.type}s`)
       : null;

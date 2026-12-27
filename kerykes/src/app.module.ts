@@ -62,6 +62,9 @@ export const EPISTEME_SUBSCRIPTIONS = [
 /** Initium's events that need people: a plan application that stopped (docs/archeion.md). */
 export const INITIUM_SUBSCRIPTIONS = ['plan-application.stopped'] as const;
 
+/** Archeion's events that need people: a template or starter kit offered by another organization (docs/archeion.md, Sharing between organizations). */
+export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
+
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
   imports: [
@@ -78,7 +81,7 @@ export const INITIUM_SUBSCRIPTIONS = ['plan-application.stopped'] as const;
       ],
     }),
     // Consumes Polis's, Hephaestus's, Pylon's, Ergon's, Kairos's and
-    // Episteme's and Initium's events (kerykes.<producer>-events: inbox, retries,
+    // Episteme's, Initium's and Archeion's events (kerykes.<producer>-events: inbox, retries,
     // dead-lettering). Kerykes publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
@@ -91,6 +94,7 @@ export const INITIUM_SUBSCRIPTIONS = ['plan-application.stopped'] as const;
         kairos: KAIROS_SUBSCRIPTIONS,
         episteme: EPISTEME_SUBSCRIPTIONS,
         initium: INITIUM_SUBSCRIPTIONS,
+        archeion: ARCHEION_SUBSCRIPTIONS,
       },
       rabbitmq: {
         inject: [ConfigService],

@@ -3,7 +3,15 @@ import type { ProvisioningPlan } from './plan-gateway.js';
 /** What an application does at one step, and how far it got. */
 export interface StepRecord {
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos';
+  service:
+    | 'polis'
+    | 'agora'
+    | 'hephaestus'
+    | 'proxenos'
+    | 'kairos'
+    | 'ergon'
+    | 'themis'
+    | 'episteme';
   type: string;
   /** The plan's request, `$ref:steps.<key>.id` still in it. */
   request: Record<string, unknown>;
@@ -11,7 +19,11 @@ export interface StepRecord {
   projectId: string | null;
   status: 'pending' | 'done' | 'failed';
   resourceId: string | null;
-  /** An agent's first version, once made (before it's published). */
+  /**
+   * The first version of an agent, council, workflow or policy set, once
+   * made (before it's published); a later step refers to it as
+   * `$ref:steps.<key>.versionId`.
+   */
   versionId: string | null;
   error: { status: number; code: string; detail: string } | null;
 }
@@ -24,9 +36,12 @@ const REF = /^\$ref:steps\.([^.]+(?:\.[^.]+)*)\.id$/;
 const FIELD_REF = /^\$ref:steps\.(.+)\.([A-Za-z][A-Za-z0-9_]*)$/;
 const APPLIED: Record<string, string[]> = {
   polis: ['department', 'team', 'project'],
-  agora: ['agent', 'skill'],
-  hephaestus: ['task'],
-  kairos: ['automation'],
+  agora: ['agent', 'skill', 'council'],
+  hephaestus: ['task', 'task-template'],
+  kairos: ['automation', 'workflow'],
+  ergon: ['work-template'],
+  themis: ['policy-set'],
+  episteme: ['resource'],
 };
 
 /** The step a value refers to, or null. */
@@ -36,7 +51,9 @@ export function referencedStep(value: unknown): string | null {
 
 /** The plan's project: the setup task's, the plan's own, or its only project step. */
 export function planProject(plan: ProvisioningPlan): string | null {
-  const setup = plan.steps.find((step) => step.service === 'hephaestus');
+  const setup = plan.steps.find(
+    (step) => step.service === 'hephaestus' && step.type === 'task',
+  );
   if (setup?.projectId) return setup.projectId;
   if (plan.projectId) return plan.projectId;
   const projects = plan.steps.filter(
@@ -48,16 +65,33 @@ export function planProject(plan: ProvisioningPlan): string | null {
 /** The role the setup task's service account gets in the project. */
 export const SETUP_PROJECT_ROLE = 'editor';
 
+/** The step creating `newRepository` on GitHub, through Proxenos. */
+export const NEW_REPOSITORY_KEY = 'newRepository';
+
+/** A repository for the plan's project that Proxenos creates. */
+export interface NewRepository {
+  installationId: string;
+  name: string;
+  description?: string;
+  private?: boolean;
+}
+
 /**
  * A plan's steps as an application applies them: every resource step; with
  * a setup task, an `access` step right after the plan's project (first, for
  * an existing project) giving its service account `editor` there, since a
  * task token needs a role in the task's project; and with `repositoryId` a
- * `repository` step after that, which the setup task then works in.
+ * `repository` step after that, which the setup task then works in. With
+ * `newRepository` instead, a `newRepository` step (Proxenos creating it on
+ * GitHub) comes first and the `repository` step links what it made.
  */
 export function applicationSteps(
   plan: ProvisioningPlan,
-  options: { serviceAccountId?: string; repositoryId?: string },
+  options: {
+    serviceAccountId?: string;
+    repositoryId?: string;
+    newRepository?: NewRepository;
+  },
 ): StepRecord[] {
   const record = (
     step: Pick<
@@ -88,7 +122,9 @@ export function applicationSteps(
       }),
     );
   }
-  const setup = steps.find((step) => step.service === 'hephaestus');
+  const setup = steps.find(
+    (step) => step.service === 'hephaestus' && step.type === 'task',
+  );
   if (setup && !options.serviceAccountId) {
     throw new ApplicationPlanError(
       'The plan has a setup task: name the service account it runs as (serviceAccountId).',
@@ -129,7 +165,7 @@ export function applicationSteps(
       }),
     );
   }
-  if (options.repositoryId) {
+  if (options.repositoryId || options.newRepository) {
     if (!project) {
       throw new ApplicationPlanError(
         'The plan makes no project and names none: there is nothing to link the repository to.',
@@ -137,17 +173,34 @@ export function applicationSteps(
     }
     reserved('repository', 'repository link');
     const at = afterProject() + (setup ? 1 : 0);
-    steps.splice(
-      at,
-      0,
-      record({
-        key: 'repository',
-        service: 'proxenos',
-        type: 'repository-link',
-        request: { repositoryId: options.repositoryId },
-        projectId: project,
-      }),
-    );
+    const link = record({
+      key: 'repository',
+      service: 'proxenos',
+      type: 'repository-link',
+      request: {
+        repositoryId: options.newRepository
+          ? `$ref:steps.${NEW_REPOSITORY_KEY}.id`
+          : options.repositoryId,
+      },
+      projectId: project,
+    });
+    if (options.newRepository) {
+      reserved(NEW_REPOSITORY_KEY, 'new repository');
+      steps.splice(
+        at,
+        0,
+        record({
+          key: NEW_REPOSITORY_KEY,
+          service: 'proxenos',
+          type: 'repository',
+          request: { ...options.newRepository },
+          projectId: null,
+        }),
+        link,
+      );
+    } else {
+      steps.splice(at, 0, link);
+    }
     if (setup) {
       setup.request = {
         ...setup.request,

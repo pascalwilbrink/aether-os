@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A release checklist",
+  "type": "object",
+  "properties": {
+    "product": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "What's released, e.g. Invoicing."
+    }
+  },
+  "required": [
+    "product"
+  ],
+  "additionalProperties": false
+}
