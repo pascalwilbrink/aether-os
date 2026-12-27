@@ -124,6 +124,29 @@ export interface OrganizationCreated {
 }
 
 /**
+ * Payload of `organization.deleted`.
+ */
+export interface OrganizationDeleted {
+  organizationId: string;
+}
+
+/**
+ * Payload of `organization.deletion-cancelled`.
+ */
+export interface OrganizationDeletionCancelled {
+  organizationId: string;
+  reason: string | null;
+}
+
+/**
+ * Payload of `organization.deletion-requested`.
+ */
+export interface OrganizationDeletionRequested {
+  organizationId: string;
+  deleteAfter: string;
+}
+
+/**
  * Payload of `organization.reactivated`.
  */
 export interface OrganizationReactivated {
@@ -137,6 +160,14 @@ export interface OrganizationReactivated {
 export interface OrganizationSuspended {
   organizationId: string;
   reason: string | null;
+}
+
+/**
+ * Payload of `person-account.deleted`.
+ */
+export interface PersonAccountDeleted {
+  personId: string;
+  userId: string;
 }
 
 /**
@@ -297,6 +328,14 @@ export interface ProjectCreated {
 }
 
 /**
+ * Payload of `project.deleted`.
+ */
+export interface ProjectDeleted {
+  organizationId: string;
+  projectId: string;
+}
+
+/**
  * Payload of `project.department-changed`.
  */
 export interface ProjectDepartmentChanged {
@@ -362,8 +401,12 @@ export interface PolisEventPayloads {
   'membership.role-changed': MembershipRoleChanged;
   'organization-settings.updated': OrganizationSettingsUpdated;
   'organization.created': OrganizationCreated;
+  'organization.deleted': OrganizationDeleted;
+  'organization.deletion-cancelled': OrganizationDeletionCancelled;
+  'organization.deletion-requested': OrganizationDeletionRequested;
   'organization.reactivated': OrganizationReactivated;
   'organization.suspended': OrganizationSuspended;
+  'person-account.deleted': PersonAccountDeleted;
   'person-invitation.accepted': PersonInvitationAccepted;
   'person-invitation.created': PersonInvitationCreated;
   'person-invitation.expired': PersonInvitationExpired;
@@ -376,6 +419,7 @@ export interface PolisEventPayloads {
   'project-membership.role-changed': ProjectMembershipRoleChanged;
   'project.archived': ProjectArchived;
   'project.created': ProjectCreated;
+  'project.deleted': ProjectDeleted;
   'project.department-changed': ProjectDepartmentChanged;
   'team-member.added': TeamMemberAdded;
   'team-member.removed': TeamMemberRemoved;
@@ -397,8 +441,12 @@ export const POLIS_EVENT_TYPES = [
   'membership.role-changed',
   'organization-settings.updated',
   'organization.created',
+  'organization.deleted',
+  'organization.deletion-cancelled',
+  'organization.deletion-requested',
   'organization.reactivated',
   'organization.suspended',
+  'person-account.deleted',
   'person-invitation.accepted',
   'person-invitation.created',
   'person-invitation.expired',
@@ -411,6 +459,7 @@ export const POLIS_EVENT_TYPES = [
   'project-membership.role-changed',
   'project.archived',
   'project.created',
+  'project.deleted',
   'project.department-changed',
   'team-member.added',
   'team-member.removed',

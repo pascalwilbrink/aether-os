@@ -12,6 +12,7 @@ import { WorkflowTaskCancellationEntity } from '../../libs/automations/src/workf
 import { WorkflowStepRunEntity } from '../../libs/automations/src/workflows/workflow-step-run.entity.js';
 import { WorkflowVersionEntity } from '../../libs/automations/src/workflows/workflow-version.entity.js';
 import { WorkflowEntity } from '../../libs/automations/src/workflows/workflow.entity.js';
+import { OrganizationStateEntity } from '../../libs/tenancy/src/organization-state.entity.js';
 
 /** Every entity, for the TypeORM CLI and the tests' schema check. */
 export const entities = [
@@ -22,6 +23,7 @@ export const entities = [
   WorkflowRunEntity,
   WorkflowStepRunEntity,
   WorkflowTaskCancellationEntity,
+  OrganizationStateEntity,
   OutboxMessageEntity,
   InboxMessageEntity,
   AccessChangeEntity,

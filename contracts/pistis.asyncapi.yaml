@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Pistis events
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Events Pistis publishes to the `pistis.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -55,6 +55,7 @@ channels:
       userUpdated: { $ref: "#/components/messages/userUpdated" }
       userDisabled: { $ref: "#/components/messages/userDisabled" }
       userEnabled: { $ref: "#/components/messages/userEnabled" }
+      userDeleted: { $ref: "#/components/messages/userDeleted" }
       serviceAccountCreated:
         { $ref: "#/components/messages/serviceAccountCreated" }
       serviceAccountDisabled:
@@ -75,6 +76,7 @@ operations:
       - $ref: "#/channels/pistisEvents/messages/userUpdated"
       - $ref: "#/channels/pistisEvents/messages/userDisabled"
       - $ref: "#/channels/pistisEvents/messages/userEnabled"
+      - $ref: "#/channels/pistisEvents/messages/userDeleted"
       - $ref: "#/channels/pistisEvents/messages/serviceAccountCreated"
       - $ref: "#/channels/pistisEvents/messages/serviceAccountDisabled"
       - $ref: "#/channels/pistisEvents/messages/serviceAccountEnabled"
@@ -126,6 +128,17 @@ components:
             properties:
               eventType: { const: user.enabled }
               payload: { $ref: "#/components/schemas/UserEnabled" }
+
+    userDeleted:
+      name: user.deleted
+      summary: "A user's account was erased (`docs/deletion.md`): only a tombstone is left in Pistis. No name or address. Polis removes their memberships and unlinks their persons; Kerykes deletes their notifications. Also re-sent for every erased user by `POST /v1/users/announce`."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: user.deleted }
+              payload: { $ref: "#/components/schemas/UserDeleted" }
 
     serviceAccountCreated:
       name: service-account.created
@@ -328,6 +341,14 @@ components:
         emailVerified:
           type: boolean
           description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+    UserDeleted:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          $ref: "#/components/schemas/Uuid"
+          description: The erased user's ID; never issued again.
     UserEnabled:
       type: object
       additionalProperties: false

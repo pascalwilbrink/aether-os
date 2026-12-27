@@ -17,7 +17,11 @@ import {
   ValidationProblemException,
 } from '@polis/core';
 import { OrganizationsService } from '@polis/organizations';
-import { UsersService, type UserSnapshot } from '@polis/users';
+import {
+  UsersService,
+  type UserDeletion,
+  type UserSnapshot,
+} from '@polis/users';
 
 import type { InvitationRequest } from './dto/invitation.request.js';
 import type { InvitationResponse } from './dto/invitation.response.js';
@@ -331,6 +335,32 @@ export class PersonsService {
   @OnDomainEvent('pistis.user.enabled')
   onUserEnabled(event: DomainEvent<UserSnapshot>): Promise<void> {
     return this.onUserChanged(event);
+  }
+
+  /**
+   * An erased account (`docs/deletion.md`): the persons linked to it are
+   * unlinked (`person.updated`) and kept, the organization's record of
+   * someone who worked there, and `person-account.deleted` lets Kerykes tell
+   * the organization's owners and admins, who delete the person or keep it.
+   */
+  @OnDomainEvent('pistis.user.deleted')
+  async onUserDeleted(event: DomainEvent<UserDeletion>): Promise<void> {
+    const userId = event.payload.userId;
+    const linked = await this.persons.find({
+      where: { userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const entity of linked) {
+      entity.userId = null;
+      await this.saveLinkChange(entity);
+      await this.events.emit({
+        eventType: 'person-account.deleted',
+        aggregateId: entity.id,
+        aggregateVersion: entity.version,
+        organizationId: entity.organizationId,
+        payload: { personId: entity.id, userId },
+      });
+    }
   }
 
   /**

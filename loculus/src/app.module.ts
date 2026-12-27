@@ -12,6 +12,9 @@ import {
   loculusConfigModule,
   serviceCheck,
   type Env,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@loculus/core';
 import { FilesModule } from '@loculus/files';
 
@@ -33,8 +36,10 @@ import { FilesModule } from '@loculus/files';
     // dead-lettering). Loculus publishes nothing yet.
     EventsModule.forRoot({
       service: 'loculus',
-      publish: [],
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      publish: [TENANT_PURGE_COMPLETED],
+      subscribe: {
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -45,6 +50,9 @@ import { FilesModule } from '@loculus/files';
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

@@ -12,6 +12,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@kerykes/core';
 import { MembershipsModule } from '@kerykes/memberships';
 import { NotificationsModule } from '@kerykes/notifications';
@@ -27,6 +30,8 @@ export const POLIS_SUBSCRIPTIONS = [
   'person-invitation.created',
   'person-invitation.accepted',
   'person-invitation.expired',
+  'person-account.deleted',
+  'organization.deletion-requested',
 ] as const;
 
 /** Hephaestus's events that need people (docs/notifications.md, Notifications). */
@@ -85,9 +90,15 @@ export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
     // dead-lettering). Kerykes publishes nothing yet.
     EventsModule.forRoot({
       service: 'kerykes',
-      publish: [],
+      publish: [TENANT_PURGE_COMPLETED],
       subscribe: {
-        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
+        polis: [
+          ...new Set([
+            ...POLIS_SUBSCRIPTIONS,
+            ...ACCESS_CHANGE_EVENTS,
+            ...TENANT_PURGE_SUBSCRIPTIONS,
+          ]),
+        ],
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
         pylon: PYLON_SUBSCRIPTIONS,
         ergon: ERGON_SUBSCRIPTIONS,
@@ -95,6 +106,8 @@ export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
         episteme: EPISTEME_SUBSCRIPTIONS,
         initium: INITIUM_SUBSCRIPTIONS,
         archeion: ARCHEION_SUBSCRIPTIONS,
+        // Erased accounts: their notifications and preferences go.
+        pistis: ['user.deleted'],
       },
       rabbitmq: {
         inject: [ConfigService],
@@ -105,6 +118,18 @@ export const ARCHEION_SUBSCRIPTIONS = ['catalog-share.offered'] as const;
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      references: [
+        {
+          child: 'email_deliveries',
+          childColumns: ['notification_id'],
+          parent: 'notifications',
+          parentColumns: ['id'],
+        },
+      ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

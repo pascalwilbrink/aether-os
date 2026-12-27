@@ -168,6 +168,12 @@ export class AccountEmailsService {
   }
 
   /** Whether a link would work now, for the page that opens it (nothing is used). */
+  /** Deletes the user's links, used or not (an erased account). */
+  @Transactional()
+  async forget(userId: string): Promise<void> {
+    await this.tokens.delete({ userId });
+  }
+
   async isUsable(token: unknown, purpose: EmailTokenPurpose): Promise<boolean> {
     try {
       await this.find(token, purpose);

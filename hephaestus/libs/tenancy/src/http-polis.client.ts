@@ -60,7 +60,13 @@ export class HttpPolisClient extends PolisClient {
       return null;
     }
 
-    return { id: result.id, status: result.status, version: result.version };
+    return {
+      id: result.id,
+      // An organization being deleted, or deleted, takes nothing new, as if
+      // suspended (docs/deletion.md).
+      status: result.status === 'active' ? 'active' : 'suspended',
+      version: result.version,
+    };
   }
 
   async getProject(

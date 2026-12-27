@@ -7,7 +7,8 @@ export const zDomainErrorCode = z.enum([
     'USER_LAST_PROVIDER',
     'PASSWORD_ALREADY_SET',
     'PASSWORD_PROVIDER_RESERVED',
-    'SERVICE_ACCOUNT_DISABLED'
+    'SERVICE_ACCOUNT_DISABLED',
+    'SOLE_OWNER'
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -20,7 +21,14 @@ export const zTimestamp = z.iso.datetime();
  */
 export const zEmail = z.email().max(320);
 
-export const zUserStatus = z.enum(['active', 'disabled']);
+/**
+ * `deleted`: the account was erased (`docs/deletion.md`); only a tombstone is left, its display name and email cleared, and it's shown as a deleted user.
+ */
+export const zUserStatus = z.enum([
+    'active',
+    'disabled',
+    'deleted'
+]);
 
 export const zUpdateUserRequest = z.object({
     displayName: z.string().min(1).max(200),
@@ -284,6 +292,15 @@ export const zCreateUserBody = zCreateUserRequest;
  * Created
  */
 export const zCreateUserResponse = zUserResponse;
+
+export const zDeleteUserPath = z.object({
+    userId: z.uuid()
+});
+
+/**
+ * Erased
+ */
+export const zDeleteUserResponse = z.void();
 
 export const zGetUserPath = z.object({
     userId: z.uuid()

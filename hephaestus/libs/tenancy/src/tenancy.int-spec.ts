@@ -69,6 +69,27 @@ describe('Tenancy from Polis (Postgres)', () => {
     expect(polis.calls).toBe(0); // the events were enough
   });
 
+  it('takes nothing new while an organization is being deleted', async () => {
+    const orgId = polis.organization();
+    await organizationEvent(moduleRef, orgId, 'organization.created', 1);
+    await organizationEvent(
+      moduleRef,
+      orgId,
+      'organization.deletion-requested',
+      2,
+    );
+    await expect(
+      organizations.assertAcceptsWrites(orgId),
+    ).rejects.toMatchObject({ code: 'ORGANIZATION_SUSPENDED' });
+    await organizationEvent(
+      moduleRef,
+      orgId,
+      'organization.deletion-cancelled',
+      3,
+    );
+    await organizations.assertAcceptsWrites(orgId);
+  });
+
   it('never lets a late event undo a fresher fetched state', async () => {
     const orgId = polis.organization('suspended', 2);
     await expect(

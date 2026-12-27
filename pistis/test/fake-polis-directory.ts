@@ -6,11 +6,17 @@ import type {
 
 /** Polis as Pistis sees it, set up by each test. */
 export class FakePolisDirectory implements PolisDirectory {
-  private readonly organizations = new Map<string, 'active' | 'suspended'>();
+  private readonly organizations = new Map<
+    string,
+    'active' | 'suspended' | 'deleting'
+  >();
   private readonly memberships = new Map<string, OrganizationRole[]>();
   private readonly grants = new Map<string, Record<string, ProjectRole>>();
 
-  addOrganization(id: string, status: 'active' | 'suspended' = 'active'): this {
+  addOrganization(
+    id: string,
+    status: 'active' | 'suspended' | 'deleting' = 'active',
+  ): this {
     this.organizations.set(id, status);
     return this;
   }
@@ -73,9 +79,28 @@ export class FakePolisDirectory implements PolisDirectory {
     return Promise.resolve({ subjects, nextCursor: null });
   }
 
+  /** Organizations where the user is the only owner (named by their ID). */
+  soleOwnerships(
+    userId: string,
+  ): Promise<{ organizationId: string; name: string }[]> {
+    const sole: { organizationId: string; name: string }[] = [];
+    for (const [key, roles] of this.memberships) {
+      const [subject, organizationId] = key.split('/');
+      if (subject !== userId || !roles.includes('owner')) continue;
+      const others = [...this.memberships].some(
+        ([other, otherRoles]) =>
+          other.endsWith(`/${organizationId}`) &&
+          !other.startsWith(`${userId}/`) &&
+          otherRoles.includes('owner'),
+      );
+      if (!others) sole.push({ organizationId, name: organizationId });
+    }
+    return Promise.resolve(sole);
+  }
+
   organizationStatus(
     organizationId: string,
-  ): Promise<'active' | 'suspended' | null> {
+  ): Promise<'active' | 'suspended' | 'deleting' | null> {
     return Promise.resolve(this.organizations.get(organizationId) ?? null);
   }
 }

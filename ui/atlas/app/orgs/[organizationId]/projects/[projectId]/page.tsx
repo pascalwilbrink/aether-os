@@ -71,10 +71,12 @@ import { GrantForm, RoleForm } from "../../../../components/role-forms";
 import {
   archiveProjectAction,
   changeProjectRoleAction,
+  deleteProjectAction,
   grantProjectRoleAction,
   removeProjectRoleAction,
   setProjectDepartmentAction,
 } from "../actions";
+import { DeleteProjectForm } from "./delete-form";
 import { ProjectDepartmentForm } from "./department-form";
 
 type Props = PageProps<"/orgs/[organizationId]/projects/[projectId]">;
@@ -234,6 +236,26 @@ async function Content({ params, searchParams }: Pick<Props, "params" | "searchP
         </p>
       ) : null}
       <StatTiles stats={stats} />
+
+      {active ? null : (
+        <Panel
+          title="Delete this project"
+          description="It's archived: deleting it is the last step, and it's for good."
+        >
+          <div className="px-6 pb-6">
+            <DeleteProjectForm
+              action={deleteProjectAction.bind(
+                null,
+                organizationId,
+                projectId,
+                project.slug,
+                project.version,
+              )}
+              slug={project.slug}
+            />
+          </div>
+        </Panel>
+      )}
 
       <Tabs label="Project sections" tabs={PROJECT_TABS} current={tab} base={base} />
 

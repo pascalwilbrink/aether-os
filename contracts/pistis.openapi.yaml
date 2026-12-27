@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pistis API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Authentication for Aether-os (see `../docs/identity.md`). Pistis owns
     **users** and the **external identities** linked to them: a user signs in
@@ -126,6 +126,29 @@ paths:
           {
             $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
           }
+
+    delete:
+      tags: [users]
+      operationId: deleteUser
+      x-permission: "`platform:manage` (platform operators, for a request that comes by mail; people erase their own account on Pistis's `/account/delete`)"
+      description: |
+        Erases the user's account (`docs/deletion.md`): their identities,
+        password, emailed links, sessions, grants and refresh tokens are
+        deleted, signing them out everywhere, and the user is kept as a
+        tombstone (`status: deleted`, display name and email cleared), so
+        their `sub` is never issued again. Publishes `user.deleted`; Polis
+        removes their memberships and unlinks their persons, Kerykes deletes
+        their notifications. Refused while they're an organization's only
+        owner (`SOLE_OWNER`, the organizations in `detail`). Erasing a
+        deleted user again is `204`.
+      responses:
+        "204": { description: Erased }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/users/{userId}/disable:
     parameters:
@@ -570,6 +593,7 @@ components:
         - PASSWORD_ALREADY_SET
         - PASSWORD_PROVIDER_RESERVED
         - SERVICE_ACCOUNT_DISABLED
+        - SOLE_OWNER
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -595,7 +619,8 @@ components:
     # ---------- users ----------
     UserStatus:
       type: string
-      enum: [active, disabled]
+      enum: [active, disabled, deleted]
+      description: "`deleted`: the account was erased (`docs/deletion.md`); only a tombstone is left, its display name and email cleared, and it's shown as a deleted user."
     CreateUserRequest:
       type: object
       additionalProperties: false

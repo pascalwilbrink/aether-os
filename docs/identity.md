@@ -60,6 +60,8 @@ Short-lived JWTs (5–15 minutes) signed by Pistis with asymmetric keys. Service
 }
 ```
 
+**Proposal** (`mfa.md`): user access tokens also carry `auth_time` (when the person last signed in with their factors) and `amr` (how: `pwd`, `otp`, `hwk`, `swk`, `fed`, `mfa`), which Krepis's `@RequireRecentSignIn` checks before what can't be undone.
+
 - `project_roles` carries only explicit project grants, which are never `admin`. Organization `owner`s and `admin`s are project `admin` everywhere, which Krepis derives from `org_roles`, so their tokens need no project list.
 - **Delegation** uses OAuth 2.0 token exchange (RFC 8693). When Kairos fires an automation, it exchanges its own service token for one with `sub` = the automation's service account and `act` = Kairos. Audit logs record both. Built as **automation tokens**: Kairos's client has `token_exchange: ['automation-token']`; it sends the automation's service account as `subject_token` (`urn:aether-os:token-type:service-account`) with `project_id` and `automation_id`, and gets a token with `sub` = the account, `act` = Kairos, `project_id` and `automation_id`, for at most 5 minutes, only for an enabled account with a role in the project (else `invalid_grant` / `invalid_target`). Kairos reads the work an automation fires on (Ergon's work items) with it, so Ergon decides with the account's own `work:read`; Kairos's own token reads nothing of an organization's from Ergon any more. Tasks still go out as `task.create` commands naming the account, and Hephaestus exchanges for their task tokens.
 - **Task tokens:** when a task starts, Hephaestus exchanges for a token for the automation's service account, limited by `project_id` to the task's project, carrying `task_id`, and valid only for the task's lifetime. The task uses it for everything: OpenBao, Seshat, Loculus and other Aether-os APIs. Pistis's exchange rules decide which services may obtain tokens for which principals; for example, only Hephaestus may obtain task tokens.
@@ -113,6 +115,7 @@ The table lives in Krepis (`permissions.ts`), with a sentence for each role and 
 |---|---|:-:|:-:|:-:|:-:|
 | `org:read` | org | ✓ | ✓ | ✓ | ✓ |
 | `org:manage` | org | ✓ | ✓ | | |
+| `org:delete` | org | ✓ | | | |
 | `idp:manage` | org | ✓ | | | |
 | `member:read` | org | ✓ | ✓ | ✓ | ✓ |
 | `member:manage` | org | ✓ | ✓ | | |

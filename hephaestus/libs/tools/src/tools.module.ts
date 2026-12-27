@@ -15,6 +15,7 @@ import {
   TOOL_SERVER_POLICY,
   ToolServersService,
 } from './tool-servers.service.js';
+import { ToolServerPurge } from './tool-server-purge.js';
 
 /** Tool servers (MCP) agent versions take tools from (libs/tools). */
 @Module({
@@ -25,6 +26,7 @@ import {
   ],
   controllers: [ToolServersController],
   providers: [
+    ToolServerPurge,
     {
       provide: TOOL_SERVER_POLICY,
       inject: [ConfigService],

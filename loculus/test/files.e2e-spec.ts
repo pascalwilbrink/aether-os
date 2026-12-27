@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 
+import { EventInbox } from '@loculus/core';
 import { ObjectStorage, S3ObjectStorage } from '@loculus/files';
 
 import { asMember, asPlatform, asTask, createApp, type Client } from './app.js';
@@ -239,6 +240,34 @@ describe('Files (e2e)', () => {
     ).toBeNull();
     // A link given out before is dead too.
     expect((await fetch(url)).status).toBe(404);
+  });
+
+  it("deletes a deleted organization's files and their objects", async () => {
+    const { file, upload } = (
+      await task.post(files).send(declare(PAGE)).expect(201)
+    ).body;
+    await put(upload, PAGE);
+    await task.post(`${files}/${file.id}/complete`).expect(200);
+
+    await app.get(EventInbox).receive('polis', {
+      eventId: randomUUID(),
+      eventType: 'organization.deleted',
+      schemaVersion: 1,
+      aggregateId: orgId,
+      aggregateVersion: 9,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId: null,
+      actor: null,
+      payload: { organizationId: orgId },
+    });
+
+    await task.get(`${files}/${file.id}`).expect(404);
+    expect(
+      await app
+        .get(ObjectStorage)
+        .inspect(`orgs/${orgId}/projects/${projectId}/files/${file.id}`),
+    ).toBeNull();
   });
 
   it("keeps an organization's own files for platform services with files:manage", async () => {

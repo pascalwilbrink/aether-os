@@ -23,7 +23,7 @@ import { SignInForm } from './dto/sign-in.form.js';
 import { InteractionErrorFilter } from './interaction-error.filter.js';
 import { OidcProviderService } from './oidc-provider.service.js';
 import { errorPage, signInPage } from './pages.js';
-import { PolisDirectory } from './polis-directory.js';
+import { issuesUserTokens, PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
 import { organizationOf, requestedResources } from './resources.js';
 import {
@@ -283,7 +283,7 @@ export class InteractionsController {
           await this.deny(req, res, 'not a member of the organization');
           return;
         }
-        if (status !== 'active') {
+        if (!issuesUserTokens(status, roles)) {
           await this.deny(req, res, 'the organization is suspended');
           return;
         }

@@ -106,6 +106,7 @@ const EVENT_LABELS: Record<string, string> = {
   "api-key.revoked": "API key revoked",
   "sign-in.succeeded": "Signed in",
   "sign-in.failed": "Sign-in failed",
+  "person-account.deleted": "A person deleted their account",
 };
 
 /** `task.succeeded` → "Task succeeded", `work-item.transitioned` → "Work item transitioned". */

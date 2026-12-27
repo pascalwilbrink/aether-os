@@ -2,7 +2,7 @@ import "server-only";
 
 import { config } from "../config";
 import type { components } from "./generated/polis-api";
-import { all, call, type Page } from "./http";
+import { all, ApiError, call, type Page } from "./http";
 
 /** Polis types, generated from contracts/polis.openapi.yaml (`pnpm generate:api`). */
 export type PolisSchemas = components["schemas"];
@@ -25,6 +25,7 @@ export type InvitationRole = PolisSchemas["InvitationRole"];
 export type InvitationStatus = PolisSchemas["InvitationStatus"];
 export type InvitationSummary = PolisSchemas["InvitationSummary"];
 export type OrganizationSettings = PolisSchemas["OrganizationSettingsResponse"];
+export type OrganizationDeletion = PolisSchemas["OrganizationDeletionResponse"];
 
 const json = (method: string, body?: unknown) => ({ method, body });
 const query = (params: Record<string, string | null | undefined>) => {
@@ -51,6 +52,58 @@ export const getOrganization = (token: string, organizationId: string) =>
     `/v1/organizations/${organizationId}`,
     token,
   );
+
+// --- Deleting the organization (docs/deletion.md) ---
+
+/**
+ * Asks for the organization to be deleted (owners): `deleting` until
+ * `deleteAfter`, when it's deleted for good. The slug confirms it.
+ */
+export const deleteOrganization = (
+  token: string,
+  organizationId: string,
+  confirmSlug: string,
+  version: number,
+) =>
+  call<Organization>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/delete`,
+    token,
+    {
+      ...json("POST", { confirmSlug }),
+      headers: { "if-match": `"${version}"` },
+    },
+  );
+
+/** Keeps an organization that's being deleted (owners): `active` again. */
+export const cancelOrganizationDeletion = (
+  token: string,
+  organizationId: string,
+  version: number,
+) =>
+  call<Organization>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/cancel-deletion`,
+    token,
+    { method: "POST", headers: { "if-match": `"${version}"` } },
+  );
+
+/** How the organization's deletion stands, or null if it was never asked for. */
+export async function getOrganizationDeletion(
+  token: string,
+  organizationId: string,
+): Promise<OrganizationDeletion | null> {
+  try {
+    return await call<OrganizationDeletion>(
+      config.polisUrl,
+      `/v1/organizations/${organizationId}/deletion`,
+      token,
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
 
 // --- Departments ---
 
@@ -495,6 +548,20 @@ export const archiveProject = (
     `/v1/organizations/${organizationId}/projects/${projectId}/archive`,
     token,
     { method: "POST", headers: { "if-match": `"${version}"` } },
+  );
+
+/** Deletes an archived project for good (`docs/deletion.md`): `204`. */
+export const deleteProject = (
+  token: string,
+  organizationId: string,
+  projectId: string,
+  version: number,
+) =>
+  call<void>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/projects/${projectId}`,
+    token,
+    { method: "DELETE", headers: { "if-match": `"${version}"` } },
   );
 
 // --- Memberships: who may use the organization, with which roles ---

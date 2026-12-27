@@ -302,3 +302,28 @@ export function accountMessagePage(
 ${link ? `<p class="links"><a href="${escape(link.href)}">${escape(link.label)}</a></p>` : ''}`,
   );
 }
+
+/**
+ * Erasing one's own account (`docs/deletion.md`): the login and password
+ * again (a fresh sign-in) and the account's email address typed to confirm.
+ * For password accounts; people who sign in only through another provider
+ * ask the platform's operator.
+ */
+export function deleteAccountPage(
+  options: { error?: string; login?: string } = {},
+): string {
+  return page(
+    'Delete your account',
+    `<h1>Delete your account</h1>
+${errorLine(options.error)}
+<p>This signs you out everywhere and erases your account: your name, email address and sign-ins. What you did in organizations stays theirs and shows as a deleted user. It can&apos;t be undone.</p>
+<p>If you&apos;re an organization&apos;s only owner, give it another owner or delete it first.</p>
+<form method="post" action="/account/delete">
+  <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <label>Your account&apos;s email address, to confirm<input name="confirm" type="email" autocomplete="off" required></label>
+  <button type="submit">Delete my account</button>
+</form>
+<p class="links">Signed in with another provider? Ask your platform&apos;s operator to delete your account.</p>`,
+  );
+}

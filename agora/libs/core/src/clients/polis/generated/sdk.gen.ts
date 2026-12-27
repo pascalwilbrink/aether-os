@@ -27,6 +27,9 @@ import type {
   ArchiveTeamData,
   ArchiveTeamErrors,
   ArchiveTeamResponses,
+  CancelOrganizationDeletionData,
+  CancelOrganizationDeletionErrors,
+  CancelOrganizationDeletionResponses,
   CreateDepartmentData,
   CreateDepartmentErrors,
   CreateDepartmentResponses,
@@ -51,12 +54,18 @@ import type {
   DeleteMembershipData,
   DeleteMembershipErrors,
   DeleteMembershipResponses,
+  DeleteOrganizationData,
+  DeleteOrganizationErrors,
+  DeleteOrganizationResponses,
   DeletePersonData,
   DeletePersonErrors,
   DeletePersonResponses,
+  DeleteProjectData,
+  DeleteProjectErrors,
   DeleteProjectMembershipData,
   DeleteProjectMembershipErrors,
   DeleteProjectMembershipResponses,
+  DeleteProjectResponses,
   GetAgentPlacementData,
   GetAgentPlacementErrors,
   GetAgentPlacementResponses,
@@ -70,6 +79,9 @@ import type {
   GetOrganizationBySlugErrors,
   GetOrganizationBySlugResponses,
   GetOrganizationData,
+  GetOrganizationDeletionData,
+  GetOrganizationDeletionErrors,
+  GetOrganizationDeletionResponses,
   GetOrganizationErrors,
   GetOrganizationResponses,
   GetOrganizationSettingsData,
@@ -285,6 +297,85 @@ export const activateOrganization = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/activate',
+    ...options,
+  });
+
+/**
+ * Ask for the organization to be deleted
+ *
+ * The organization moves to `deleting` (`docs/deletion.md`): it refuses
+ * writes, and after the grace period (`deleteAfter`, 30 days by
+ * default) it's deleted for good, every service purging its data.
+ * Until then `cancel-deletion` brings it back. The body repeats the
+ * organization's slug, so a slip of the hand deletes nothing
+ * (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
+ * again changes nothing.
+ *
+ */
+export const deleteOrganization = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteOrganizationData, ThrowOnError>,
+): RequestResult<
+  DeleteOrganizationResponses,
+  DeleteOrganizationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DeleteOrganizationResponses,
+    DeleteOrganizationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/delete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Keep an organization that's being deleted
+ *
+ * Back to `active` while it's `deleting`; an active organization stays as it is. Once `deleted` it can't be brought back (`409 ORGANIZATION_DELETED`).
+ */
+export const cancelOrganizationDeletion = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<CancelOrganizationDeletionData, ThrowOnError>,
+): RequestResult<
+  CancelOrganizationDeletionResponses,
+  CancelOrganizationDeletionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CancelOrganizationDeletionResponses,
+    CancelOrganizationDeletionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/cancel-deletion',
+    ...options,
+  });
+
+/**
+ * How the organization's deletion stands
+ *
+ * Its state, when it's deleted for good, and which services have purged its data (`tenant-purge.completed`). `404` for an organization that was never asked to be deleted.
+ */
+export const getOrganizationDeletion = <ThrowOnError extends boolean = false>(
+  options: Options<GetOrganizationDeletionData, ThrowOnError>,
+): RequestResult<
+  GetOrganizationDeletionResponses,
+  GetOrganizationDeletionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetOrganizationDeletionResponses,
+    GetOrganizationDeletionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/deletion',
     ...options,
   });
 
@@ -897,6 +988,30 @@ export const createProject = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * Deletes an archived project for good (`../docs/deletion.md`):
+ * archive it first (`PROJECT_NOT_ARCHIVED` otherwise), which is the
+ * pause, so there's no grace period. Polis deletes the project and its
+ * project memberships and publishes `project.deleted`; every service
+ * then deletes what it keeps for the project and reports
+ * `tenant-purge.completed`. Only a person deletes one (a service
+ * account or session is 403). `If-Match` with the project's version.
+ * `204`, then `404`.
+ *
+ */
+export const deleteProject = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteProjectData, ThrowOnError>,
+): RequestResult<DeleteProjectResponses, DeleteProjectErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    DeleteProjectResponses,
+    DeleteProjectErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/projects/{projectId}',
+    ...options,
   });
 
 export const getProject = <ThrowOnError extends boolean = false>(

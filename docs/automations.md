@@ -47,7 +47,7 @@ A trigger `{ type: 'schedule', cron, timezone?, repositoryLinkId? }` fires at th
 - **Firing:** every `SCHEDULE_INTERVAL_MS` (30 s) each instance of Kairos looks for active schedules whose time has come and fires each in a transaction of its own, the automation locked (`SKIP LOCKED`, so instances share the work): a run for the time it was due, its `task.create` and `automation.triggered` (`triggerType: schedule`, `webhookDeliveryId` null) through the outbox, and the next time. The run's source event ID is derived from the automation and the time, so one time never fires twice, even if two instances raced.
 - **Times missed while Kairos was down fire once**, for the latest of them; the run says how many it stood for (`missed`). A concurrency key such as `{{schedule.date}}` with `skip` keeps a slow task from piling up behind itself.
 - `nextFireAt` isn't part of the automation's `version` (`api.md`, Optimistic concurrency): Kairos moves it as it fires, and an edit made in the meantime isn't refused for it.
-- Not yet: a schedule ending on a date, firing once (a time instead of an expression), and pausing schedules of a suspended organization or archived project (until then Hephaestus refuses their tasks and each run says so).
+- Not yet: a schedule ending on a date, firing once (a time instead of an expression), and pausing schedules of an archived project (until then Hephaestus refuses their tasks and each run says so). An organization suspended or being deleted fires nothing at all: Kairos keeps its state from Polis's events (`organization_states`), and a schedule's missed times fire once when it's active again.
 
 ## Task outcomes
 

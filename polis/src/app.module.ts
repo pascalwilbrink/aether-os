@@ -13,6 +13,7 @@ import {
   serviceCheck,
   type Env,
   AccessChangesModule,
+  TENANT_PURGE_COMPLETED,
 } from '@polis/core';
 import { DepartmentsModule } from '@polis/departments';
 import { MembershipsModule } from '@polis/memberships';
@@ -26,6 +27,30 @@ import { USER_EVENTS, UsersModule } from '@polis/users';
 
 /** Pistis's events Polis keeps a copy from: every user event. */
 export const PISTIS_SUBSCRIPTIONS = USER_EVENTS;
+
+/**
+ * The services that purge a deleted organization's data and say so with
+ * `tenant-purge.completed` (docs/deletion.md); Polis waits for those in
+ * `ORGANIZATION_PURGING_SERVICES`.
+ */
+export const PURGING_SERVICES = [
+  'agora',
+  'archeion',
+  'episteme',
+  'ergon',
+  'hephaestus',
+  'initium',
+  'kairos',
+  'kerykes',
+  'kriterion',
+  'loculus',
+  'mnemon',
+  'pistis',
+  'proxenos',
+  'pylon',
+  'seshat',
+  'themis',
+] as const;
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
 @Module({
@@ -45,7 +70,14 @@ export const PISTIS_SUBSCRIPTIONS = USER_EVENTS;
       service: 'polis',
       publish: POLIS_PUBLISHED_EVENTS,
       // Through the inbox (deduplicated), from polis.pistis-events.
-      subscribe: { pistis: PISTIS_SUBSCRIPTIONS },
+      subscribe: {
+        pistis: [...PISTIS_SUBSCRIPTIONS, TENANT_PURGE_COMPLETED],
+        ...Object.fromEntries(
+          PURGING_SERVICES.filter((service) => service !== 'pistis').map(
+            (service) => [service, [TENANT_PURGE_COMPLETED]],
+          ),
+        ),
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({

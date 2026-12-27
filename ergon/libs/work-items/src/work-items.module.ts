@@ -40,6 +40,7 @@ import { WorkExecutionsService } from './work-executions.service.js';
 import { WorkTemplateMapper } from './work-template.mapper.js';
 import { WorkTemplatesController } from './work-templates.controller.js';
 import { WorkTemplatesService } from './work-templates.service.js';
+import { WorkPurge } from './work-purge.js';
 import { WorkQueueMapper } from './work-queue.mapper.js';
 import { WorkQueuesController } from './work-queues.controller.js';
 import { WorkQueuesService } from './work-queues.service.js';
@@ -102,6 +103,7 @@ import { WorkItemsService } from './work-items.service.js';
     WorkQueuesService,
     WorkTemplateMapper,
     WorkTemplatesService,
+    WorkPurge,
   ],
   exports: [WorkItemsService, WorkAssignmentsService, WorkDependenciesService],
 })

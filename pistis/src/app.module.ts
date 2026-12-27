@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@pistis/core';
 import {
   OidcModule,
@@ -40,9 +43,11 @@ import { UsersModule } from '@pistis/users';
     // Outbox and relay: events are published to pistis.events on RabbitMQ.
     EventsModule.forRoot({
       service: 'pistis',
-      publish: PISTIS_PUBLISHED_EVENTS,
+      publish: [...PISTIS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule).
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      subscribe: {
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -57,6 +62,9 @@ import { UsersModule } from '@pistis/users';
     UsersModule,
     ServiceAccountsModule,
     OidcModule,
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

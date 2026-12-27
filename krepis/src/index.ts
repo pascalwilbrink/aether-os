@@ -13,3 +13,4 @@ export * from './logging/index.js';
 // point, so services don't load it at runtime.
 export * from './net/index.js';
 export * from './health/index.js';
+export * from './purge/index.js';

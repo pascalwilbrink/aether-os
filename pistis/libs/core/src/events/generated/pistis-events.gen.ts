@@ -110,6 +110,13 @@ export interface UserCreated {
 }
 
 /**
+ * Payload of `user.deleted`.
+ */
+export interface UserDeleted {
+  userId: string;
+}
+
+/**
  * Payload of `user.disabled`.
  */
 export interface UserDisabled {
@@ -170,6 +177,7 @@ export interface PistisEventPayloads {
   'sign-in.failed': SignInFailed;
   'sign-in.succeeded': SignInSucceeded;
   'user.created': UserCreated;
+  'user.deleted': UserDeleted;
   'user.disabled': UserDisabled;
   'user.enabled': UserEnabled;
   'user.updated': UserUpdated;
@@ -187,6 +195,7 @@ export const PISTIS_EVENT_TYPES = [
   'sign-in.failed',
   'sign-in.succeeded',
   'user.created',
+  'user.deleted',
   'user.disabled',
   'user.enabled',
   'user.updated',

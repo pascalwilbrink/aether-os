@@ -11,7 +11,8 @@ export type DomainErrorCode =
   | 'USER_LAST_PROVIDER'
   | 'PASSWORD_ALREADY_SET'
   | 'PASSWORD_PROVIDER_RESERVED'
-  | 'SERVICE_ACCOUNT_DISABLED';
+  | 'SERVICE_ACCOUNT_DISABLED'
+  | 'SOLE_OWNER';
 
 /**
  * Problem details for a business-rule violation.
@@ -30,7 +31,10 @@ export type Timestamp = string;
  */
 export type Email = string;
 
-export type UserStatus = 'active' | 'disabled';
+/**
+ * `deleted`: the account was erased (`docs/deletion.md`); only a tombstone is left, its display name and email cleared, and it's shown as a deleted user.
+ */
+export type UserStatus = 'active' | 'disabled' | 'deleted';
 
 /**
  * Exactly one of `provider` and `password`.
@@ -429,6 +433,64 @@ export type CreateUserResponses = {
 };
 
 export type CreateUserResponse = CreateUserResponses[keyof CreateUserResponses];
+
+export type DeleteUserData = {
+  body?: never;
+  path: {
+    userId: string;
+  };
+  query?: never;
+  url: '/v1/users/{userId}';
+};
+
+export type DeleteUserErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeleteUserError = DeleteUserErrors[keyof DeleteUserErrors];
+
+export type DeleteUserResponses = {
+  /**
+   * Erased
+   */
+  204: void;
+};
+
+export type DeleteUserResponse = DeleteUserResponses[keyof DeleteUserResponses];
 
 export type GetUserData = {
   body?: never;

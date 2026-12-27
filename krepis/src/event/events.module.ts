@@ -104,6 +104,7 @@ export class EventsModule {
         ...brokerProviders,
       ],
       exports: [
+        EVENTS_OPTIONS,
         DomainEvents,
         ...(subscribes ? [EventInbox] : []),
         ...(rabbitmq ? [OutboxRelay] : []),

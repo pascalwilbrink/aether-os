@@ -23,6 +23,28 @@ export const zEnv = z.object({
   ...zRateLimitEnv.shape,
   /** How often pending invitations past their time are marked expired; 0 turns it off. */
   INVITATION_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
+  /**
+   * Deleting organizations (docs/deletion.md): the grace period in days,
+   * the services Polis waits for to purge one (comma-separated), and how
+   * often due deletions are looked for (0 turns it off).
+   */
+  ORGANIZATION_DELETION_GRACE_DAYS: z.coerce.number().int().min(0).default(30),
+  ORGANIZATION_PURGING_SERVICES: z
+    .string()
+    .default(
+      'agora,archeion,episteme,ergon,hephaestus,initium,kairos,kerykes,kriterion,loculus,mnemon,pistis,proxenos,pylon,seshat,themis',
+    )
+    .transform((text) =>
+      text
+        .split(',')
+        .map((service) => service.trim())
+        .filter(Boolean),
+    ),
+  ORGANIZATION_DELETION_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(60_000),
   /** Requests per caller and minute on routes without a limit of their own; 0 turns it off. */
   RATE_LIMIT_DEFAULT: z.coerce.number().int().min(0).default(1200),
 });

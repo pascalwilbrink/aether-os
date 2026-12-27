@@ -497,6 +497,25 @@ export class TasksService {
   }
 
   /**
+   * The organization's unfinished tasks, top-level ones first (cancelling
+   * one cancels the tasks under it): what a deletion stops.
+   */
+  async unfinished(
+    organizationId: string,
+  ): Promise<{ id: string; projectId: string }[]> {
+    return this.tasks
+      .createQueryBuilder('task')
+      .select(['task.id', 'task.projectId'])
+      .where('task.organizationId = :organizationId', { organizationId })
+      .andWhere('task.status NOT IN (:...terminal)', {
+        terminal: [...TERMINAL],
+      })
+      .orderBy('task.parentTaskId', 'ASC', 'NULLS FIRST')
+      .addOrderBy('task.createdAt', 'ASC')
+      .getMany();
+  }
+
+  /**
    * Cancels the task and every unfinished task under it (docs/tasks.md,
    * Cancellation). Idempotent; a succeeded or failed task stays as it is
    * (`TASK_INVALID_TRANSITION`). A suspended organization can still cancel.

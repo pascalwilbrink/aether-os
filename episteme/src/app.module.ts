@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@episteme/core';
 import { KnowledgeModule } from '@episteme/knowledge';
 
@@ -49,9 +52,15 @@ export const SESHAT_SUBSCRIPTIONS = [
     // (episteme.seshat-events): inbox, retries, dead-lettering.
     EventsModule.forRoot({
       service: 'episteme',
-      publish: EPISTEME_PUBLISHED_EVENTS,
+      publish: [...EPISTEME_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       subscribe: {
-        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
+        polis: [
+          ...new Set([
+            ...POLIS_SUBSCRIPTIONS,
+            ...ACCESS_CHANGE_EVENTS,
+            ...TENANT_PURGE_SUBSCRIPTIONS,
+          ]),
+        ],
         seshat: SESHAT_SUBSCRIPTIONS,
       },
       rabbitmq: {
@@ -63,6 +72,49 @@ export const SESHAT_SUBSCRIPTIONS = [
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      // A resource's versions, reviews, files, links and record carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'knowledge_versions',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_reviews',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_attachments',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_audit',
+          childColumns: ['resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_relationships',
+          childColumns: ['from_resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'knowledge_relationships',
+          childColumns: ['to_resource_id'],
+          parent: 'knowledge_resources',
+          parentColumns: ['id'],
+        },
+      ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

@@ -32,8 +32,36 @@ export abstract class PolisDirectory {
     page: { limit: number; cursor?: string },
   ): Promise<{ subjects: string[]; nextCursor: string | null }>;
 
-  /** The organization's status, or null if it doesn't exist. */
+  /**
+   * The organizations where the user is the only owner (`docs/deletion.md`:
+   * their account can't be erased while they are), with their names.
+   */
+  abstract soleOwnerships(
+    userId: string,
+  ): Promise<{ organizationId: string; name: string }[]>;
+
+  /**
+   * The organization's status, or null if it doesn't exist: `deleting` while
+   * its deletion can still be cancelled (only its owners get tokens then),
+   * a deleted one as `suspended`.
+   */
   abstract organizationStatus(
     organizationId: string,
-  ): Promise<'active' | 'suspended' | null>;
+  ): Promise<OrganizationStatus | null>;
+}
+
+export type OrganizationStatus = 'active' | 'suspended' | 'deleting';
+
+/**
+ * Whether a user with these roles gets a token for an organization in this
+ * status: an active one, or one being deleted for its owners, who may still
+ * cancel it (docs/deletion.md). Every service refuses writes there anyway.
+ */
+export function issuesUserTokens(
+  status: OrganizationStatus | null,
+  roles: readonly string[],
+): boolean {
+  return (
+    status === 'active' || (status === 'deleting' && roles.includes('owner'))
+  );
 }

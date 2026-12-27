@@ -21,6 +21,9 @@ import {
 } from '@polis/core';
 
 import { CreateOrganizationRequest } from './dto/create-organization.request.js';
+import { DeleteOrganizationRequest } from './dto/delete-organization.request.js';
+import { OrganizationDeletionResponse } from './dto/organization-deletion.response.js';
+import { OrganizationDeletionService } from './organization-deletion.service.js';
 import { ListOrganizationsQuery } from './dto/list-organizations.query.js';
 import { OrganizationBySlugParams } from './dto/organization-by-slug.params.js';
 import { OrganizationPage } from './dto/organization-page.response.js';
@@ -30,7 +33,10 @@ import { OrganizationsService } from './organizations.service.js';
 
 @Controller('organizations')
 export class OrganizationsController {
-  constructor(private readonly organizations: OrganizationsService) {}
+  constructor(
+    private readonly organizations: OrganizationsService,
+    private readonly deletions: OrganizationDeletionService,
+  ) {}
 
   @Post()
   @RateLimit(...RATE_LIMITS.organizationsCreate)
@@ -82,5 +88,35 @@ export class OrganizationsController {
   @ETag()
   activate(@Param() { organizationId }: OrganizationParams) {
     return this.organizations.activate(organizationId);
+  }
+
+  /** docs/deletion.md: the grace period starts; owners who are people. */
+  @Post(':organizationId/delete')
+  @RequirePermission('org:delete')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(OrganizationResponse)
+  @ETag()
+  delete(
+    @Param() { organizationId }: OrganizationParams,
+    @Body() body: DeleteOrganizationRequest,
+  ) {
+    return this.deletions.request(organizationId, body);
+  }
+
+  @Post(':organizationId/cancel-deletion')
+  @RequirePermission('org:delete')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(OrganizationResponse)
+  @ETag()
+  cancelDeletion(@Param() { organizationId }: OrganizationParams) {
+    return this.deletions.cancel(organizationId);
+  }
+
+  @Get(':organizationId/deletion')
+  @RequirePermission('org:read')
+  @PlatformAccess('platform:read')
+  @ZodSerializerDto(OrganizationDeletionResponse)
+  deletion(@Param() { organizationId }: OrganizationParams) {
+    return this.deletions.deletion(organizationId);
   }
 }

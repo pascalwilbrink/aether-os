@@ -18,6 +18,9 @@ import {
   AccessChangesModule,
   RateLimitModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@hephaestus/core';
 import { AgentsModule } from '@hephaestus/agents';
 import { CouncilsModule } from '@hephaestus/councils';
@@ -36,6 +39,8 @@ export const POLIS_SUBSCRIPTIONS = [
   'organization.created',
   'organization.suspended',
   'organization.reactivated',
+  'organization.deletion-requested',
+  'organization.deletion-cancelled',
   'project.created',
   'project.archived',
 ] as const;
@@ -104,9 +109,15 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
     // hephaestus.events through the outbox.
     EventsModule.forRoot({
       service: 'hephaestus',
-      publish: HEPHAESTUS_PUBLISHED_EVENTS,
+      publish: [...HEPHAESTUS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       subscribe: {
-        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
+        polis: [
+          ...new Set([
+            ...POLIS_SUBSCRIPTIONS,
+            ...ACCESS_CHANGE_EVENTS,
+            ...TENANT_PURGE_SUBSCRIPTIONS,
+          ]),
+        ],
         proxenos: PROXENOS_SUBSCRIPTIONS,
         agora: AGORA_SUBSCRIPTIONS,
       },
@@ -121,6 +132,65 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      // Its copy of Polis's organizations is keyed by the organization.
+      tableColumns: [
+        { table: 'organization_states', column: 'id', tenant: 'organization' },
+        { table: 'project_states', column: 'id', tenant: 'project' },
+      ],
+      references: [
+        {
+          child: 'execution_knowledge',
+          childColumns: ['execution_id'],
+          parent: 'executions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'routine_runs',
+          childColumns: ['execution_id'],
+          parent: 'executions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'task_template_versions',
+          childColumns: ['template_id'],
+          parent: 'task_templates',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'execution_events',
+          childColumns: ['execution_id'],
+          parent: 'executions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'session_messages',
+          childColumns: ['session_id'],
+          parent: 'sessions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'deliberation_rounds',
+          childColumns: ['session_id'],
+          parent: 'sessions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'council_plans',
+          childColumns: ['session_id'],
+          parent: 'sessions',
+          parentColumns: ['id'],
+        },
+        {
+          child: 'session_syntheses',
+          childColumns: ['session_id'],
+          parent: 'sessions',
+          parentColumns: ['id'],
+        },
+      ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

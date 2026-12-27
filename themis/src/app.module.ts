@@ -15,6 +15,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@themis/core';
 import { PolicySetsModule } from '@themis/policy-sets';
 
@@ -39,9 +42,11 @@ import { PolicySetsModule } from '@themis/policy-sets';
     // goes to themis.events.
     EventsModule.forRoot({
       service: 'themis',
-      publish: THEMIS_PUBLISHED_EVENTS,
+      publish: [...THEMIS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule).
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      subscribe: {
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -51,6 +56,19 @@ import { PolicySetsModule } from '@themis/policy-sets';
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      // A policy set's versions carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'policy_set_versions',
+          childColumns: ['policy_set_id'],
+          parent: 'policy_sets',
+          parentColumns: ['id'],
+        },
+      ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

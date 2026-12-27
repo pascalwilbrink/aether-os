@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
 import { EventInbox, type DomainEvent } from '@episteme/core';
@@ -692,5 +693,63 @@ describe('Governance over time (e2e)', () => {
           .expect(409)
       ).body.code,
     ).toBe('NOT_A_DRAFT');
+  });
+
+  it("queues a deleted project's attachment files for Loculus and purges its resources", async () => {
+    const projectId = polis.project(orgId);
+    const created = (
+      await admin
+        .post(resources())
+        .send({
+          projectId,
+          knowledgeType: 'runbook',
+          title: 'Deploy the website',
+          stewards: [{ role: 'owner', personId: OLGA.person }],
+          content: 'Steps',
+        })
+        .expect(201)
+    ).body;
+    const kept = await create('Organization policy');
+    const { attachment } = (
+      await admin
+        .post(`${versions(created.id)}/${created.openVersion.id}/attachments`)
+        .send({
+          fileName: 'steps.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 10,
+          sha256: 'c'.repeat(64),
+        })
+        .expect(201)
+    ).body;
+
+    await app.get(EventInbox).receive('polis', {
+      eventId: uuidv7(),
+      eventType: 'project.deleted',
+      schemaVersion: 1,
+      aggregateId: projectId,
+      aggregateVersion: 3,
+      occurredAt: new Date(),
+      organizationId: orgId,
+      projectId,
+      actor: null,
+      payload: { organizationId: orgId, projectId },
+    } as DomainEvent);
+
+    const db = app.get(DataSource);
+    expect(
+      await db.query('SELECT file_id FROM knowledge_file_deletions'),
+    ).toEqual([{ file_id: attachment.fileId }]);
+    expect(await db.query('SELECT id FROM knowledge_resources')).toEqual([
+      { id: kept.id },
+    ]);
+    expect(
+      await db.query(
+        'SELECT count(*)::int AS n FROM knowledge_versions WHERE resource_id = $1',
+        [created.id],
+      ),
+    ).toEqual([{ n: 0 }]);
+    expect(
+      await db.query('SELECT count(*)::int AS n FROM knowledge_attachments'),
+    ).toEqual([{ n: 0 }]);
   });
 });

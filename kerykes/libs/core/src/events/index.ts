@@ -21,3 +21,6 @@ export type * as InitiumEvents from './generated/initium-events.gen.js';
 
 /** Archeion's events: templates and starter kits offered to an organization (../contracts/archeion.asyncapi.yaml). */
 export type * as ArcheionEvents from './generated/archeion-events.gen.js';
+
+/** Pistis's events: erased accounts (../contracts/pistis.asyncapi.yaml). */
+export type * as PistisEvents from './generated/pistis-events.gen.js';

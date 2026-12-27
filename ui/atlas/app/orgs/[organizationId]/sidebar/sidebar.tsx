@@ -44,6 +44,7 @@ export async function Sidebar({
       id: organizationId,
       name: org?.name ?? "Organization",
       slug: org?.slug ?? null,
+      deleting: org?.status === "deleting",
     },
     organizations: settled(memberships, [])
       .filter((membership) => isAdmin(membership.roles))

@@ -19,6 +19,11 @@ export class OrganizationMapper {
       slug: dto.slug,
       status: 'active',
       settings: {},
+      deletionRequestedAt: null,
+      deletionRequestedBy: null,
+      deleteAfter: null,
+      deletedAt: null,
+      purgedAt: null,
       createdBy,
       createdAt: now,
       updatedAt: now,
@@ -32,6 +37,10 @@ export class OrganizationMapper {
       name: entity.name,
       slug: entity.slug,
       status: entity.status,
+      deleteAfter:
+        entity.status === 'deleting' && entity.deleteAfter
+          ? entity.deleteAfter.toISOString()
+          : null,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),

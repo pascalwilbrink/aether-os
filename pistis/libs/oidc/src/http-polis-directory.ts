@@ -18,6 +18,7 @@ import {
   type OrganizationRole,
   type ProjectRole,
   type SubjectType,
+  type OrganizationStatus,
 } from './polis-directory.js';
 
 export const POLIS_DIRECTORY_OPTIONS = Symbol('POLIS_DIRECTORY_OPTIONS');
@@ -139,9 +140,77 @@ export class HttpPolisDirectory extends PolisDirectory {
     };
   }
 
+  async soleOwnerships(
+    userId: string,
+  ): Promise<{ organizationId: string; name: string }[]> {
+    const owned: { organizationId: string; name: string }[] = [];
+    let cursor: string | undefined;
+    do {
+      const { data, error, response } = await this.call(() =>
+        PolisApi.listMembershipsOfSubject({
+          client: this.client,
+          query: { subjectType: 'user', subject: userId, limit: 100, cursor },
+        }),
+      );
+      if (!response?.ok || !data) {
+        throw this.unavailable(
+          response ? `HTTP ${response.status}` : fetchFailure(error),
+        );
+      }
+      for (const item of data.items) {
+        if (item.roles.includes('owner')) {
+          owned.push({
+            organizationId: item.organizationId,
+            name: item.organization.name,
+          });
+        }
+      }
+      cursor = data.nextCursor ?? undefined;
+    } while (cursor);
+
+    const sole: { organizationId: string; name: string }[] = [];
+    for (const organization of owned) {
+      if (!(await this.hasAnotherOwner(organization.organizationId, userId))) {
+        sole.push(organization);
+      }
+    }
+    return sole;
+  }
+
+  /** Whether a user other than `userId` owns the organization. */
+  private async hasAnotherOwner(
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    let cursor: string | undefined;
+    do {
+      const { data, error, response } = await this.call(() =>
+        PolisApi.listMemberships({
+          client: this.client,
+          path: { organizationId },
+          query: { subjectType: 'user', limit: 100, cursor },
+        }),
+      );
+      if (!response?.ok || !data) {
+        throw this.unavailable(
+          response ? `HTTP ${response.status}` : fetchFailure(error),
+        );
+      }
+      if (
+        data.items.some(
+          (item) => item.subject !== userId && item.roles.includes('owner'),
+        )
+      ) {
+        return true;
+      }
+      cursor = data.nextCursor ?? undefined;
+    } while (cursor);
+    return false;
+  }
+
   async organizationStatus(
     organizationId: string,
-  ): Promise<'active' | 'suspended' | null> {
+  ): Promise<OrganizationStatus | null> {
     const { data, error, response } = await this.call(() =>
       PolisApi.getOrganization({
         client: this.client,
@@ -157,7 +226,11 @@ export class HttpPolisDirectory extends PolisDirectory {
       );
     }
 
-    return data.status;
+    // Being deleted: its owners may still cancel it; deleted: as if
+    // suspended (docs/deletion.md).
+    return data.status === 'active' || data.status === 'deleting'
+      ? data.status
+      : 'suspended';
   }
 
   private async call<T>(request: () => Promise<T>): Promise<T> {

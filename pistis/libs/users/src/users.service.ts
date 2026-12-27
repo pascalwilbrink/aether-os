@@ -99,7 +99,7 @@ export class UsersService {
 
   @Transactional()
   async update(userId: string, dto: UpdateUserRequest): Promise<UserResponse> {
-    const entity = await this.load(userId, true);
+    const entity = await this.loadLiving(userId);
     assertIfMatch(entity.version, `User ${userId}`);
     const before = {
       displayName: entity.displayName,
@@ -154,7 +154,10 @@ export class UsersService {
       take: ANNOUNCE_BATCH,
     });
     for (const entity of entities) {
-      await this.publish('user.updated', entity);
+      await this.publish(
+        entity.status === 'deleted' ? 'user.deleted' : 'user.updated',
+        entity,
+      );
     }
     return {
       count: entities.length,
@@ -171,6 +174,31 @@ export class UsersService {
 
   enable(userId: string): Promise<UserResponse> {
     return this.apply(userId, 'enable');
+  }
+
+  /**
+   * Erases the user (`docs/deletion.md`): keeps a tombstone (`deleted`,
+   * `deletedAt`; the display name and address cleared) so the `sub` is
+   * never issued again, and publishes `user.deleted` (the ID only). Their
+   * identities, links and sessions are `AccountErasureService`'s, in the
+   * same transaction. False when they were erased already.
+   */
+  @Transactional()
+  async erase(userId: string, now: Date): Promise<boolean> {
+    const entity = await this.load(userId, true);
+    if (entity.status === 'deleted') {
+      return false;
+    }
+    entity.status = 'deleted';
+    entity.displayName = '';
+    entity.email = null;
+    entity.emailVerified = false;
+    entity.deletedAt = now;
+    entity.updatedAt = now;
+    entity.version += 1;
+    await this.users.save(entity);
+    await this.publish('user.deleted', entity);
+    return true;
   }
 
   /**
@@ -224,7 +252,7 @@ export class UsersService {
     userId: string,
     action: UserAction,
   ): Promise<UserResponse> {
-    const entity = await this.load(userId, true);
+    const entity = await this.loadLiving(userId);
     assertIfMatch(entity.version, `User ${userId}`);
     const next = nextUserStatus(entity.status, action);
     if (next !== entity.status) {
@@ -247,9 +275,23 @@ export class UsersService {
    */
   private async publish(
     eventType:
-      'user.created' | 'user.updated' | 'user.disabled' | 'user.enabled',
+      | 'user.created'
+      | 'user.updated'
+      | 'user.disabled'
+      | 'user.enabled'
+      | 'user.deleted',
     entity: UserEntity,
   ): Promise<void> {
+    if (eventType === 'user.deleted' || entity.status === 'deleted') {
+      // No name or address: the tombstone's ID only.
+      await this.events.emit({
+        eventType: 'user.deleted',
+        aggregateId: entity.id,
+        aggregateVersion: entity.version,
+        payload: { userId: entity.id },
+      });
+      return;
+    }
     await this.events.emit({
       eventType,
       aggregateId: entity.id,
@@ -262,6 +304,15 @@ export class UsersService {
         emailVerified: entity.emailVerified,
       },
     });
+  }
+
+  /** The user, locked, for a change: 404 once their account was erased. */
+  private async loadLiving(userId: string): Promise<UserEntity> {
+    const entity = await this.load(userId, true);
+    if (entity.status === 'deleted') {
+      throw new NotFoundException(`User ${userId} was deleted`);
+    }
+    return entity;
   }
 
   private async load(userId: string, forUpdate = false): Promise<UserEntity> {

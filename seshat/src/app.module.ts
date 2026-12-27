@@ -15,6 +15,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@seshat/core';
 import { EPISTEME_SUBSCRIPTIONS, KnowledgeModule } from '@seshat/knowledge';
 
@@ -60,10 +63,16 @@ export const POLIS_SUBSCRIPTIONS = [
     // inbox, retries, dead-lettering).
     EventsModule.forRoot({
       service: 'seshat',
-      publish: SESHAT_PUBLISHED_EVENTS,
+      publish: [...SESHAT_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       subscribe: {
         proxenos: PROXENOS_SUBSCRIPTIONS,
-        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
+        polis: [
+          ...new Set([
+            ...POLIS_SUBSCRIPTIONS,
+            ...ACCESS_CHANGE_EVENTS,
+            ...TENANT_PURGE_SUBSCRIPTIONS,
+          ]),
+        ],
         // Episteme's published knowledge (seshat.episteme-events).
         episteme: EPISTEME_SUBSCRIPTIONS,
       },
@@ -76,6 +85,18 @@ export const POLIS_SUBSCRIPTIONS = [
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      references: [
+        {
+          child: 'knowledge_item_versions',
+          childColumns: ['item_id'],
+          parent: 'knowledge_items',
+          parentColumns: ['id'],
+        },
+      ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

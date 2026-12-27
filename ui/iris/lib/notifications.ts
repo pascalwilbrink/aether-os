@@ -22,6 +22,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   knowledge_indexing_failed: "Knowledge",
   plan_application_stopped: "Plan",
   catalog_share_offered: "Catalog",
+  person_account_deleted: "People",
+  organization_deletion_requested: "Organization",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;
@@ -83,6 +85,9 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
     plan_application_stopped: "A provisioning plan you applied stopped",
     catalog_share_offered:
       "A template or starter kit another organization offered yours",
+    person_account_deleted:
+      "Someone in your organization deleted their account",
+    organization_deletion_requested: "Your organization is being deleted",
   };
 
 /** Every type, in the contract's order. */

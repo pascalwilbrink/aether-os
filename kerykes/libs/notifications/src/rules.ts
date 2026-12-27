@@ -152,6 +152,14 @@ export function planFor(
       return invitationExpired(
         event as DomainEvent<Polis['person-invitation.expired']>,
       );
+    case 'polis.person-account.deleted':
+      return personAccountDeleted(
+        event as DomainEvent<Polis['person-account.deleted']>,
+      );
+    case 'polis.organization.deletion-requested':
+      return organizationDeletionRequested(
+        event as DomainEvent<Polis['organization.deletion-requested']>,
+      );
     case 'polis.project-membership.granted':
       return projectMembershipGranted(
         event as DomainEvent<Polis['project-membership.granted']>,
@@ -782,6 +790,69 @@ function invitationExpired(
     render: () => ({
       title: 'An invitation you sent expired',
       body: "A person you invited didn't join before the invitation expired. You can invite them again.",
+    }),
+  };
+}
+
+/**
+ * The account one of the organization's persons was linked to was erased
+ * (Polis's `person-account.deleted`, docs/deletion.md): its owners and
+ * admins decide whether to delete the person or keep the record, on the
+ * person's page in Atlas (through Iris's redirect). Never the person's
+ * name: the email says which page.
+ */
+function personAccountDeleted(
+  event: DomainEvent<Polis['person-account.deleted']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const { personId } = event.payload;
+  return {
+    type: 'person_account_deleted',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'member:manage' },
+    link: `/orgs/${organizationId}/people/${personId}`,
+    groupKey: `person-account-deleted:${personId}:${event.aggregateVersion}`,
+    email: true,
+    render: () => ({
+      title: "A person's account was deleted",
+      body: 'Someone in your organization deleted their Aether-os account. Their person is kept, without access: delete it, or keep the record of who they were.',
+    }),
+  };
+}
+
+/**
+ * An owner asked for the organization to be deleted (Polis's
+ * `organization.deletion-requested`, docs/deletion.md): every owner is told
+ * when it will be, and that any of them can keep it from Settings until
+ * then. Only owners (`org:delete`); Settings is Atlas's, through Iris's
+ * redirect.
+ */
+function organizationDeletionRequested(
+  event: DomainEvent<Polis['organization.deletion-requested']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const day = new Date(event.payload.deleteAfter);
+  const when = Number.isNaN(day.getTime())
+    ? 'after its grace period'
+    : `on ${day.toISOString().slice(0, 10)}`;
+  return {
+    type: 'organization_deletion_requested',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'org:delete' },
+    link: `/orgs/${organizationId}/settings`,
+    groupKey: `organization-deletion:${event.aggregateVersion}`,
+    email: true,
+    render: () => ({
+      title: 'Your organization is being deleted',
+      body: `An owner asked for the organization to be deleted. Its work has stopped, and everything it holds will be deleted ${when}. Until then any owner can keep it, in the organization's Settings.`,
     }),
   };
 }

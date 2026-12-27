@@ -27,7 +27,13 @@ import * as z from 'zod';
  * provisioning plan (Initium), `plan_application_stopped` (it stopped
  * at a step, `plan-application.stopped`); and for the owners and admins
  * of an organization another one offered a template or starter kit
- * (Archeion), `catalog_share_offered` (`catalog-share.offered`).
+ * (Archeion), `catalog_share_offered` (`catalog-share.offered`); and
+ * for an organization's owners and admins, `person_account_deleted`
+ * (the account one of its persons was linked to was erased, Polis's
+ * `person-account.deleted`: delete the person or keep it); and for its
+ * owners, `organization_deletion_requested` (an owner asked for the
+ * organization to be deleted, Polis's
+ * `organization.deletion-requested`: when, and how to keep it).
  *
  */
 export const zNotificationType = z.enum([
@@ -48,6 +54,8 @@ export const zNotificationType = z.enum([
   'knowledge_indexing_failed',
   'plan_application_stopped',
   'catalog_share_offered',
+  'person_account_deleted',
+  'organization_deletion_requested',
 ]);
 
 export const zNotificationResponse = z.object({

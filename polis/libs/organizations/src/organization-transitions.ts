@@ -4,16 +4,28 @@ export type OrganizationStatus = ApiTypes.OrganizationStatus;
 export type OrganizationAction = 'suspend' | 'activate';
 
 /**
- * The organization lifecycle. Every action is allowed in every state and is
- * idempotent (docs/api.md): suspending a suspended organization leaves it
- * suspended.
+ * The organization lifecycle for platform operators. Every action is
+ * allowed in every state and is idempotent (docs/api.md): suspending a
+ * suspended organization leaves it suspended. A deletion
+ * (`organization-deletion.service.ts`, docs/deletion.md) isn't theirs to
+ * suspend or activate: `deleting` and `deleted` stay as they are.
  */
 const TRANSITIONS: Record<
   OrganizationAction,
   Record<OrganizationStatus, OrganizationStatus>
 > = {
-  suspend: { active: 'suspended', suspended: 'suspended' },
-  activate: { active: 'active', suspended: 'active' },
+  suspend: {
+    active: 'suspended',
+    suspended: 'suspended',
+    deleting: 'deleting',
+    deleted: 'deleted',
+  },
+  activate: {
+    active: 'active',
+    suspended: 'active',
+    deleting: 'deleting',
+    deleted: 'deleted',
+  },
 };
 
 export function nextOrganizationStatus(

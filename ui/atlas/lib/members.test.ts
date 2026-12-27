@@ -69,6 +69,15 @@ describe("members", () => {
     ]);
   });
 
+  it("names an erased account Deleted user", () => {
+    const [member] = members(
+      [membership("u1", ["member"])],
+      [{ id: "u1", displayName: "", email: null, status: "deleted" }],
+      [],
+    );
+    expect(member.name).toBe("Deleted user");
+  });
+
   it("finds people who signed up but have no access", () => {
     expect(
       withoutAccess(

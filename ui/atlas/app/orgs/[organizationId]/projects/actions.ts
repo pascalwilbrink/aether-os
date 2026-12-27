@@ -9,6 +9,7 @@ import {
   archiveProject,
   createProject,
   createProjectMembership,
+  deleteProject,
   deleteProjectMembership,
   setProjectDepartment,
   updateProjectMembership,
@@ -107,6 +108,34 @@ export async function archiveProjectAction(
   revalidatePath(path);
   revalidatePath(orgPath(organizationId, "/projects"));
   return {};
+}
+
+/**
+ * Deletes an archived project for good, once its slug is typed again
+ * (Polis, `project:manage`, people only; every service then purges what it
+ * keeps for it), and goes back to the projects.
+ */
+export async function deleteProjectAction(
+  organizationId: string,
+  projectId: string,
+  slug: string,
+  version: number,
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const path = projectPath(organizationId, projectId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  if (textOf(form, "confirmSlug") !== slug) {
+    return { error: `Type ${slug} to delete the project.` };
+  }
+  try {
+    await deleteProject(accessToken, organizationId, projectId, version);
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: messageOf(error) };
+  }
+  revalidatePath(orgPath(organizationId, "/projects"));
+  redirect(orgPath(organizationId, "/projects"));
 }
 
 export async function grantProjectRoleAction(

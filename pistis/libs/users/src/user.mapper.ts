@@ -29,6 +29,7 @@ export class UserMapper {
       createdAt: now,
       updatedAt: now,
       lastSignInAt: null,
+      deletedAt: null,
       version: 1,
     } satisfies UserEntity);
   }

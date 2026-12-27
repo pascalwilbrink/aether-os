@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@kairos/core';
 import { AutomationsModule, catalogueSubscriptions } from '@kairos/automations';
 
@@ -63,6 +66,14 @@ function withCatalogue(service: string, own: readonly string[]): string[] {
 }
 
 // Validation, the /v1 prefix and problem details: configureHttpApp (main.ts).
+/** Polis's events that put an organization on hold, or take it off (`OrganizationStates`). */
+const ORGANIZATION_STATE_EVENTS = [
+  'organization.suspended',
+  'organization.reactivated',
+  'organization.deletion-requested',
+  'organization.deletion-cancelled',
+];
+
 @Module({
   imports: [
     kairosConfigModule(),
@@ -84,9 +95,13 @@ function withCatalogue(service: string, own: readonly string[]): string[] {
     // both through the outbox.
     EventsModule.forRoot({
       service: 'kairos',
-      publish: KAIROS_PUBLISHED_EVENTS,
+      publish: [...KAIROS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       subscribe: {
-        polis: ACCESS_CHANGE_EVENTS,
+        polis: [
+          ...ACCESS_CHANGE_EVENTS,
+          ...TENANT_PURGE_SUBSCRIPTIONS,
+          ...ORGANIZATION_STATE_EVENTS,
+        ],
         proxenos: withCatalogue('proxenos', PROXENOS_SUBSCRIPTIONS),
         ergon: withCatalogue('ergon', ERGON_SUBSCRIPTIONS),
         hephaestus: withCatalogue('hephaestus', HEPHAESTUS_SUBSCRIPTIONS),
@@ -106,6 +121,23 @@ function withCatalogue(service: string, own: readonly string[]): string[] {
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      // Its copy of Polis's organizations' status is keyed by the organization.
+      tableColumns: [
+        { table: 'organization_states', column: 'id', tenant: 'organization' },
+      ],
+      // A workflow run's steps carry only its ID, so a project's purge (docs/deletion.md) finds them through it.
+      references: [
+        {
+          child: 'workflow_step_runs',
+          childColumns: ['run_id'],
+          parent: 'workflow_runs',
+          parentColumns: ['id'],
+        },
+      ],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).

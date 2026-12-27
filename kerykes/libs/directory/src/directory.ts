@@ -18,7 +18,7 @@ export interface UserInfo {
   displayName: string;
   /** Null when the user has none on file. */
   email: string | null;
-  status: 'active' | 'disabled';
+  status: 'active' | 'disabled' | 'deleted';
 }
 
 /** A person invited into an organization, as Polis has them now. */

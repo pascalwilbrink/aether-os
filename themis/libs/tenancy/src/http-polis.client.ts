@@ -60,7 +60,7 @@ export class HttpPolisClient extends PolisClient {
       return null;
     }
 
-    return { id: result.id, status: result.status };
+    return { id: result.id, status: organizationStatus(result.status) };
   }
 
   async getProject(
@@ -140,4 +140,12 @@ class NoAnswer extends Error {
   constructor(readonly error: unknown) {
     super('No answer');
   }
+}
+
+/**
+ * An organization being deleted, or deleted, takes nothing new, as if
+ * suspended (docs/deletion.md).
+ */
+function organizationStatus(status: string): 'active' | 'suspended' {
+  return status === 'active' ? 'active' : 'suspended';
 }
