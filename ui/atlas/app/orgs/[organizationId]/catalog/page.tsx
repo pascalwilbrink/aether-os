@@ -7,6 +7,10 @@ import {
   listTemplates,
   type Template,
 } from "@/lib/api/archeion";
+import Link from "next/link";
+
+import { buttonClass } from "@aether-os/design";
+
 import { requireAdmin } from "@/lib/auth/current";
 import { orgPath } from "@/lib/pages";
 
@@ -26,8 +30,9 @@ type Props = PageProps<"/orgs/[organizationId]/catalog">;
  * latest published version, then the shared catalog's (the platform's own,
  * every organization's to use; a reference finds the organization's own
  * item of a name first). `?welcome=1` (after the onboarding) says the
- * organization is set up and its project can start from a kit. Packages are written and published with
- * Archeion's API (or `pnpm seed` in archeion/).
+ * organization is set up and its project can start from a kit. **Import a
+ * package** adds a template or kit (`/catalog/import`); the organization's
+ * templates open to their versions, published and deprecated there.
  */
 export default function Catalog({ params, searchParams }: Props) {
   return (
@@ -64,7 +69,14 @@ async function Content({
       <PageHeader
         title="Templates & kits"
         description="Starter kits make a project and its first files; templates are their parts, and the scaffolds tasks start from."
-      />
+      >
+        <Link
+          href={orgPath(organizationId, "/catalog/import")}
+          className={buttonClass}
+        >
+          Import a package
+        </Link>
+      </PageHeader>
       {welcome ? (
         <Card>
           <p className="text-sm">
@@ -77,7 +89,7 @@ async function Content({
       ) : null}
       <Section title="Starter kits">
         <LinkList
-          empty="No starter kits yet. Publish one with Archeion's API, or run pnpm seed in archeion/."
+          empty="No starter kits of your own yet. Import one, or start from a shared kit below."
           items={kits.map((kit) => ({
             id: kit.id,
             href: orgPath(organizationId, `/catalog/kits/${kit.id}`),
@@ -92,7 +104,10 @@ async function Content({
         <TemplateList
           templates={templates}
           version={version}
-          empty="No templates yet."
+          empty="No templates of your own yet. Import one."
+          href={(template) =>
+            orgPath(organizationId, `/catalog/templates/${template.id}`)
+          }
         />
       </Section>
       <Section title="Shared starter kits">
@@ -132,10 +147,13 @@ function TemplateList({
   templates,
   version,
   empty,
+  href,
 }: {
   templates: Template[];
   version: (latest: { version: string } | null) => string;
   empty: string;
+  /** Where a template opens; the shared catalog's open nowhere. */
+  href?: (template: Template) => string;
 }) {
   if (templates.length === 0) {
     return <p className="text-sm text-zinc-500">{empty}</p>;
@@ -146,7 +164,16 @@ function TemplateList({
         {templates.map((template) => (
           <li key={template.id} className="flex justify-between gap-4 py-2.5">
             <span>
-              <span className="font-medium">{template.displayName}</span>
+              {href ? (
+                <Link
+                  href={href(template)}
+                  className="font-medium text-violet-600 hover:text-violet-500 dark:text-violet-400"
+                >
+                  {template.displayName}
+                </Link>
+              ) : (
+                <span className="font-medium">{template.displayName}</span>
+              )}
               <span className="ml-2 text-zinc-500">{template.name}</span>
               {template.description ? (
                 <span className="block text-zinc-500">

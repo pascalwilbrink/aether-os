@@ -129,6 +129,8 @@ describe('the examples', () => {
     expect(names).toEqual([
       'laravel-application',
       'laravel-feature',
+      'laravel-feature-task',
+      'laravel-project',
       'project-agent',
       'project-agent-agent',
       'project-agent-automation',
@@ -354,6 +356,30 @@ describe('the examples', () => {
       trigger: { type: 'ergon.work-assigned', agentId: '$ref:steps.agent.id' },
       action: {},
     });
+  });
+
+  it('laravel-project writes the skeleton and makes a task template whose tasks start from laravel-feature', async () => {
+    const composed = await resources('laravel-project', {
+      appName: 'Invoicing',
+      namespace: 'Billing',
+    });
+    expect(composed.files.map((file) => file.path)).toContain('composer.json');
+    expect(
+      composed.resources.map((r) => [r.key, r.service, r.type, r.dependsOn]),
+    ).toEqual([['features', 'hephaestus', 'task-template', []]]);
+    const [template] = composed.resources.map((r) => r.request);
+    expect(template).toMatchObject({
+      name: 'New feature in Invoicing',
+      title: 'Add {{feature}} to Invoicing',
+      inputs: [{ name: 'feature' }, { name: 'details' }],
+      scaffold: {
+        ref: 'template:laravel-feature@^1',
+        parameters: { feature: '{{feature}}', namespace: 'Billing' },
+      },
+    });
+    expect(template.instructions).toContain(
+      'Implement the feature {{feature}} in the Laravel application Invoicing.',
+    );
   });
 
   it('project-agent with a sandbox, and without its automation', async () => {

@@ -3,7 +3,7 @@ import type { ProvisioningPlan } from './plan-gateway.js';
 /** What an application does at one step, and how far it got. */
 export interface StepRecord {
   key: string;
-  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos';
+  service: 'polis' | 'agora' | 'hephaestus' | 'proxenos' | 'kairos' | 'ergon';
   type: string;
   /** The plan's request, `$ref:steps.<key>.id` still in it. */
   request: Record<string, unknown>;
@@ -25,8 +25,9 @@ const FIELD_REF = /^\$ref:steps\.(.+)\.([A-Za-z][A-Za-z0-9_]*)$/;
 const APPLIED: Record<string, string[]> = {
   polis: ['department', 'team', 'project'],
   agora: ['agent', 'skill'],
-  hephaestus: ['task'],
+  hephaestus: ['task', 'task-template'],
   kairos: ['automation'],
+  ergon: ['work-template'],
 };
 
 /** The step a value refers to, or null. */
@@ -36,7 +37,9 @@ export function referencedStep(value: unknown): string | null {
 
 /** The plan's project: the setup task's, the plan's own, or its only project step. */
 export function planProject(plan: ProvisioningPlan): string | null {
-  const setup = plan.steps.find((step) => step.service === 'hephaestus');
+  const setup = plan.steps.find(
+    (step) => step.service === 'hephaestus' && step.type === 'task',
+  );
   if (setup?.projectId) return setup.projectId;
   if (plan.projectId) return plan.projectId;
   const projects = plan.steps.filter(
@@ -105,7 +108,9 @@ export function applicationSteps(
       }),
     );
   }
-  const setup = steps.find((step) => step.service === 'hephaestus');
+  const setup = steps.find(
+    (step) => step.service === 'hephaestus' && step.type === 'task',
+  );
   if (setup && !options.serviceAccountId) {
     throw new ApplicationPlanError(
       'The plan has a setup task: name the service account it runs as (serviceAccountId).',

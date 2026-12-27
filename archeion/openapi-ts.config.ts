@@ -54,6 +54,27 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', 'zod'],
   },
+  // Hephaestus's and Ergon's APIs: only their Zod schemas, which rendered
+  // task template and work template requests are checked against
+  // (libs/rendering). Archeion never calls them.
+  {
+    input: 'node_modules/@aether-os/contracts/hephaestus.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/hephaestus/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', 'zod'],
+  },
+  {
+    input: 'node_modules/@aether-os/contracts/ergon.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/ergon/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', 'zod'],
+  },
   // Loculus's API: a typed HTTP client for the organization's own files,
   // where packages are kept (libs/packages, LoculusPackageStore).
   {

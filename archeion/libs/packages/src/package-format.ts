@@ -36,4 +36,6 @@ export const RESOURCE_TYPES: Readonly<Record<string, readonly string[]>> = {
   polis: ['department', 'team', 'project'],
   agora: ['agent', 'skill'],
   kairos: ['automation'],
+  hephaestus: ['task-template'],
+  ergon: ['work-template'],
 };

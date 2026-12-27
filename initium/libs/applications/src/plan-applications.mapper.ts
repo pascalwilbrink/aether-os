@@ -18,8 +18,9 @@ export class PlanApplicationsMapper {
       status: entity.status,
       projectId: projectStep ? made(projectStep) : entity.projectRef,
       taskId:
-        entity.steps.find((step) => step.service === 'hephaestus')
-          ?.resourceId ?? null,
+        entity.steps.find(
+          (step) => step.service === 'hephaestus' && step.type === 'task',
+        )?.resourceId ?? null,
       serviceAccountId: entity.serviceAccountId,
       repositoryId: entity.repositoryId ?? made(NEW_REPOSITORY_KEY),
       steps: entity.steps.map((step) => ({

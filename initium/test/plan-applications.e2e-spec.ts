@@ -306,6 +306,73 @@ describe('Plan applications (e2e)', () => {
     ]);
   });
 
+  it('makes a plan’s task and work templates in its project, with its setup task', async () => {
+    const olga = await asPerson(app, OLGA, ORG);
+    const base = plan();
+    const p = plan({
+      steps: [
+        ...base.steps,
+        {
+          key: 'features',
+          service: 'hephaestus',
+          type: 'task-template',
+          request: {
+            name: 'New feature in Site',
+            title: 'Add {{feature}}',
+            instructions: 'Implement {{feature}}.',
+            inputs: [{ name: 'feature' }],
+          },
+          dependsOn: ['project'],
+          projectId: '$ref:steps.project.id',
+        },
+        {
+          key: 'release',
+          service: 'ergon',
+          type: 'work-template',
+          request: {
+            name: 'Release',
+            content: { type: 'task', title: 'Release Site' },
+          },
+          dependsOn: ['project'],
+          projectId: '$ref:steps.project.id',
+        },
+      ],
+    } as Partial<ProvisioningPlan>);
+    owners.add(p);
+    // Ergon doesn't answer the first time: the step stops, and resumes
+    // without a second task template.
+    owners.down('createWorkTemplate');
+    const stopped = await olga
+      .post(`/v1/organizations/${ORG}/plan-applications`)
+      .send({ planId: p.id, serviceAccountId: uuidv7() })
+      .expect(201);
+    expect(stopped.body.status).toBe('stopped');
+    const release = stopped.body.steps.find(
+      (step: { key: string }) => step.key === 'release',
+    );
+    expect(release).toMatchObject({ service: 'ergon', status: 'failed' });
+    const resumed = await olga
+      .post(
+        `/v1/organizations/${ORG}/plan-applications/${stopped.body.id}/resume`,
+      )
+      .expect(200);
+    expect(resumed.body.status).toBe('completed');
+    // The setup task is still the one with the service account.
+    expect(resumed.body.taskId).toBe([...owners.tasks.values()][0].id);
+    const project = polis.groups.find((g) => g.slug === 'site')!;
+    expect(
+      owners.templates.map((t) => [
+        t.kind,
+        t.projectId,
+        t.createdBy,
+        t.body.name,
+      ]),
+    ).toEqual([
+      ['task', project.id, OLGA, 'New feature in Site'],
+      ['work', project.id, OLGA, 'Release'],
+    ]);
+  });
+
   it('stops at a refused step and resumes from it', async () => {
     const olga = await asPerson(app, OLGA, ORG);
     const p = plan();

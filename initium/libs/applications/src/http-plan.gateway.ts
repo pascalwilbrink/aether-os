@@ -8,8 +8,10 @@ import {
 import {
   AgoraApi,
   ArcheionApi,
+  ErgonApi,
   createAgoraHttpClient,
   createArcheionHttpClient,
+  createErgonHttpClient,
   createHephaestusHttpClient,
   createKairosHttpClient,
   createPistisHttpClient,
@@ -60,6 +62,7 @@ export class HttpPlanGateway extends PlanGateway {
       Agora: timed(options.agoraUrl, createAgoraHttpClient),
       Hephaestus: timed(options.hephaestusUrl, createHephaestusHttpClient),
       Proxenos: timed(options.proxenosUrl, createProxenosHttpClient),
+      Ergon: timed(options.ergonUrl, createErgonHttpClient),
       Polis: timed(options.polisUrl, createPolisHttpClient),
       Kairos: timed(options.kairosUrl, createKairosHttpClient),
       Pistis: timed(options.pistisUrl, createPistisHttpClient),
@@ -402,6 +405,86 @@ export class HttpPlanGateway extends PlanGateway {
       }),
     );
     return automation.id;
+  }
+
+  async createTaskTemplate(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const name = (body as { name?: unknown }).name;
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Hephaestus', token, (client, auth) =>
+        HephaestusApi.listTaskTemplates({
+          client,
+          auth,
+          path: { organizationId },
+          query: { projectId, limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) =>
+          item.projectId === projectId &&
+          item.name === name &&
+          item.createdBy === principal &&
+          item.status === 'active',
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const template = await this.call('Hephaestus', token, (client, auth) =>
+      HephaestusApi.createTaskTemplate({
+        client,
+        auth,
+        path: { organizationId },
+        body: {
+          ...body,
+          projectId,
+        } as unknown as HephaestusApi.CreateTaskTemplateRequest,
+      }),
+    );
+    return template.id;
+  }
+
+  async createWorkTemplate(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const name = (body as { name?: unknown }).name;
+    for (let cursor: string | undefined; ;) {
+      const page = await this.call('Ergon', token, (client, auth) =>
+        ErgonApi.listWorkTemplates({
+          client,
+          auth,
+          path: { organizationId },
+          query: { projectId, limit: 100, ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      const made = page.items.find(
+        (item) =>
+          item.projectId === projectId &&
+          item.name === name &&
+          item.createdBy.sub === principal,
+      );
+      if (made) return made.id;
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    const template = await this.call('Ergon', token, (client, auth) =>
+      ErgonApi.createWorkTemplate({
+        client,
+        auth,
+        path: { organizationId },
+        body: { ...body, projectId } as unknown as ErgonApi.WorkTemplateRequest,
+      }),
+    );
+    return template.id;
   }
 
   private call<T>(

@@ -6,7 +6,8 @@ export type ProvisioningPlan = ArcheionApi.ProvisioningPlanResponse;
  * The services a provisioning plan is applied through, every call with the
  * person's own token (each checks its own permissions): Archeion (the
  * plan), Agora (agents and their first versions, skills), Hephaestus (the setup
- * task), Proxenos (the repository link) and Polis (the setup task's
+ * task, task templates), Ergon (work templates), Proxenos (the repository
+ * link) and Polis (the setup task's
  * service account's project role; departments, teams and projects go
  * through `PolisGateway`). Refusals are problems with the owner's status and code
  * (`upstreamCall`). An interface, so tests use a fake.
@@ -113,6 +114,32 @@ export abstract class PlanGateway {
    * step whose answer was lost doesn't make a second.
    */
   abstract createAutomation(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string>;
+
+  /**
+   * The task template's ID, in the project, with its first version
+   * (Hephaestus has no idempotency key for them): one with the same name
+   * that `principal` made there is taken over.
+   */
+  abstract createTaskTemplate(
+    token: string,
+    principal: string,
+    organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string>;
+
+  /**
+   * The work template's ID, in the project. Ergon uses a name once per
+   * project (`WORK_TEMPLATE_EXISTS`): one with the name that `principal`
+   * made there is taken over; another's is refused.
+   */
+  abstract createWorkTemplate(
     token: string,
     principal: string,
     organizationId: string,

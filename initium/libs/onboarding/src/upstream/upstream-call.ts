@@ -10,6 +10,7 @@ export type UpstreamService =
   | 'Agora'
   | 'Hephaestus'
   | 'Proxenos'
+  | 'Ergon'
   | 'Pistis';
 
 /** What the generated clients return for a request. */

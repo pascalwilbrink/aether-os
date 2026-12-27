@@ -88,6 +88,16 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Ergon's API: a plan's work templates, with the person's token.
+  {
+    input: 'node_modules/@aether-os/contracts/ergon.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/ergon/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
   // Proxenos's API: the repository linked to a plan's project, with the
   // person's token.
   {

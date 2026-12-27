@@ -5,11 +5,15 @@
  * unknown properties too). Archeion only checks rendered requests against
  * them; it never calls these services.
  */
+import { z } from 'zod';
+
 import {
   zCreateAgentRequest,
   zCreateAgentVersionRequest,
   zCreateSkillRequest,
 } from './agora/generated/zod.gen.js';
+import { zWorkTemplateRequest } from './ergon/generated/zod.gen.js';
+import { zTaskTemplateContent } from './hephaestus/generated/zod.gen.js';
 import { zAutomationRequest } from './kairos/generated/zod.gen.js';
 import {
   zCreateDepartmentRequest,
@@ -36,9 +40,26 @@ export const OWNER_REQUESTS = {
     // An automation in the plan's project (its step's `projectId`).
     automation: zAutomationRequest.strict(),
   },
+  hephaestus: {
+    // A task template in the plan's project (its step's `projectId`, put in
+    // the request when it's applied): its first version, a task's fields
+    // and, say, a scaffold every task from it starts with.
+    'task-template': zTaskTemplateContent
+      .extend({
+        name: z.string().min(1).max(200),
+        description: z.string().max(2000).optional(),
+      })
+      .strict(),
+  },
+  ergon: {
+    // A work template in the plan's project, likewise.
+    'work-template': zWorkTemplateRequest.omit({ projectId: true }).strict(),
+  },
 } as const;
 
 /** Resources that belong to a project: their steps carry the plan's. */
 export const PROJECT_RESOURCES: Readonly<Record<string, readonly string[]>> = {
   kairos: ['automation'],
+  hephaestus: ['task-template'],
+  ergon: ['work-template'],
 };

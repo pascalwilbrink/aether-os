@@ -5,8 +5,9 @@ import type { components } from "./generated/archeion-api";
 import { all, ApiError, call, type Page } from "./http";
 
 /**
- * Archeion's catalog of templates and starter kits, read for the Templates &
- * kits pages (written and published with its API, or `pnpm seed`), the
+ * Archeion's catalog of templates and starter kits, for the Templates &
+ * kits pages (packages imported, their versions published and deprecated,
+ * and downloaded), the
  * shared catalog every organization can use (`/v1/shared/…`, the platform's
  * own kits, `organizationId` null), and its
  * provisioning plans: what a kit would make, before Initium applies it.
@@ -18,6 +19,15 @@ export type StarterKit = Schemas["StarterKitResponse"];
 export type StarterKitVersion = Schemas["StarterKitVersionResponse"];
 export type ProvisioningPlan = Schemas["ProvisioningPlanResponse"];
 export type PlanRequest = Schemas["CreateProvisioningPlanRequest"];
+export type TemplateVersion = Schemas["TemplateVersionResponse"];
+export type PackageValidation = Schemas["ValidationResponse"];
+export type PackageFiles = Schemas["PackageRequest"]["files"];
+export type PackageDownload = Schemas["PackageDownload"];
+
+/** The two kinds of catalog item, as their paths name them. */
+export type CatalogKind = "templates" | "starter-kits";
+export type CatalogItem = Template | StarterKit;
+export type CatalogVersion = TemplateVersion | StarterKitVersion;
 
 const organization = (organizationId: string) =>
   `/v1/organizations/${encodeURIComponent(organizationId)}`;
@@ -102,6 +112,150 @@ export async function getUsableStarterKit(
   ]);
   return { kit, versions };
 }
+
+const itemPath = (organizationId: string, kind: CatalogKind, itemId: string) =>
+  `${organization(organizationId)}/${kind}/${encodeURIComponent(itemId)}`;
+
+export const getTemplate = (
+  token: string,
+  organizationId: string,
+  templateId: string,
+) =>
+  call<Template>(
+    config.archeionUrl,
+    itemPath(organizationId, "templates", templateId),
+    token,
+  );
+
+/** A template's versions, newest first; drafts and deprecated ones included. */
+export const listTemplateVersions = (
+  token: string,
+  organizationId: string,
+  templateId: string,
+) =>
+  paged<TemplateVersion>(
+    token,
+    `${itemPath(organizationId, "templates", templateId)}/versions`,
+  );
+
+/** A package checked, nothing kept (`org:template:write`). */
+export const validatePackage = (
+  token: string,
+  organizationId: string,
+  files: PackageFiles,
+) =>
+  call<PackageValidation>(
+    config.archeionUrl,
+    `${organization(organizationId)}/validations`,
+    token,
+    { method: "POST", body: { files } },
+  );
+
+/** The organization's item with that name, archived ones too; null when there's none. */
+export async function findCatalogItem(
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  name: string,
+): Promise<CatalogItem | null> {
+  const items = await paged<CatalogItem>(
+    token,
+    `${organization(organizationId)}/${kind}`,
+    { name, status: "all" },
+  );
+  return items.find((item) => item.name === name) ?? null;
+}
+
+export const createCatalogItem = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  body: { name: string; type?: "resource" | "files" },
+) =>
+  call<CatalogItem>(
+    config.archeionUrl,
+    `${organization(organizationId)}/${kind}`,
+    token,
+    { method: "POST", body },
+  );
+
+/** A draft version from a package (one draft at a time, a version once). */
+export const createCatalogVersion = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  files: PackageFiles,
+) =>
+  call<CatalogVersion>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/versions`,
+    token,
+    { method: "POST", body: { files } },
+  );
+
+/** The draft's package replaced, if it's still at `revision`. */
+export const replaceCatalogVersion = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  versionId: string,
+  revision: number,
+  files: PackageFiles,
+) =>
+  call<CatalogVersion>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/versions/${encodeURIComponent(versionId)}`,
+    token,
+    {
+      method: "PUT",
+      body: { files },
+      headers: { "if-match": `"${revision}"` },
+    },
+  );
+
+export const listCatalogVersions = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+) =>
+  paged<CatalogVersion>(
+    token,
+    `${itemPath(organizationId, kind, itemId)}/versions`,
+  );
+
+/** Publishes a draft or deprecates a published version (`org:template:publish`). */
+export const transitionCatalogVersion = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  versionId: string,
+  action: "publish" | "deprecate",
+  revision: number,
+) =>
+  call<CatalogVersion>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/versions/${encodeURIComponent(versionId)}/${action}`,
+    token,
+    { method: "POST", headers: { "if-match": `"${revision}"` } },
+  );
+
+/** A signed download of a version's package (a zip; the URL expires). */
+export const catalogPackage = (
+  token: string,
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  versionId: string,
+) =>
+  call<PackageDownload>(
+    config.archeionUrl,
+    `${itemPath(organizationId, kind, itemId)}/versions/${encodeURIComponent(versionId)}/package`,
+    token,
+  );
 
 /** Made once per Idempotency-Key: a form sent twice gives the same plan. */
 export const createPlan = (

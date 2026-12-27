@@ -81,6 +81,8 @@ describe('The shared catalog (e2e)', () => {
     expect(await loader.load(examples as string)).toEqual({
       'laravel-application': 'added',
       'laravel-feature': 'added',
+      'laravel-feature-task': 'added',
+      'laravel-project': 'added',
       'project-agent': 'added',
       'project-agent-agent': 'added',
       'project-agent-automation': 'added',
@@ -91,6 +93,8 @@ describe('The shared catalog (e2e)', () => {
     expect(await loader.load(examples as string)).toEqual({
       'laravel-application': 'unchanged',
       'laravel-feature': 'unchanged',
+      'laravel-feature-task': 'unchanged',
+      'laravel-project': 'unchanged',
       'project-agent': 'unchanged',
       'project-agent-agent': 'unchanged',
       'project-agent-automation': 'unchanged',

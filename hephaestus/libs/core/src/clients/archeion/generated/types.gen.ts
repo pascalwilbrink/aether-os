@@ -228,7 +228,7 @@ export type ResourceService =
 export type ResourceSpec = {
   service: ResourceService;
   /**
-   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos) for now (`../docs/archeion.md`, Resource types).
+   * The resource: `department`, `team`, `project` (Polis), `agent`, `skill` (Agora), `automation` (Kairos), `task-template` (Hephaestus), `work-template` (Ergon) for now (`../docs/archeion.md`, Resource types).
    */
   type: string;
   /**
@@ -538,7 +538,7 @@ export type PlanStep = {
   origin: string;
   service: ResourceService;
   /**
-   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying).
+   * `polis`: `department`, `team`, `project`; `agora`: `agent` (its create request, with `version`, its first version, published when applied), `skill` (its create request: the skill and its first version, `1`); `kairos`: `automation` (in the step's project); `hephaestus`: `task` (a create-task request, without its service account and repository, which are chosen when applying), `task-template` (a task template and its first version, without `projectId`: in the step's project); `ergon`: `work-template` (a work template, without `projectId`: in the step's project).
    */
   type: string;
   /**

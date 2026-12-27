@@ -4,8 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  catalogPackage,
+  createCatalogItem,
+  createCatalogVersion,
   createPlan,
+  findCatalogItem,
+  listCatalogVersions,
   listStarterKitVersions,
+  replaceCatalogVersion,
+  transitionCatalogVersion,
+  validatePackage,
+  type CatalogKind,
+  type PackageFiles,
+  type PackageValidation,
   type PlanRequest,
 } from "@/lib/api/archeion";
 import { ApiError } from "@/lib/api/http";
@@ -13,12 +24,18 @@ import { applyPlan, resumePlanApplication } from "@/lib/api/initium";
 import { messageOf } from "@/lib/api/messages";
 import { requireAdmin } from "@/lib/auth/current";
 import { optionalTextOf, textOf, valuesOf, type FormState } from "@/lib/forms";
-import { NEW_REPOSITORY, parameterFields, parametersFrom } from "@/lib/kits";
+import {
+  NEW_REPOSITORY,
+  parameterFields,
+  parametersFrom,
+  templateTypeOf,
+} from "@/lib/kits";
 import { newProjectFrom } from "@/lib/new-project";
 import { orgPath } from "@/lib/pages";
 
 // Each Server Function checks the person itself: it's its own endpoint.
-// Archeion checks org:template:read; Initium applies with the person's token,
+// Archeion checks org:template:read (plans), org:template:write (importing)
+// and org:template:publish; Initium applies with the person's token,
 // so Polis, Agora, Hephaestus and Proxenos each check their own permissions.
 
 const planPath = (organizationId: string, planId: string) =>
@@ -166,4 +183,172 @@ export async function resumeApplicationAction(
   }
   revalidatePath(path);
   return {};
+}
+
+/** Where an item of the organization's catalog is shown. */
+const itemPath = (organizationId: string, kind: CatalogKind, itemId: string) =>
+  orgPath(
+    organizationId,
+    kind === "starter-kits"
+      ? `/catalog/kits/${itemId}`
+      : `/catalog/templates/${itemId}`,
+  );
+
+export interface ImportResult {
+  error?: string;
+  /** Archeion's check of the package: what it is and what's wrong with it. */
+  check?: PackageValidation;
+}
+
+/** A package checked by Archeion, nothing kept. */
+export async function checkPackageAction(
+  organizationId: string,
+  files: PackageFiles,
+): Promise<ImportResult> {
+  const { accessToken } = await requireAdmin(
+    organizationId,
+    orgPath(organizationId, "/catalog/import"),
+  );
+  try {
+    return { check: await validatePackage(accessToken, organizationId, files) };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+/**
+ * A package imported as the pnpm seed in archeion/ does it: checked, its
+ * template or starter kit found by name or created (a template's type from
+ * its manifest), its version added as a draft (or the item's draft
+ * replaced by it, when there is one), and published when asked. Then on to
+ * the item's page.
+ */
+export async function importPackageAction(
+  organizationId: string,
+  files: PackageFiles,
+  publish: boolean,
+): Promise<ImportResult> {
+  const { accessToken } = await requireAdmin(
+    organizationId,
+    orgPath(organizationId, "/catalog/import"),
+  );
+  let target: string;
+  try {
+    const check = await validatePackage(accessToken, organizationId, files);
+    if (!check.valid || !check.kind || !check.name) {
+      return { check, error: "Archeion refused the package." };
+    }
+    const kind: CatalogKind =
+      check.kind === "StarterKit" ? "starter-kits" : "templates";
+    const manifest =
+      files.find((file) => file.path === "archeion.yaml")?.content ?? "";
+    const item =
+      (await findCatalogItem(accessToken, organizationId, kind, check.name)) ??
+      (await createCatalogItem(
+        accessToken,
+        organizationId,
+        kind,
+        kind === "templates"
+          ? { name: check.name, type: templateTypeOf(manifest) }
+          : { name: check.name },
+      ));
+    if (item.status === "archived") {
+      return {
+        check,
+        error: `${check.name} is archived: it takes no new versions. Import it under another name.`,
+      };
+    }
+    let version;
+    try {
+      version = await createCatalogVersion(
+        accessToken,
+        organizationId,
+        kind,
+        item.id,
+        files,
+      );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== "CATALOG_DRAFT_EXISTS")
+        throw error;
+      // One draft at a time: this package replaces it.
+      const draft = (
+        await listCatalogVersions(accessToken, organizationId, kind, item.id)
+      ).find((v) => v.status === "draft");
+      if (!draft) throw error;
+      version = await replaceCatalogVersion(
+        accessToken,
+        organizationId,
+        kind,
+        item.id,
+        draft.id,
+        draft.revision,
+        files,
+      );
+    }
+    if (publish) {
+      await transitionCatalogVersion(
+        accessToken,
+        organizationId,
+        kind,
+        item.id,
+        version.id,
+        "publish",
+        version.revision,
+      );
+    }
+    target = `${itemPath(organizationId, kind, item.id)}?version=${version.id}`;
+  } catch (error) {
+    return { error: withProblems(error) };
+  }
+  revalidatePath(orgPath(organizationId, "/catalog"));
+  redirect(target);
+}
+
+/** Publishes a draft or deprecates a published version of the organization's. */
+export async function versionAction(
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  versionId: string,
+  revision: number,
+  action: "publish" | "deprecate",
+): Promise<FormState> {
+  const path = itemPath(organizationId, kind, itemId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await transitionCatalogVersion(
+      accessToken,
+      organizationId,
+      kind,
+      itemId,
+      versionId,
+      action,
+      revision,
+    );
+  } catch (error) {
+    return { error: withProblems(error) };
+  }
+  revalidatePath(path);
+  revalidatePath(orgPath(organizationId, "/catalog"));
+  return { saved: true };
+}
+
+/** Opens a signed download of a version's package (a zip). */
+export async function downloadPackageAction(
+  organizationId: string,
+  kind: CatalogKind,
+  itemId: string,
+  versionId: string,
+): Promise<FormState> {
+  const path = itemPath(organizationId, kind, itemId);
+  const { accessToken } = await requireAdmin(organizationId, path);
+  let url: string;
+  try {
+    url = (
+      await catalogPackage(accessToken, organizationId, kind, itemId, versionId)
+    ).url;
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  redirect(url);
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   modelFrom,
   modelValue,
+  packageFrom,
   parameterFields,
   parameterInput,
   parametersFrom,
@@ -11,6 +12,8 @@ import {
   repositoryNameFor,
   stepLabel,
   stepName,
+  templateTypeOf,
+  versionActions,
 } from "./kits";
 
 const SCHEMA = {
@@ -186,7 +189,14 @@ describe("plans", () => {
       }),
     ).toBe(true);
     expect(planHasSetup({ steps })).toBe(false);
-    expect(planHasSetup({ steps: [{ service: "hephaestus" }] })).toBe(true);
+    expect(
+      planHasSetup({ steps: [{ service: "hephaestus", type: "task" }] }),
+    ).toBe(true);
+    expect(
+      planHasSetup({
+        steps: [{ service: "hephaestus", type: "task-template" }],
+      }),
+    ).toBe(false);
   });
 
   it("suggests a new repository's name from the project's slug", () => {
@@ -201,5 +211,80 @@ describe("plans", () => {
     expect(repositoryNameFor({ source: { name: "my kit" }, steps: [] })).toBe(
       "my-kit",
     );
+  });
+});
+
+describe("packageFrom", () => {
+  const text = (value: string) => new TextEncoder().encode(value);
+
+  it("drops the folder's name, keeps text as text and the rest as base64", () => {
+    const result = packageFrom([
+      { path: "site/templates/index.md.hbs", bytes: text("# {{title}}") },
+      { path: "site/archeion.yaml", bytes: text("kind: Template") },
+      { path: "site/assets/logo.png", bytes: new Uint8Array([0xff, 0xd8]) },
+      { path: "site/.DS_Store", bytes: text("x") },
+      { path: "site/.git", bytes: text("x") },
+    ]);
+    expect(result).toEqual({
+      files: [
+        { path: "archeion.yaml", content: "kind: Template", encoding: "utf8" },
+        { path: "assets/logo.png", content: "/9g=", encoding: "base64" },
+        {
+          path: "templates/index.md.hbs",
+          content: "# {{title}}",
+          encoding: "utf8",
+        },
+      ],
+    });
+  });
+
+  it("takes files chosen one by one as they are", () => {
+    expect(packageFrom([{ path: "archeion.yaml", bytes: text("a") }])).toEqual({
+      files: [{ path: "archeion.yaml", content: "a", encoding: "utf8" }],
+    });
+  });
+
+  it("refuses nothing, a folder without a manifest at its root, and too much", () => {
+    expect(packageFrom([])).toEqual({ error: "Choose the package's folder." });
+    expect(
+      packageFrom([{ path: "kits/site/archeion.yaml", bytes: text("a") }]),
+    ).toMatchObject({ error: expect.stringContaining("no archeion.yaml") });
+    expect(
+      packageFrom([
+        { path: "p/archeion.yaml", bytes: new Uint8Array(11 * 1024 * 1024) },
+      ]),
+    ).toEqual({ error: "A package is at most 10 MiB." });
+  });
+});
+
+describe("templateTypeOf", () => {
+  it("is resource when the spec has a resource", () => {
+    expect(
+      templateTypeOf(
+        "kind: Template\nspec:\n  parameters:\n    schema: s.json\n  resource:\n    service: kairos\n",
+      ),
+    ).toBe("resource");
+    expect(
+      templateTypeOf(
+        "spec:\n    # four spaces\n    resource: { service: x }\n",
+      ),
+    ).toBe("resource");
+  });
+
+  it("is files otherwise, a nested resource key included", () => {
+    expect(
+      templateTypeOf(
+        "spec:\n  files:\n    source: templates/\n    resource: no\nresource: no\n",
+      ),
+    ).toBe("files");
+    expect(templateTypeOf("kind: Template\n")).toBe("files");
+  });
+});
+
+describe("versionActions", () => {
+  it("publishes drafts and deprecates published versions", () => {
+    expect(versionActions("draft")).toEqual(["publish"]);
+    expect(versionActions("published")).toEqual(["deprecate"]);
+    expect(versionActions("deprecated")).toEqual([]);
   });
 });

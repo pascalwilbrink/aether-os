@@ -205,7 +205,9 @@ export class PlanApplicationsService {
     );
     // A setup task runs as a service account of its own, made (or taken
     // over) before the plan is applied.
-    const setup = plan.steps.find((step) => step.service === 'hephaestus');
+    const setup = plan.steps.find(
+      (step) => step.service === 'hephaestus' && step.type === 'task',
+    );
     const serviceAccountId = setup
       ? await this.gateway.setupAccount(
           caller.token,
@@ -476,6 +478,26 @@ export class PlanApplicationsService {
       }
       case 'kairos/automation': {
         step.resourceId = await this.gateway.createAutomation(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          request,
+        );
+        return;
+      }
+      case 'hephaestus/task-template': {
+        step.resourceId = await this.gateway.createTaskTemplate(
+          token,
+          principal.sub,
+          org,
+          projectId as string,
+          request,
+        );
+        return;
+      }
+      case 'ergon/work-template': {
+        step.resourceId = await this.gateway.createWorkTemplate(
           token,
           principal.sub,
           org,

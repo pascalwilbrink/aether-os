@@ -1,0 +1,29 @@
+apiVersion: archeion.aether-os.dev/v1
+kind: StarterKit
+metadata:
+  name: laravel-project
+  displayName: Laravel project
+  description: A new Laravel application's skeleton, and a task template in the project for adding features to it, each task starting from a controller, service and repository the agent then implements.
+  version: 1.0.0
+  category: laravel
+  tags: [php, laravel, application, task-template]
+spec:
+  parameters:
+    schema: schemas/parameters.schema.json
+  dependencies:
+    - key: app
+      ref: "template:laravel-application@^1"
+      inherit: [appName, vendor, description, namespace, phpVersion, laravelVersion, database, features, models, packages]
+    - key: features
+      ref: "template:laravel-feature-task@^1"
+      inherit: [appName, namespace]
+  setup:
+    title: "Set up {{appName}}"
+    instructions: |
+      The Laravel application {{appName}} has been written from the
+      template (PHP {{phpVersion}}, {{database}}). Run `composer install`,
+      generate the application key, run the migrations and the tests, fix
+      what fails, and commit the result. New features are added later with
+      the project's "New feature in {{appName}}" task template.
+  requires:
+    archeion: ^1.0.0

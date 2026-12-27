@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { getUsableStarterKit } from "@/lib/api/archeion";
@@ -16,13 +15,15 @@ import {
   Section,
 } from "../../../../../components/ui";
 import { createPlanAction } from "../../actions";
+import { Versions } from "../../versions";
 import { KitForm } from "./kit-form";
 
 type Props = PageProps<"/orgs/[organizationId]/catalog/kits/[starterKitId]">;
 
 /**
  * A starter kit, the organization's or the shared catalog's (marked
- * "Shared"): what it is, its versions, and **New project from this
+ * "Shared"): what it is, its versions (the organization's own with
+ * **Publish**, **Deprecate** and **Download**), and **New project from this
  * kit**: the version (`?version=`, its latest published by default), its
  * parameters (from the version's schema), the project (new, or an existing
  * one) and, when the kit names no agent for its setup task, the agent that
@@ -82,31 +83,16 @@ async function Content({
         }}
       />
       <Section title="Versions">
-        <Card>
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
-            {versions.map((v) => (
-              <li
-                key={v.id}
-                className="flex items-center justify-between gap-4 py-2.5"
-              >
-                <span>
-                  <span className="font-medium">v{v.version}</span>
-                  <span className="ml-2 text-zinc-500">{v.status}</span>
-                </span>
-                {v.id === version?.id ? (
-                  <span className="text-zinc-500">Chosen below</span>
-                ) : (
-                  <Link
-                    href={`${base}?version=${v.id}`}
-                    className="text-violet-600 hover:text-violet-500 dark:text-violet-400"
-                  >
-                    Use this version
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <Versions
+          organizationId={organizationId}
+          kind="starter-kits"
+          itemId={kit.id}
+          versions={versions}
+          chosenId={version?.id ?? null}
+          own={kit.organizationId !== null && kit.status === "active"}
+          base={base}
+          chosenLabel="Chosen below"
+        />
       </Section>
       <Section title="New project from this kit">
         {!version ? (

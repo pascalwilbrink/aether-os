@@ -16,6 +16,7 @@ bus: true
 calls:
   - agora
   - archeion
+  - ergon
   - hephaestus
   - kairos
   - pistis

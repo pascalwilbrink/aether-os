@@ -1,0 +1,32 @@
+# Hephaestus fills in the task's inputs (\{{feature}}, \{{details}}) when a
+# task is made from the template; Archeion only fills in its own parameters.
+name: >-
+  New feature in {{appName}}
+description: >-
+  Adds a feature to {{appName}}: the scaffold writes its controller, service,
+  repository, form request, routes and feature test, and the agent implements
+  them.
+title: >-
+  Add \{{feature}} to {{appName}}
+instructions: |
+  Implement the feature \{{feature}} in the Laravel application {{appName}}.
+
+  \{{details}}
+
+  Its files have been written from the laravel-feature template: a
+  controller, a service, a repository, a form request, its routes and a
+  feature test. Fill them in rather than starting over, keep the layering
+  (controller → service → repository), add the migration and model the
+  feature needs, and make the feature test pass.
+inputs:
+  - name: feature
+    description: The feature's resource, singular (Invoice, Order line).
+  - name: details
+    description: What the feature does, its fields and its rules.
+expectedOutcome: >-
+  \{{feature}} works end to end in {{appName}}, with passing tests.
+scaffold:
+  ref: template:laravel-feature@^1
+  parameters:
+    feature: "\{{feature}}"
+    namespace: {{namespace}}

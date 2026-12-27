@@ -31,13 +31,15 @@ export const zEnv = z.object({
   KAIROS_URL: z.url({ protocol: /^https?$/ }),
   /**
    * Plan applications' owners (Archeion's provisioning plans, Agora's agents,
-   * Hephaestus's setup tasks, Proxenos's repository links), called with the
+   * Hephaestus's setup tasks and task templates, Proxenos's repository links,
+   * Ergon's work templates), called with the
    * person's own token; without one, applying a plan is `503` there.
    */
   ARCHEION_URL: z.url({ protocol: /^https?$/ }).optional(),
   AGORA_URL: z.url({ protocol: /^https?$/ }).optional(),
   HEPHAESTUS_URL: z.url({ protocol: /^https?$/ }).optional(),
   PROXENOS_URL: z.url({ protocol: /^https?$/ }).optional(),
+  ERGON_URL: z.url({ protocol: /^https?$/ }).optional(),
   /**
    * Pistis's API (not its issuer): the service account a plan's setup task
    * runs as, made with the person's token; without it, applying a kit that

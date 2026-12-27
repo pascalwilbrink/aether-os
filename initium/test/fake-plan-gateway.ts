@@ -47,6 +47,14 @@ export class FakePlanGateway implements PlanGateway {
     createdBy: string;
     body: Record<string, unknown>;
   }[] = [];
+  /** Task templates (Hephaestus) and work templates (Ergon) made. */
+  readonly templates: {
+    id: string;
+    kind: 'task' | 'work';
+    projectId: string;
+    createdBy: string;
+    body: Record<string, unknown>;
+  }[] = [];
   readonly skills: {
     id: string;
     name: string;
@@ -348,6 +356,56 @@ export class FakePlanGateway implements PlanGateway {
       this.automations.push(made);
       return made.id;
     });
+  }
+
+  createTaskTemplate(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createTaskTemplate', token, () =>
+      this.template('task', principal, projectId, body),
+    );
+  }
+
+  createWorkTemplate(
+    token: string,
+    principal: string,
+    _organizationId: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    return this.run('createWorkTemplate', token, () =>
+      this.template('work', principal, projectId, body),
+    );
+  }
+
+  /** One with the name `principal` made in the project is taken over. */
+  private template(
+    kind: 'task' | 'work',
+    principal: string,
+    projectId: string,
+    body: Record<string, unknown>,
+  ): string {
+    const existing = this.templates.find(
+      (t) =>
+        t.kind === kind &&
+        t.projectId === projectId &&
+        t.createdBy === principal &&
+        t.body.name === body.name,
+    );
+    if (existing) return existing.id;
+    const made = {
+      id: randomUUID(),
+      kind,
+      projectId,
+      createdBy: principal,
+      body,
+    };
+    this.templates.push(made);
+    return made.id;
   }
 
   private run<T>(method: Method, token: string, call: () => T): Promise<T> {
