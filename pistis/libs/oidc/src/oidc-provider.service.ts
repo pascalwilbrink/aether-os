@@ -30,7 +30,7 @@ import { UsersService } from '@pistis/users';
 
 import { OidcPayloadEntity } from './oidc-payload.entity.js';
 import { errorPage, signedOutPage, signOutPage } from './pages.js';
-import { PolisDirectory } from './polis-directory.js';
+import { issuesUserTokens, PolisDirectory } from './polis-directory.js';
 import {
   postgresOidcAdapter,
   pruneOidcPayloads,
@@ -259,7 +259,7 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
     if (!roles) {
       throw new errors.InvalidGrant('not a member of the organization');
     }
-    if (status !== 'active') {
+    if (!issuesUserTokens(status, roles)) {
       throw new errors.InvalidGrant('the organization is suspended');
     }
 

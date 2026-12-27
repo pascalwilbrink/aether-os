@@ -18,6 +18,7 @@ import {
   type OrganizationRole,
   type ProjectRole,
   type SubjectType,
+  type OrganizationStatus,
 } from './polis-directory.js';
 
 export const POLIS_DIRECTORY_OPTIONS = Symbol('POLIS_DIRECTORY_OPTIONS');
@@ -209,7 +210,7 @@ export class HttpPolisDirectory extends PolisDirectory {
 
   async organizationStatus(
     organizationId: string,
-  ): Promise<'active' | 'suspended' | null> {
+  ): Promise<OrganizationStatus | null> {
     const { data, error, response } = await this.call(() =>
       PolisApi.getOrganization({
         client: this.client,
@@ -225,8 +226,11 @@ export class HttpPolisDirectory extends PolisDirectory {
       );
     }
 
-    // Being deleted, or deleted: as if suspended (docs/deletion.md).
-    return data.status === 'active' ? 'active' : 'suspended';
+    // Being deleted: its owners may still cancel it; deleted: as if
+    // suspended (docs/deletion.md).
+    return data.status === 'active' || data.status === 'deleting'
+      ? data.status
+      : 'suspended';
   }
 
   private async call<T>(request: () => Promise<T>): Promise<T> {

@@ -33,7 +33,7 @@ Nothing can be deployed today. Every item here blocks a first production environ
 | **Chat action tokens** (Kairos's delegation done, 2026-12-10: automation tokens) | `identity.md` (Not yet) | Proxenos answering reviews from Slack or Teams as the linked person. |
 | ~~**`ETag` / `If-Match` on every API**~~ | `api.md` (Optimistic concurrency) | Done (2026-12-09): Krepis's `@ETag` and `assertIfMatch` (Express's own content ETags off), on every resource that changes, in every service; what isn't versioned, and why, is in `api.md`. |
 | ~~**Loculus refusing tokens older than an access change**~~ | `identity.md` (Revocation) | Done (2026-12-09): Loculus consumes Polis's access changes over RabbitMQ (its inbox) and refuses older tokens with `403 ACCESS_CHANGED`, like every other service. |
-| **Atlas's page for deleting an organization** | `deletion.md` (build order, step 4) | Organizations can be deleted through Polis's API (a grace period, every service's purge, `deletion.md`, Built so far), and archived projects from Atlas's project page; Atlas has no page for deleting the organization yet. |
+| **Stopping a deleted organization's work** | `deletion.md` (Built so far) | Owners delete an organization from Atlas's Settings (a grace period, keeping it, every service's purge), and archived projects from Atlas's project page. Left: cancelling its running tasks and stopping its automations when deletion is asked (they're refused writes meanwhile), and emailing its owners (Kerykes). |
 
 ## 3. Services that don't exist yet
 

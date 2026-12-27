@@ -59,7 +59,7 @@ import { THEME_KEY } from "@/lib/theme";
 import { useDismiss } from "../../../components/use-dismiss";
 
 export interface SidebarData {
-  organization: { id: string; name: string; slug: string | null };
+  organization: { id: string; name: string; slug: string | null; deleting?: boolean };
   /** The organizations the person manages, to switch to. */
   organizations: { id: string; name: string }[];
   user: { name: string; role: string | null };
@@ -415,7 +415,11 @@ function OrganizationSwitcher({
               <span className="block truncate font-medium text-zinc-900 dark:text-zinc-100">
                 {data.organization.name}
               </span>
-              {data.organization.slug ? (
+              {data.organization.deleting ? (
+                <span className="block truncate text-sm text-red-600 dark:text-red-400">
+                  Being deleted
+                </span>
+              ) : data.organization.slug ? (
                 <span className="block truncate text-sm text-zinc-500">
                   {data.organization.slug}
                 </span>

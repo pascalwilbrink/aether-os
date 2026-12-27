@@ -262,6 +262,23 @@ describe('Signing in and issuing tokens (e2e)', () => {
     expect(callback?.searchParams.get('error')).toBe('access_denied');
   });
 
+  it('issues tokens for an organization being deleted to its owners only, who may still cancel it', async () => {
+    polis.addMember(userId, ORG, ['owner']).addOrganization(ORG, 'deleting');
+    const owner = await authorize({ resource: `urn:aether-os:org:${ORG}` });
+    const res = await exchange(
+      owner.callback!.searchParams.get('code')!,
+      owner.verifier,
+    );
+    expect(res.status).toBe(200);
+    expect(
+      await verify((res.body as { access_token: string }).access_token),
+    ).toMatchObject({ org_id: ORG, org_roles: ['owner'] });
+
+    polis.addMember(userId, ORG, ['admin']);
+    const admin = await authorize({ resource: `urn:aether-os:org:${ORG}` });
+    expect(admin.callback?.searchParams.get('error')).toBe('access_denied');
+  });
+
   it('shows the sign-in page again for a wrong password', async () => {
     const { res, callback } = await authorize({ password: 'not the password' });
     expect(callback).toBeNull();

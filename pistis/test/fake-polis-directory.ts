@@ -6,11 +6,17 @@ import type {
 
 /** Polis as Pistis sees it, set up by each test. */
 export class FakePolisDirectory implements PolisDirectory {
-  private readonly organizations = new Map<string, 'active' | 'suspended'>();
+  private readonly organizations = new Map<
+    string,
+    'active' | 'suspended' | 'deleting'
+  >();
   private readonly memberships = new Map<string, OrganizationRole[]>();
   private readonly grants = new Map<string, Record<string, ProjectRole>>();
 
-  addOrganization(id: string, status: 'active' | 'suspended' = 'active'): this {
+  addOrganization(
+    id: string,
+    status: 'active' | 'suspended' | 'deleting' = 'active',
+  ): this {
     this.organizations.set(id, status);
     return this;
   }
@@ -94,7 +100,7 @@ export class FakePolisDirectory implements PolisDirectory {
 
   organizationStatus(
     organizationId: string,
-  ): Promise<'active' | 'suspended' | null> {
+  ): Promise<'active' | 'suspended' | 'deleting' | null> {
     return Promise.resolve(this.organizations.get(organizationId) ?? null);
   }
 }

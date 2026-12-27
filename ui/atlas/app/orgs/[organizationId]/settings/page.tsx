@@ -11,14 +11,17 @@ import {
 } from "@aether-os/design";
 import { organizationRoles } from "@aether-os/sign-in";
 
-import { getOrganization, getOrganizationSettings } from "@/lib/api/polis";
+import { getOrganization, getOrganizationDeletion, getOrganizationSettings } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
+import { dayOf, deletionProgress, servicesByProgress } from "@/lib/organization-deletion";
 import { orgPath } from "@/lib/pages";
 
 import { ActionButton } from "../../../components/action-button";
 import { DetailSkeleton, Panel } from "../../../components/detail";
 import { PageTop } from "../../../components/oversight";
 import { setRequireVerifiedEmailAction } from "../invitations/actions";
+import { cancelOrganizationDeletionAction, deleteOrganizationAction } from "./actions";
+import { DeleteOrganizationForm } from "./delete-form";
 
 type Props = PageProps<"/orgs/[organizationId]/settings">;
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
@@ -66,7 +69,9 @@ const ELSEWHERE: { path: string; title: string; text: string; Icon: IconType }[]
 /**
  * The organization's settings (Polis): its identifiers for the API and
  * the command line, the invitations setting (`requireVerifiedEmail`, only
- * owners change it), and links to the pages where the rest is managed.
+ * owners change it), links to the pages where the rest is managed, and
+ * deleting the organization (owners; `docs/deletion.md`): while it's being
+ * deleted, when it goes for good, keeping it, and each service's purge.
  */
 export default function SettingsPage({ params }: Props) {
   return (
@@ -85,6 +90,9 @@ async function Content({ params }: Pick<Props, "params">) {
   ]);
   const isOwner = organizationRoles(token).includes("owner");
   const requireVerified = settings.invitations.requireVerifiedEmail;
+  const deleting = organization.status === "deleting";
+  const deletion = deleting ? await getOrganizationDeletion(token, organizationId) : null;
+  const progress = deletion ? deletionProgress(deletion, new Date()) : null;
 
   return (
     <div className="space-y-6">
@@ -103,6 +111,46 @@ async function Content({ params }: Pick<Props, "params">) {
           The organization is suspended: every service refuses changes until the platform&apos;s operators
           activate it again.
         </p>
+      ) : null}
+
+      {deleting && deletion && progress ? (
+        <section
+          role="alert"
+          className="space-y-3 rounded-2xl border border-red-200 bg-red-50 px-6 py-5 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="font-medium">The organization is being deleted</h2>
+              <p>
+                Asked on {dayOf(deletion.requestedAt)}. {progress.summary} On {dayOf(deletion.deleteAfter)} every
+                service purges what it keeps for it, and it can&apos;t be brought back. Until then it takes no
+                changes, and only its owners can sign in to it.
+              </p>
+            </div>
+            {isOwner && progress.cancellable ? (
+              <ActionButton
+                action={cancelOrganizationDeletionAction.bind(null, organizationId, organization.version)}
+                label="Keep the organization"
+                pendingLabel="Keeping it…"
+              />
+            ) : null}
+          </div>
+          {progress.purged > 0 ? (
+            <details>
+              <summary className="cursor-pointer">
+                Purged by {progress.purged} of {progress.total} services
+              </summary>
+              <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                {servicesByProgress(deletion.services).map((service) => (
+                  <li key={service.service} className="flex justify-between gap-4">
+                    <span className="font-mono">{service.service}</span>
+                    <span>{service.purgedAt ? dayOf(service.purgedAt) : "not yet"}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </section>
       ) : null}
 
       <Panel
@@ -171,6 +219,24 @@ async function Content({ params }: Pick<Props, "params">) {
           ))}
         </ul>
       </section>
+
+      {organization.status === "active" ? (
+        <Panel
+          title="Delete this organization"
+          description="For good, after a grace period in which an owner can still keep it."
+        >
+          <div className="border-t border-zinc-200 px-6 py-5 dark:border-zinc-800">
+            {isOwner ? (
+              <DeleteOrganizationForm
+                action={deleteOrganizationAction.bind(null, organizationId, organization.slug, organization.version)}
+                slug={organization.slug}
+              />
+            ) : (
+              <p className="text-sm text-zinc-500">Only the organization&apos;s owners delete it.</p>
+            )}
+          </div>
+        </Panel>
+      ) : null}
     </div>
   );
 }

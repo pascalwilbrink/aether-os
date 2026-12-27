@@ -12,7 +12,11 @@ export const POLIS_MESSAGES: Record<string, string> = {
   TEAM_ARCHIVED: "That team is archived.",
   TEAM_MEMBER_EXISTS: "They're in the team already.",
   PERSON_EMAIL_TAKEN: "Another person has that email address.",
-  ORGANIZATION_SUSPENDED: "The organization is suspended.",
+  ORGANIZATION_SUSPENDED:
+    "The organization is suspended, or being deleted: it takes no changes.",
+  ORGANIZATION_DELETED:
+    "The organization is deleted: it can't be brought back.",
+  CONFIRMATION_MISMATCH: "That isn't the organization's slug.",
   LAST_OWNER:
     "The organization needs an owner: make someone else an owner first.",
   MEMBERSHIP_EXISTS: "They're a member already.",
