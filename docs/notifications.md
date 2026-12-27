@@ -49,6 +49,7 @@ What the first form decided where this document left room:
 | `work-item.status-changed` (to `in_review`, work in a project) | Work waiting for review, once per submission | The work's reviewers (persons with the `reviewer` role), else the person responsible for it, else the project's approvers: the first with a user other than whoever submitted it, holding `work:write` | In-app, email |
 | `person-invitation.created` (Polis, `invitations.md`) | You're invited to join the organization (its name and the role), sent while the invitation is still the person's current pending one | The invited address (from Polis; not a user yet, so no inbox) | Email only |
 | `person-invitation.accepted` / `.expired` | Someone you invited joined; an invitation you sent expired. Names no one | The inviter, while they hold `member:manage` | In-app, email |
+| `catalog-share.offered` (Archeion, `archeion.md`, Sharing between organizations) | Another organization offered a template or starter kit, once per offer, naming only which kind it is (another organization wrote its name), linking to the share's page in Atlas, where it's accepted or declined | The receiving organization's owners and admins, holding `org:template:publish` | In-app, email |
 
 Further types are added by adding a row: an event, a rule for recipients, default channels.
 

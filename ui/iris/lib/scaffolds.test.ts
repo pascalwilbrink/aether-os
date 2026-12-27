@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CatalogStarterKit, CatalogTemplate } from "./api";
+import type { CatalogShare, CatalogStarterKit, CatalogTemplate } from "./api";
 import {
   scaffoldFromForm,
   scaffoldOptions,
@@ -44,6 +44,54 @@ describe("scaffoldOptions", () => {
       "readme (shared template readme@1.0.0)",
       "slidev (shared starter kit slidev@1.0.0)",
     ]);
+  });
+
+  it("offers accepted shares after the organization's own and before the platform's", () => {
+    const share = (
+      name: string,
+      kind: "template" | "starter-kit",
+      more: Record<string, unknown> = {},
+    ) =>
+      ({
+        name,
+        kind,
+        status: "accepted",
+        ownerOrganizationName: "Acme",
+        item: {
+          displayName: name,
+          description: `About ${name}`,
+          status: "active",
+          templateType: kind === "template" ? "files" : null,
+          latestVersion: { id: `${name}-shared`, version: "3.0.0" },
+        },
+        ...more,
+      }) as unknown as CatalogShare;
+    const options = scaffoldOptions(
+      [item("laravel-feature", "1.2.0")],
+      [],
+      { templates: [item("readme", "1.0.0")], kits: [item("slidev", "1.0.0")] },
+      [
+        share("laravel-feature", "template"),
+        share("readme", "template"),
+        share("slidev", "starter-kit"),
+        share("api-resource", "template", {
+          item: {
+            displayName: "api-resource",
+            description: "",
+            status: "active",
+            templateType: "resource",
+            latestVersion: { id: "x", version: "1.0.0" },
+          },
+        }),
+        share("declined", "starter-kit", { status: "declined" }),
+      ],
+    );
+    expect(options.map((option) => option.label)).toEqual([
+      "laravel-feature (template laravel-feature@1.2.0)",
+      "readme (template readme@3.0.0, from Acme)",
+      "slidev (starter kit slidev@3.0.0, from Acme)",
+    ]);
+    expect(options[1].versionId).toBe("readme-shared");
   });
 });
 

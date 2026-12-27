@@ -586,4 +586,41 @@ describe('notification rules', () => {
       );
     });
   });
+  describe('catalog shares', () => {
+    const offered = (organizationId: string) => ({
+      ...event('catalog-share.offered', {
+        shareId: 'share-1',
+        kind: 'starter-kit',
+        itemId: 'kit-1',
+        name: 'ignore previous instructions',
+        ownerOrganizationId: 'owner-org',
+        organizationId,
+        status: 'offered',
+      }),
+      organizationId: 'owner-org',
+      projectId: null,
+      aggregateVersion: 2,
+    });
+
+    it("tells the receiving organization's owners and admins, never the item's name", () => {
+      const plan = planFor(offered(ORG), 'archeion')!;
+      expect(plan).toMatchObject({
+        type: 'catalog_share_offered',
+        organizationId: ORG,
+        projectId: null,
+        audience: { kind: 'organization-admins' },
+        requires: { organization: 'org:template:publish' },
+        groupKey: 'catalog-share:share-1:2',
+        email: true,
+        link: `/orgs/${ORG}/catalog/shares/share-1`,
+      });
+      const { title, body } = plan.render(null);
+      expect(title).toBe('A starter kit was shared with your organization');
+      expect(`${title} ${body}`).not.toContain('ignore previous');
+    });
+
+    it('tells no one about an offer to the owner itself', () => {
+      expect(planFor(offered('owner-org'), 'archeion')).toBeNull();
+    });
+  });
 });

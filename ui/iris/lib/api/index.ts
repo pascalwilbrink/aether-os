@@ -98,3 +98,4 @@ export type Concept = EpistemeSchema<"ConceptResponse">;
 export type ArcheionSchemas = ArcheionComponents["schemas"];
 export type CatalogTemplate = ArcheionSchemas["TemplateResponse"];
 export type CatalogStarterKit = ArcheionSchemas["StarterKitResponse"];
+export type CatalogShare = ArcheionSchemas["CatalogShareResponse"];

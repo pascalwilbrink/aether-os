@@ -25,7 +25,9 @@ import * as z from 'zod';
  * (Seshat couldn't index its published version,
  * `knowledge-version.indexing-failed`); and for whoever applied a
  * provisioning plan (Initium), `plan_application_stopped` (it stopped
- * at a step, `plan-application.stopped`).
+ * at a step, `plan-application.stopped`); and for the owners and admins
+ * of an organization another one offered a template or starter kit
+ * (Archeion), `catalog_share_offered` (`catalog-share.offered`).
  *
  */
 export const zNotificationType = z.enum([
@@ -45,6 +47,7 @@ export const zNotificationType = z.enum([
   'knowledge_expired',
   'knowledge_indexing_failed',
   'plan_application_stopped',
+  'catalog_share_offered',
 ]);
 
 export const zNotificationResponse = z.object({

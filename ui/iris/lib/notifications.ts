@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   knowledge_expired: "Knowledge",
   knowledge_indexing_failed: "Knowledge",
   plan_application_stopped: "Plan",
+  catalog_share_offered: "Catalog",
 };
 
 const SAFE_PATH = /^\/orgs\/[0-9a-f-]{36}(\/[A-Za-z0-9-]+)*(#[a-z-]+)?$/;
@@ -80,6 +81,8 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Record<NotificationType, string> =
     knowledge_expired: "Knowledge you own expired",
     knowledge_indexing_failed: "Knowledge you own couldn't be indexed",
     plan_application_stopped: "A provisioning plan you applied stopped",
+    catalog_share_offered:
+      "A template or starter kit another organization offered yours",
   };
 
 /** Every type, in the contract's order. */
