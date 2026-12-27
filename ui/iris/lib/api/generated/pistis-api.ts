@@ -512,6 +512,8 @@ export interface components {
             displayName: string;
             email: string | null;
             status: components["schemas"]["UserStatus"];
+            /** @description Whether they have a second factor of Pistis's (`../docs/mfa.md`), so owners see who would be asked to set one up before they require it. */
+            mfaEnabled: boolean;
         };
         OrganizationUserPage: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["OrganizationUserResponse"][];

@@ -51,6 +51,8 @@ function page(title: string, body: string): string {
 export interface SignInPageOptions {
   error?: string;
   login?: string;
+  /** Why the person is asked again (`role="status"`). */
+  notice?: string;
   /** External providers to offer, each a button. */
   providers?: { id: string; name: string }[];
 }
@@ -70,6 +72,7 @@ export function signInPage(
     'Sign in',
     `<h1>Sign in to Aether-os</h1>
 ${options.error ? `<p class="error" role="alert">${escape(options.error)}</p>` : ''}
+${options.notice ? `<p role="status">${escape(options.notice)}</p>` : ''}
 ${providers ? `<nav class="providers">${providers}</nav><p class="or">or</p>` : ''}
 <form method="post" action="/interaction/${escape(uid)}/login">
   <label>Email or login<input name="login" autocomplete="username" required value="${escape(options.login ?? '')}"></label>
@@ -564,14 +567,20 @@ ${
   );
 }
 
-/** Adding an authenticator app: the QR code (an inline SVG), the secret, and a code to confirm it. */
+/**
+ * Adding an authenticator app: the QR code (an inline SVG), the secret, and
+ * a code to confirm it; on the Security page (`csrf`) or, with `action` and
+ * `cancel`, while signing in.
+ */
 export function totpSetupPage(options: {
-  csrf: string;
+  csrf?: string;
   factorId: string;
   name: string;
   secret: string;
   qrSvg: string;
   error?: string;
+  action?: string;
+  cancel?: string;
 }): string {
   return page(
     'Add an authenticator app',
@@ -580,12 +589,12 @@ ${errorLine(options.error)}
 <p>Scan this with your authenticator app, or type the key into it.</p>
 <div class="qr" role="img" aria-label="QR code of the key">${options.qrSvg}</div>
 <p class="secret">Key: <code>${escape(options.secret.replace(/(.{4})/g, '$1 ').trim())}</code></p>
-<form method="post" action="/account/security/totp/${escape(options.factorId)}/confirm">
-  ${csrfField(options.csrf)}
+<form method="post" action="${escape(options.action ?? `/account/security/totp/${options.factorId}/confirm`)}">
+  ${options.csrf ? csrfField(options.csrf) : ''}
   <label>The 6-digit code it shows<input name="code" autocomplete="one-time-code" inputmode="numeric" required maxlength="16" autofocus></label>
   <button type="submit">Confirm</button>
 </form>
-<p class="links"><a href="/account/security">Cancel</a></p>`,
+<p class="links"><a href="${escape(options.cancel ?? '/account/security')}">Cancel</a></p>`,
   );
 }
 
@@ -593,6 +602,8 @@ ${errorLine(options.error)}
 export function recoveryCodesPage(
   codes: readonly string[],
   intro: string,
+  /** While signing in: a button going on (else a link to the Security page). */
+  next?: string,
 ): string {
   return page(
     'Recovery codes',
@@ -600,7 +611,11 @@ export function recoveryCodesPage(
 <p>${escape(intro)}</p>
 <p><strong>Keep them somewhere safe: this is the only time they&apos;re shown.</strong> Each works once, instead of your app or key.</p>
 <ul class="codes">${codes.map((code) => `<li>${escape(code)}</li>`).join('')}</ul>
-<p class="links"><a href="/account/security">I&apos;ve saved them</a></p>`,
+${
+  next
+    ? `<form method="post" action="${escape(next)}"><button type="submit">I&apos;ve saved them, continue</button></form>`
+    : '<p class="links"><a href="/account/security">I&apos;ve saved them</a></p>'
+}`,
   );
 }
 
@@ -624,5 +639,39 @@ ${passkeyForm(
   'Create the passkey',
 )}
 <p class="links"><a href="/account/security">Cancel</a></p>`,
+  );
+}
+
+/**
+ * Signing in needs a second factor the person hasn't got (`docs/mfa.md`,
+ * Requiring it): set one up now, a passkey or security key (the browser's
+ * prompt) or an authenticator app.
+ */
+export function mfaSetupPage(
+  uid: string,
+  options: { passkey?: PasskeyOffer | null; error?: string } = {},
+): string {
+  const base = `/interaction/${escape(uid)}`;
+  return page(
+    'Set up two-step sign-in',
+    `<h1>Set up two-step sign-in</h1>
+${errorLine(options.error)}
+<p>Signing in here needs a second step after your password: a passkey, a security key, or a code from an authenticator app. Set one up to go on; you&apos;ll use it every time you sign in.</p>
+${passkeyForm(`${base}/setup/passkey`, options.passkey, 'create', '', 'Use a passkey or security key')}
+${options.passkey ? '<p class="or">or</p>' : ''}
+<form method="post" action="${base}/setup/totp">
+  <button type="submit" class="secondary">Use an authenticator app</button>
+</form>
+<p class="links"><a href="${base}/restart">Sign in as someone else</a></p>`,
+  );
+}
+
+/** A factor set up while signing in, its recovery codes shown already: go on. */
+export function factorAddedPage(uid: string): string {
+  return page(
+    'Two-step sign-in is on',
+    `<h1>Two-step sign-in is on</h1>
+<p>You&apos;ll use it every time you sign in. Your recovery codes were shown once; if you didn&apos;t save them, make new ones on your Security page.</p>
+<form method="post" action="/interaction/${escape(uid)}/setup/done"><button type="submit">Continue</button></form>`,
   );
 }

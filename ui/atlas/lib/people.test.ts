@@ -19,6 +19,7 @@ const member = (userId: string, roles: Member["roles"], disabled = false): Membe
   roles,
   personId: null,
   disabled,
+  mfaEnabled: false,
 });
 
 const rows = personRows(

@@ -1,4 +1,5 @@
 import type {
+  MfaRequirement,
   OrganizationRole,
   PolisDirectory,
   ProjectRole,
@@ -12,6 +13,17 @@ export class FakePolisDirectory implements PolisDirectory {
   >();
   private readonly memberships = new Map<string, OrganizationRole[]>();
   private readonly grants = new Map<string, Record<string, ProjectRole>>();
+  private readonly mfa = new Map<string, MfaRequirement>();
+
+  /** The organization's `requireMfa`. */
+  requireMfa(organizationId: string, requirement: MfaRequirement): this {
+    this.mfa.set(organizationId, requirement);
+    return this;
+  }
+
+  mfaRequirement(organizationId: string): Promise<MfaRequirement> {
+    return Promise.resolve(this.mfa.get(organizationId) ?? 'none');
+  }
 
   addOrganization(
     id: string,

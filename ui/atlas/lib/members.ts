@@ -67,6 +67,8 @@ export interface Member {
   /** Their person in the organization, if one is linked to them. */
   personId: string | null;
   disabled: boolean;
+  /** Whether they have a second factor (Pistis's); null when Pistis doesn't know them. */
+  mfaEnabled: boolean | null;
 }
 
 /**
@@ -98,6 +100,7 @@ export function members(
         roles: membership.roles,
         personId: person?.id ?? null,
         disabled: user?.status === "disabled",
+        mfaEnabled: user ? user.mfaEnabled : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

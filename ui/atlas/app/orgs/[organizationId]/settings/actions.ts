@@ -7,6 +7,8 @@ import { messageOf } from "@/lib/api/messages";
 import {
   cancelOrganizationDeletion,
   deleteOrganization,
+  setRequireMfa,
+  type RequireMfa,
 } from "@/lib/api/polis";
 import { requireAdmin } from "@/lib/auth/current";
 import { textOf, type FormState } from "@/lib/forms";
@@ -63,5 +65,25 @@ export async function cancelOrganizationDeletionAction(
     return { error: messageOf(error) };
   }
   revalidatePath(orgPath(organizationId), "layout");
+  return {};
+}
+
+/**
+ * Sets whose sign-ins need a second factor (`requireMfa`), as the settings
+ * were read (`version`). Polis lets only owners.
+ */
+export async function setRequireMfaAction(
+  organizationId: string,
+  requireMfa: RequireMfa,
+  version: number,
+): Promise<FormState> {
+  const path = orgPath(organizationId, "/settings");
+  const { accessToken } = await requireAdmin(organizationId, path);
+  try {
+    await setRequireMfa(accessToken, organizationId, requireMfa, version);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  revalidatePath(path);
   return {};
 }

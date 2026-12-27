@@ -8,6 +8,7 @@ import {
 } from '@polis/core';
 
 import { InvitationSettingsRequest } from './dto/invitation-settings.request.js';
+import { SecuritySettingsRequest } from './dto/security-settings.request.js';
 import { OrganizationSettingsResponse } from './dto/organization-settings.response.js';
 import { OrganizationParams } from './dto/organization.params.js';
 import { OrganizationsService } from './organizations.service.js';
@@ -34,5 +35,16 @@ export class OrganizationSettingsController {
     @Body() body: InvitationSettingsRequest,
   ) {
     return this.organizations.updateInvitationSettings(organizationId, body);
+  }
+
+  @Put('security')
+  @RequirePermission('org:manage')
+  @ZodSerializerDto(OrganizationSettingsResponse)
+  @ETag()
+  updateSecurity(
+    @Param() { organizationId }: OrganizationParams,
+    @Body() body: SecuritySettingsRequest,
+  ) {
+    return this.organizations.updateSecuritySettings(organizationId, body);
   }
 }

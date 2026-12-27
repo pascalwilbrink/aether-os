@@ -109,9 +109,15 @@ export interface MembershipRoleChanged {
  */
 export interface OrganizationSettingsUpdated {
   organizationId: string;
-  changed: 'invitations.requireVerifiedEmail'[];
+  changed: ('invitations.requireVerifiedEmail' | 'security.requireMfa')[];
   invitations: {
     requireVerifiedEmail: boolean;
+  };
+  /**
+   * Since 0.10.0 (`docs/mfa.md`, Requiring it); events from before it have none.
+   */
+  security?: {
+    requireMfa: 'none' | 'admins' | 'everyone';
   };
 }
 

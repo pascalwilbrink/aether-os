@@ -9,6 +9,7 @@ import { DataSource } from 'typeorm';
 import { createApp, operatorAgent } from './app.js';
 import { FakePolisDirectory } from './fake-polis-directory.js';
 import { upstream } from './fake-upstream.js';
+import { passkeyOfferIn, SoftAuthenticator } from './soft-authenticator.js';
 
 const ORG = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -310,5 +311,72 @@ describe('Signing in with an external OpenID Connect provider (e2e)', () => {
         },
       }),
     ]);
+  });
+
+  it("has a provider's user set up Pistis's second factor where an organization requires it", async () => {
+    const userId = await signIn();
+    polis.addMember(userId, ORG, ['member']).requireMfa(ORG, 'everyone');
+    const resource = `urn:aether-os:org:${ORG}`;
+    const exchange = async (callback: URL, verifier: string) =>
+      decodeJwt(
+        (
+          (
+            await http()
+              .post('/oidc/token')
+              .type('form')
+              .send({
+                grant_type: 'authorization_code',
+                code: callback.searchParams.get('code')!,
+                redirect_uri: REDIRECT_URI,
+                client_id: 'iris',
+                code_verifier: verifier,
+              })
+              .expect(200)
+          ).body as { access_token: string }
+        ).access_token,
+      );
+
+    const first = await begin(resource);
+    const setup = await follow(
+      first.agent,
+      await viaUpstream(first.agent, first.interaction),
+    );
+    expect(setup.callback).toBeNull();
+    expect(setup.res.text).toContain('Set up two-step sign-in');
+    const key = new SoftAuthenticator('http://127.0.0.1');
+    const offer = passkeyOfferIn(setup.res.text);
+    const added = await first.agent
+      .post(offer.action)
+      .type('form')
+      .send({
+        challengeId: offer.challengeId,
+        credential: JSON.stringify(key.create(offer.options)),
+      })
+      .expect(200);
+    const done = await first.agent
+      .post(/action="([^"]+\/setup\/done)"/.exec(added.text)![1])
+      .expect(303);
+    const { callback } = await follow(first.agent, path(done.headers.location));
+    // The provider's own factor isn't known yet (docs/mfa.md, step 5).
+    expect((await exchange(callback!, first.verifier)).amr).toEqual([
+      'hwk',
+      'mfa',
+    ]);
+
+    // Next time: the provider, then the key.
+    const second = await begin(resource);
+    const asked = await follow(
+      second.agent,
+      await viaUpstream(second.agent, second.interaction),
+    );
+    expect(asked.res.text).toContain('Confirm it&apos;s you');
+
+    // Where nothing requires it, the provider alone.
+    const third = await begin();
+    const plain = await follow(
+      third.agent,
+      await viaUpstream(third.agent, third.interaction),
+    );
+    expect(plain.callback?.searchParams.get('code')).toBeTruthy();
   });
 });

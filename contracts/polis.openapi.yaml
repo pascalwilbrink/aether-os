@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.15.0
+  version: 0.16.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -320,6 +320,48 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/InvitationSettings" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Updated
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema:
+                { $ref: "#/components/schemas/OrganizationSettingsResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/settings/security:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    put:
+      tags: [organizations]
+      operationId: updateSecuritySettings
+      x-permission: "`org:manage`, and the caller is an `owner`"
+      description: |
+        Replaces the security settings (`../docs/mfa.md`, Requiring it).
+        `requireMfa`: whose sign-ins to the organization need a second
+        factor: `none` (the default), `admins` (owners and admins) or
+        `everyone`. Pistis enforces it whenever it issues a token for the
+        organization, refreshes included, so it takes effect within an
+        access token's lifetime. Only owners may change it (`403` for anyone
+        else). Unchanged → no new version and no event; a change publishes
+        `organization-settings.updated`.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecuritySettings" }
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1780,12 +1822,22 @@ components:
         requireVerifiedEmail:
           type: boolean
           description: Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off.
+    SecuritySettings:
+      type: object
+      additionalProperties: false
+      required: [requireMfa]
+      properties:
+        requireMfa:
+          type: string
+          enum: [none, admins, everyone]
+          description: "Whose sign-ins to the organization need a second factor (`docs/mfa.md`): nobody's (`none`, the default), owners' and admins' (`admins`) or every member's (`everyone`). Only owners change it."
     OrganizationSettingsResponse:
       type: object
-      required: [organizationId, invitations, version]
+      required: [organizationId, invitations, security, version]
       properties:
         organizationId: { type: string, format: uuid }
         invitations: { $ref: "#/components/schemas/InvitationSettings" }
+        security: { $ref: "#/components/schemas/SecuritySettings" }
         version:
           $ref: "#/components/schemas/Version"
           description: The organization's version.

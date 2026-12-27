@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import Provider, {
   errors,
+  interactionPolicy,
   type Configuration,
   type KoaContextWithOIDC,
 } from 'oidc-provider';
@@ -28,6 +29,7 @@ const platformPermissionsOf = (client: {
 };
 import { UsersService } from '@pistis/users';
 
+import { MfaRequirements } from './mfa-requirements.js';
 import { OidcPayloadEntity } from './oidc-payload.entity.js';
 import { errorPage, signedOutPage, signOutPage } from './pages.js';
 import { issuesUserTokens, PolisDirectory } from './polis-directory.js';
@@ -83,6 +85,7 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
     private readonly directory: PolisDirectory,
     @Inject(SIGNING_KEYS) private readonly jwks: SigningKeys,
     private readonly tokenExchange: TokenExchange,
+    private readonly mfa: MfaRequirements,
   ) {}
 
   get provider(): Provider {
@@ -178,6 +181,7 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
       },
       extraTokenClaims: (ctx, token) => this.extraTokenClaims(ctx, token),
       interactions: {
+        policy: this.interactionPolicy(),
         url: (_ctx, interaction) => `/interaction/${interaction.uid}`,
       },
       renderError: (ctx, out) => {
@@ -232,6 +236,33 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
    * and `project_roles` (explicit grants; Krepis caps them again). A user who
    * isn't a member any more, or a suspended organization, gets no token.
    */
+  /**
+   * oidc-provider's prompts, and one more check on the login prompt: a
+   * session whose sign-in lacks a second factor that the organizations asked
+   * for (or `PISTIS_REQUIRE_MFA`) signs in again, so the second factor, or
+   * setting one up, follows a fresh first factor (docs/mfa.md).
+   */
+  private interactionPolicy(): interactionPolicy.DefaultPolicy {
+    const policy = interactionPolicy.base();
+    policy.get('login')?.checks.add(
+      new interactionPolicy.Check(
+        'mfa_required',
+        'a second factor is required',
+        'login_required',
+        async (ctx) => {
+          const session = ctx.oidc.session;
+          if (!session?.accountId) return false;
+          return this.mfa.unmet(
+            session.accountId,
+            ctx.oidc.params?.resource,
+            session.amr,
+          );
+        },
+      ),
+    );
+    return policy;
+  }
+
   private async extraTokenClaims(
     ctx: KoaContextWithOIDC,
     token: Parameters<NonNullable<Configuration['extraTokenClaims']>>[1],
@@ -249,6 +280,9 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
     const organizationId = resource ? organizationOf(resource) : null;
     const signIn = signInClaims(ctx);
     if (!accountId || !organizationId) {
+      if (accountId && (await this.mfa.unmetForToken(null, null, signIn.amr))) {
+        throw new errors.InvalidGrant('a second factor is required');
+      }
       return { sub_type: 'user', ...signIn };
     }
 
@@ -262,6 +296,13 @@ export class OidcProviderService implements OnModuleInit, OnModuleDestroy {
     }
     if (!issuesUserTokens(status, roles)) {
       throw new errors.InvalidGrant('the organization is suspended');
+    }
+    // Its requireMfa, refreshes included: turning it on takes effect within
+    // an access token's lifetime (docs/mfa.md, Requiring it).
+    if (await this.mfa.unmetForToken(organizationId, roles, signIn.amr)) {
+      throw new errors.InvalidGrant(
+        'the organization requires a second factor',
+      );
     }
 
     return {

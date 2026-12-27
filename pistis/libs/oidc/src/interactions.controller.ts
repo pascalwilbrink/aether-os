@@ -22,10 +22,21 @@ import { Public } from '@pistis/core';
 import { SignInForm } from './dto/sign-in.form.js';
 import { InteractionErrorFilter } from './interaction-error.filter.js';
 import { OidcProviderService } from './oidc-provider.service.js';
-import { errorPage, secondFactorPage, signInPage } from './pages.js';
+import {
+  errorPage,
+  factorAddedPage,
+  mfaSetupPage,
+  secondFactorPage,
+  signInPage,
+} from './pages.js';
 import { issuesUserTokens, PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
-import { amrOf, SecondFactorSignIn } from './second-factor-sign-in.js';
+import {
+  amrOf,
+  SecondFactorSignIn,
+  type FirstFactor,
+  type PendingSecondFactor,
+} from './second-factor-sign-in.js';
 import { organizationOf, requestedResources } from './resources.js';
 import {
   SIGN_IN_SUBMISSION,
@@ -78,13 +89,16 @@ export class InteractionsController {
     const details = await this.oidc.provider.interactionDetails(req, res);
     if (details.prompt.name === 'login') {
       const pending = await this.secondFactor.find(uid);
-      res
-        .type('html')
-        .send(
-          pending
-            ? await this.secondFactorPage(uid, pending.accountId)
-            : this.signInPage(uid),
-        );
+      res.type('html').send(
+        pending
+          ? await this.pendingPage(uid, pending)
+          : this.signInPage(uid, {
+              // A session without the second factor asked for now.
+              notice: details.prompt.reasons.includes('mfa_required')
+                ? 'Sign in again: this needs two-step sign-in.'
+                : undefined,
+            }),
+      );
       return;
     }
     await this.consent(req, res);
@@ -119,27 +133,19 @@ export class InteractionsController {
         form.password,
       );
       await this.limits.signInSucceeded(form.login);
-      if (user.mfaEnabled) {
-        // The second factor next (docs/mfa.md), unless its guesses ran out.
-        const codes = await this.limits.secondFactorAllowed(user.id);
-        if (!codes.allowed) {
-          res
-            .status(429)
-            .set('Retry-After', String(codes.retryAfterSeconds))
-            .type('html')
-            .send(
-              this.signInPage(uid, {
-                error: `Too many wrong codes. Try again in ${waitText(codes.retryAfterSeconds)}.`,
-                login: form.login,
-              }),
-            );
-          return;
-        }
-        await this.secondFactor.begin(uid, user.id);
-        res
-          .status(200)
-          .type('html')
-          .send(await this.secondFactorPage(uid, user.id));
+      if (
+        await this.continueSignIn(
+          uid,
+          user.id,
+          details.params.resource,
+          {
+            method: 'password',
+            provider: null,
+          },
+          res,
+          form.login,
+        )
+      ) {
         return;
       }
       await this.oidc.provider.interactionFinished(
@@ -212,6 +218,10 @@ export class InteractionsController {
         );
       return;
     }
+    if (pending.setup) {
+      res.redirect(303, `/interaction/${encodeURIComponent(uid)}`);
+      return;
+    }
     const userId = pending.accountId;
     const allowed = await this.limits.secondFactorAllowed(userId);
     if (!allowed.allowed) {
@@ -247,8 +257,7 @@ export class InteractionsController {
       this.audit.failedInBackground({
         userId,
         reason: 'invalid_second_factor',
-        method: 'password',
-        provider: null,
+        ...pending.first,
         clientId: String(details.params.client_id),
         resource: details.params.resource,
       });
@@ -281,9 +290,73 @@ export class InteractionsController {
     await this.oidc.provider.interactionFinished(
       req,
       res,
-      signedIn(userId, { method: 'password', provider: null }, amrOf(result)),
+      signedIn(userId, pending.first, amrOf(result, pending.first)),
       { mergeWithLastSubmission: false },
     );
+  }
+
+  /**
+   * After a first factor: on to the second factor or to setting one up when
+   * the sign-in needs it (`SecondFactorSignIn.nextStep`), answering the
+   * page; false when the sign-in can finish now.
+   */
+  private async continueSignIn(
+    uid: string,
+    userId: string,
+    resource: unknown,
+    first: FirstFactor,
+    res: Response,
+    login?: string,
+  ): Promise<boolean> {
+    const step = await this.secondFactor.nextStep(userId, resource, first);
+    if (!step) return false;
+    if (step === 'second-factor') {
+      // Unless its guesses ran out.
+      const codes = await this.limits.secondFactorAllowed(userId);
+      if (!codes.allowed) {
+        res
+          .status(429)
+          .set('Retry-After', String(codes.retryAfterSeconds))
+          .type('html')
+          .send(
+            this.signInPage(uid, {
+              error: `Too many wrong codes. Try again in ${waitText(codes.retryAfterSeconds)}.`,
+              login,
+            }),
+          );
+        return true;
+      }
+    }
+    await this.secondFactor.begin(uid, userId, {
+      first,
+      setup: step === 'setup',
+    });
+    const pending = await this.secondFactor.find(uid);
+    res
+      .status(200)
+      .type('html')
+      .send(
+        pending
+          ? await this.pendingPage(uid, pending)
+          : this.signInPage(uid, { error: 'Please sign in again.' }),
+      );
+    return true;
+  }
+
+  /** The page of a pending sign-in: the second factor, or setting one up. */
+  private async pendingPage(
+    uid: string,
+    pending: PendingSecondFactor,
+  ): Promise<string> {
+    if (!pending.setup) {
+      return this.secondFactorPage(uid, pending.accountId);
+    }
+    if (pending.added) {
+      return factorAddedPage(uid);
+    }
+    return mfaSetupPage(uid, {
+      passkey: await this.secondFactor.setupPrompt(pending.accountId),
+    });
   }
 
   /** The second-factor page, offering the user's passkeys (a new challenge) when they have any. */
@@ -367,6 +440,20 @@ export class InteractionsController {
         new URL(req.originalUrl, 'http://pistis').searchParams,
       );
       const { user } = await this.accounts.resolveSignIn(identity);
+      if (
+        await this.continueSignIn(
+          uid,
+          user.id,
+          details.params.resource,
+          {
+            method: 'external',
+            provider,
+          },
+          res,
+        )
+      ) {
+        return;
+      }
       await this.oidc.provider.interactionFinished(
         req,
         res,
@@ -390,7 +477,7 @@ export class InteractionsController {
 
   private signInPage(
     uid: string,
-    options: { error?: string; login?: string } = {},
+    options: { error?: string; login?: string; notice?: string } = {},
   ): string {
     return signInPage(uid, { ...options, providers: this.upstream.list() });
   }
@@ -484,7 +571,7 @@ export class InteractionsController {
 }
 
 /** A login's result, with how the person signed in (for consent's record). */
-function signedIn(
+export function signedIn(
   accountId: string,
   submission: SignInSubmission,
   amr?: string[],

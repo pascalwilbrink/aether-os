@@ -700,4 +700,115 @@ describe('second factors (e2e)', () => {
       .query<{ count: string }[]>('SELECT count(*) FROM user_factors');
     expect(Number(rows[0].count)).toBe(0);
   });
+
+  it('has a member of an organization requiring it set up an app while signing in', async () => {
+    await start();
+    polis.requireMfa(ORG, 'everyone');
+    const agent = request.agent(app.getHttpServer());
+    const { interaction, login, verifier } = await signIn(agent);
+    expect(login.status).toBe(200);
+    expect(login.text).toContain('Set up two-step sign-in');
+    expect(login.text).toContain('id="passkey-options"');
+    // Nothing to finish with yet.
+    await agent
+      .post(`${interaction}/setup/done`)
+      .expect(303)
+      .expect('location', interaction);
+
+    const setup = await agent.post(`${interaction}/setup/totp`).expect(200);
+    const secret = base32Decode(
+      /Key: <code>([A-Z2-7 ]+)<\/code>/.exec(setup.text)![1],
+    );
+    const action =
+      /action="(\/interaction\/[^"]+\/setup\/totp\/[^"]+\/confirm)"/.exec(
+        setup.text,
+      )![1];
+    await agent
+      .post(action)
+      .type('form')
+      .send({ code: codeFor(secret, 10) })
+      .expect(400);
+    const confirmed = await agent
+      .post(action)
+      .type('form')
+      .send({ code: codeFor(secret) })
+      .expect(200);
+    expect([
+      ...confirmed.text.matchAll(/<li>([A-Z2-9]{5}-[A-Z2-9]{5})<\/li>/g),
+    ]).toHaveLength(10);
+    // Back on the interaction's page: on, codes not shown again.
+    const again = await agent.get(interaction).expect(200);
+    expect(again.text).toContain('Two-step sign-in is on');
+    expect(again.text).not.toMatch(/<li>[A-Z2-9]{5}-/);
+
+    const done = await agent.post(`${interaction}/setup/done`).expect(303);
+    const tokens = await exchange((await finish(agent, done))!, verifier);
+    expect(decodeJwt(tokens.access_token).amr).toEqual(['pwd', 'otp', 'mfa']);
+    expect((await app.get(UsersService).findById(userId)).mfaEnabled).toBe(
+      true,
+    );
+  });
+
+  it('adds a passkey while signing in, and asks for it next time', async () => {
+    await start();
+    polis.addMember(userId, ORG, ['admin']).requireMfa(ORG, 'admins');
+    const key = new SoftAuthenticator(ORIGIN);
+    const agent = request.agent(app.getHttpServer());
+    const { login, verifier } = await signIn(agent);
+    const offer = passkeyOfferIn(login.text);
+    expect(offer.action).toMatch(/\/setup\/passkey$/);
+    const added = await agent
+      .post(offer.action)
+      .type('form')
+      .send({
+        challengeId: offer.challengeId,
+        credential: JSON.stringify(key.create(offer.options)),
+      })
+      .expect(200);
+    const next = /action="([^"]+\/setup\/done)"/.exec(added.text)![1];
+    const done = await agent.post(next).expect(303);
+    const tokens = await exchange((await finish(agent, done))!, verifier);
+    expect(decodeJwt(tokens.access_token).amr).toEqual(['pwd', 'hwk', 'mfa']);
+
+    // Next time: the passkey, as for anyone with a factor.
+    const browser = request.agent(app.getHttpServer());
+    const second = await signIn(browser);
+    expect(second.login.text).toContain('Confirm it&apos;s you');
+  });
+
+  it('refuses refreshes once the organization requires it, and has the session sign in again', async () => {
+    await start();
+    const agent = request.agent(app.getHttpServer());
+    const first = await signIn(agent);
+    const tokens = await exchange(
+      (await finish(agent, first.login))!,
+      first.verifier,
+    );
+    const refresh = (refreshToken: string) =>
+      request(app.getHttpServer()).post('/oidc/token').type('form').send({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+        client_id: 'iris',
+      });
+
+    // Owners and admins only: a member keeps refreshing.
+    polis.requireMfa(ORG, 'admins');
+    const kept = await refresh(tokens.refresh_token).expect(200);
+    polis.addMember(userId, ORG, ['owner']);
+    const refused = await refresh(
+      (kept.body as { refresh_token: string }).refresh_token,
+    ).expect(400);
+    expect(refused.body.error).toBe('invalid_grant');
+
+    // Pistis's session without a second factor: asked again, then set one up.
+    const again = await signIn(agent, { password: false });
+    expect(again.login.status).toBe(200);
+    expect(again.login.text).toContain('this needs two-step sign-in');
+    const login = await agent
+      .post(`${again.interaction}/login`)
+      .type('form')
+      .send({ login: LOGIN, password: PASSWORD })
+      .expect(200);
+    expect(login.text).toContain('Set up two-step sign-in');
+  });
 });

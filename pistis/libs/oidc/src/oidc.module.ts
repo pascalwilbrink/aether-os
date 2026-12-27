@@ -22,6 +22,8 @@ import { OrganizationUsersService } from './organization-users.service.js';
 import { PolisDirectory } from './polis-directory.js';
 import { RateLimits } from './rate-limits.js';
 import { SignInAudit } from './sign-in-audit.js';
+import { MfaRequirements } from './mfa-requirements.js';
+import { MfaSetupController } from './mfa-setup.controller.js';
 import { SecondFactorSignIn } from './second-factor-sign-in.js';
 import { WebAuthnChallenges } from './webauthn-challenges.js';
 import { PasskeyCeremonies } from './passkey-ceremonies.js';
@@ -49,6 +51,7 @@ import { UserErasureController } from './user-erasure.controller.js';
     AccountController,
     InteractionsController,
     JwksController,
+    MfaSetupController,
     OrganizationUsersController,
     SecurityController,
     SetupController,
@@ -60,6 +63,7 @@ import { UserErasureController } from './user-erasure.controller.js';
     RateLimits,
     SignInAudit,
     SecondFactorSignIn,
+    MfaRequirements,
     WebAuthnChallenges,
     PasskeyCeremonies,
     AccountSessions,

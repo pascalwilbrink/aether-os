@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pistis API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Authentication for Aether-os (see `../docs/identity.md`). Pistis owns
     **users** and the **external identities** linked to them: a user signs in
@@ -764,7 +764,7 @@ components:
     OrganizationUserResponse:
       type: object
       description: A member's profile, as other members see it.
-      required: [id, displayName, email, status]
+      required: [id, displayName, email, status, mfaEnabled]
       properties:
         id:
           type: string
@@ -773,6 +773,9 @@ components:
         displayName: { type: string }
         email: { type: [string, "null"] }
         status: { $ref: "#/components/schemas/UserStatus" }
+        mfaEnabled:
+          type: boolean
+          description: Whether they have a second factor of Pistis's (`../docs/mfa.md`), so owners see who would be asked to set one up before they require it.
     OrganizationUserPage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"

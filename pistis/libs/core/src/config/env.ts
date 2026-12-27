@@ -344,6 +344,15 @@ export const zEnv = z
           .min(1),
       )
       .optional(),
+    /**
+     * Every password sign-in needs a second factor (`../docs/mfa.md`,
+     * Requiring it), whatever the organizations say; someone without one
+     * sets one up when they next sign in.
+     */
+    PISTIS_REQUIRE_MFA: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     /** Access token lifetime: 5–15 minutes (docs/identity.md). */
     ACCESS_TOKEN_TTL_SECONDS: z.coerce
       .number()

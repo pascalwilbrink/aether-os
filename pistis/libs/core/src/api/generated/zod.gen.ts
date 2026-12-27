@@ -78,7 +78,8 @@ export const zOrganizationUserResponse = z.object({
     id: z.uuid(),
     displayName: z.string(),
     email: z.string().nullable(),
-    status: zUserStatus
+    status: zUserStatus,
+    mfaEnabled: z.boolean()
 });
 
 /**

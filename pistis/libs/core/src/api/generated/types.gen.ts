@@ -113,6 +113,10 @@ export type OrganizationUserResponse = {
     displayName: string;
     email: string | null;
     status: UserStatus;
+    /**
+     * Whether they have a second factor of Pistis's (`../docs/mfa.md`), so owners see who would be asked to set one up before they require it.
+     */
+    mfaEnabled: boolean;
 };
 
 export type OrganizationUserPage = PageMeta & {

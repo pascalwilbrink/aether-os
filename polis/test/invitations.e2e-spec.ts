@@ -316,6 +316,7 @@ describe('Invitations (e2e)', () => {
     expect(settings.body).toEqual({
       organizationId: orgId,
       invitations: { requireVerifiedEmail: true },
+      security: { requireMfa: 'none' },
       version: 1,
     });
     expect(settings.headers.etag).toBe('"1"');
@@ -345,6 +346,7 @@ describe('Invitations (e2e)', () => {
     expect(changed.body).toEqual({
       organizationId: orgId,
       invitations: { requireVerifiedEmail: false },
+      security: { requireMfa: 'none' },
       version: 2,
     });
     expect(await membershipOf(userId)).toMatchObject({ roles: ['member'] });
@@ -360,6 +362,7 @@ describe('Invitations (e2e)', () => {
           organizationId: orgId,
           changed: ['invitations.requireVerifiedEmail'],
           invitations: { requireVerifiedEmail: false },
+          security: { requireMfa: 'none' },
         },
       }),
     ]);
@@ -371,6 +374,57 @@ describe('Invitations (e2e)', () => {
       .expect(200);
     expect(same.body.version).toBe(2);
     expect(await events('organization-settings.updated')).toHaveLength(1);
+  });
+
+  it('lets owners require a second factor', async () => {
+    const admin = await asMember(app, orgId, ['admin'], { sub: 'admin-1' });
+    await admin
+      .put(`${base}/settings/security`)
+      .send({ requireMfa: 'everyone' })
+      .expect(403);
+    await owner
+      .put(`${base}/settings/security`)
+      .send({ requireMfa: 'sometimes' })
+      .expect(400);
+    await owner
+      .put(`${base}/settings/security`)
+      .set('if-match', '"7"')
+      .send({ requireMfa: 'admins' })
+      .expect(412);
+
+    const changed = await owner
+      .put(`${base}/settings/security`)
+      .set('if-match', '"1"')
+      .send({ requireMfa: 'admins' })
+      .expect(200);
+    expect(changed.body).toEqual({
+      organizationId: orgId,
+      invitations: { requireVerifiedEmail: true },
+      security: { requireMfa: 'admins' },
+      version: 2,
+    });
+    expect(changed.headers.etag).toBe('"2"');
+    expect(await events('organization-settings.updated')).toEqual([
+      expect.objectContaining({
+        aggregateId: orgId,
+        aggregateVersion: 2,
+        payload: {
+          organizationId: orgId,
+          changed: ['security.requireMfa'],
+          invitations: { requireVerifiedEmail: true },
+          security: { requireMfa: 'admins' },
+        },
+      }),
+    ]);
+
+    const same = await owner
+      .put(`${base}/settings/security`)
+      .send({ requireMfa: 'admins' })
+      .expect(200);
+    expect(same.body.version).toBe(2);
+    expect(await events('organization-settings.updated')).toHaveLength(1);
+    const read = await admin.get(`${base}/settings`).expect(200);
+    expect(read.body.security).toEqual({ requireMfa: 'admins' });
   });
 
   it('expires invitations past their time', async () => {
