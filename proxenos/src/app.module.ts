@@ -16,6 +16,9 @@ import {
   AccessChangesModule,
   RateLimitModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@proxenos/core';
 import { InstallationsModule } from '@proxenos/installations';
 import { RepositoriesModule } from '@proxenos/repositories';
@@ -41,9 +44,11 @@ import { WebhooksModule } from '@proxenos/webhooks';
     // Outbox and relay: events are published to proxenos.events on RabbitMQ.
     EventsModule.forRoot({
       service: 'proxenos',
-      publish: PROXENOS_PUBLISHED_EVENTS,
+      publish: [...PROXENOS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule).
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      subscribe: {
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -54,6 +59,9 @@ import { WebhooksModule } from '@proxenos/webhooks';
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

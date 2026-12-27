@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Polis API
-  version: 0.13.0
+  version: 0.14.0
   description: |
     Tenancy service for Aether-os: organizations, their optional
     departments (which group projects), persons (the people in an
@@ -174,6 +174,102 @@ paths:
           {
             $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
           }
+
+  /v1/organizations/{organizationId}/delete:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [organizations]
+      operationId: deleteOrganization
+      x-permission: "`org:delete` (owners)"
+      summary: Ask for the organization to be deleted
+      description: |
+        The organization moves to `deleting` (`docs/deletion.md`): it refuses
+        writes, and after the grace period (`deleteAfter`, 30 days by
+        default) it's deleted for good, every service purging its data.
+        Until then `cancel-deletion` brings it back. The body repeats the
+        organization's slug, so a slip of the hand deletes nothing
+        (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
+        again changes nothing.
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeleteOrganizationRequest" }
+      responses:
+        "200":
+          description: Deleting (or already deleting)
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`ORGANIZATION_DELETED`: it's gone already; `CONFIRMATION_MISMATCH`: the slug isn't the organization's"
+          content:
+            application/problem+json:
+              schema: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/cancel-deletion:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [organizations]
+      operationId: cancelOrganizationDeletion
+      x-permission: "`org:delete` (owners)"
+      summary: Keep an organization that's being deleted
+      description: Back to `active` while it's `deleting`; an active organization stays as it is. Once `deleted` it can't be brought back (`409 ORGANIZATION_DELETED`).
+      parameters:
+        - $ref: "./common.openapi.yaml#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Active
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`ORGANIZATION_DELETED`: it's gone already"
+          content:
+            application/problem+json:
+              schema: { $ref: "./common.openapi.yaml#/components/schemas/Problem" }
+        "412":
+          {
+            $ref: "./common.openapi.yaml#/components/responses/VersionMismatch",
+          }
+
+  /v1/organizations/{organizationId}/deletion:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [organizations]
+      operationId: getOrganizationDeletion
+      x-permission: "`org:read`, or `platform:read`"
+      summary: How the organization's deletion stands
+      description: Its state, when it's deleted for good, and which services have purged its data (`tenant-purge.completed`). `404` for an organization that was never asked to be deleted.
+      responses:
+        "200":
+          description: The deletion
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrganizationDeletionResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/organizations/{organizationId}/settings:
     parameters:
@@ -1544,6 +1640,8 @@ components:
         - INVITATION_PENDING
         - INVITATION_NOT_PENDING
         - PERSON_HAS_ACCESS
+        - ORGANIZATION_DELETED
+        - CONFIRMATION_MISMATCH
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -1574,7 +1672,47 @@ components:
     # ---------- organizations ----------
     OrganizationStatus:
       type: string
-      enum: [active, suspended]
+      description: "`deleting`: asked to be deleted, refusing writes until `deleteAfter`; `deleted`: gone, its data purged (only its ID and slug kept)."
+      enum: [active, suspended, deleting, deleted]
+    DeleteOrganizationRequest:
+      type: object
+      additionalProperties: false
+      required: [confirmSlug]
+      properties:
+        confirmSlug:
+          type: string
+          description: The organization's slug, typed by the person deleting it.
+    OrganizationDeletionResponse:
+      type: object
+      required: [organizationId, status, requestedAt, requestedBy, deleteAfter, deletedAt, purgedAt, services]
+      properties:
+        organizationId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/OrganizationStatus" }
+        requestedAt: { $ref: "#/components/schemas/Timestamp" }
+        requestedBy: { type: string }
+        deleteAfter: { $ref: "#/components/schemas/Timestamp" }
+        deletedAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+        purgedAt:
+          description: When every service, Polis last, had purged its data.
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+        services:
+          type: array
+          description: Every service that purges an organization's data, and whether it has.
+          items:
+            type: object
+            required: [service, purgedAt, deletedRows]
+            properties:
+              service: { type: string }
+              purgedAt:
+                oneOf:
+                  - { $ref: "#/components/schemas/Timestamp" }
+                  - { type: "null" }
+              deletedRows: { type: [integer, "null"] }
     CreateOrganizationRequest:
       type: object
       additionalProperties: false
@@ -1591,6 +1729,11 @@ components:
         name: { type: string }
         slug: { type: string }
         status: { $ref: "#/components/schemas/OrganizationStatus" }
+        deleteAfter:
+          description: While `deleting`, when it's deleted for good.
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
         createdBy: { type: string }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }

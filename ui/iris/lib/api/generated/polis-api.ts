@@ -90,6 +90,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for the organization to be deleted
+         * @description The organization moves to `deleting` (`docs/deletion.md`): it refuses
+         *     writes, and after the grace period (`deleteAfter`, 30 days by
+         *     default) it's deleted for good, every service purging its data.
+         *     Until then `cancel-deletion` brings it back. The body repeats the
+         *     organization's slug, so a slip of the hand deletes nothing
+         *     (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
+         *     again changes nothing.
+         */
+        post: operations["deleteOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/cancel-deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep an organization that's being deleted
+         * @description Back to `active` while it's `deleting`; an active organization stays as it is. Once `deleted` it can't be brought back (`409 ORGANIZATION_DELETED`).
+         */
+        post: operations["cancelOrganizationDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * How the organization's deletion stands
+         * @description Its state, when it's deleted for good, and which services have purged its data (`tenant-purge.completed`). `404` for an organization that was never asked to be deleted.
+         */
+        get: operations["getOrganizationDeletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/settings": {
         parameters: {
             query?: never;
@@ -833,7 +905,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER" | "INVITATION_PENDING" | "INVITATION_NOT_PENDING" | "PERSON_HAS_ACCESS";
+        DomainErrorCode: "ORGANIZATION_SLUG_TAKEN" | "ORGANIZATION_SUSPENDED" | "PROJECT_SLUG_TAKEN" | "MEMBERSHIP_EXISTS" | "PROJECT_ARCHIVED" | "PROJECT_MEMBERSHIP_EXISTS" | "PROJECT_MEMBER_NOT_IN_ORGANIZATION" | "PROJECT_ROLE_EXCEEDS_CAP" | "DEPARTMENT_SLUG_TAKEN" | "DEPARTMENT_ARCHIVED" | "DEPARTMENT_HAS_PROJECTS" | "PERSON_EMAIL_TAKEN" | "TEAM_SLUG_TAKEN" | "TEAM_ARCHIVED" | "TEAM_MEMBER_EXISTS" | "LAST_OWNER" | "INVITATION_PENDING" | "INVITATION_NOT_PENDING" | "PERSON_HAS_ACCESS" | "ORGANIZATION_DELETED" | "CONFIRMATION_MISMATCH";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code: components["schemas"]["DomainErrorCode"];
@@ -848,8 +920,32 @@ export interface components {
          *     fetched is newer than an event it receives.
          */
         Version: number;
-        /** @enum {string} */
-        OrganizationStatus: "active" | "suspended";
+        /**
+         * @description `deleting`: asked to be deleted, refusing writes until `deleteAfter`; `deleted`: gone, its data purged (only its ID and slug kept).
+         * @enum {string}
+         */
+        OrganizationStatus: "active" | "suspended" | "deleting" | "deleted";
+        DeleteOrganizationRequest: {
+            /** @description The organization's slug, typed by the person deleting it. */
+            confirmSlug: string;
+        };
+        OrganizationDeletionResponse: {
+            /** Format: uuid */
+            organizationId: string;
+            status: components["schemas"]["OrganizationStatus"];
+            requestedAt: components["schemas"]["Timestamp"];
+            requestedBy: string;
+            deleteAfter: components["schemas"]["Timestamp"];
+            deletedAt: components["schemas"]["Timestamp"] | null;
+            /** @description When every service, Polis last, had purged its data. */
+            purgedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Every service that purges an organization's data, and whether it has. */
+            services: {
+                service: string;
+                purgedAt: components["schemas"]["Timestamp"] | null;
+                deletedRows: number | null;
+            }[];
+        };
         CreateOrganizationRequest: {
             name: string;
             slug: components["schemas"]["Slug"];
@@ -860,6 +956,8 @@ export interface components {
             name: string;
             slug: string;
             status: components["schemas"]["OrganizationStatus"];
+            /** @description While `deleting`, when it's deleted for good. */
+            deleteAfter?: components["schemas"]["Timestamp"] | null;
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
@@ -1536,6 +1634,124 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["VersionMismatch"];
+        };
+    };
+    deleteOrganization: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Deleting (or already deleting) */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `ORGANIZATION_DELETED`: it's gone already; `CONFIRMATION_MISMATCH`: the slug isn't the organization's */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    cancelOrganizationDeletion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `ORGANIZATION_DELETED`: it's gone already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    getOrganizationDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeletionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getOrganizationSettings: {

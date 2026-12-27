@@ -24,6 +24,8 @@ export const PROJECT_ROLES: readonly ProjectRole[] = [
 const ORGANIZATION_PERMISSIONS = {
   'org:read': ['owner', 'admin', 'member', 'viewer'],
   'org:manage': ['owner', 'admin'],
+  // Deleting the organization (docs/deletion.md), and cancelling it.
+  'org:delete': ['owner'],
   'idp:manage': ['owner'],
   'member:read': ['owner', 'admin', 'member', 'viewer'],
   'member:manage': ['owner', 'admin'],
@@ -229,6 +231,8 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<Permission, string>> = {
   'org:read': 'Read the organization and its projects.',
   'org:manage':
     'Change the organization, its departments, teams and agent placements.',
+  'org:delete':
+    'Delete the organization (after a grace period), or cancel its deletion.',
   'idp:manage': 'Change how the organization signs in (identity providers).',
   'member:read': 'See who is in the organization and with which role.',
   'member:manage':

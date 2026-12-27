@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@initium/core';
 import { PlanApplicationsModule } from '@initium/applications';
 import { OnboardingModule } from '@initium/onboarding';
@@ -37,9 +40,11 @@ import { OnboardingModule } from '@initium/onboarding';
     // Publishes its events to initium.events through the outbox; consumes nothing yet.
     EventsModule.forRoot({
       service: 'initium',
-      publish: INITIUM_PUBLISHED_EVENTS,
+      publish: [...INITIUM_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule).
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      subscribe: {
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -50,6 +55,9 @@ import { OnboardingModule } from '@initium/onboarding';
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

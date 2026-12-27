@@ -63,6 +63,32 @@ export class OrganizationsService {
     });
   }
 
+  /**
+   * An organization being deleted (docs/deletion.md) takes nothing new, as
+   * if suspended, until its deletion is cancelled or its data purged.
+   */
+  @OnDomainEvent('polis.organization.deletion-requested')
+  onDeletionRequested(
+    event: DomainEvent<PolisEvents.OrganizationDeletionRequested>,
+  ): Promise<void> {
+    return this.apply({
+      id: event.payload.organizationId,
+      status: 'suspended',
+      version: event.aggregateVersion,
+    });
+  }
+
+  @OnDomainEvent('polis.organization.deletion-cancelled')
+  onDeletionCancelled(
+    event: DomainEvent<PolisEvents.OrganizationDeletionCancelled>,
+  ): Promise<void> {
+    return this.apply({
+      id: event.payload.organizationId,
+      status: 'active',
+      version: event.aggregateVersion,
+    });
+  }
+
   @OnDomainEvent('polis.organization.reactivated')
   onReactivated(
     event: DomainEvent<PolisEvents.OrganizationReactivated>,

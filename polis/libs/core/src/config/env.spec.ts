@@ -15,6 +15,12 @@ describe('zEnv', () => {
       OUTBOX_RELAY_INTERVAL_MS: 1000,
       RATE_LIMITS: {},
       INVITATION_EXPIRY_INTERVAL_MS: 60_000,
+      ORGANIZATION_DELETION_GRACE_DAYS: 30,
+      ORGANIZATION_DELETION_INTERVAL_MS: 60_000,
+      ORGANIZATION_PURGING_SERVICES: expect.arrayContaining([
+        'agora',
+        'themis',
+      ]),
       RATE_LIMIT_DEFAULT: 1200,
       TRUST_PROXY: 'loopback, linklocal, uniquelocal',
     });

@@ -44,6 +44,11 @@ channels:
         { $ref: "#/components/messages/organizationSuspended" }
       organizationReactivated:
         { $ref: "#/components/messages/organizationReactivated" }
+      organizationDeletionRequested:
+        { $ref: "#/components/messages/organizationDeletionRequested" }
+      organizationDeletionCancelled:
+        { $ref: "#/components/messages/organizationDeletionCancelled" }
+      organizationDeleted: { $ref: "#/components/messages/organizationDeleted" }
       projectCreated: { $ref: "#/components/messages/projectCreated" }
       projectArchived: { $ref: "#/components/messages/projectArchived" }
       membershipGranted: { $ref: "#/components/messages/membershipGranted" }
@@ -144,6 +149,36 @@ components:
             properties:
               eventType: { const: organization.reactivated }
               payload: { $ref: "#/components/schemas/OrganizationReactivated" }
+    organizationDeletionRequested:
+      name: organization.deletion-requested
+      summary: An owner asked for the organization to be deleted; it refuses writes, as if suspended, until `deleteAfter` (docs/deletion.md).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization.deletion-requested }
+              payload: { $ref: "#/components/schemas/OrganizationDeletionRequested" }
+    organizationDeletionCancelled:
+      name: organization.deletion-cancelled
+      summary: The deletion was cancelled; the organization is active again.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization.deletion-cancelled }
+              payload: { $ref: "#/components/schemas/OrganizationStatusChanged" }
+    organizationDeleted:
+      name: organization.deleted
+      summary: The organization is deleted for good; every service purges its data (Krepis's `TenantPurgeModule`) and publishes `tenant-purge.completed` (`tenant-purge.asyncapi.yaml`).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: organization.deleted }
+              payload: { $ref: "#/components/schemas/OrganizationDeleted" }
     projectCreated:
       name: project.created
       summary: A project was created (`projectId` is also in the envelope).
@@ -477,6 +512,19 @@ components:
       properties:
         organizationId: { $ref: "#/components/schemas/Uuid" }
         reason: { type: [string, "null"] }
+    OrganizationDeletionRequested:
+      type: object
+      additionalProperties: false
+      required: [organizationId, deleteAfter]
+      properties:
+        organizationId: { $ref: "#/components/schemas/Uuid" }
+        deleteAfter: { type: string, format: date-time }
+    OrganizationDeleted:
+      type: object
+      additionalProperties: false
+      required: [organizationId]
+      properties:
+        organizationId: { $ref: "#/components/schemas/Uuid" }
     ProjectCreated:
       type: object
       additionalProperties: false

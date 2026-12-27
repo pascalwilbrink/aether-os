@@ -57,13 +57,16 @@ Rules:
 
 ### Polis (`polis.events`)
 
-**Published** since Polis's outbox landed, and **consumed by Hephaestus** (`hephaestus.polis-events`: the organization and project events, for its copy of their status); the contract is `../contracts/polis.asyncapi.yaml`, which is the source for these events from now on (membership payloads also carry `membershipId`). Not built yet: `organization.deleted` and `project.deleted` (Polis has no deletes). Project memberships are published as their own events (below), not as `membership.*` with a project scope.
+**Published** since Polis's outbox landed, and **consumed by Hephaestus** (`hephaestus.polis-events`: the organization and project events, for its copy of their status); the contract is `../contracts/polis.asyncapi.yaml`, which is the source for these events from now on (membership payloads also carry `membershipId`). `organization.deleted` is published once an organization's grace period ends (`deletion.md`); not built yet: `project.deleted`. Project memberships are published as their own events (below), not as `membership.*` with a project scope.
 
 | Event | Payload | Consumers |
 |---|---|---|
 | `organization.created` | `organizationId`, `slug` | Pistis, Iris |
 | `organization.suspended` / `organization.reactivated` | `organizationId`, `reason` | Every service (reject writes / resume) |
-| `organization.deleted` | `organizationId` | Every service (delete tenant data) |
+| `organization.deletion-requested` | `organizationId`, `deleteAfter` | Hephaestus (refuse writes, as suspended); later Kerykes (the owners) |
+| `organization.deletion-cancelled` | `organizationId`, `reason` (null) | Hephaestus (resume) |
+| `organization.deleted` | `organizationId` | Every service (purge the organization's data, Krepis's `TenantPurgeModule`, `deletion.md`), then `tenant-purge.completed` |
+| `tenant-purge.completed` (every service's own exchange) | `organizationId`, `projectId` (null for the organization), `service`, `deletedRows` | Polis (purges its own rows once every service has); `../contracts/tenant-purge.asyncapi.yaml` |
 | `project.created` / `project.archived` / `project.deleted` | `projectId` (and on `project.created` its `departmentId`, or null) | Hephaestus, Kairos, Themis, Seshat |
 | `person.created` / `person.updated` / `person.deleted` | `personId`, and `userId` (the linked Pistis user, or null) and `departmentIds` on created and updated; IDs only, no personal data. `person.updated` is also re-sent for every person, at the same version, by `POST /v1/persons/announce` (the backfill) | Ergon (whom work can be assigned to); later Kerykes, Seshat |
 | `team.created` / `team.updated` / `team.archived` | `teamId`, `departmentIds` | Ergon (`team.archived`: ends the team's assignments); later Kerykes, Iris |

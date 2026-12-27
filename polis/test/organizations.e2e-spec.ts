@@ -53,6 +53,7 @@ describe('Organizations (e2e)', () => {
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
       version: 1,
+      deleteAfter: null,
     });
 
     const bySlug = await http()

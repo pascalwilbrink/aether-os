@@ -65,7 +65,7 @@ export const SESSION_ORGANIZATION_PERMISSIONS: readonly OrganizationPermission[]
 
 /** Permissions only people (`sub_type: user`) hold, never a service account, whatever its roles. */
 export const PEOPLE_ONLY_ORGANIZATION_PERMISSIONS: readonly OrganizationPermission[] =
-  ['org:knowledge:review', 'org:knowledge:publish'];
+  ['org:knowledge:review', 'org:knowledge:publish', 'org:delete'];
 export const PEOPLE_ONLY_PROJECT_PERMISSIONS: readonly ProjectPermission[] = [
   'task:approve',
   'knowledge:approve',

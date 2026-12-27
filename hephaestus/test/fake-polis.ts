@@ -95,7 +95,9 @@ export function organizationEvent(
   eventType:
     | 'organization.suspended'
     | 'organization.reactivated'
-    | 'organization.created',
+    | 'organization.created'
+    | 'organization.deletion-requested'
+    | 'organization.deletion-cancelled',
   version: number,
 ): Promise<boolean> {
   return deliverPolisEvent(app, {
@@ -106,7 +108,9 @@ export function organizationEvent(
     payload:
       eventType === 'organization.created'
         ? { organizationId, slug: 'acme' }
-        : { organizationId, reason: null },
+        : eventType === 'organization.deletion-requested'
+          ? { organizationId, deleteAfter: new Date().toISOString() }
+          : { organizationId, reason: null },
   });
 }
 

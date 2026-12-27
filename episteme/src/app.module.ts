@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@episteme/core';
 import { KnowledgeModule } from '@episteme/knowledge';
 
@@ -49,9 +52,15 @@ export const SESHAT_SUBSCRIPTIONS = [
     // (episteme.seshat-events): inbox, retries, dead-lettering.
     EventsModule.forRoot({
       service: 'episteme',
-      publish: EPISTEME_PUBLISHED_EVENTS,
+      publish: [...EPISTEME_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       subscribe: {
-        polis: [...new Set([...POLIS_SUBSCRIPTIONS, ...ACCESS_CHANGE_EVENTS])],
+        polis: [
+          ...new Set([
+            ...POLIS_SUBSCRIPTIONS,
+            ...ACCESS_CHANGE_EVENTS,
+            ...TENANT_PURGE_SUBSCRIPTIONS,
+          ]),
+        ],
         seshat: SESHAT_SUBSCRIPTIONS,
       },
       rabbitmq: {
@@ -64,6 +73,9 @@ export const SESHAT_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

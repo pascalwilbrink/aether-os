@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@kriterion/core';
 import {
   EvaluationsModule,
@@ -47,11 +50,11 @@ import { SuitesModule } from '@kriterion/suites';
     // goes to kriterion.events.
     EventsModule.forRoot({
       service: 'kriterion',
-      publish: KRITERION_PUBLISHED_EVENTS,
+      publish: [...KRITERION_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule), and
       // Hephaestus's answers and task events for evaluations.
       subscribe: {
-        polis: ACCESS_CHANGE_EVENTS,
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
         hephaestus: HEPHAESTUS_SUBSCRIPTIONS,
       },
       // Evaluations create their tasks with `task.create` commands.
@@ -66,6 +69,9 @@ import { SuitesModule } from '@kriterion/suites';
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

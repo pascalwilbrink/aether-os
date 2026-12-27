@@ -113,6 +113,7 @@ The table lives in Krepis (`permissions.ts`), with a sentence for each role and 
 |---|---|:-:|:-:|:-:|:-:|
 | `org:read` | org | ✓ | ✓ | ✓ | ✓ |
 | `org:manage` | org | ✓ | ✓ | | |
+| `org:delete` | org | ✓ | | | |
 | `idp:manage` | org | ✓ | | | |
 | `member:read` | org | ✓ | ✓ | ✓ | ✓ |
 | `member:manage` | org | ✓ | ✓ | | |

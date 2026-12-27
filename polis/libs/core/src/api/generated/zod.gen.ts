@@ -35,7 +35,9 @@ export const zDomainErrorCode = z.enum([
     'LAST_OWNER',
     'INVITATION_PENDING',
     'INVITATION_NOT_PENDING',
-    'PERSON_HAS_ACCESS'
+    'PERSON_HAS_ACCESS',
+    'ORGANIZATION_DELETED',
+    'CONFIRMATION_MISMATCH'
 ]);
 
 /**
@@ -53,7 +55,34 @@ export const zTimestamp = z.iso.datetime();
  */
 export const zVersion = z.int().gte(1);
 
-export const zOrganizationStatus = z.enum(['active', 'suspended']);
+/**
+ * `deleting`: asked to be deleted, refusing writes until `deleteAfter`; `deleted`: gone, its data purged (only its ID and slug kept).
+ */
+export const zOrganizationStatus = z.enum([
+    'active',
+    'suspended',
+    'deleting',
+    'deleted'
+]);
+
+export const zDeleteOrganizationRequest = z.object({
+    confirmSlug: z.string()
+});
+
+export const zOrganizationDeletionResponse = z.object({
+    organizationId: z.uuid(),
+    status: zOrganizationStatus,
+    requestedAt: zTimestamp,
+    requestedBy: z.string(),
+    deleteAfter: zTimestamp,
+    deletedAt: zTimestamp.nullable(),
+    purgedAt: zTimestamp.nullable(),
+    services: z.array(z.object({
+        service: z.string(),
+        purgedAt: zTimestamp.nullable(),
+        deletedRows: z.int().nullable()
+    }))
+});
 
 export const zCreateOrganizationRequest = z.object({
     name: z.string().min(1).max(200),
@@ -65,6 +94,7 @@ export const zOrganizationResponse = z.object({
     name: z.string(),
     slug: z.string(),
     status: zOrganizationStatus,
+    deleteAfter: zTimestamp.nullish(),
     createdBy: z.string(),
     createdAt: zTimestamp,
     updatedAt: zTimestamp,
@@ -585,6 +615,43 @@ export const zActivateOrganizationPath = z.object({
  * Active (or already active)
  */
 export const zActivateOrganizationResponse = zOrganizationResponse;
+
+export const zDeleteOrganizationBody = zDeleteOrganizationRequest;
+
+export const zDeleteOrganizationHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zDeleteOrganizationPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * Deleting (or already deleting)
+ */
+export const zDeleteOrganizationResponse = zOrganizationResponse;
+
+export const zCancelOrganizationDeletionHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zCancelOrganizationDeletionPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * Active
+ */
+export const zCancelOrganizationDeletionResponse = zOrganizationResponse;
+
+export const zGetOrganizationDeletionPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * The deletion
+ */
+export const zGetOrganizationDeletionResponse = zOrganizationDeletionResponse;
 
 export const zGetOrganizationSettingsPath = z.object({
     organizationId: z.uuid()

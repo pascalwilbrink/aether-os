@@ -19,6 +19,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@pylon/core';
 import { GatewayModule } from '@pylon/gateway';
 import { KeysModule } from '@pylon/keys';
@@ -62,8 +65,11 @@ export const AGORA_SUBSCRIPTIONS = [
     // consumes Agora's.
     EventsModule.forRoot({
       service: 'pylon',
-      publish: PYLON_PUBLISHED_EVENTS,
-      subscribe: { agora: AGORA_SUBSCRIPTIONS, polis: ACCESS_CHANGE_EVENTS },
+      publish: [...PYLON_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
+      subscribe: {
+        agora: AGORA_SUBSCRIPTIONS,
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -74,6 +80,9 @@ export const AGORA_SUBSCRIPTIONS = [
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

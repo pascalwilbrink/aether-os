@@ -149,6 +149,40 @@ describe('The audit log (e2e)', () => {
     expect(await count()).toBe(1);
   });
 
+  it('purges a deleted organization, and records nothing after', async () => {
+    await receive('hephaestus', event());
+    await receive('hephaestus', event({ organizationId: randomUUID() }));
+    await receive(
+      'polis',
+      event({
+        eventType: 'organization.deleted',
+        aggregateId: ORG,
+        projectId: null,
+        payload: { organizationId: ORG },
+      }),
+    );
+    // Others' purges reported after it start no log again.
+    await receive(
+      'agora',
+      event({
+        eventType: 'tenant-purge.completed',
+        projectId: null,
+        payload: { organizationId: ORG, projectId: null, service: 'agora' },
+      }),
+    );
+    expect(await count()).toBe(1);
+    const [reported] = await app
+      .get(DataSource)
+      .query(
+        `SELECT message FROM outbox WHERE routing_key = 'tenant-purge.completed'`,
+      );
+    expect(reported.message.payload).toMatchObject({
+      organizationId: ORG,
+      service: 'mnemon',
+      deletedRows: 1,
+    });
+  });
+
   it('keeps only the short fields of a large payload', async () => {
     const e = event({
       eventType: 'skill-version.published',

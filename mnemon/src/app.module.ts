@@ -11,6 +11,8 @@ import {
   RateLimitModule,
   serviceCheck,
   type Env,
+  TENANT_PURGE_COMPLETED,
+  TenantPurgeModule,
 } from '@mnemon/core';
 import {
   AUDITED_SERVICES,
@@ -43,7 +45,7 @@ const subscribe = Object.fromEntries(
     // Publishes nothing; consumes every audited service's events.
     EventsModule.forRoot({
       service: 'mnemon',
-      publish: [],
+      publish: [TENANT_PURGE_COMPLETED],
       subscribe,
       rabbitmq: {
         inject: [ConfigService],
@@ -55,6 +57,9 @@ const subscribe = Object.fromEntries(
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

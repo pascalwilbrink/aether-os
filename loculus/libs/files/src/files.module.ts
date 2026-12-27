@@ -14,11 +14,13 @@ import { FilesService } from './files.service.js';
 import { ObjectStorage } from './object-storage.js';
 import { PendingFileSweeper } from './pending-file-sweeper.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
+import { FilePurge } from './file-purge.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FileEntity]), TenancyModule],
   controllers: [FilesController, OrganizationFilesController],
   providers: [
+    FilePurge,
     FilesService,
     FileMapper,
     PendingFileSweeper,

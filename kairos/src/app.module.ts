@@ -14,6 +14,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@kairos/core';
 import { AutomationsModule, catalogueSubscriptions } from '@kairos/automations';
 
@@ -84,9 +87,9 @@ function withCatalogue(service: string, own: readonly string[]): string[] {
     // both through the outbox.
     EventsModule.forRoot({
       service: 'kairos',
-      publish: KAIROS_PUBLISHED_EVENTS,
+      publish: [...KAIROS_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       subscribe: {
-        polis: ACCESS_CHANGE_EVENTS,
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
         proxenos: withCatalogue('proxenos', PROXENOS_SUBSCRIPTIONS),
         ergon: withCatalogue('ergon', ERGON_SUBSCRIPTIONS),
         hephaestus: withCatalogue('hephaestus', HEPHAESTUS_SUBSCRIPTIONS),
@@ -107,6 +110,9 @@ function withCatalogue(service: string, own: readonly string[]): string[] {
         }),
       },
     }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot(),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
     AccessChangesModule.forRoot(),

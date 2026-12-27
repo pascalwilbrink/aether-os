@@ -157,7 +157,8 @@ export class HttpPolisDirectory extends PolisDirectory {
       );
     }
 
-    return data.status;
+    // Being deleted, or deleted: as if suspended (docs/deletion.md).
+    return data.status === 'active' ? 'active' : 'suspended';
   }
 
   private async call<T>(request: () => Promise<T>): Promise<T> {

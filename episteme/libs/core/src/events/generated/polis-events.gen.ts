@@ -124,6 +124,29 @@ export interface OrganizationCreated {
 }
 
 /**
+ * Payload of `organization.deleted`.
+ */
+export interface OrganizationDeleted {
+  organizationId: string;
+}
+
+/**
+ * Payload of `organization.deletion-cancelled`.
+ */
+export interface OrganizationDeletionCancelled {
+  organizationId: string;
+  reason: string | null;
+}
+
+/**
+ * Payload of `organization.deletion-requested`.
+ */
+export interface OrganizationDeletionRequested {
+  organizationId: string;
+  deleteAfter: string;
+}
+
+/**
  * Payload of `organization.reactivated`.
  */
 export interface OrganizationReactivated {
@@ -362,6 +385,9 @@ export interface PolisEventPayloads {
   'membership.role-changed': MembershipRoleChanged;
   'organization-settings.updated': OrganizationSettingsUpdated;
   'organization.created': OrganizationCreated;
+  'organization.deleted': OrganizationDeleted;
+  'organization.deletion-cancelled': OrganizationDeletionCancelled;
+  'organization.deletion-requested': OrganizationDeletionRequested;
   'organization.reactivated': OrganizationReactivated;
   'organization.suspended': OrganizationSuspended;
   'person-invitation.accepted': PersonInvitationAccepted;
@@ -397,6 +423,9 @@ export const POLIS_EVENT_TYPES = [
   'membership.role-changed',
   'organization-settings.updated',
   'organization.created',
+  'organization.deleted',
+  'organization.deletion-cancelled',
+  'organization.deletion-requested',
   'organization.reactivated',
   'organization.suspended',
   'person-invitation.accepted',

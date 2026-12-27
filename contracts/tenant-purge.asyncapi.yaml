@@ -1,0 +1,49 @@
+asyncapi: 3.0.0
+info:
+  title: Tenant purge events
+  version: 0.1.0
+  description: |
+    `tenant-purge.completed`: every service that keeps an organization's data
+    publishes it to its own topic exchange (`<service>.events`, routing key
+    `tenant-purge.completed`) once it has deleted what it keeps for an
+    organization (after Polis's `organization.deleted`) or a project (after
+    `project.deleted`), docs/deletion.md. Krepis's `TenantPurgeModule`
+    publishes it for each service (`TenantPurgeCompletedPayload`); Polis
+    consumes it from all of them to know when the organization is gone.
+    Every message is the Krepis envelope, like every other event.
+defaultContentType: application/json
+channels:
+  serviceEvents:
+    address: "{service}.events"
+    description: Each purging service's own topic exchange.
+    parameters:
+      service:
+        description: The publishing service, e.g. `agora`.
+    messages:
+      tenantPurgeCompleted:
+        { $ref: "#/components/messages/tenantPurgeCompleted" }
+operations:
+  publishTenantPurgeCompleted:
+    action: send
+    channel: { $ref: "#/channels/serviceEvents" }
+    messages:
+      - $ref: "#/channels/serviceEvents/messages/tenantPurgeCompleted"
+components:
+  messages:
+    tenantPurgeCompleted:
+      name: tenant-purge.completed
+      summary: A service deleted what it keeps for an organization or a project; `organizationId` and `projectId` are also in the envelope.
+      payload:
+        type: object
+        required: [eventType, payload]
+        properties:
+          eventType: { const: tenant-purge.completed }
+          payload:
+            type: object
+            additionalProperties: false
+            required: [organizationId, projectId, service, deletedRows]
+            properties:
+              organizationId: { type: string, format: uuid }
+              projectId: { type: [string, "null"], format: uuid }
+              service: { type: string }
+              deletedRows: { type: integer, minimum: 0 }

@@ -12,6 +12,7 @@ import { AccessChanges1796500000000 } from './1796500000000-AccessChanges.js';
 import { RateLimitWindows1797000000000 } from './1797000000000-RateLimitWindows.js';
 import { Invitations1797583432641 } from './1797583432641-Invitations.js';
 import { AgentPlacements1797600000000 } from './1797600000000-AgentPlacements.js';
+import { OrganizationDeletion1799900000000 } from './1799900000000-OrganizationDeletion.js';
 
 /**
  * Every migration, oldest first. Generate one with
@@ -34,4 +35,5 @@ export const migrations = [
   RateLimitWindows1797000000000,
   Invitations1797583432641,
   AgentPlacements1797600000000,
+  OrganizationDeletion1799900000000,
 ];

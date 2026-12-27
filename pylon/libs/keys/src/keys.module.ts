@@ -13,6 +13,7 @@ import { ModelKeysService } from './model-keys.service.js';
 import { OllamaModelsController } from './ollama-models.controller.js';
 import { OllamaModelsService } from './ollama-models.service.js';
 import { ProviderKeys } from './provider-keys.js';
+import { ModelKeyPurge } from './model-key-purge.js';
 
 /** Provider keys (docs/models.md, Keys): set in OpenBao, picked per call. */
 @Module({
@@ -28,6 +29,7 @@ import { ProviderKeys } from './provider-keys.js';
     OllamaModelsController,
   ],
   providers: [
+    ModelKeyPurge,
     ModelKeyMapper,
     ModelKeysService,
     OllamaModelsService,

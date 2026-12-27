@@ -15,6 +15,9 @@ import {
   type Env,
   AccessChangesModule,
   ACCESS_CHANGE_EVENTS,
+  TENANT_PURGE_COMPLETED,
+  TENANT_PURGE_SUBSCRIPTIONS,
+  TenantPurgeModule,
 } from '@archeion/core';
 import { CatalogModule } from '@archeion/catalog';
 import { PlansModule } from '@archeion/plans';
@@ -44,9 +47,11 @@ import { PlansModule } from '@archeion/plans';
     // goes to archeion.events.
     EventsModule.forRoot({
       service: 'archeion',
-      publish: ARCHEION_PUBLISHED_EVENTS,
+      publish: [...ARCHEION_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule).
-      subscribe: { polis: ACCESS_CHANGE_EVENTS },
+      subscribe: {
+        polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+      },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -56,6 +61,12 @@ import { PlansModule } from '@archeion/plans';
           }),
         }),
       },
+    }),
+    // Deleting what it keeps of an organization or project Polis deleted
+    // (docs/deletion.md), then telling Polis.
+    TenantPurgeModule.forRoot({
+      // A share is also the offering organization's.
+      organizationColumns: ['owner_organization_id'],
     }),
     // Refusing tokens issued before Polis revoked or changed the principal's
     // access (docs/identity.md, Revocation).
