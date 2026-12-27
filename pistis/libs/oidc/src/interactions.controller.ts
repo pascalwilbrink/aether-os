@@ -601,7 +601,11 @@ function submissionOf(
 ): SignInSubmission | undefined {
   const value = lastSubmission?.[SIGN_IN_SUBMISSION] as
     Partial<SignInSubmission> | undefined;
-  if (value?.method !== 'password' && value?.method !== 'external') {
+  if (
+    value?.method !== 'password' &&
+    value?.method !== 'external' &&
+    value?.method !== 'passkey'
+  ) {
     return undefined;
   }
   return {
@@ -615,7 +619,7 @@ export function clientAddress(req: Request): string {
   return req.ip ?? req.socket.remoteAddress ?? 'unknown';
 }
 
-function waitText(seconds: number): string {
+export function waitText(seconds: number): string {
   const minutes = Math.ceil(seconds / 60);
   return minutes <= 1 ? 'a minute' : `${minutes} minutes`;
 }

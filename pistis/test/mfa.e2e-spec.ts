@@ -811,4 +811,95 @@ describe('second factors (e2e)', () => {
       .expect(200);
     expect(login.text).toContain('Set up two-step sign-in');
   });
+
+  it('signs in with a passkey alone, as two factors, and refuses what it should', async () => {
+    await start();
+    // An organization requiring a second factor: the passkey meets it.
+    polis.requireMfa(ORG, 'everyone');
+    const key = new SoftAuthenticator(ORIGIN, true);
+    await addPasskey(await securitySession(), key);
+
+    /** Opens "Sign in with a passkey" in a new interaction: its page and offer. */
+    const passkeyPage = async (browser: Agent) => {
+      const started = await signIn(browser, { password: false });
+      expect(started.login.text).toContain(
+        `href="${started.interaction}/passkey">Sign in with a passkey</a>`,
+      );
+      const page = await browser
+        .get(`${started.interaction}/passkey`)
+        .expect(200);
+      return { started, offer: passkeyOfferIn(page.text) };
+    };
+    const answer = (browser: Agent, offer: ReturnType<typeof passkeyOfferIn>) =>
+      browser
+        .post(offer.action)
+        .type('form')
+        .send({
+          challengeId: offer.challengeId,
+          credential: JSON.stringify(key.get(offer.options)),
+        });
+
+    const browser = request.agent(app.getHttpServer());
+    const { started, offer } = await passkeyPage(browser);
+    // No account listed: the authenticator offers its own passkeys.
+    expect(offer.options).toMatchObject({ userVerification: 'required' });
+    expect(
+      (offer.options as { allowCredentials?: unknown[] }).allowCredentials ??
+        [],
+    ).toEqual([]);
+    const done = await answer(browser, offer).expect(303);
+    const claims = decodeJwt(
+      (await exchange((await finish(browser, done))!, started.verifier))
+        .access_token,
+    );
+    expect(claims.sub).toBe(userId);
+    expect(claims.amr).toEqual(['swk', 'mfa']);
+    const recorded = await app
+      .get(DataSource)
+      .query<{ message: { payload: { method: string } } }[]>(
+        `SELECT message FROM outbox WHERE message->>'eventType' = 'sign-in.succeeded'`,
+      );
+    expect(recorded.map((row) => row.message.payload.method)).toContain(
+      'passkey',
+    );
+
+    // Its challenge worked once (the interaction is over), and only in its own interaction.
+    expect([400, 401]).toContain((await answer(browser, offer)).status);
+    const other = request.agent(app.getHttpServer());
+    const elsewhere = await passkeyPage(other);
+    const foreign = await other
+      .post(elsewhere.offer.action)
+      .type('form')
+      .send({
+        challengeId: offer.challengeId,
+        credential: JSON.stringify(key.get(offer.options)),
+      });
+    expect(foreign.status).toBe(401);
+    expect(foreign.text).toContain('That passkey didn');
+
+    // The device must check it's the person.
+    key.verifiesUser = false;
+    const third = request.agent(app.getHttpServer());
+    const page = await passkeyPage(third);
+    expect((await answer(third, page.offer)).status).toBe(401);
+    key.verifiesUser = true;
+
+    // A user handle naming someone else is refused.
+    const handle = key.userHandle;
+    key.userHandle = Buffer.from(
+      '0193a1b2-0000-7000-8000-000000000000',
+    ).toString('base64url');
+    const fourth = request.agent(app.getHttpServer());
+    const forged = await passkeyPage(fourth);
+    expect((await answer(fourth, forged.offer)).status).toBe(401);
+    key.userHandle = handle;
+
+    // A disabled account doesn't sign in.
+    await app.get(UsersService).disable(userId);
+    const fifth = request.agent(app.getHttpServer());
+    const disabled = await passkeyPage(fifth);
+    const refused = await answer(fifth, disabled.offer);
+    expect(refused.status).toBe(401);
+    expect(refused.text).toContain('This account is disabled.');
+  });
 });

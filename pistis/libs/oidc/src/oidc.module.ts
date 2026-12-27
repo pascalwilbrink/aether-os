@@ -27,6 +27,7 @@ import { MfaSetupController } from './mfa-setup.controller.js';
 import { SecondFactorSignIn } from './second-factor-sign-in.js';
 import { WebAuthnChallenges } from './webauthn-challenges.js';
 import { PasskeyCeremonies } from './passkey-ceremonies.js';
+import { PasskeySignInController } from './passkey-sign-in.controller.js';
 import { AccountSessions } from './account-sessions.js';
 import { SecurityController } from './security.controller.js';
 import { SetupController } from './setup.controller.js';
@@ -53,6 +54,7 @@ import { UserErasureController } from './user-erasure.controller.js';
     JwksController,
     MfaSetupController,
     OrganizationUsersController,
+    PasskeySignInController,
     SecurityController,
     SetupController,
     UserErasureController,

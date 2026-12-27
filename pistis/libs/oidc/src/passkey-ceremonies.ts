@@ -72,6 +72,38 @@ export class PasskeyCeremonies {
     }
   }
 
+  /** A prompt to sign in with a passkey alone, on interaction `uid` (`docs/mfa.md`, step 6). */
+  async signInPrompt(uid: string): Promise<PasskeyPrompt> {
+    const options = await this.passkeys.passkeySignInOptions();
+    return {
+      options,
+      challengeId: await this.challenges.issueForInteraction(
+        uid,
+        options.challenge,
+      ),
+    };
+  }
+
+  /** Whose passkey answered interaction `uid`'s challenge; null when it fails. */
+  async signIn(
+    uid: string,
+    credential: unknown,
+    challengeId: unknown,
+  ): Promise<{ userId: string; backedUp: boolean } | null> {
+    const response = credentialFrom<AuthenticationResponseJSON>(credential);
+    const challenge = await this.challenges.takeForInteraction(
+      challengeId,
+      uid,
+    );
+    if (!response || !challenge) return null;
+    try {
+      return await this.passkeys.signIn(response, challenge);
+    } catch (error) {
+      if (error instanceof PasskeyRejectedError) return null;
+      throw error;
+    }
+  }
+
   /** A prompt to add a passkey or security key (`userName` labels it in the authenticator). */
   async registrationPrompt(
     userId: string,

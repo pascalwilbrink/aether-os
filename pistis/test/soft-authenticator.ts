@@ -19,6 +19,10 @@ export class SoftAuthenticator {
   private readonly publicJwk: { x: string; y: string };
   /** The signature counter; a synced passkey keeps none (always 0). */
   counter = 0;
+  /** Whether it checks it's the person (a PIN, biometrics): the UV flag. */
+  verifiesUser = true;
+  /** The account's user handle it keeps from `create` (base64url), returned by `get`. */
+  userHandle: string | null = null;
 
   constructor(
     private readonly origin: string,
@@ -38,7 +42,12 @@ export class SoftAuthenticator {
   }
 
   /** `navigator.credentials.create`'s answer to `options` (as a page gets them). */
-  create(options: { challenge: string; rp: { id: string } }): unknown {
+  create(options: {
+    challenge: string;
+    rp: { id: string };
+    user?: { id: string };
+  }): unknown {
+    this.userHandle = options.user?.id ?? null;
     const clientData = this.clientData('webauthn.create', options.challenge);
     const coseKey = new Map<number, unknown>([
       [1, 2], // kty: EC2
@@ -103,6 +112,7 @@ export class SoftAuthenticator {
         clientDataJSON: clientData.toString('base64url'),
         authenticatorData: authData.toString('base64url'),
         signature: signature.toString('base64url'),
+        ...(this.userHandle ? { userHandle: this.userHandle } : {}),
       },
       clientExtensionResults: {},
     };
@@ -120,7 +130,11 @@ export class SoftAuthenticator {
 
   /** rpIdHash, flags (user present and verified, backed up when synced, `extra`), counter. */
   private authDataHead(rpId: string, extra: number): Buffer {
-    const flags = 0x01 | 0x04 | (this.synced ? 0x08 | 0x10 : 0) | extra;
+    const flags =
+      0x01 |
+      (this.verifiesUser ? 0x04 : 0) |
+      (this.synced ? 0x08 | 0x10 : 0) |
+      extra;
     const counter = Buffer.alloc(4);
     counter.writeUInt32BE(this.counter);
     return Buffer.concat([

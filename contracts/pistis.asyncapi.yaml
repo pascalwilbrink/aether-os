@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Pistis events
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Events Pistis publishes to the `pistis.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -407,8 +407,8 @@ components:
               format: date-time
             - type: "null"
     SignInMethod:
-      description: "`password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization)."
-      enum: [password, external, session]
+      description: "`password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `passkey`: a passkey alone, no password (`docs/mfa.md`, step 6); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization)."
+      enum: [password, external, passkey, session]
     SignInSucceeded:
       type: object
       additionalProperties: false

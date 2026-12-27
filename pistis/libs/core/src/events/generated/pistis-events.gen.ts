@@ -83,9 +83,9 @@ export interface SignInSucceeded {
    */
   clientId: string;
   /**
-   * `password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization).
+   * `password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `passkey`: a passkey alone, no password (`docs/mfa.md`, step 6); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization).
    */
-  method: 'password' | 'external' | 'session';
+  method: 'password' | 'external' | 'passkey' | 'session';
   /**
    * The external provider's id in Pistis, for `external`; else null.
    */

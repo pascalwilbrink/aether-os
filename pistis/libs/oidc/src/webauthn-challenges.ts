@@ -14,10 +14,15 @@ export const WEBAUTHN_CHALLENGE_SECONDS = 5 * 60;
 /** What a challenge is for: signing in, the Security page's sign-in, adding a passkey. */
 export type WebAuthnPurpose = 'sign-in' | 'security' | 'register';
 
+/** A challenge for signing in with a passkey alone: for an interaction, not a user. */
+const PASSKEY_SIGN_IN = 'passkey-sign-in';
+
 interface StoredChallenge {
   /** The user (`accountId`, so erasing the account deletes it too). */
-  accountId: string;
-  purpose: WebAuthnPurpose;
+  accountId?: string;
+  /** For a passkey sign-in: the interaction it was given to. */
+  interaction?: string;
+  purpose: WebAuthnPurpose | typeof PASSKEY_SIGN_IN;
   challenge: string;
 }
 
@@ -59,15 +64,45 @@ export class WebAuthnChallenges {
     userId: string,
     purpose: WebAuthnPurpose,
   ): Promise<string | null> {
+    const found = await this.takeStored(id);
+    return found?.accountId === userId && found.purpose === purpose
+      ? found.challenge
+      : null;
+  }
+
+  /** Keeps a passkey sign-in's challenge for interaction `uid`; the ID to put in the page. */
+  async issueForInteraction(uid: string, challenge: string): Promise<string> {
+    const id = randomBytes(18).toString('base64url');
+    await this.store.upsert(
+      id,
+      {
+        interaction: uid,
+        purpose: PASSKEY_SIGN_IN,
+        challenge,
+      } satisfies StoredChallenge,
+      WEBAUTHN_CHALLENGE_SECONDS,
+    );
+    return id;
+  }
+
+  /** A passkey sign-in's challenge, once, when it was given to interaction `uid`; else null. */
+  async takeForInteraction(id: unknown, uid: string): Promise<string | null> {
+    const found = await this.takeStored(id);
+    return found?.interaction === uid && found.purpose === PASSKEY_SIGN_IN
+      ? found.challenge
+      : null;
+  }
+
+  private async takeStored(
+    id: unknown,
+  ): Promise<(Partial<StoredChallenge> & { challenge: string }) | null> {
     if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) return null;
     const found = (await this.store.find(id)) as
       Partial<StoredChallenge> | undefined;
     if (!found) return null;
     await this.store.destroy(id);
-    return found.accountId === userId &&
-      found.purpose === purpose &&
-      typeof found.challenge === 'string'
-      ? found.challenge
+    return typeof found.challenge === 'string'
+      ? { ...found, challenge: found.challenge }
       : null;
   }
 }

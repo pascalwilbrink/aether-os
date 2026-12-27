@@ -17,7 +17,7 @@ import { organizationOf, requestedResources } from './resources.js';
  * no credentials were asked this time: Pistis's own session signed them in.
  */
 export interface SignInSubmission {
-  method: 'password' | 'external';
+  method: 'password' | 'external' | 'passkey';
   provider: string | null;
 }
 

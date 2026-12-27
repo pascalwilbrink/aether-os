@@ -164,8 +164,80 @@ export class PasskeysService {
       credentialId: response.id,
       confirmedAt: Not(IsNull()),
     });
-    if (!factor?.publicKey || factor.signCount === null) {
+    if (!factor) {
       throw new PasskeyRejectedError('Not one of this account’s passkeys');
+    }
+    const backedUp = await this.verify(
+      factor,
+      response,
+      expectedChallenge,
+      false,
+      now,
+    );
+    return { method: 'webauthn', backedUp };
+  }
+
+  /**
+   * Options for signing in with a passkey alone (`docs/mfa.md`, step 6):
+   * no account named, so no credentials listed (the authenticator offers
+   * the passkeys it keeps for Pistis), and user verification required.
+   */
+  passkeySignInOptions(): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    return generateAuthenticationOptions({
+      rpID: this.options.webauthn.rpId,
+      allowCredentials: [],
+      userVerification: 'required',
+    });
+  }
+
+  /**
+   * Signs in with a passkey alone: whoever's credential it is, when its
+   * user handle names that account, the authenticator verified the person
+   * (a PIN or biometrics: the second factor the password isn't) and the
+   * signature and counter check out. Throws `PasskeyRejectedError` otherwise.
+   */
+  @Transactional()
+  async signIn(
+    response: AuthenticationResponseJSON,
+    expectedChallenge: string,
+    now = new Date(),
+  ): Promise<{ userId: string; backedUp: boolean }> {
+    const factor =
+      typeof response.id === 'string'
+        ? await this.factors.findOneBy({
+            kind: 'webauthn',
+            credentialId: response.id,
+            confirmedAt: Not(IsNull()),
+          })
+        : null;
+    const handle = response.response?.userHandle;
+    if (
+      !factor ||
+      typeof handle !== 'string' ||
+      Buffer.from(handle, 'base64url').toString('utf8') !== factor.userId
+    ) {
+      throw new PasskeyRejectedError('Not a passkey Pistis knows');
+    }
+    const backedUp = await this.verify(
+      factor,
+      response,
+      expectedChallenge,
+      true,
+      now,
+    );
+    return { userId: factor.userId, backedUp };
+  }
+
+  /** Verifies an assertion with `factor`'s key and moves its counter on: whether it's backed up. */
+  private async verify(
+    factor: UserFactorEntity,
+    response: AuthenticationResponseJSON,
+    expectedChallenge: string,
+    requireUserVerification: boolean,
+    now: Date,
+  ): Promise<boolean> {
+    if (!factor.publicKey || factor.signCount === null) {
+      throw new PasskeyRejectedError('Not a passkey');
     }
     let verified: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
     try {
@@ -180,7 +252,7 @@ export class PasskeysService {
           counter: Number(factor.signCount),
           transports: factor.transports ?? [],
         },
-        requireUserVerification: false,
+        requireUserVerification,
       });
     } catch (error) {
       throw new PasskeyRejectedError(messageOf(error));
@@ -208,7 +280,7 @@ export class PasskeysService {
     if (!used.affected) {
       throw new PasskeyRejectedError('The passkey’s counter went backwards');
     }
-    return { method: 'webauthn', backedUp: info.credentialBackedUp };
+    return info.credentialBackedUp;
   }
 
   private credentialsOf(userId: string): Promise<UserFactorEntity[]> {

@@ -77,6 +77,8 @@ At the default 3 repetitions that's 4 × 48 tasks, each with a judge's call, cap
 7. the project's Workflows tab: a new workflow, its editor step by step on the example (an approval, then the end), a wait added after the approval and made 2 hours, saved and published (version 1's steps read "Waits 2 hours."), then the JSON tab with the wait;
 8. Iris's old addresses of what Atlas owns (`/members`, `/budget`, `/model-keys`, `/tool-servers`) arriving in Atlas.
 
+`browser/second-factors.pw.ts` (its own person and page, in order): an authenticator app and a passkey added on Pistis's Security page (`/account/security`), the passkey in Chromium's virtual authenticator (WebAuthn over the DevTools protocol: discoverable credentials, the person verified); signing in to Atlas with the password and the app's code (a TOTP computed in the test, a step after the one confirmed, since Pistis never takes a step twice); then with the passkey alone (`../docs/mfa.md`, step 6).
+
 It needs Pistis, Polis, Initium, Pylon, Hephaestus, Agora, Kairos (a new project's automation), Archeion (the catalog the onboarding ends on) and Themis with OPA (Agora checks the agents' versions), Atlas (`ATLAS_URL`, `localhost:3012`) and Iris (`IRIS_URL`, `localhost:3010`, as `pnpm start:dev` runs it), and Chromium for Playwright (`pnpm exec playwright install chromium` once). Failures keep a screenshot and Playwright's page snapshot in `test-results/` (ignored by git); traces are off (`--trace on` to debug one). Selectors are what a person sees (roles, labels, headings), never classes; a page's text changing breaks them on purpose.
 
 ```bash
@@ -93,7 +95,7 @@ Plain TypeScript run by Node's type stripping (`node src/flow.ts`; Node 22.18 or
 - `src/http.ts`: `call` (JSON, `ApiError` with the problem's status, code, detail and errors; no answer names the URL), `eventually` (tries until there's an answer).
 - `src/config.ts`: the configuration from the environment.
 - `src/vocabulary-experiment.ts` and `src/vocabulary/decide.ts`: the vocabulary experiment and its decision rule; `src/vocabulary-seed.ts` and `src/vocabulary/demo.ts`: its demo organization.
-- `browser/management.pw.ts`: the browser suite; `browser/config.ts` where Atlas, Iris and Pistis are.
+- `browser/management.pw.ts`: the browser suite; `browser/second-factors.pw.ts`: second factors; `browser/config.ts` where Atlas, Iris and Pistis are.
 
 ```bash
 pnpm build | lint | test | format    # unit tests: configuration, the cookie jar, errors and waiting

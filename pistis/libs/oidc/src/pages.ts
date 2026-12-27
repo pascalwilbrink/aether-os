@@ -79,6 +79,7 @@ ${providers ? `<nav class="providers">${providers}</nav><p class="or">or</p>` : 
   <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <button type="submit">Sign in</button>
 </form>
+<p class="links"><a href="/interaction/${escape(uid)}/passkey">Sign in with a passkey</a></p>
 <p class="links"><a href="/account/forgot-password?return=${encodeURIComponent(`/interaction/${uid}`)}">Forgot your password?</a> · <a href="/account/verify-email?return=${encodeURIComponent(`/interaction/${uid}`)}">Verify your email address</a></p>`,
   );
 }
@@ -667,6 +668,26 @@ ${options.passkey ? '<p class="or">or</p>' : ''}
 }
 
 /** A factor set up while signing in, its recovery codes shown already: go on. */
+/**
+ * Signing in with a passkey alone (`docs/mfa.md`, step 6): no login, the
+ * browser offers the passkeys it keeps for Aether-os, and the one chosen
+ * signs its account in, the device checking it's them (a PIN or
+ * biometrics).
+ */
+export function passkeySignInPage(
+  uid: string,
+  options: { passkey: PasskeyOffer; error?: string },
+): string {
+  return page(
+    'Sign in with a passkey',
+    `<h1>Sign in with a passkey</h1>
+${errorLine(options.error)}
+<p>Use a passkey you added to your account. Your device asks you to confirm it&apos;s you.</p>
+${passkeyForm(`/interaction/${escape(uid)}/passkey`, options.passkey, 'get', '', 'Use a passkey')}
+<p class="links"><a href="/interaction/${escape(uid)}">Sign in with a password instead</a></p>`,
+  );
+}
+
 export function factorAddedPage(uid: string): string {
   return page(
     'Two-step sign-in is on',

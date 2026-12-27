@@ -103,6 +103,16 @@ export class RateLimits {
     ]);
   }
 
+  /** Whether a sign-in without a login (a passkey alone) may be tried from `address`. */
+  addressAllowed(address: string): Promise<RateLimitResult> {
+    return this.store.peek(this.byAddress(address));
+  }
+
+  /** Counts a failed sign-in without a login (a passkey that didn't verify) for `address`. */
+  async addressFailed(address: string): Promise<void> {
+    await this.store.take(this.byAddress(address));
+  }
+
   async signInSucceeded(login: string): Promise<void> {
     await this.store.reset(this.byLogin(login).key);
   }
