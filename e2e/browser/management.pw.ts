@@ -299,7 +299,10 @@ test('puts together a council of two agents and archives it (Councils)', async (
 test('turns the verified email requirement off and on (Settings)', async () => {
   await page.goto(atlas('/settings'));
   const main = page.getByRole('main');
-  await expect(main.getByText(organization.slug)).toBeVisible();
+  // The identifiers (the slug is also in the delete form's label).
+  await expect(
+    main.getByRole('definition').filter({ hasText: organization.slug }),
+  ).toBeVisible();
   await expect(main.getByText(organizationId)).toBeVisible();
   await expect(
     page.getByText('Verified email address required: on'),
@@ -330,10 +333,13 @@ test('asks for the organization to be deleted, then keeps it (Settings)', async 
     .fill(organization.slug);
   await remove.click();
 
-  const notice = page.getByRole('alert');
-  await expect(
-    notice.getByRole('heading', { name: 'The organization is being deleted' }),
-  ).toBeVisible();
+  // Next.js's route announcer is an alert too: find the notice by its heading.
+  const notice = page.getByRole('alert').filter({
+    has: page.getByRole('heading', {
+      name: 'The organization is being deleted',
+    }),
+  });
+  await expect(notice).toBeVisible();
   await expect(notice).toContainText('It will be deleted for good in 30 days.');
   await expect(page.getByText('Being deleted', { exact: true })).toBeVisible();
 
