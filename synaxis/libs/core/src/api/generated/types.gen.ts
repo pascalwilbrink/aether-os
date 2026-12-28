@@ -19,7 +19,8 @@ export type DomainErrorCode =
   | 'MEETING_PROVIDER_UNAVAILABLE'
   | 'BOT_ALREADY_ACTIVE'
   | 'RECORDING_NOT_AVAILABLE'
-  | 'SPEAKER_PARTICIPANT_INVALID';
+  | 'SPEAKER_PARTICIPANT_INVALID'
+  | 'MEETING_CONVERSATION_INVALID';
 
 /**
  * Problem details for a business-rule violation.
@@ -232,11 +233,11 @@ export type ChannelMedium = 'external_call' | 'aether_room' | 'aether_text';
 export type ChannelStatus = 'pending' | 'live' | 'ended' | 'failed';
 
 export type ChannelRequest = {
-  medium: 'external_call';
+  medium: 'external_call' | 'aether_text';
   /**
-   * The call's `https` link.
+   * The call's `https` link; an `external_call` needs one, an `aether_text` channel has none.
    */
-  url: string;
+  url?: string;
 };
 
 export type Channel = {
@@ -245,7 +246,14 @@ export type Channel = {
   status: ChannelStatus;
   url: string | null;
   platform: 'zoom' | 'google_meet' | 'microsoft_teams' | 'other' | null;
+  /**
+   * An `aether_text` channel's Hephaestus session, once it's open; people take part in it through Hephaestus's session API.
+   */
   sessionId: string | null;
+  /**
+   * The council version the session pinned, when a council takes part.
+   */
+  councilVersionId: string | null;
   startedAt: string | null;
   endedAt: string | null;
 };

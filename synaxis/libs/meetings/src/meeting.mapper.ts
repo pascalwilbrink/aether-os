@@ -79,6 +79,7 @@ export class MeetingMapper {
       url: entity.url,
       platform: entity.platform,
       sessionId: entity.sessionId,
+      councilVersionId: entity.councilVersionId,
       startedAt: iso(entity.startedAt),
       endedAt: iso(entity.endedAt),
     };

@@ -34,10 +34,15 @@ import {
 } from './entities/index.js';
 import { MeetingAccess } from './meeting-access.service.js';
 import { MeetingChangesService } from './meeting-changes.service.js';
+import {
+  MeetingConversations,
+  type ConversationPerson,
+} from './meeting-conversations.js';
 import { contentFields, contentProblems } from './meeting-content.js';
 import {
   MeetingChannelInvalidError,
   MeetingClosedError,
+  MeetingConversationInvalidError,
   MeetingExternalNotAllowedError,
   MeetingInvalidTransitionError,
   MeetingLimitError,
@@ -53,6 +58,8 @@ type Meeting = ApiTypes.Meeting;
 export const MAX_PARTICIPANTS = 200;
 /** Channels a meeting has at most. */
 export const MAX_CHANNELS = 5;
+/** The brief a meeting's conversation gives its agents, at most. */
+const MAX_BRIEF = 20_000;
 
 const RELATIONS = {
   participants: true,
@@ -85,6 +92,7 @@ export class MeetingsService {
     private readonly changes: MeetingChangesService,
     private readonly events: SynaxisEvents,
     private readonly mapper: MeetingMapper,
+    private readonly conversations: MeetingConversations,
   ) {}
 
   /** Soonest first by schedule (or creation), keyset-paginated. */
@@ -322,6 +330,9 @@ export class MeetingsService {
       entity.startedAt = now;
       for (const channel of entity.channels) {
         if (channel.status === 'pending') {
+          if (channel.medium === 'aether_text') {
+            await this.openConversation(entity, channel);
+          }
           Object.assign(channel, { status: 'live', startedAt: now });
         }
       }
@@ -330,6 +341,7 @@ export class MeetingsService {
       for (const channel of entity.channels) {
         if (channel.status === 'pending' || channel.status === 'live') {
           Object.assign(channel, { status: 'ended', endedAt: now });
+          if (channel.sessionId) channel.collectAfter = now;
         }
       }
     }
@@ -366,6 +378,7 @@ export class MeetingsService {
     } else {
       entity.participants.push(participant);
     }
+    await this.syncPeople(entity);
     const meeting = await this.save(entity, 'meeting.changed');
     await this.announceParticipant(
       entity,
@@ -401,6 +414,7 @@ export class MeetingsService {
       return this.mapper.toResponse(entity);
     }
     Object.assign(participant, { role: request.role, status: request.status });
+    await this.syncPeople(entity);
     return this.save(entity, 'meeting.changed');
   }
 
@@ -418,6 +432,7 @@ export class MeetingsService {
       );
     }
     participant.status = 'removed';
+    await this.syncPeople(entity);
     const meeting = await this.save(entity, 'meeting.changed');
     await this.announceParticipant(
       entity,
@@ -434,7 +449,11 @@ export class MeetingsService {
     request: ApiTypes.ChannelRequest,
   ): Promise<Meeting> {
     const entity = await this.lockOpen(organizationId, meetingId);
-    entity.channels.push(this.channel(entity, request));
+    const channel = this.channel(entity, request);
+    if (channel.medium === 'aether_text' && channel.status === 'live') {
+      await this.openConversation(entity, channel);
+    }
+    entity.channels.push(channel);
     return this.save(entity, 'meeting.changed');
   }
 
@@ -448,6 +467,11 @@ export class MeetingsService {
     const index = entity.channels.findIndex((c) => c.id === channelId);
     if (index < 0) {
       throw new NotFoundException(`Channel ${channelId} not found`);
+    }
+    if (entity.channels[index].sessionId) {
+      throw new MeetingChannelInvalidError(
+        "A conversation that has started stays until the meeting ends: it becomes the meeting's transcript.",
+      );
     }
     entity.channels.splice(index, 1);
     return this.save(entity, 'meeting.changed');
@@ -619,7 +643,45 @@ export class MeetingsService {
     if (meeting.channels.length >= MAX_CHANNELS) {
       throw new MeetingLimitError('channels', MAX_CHANNELS);
     }
-    const link = callLink(request.url);
+    const live = meeting.status === 'live';
+    const base = {
+      id: uuidv7(),
+      meetingId: meeting.id,
+      medium: request.medium,
+      status: live ? ('live' as const) : ('pending' as const),
+      sessionId: null,
+      startedBy: null,
+      councilVersionId: null,
+      collectedAt: null,
+      collectAttempts: 0,
+      collectAfter: null,
+      startedAt: live ? new Date() : null,
+      endedAt: null,
+    };
+    if (request.medium === 'aether_text') {
+      if (request.url) {
+        throw new MeetingChannelInvalidError(
+          'A conversation with agents has no link.',
+        );
+      }
+      if (!meeting.projectId) {
+        throw new MeetingChannelInvalidError(
+          "Agents work in a project: only a project's meeting has a conversation with them.",
+        );
+      }
+      if (!this.conversations.available) {
+        throw new MeetingChannelInvalidError(
+          "Conversations with agents aren't available here.",
+        );
+      }
+      if (meeting.channels.some((c) => c.medium === 'aether_text')) {
+        throw new MeetingChannelInvalidError(
+          'The meeting has a conversation already.',
+        );
+      }
+      return { ...base, url: null, platform: null };
+    }
+    const link = request.url ? callLink(request.url) : null;
     if (!link) {
       throw new MeetingChannelInvalidError(
         "A call's link is an https URL without credentials in it.",
@@ -630,18 +692,62 @@ export class MeetingsService {
         'The meeting has this call already.',
       );
     }
-    const live = meeting.status === 'live';
-    return {
-      id: uuidv7(),
+    return { ...base, url: link.url, platform: link.platform };
+  }
+
+  /**
+   * Opens an `aether_text` channel's conversation (../../../../docs/synaxis.md,
+   * Agent meetings on Hephaestus): a session with the meeting's council, or
+   * else its one agent, started by the caller and used by its people.
+   */
+  private async openConversation(
+    meeting: MeetingEntity,
+    channel: MeetingChannelEntity,
+  ): Promise<void> {
+    if (!this.access.isPerson()) {
+      throw new MeetingConversationInvalidError(
+        'A conversation with agents is started by a person, with their own token.',
+      );
+    }
+    const active = meeting.participants.filter((p) => p.status !== 'removed');
+    const council = active.find((p) => p.kind === 'council');
+    const agents = active.filter((p) => p.kind === 'agent');
+    if (!council && agents.length !== 1) {
+      throw new MeetingConversationInvalidError(
+        "A conversation with agents needs the meeting's council, or exactly one agent, among its participants.",
+      );
+    }
+    const startedBy = this.access.subject();
+    const session = await this.conversations.open(meeting.organizationId, {
+      projectId: meeting.projectId as string,
       meetingId: meeting.id,
-      medium: request.medium,
-      status: live ? 'live' : 'pending',
-      url: link.url,
-      platform: link.platform,
-      sessionId: null,
-      startedAt: live ? new Date() : null,
-      endedAt: null,
-    };
+      ...(council
+        ? { councilId: council.councilId as string }
+        : { agentId: agents[0].agentId as string }),
+      startedBy,
+      people: peopleOf(meeting, startedBy),
+      title: meeting.title.slice(0, 200),
+      brief: briefOf(meeting),
+    });
+    Object.assign(channel, {
+      sessionId: session.sessionId,
+      startedBy,
+      councilVersionId: session.councilVersionId,
+    });
+  }
+
+  /** Gives a live conversation the meeting's people as they are now. */
+  private async syncPeople(meeting: MeetingEntity): Promise<void> {
+    if (meeting.status !== 'live') return;
+    for (const channel of meeting.channels) {
+      if (channel.sessionId && channel.status === 'live') {
+        await this.conversations.setPeople(
+          meeting.organizationId,
+          channel.sessionId,
+          peopleOf(meeting, channel.startedBy),
+        );
+      }
+    }
   }
 
   private assertRetention(
@@ -732,4 +838,42 @@ function sameParticipant(
     case 'guest':
       return a.email !== null && a.email === b.email;
   }
+}
+
+/**
+ * The people of a meeting's conversation: its persons linked to users, not
+ * removed, and whoever started it.
+ */
+function peopleOf(
+  meeting: MeetingEntity,
+  startedBy: string | null,
+): ConversationPerson[] {
+  const people = meeting.participants
+    .filter((p) => p.kind === 'person' && p.status !== 'removed' && p.subject)
+    .map((p) => ({ userId: p.subject as string, name: p.displayName }));
+  if (startedBy && !people.some((p) => p.userId === startedBy)) {
+    people.unshift({ userId: startedBy, name: 'The organizer' });
+  }
+  return people;
+}
+
+/** What a meeting's agents are told it's about: its title, purpose, description and agenda. */
+export function briefOf(meeting: {
+  title: string;
+  purpose: string | null;
+  description: string | null;
+  agenda: { title: string; notes?: string | null; minutes?: number | null }[];
+}): string {
+  const lines = [`Meeting: ${meeting.title}`];
+  if (meeting.purpose) lines.push('', `Purpose: ${meeting.purpose}`);
+  if (meeting.description) lines.push('', meeting.description);
+  if (meeting.agenda.length > 0) {
+    lines.push('', 'Agenda:');
+    for (const item of meeting.agenda) {
+      lines.push(
+        `- ${item.title}${item.minutes ? ` (${item.minutes} minutes)` : ''}${item.notes ? `: ${item.notes}` : ''}`,
+      );
+    }
+  }
+  return lines.join('\n').slice(0, MAX_BRIEF);
 }

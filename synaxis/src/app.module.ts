@@ -18,6 +18,7 @@ import {
   TENANT_PURGE_SUBSCRIPTIONS,
   TenantPurgeModule,
   PROXENOS_SUBSCRIPTIONS,
+  HEPHAESTUS_SUBSCRIPTIONS,
 } from '@synaxis/core';
 import { BotsModule } from '@synaxis/bots';
 import { MediaModule } from '@synaxis/media';
@@ -43,6 +44,14 @@ import { MeetingsModule } from '@synaxis/meetings';
               ),
             ]
           : []),
+        ...(config.get('HEPHAESTUS_URL', { infer: true })
+          ? [
+              serviceCheck(
+                'hephaestus',
+                config.get('HEPHAESTUS_URL', { infer: true })!,
+              ),
+            ]
+          : []),
         ...(config.get('LOCULUS_URL', { infer: true })
           ? [
               serviceCheck(
@@ -64,6 +73,8 @@ import { MeetingsModule } from '@synaxis/meetings';
         ],
         // Recall.ai's bots, through Proxenos.
         proxenos: [...PROXENOS_SUBSCRIPTIONS],
+        // Meetings' sessions ending (idle) in Hephaestus.
+        hephaestus: [...HEPHAESTUS_SUBSCRIPTIONS],
       },
       rabbitmq: {
         inject: [ConfigService],

@@ -86,3 +86,9 @@ export class SpeakerParticipantInvalidError extends DomainError {
     );
   }
 }
+
+export class MeetingConversationInvalidError extends DomainError {
+  constructor(detail: string) {
+    super(detail, 'MEETING_CONVERSATION_INVALID');
+  }
+}

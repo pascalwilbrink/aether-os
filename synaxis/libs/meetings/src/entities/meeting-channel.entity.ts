@@ -46,6 +46,28 @@ export class MeetingChannelEntity {
   @Column({ type: 'uuid', nullable: true })
   sessionId: string | null;
 
+  /** Who opened an `aether_text` channel's session (their `sub`). */
+  @Column({ type: 'text', nullable: true })
+  startedBy: string | null;
+
+  /** The council version an `aether_text` channel's session pinned. */
+  @Column({ type: 'uuid', nullable: true })
+  councilVersionId: string | null;
+
+  /**
+   * An ended `aether_text` channel's conversation: when it became the
+   * channel's transcript (or was given up), how many tries, and not before
+   * when the next.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  collectedAt: Date | null;
+
+  @Column({ type: 'integer', default: 0 })
+  collectAttempts: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  collectAfter: Date | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   startedAt: Date | null;
 

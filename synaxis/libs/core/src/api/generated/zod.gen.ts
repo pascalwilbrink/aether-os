@@ -16,6 +16,7 @@ export const zDomainErrorCode = z.enum([
   'BOT_ALREADY_ACTIVE',
   'RECORDING_NOT_AVAILABLE',
   'SPEAKER_PARTICIPANT_INVALID',
+  'MEETING_CONVERSATION_INVALID',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -143,8 +144,8 @@ export const zChannelMedium = z.enum([
 export const zChannelStatus = z.enum(['pending', 'live', 'ended', 'failed']);
 
 export const zChannelRequest = z.object({
-  medium: z.enum(['external_call']),
-  url: z.url().max(2000),
+  medium: z.enum(['external_call', 'aether_text']),
+  url: z.url().max(2000).optional(),
 });
 
 export const zMeetingRequest = z.object({
@@ -173,6 +174,7 @@ export const zChannel = z.object({
     .enum(['zoom', 'google_meet', 'microsoft_teams', 'other'])
     .nullable(),
   sessionId: z.uuid().nullable(),
+  councilVersionId: z.uuid().nullable(),
   startedAt: z.iso.datetime().nullable(),
   endedAt: z.iso.datetime().nullable(),
 });

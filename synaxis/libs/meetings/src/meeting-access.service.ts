@@ -27,6 +27,12 @@ export class MeetingAccess {
     return this.access.principal().sub;
   }
 
+  /** Whether the caller is a person with their own token (not a service's). */
+  isPerson(): boolean {
+    const principal = this.access.principal();
+    return principal.subType === 'user' && !principal.sessionId;
+  }
+
   /** 404 for a project the caller can't see, 403 without the permission. */
   assertCan(projectId: string | null, kind: 'read' | 'write'): void {
     if (projectId) {

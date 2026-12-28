@@ -46,4 +46,15 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Hephaestus's API: meetings' sessions (its own token, platform:manage),
+  // behind MeetingConversations (libs/meetings).
+  {
+    input: 'node_modules/@aether-os/contracts/hephaestus.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/hephaestus/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);

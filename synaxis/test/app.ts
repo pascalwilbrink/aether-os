@@ -7,11 +7,13 @@ import type { OrganizationRole, ProjectRole } from '@aether-os/krepis';
 import { configureHttpApp, EventConsumer } from '@synaxis/core';
 import { MeetingBotProvider } from '@synaxis/bots';
 import { MediaFiles } from '@synaxis/media';
+import { MeetingConversations } from '@synaxis/meetings';
 import { PolisClient } from '@synaxis/tenancy';
 
 import { AppModule } from '../src/app.module.js';
 import { resetDatabase } from './database.js';
 import { FakeBots, FakeMediaFiles } from './fake-bots.js';
+import { FakeConversations } from './fake-conversations.js';
 import { FakePolis } from './fake-polis.js';
 import { tokens } from './tokens.js';
 
@@ -21,10 +23,12 @@ export async function createApp(): Promise<{
   polis: FakePolis;
   bots: FakeBots;
   files: FakeMediaFiles;
+  conversations: FakeConversations;
 }> {
   const polis = new FakePolis();
   const bots = new FakeBots();
   const files = new FakeMediaFiles();
+  const conversations = new FakeConversations();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PolisClient)
     .useValue(polis)
@@ -32,6 +36,8 @@ export async function createApp(): Promise<{
     .useValue(bots)
     .overrideProvider(MediaFiles)
     .useValue(files)
+    .overrideProvider(MeetingConversations)
+    .useValue(conversations)
     .compile();
   const app = configureHttpApp(
     moduleRef.createNestApplication({ logger: false }),
@@ -41,7 +47,13 @@ export async function createApp(): Promise<{
   // channel that is still being set up (an unhandled rejection).
   await app.get(EventConsumer).ready();
   await resetDatabase(app);
-  return { app: app as INestApplication<App>, polis, bots, files };
+  return {
+    app: app as INestApplication<App>,
+    polis,
+    bots,
+    files,
+    conversations,
+  };
 }
 
 export type Client = ReturnType<typeof request.agent>;
