@@ -193,6 +193,7 @@ export class UsersService {
     entity.displayName = '';
     entity.email = null;
     entity.emailVerified = false;
+    entity.mfaEnabled = false;
     entity.deletedAt = now;
     entity.updatedAt = now;
     entity.version += 1;
@@ -228,6 +229,24 @@ export class UsersService {
       return;
     }
     entity.emailVerified = verified;
+    entity.updatedAt = new Date();
+    entity.version += 1;
+    await this.users.save(entity);
+    await this.publish('user.updated', entity);
+  }
+
+  /**
+   * Records whether the user has a second factor (`docs/mfa.md`), in the
+   * caller's transaction (the factors'): a change is a new version and
+   * `user.updated`.
+   */
+  @Transactional()
+  async setMfaEnabled(userId: string, enabled: boolean): Promise<void> {
+    const entity = await this.loadLiving(userId);
+    if (entity.mfaEnabled === enabled) {
+      return;
+    }
+    entity.mfaEnabled = enabled;
     entity.updatedAt = new Date();
     entity.version += 1;
     await this.users.save(entity);
@@ -302,6 +321,7 @@ export class UsersService {
         email: entity.email,
         status: entity.status,
         emailVerified: entity.emailVerified,
+        mfaEnabled: entity.mfaEnabled,
       },
     });
   }

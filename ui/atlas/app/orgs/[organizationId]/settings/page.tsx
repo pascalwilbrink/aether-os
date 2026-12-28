@@ -15,12 +15,13 @@ import { getOrganization, getOrganizationDeletion, getOrganizationSettings } fro
 import { requireAdmin } from "@/lib/auth/current";
 import { dayOf, deletionProgress, servicesByProgress } from "@/lib/organization-deletion";
 import { orgPath } from "@/lib/pages";
+import { REQUIRE_MFA_CHOICES, requireMfaChoice } from "@/lib/security-settings";
 
 import { ActionButton } from "../../../components/action-button";
 import { DetailSkeleton, Panel } from "../../../components/detail";
 import { PageTop } from "../../../components/oversight";
 import { setRequireVerifiedEmailAction } from "../invitations/actions";
-import { cancelOrganizationDeletionAction, deleteOrganizationAction } from "./actions";
+import { cancelOrganizationDeletionAction, deleteOrganizationAction, setRequireMfaAction } from "./actions";
 import { DeleteOrganizationForm } from "./delete-form";
 
 type Props = PageProps<"/orgs/[organizationId]/settings">;
@@ -90,6 +91,7 @@ async function Content({ params }: Pick<Props, "params">) {
   ]);
   const isOwner = organizationRoles(token).includes("owner");
   const requireVerified = settings.invitations.requireVerifiedEmail;
+  const requireMfa = requireMfaChoice(settings.security?.requireMfa);
   const deleting = organization.status === "deleting";
   const deletion = deleting ? await getOrganizationDeletion(token, organizationId) : null;
   const progress = deletion ? deletionProgress(deletion, new Date()) : null;
@@ -165,6 +167,35 @@ async function Content({ params }: Pick<Props, "params">) {
           <dt className="text-zinc-500">ID</dt>
           <dd className="font-mono break-all text-zinc-900 dark:text-zinc-100">{organization.id}</dd>
         </dl>
+      </Panel>
+
+      <Panel
+        title={`Two-step sign-in required: ${requireMfa.label.toLowerCase()}`}
+        description="Whose sign-ins to the organization need a second step after their password or identity provider."
+      >
+        <div className="space-y-3 border-t border-zinc-200 px-6 py-5 text-sm text-zinc-500 dark:border-zinc-800">
+          <p>
+            {requireMfa.text}
+            {isOwner ? null : " Only owners change this."}
+          </p>
+          {isOwner ? (
+            <div className="flex flex-wrap gap-2">
+              {REQUIRE_MFA_CHOICES.filter((choice) => choice.value !== requireMfa.value).map((choice) => (
+                <ActionButton
+                  key={choice.value}
+                  action={setRequireMfaAction.bind(null, organizationId, choice.value, settings.version)}
+                  label={`Require: ${choice.label.toLowerCase()}`}
+                  pendingLabel="Saving…"
+                  confirm={
+                    choice.value === "none"
+                      ? undefined
+                      : `Require two-step sign-in of ${choice.label.toLowerCase()}? Those without a second factor set one up the next time they sign in, and their current sessions are asked again within ten minutes.`
+                  }
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
       </Panel>
 
       <Panel

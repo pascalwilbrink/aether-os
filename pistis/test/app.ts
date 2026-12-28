@@ -122,6 +122,9 @@ export function testRateLimits(
     SIGN_IN_FAILURES_PER_LOGIN: 10,
     SIGN_IN_FAILURE_WINDOW_SECONDS: 900,
     TOKEN_REQUESTS_PER_IP_PER_MINUTE: 600,
+    ACCOUNT_EMAILS_PER_IP: 20,
+    ACCOUNT_EMAILS_PER_LOGIN: 3,
+    SECOND_FACTOR_FAILURES_PER_USER: 5,
   };
   const values = { ...defaults, ...settings };
   return new RateLimits(

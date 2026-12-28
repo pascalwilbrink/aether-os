@@ -25,6 +25,7 @@ export type InvitationRole = PolisSchemas["InvitationRole"];
 export type InvitationStatus = PolisSchemas["InvitationStatus"];
 export type InvitationSummary = PolisSchemas["InvitationSummary"];
 export type OrganizationSettings = PolisSchemas["OrganizationSettingsResponse"];
+export type RequireMfa = PolisSchemas["SecuritySettings"]["requireMfa"];
 export type OrganizationDeletion = PolisSchemas["OrganizationDeletionResponse"];
 
 const json = (method: string, body?: unknown) => ({ method, body });
@@ -437,6 +438,28 @@ export const setRequireVerifiedEmail = (
     {
       method: "PUT",
       body: { requireVerifiedEmail },
+      headers: { "if-match": `"${version}"` },
+    },
+  );
+
+/**
+ * Whose sign-ins to the organization need a second factor (`requireMfa`,
+ * owners only; `If-Match` the version read). Pistis checks it on every
+ * token it issues for the organization.
+ */
+export const setRequireMfa = (
+  token: string,
+  organizationId: string,
+  requireMfa: RequireMfa,
+  version: number,
+) =>
+  call<OrganizationSettings>(
+    config.polisUrl,
+    `/v1/organizations/${organizationId}/settings/security`,
+    token,
+    {
+      method: "PUT",
+      body: { requireMfa },
       headers: { "if-match": `"${version}"` },
     },
   );

@@ -29,6 +29,13 @@ export class UserEntity {
   @Column({ type: 'boolean', default: false })
   emailVerified: boolean;
 
+  /**
+   * Whether the user has a confirmed second factor (`docs/mfa.md`), kept in
+   * the factors' transaction; a change bumps `version` (`user.updated`).
+   */
+  @Column({ type: 'boolean', default: false })
+  mfaEnabled: boolean;
+
   @Column({ type: 'timestamptz' })
   createdAt: Date;
 

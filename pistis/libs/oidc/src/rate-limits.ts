@@ -47,6 +47,7 @@ export class RateLimits {
   private readonly tokenLimit: number;
   private readonly emailsPerAddress: number;
   private readonly emailsPerLogin: number;
+  private readonly secondFactorPerUser: number;
 
   constructor(
     config: ConfigService<Env, true>,
@@ -63,6 +64,9 @@ export class RateLimits {
       infer: true,
     });
     this.emailsPerLogin = config.get('ACCOUNT_EMAILS_PER_LOGIN', {
+      infer: true,
+    });
+    this.secondFactorPerUser = config.get('SECOND_FACTOR_FAILURES_PER_USER', {
       infer: true,
     });
   }
@@ -99,8 +103,44 @@ export class RateLimits {
     ]);
   }
 
+  /** Whether a sign-in without a login (a passkey alone) may be tried from `address`. */
+  addressAllowed(address: string): Promise<RateLimitResult> {
+    return this.store.peek(this.byAddress(address));
+  }
+
+  /** Counts a failed sign-in without a login (a passkey that didn't verify) for `address`. */
+  async addressFailed(address: string): Promise<void> {
+    await this.store.take(this.byAddress(address));
+  }
+
   async signInSucceeded(login: string): Promise<void> {
     await this.store.reset(this.byLogin(login).key);
+  }
+
+  /**
+   * Whether a second factor may be tried for `userId` (`docs/mfa.md`,
+   * Signing in): wrong codes per user (`SECOND_FACTOR_FAILURES_PER_USER`)
+   * in the sign-in window. Checked before the password is asked for again,
+   * too, so knowing the password doesn't buy more guesses.
+   */
+  secondFactorAllowed(userId: string): Promise<RateLimitResult> {
+    return this.store.peek(this.secondFactorOf(userId));
+  }
+
+  /**
+   * Counts a wrong code for the user and, like a wrong password, for the
+   * address; whether another may be tried.
+   */
+  async secondFactorFailed(address: string, userId: string): Promise<boolean> {
+    const [, byUser] = await Promise.all([
+      this.store.take(this.byAddress(address)),
+      this.store.take(this.secondFactorOf(userId)),
+    ]);
+    return byUser.allowed && byUser.remaining > 0;
+  }
+
+  async secondFactorSucceeded(userId: string): Promise<void> {
+    await this.store.reset(this.secondFactorOf(userId).key);
   }
 
   /**
@@ -157,6 +197,14 @@ export class RateLimits {
     return {
       key: `sign-in.failures:address:${address}`,
       limit: this.perAddress,
+      windowMs: this.windowMs,
+    };
+  }
+
+  private secondFactorOf(userId: string): RateLimitCount {
+    return {
+      key: `second-factor.failures:user:${userId}`,
+      limit: this.secondFactorPerUser,
       windowMs: this.windowMs,
     };
   }

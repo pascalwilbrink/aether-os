@@ -37,6 +37,8 @@ Meetings (`interaction.md`, through Recall.ai) feed both: a meeting's transcript
 
 ## Phase 2: learning signals
 
+Detailed, with the trends over time per agent and version that show whether agents are improving, in `outcomes.md` (design, queued after multi-factor authentication). Where the two differ, `outcomes.md` is the newer.
+
 Learning needs evidence. Before anything is extracted automatically, Aether-os records what happened and how well it went, per execution, in a form Kriterion and the extraction tasks can read.
 
 ### What's already recorded (Hephaestus)

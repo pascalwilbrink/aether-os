@@ -34,6 +34,7 @@ import { CouncilPlanEntity } from '../libs/sessions/src/council-plan.entity.js';
 import { SessionSynthesisEntity } from '../libs/sessions/src/session-synthesis.entity.js';
 import { SessionEntity } from '../libs/sessions/src/session.entity.js';
 import { TaskEntity } from '../libs/tasks/src/task.entity.js';
+import { TaskFeedbackEntity } from '../libs/tasks/src/feedback/task-feedback.entity.js';
 import { WorkspaceEntity } from '../libs/workspaces/src/workspace.entity.js';
 import { migrations } from '../src/database/migrations/index.js';
 
@@ -67,6 +68,7 @@ export default async function setup(project: TestProject) {
         AgentVersionEntity,
         WorkspaceEntity,
         TaskEntity,
+        TaskFeedbackEntity,
         ExecutionEntity,
         ExecutionEventEntity,
         ExecutionKnowledgeEntity,

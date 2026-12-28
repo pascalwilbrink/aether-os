@@ -42,6 +42,7 @@ export class OrganizationUsersService {
               displayName: user.displayName,
               email: user.email,
               status: user.status,
+              mfaEnabled: user.mfaEnabled,
             },
           ]
         : [];

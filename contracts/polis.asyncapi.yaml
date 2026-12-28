@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Polis events
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Events Polis publishes to the `polis.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -692,13 +692,20 @@ components:
         organizationId: { $ref: "#/components/schemas/Uuid" }
         changed:
           type: array
-          items: { enum: [invitations.requireVerifiedEmail] }
+          items: { enum: [invitations.requireVerifiedEmail, security.requireMfa] }
         invitations:
           type: object
           additionalProperties: false
           required: [requireVerifiedEmail]
           properties:
             requireVerifiedEmail: { type: boolean }
+        security:
+          type: object
+          additionalProperties: false
+          description: Since 0.10.0 (`docs/mfa.md`, Requiring it); events from before it have none.
+          required: [requireMfa]
+          properties:
+            requireMfa: { enum: [none, admins, everyone] }
     TeamCreated: { $ref: "#/components/schemas/TeamChanged" }
     TeamUpdated: { $ref: "#/components/schemas/TeamChanged" }
     TeamArchived: { $ref: "#/components/schemas/TeamChanged" }

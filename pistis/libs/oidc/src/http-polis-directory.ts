@@ -19,6 +19,7 @@ import {
   type ProjectRole,
   type SubjectType,
   type OrganizationStatus,
+  type MfaRequirement,
 } from './polis-directory.js';
 
 export const POLIS_DIRECTORY_OPTIONS = Symbol('POLIS_DIRECTORY_OPTIONS');
@@ -231,6 +232,24 @@ export class HttpPolisDirectory extends PolisDirectory {
     return data.status === 'active' || data.status === 'deleting'
       ? data.status
       : 'suspended';
+  }
+
+  async mfaRequirement(organizationId: string): Promise<MfaRequirement> {
+    const { data, error, response } = await this.call(() =>
+      PolisApi.getOrganizationSettings({
+        client: this.client,
+        path: { organizationId },
+      }),
+    );
+    if (response?.status === 404) {
+      return 'none';
+    }
+    if (!response?.ok || !data) {
+      throw this.unavailable(
+        response ? `HTTP ${response.status}` : fetchFailure(error),
+      );
+    }
+    return data.security.requireMfa;
   }
 
   private async call<T>(request: () => Promise<T>): Promise<T> {

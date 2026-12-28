@@ -59,7 +59,7 @@ describe("members", () => {
   it("names members from Pistis, then their person, then their ID, sorted", () => {
     const list = members(
       [membership("u1", ["owner"]), membership("u2", ["member"]), membership("u3abcdefgh", ["viewer"])],
-      [{ id: "u1", displayName: "Zed", email: "zed@example.com", status: "active" }],
+      [{ id: "u1", displayName: "Zed", email: "zed@example.com", status: "active", mfaEnabled: true }],
       [person("p2", "u2", "Ada")],
     );
     expect(list.map((m) => [m.name, m.personId])).toEqual([
@@ -67,12 +67,14 @@ describe("members", () => {
       ["Unknown user u3abcdef", null],
       ["Zed", null],
     ]);
+    // Two-step sign-in as Pistis knows it; unknown without Pistis's profile.
+    expect(list.map((m) => m.mfaEnabled)).toEqual([null, null, true]);
   });
 
   it("names an erased account Deleted user", () => {
     const [member] = members(
       [membership("u1", ["member"])],
-      [{ id: "u1", displayName: "", email: null, status: "deleted" }],
+      [{ id: "u1", displayName: "", email: null, status: "deleted", mfaEnabled: false }],
       [],
     );
     expect(member.name).toBe("Deleted user");

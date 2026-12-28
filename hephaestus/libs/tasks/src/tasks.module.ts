@@ -29,18 +29,22 @@ import {
 import { TaskQueue } from './task-queue.js';
 import { OrganizationDeletionTasks } from './organization-deletion-tasks.js';
 import { TasksService } from './tasks.service.js';
+import { TaskFeedbackEntity } from './feedback/task-feedback.entity.js';
+import { TaskFeedbackController } from './feedback/task-feedback.controller.js';
+import { TaskFeedbackService } from './feedback/task-feedback.service.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskEntity]),
+    TypeOrmModule.forFeature([TaskEntity, TaskFeedbackEntity]),
     TenancyModule,
     AgentsModule,
     ModelsModule,
   ],
-  controllers: [TasksController],
+  controllers: [TasksController, TaskFeedbackController],
   providers: [
     OrganizationDeletionTasks,
     TasksService,
+    TaskFeedbackService,
     TaskMapper,
     TaskQueue,
     TaskBudgetsService,

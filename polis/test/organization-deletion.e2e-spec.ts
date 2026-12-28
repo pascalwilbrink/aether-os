@@ -2,7 +2,14 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 
 import { createApp } from './app.js';
-import { asMember, asOperator, asOwner, foundOrganization } from './auth.js';
+import { tokens } from './tokens.js';
+import {
+  asMember,
+  asOperator,
+  asOwner,
+  client,
+  foundOrganization,
+} from './auth.js';
 
 // Deleting an organization over HTTP (docs/deletion.md): owners only, people
 // only, the slug typed again, a grace period to cancel in.
@@ -79,6 +86,25 @@ describe('Organization deletion (e2e)', () => {
       .post(`/v1/organizations/${org.id}/delete`)
       .send({ confirmSlug: 'acme' })
       .expect(403);
+    // An owner who signed in six minutes ago confirms it's them first
+    // (docs/mfa.md, Fresh sign-in).
+    const stale = client(
+      app,
+      await tokens.user({
+        sub: 'user-1',
+        organizationId: org.id,
+        roles: ['owner'],
+        authTime: Math.floor(Date.now() / 1000) - 360,
+      }),
+    );
+    const res = await stale
+      .post(`/v1/organizations/${org.id}/delete`)
+      .send({ confirmSlug: 'acme' })
+      .expect(401);
+    expect(res.body).toMatchObject({
+      code: 'REAUTHENTICATION_REQUIRED',
+      maxAge: 300,
+    });
     const operator = await asOperator(app);
     await operator
       .post(`/v1/organizations/${org.id}/delete`)

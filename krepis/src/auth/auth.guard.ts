@@ -99,6 +99,9 @@ export class AuthGuard implements CanActivate {
     }
     this.tenancy(request.params, principal);
     this.permission(rule, request.params, principal);
+    if (rule.recentSignIn) {
+      checkRecentSignIn(principal, rule.recentSignIn);
+    }
     return true;
   }
 
@@ -119,6 +122,9 @@ export class AuthGuard implements CanActivate {
   }
 
   private platform(rule: AccessRule, principal: Principal): boolean {
+    if (rule.recentSignIn) {
+      throw new ForbiddenException('Only people may do this');
+    }
     if (
       rule.platform &&
       this.evaluator.hasPlatformPermission(principal, rule.platform)
@@ -185,5 +191,33 @@ export class AuthGuard implements CanActivate {
     if (!this.evaluator.hasProjectPermission(principal, projectId, name)) {
       throw new ForbiddenException(`Missing permission ${name}`);
     }
+  }
+}
+
+/** `docs/mfa.md`, Fresh sign-in: a sign-in this recent, and with a second factor when asked. */
+export const REAUTHENTICATION_REQUIRED = 'REAUTHENTICATION_REQUIRED';
+
+export function checkRecentSignIn(
+  principal: Principal,
+  rule: { maxAgeSeconds: number; mfa: boolean },
+  now: number = Date.now(),
+): void {
+  if (principal.subType !== 'user' || principal.actor) {
+    throw new ForbiddenException('Only people may do this');
+  }
+  const age =
+    principal.authTime === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.floor(now / 1000) - principal.authTime;
+  const factorMissing = rule.mfa && !principal.amr?.includes('mfa');
+  if (age > rule.maxAgeSeconds || factorMissing) {
+    throw new ProblemException(
+      401,
+      REAUTHENTICATION_REQUIRED,
+      factorMissing
+        ? 'Sign in again with your second factor to do this'
+        : 'Sign in again to do this: your last sign-in is too long ago',
+      { maxAge: rule.maxAgeSeconds, mfa: rule.mfa },
+    );
   }
 }

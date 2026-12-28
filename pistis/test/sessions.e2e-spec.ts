@@ -84,10 +84,10 @@ describe('Session tokens (e2e)', () => {
       });
 
   it('exchanges a person’s token for a short, read-only session token', async () => {
-    const res = await sessionToken(await userToken(), {
-      agent_id: AGENT,
-      expires_in: '99999',
-    }).expect(200);
+    const res = await sessionToken(
+      await userToken({ auth_time: 1798400000, amr: ['pwd', 'otp', 'mfa'] }),
+      { agent_id: AGENT, expires_in: '99999' },
+    ).expect(200);
     expect(res.body.expires_in).toBe(900);
     expect(decodeJwt(res.body.access_token)).toMatchObject({
       sub: userId,
@@ -96,6 +96,10 @@ describe('Session tokens (e2e)', () => {
       project_id: PROJECT,
       session_id: SESSION,
       agent_id: AGENT,
+      // The person's sign-in comes along (docs/mfa.md); the actor keeps it
+      // from counting as a fresh one.
+      auth_time: 1798400000,
+      amr: ['pwd', 'otp', 'mfa'],
       act: { sub: 'hephaestus', sub_type: 'service' },
     });
     const principal = await app

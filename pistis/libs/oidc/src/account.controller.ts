@@ -15,6 +15,7 @@ import { Public, zPassword } from '@pistis/core';
 import {
   AccountEmailsService,
   EmailLinkInvalidError,
+  MfaService,
   PasswordsService,
   UsersService,
 } from '@pistis/users';
@@ -44,6 +45,7 @@ const zDeleteForm = z.object({
   login: z.string().trim().min(1).max(320),
   password: z.string().min(1).max(256),
   confirm: z.string().trim().min(1).max(320),
+  code: z.string().trim().max(64).optional(),
 });
 const zToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
@@ -69,6 +71,7 @@ export class AccountController {
     private readonly passwords: PasswordsService,
     private readonly users: UsersService,
     private readonly erasure: AccountErasureService,
+    private readonly mfa: MfaService,
   ) {}
 
   @Get('forgot-password')
@@ -256,7 +259,7 @@ export class AccountController {
       );
       return;
     }
-    const { login, password, confirm } = form.data;
+    const { login, password, confirm, code } = form.data;
     const address = clientAddress(req);
     const allowed = await this.limits.signInAllowed(address, login);
     if (!allowed.allowed) {
@@ -300,6 +303,29 @@ export class AccountController {
         }),
       );
       return;
+    }
+    if (user.mfaEnabled) {
+      // The second factor too (docs/mfa.md): a password alone erases nothing.
+      const codes = await this.limits.secondFactorAllowed(user.id);
+      const proved =
+        codes.allowed && code ? await this.mfa.verify(user.id, code) : null;
+      if (!proved) {
+        if (codes.allowed && code) {
+          await this.limits.secondFactorFailed(address, user.id);
+        }
+        send(
+          res,
+          codes.allowed ? 401 : 429,
+          deleteAccountPage({
+            error: codes.allowed
+              ? 'Enter the code from your authenticator app, or a recovery code.'
+              : 'Too many wrong codes. Try again later.',
+            login,
+          }),
+        );
+        return;
+      }
+      await this.limits.secondFactorSucceeded(user.id);
     }
     try {
       await this.erasure.erase(user.id);

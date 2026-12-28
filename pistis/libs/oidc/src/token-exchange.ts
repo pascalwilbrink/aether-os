@@ -376,6 +376,10 @@ export class TokenExchange {
         scope: API_SCOPE,
         project_id: projectId,
         session_id: sessionId,
+        ...(subject.auth_time === undefined
+          ? {}
+          : { auth_time: subject.auth_time }),
+        ...(subject.amr === undefined ? {} : { amr: subject.amr }),
         ...Object.fromEntries(
           Object.entries(optional).filter(([, value]) => value !== undefined),
         ),
@@ -395,9 +399,12 @@ export class TokenExchange {
    * A person's access token Pistis issued for an organization, checked
    * against Pistis's own keys; not a session or task token (no chains).
    */
-  private async verifiedUserToken(
-    token: string,
-  ): Promise<{ sub: string; org_id: string }> {
+  private async verifiedUserToken(token: string): Promise<{
+    sub: string;
+    org_id: string;
+    auth_time?: number;
+    amr?: string[];
+  }> {
     let payload: unknown;
     try {
       ({ payload } = await jwtVerify(
@@ -427,7 +434,16 @@ export class TokenExchange {
         "the subject token must be a person's token for an organization",
       );
     }
-    return { sub: claims.data.sub, org_id: claims.data.org_id };
+    return {
+      sub: claims.data.sub,
+      org_id: claims.data.org_id,
+      // The person's sign-in, copied onto their session token (docs/mfa.md);
+      // its `act` keeps it from counting as a fresh sign-in anywhere.
+      ...(claims.data.auth_time === undefined
+        ? {}
+        : { auth_time: claims.data.auth_time }),
+      ...(claims.data.amr === undefined ? {} : { amr: claims.data.amr }),
+    };
   }
 
   private async issue(

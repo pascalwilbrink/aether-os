@@ -18,6 +18,7 @@ export const zDomainErrorCode = z.enum([
     'TASK_FIELDS_INVALID',
     'TASK_DEPENDENCY_INVALID',
     'TASK_INVALID_TRANSITION',
+    'TASK_NOT_FINISHED',
     'TASK_PARENT_FINISHED',
     'TASK_REVIEW_ROUNDS_EXHAUSTED',
     'TASK_TEMPLATE_ARCHIVED',
@@ -754,6 +755,23 @@ export const zKnowledgeUse = z.object({
     lastUsedAt: z.iso.datetime()
 });
 
+export const zTaskFeedbackRating = z.enum(['good', 'bad']);
+
+export const zTaskFeedbackRequest = z.object({
+    rating: zTaskFeedbackRating,
+    comment: z.string().max(2000).nullish()
+});
+
+export const zTaskFeedback = z.object({
+    id: z.uuid(),
+    taskId: z.uuid(),
+    rating: zTaskFeedbackRating,
+    comment: z.string().max(2000).nullable(),
+    givenBy: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime()
+});
+
 /**
  * `log`: a step of the runner (the sandbox, the repository, input
  * files, verification, pushing commits, how it ended);
@@ -1439,6 +1457,12 @@ export const zArtifactPage = zPageMeta.and(z.object({
     items: z.array(zArtifactResponse)
 }));
 
+export const zTaskFeedbackPage = zPageMeta.and(z.object({
+    items: z.array(zTaskFeedback),
+    good: z.int().gte(0),
+    bad: z.int().gte(0)
+}));
+
 export const zKnowledgeUsePage = zPageMeta.and(z.object({
     items: z.array(zKnowledgeUse)
 }));
@@ -1974,6 +1998,57 @@ export const zListTaskKnowledgeUsedQuery = z.object({
  * In the order first used
  */
 export const zListTaskKnowledgeUsedResponse = zKnowledgeUsePage;
+
+export const zListTaskFeedbackPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    taskId: z.uuid()
+});
+
+export const zListTaskFeedbackQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    cursor: z.string().min(1).max(1024).optional()
+});
+
+/**
+ * Newest first
+ */
+export const zListTaskFeedbackResponse = zTaskFeedbackPage;
+
+export const zDeleteMyTaskFeedbackPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    taskId: z.uuid()
+});
+
+/**
+ * Withdrawn
+ */
+export const zDeleteMyTaskFeedbackResponse = z.void();
+
+export const zGetMyTaskFeedbackPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    taskId: z.uuid()
+});
+
+/**
+ * OK
+ */
+export const zGetMyTaskFeedbackResponse = zTaskFeedback;
+
+export const zPutMyTaskFeedbackBody = zTaskFeedbackRequest;
+
+export const zPutMyTaskFeedbackPath = z.object({
+    organizationId: z.uuid(),
+    projectId: z.uuid(),
+    taskId: z.uuid()
+});
+
+/**
+ * The rating as it is now
+ */
+export const zPutMyTaskFeedbackResponse = zTaskFeedback;
 
 export const zGetTaskTreeBudgetPath = z.object({
     organizationId: z.uuid(),

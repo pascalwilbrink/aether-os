@@ -106,9 +106,18 @@ export const zInvitationSettings = z.object({
     requireVerifiedEmail: z.boolean()
 });
 
+export const zSecuritySettings = z.object({
+    requireMfa: z.enum([
+        'none',
+        'admins',
+        'everyone'
+    ])
+});
+
 export const zOrganizationSettingsResponse = z.object({
     organizationId: z.uuid(),
     invitations: zInvitationSettings,
+    security: zSecuritySettings,
     version: zVersion
 });
 
@@ -677,6 +686,21 @@ export const zUpdateInvitationSettingsPath = z.object({
  * Updated
  */
 export const zUpdateInvitationSettingsResponse = zOrganizationSettingsResponse;
+
+export const zUpdateSecuritySettingsBody = zSecuritySettings;
+
+export const zUpdateSecuritySettingsHeaders = z.object({
+    'If-Match': z.string().max(256).optional()
+});
+
+export const zUpdateSecuritySettingsPath = z.object({
+    organizationId: z.uuid()
+});
+
+/**
+ * Updated
+ */
+export const zUpdateSecuritySettingsResponse = zOrganizationSettingsResponse;
 
 export const zListDepartmentsPath = z.object({
     organizationId: z.uuid()

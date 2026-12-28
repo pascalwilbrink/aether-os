@@ -20,9 +20,13 @@ import {
 
 import type { CreateOrganizationRequest } from './dto/create-organization.request.js';
 import type { InvitationSettingsRequest } from './dto/invitation-settings.request.js';
+import type { SecuritySettingsRequest } from './dto/security-settings.request.js';
 import type { OrganizationSettingsResponse } from './dto/organization-settings.response.js';
 import type { OrganizationResponse } from './dto/organization.response.js';
-import { invitationSettingsOf } from './organization-settings.js';
+import {
+  invitationSettingsOf,
+  securitySettingsOf,
+} from './organization-settings.js';
 import {
   nextOrganizationStatus,
   organizationAcceptsWrites,
@@ -179,9 +183,52 @@ export class OrganizationsService {
         organizationId: entity.id,
         changed: ['invitations.requireVerifiedEmail'],
         invitations: invitationSettingsOf(entity.settings),
+        security: securitySettingsOf(entity.settings),
       },
     });
 
+    return settingsResponse(entity);
+  }
+
+  /**
+   * Replaces the security settings (`../docs/mfa.md`, Requiring it): owners
+   * only (`403`), `If-Match` with the organization's version. A change is a
+   * new version and `organization-settings.updated`; Pistis reads the
+   * setting whenever it issues one of the organization's tokens.
+   */
+  @Transactional()
+  async updateSecuritySettings(
+    id: string,
+    dto: SecuritySettingsRequest,
+  ): Promise<OrganizationSettingsResponse> {
+    if (!this.access.principal().organizationRoles.includes('owner')) {
+      throw new ForbiddenException('Only owners change security settings');
+    }
+    await this.assertAcceptsWrites(id);
+    const entity = await this.load(id, true);
+    assertIfMatch(entity.version, `Organization ${id}`);
+    if (securitySettingsOf(entity.settings).requireMfa === dto.requireMfa) {
+      return settingsResponse(entity);
+    }
+    entity.settings = {
+      ...entity.settings,
+      security: { ...entity.settings.security, requireMfa: dto.requireMfa },
+    };
+    entity.updatedAt = new Date();
+    entity.version += 1;
+    await this.organizations.save(entity);
+    await this.events.emit({
+      eventType: 'organization-settings.updated',
+      aggregateId: entity.id,
+      aggregateVersion: entity.version,
+      organizationId: entity.id,
+      payload: {
+        organizationId: entity.id,
+        changed: ['security.requireMfa'],
+        invitations: invitationSettingsOf(entity.settings),
+        security: securitySettingsOf(entity.settings),
+      },
+    });
     return settingsResponse(entity);
   }
 
@@ -284,6 +331,7 @@ function settingsResponse(
   return {
     organizationId: entity.id,
     invitations: invitationSettingsOf(entity.settings),
+    security: securitySettingsOf(entity.settings),
     version: entity.version,
   };
 }

@@ -68,9 +68,9 @@ export interface SignInFailed {
   method: 'password' | 'external';
   provider: string | null;
   /**
-   * `invalid_credentials`: a wrong password; `user_disabled`: the account is disabled.
+   * `invalid_credentials`: a wrong password; `user_disabled`: the account is disabled; `invalid_second_factor`: the right password, then a wrong code from an authenticator app or a wrong recovery code (`docs/mfa.md`).
    */
-  reason: 'invalid_credentials' | 'user_disabled';
+  reason: 'invalid_credentials' | 'user_disabled' | 'invalid_second_factor';
 }
 
 /**
@@ -83,9 +83,9 @@ export interface SignInSucceeded {
    */
   clientId: string;
   /**
-   * `password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization).
+   * `password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `passkey`: a passkey alone, no password (`docs/mfa.md`, step 6); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization).
    */
-  method: 'password' | 'external' | 'session';
+  method: 'password' | 'external' | 'passkey' | 'session';
   /**
    * The external provider's id in Pistis, for `external`; else null.
    */
@@ -107,6 +107,10 @@ export interface UserCreated {
    * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
    */
   emailVerified?: boolean;
+  /**
+   * Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
+   */
+  mfaEnabled?: boolean;
 }
 
 /**
@@ -131,6 +135,10 @@ export interface UserDisabled {
    * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
    */
   emailVerified?: boolean;
+  /**
+   * Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
+   */
+  mfaEnabled?: boolean;
 }
 
 /**
@@ -148,6 +156,10 @@ export interface UserEnabled {
    * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
    */
   emailVerified?: boolean;
+  /**
+   * Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
+   */
+  mfaEnabled?: boolean;
 }
 
 /**
@@ -165,6 +177,10 @@ export interface UserUpdated {
    * Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
    */
   emailVerified?: boolean;
+  /**
+   * Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
+   */
+  mfaEnabled?: boolean;
 }
 
 /** Every Pistis event type, mapped to its payload. */

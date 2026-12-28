@@ -171,6 +171,9 @@ import type {
   UpdateProjectMembershipData,
   UpdateProjectMembershipErrors,
   UpdateProjectMembershipResponses,
+  UpdateSecuritySettingsData,
+  UpdateSecuritySettingsErrors,
+  UpdateSecuritySettingsResponses,
   UpdateTeamData,
   UpdateTeamErrors,
   UpdateTeamResponses,
@@ -309,7 +312,10 @@ export const activateOrganization = <ThrowOnError extends boolean = false>(
  * Until then `cancel-deletion` brings it back. The body repeats the
  * organization's slug, so a slip of the hand deletes nothing
  * (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
- * again changes nothing.
+ * again changes nothing. The person must have signed in within 5
+ * minutes (`docs/mfa.md`, Fresh sign-in): an older sign-in is
+ * `401 REAUTHENTICATION_REQUIRED` with `maxAge`, and the web apps send
+ * them through Pistis again.
  *
  */
 export const deleteOrganization = <ThrowOnError extends boolean = false>(
@@ -425,6 +431,38 @@ export const updateInvitationSettings = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/settings/invitations',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Replaces the security settings (`../docs/mfa.md`, Requiring it).
+ * `requireMfa`: whose sign-ins to the organization need a second
+ * factor: `none` (the default), `admins` (owners and admins) or
+ * `everyone`. Pistis enforces it whenever it issues a token for the
+ * organization, refreshes included, so it takes effect within an
+ * access token's lifetime. Only owners may change it (`403` for anyone
+ * else). Unchanged → no new version and no event; a change publishes
+ * `organization-settings.updated`.
+ *
+ */
+export const updateSecuritySettings = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateSecuritySettingsData, ThrowOnError>,
+): RequestResult<
+  UpdateSecuritySettingsResponses,
+  UpdateSecuritySettingsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateSecuritySettingsResponses,
+    UpdateSecuritySettingsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/settings/security',
     ...options,
     headers: {
       'Content-Type': 'application/json',

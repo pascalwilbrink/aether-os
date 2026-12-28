@@ -36,6 +36,8 @@ export interface PendingSignIn {
   codeVerifier: string;
   organizationId: string | null;
   returnTo: string;
+  /** A fresh sign-in (`/auth/reauthenticate`): the `max_age` asked for. */
+  maxAge?: number;
 }
 
 /** The app's cookies: `<prefix>_session` and `<prefix>_sign_in` (`iris`, `atlas`). */

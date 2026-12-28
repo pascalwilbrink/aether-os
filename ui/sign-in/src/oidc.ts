@@ -67,6 +67,7 @@ export function pistisClient(settings: () => SignInSettings) {
   async function startSignIn(
     organizationId: string | null,
     returnTo: string,
+    options: { maxAge?: number } = {},
   ): Promise<{ url: URL; pending: PendingSignIn }> {
     const codeVerifier = client.randomPKCECodeVerifier();
     const pending: PendingSignIn = {
@@ -75,6 +76,7 @@ export function pistisClient(settings: () => SignInSettings) {
       codeVerifier,
       organizationId,
       returnTo,
+      ...(options.maxAge === undefined ? {} : { maxAge: options.maxAge }),
     };
     const url = client.buildAuthorizationUrl(await pistis(), {
       redirect_uri: callbackUrl(),
@@ -88,6 +90,11 @@ export function pistisClient(settings: () => SignInSettings) {
       nonce: pending.nonce,
       code_challenge: await client.calculatePKCECodeChallenge(codeVerifier),
       code_challenge_method: "S256",
+      // A fresh sign-in (docs/mfa.md): Pistis asks for the password (and
+      // second factor) again when its session's sign-in is older.
+      ...(options.maxAge === undefined
+        ? {}
+        : { max_age: String(options.maxAge) }),
     });
     return { url, pending };
   }
@@ -105,6 +112,8 @@ export function pistisClient(settings: () => SignInSettings) {
         expectedState: pending.state,
         expectedNonce: pending.nonce,
         idTokenExpected: true,
+        // The ID token's auth_time is then checked against it.
+        ...(pending.maxAge === undefined ? {} : { maxAge: pending.maxAge }),
       },
     );
     const claims = tokens.claims();

@@ -10,6 +10,20 @@ export interface OrganizationSettings {
      */
     requireVerifiedEmail?: boolean;
   };
+  security?: {
+    /** Whose sign-ins need a second factor (`../docs/mfa.md`, Requiring it); `none` by default. */
+    requireMfa?: RequireMfa;
+  };
+}
+
+/** Whose sign-ins to the organization need a second factor. */
+export type RequireMfa = 'none' | 'admins' | 'everyone';
+
+/** The security settings with their defaults filled in. */
+export function securitySettingsOf(settings: OrganizationSettings): {
+  requireMfa: RequireMfa;
+} {
+  return { requireMfa: settings.security?.requireMfa ?? 'none' };
 }
 
 /** The invitation settings with their defaults filled in. */

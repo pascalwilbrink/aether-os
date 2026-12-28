@@ -36,6 +36,7 @@ export const zUpdateUserRequest = z.object({
 });
 
 export const zUserResponse = z.object({
+    mfaEnabled: z.boolean(),
     version: z.int().gte(1),
     id: z.uuid(),
     displayName: z.string(),
@@ -44,6 +45,26 @@ export const zUserResponse = z.object({
     createdAt: zTimestamp,
     updatedAt: zTimestamp,
     lastSignInAt: z.iso.datetime().nullable()
+});
+
+/**
+ * `totp`: an authenticator app (RFC 6238). `webauthn`: a passkey or security key (`docs/mfa.md`, Passkeys and security keys).
+ */
+export const zUserFactorKind = z.enum(['totp', 'webauthn']);
+
+export const zUserFactorResponse = z.object({
+    id: z.uuid(),
+    kind: zUserFactorKind,
+    name: z.string(),
+    createdAt: zTimestamp,
+    lastUsedAt: z.iso.datetime().nullable(),
+    backedUp: z.boolean().nullish()
+});
+
+export const zUserFactorsResponse = z.object({
+    mfaEnabled: z.boolean(),
+    items: z.array(zUserFactorResponse),
+    recoveryCodesLeft: z.int().gte(0)
 });
 
 export const zUserAnnouncementResponse = z.object({
@@ -57,7 +78,8 @@ export const zOrganizationUserResponse = z.object({
     id: z.uuid(),
     displayName: z.string(),
     email: z.string().nullable(),
-    status: zUserStatus
+    status: zUserStatus,
+    mfaEnabled: z.boolean()
 });
 
 /**
@@ -378,6 +400,24 @@ export const zChangePasswordPath = z.object({
  * Changed
  */
 export const zChangePasswordResponse = z.void();
+
+export const zListUserFactorsPath = z.object({
+    userId: z.uuid()
+});
+
+/**
+ * The factors
+ */
+export const zListUserFactorsResponse = zUserFactorsResponse;
+
+export const zResetUserFactorsPath = z.object({
+    userId: z.uuid()
+});
+
+/**
+ * The user, without factors
+ */
+export const zResetUserFactorsResponse = zUserResponse;
 
 export const zListUserProvidersPath = z.object({
     userId: z.uuid()

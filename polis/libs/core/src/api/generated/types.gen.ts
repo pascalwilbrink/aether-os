@@ -137,9 +137,17 @@ export type InvitationSettings = {
     requireVerifiedEmail: boolean;
 };
 
+export type SecuritySettings = {
+    /**
+     * Whose sign-ins to the organization need a second factor (`docs/mfa.md`): nobody's (`none`, the default), owners' and admins' (`admins`) or every member's (`everyone`). Only owners change it.
+     */
+    requireMfa: 'none' | 'admins' | 'everyone';
+};
+
 export type OrganizationSettingsResponse = {
     organizationId: string;
     invitations: InvitationSettings;
+    security: SecuritySettings;
     /**
      * The organization's version.
      */
@@ -989,11 +997,17 @@ export type DeleteOrganizationErrors = {
      */
     400: CommonOpenapiProblem;
     /**
-     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
-     * access token (signature, issuer, audience, expiry).
+     * `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+     * operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+     * the token's `auth_time` is older than `maxAge` seconds, or it has no
+     * second factor in its `amr` when `mfa` is true. Sign in through
+     * Pistis again (`max_age`) and repeat the request.
      *
      */
-    401: CommonOpenapiProblem;
+    401: CommonOpenapiProblem & {
+        maxAge?: number;
+        mfa?: boolean;
+    };
     /**
      * `FORBIDDEN`: the token is valid but lacks the permission
      * (`x-permission` on the operation). Another organization's resources
@@ -1252,6 +1266,75 @@ export type UpdateInvitationSettingsResponses = {
 };
 
 export type UpdateInvitationSettingsResponse = UpdateInvitationSettingsResponses[keyof UpdateInvitationSettingsResponses];
+
+export type UpdateSecuritySettingsData = {
+    body: SecuritySettings;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/settings/security';
+};
+
+export type UpdateSecuritySettingsErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
+};
+
+export type UpdateSecuritySettingsError = UpdateSecuritySettingsErrors[keyof UpdateSecuritySettingsErrors];
+
+export type UpdateSecuritySettingsResponses = {
+    /**
+     * Updated
+     */
+    200: OrganizationSettingsResponse;
+};
+
+export type UpdateSecuritySettingsResponse = UpdateSecuritySettingsResponses[keyof UpdateSecuritySettingsResponses];
 
 export type ListDepartmentsData = {
     body?: never;

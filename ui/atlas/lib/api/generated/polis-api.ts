@@ -109,7 +109,10 @@ export interface paths {
          *     Until then `cancel-deletion` brings it back. The body repeats the
          *     organization's slug, so a slip of the hand deletes nothing
          *     (`409 CONFIRMATION_MISMATCH`). Deleting a `deleting` organization
-         *     again changes nothing.
+         *     again changes nothing. The person must have signed in within 5
+         *     minutes (`docs/mfa.md`, Fresh sign-in): an older sign-in is
+         *     `401 REAUTHENTICATION_REQUIRED` with `maxAge`, and the web apps send
+         *     them through Pistis again.
          */
         post: operations["deleteOrganization"];
         delete?: never;
@@ -204,6 +207,34 @@ export interface paths {
          *     `organization-settings.updated`.
          */
         put: operations["updateInvitationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/settings/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Replaces the security settings (`../docs/mfa.md`, Requiring it).
+         *     `requireMfa`: whose sign-ins to the organization need a second
+         *     factor: `none` (the default), `admins` (owners and admins) or
+         *     `everyone`. Pistis enforces it whenever it issues a token for the
+         *     organization, refreshes included, so it takes effect within an
+         *     access token's lifetime. Only owners may change it (`403` for anyone
+         *     else). Unchanged → no new version and no event; a change publishes
+         *     `organization-settings.updated`.
+         */
+        put: operations["updateSecuritySettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -977,10 +1008,18 @@ export interface components {
             /** @description Apply invitations only to users whose email address is verified (Pistis's `emailVerified`). On by default; only owners turn it off. */
             requireVerifiedEmail: boolean;
         };
+        SecuritySettings: {
+            /**
+             * @description Whose sign-ins to the organization need a second factor (`docs/mfa.md`): nobody's (`none`, the default), owners' and admins' (`admins`) or every member's (`everyone`). Only owners change it.
+             * @enum {string}
+             */
+            requireMfa: "none" | "admins" | "everyone";
+        };
         OrganizationSettingsResponse: {
             /** Format: uuid */
             organizationId: string;
             invitations: components["schemas"]["InvitationSettings"];
+            security: components["schemas"]["SecuritySettings"];
             /** @description The organization's version. */
             version: components["schemas"]["Version"];
         };
@@ -1354,6 +1393,24 @@ export interface components {
             };
         };
         /**
+         * @description `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+         *     operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+         *     the token's `auth_time` is older than `maxAge` seconds, or it has no
+         *     second factor in its `amr` when `mfa` is true. Sign in through
+         *     Pistis again (`max_age`) and repeat the request.
+         */
+        ReauthenticationRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"] & {
+                    maxAge?: number;
+                    mfa?: boolean;
+                };
+            };
+        };
+        /**
          * @description `FORBIDDEN`: the token is valid but lacks the permission
          *     (`x-permission` on the operation). Another organization's resources
          *     are 404, not 403. `ACCESS_CHANGED`: the token was issued before
@@ -1680,7 +1737,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
+            401: components["responses"]["ReauthenticationRequired"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description `ORGANIZATION_DELETED`: it's gone already; `CONFIRMATION_MISMATCH`: the slug isn't the organization's */
@@ -1811,6 +1868,47 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InvitationSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettingsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            412: components["responses"]["VersionMismatch"];
+        };
+    };
+    updateSecuritySettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+                 *     or a bare `3` too, `*` for any). The change is refused with
+                 *     `412 VERSION_MISMATCH` when the resource has changed since; leave it
+                 *     out to skip the check (`docs/api.md`, Optimistic concurrency).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecuritySettings"];
             };
         };
         responses: {

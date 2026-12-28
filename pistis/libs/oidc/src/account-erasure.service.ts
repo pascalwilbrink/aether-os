@@ -5,6 +5,7 @@ import type { Repository } from 'typeorm';
 import { DomainError, Transactional } from '@pistis/core';
 import {
   AccountEmailsService,
+  MfaService,
   UserProvidersService,
   UsersService,
 } from '@pistis/users';
@@ -47,6 +48,7 @@ export class AccountErasureService {
     private readonly polis: PolisDirectory,
     @InjectRepository(OidcPayloadEntity)
     private readonly payloads: Repository<OidcPayloadEntity>,
+    private readonly mfa: MfaService,
   ) {}
 
   /** 404 for an unknown user; an erased one again does nothing. */
@@ -66,6 +68,7 @@ export class AccountErasureService {
   private async eraseRows(userId: string): Promise<void> {
     await this.providers.removeAll(userId);
     await this.emails.forget(userId);
+    await this.mfa.forget(userId);
     // Sessions, grants, codes and refresh tokens carry the account; an
     // interaction carries it in its result or session.
     await this.payloads

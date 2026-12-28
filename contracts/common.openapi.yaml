@@ -143,6 +143,22 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    ReauthenticationRequired:
+      description: |
+        `UNAUTHENTICATED` as above, or `REAUTHENTICATION_REQUIRED`: the
+        operation needs a recent sign-in (`docs/mfa.md`, Fresh sign-in) and
+        the token's `auth_time` is older than `maxAge` seconds, or it has no
+        second factor in its `amr` when `mfa` is true. Sign in through
+        Pistis again (`max_age`) and repeat the request.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Problem" }
+              - type: object
+                properties:
+                  maxAge: { type: integer, minimum: 0 }
+                  mfa: { type: boolean }
     Forbidden:
       description: |
         `FORBIDDEN`: the token is valid but lacks the permission

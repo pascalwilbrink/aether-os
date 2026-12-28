@@ -39,6 +39,12 @@ import {
 } from './users.controller.js';
 import { UsersService } from './users.service.js';
 import { VerifiedEmails } from './verified-emails.js';
+import { MFA_OPTIONS, MfaService, type MfaOptions } from './mfa/mfa.service.js';
+import { PasskeysService } from './mfa/passkeys.service.js';
+import { RecoveryCodeEntity } from './mfa/recovery-code.entity.js';
+import { DEVELOPMENT_MFA_KEY, SecretBox } from './mfa/secret-box.js';
+import { UserFactorEntity } from './mfa/user-factor.entity.js';
+import { UserFactorsController } from './mfa/user-factors.controller.js';
 
 @Module({
   imports: [
@@ -48,9 +54,16 @@ import { VerifiedEmails } from './verified-emails.js';
       PasswordCredentialEntity,
       RootAccountEntity,
       EmailTokenEntity,
+      UserFactorEntity,
+      RecoveryCodeEntity,
     ]),
   ],
-  controllers: [UsersController, UserProvidersController, PasswordsController],
+  controllers: [
+    UsersController,
+    UserProvidersController,
+    PasswordsController,
+    UserFactorsController,
+  ],
   providers: [
     UsersService,
     UserMapper,
@@ -98,6 +111,26 @@ import { VerifiedEmails } from './verified-emails.js';
         return new LogEmailSender(from);
       },
     },
+    MfaService,
+    PasskeysService,
+    {
+      provide: SecretBox,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new SecretBox(
+          config
+            .get('MFA_ENCRYPTION_KEYS', { infer: true })
+            ?.map((key) => Buffer.from(key, 'base64')) ?? [DEVELOPMENT_MFA_KEY],
+        ),
+    },
+    {
+      provide: MFA_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): MfaOptions => ({
+        securityUrl: `${pagesBaseUrl(config.get('PISTIS_ISSUER', { infer: true }))}/account/security`,
+        webauthn: webauthnParty(config.get('PISTIS_ISSUER', { infer: true })),
+      }),
+    },
     RootAccountService,
     {
       provide: ROOT_ACCOUNT_OPTIONS,
@@ -116,6 +149,8 @@ import { VerifiedEmails } from './verified-emails.js';
     PasswordsService,
     RootAccountService,
     AccountEmailsService,
+    MfaService,
+    PasskeysService,
   ],
 })
 export class UsersModule {
@@ -131,4 +166,13 @@ export class UsersModule {
       });
     }
   }
+}
+
+/**
+ * WebAuthn's relying party from the issuer: its origin (where Pistis's pages
+ * are) and its host name as the RP ID, so passkeys work on every page of it.
+ */
+export function webauthnParty(issuer: string): MfaOptions['webauthn'] {
+  const url = new URL(issuer);
+  return { origin: url.origin, rpId: url.hostname, rpName: 'Aether-os' };
 }

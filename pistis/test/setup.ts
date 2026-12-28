@@ -26,6 +26,16 @@ process.env.PISTIS_UPSTREAM_PROVIDERS = JSON.stringify([
     issuer: upstream.issuer,
     clientId: FakeUpstream.CLIENT_ID,
     clientSecret: FakeUpstream.CLIENT_SECRET,
+    acrValues: 'http://schemas.openid.net/pape/policies/2007/06/multi-factor',
+  },
+  // The same provider, its second factors left to Pistis (docs/mfa.md).
+  {
+    id: 'acme-strict',
+    name: 'Acme (strict)',
+    issuer: upstream.issuer,
+    clientId: FakeUpstream.CLIENT_ID,
+    clientSecret: FakeUpstream.CLIENT_SECRET,
+    secondFactor: 'pistis',
   },
 ]);
 // Iris, and Hephaestus as a platform service (client credentials).

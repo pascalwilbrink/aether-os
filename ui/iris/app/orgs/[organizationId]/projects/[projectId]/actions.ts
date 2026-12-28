@@ -9,10 +9,12 @@ import {
   cancelTask,
   createTask,
   createTaskFromTemplate,
+  rateTask,
   retryTask,
   reviewArtifact,
   setTaskTreeBudget,
   type ReviewDecision,
+  withdrawTaskFeedback,
 } from "@/lib/api/hephaestus";
 import { setProjectBudget } from "@/lib/api/pylon";
 import { ApiError } from "@/lib/api/http";
@@ -245,6 +247,55 @@ export async function reviewAction(
       error: messageOf(error, {
         TASK_REVIEW_ROUNDS_EXHAUSTED:
           "This task has had its review rounds: approve or reject it now.",
+      }),
+      values: valuesOf(form),
+    };
+  }
+  refresh();
+  return {};
+}
+
+/** Rates a finished task's result, or withdraws the rating (docs/outcomes.md). */
+export async function feedbackAction(
+  ref: ProjectRef & { taskId: string },
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const session = await requireOrganization(
+    ref.organizationId,
+    `${projectPath(ref)}/tasks/${ref.taskId}`,
+  );
+  const rating = text(form, "rating");
+  const comment = text(form, "comment");
+  if (comment.length > 2000) {
+    return {
+      error: "Keep the comment under 2,000 characters.",
+      values: valuesOf(form),
+    };
+  }
+  try {
+    if (rating === "withdraw") {
+      await withdrawTaskFeedback(
+        session.accessToken,
+        ref.organizationId,
+        ref.projectId,
+        ref.taskId,
+      );
+    } else if (rating === "good" || rating === "bad") {
+      await rateTask(
+        session.accessToken,
+        ref.organizationId,
+        ref.projectId,
+        ref.taskId,
+        comment ? { rating, comment } : { rating },
+      );
+    } else {
+      return { error: "Choose good or bad.", values: valuesOf(form) };
+    }
+  } catch (error) {
+    return {
+      error: messageOf(error, {
+        TASK_NOT_FINISHED: "The task can be rated once it has finished.",
       }),
       values: valuesOf(form),
     };

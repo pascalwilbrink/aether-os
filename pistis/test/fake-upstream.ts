@@ -9,6 +9,9 @@ export interface UpstreamAccount {
   email?: string;
   email_verified?: boolean;
   name?: string;
+  /** How the provider signed them in (RFC 8176), and its `acr`. */
+  amr?: string[];
+  acr?: string;
 }
 
 interface IssuedCode {
@@ -38,6 +41,8 @@ export class FakeUpstream {
   /** Replaces the ID token's nonce, to test that Pistis checks it. */
   nonceOverride: string | null = null;
   tokenRequests = 0;
+  /** The `acr_values` of the last authorization request, if any. */
+  lastAcrValues: string | null = null;
 
   private readonly codes = new Map<string, IssuedCode>();
   private server: Server | undefined;
@@ -80,6 +85,7 @@ export class FakeUpstream {
     this.nextError = null;
     this.nonceOverride = null;
     this.tokenRequests = 0;
+    this.lastAcrValues = null;
     this.codes.clear();
   }
 
@@ -130,6 +136,7 @@ export class FakeUpstream {
     }
     if (url.pathname === '/authorize') {
       const params = url.searchParams;
+      this.lastAcrValues = params.get('acr_values');
       const redirect = new URL(params.get('redirect_uri')!);
       redirect.searchParams.set('state', params.get('state') ?? '');
       if (this.nextError) {

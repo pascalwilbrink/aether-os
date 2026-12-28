@@ -104,7 +104,7 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
         ),
       ],
     }),
-    // Consumes Polis's, Proxenos's and Agora's events from
+    // Consumes Polis's, Proxenos's, Agora's and Pistis's events from
     // hephaestus.<producer>-events (inbox, retries, dead-lettering), and publishes Hephaestus's own (task events) to
     // hephaestus.events through the outbox.
     EventsModule.forRoot({
@@ -120,6 +120,8 @@ export const PROXENOS_SUBSCRIPTIONS = ['git.pull-request.updated'] as const;
         ],
         proxenos: PROXENOS_SUBSCRIPTIONS,
         agora: AGORA_SUBSCRIPTIONS,
+        // An erased account's ratings of tasks lose who gave them (docs/outcomes.md).
+        pistis: ['user.deleted'],
       },
       // task.create from Kairos (docs/events.md, Commands).
       commands: HEPHAESTUS_COMMAND_TYPES,

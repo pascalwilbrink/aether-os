@@ -76,6 +76,23 @@ export const zUpstreamProvider = z.object({
   /** Absent for a public client (PKCE only). */
   clientSecret: z.string().min(1).optional(),
   scopes: z.string().default('openid email profile'),
+  /**
+   * Whose second factor counts after this provider (`docs/mfa.md`,
+   * External providers): `provider`, its own when its ID token says it used
+   * one (`amr`, or an `acr` in `mfaAcrValues`); `pistis`, the provider's
+   * answer is a first factor and Pistis's own factor follows, as after a
+   * password.
+   */
+  secondFactor: z.enum(['provider', 'pistis']).default('provider'),
+  /** Sent as `acr_values`, to ask the provider for its second factor (where it honours it). */
+  acrValues: z.string().min(1).optional(),
+  /** `acr` values meaning the provider used a second factor. */
+  mfaAcrValues: z
+    .array(z.string().min(1))
+    .default([
+      'http://schemas.openid.net/pape/policies/2007/06/multi-factor',
+      'http://schemas.openid.net/pape/policies/2007/06/multi-factor-physical',
+    ]),
 });
 export type UpstreamProviderConfig = z.infer<typeof zUpstreamProvider>;
 
@@ -317,6 +334,42 @@ export const zEnv = z
       .optional(),
     /** OAuth clients as a JSON array; defaults to Iris on localhost outside production. */
     PISTIS_CLIENTS: json(z.array(zClient)).optional(),
+    /**
+     * Keys sealing second factors' secrets (`../docs/mfa.md`): 32 bytes
+     * each, base64, comma-separated; the first seals, every one opens what
+     * it sealed, so keys rotate by adding one in front. Required in
+     * production; a fixed development key otherwise.
+     */
+    MFA_ENCRYPTION_KEYS: z
+      .string()
+      .transform((value) =>
+        value
+          .split(',')
+          .map((key) => key.trim())
+          .filter(Boolean),
+      )
+      .pipe(
+        z
+          .array(
+            z
+              .string()
+              .refine(
+                (key) => Buffer.from(key, 'base64').length === 32,
+                'each key is 32 bytes, base64',
+              ),
+          )
+          .min(1),
+      )
+      .optional(),
+    /**
+     * Every password sign-in needs a second factor (`../docs/mfa.md`,
+     * Requiring it), whatever the organizations say; someone without one
+     * sets one up when they next sign in.
+     */
+    PISTIS_REQUIRE_MFA: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     /** Access token lifetime: 5–15 minutes (docs/identity.md). */
     ACCESS_TOKEN_TTL_SECONDS: z.coerce
       .number()
@@ -394,6 +447,12 @@ export const zEnv = z
     SIGN_IN_FAILURES_PER_IP: z.coerce.number().int().min(1).default(100),
     /** Failed password sign-ins allowed per login in a window. */
     SIGN_IN_FAILURES_PER_LOGIN: z.coerce.number().int().min(1).default(10),
+    /**
+     * Wrong second-factor codes allowed per user in the same window: past
+     * it the pending sign-in ends, and the person starts again with their
+     * password (`../docs/mfa.md`, Signing in).
+     */
+    SECOND_FACTOR_FAILURES_PER_USER: z.coerce.number().int().min(1).default(5),
     /** The window for both, in seconds (15 minutes). */
     SIGN_IN_FAILURE_WINDOW_SECONDS: z.coerce
       .number()
@@ -456,6 +515,7 @@ export const zEnv = z
       'PISTIS_SIGNING_KEYS',
       'PISTIS_COOKIE_KEYS',
       'PISTIS_CLIENTS',
+      'MFA_ENCRYPTION_KEYS',
     ] as const) {
       if (!env[key]) {
         ctx.addIssue({

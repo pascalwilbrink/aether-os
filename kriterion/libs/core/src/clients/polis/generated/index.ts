@@ -56,6 +56,7 @@ export {
   updateMembership,
   updatePerson,
   updateProjectMembership,
+  updateSecuritySettings,
   updateTeam,
 } from './sdk.gen.js';
 export type {
@@ -351,6 +352,7 @@ export type {
   RevokePersonInvitationResponses,
   RoleDescription,
   RolesResponse,
+  SecuritySettings,
   SetProjectDepartmentData,
   SetProjectDepartmentError,
   SetProjectDepartmentErrors,
@@ -409,6 +411,11 @@ export type {
   UpdateProjectMembershipRequest,
   UpdateProjectMembershipResponse,
   UpdateProjectMembershipResponses,
+  UpdateSecuritySettingsData,
+  UpdateSecuritySettingsError,
+  UpdateSecuritySettingsErrors,
+  UpdateSecuritySettingsResponse,
+  UpdateSecuritySettingsResponses,
   UpdateTeamData,
   UpdateTeamError,
   UpdateTeamErrors,

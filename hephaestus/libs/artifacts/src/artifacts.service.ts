@@ -552,6 +552,7 @@ export class ArtifactsService {
    * merged or closed one's branch goes (docs/git.md, Branch cleanup).
    */
   @OnDomainEvent('proxenos.git.pull-request.updated')
+  @Transactional()
   async onPullRequestUpdated(
     event: DomainEvent<ProxenosEvents.GitPullRequestUpdated>,
   ): Promise<void> {
@@ -560,16 +561,27 @@ export class ArtifactsService {
     if (!organizationId) {
       return;
     }
-    await this.artifacts.query(
-      `UPDATE artifacts
+    // Each artifact's state before, so only a change is told
+    // (`artifact.delivery-changed`, docs/outcomes.md).
+    const [changed] = (await this.artifacts.query(
+      `WITH matched AS (
+         SELECT id, body -> 'pullRequest' ->> 'state' AS previous
+           FROM artifacts
+          WHERE organization_id = $1
+            AND kind = 'pull_request'
+            AND body ->> 'repository' = $2
+            AND body ->> 'branch' = $3
+            AND (body -> 'pullRequest' ->> 'number')::int = $4
+          FOR UPDATE
+       )
+       UPDATE artifacts
           SET body = jsonb_set(body, '{pullRequest}', $5::jsonb),
               updated_at = now(),
               version = version + 1
-        WHERE organization_id = $1
-          AND kind = 'pull_request'
-          AND body ->> 'repository' = $2
-          AND body ->> 'branch' = $3
-          AND (body -> 'pullRequest' ->> 'number')::int = $4`,
+         FROM matched
+        WHERE artifacts.id = matched.id
+       RETURNING artifacts.id, artifacts.task_id, artifacts.project_id,
+                 artifacts.version, matched.previous`,
       [
         organizationId,
         repository,
@@ -577,7 +589,34 @@ export class ArtifactsService {
         number,
         JSON.stringify({ number, url, state }),
       ],
-    );
+    )) as [
+      {
+        id: string;
+        task_id: string;
+        project_id: string;
+        version: number;
+        previous: string | null;
+      }[],
+      number,
+    ];
+    for (const row of changed) {
+      if (row.previous === state) {
+        continue;
+      }
+      await this.events.emit({
+        eventType: 'artifact.delivery-changed',
+        aggregateId: row.id,
+        aggregateVersion: row.version,
+        organizationId,
+        projectId: row.project_id,
+        payload: {
+          artifactId: row.id,
+          taskId: row.task_id,
+          kind: 'pull_request',
+          state,
+        },
+      });
+    }
     const topLevelTaskId = /^aether\/([0-9a-f-]{36})$/.exec(branch)?.[1];
     if (topLevelTaskId && state !== 'open') {
       await this.tasks.requestBranchCleanup(organizationId, topLevelTaskId);

@@ -63,6 +63,50 @@ export class ExecutionKnowledgeService {
   }
 
   /** A task's knowledge used, in the order first used; 404 for another project's task. */
+  /**
+   * The knowledge a task's executions used, each item once at the latest
+   * version it got, `read` winning over `found` (docs/outcomes.md).
+   */
+  async usedByTask(taskId: string): Promise<
+    {
+      source: 'seshat' | 'episteme';
+      refId: string;
+      version: number | null;
+      use: 'found' | 'read';
+    }[]
+  > {
+    const rows = await this.uses.find({
+      where: { taskId },
+      order: { firstUsedAt: 'ASC', id: 'ASC' },
+      take: 5000,
+    });
+    const items = new Map<
+      string,
+      {
+        source: 'seshat' | 'episteme';
+        refId: string;
+        version: number | null;
+        use: 'found' | 'read';
+      }
+    >();
+    for (const row of rows) {
+      const key = `${row.source}:${row.refId}`;
+      const version = row.version > 0 ? row.version : null;
+      const known = items.get(key);
+      items.set(key, {
+        source: row.source,
+        refId: row.refId,
+        version:
+          known?.version != null &&
+          (version === null || known.version > version)
+            ? known.version
+            : version,
+        use: known?.use === 'read' || row.use === 'read' ? 'read' : 'found',
+      });
+    }
+    return [...items.values()];
+  }
+
   async listForTask(
     organizationId: string,
     projectId: string,

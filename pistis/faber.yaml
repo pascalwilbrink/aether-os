@@ -30,5 +30,6 @@ config:
 secrets:
   PISTIS_COOKIE_KEYS: platform/services/pistis/pistis-cookie-keys
   PISTIS_SIGNING_KEYS: platform/services/pistis/pistis-signing-keys
+  MFA_ENCRYPTION_KEYS: platform/services/pistis/mfa-encryption-keys
   ROOT_ACCOUNT_PASSWORD: platform/services/pistis/root-account-password
   SMTP_URL: platform/services/pistis/smtp-url

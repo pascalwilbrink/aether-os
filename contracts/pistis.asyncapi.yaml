@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Pistis events
-  version: 0.5.0
+  version: 0.7.0
   description: |
     Events Pistis publishes to the `pistis.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -303,6 +303,9 @@ components:
         emailVerified:
           type: boolean
           description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+        mfaEnabled:
+          type: boolean
+          description: Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
     UserUpdated:
       type: object
       additionalProperties: false
@@ -322,6 +325,9 @@ components:
         emailVerified:
           type: boolean
           description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+        mfaEnabled:
+          type: boolean
+          description: Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
     UserDisabled:
       type: object
       additionalProperties: false
@@ -341,6 +347,9 @@ components:
         emailVerified:
           type: boolean
           description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+        mfaEnabled:
+          type: boolean
+          description: Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
     UserDeleted:
       type: object
       additionalProperties: false
@@ -368,6 +377,9 @@ components:
         emailVerified:
           type: boolean
           description: Whether `email` is verified (one of the user's linked identities last reported `email_verified` for this address); Polis applies invitations only to verified addresses. Absent from events published before Pistis had it, which means not verified.
+        mfaEnabled:
+          type: boolean
+          description: Whether the user has a second factor (`docs/mfa.md`). Absent from events published before Pistis had it, which means none.
     ServiceAccountChanged:
       type: object
       additionalProperties: false
@@ -395,8 +407,8 @@ components:
               format: date-time
             - type: "null"
     SignInMethod:
-      description: "`password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization)."
-      enum: [password, external, session]
+      description: "`password`: Pistis's own login and password; `external`: an external OpenID Connect provider (`provider` names it); `passkey`: a passkey alone, no password (`docs/mfa.md`, step 6); `session`: Pistis's sign-in session from earlier (no credentials asked again, e.g. switching organization)."
+      enum: [password, external, passkey, session]
     SignInSucceeded:
       type: object
       additionalProperties: false
@@ -431,5 +443,5 @@ components:
             - type: string
             - type: "null"
         reason:
-          description: "`invalid_credentials`: a wrong password; `user_disabled`: the account is disabled."
-          enum: [invalid_credentials, user_disabled]
+          description: "`invalid_credentials`: a wrong password; `user_disabled`: the account is disabled; `invalid_second_factor`: the right password, then a wrong code from an authenticator app or a wrong recovery code (`docs/mfa.md`)."
+          enum: [invalid_credentials, user_disabled, invalid_second_factor]

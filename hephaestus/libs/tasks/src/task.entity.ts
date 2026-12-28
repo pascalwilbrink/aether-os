@@ -283,6 +283,18 @@ export class TaskEntity {
   @Column({ type: 'timestamptz', nullable: true })
   finishedAt: Date | null;
 
+  /** When it entered its current status (docs/outcomes.md). */
+  @Column({ type: 'timestamptz' })
+  statusSince: Date;
+
+  /** Seconds spent `paused` on a budget, over its life. */
+  @Column({ type: 'integer', default: 0 })
+  pausedSeconds: number;
+
+  /** Seconds spent `awaiting_review`, over its life. */
+  @Column({ type: 'integer', default: 0 })
+  reviewWaitSeconds: number;
+
   /** Incremented on every change; the `aggregateVersion` of its events. */
   @Column({ type: 'integer', default: 1 })
   version: number;

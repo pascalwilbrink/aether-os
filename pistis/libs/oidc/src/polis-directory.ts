@@ -48,6 +48,27 @@ export abstract class PolisDirectory {
   abstract organizationStatus(
     organizationId: string,
   ): Promise<OrganizationStatus | null>;
+
+  /**
+   * Whose sign-ins to the organization need a second factor (its
+   * `requireMfa` setting, `docs/mfa.md`); `none` when it doesn't exist.
+   */
+  abstract mfaRequirement(organizationId: string): Promise<MfaRequirement>;
+}
+
+/** An organization's `requireMfa`: nobody, owners and admins, or everyone. */
+export type MfaRequirement = 'none' | 'admins' | 'everyone';
+
+/** Whether an organization's requirement covers a member with these roles. */
+export function mfaRequiredFor(
+  requirement: MfaRequirement,
+  roles: readonly string[],
+): boolean {
+  return (
+    requirement === 'everyone' ||
+    (requirement === 'admins' &&
+      (roles.includes('owner') || roles.includes('admin')))
+  );
 }
 
 export type OrganizationStatus = 'active' | 'suspended' | 'deleting';

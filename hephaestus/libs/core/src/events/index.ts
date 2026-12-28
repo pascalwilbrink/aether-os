@@ -13,6 +13,9 @@ export type * as ProxenosEvents from './generated/proxenos-events.gen.js';
  */
 export type * as AgoraEvents from './generated/agora-events.gen.js';
 
+/** Pistis's events (../contracts/pistis.asyncapi.yaml): an erased account (`user.deleted`). */
+export type * as PistisEvents from './generated/pistis-events.gen.js';
+
 import type { AgentVersionPublished } from './generated/agora-events.gen.js';
 
 /**

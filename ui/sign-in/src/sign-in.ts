@@ -23,6 +23,19 @@ import type { SignInSettings } from "./settings.js";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EXPIRED = "Your session expired. Sign in again.";
 
+/** A service's problem code asking for a fresh sign-in (`docs/mfa.md`). */
+export const REAUTHENTICATION_REQUIRED = "REAUTHENTICATION_REQUIRED";
+/** The `max_age` of a fresh sign-in when a link doesn't say (5 minutes). */
+export const REAUTHENTICATION_MAX_AGE = 300;
+
+/** Where a form sends people to confirm it's them, coming back to `returnTo`. */
+export function reauthenticationPath(
+  returnTo: string,
+  maxAge: number = REAUTHENTICATION_MAX_AGE,
+): string {
+  return `/auth/reauthenticate?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}&maxAge=${maxAge}`;
+}
+
 export interface SignInOptions {
   /** The app's cookies are `<cookiePrefix>_session` and `<cookiePrefix>_sign_in`. */
   cookiePrefix: string;
@@ -125,6 +138,48 @@ export function createSignIn(
     } catch (error) {
       // Pistis's metadata couldn't be read: usually Pistis isn't up yet.
       console.error("Starting a sign-in failed", error);
+      const reason = (await isRunning(settings().pistisUrl))
+        ? "sign-in-failed"
+        : "pistis-unavailable";
+      return NextResponse.redirect(home(`/?error=${reason}`));
+    }
+    const response = NextResponse.redirect(started.url);
+    response.cookies.set(
+      names.signIn,
+      await sealPendingSignIn(started.pending, secret()),
+      cookieOptions(settings().secureCookies, SIGN_IN_MAX_AGE),
+    );
+    return response;
+  }
+
+  /**
+   * `GET /auth/reauthenticate?returnTo=/path&maxAge=300` (`docs/mfa.md`,
+   * Fresh sign-in): where a form goes when a service answered
+   * `REAUTHENTICATION_REQUIRED`. The same organization's sign-in again, with
+   * `max_age`, so Pistis asks for the password and second factor however
+   * recent its own session, then back to `returnTo`, where the person
+   * submits again. Without a session, an ordinary sign-in.
+   */
+  async function reauthenticate(request: NextRequest): Promise<Response> {
+    const session = await openSession(
+      request.cookies.get(names.session)?.value,
+      secret(),
+    );
+    const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
+    const asked = Number(request.nextUrl.searchParams.get("maxAge"));
+    const maxAge =
+      Number.isInteger(asked) && asked >= 0 && asked <= 3600
+        ? asked
+        : REAUTHENTICATION_MAX_AGE;
+    let started: Awaited<ReturnType<typeof pistis.startSignIn>>;
+    try {
+      started = await pistis.startSignIn(
+        session?.organizationId ?? null,
+        returnTo,
+        { maxAge },
+      );
+    } catch (error) {
+      console.error("Starting a fresh sign-in failed", error);
       const reason = (await isRunning(settings().pistisUrl))
         ? "sign-in-failed"
         : "pistis-unavailable";
@@ -347,7 +402,7 @@ export function createSignIn(
     requireSession,
     requireOrganization,
     refreshSession: pistis.refreshSession,
-    routes: { signIn, callback, signOut, expired, refresh },
+    routes: { signIn, callback, signOut, expired, refresh, reauthenticate },
     proxy,
   };
 }

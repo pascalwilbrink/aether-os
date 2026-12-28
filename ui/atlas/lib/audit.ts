@@ -146,12 +146,14 @@ export function actorLabel(actor: AuditEntry["actor"], names: Names): {
 const SIGN_IN_METHODS: Record<string, string> = {
   password: "with a password",
   external: "through an external provider",
+  passkey: "with a passkey",
   session: "on an earlier sign-in",
 };
 
 const SIGN_IN_FAILURES: Record<string, string> = {
   invalid_credentials: "a wrong password",
   user_disabled: "the account is disabled",
+  invalid_second_factor: "a wrong second-factor code",
 };
 
 /**

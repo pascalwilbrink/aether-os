@@ -23,6 +23,19 @@ export interface ArtifactCreated {
 }
 
 /**
+ * Payload of `artifact.delivery-changed`.
+ */
+export interface ArtifactDeliveryChanged {
+  artifactId: string;
+  taskId: string;
+  kind: 'pull_request';
+  /**
+   * `closed`: closed without being merged.
+   */
+  state: 'open' | 'merged' | 'closed';
+}
+
+/**
  * Payload of `artifact.status-changed`.
  */
 export interface ArtifactStatusChanged {
@@ -270,6 +283,78 @@ export interface TaskFailed {
 }
 
 /**
+ * Payload of `task.feedback-recorded`.
+ */
+export interface TaskFeedbackRecorded {
+  feedbackId: string;
+  taskId: string;
+  agentVersionId: string;
+  rating: 'good' | 'bad';
+  /**
+   * The person's rating before this one; null for a first rating.
+   */
+  previousRating: ('good' | 'bad') | null;
+}
+
+/**
+ * Payload of `task.feedback-withdrawn`.
+ */
+export interface TaskFeedbackWithdrawn {
+  feedbackId: string;
+  taskId: string;
+  agentVersionId: string;
+  /**
+   * The rating withdrawn.
+   */
+  rating: 'good' | 'bad';
+}
+
+/**
+ * Payload of `task.outcome-recorded`.
+ */
+export interface TaskOutcomeRecorded {
+  taskId: string;
+  agentVersionId: string;
+  status: 'succeeded' | 'failed' | 'cancelled';
+  /**
+   * How many times the agent ran (verification rounds, revisions and retries included).
+   */
+  executions: number;
+  /**
+   * Time spent paused on a budget.
+   */
+  pausedSeconds: number;
+  /**
+   * Time spent waiting for a person's review.
+   */
+  reviewWaitSeconds: number;
+  /**
+   * The pinned skill versions the agent read (Mastra's `skill` and `skill_read` tools), each once.
+   */
+  skills: {
+    /**
+     * The skill's name, as the agent version pins it.
+     */
+    name: string;
+    /**
+     * The pinned version (semver).
+     */
+    version: string;
+  }[];
+  /**
+   * The knowledge the agent used (the task page's knowledge used, each item once, at its latest version), and what was pinned on the task (`use` `pinned`).
+   *
+   * @maxItems 500
+   */
+  knowledge: {
+    source: 'seshat' | 'episteme';
+    refId: string;
+    version: number | null;
+    use: 'pinned' | 'found' | 'read';
+  }[];
+}
+
+/**
  * Payload of `task.paused`.
  */
 export interface TaskPaused {
@@ -365,6 +450,7 @@ export interface TaskVerified {
 /** Every Hephaestus event type, mapped to its payload. */
 export interface HephaestusEventPayloads {
   'artifact.created': ArtifactCreated;
+  'artifact.delivery-changed': ArtifactDeliveryChanged;
   'artifact.status-changed': ArtifactStatusChanged;
   'council-plan.proposed': CouncilPlanProposed;
   'deliberation-round.concluded': DeliberationRoundConcluded;
@@ -376,6 +462,9 @@ export interface HephaestusEventPayloads {
   'task.create-rejected': TaskCreateRejected;
   'task.created': TaskCreated;
   'task.failed': TaskFailed;
+  'task.feedback-recorded': TaskFeedbackRecorded;
+  'task.feedback-withdrawn': TaskFeedbackWithdrawn;
+  'task.outcome-recorded': TaskOutcomeRecorded;
   'task.paused': TaskPaused;
   'task.resumed': TaskResumed;
   'task.status-changed': TaskStatusChanged;
@@ -388,6 +477,7 @@ export type HephaestusEventType = keyof HephaestusEventPayloads;
 /** Every Hephaestus event type in the spec. */
 export const HEPHAESTUS_EVENT_TYPES = [
   'artifact.created',
+  'artifact.delivery-changed',
   'artifact.status-changed',
   'council-plan.proposed',
   'deliberation-round.concluded',
@@ -399,6 +489,9 @@ export const HEPHAESTUS_EVENT_TYPES = [
   'task.create-rejected',
   'task.created',
   'task.failed',
+  'task.feedback-recorded',
+  'task.feedback-withdrawn',
+  'task.outcome-recorded',
   'task.paused',
   'task.resumed',
   'task.status-changed',

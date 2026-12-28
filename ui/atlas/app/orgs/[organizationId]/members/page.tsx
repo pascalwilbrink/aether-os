@@ -86,6 +86,18 @@ async function Content({ params }: Pick<Props, "params">) {
                 {member.disabled ? (
                   <span className="text-sm text-zinc-500"> (disabled)</span>
                 ) : null}
+                {member.mfaEnabled === null ? null : (
+                  <span
+                    className="ml-2 text-xs text-zinc-500"
+                    title={
+                      member.mfaEnabled
+                        ? "Signs in with a second step: an authenticator app, a passkey or a security key."
+                        : "Signs in without a second step; asked to set one up where the organization requires it."
+                    }
+                  >
+                    {member.mfaEnabled ? "Two-step sign-in" : "No second step"}
+                  </span>
+                )}
                 <span className="block truncate text-sm text-zinc-500">
                   {member.email}
                 </span>

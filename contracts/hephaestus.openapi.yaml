@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Hephaestus API
-  version: 0.43.0
+  version: 0.44.0
   description: |
     AI Agent Factory for Aether-os. Source of truth for the Hephaestus HTTP
     contract; Hephaestus and Iris generate their API types from this file.
@@ -891,6 +891,92 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [tasks]
+      operationId: listTaskFeedback
+      x-permission: "`task:read` in the project"
+      description: |
+        People's ratings of the task's result (../docs/outcomes.md,
+        Feedback): `good` or `bad`, each with its optional comment, newest
+        first, and how many of each. One per person; a person who was
+        erased shows as `givenBy: null`.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskFeedbackPage" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/feedback/mine:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [tasks]
+      operationId: getMyTaskFeedback
+      x-permission: "`task:read` in the project; a person's token"
+      description: The caller's own rating of the task; 404 when they haven't given one.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskFeedback" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [tasks]
+      operationId: putMyTaskFeedback
+      x-permission: "`task:read` in the project; a person's token (service accounts can't rate yet)"
+      description: |
+        Rates the task's result, or changes the caller's rating (one per
+        person per task). Only a finished task (`succeeded`, `failed`,
+        `cancelled`): `409 TASK_NOT_FINISHED` otherwise. Publishes
+        `task.feedback-recorded` without the comment, which stays in
+        Hephaestus.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskFeedbackRequest" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "200":
+          description: The rating as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskFeedback" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+    delete:
+      tags: [tasks]
+      operationId: deleteMyTaskFeedback
+      x-permission: "`task:read` in the project; a person's token"
+      description: Withdraws the caller's rating (`task.feedback-withdrawn`); `204` again when there's none.
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "204": { description: Withdrawn }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/organizations/{organizationId}/projects/{projectId}/tasks/{taskId}/budget:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -1747,6 +1833,7 @@ components:
         - TASK_FIELDS_INVALID
         - TASK_DEPENDENCY_INVALID
         - TASK_INVALID_TRANSITION
+        - TASK_NOT_FINISHED
         - TASK_PARENT_FINISHED
         - TASK_REVIEW_ROUNDS_EXHAUSTED
         - TASK_TEMPLATE_ARCHIVED
@@ -3525,6 +3612,44 @@ components:
         uses: { type: integer, minimum: 1, description: How many tool calls returned it. }
         firstUsedAt: { type: string, format: date-time }
         lastUsedAt: { type: string, format: date-time }
+    TaskFeedbackRating:
+      type: string
+      enum: [good, bad]
+    TaskFeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating: { $ref: "#/components/schemas/TaskFeedbackRating" }
+        comment:
+          type: [string, "null"]
+          maxLength: 2000
+          description: What was good or bad about it; kept in Hephaestus only, never in an event.
+    TaskFeedback:
+      type: object
+      additionalProperties: false
+      required: [id, taskId, rating, comment, givenBy, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        taskId: { type: string, format: uuid }
+        rating: { $ref: "#/components/schemas/TaskFeedbackRating" }
+        comment: { type: [string, "null"], maxLength: 2000 }
+        givenBy:
+          type: [string, "null"]
+          description: The person's Pistis `sub`; null once their account was erased.
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TaskFeedbackPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [items, good, bad]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/TaskFeedback" }
+            good: { type: integer, minimum: 0, description: How many rated it good. }
+            bad: { type: integer, minimum: 0, description: How many rated it bad. }
     KnowledgeUsePage:
       allOf:
         - $ref: "#/components/schemas/PageMeta"

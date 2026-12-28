@@ -325,7 +325,13 @@ test('turns the verified email requirement off and on (Settings)', async () => {
 });
 
 test('asks for the organization to be deleted, then keeps it (Settings)', async () => {
-  await page.goto(atlas('/settings'));
+  // Deleting needs a sign-in under 5 minutes old (docs/mfa.md): confirm
+  // it's them first, on Pistis's form, as "Confirm it's you" would.
+  await page.goto(
+    `${config.atlas}/auth/reauthenticate?returnTo=${encodeURIComponent(`/orgs/${organizationId}/settings`)}&maxAge=0`,
+  );
+  await signInAtPistis();
+  await expect(page).toHaveURL(atlas('/settings'));
   const remove = page.getByRole('button', { name: 'Delete this organization' });
   await expect(remove).toBeDisabled();
   await page
