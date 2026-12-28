@@ -12,15 +12,30 @@ import type {
   ConnectGitHubData,
   ConnectGitHubErrors,
   ConnectGitHubResponses,
+  CreateMeetingBotData,
+  CreateMeetingBotErrors,
+  CreateMeetingBotResponses,
   CreateRepositoryData,
   CreateRepositoryErrors,
   CreateRepositoryResponses,
   CreateRepositoryTokenData,
   CreateRepositoryTokenErrors,
   CreateRepositoryTokenResponses,
+  DeleteMeetingBotMediaData,
+  DeleteMeetingBotMediaErrors,
+  DeleteMeetingBotMediaResponses,
   GetInstallationData,
   GetInstallationErrors,
   GetInstallationResponses,
+  GetMeetingBotData,
+  GetMeetingBotErrors,
+  GetMeetingBotMediaData,
+  GetMeetingBotMediaErrors,
+  GetMeetingBotMediaResponses,
+  GetMeetingBotResponses,
+  GetRecallConnectionData,
+  GetRecallConnectionErrors,
+  GetRecallConnectionResponses,
   GetRepositoryBlobData,
   GetRepositoryBlobErrors,
   GetRepositoryBlobResponses,
@@ -34,6 +49,9 @@ import type {
   GithubWebhookData,
   GithubWebhookErrors,
   GithubWebhookResponses,
+  LeaveMeetingBotData,
+  LeaveMeetingBotErrors,
+  LeaveMeetingBotResponses,
   LinkRepositoryData,
   LinkRepositoryErrors,
   LinkRepositoryResponses,
@@ -49,6 +67,15 @@ import type {
   ListRepositoryLinksData,
   ListRepositoryLinksErrors,
   ListRepositoryLinksResponses,
+  RecallWebhookData,
+  RecallWebhookErrors,
+  RecallWebhookResponses,
+  RemoveRecallConnectionData,
+  RemoveRecallConnectionErrors,
+  RemoveRecallConnectionResponses,
+  SetRecallConnectionData,
+  SetRecallConnectionErrors,
+  SetRecallConnectionResponses,
   SyncInstallationData,
   SyncInstallationErrors,
   SyncInstallationResponses,
@@ -74,6 +101,223 @@ export type Options<
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Disconnects Recall.ai: the key and secret are deleted from OpenBao.
+ * Bots already in calls are left to finish; their webhooks are then
+ * refused.
+ *
+ */
+export const removeRecallConnection = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveRecallConnectionData, ThrowOnError>,
+): RequestResult<
+  RemoveRecallConnectionResponses,
+  RemoveRecallConnectionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    RemoveRecallConnectionResponses,
+    RemoveRecallConnectionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-providers/recall',
+    ...options,
+  });
+
+/**
+ * The organization's Recall.ai connection: whether it's connected,
+ * its region, the key's last four characters, and the webhook URL to
+ * give Recall (its dashboard's webhook endpoint). Never the key or the
+ * secret.
+ *
+ */
+export const getRecallConnection = <ThrowOnError extends boolean = false>(
+  options: Options<GetRecallConnectionData, ThrowOnError>,
+): RequestResult<
+  GetRecallConnectionResponses,
+  GetRecallConnectionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetRecallConnectionResponses,
+    GetRecallConnectionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-providers/recall',
+    ...options,
+  });
+
+/**
+ * Connects the organization's Recall.ai account, or replaces its key:
+ * the API key and the webhook signing secret (`whsec_…`, Recall's
+ * dashboard) are written to OpenBao, never to Proxenos's database.
+ * The key is checked with Recall first (`RECALL_KEY_REFUSED` when
+ * Recall refuses it). `If-Match` on the connection's `version` (`0`
+ * when none).
+ *
+ */
+export const setRecallConnection = <ThrowOnError extends boolean = false>(
+  options: Options<SetRecallConnectionData, ThrowOnError>,
+): RequestResult<
+  SetRecallConnectionResponses,
+  SetRecallConnectionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetRecallConnectionResponses,
+    SetRecallConnectionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-providers/recall',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sends a Recall.ai bot into a call. Idempotent on Synaxis's `botId`:
+ * asking again for the same bot answers the one already sent (`200`),
+ * and Recall is asked with the bot's ID as its idempotency key, so a
+ * retried request never sends two. The bot's metadata carries the
+ * organization, meeting and bot IDs, which Recall's webhooks bring
+ * back. `MEETING_PROVIDER_NOT_CONNECTED` without a connection;
+ * `MEETING_PROVIDER_REFUSED` when Recall refuses the request (a link
+ * it can't join); 503 when Recall doesn't answer.
+ *
+ */
+export const createMeetingBot = <ThrowOnError extends boolean = false>(
+  options: Options<CreateMeetingBotData, ThrowOnError>,
+): RequestResult<
+  CreateMeetingBotResponses,
+  CreateMeetingBotErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateMeetingBotResponses,
+    CreateMeetingBotErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-bots',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * A bot by Synaxis's ID, with its status as Recall reports it now
+ * (asked when its webhooks went quiet).
+ *
+ */
+export const getMeetingBot = <ThrowOnError extends boolean = false>(
+  options: Options<GetMeetingBotData, ThrowOnError>,
+): RequestResult<GetMeetingBotResponses, GetMeetingBotErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetMeetingBotResponses,
+    GetMeetingBotErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}',
+    ...options,
+  });
+
+/**
+ * Tells the bot to leave its call (one that already left is fine).
+ */
+export const leaveMeetingBot = <ThrowOnError extends boolean = false>(
+  options: Options<LeaveMeetingBotData, ThrowOnError>,
+): RequestResult<
+  LeaveMeetingBotResponses,
+  LeaveMeetingBotErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    LeaveMeetingBotResponses,
+    LeaveMeetingBotErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}/leave',
+    ...options,
+  });
+
+/**
+ * Deletes the bot's media at Recall, once Synaxis has its own copy.
+ */
+export const deleteMeetingBotMedia = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteMeetingBotMediaData, ThrowOnError>,
+): RequestResult<
+  DeleteMeetingBotMediaResponses,
+  DeleteMeetingBotMediaErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteMeetingBotMediaResponses,
+    DeleteMeetingBotMediaErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}/media',
+    ...options,
+  });
+
+/**
+ * Download links for what the bot recorded (Recall's own, expiring):
+ * the mixed video and audio, the transcript and the participants'
+ * joins and leaves, each when there is one. Synaxis downloads them
+ * once and keeps them in Loculus; the links aren't stored anywhere.
+ *
+ */
+export const getMeetingBotMedia = <ThrowOnError extends boolean = false>(
+  options: Options<GetMeetingBotMediaData, ThrowOnError>,
+): RequestResult<
+  GetMeetingBotMediaResponses,
+  GetMeetingBotMediaErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetMeetingBotMediaResponses,
+    GetMeetingBotMediaErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}/media',
+    ...options,
+  });
+
+/**
+ * Recall.ai's webhooks for one organization (the URL its connection
+ * shows). Verified as Svix signs them (`webhook-id`,
+ * `webhook-timestamp`, `webhook-signature`, or the same headers with
+ * `svix-`; at most five minutes old), refused otherwise (`401`). A
+ * delivery is handled once (its ID). Bot status changes of a bot
+ * Synaxis sent publish `meeting-bot.status-changed`, and `bot.done`
+ * also `meeting-bot.media-ready`; anything else is acknowledged.
+ *
+ */
+export const recallWebhook = <ThrowOnError extends boolean = false>(
+  options: Options<RecallWebhookData, ThrowOnError>,
+): RequestResult<RecallWebhookResponses, RecallWebhookErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    RecallWebhookResponses,
+    RecallWebhookErrors,
+    ThrowOnError
+  >({
+    url: '/v1/webhooks/recall/{organizationId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
 
 /**
  * Starts connecting the GitHub App: a single-use `state` (10 minutes)

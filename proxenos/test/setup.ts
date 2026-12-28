@@ -6,6 +6,7 @@ import { initializeTransactions } from '@aether-os/krepis';
 
 import { APP_ID } from './fake-github.js';
 import { github } from './github.js';
+import { recall } from './fake-recall.js';
 
 // Every test app connects to the run's Postgres container.
 process.env.DATABASE_URL = inject('databaseUrl');
@@ -27,6 +28,9 @@ process.env.GITHUB_APP_SLUG = 'aether-os-test';
 process.env.GITHUB_CLIENT_ID = 'Iv1.test';
 process.env.GITHUB_URL = github.url;
 process.env.GITHUB_API_URL = `${github.url}/api/v3`;
+// A Recall.ai in the test process, for this file's tests.
+process.env.RECALL_API_URL = recall.url;
+process.env.PROXENOS_PUBLIC_URL = 'https://proxenos.test';
 // The secret store is faked (test/app.ts); these only satisfy validation.
 process.env.OPENBAO_ADDR = 'http://openbao.invalid';
 process.env.OPENBAO_TOKEN = 'not-used';

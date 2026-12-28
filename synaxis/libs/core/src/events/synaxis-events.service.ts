@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 
 import { DomainEvents, type DomainEvent } from '@aether-os/krepis';
 
-import type { SynaxisEventPayloads, SynaxisEventType } from './synaxis-events.js';
+import type {
+  SynaxisEventPayloads,
+  SynaxisEventType,
+} from './synaxis-events.js';
 
 export interface SynaxisEvent<T extends SynaxisEventType> {
   eventType: T;

@@ -60,6 +60,15 @@
       "compilerOptions": {
         "tsConfigPath": "libs/webhooks/tsconfig.lib.json"
       }
+    },
+    "meeting-bots": {
+      "type": "library",
+      "root": "libs/meeting-bots",
+      "entryFile": "index",
+      "sourceRoot": "libs/meeting-bots/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/meeting-bots/tsconfig.lib.json"
+      }
     }
   }
 }

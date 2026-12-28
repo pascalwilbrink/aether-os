@@ -6,13 +6,113 @@ export type ClientOptions = {
 
 export type Problem = CommonOpenapiProblem;
 
-export type DomainErrorCode = 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'INSTALLATION_NOT_ACTIVE' | 'REPOSITORY_UNAVAILABLE' | 'REPOSITORY_ALREADY_LINKED' | 'REPOSITORY_BLOB_TOO_LARGE' | 'INSTALLATION_NOT_ORGANIZATION' | 'GITHUB_PERMISSION_MISSING' | 'REPOSITORY_NAME_TAKEN' | 'REPOSITORY_NOT_COVERED' | 'IDEMPOTENCY_KEY_REUSED';
+export type DomainErrorCode = 'ORGANIZATION_SUSPENDED' | 'PROJECT_ARCHIVED' | 'INSTALLATION_NOT_ACTIVE' | 'REPOSITORY_UNAVAILABLE' | 'REPOSITORY_ALREADY_LINKED' | 'REPOSITORY_BLOB_TOO_LARGE' | 'INSTALLATION_NOT_ORGANIZATION' | 'GITHUB_PERMISSION_MISSING' | 'REPOSITORY_NAME_TAKEN' | 'REPOSITORY_NOT_COVERED' | 'IDEMPOTENCY_KEY_REUSED' | 'MEETING_PROVIDER_NOT_CONNECTED' | 'MEETING_PROVIDER_REFUSED' | 'RECALL_KEY_REFUSED';
 
 /**
  * Problem details for a business-rule violation.
  */
 export type DomainProblem = CommonOpenapiProblem & {
     code: DomainErrorCode;
+};
+
+/**
+ * Where the Recall.ai account lives (`https://<region>.recall.ai`).
+ */
+export type RecallRegion = 'us-east-1' | 'us-west-2' | 'eu-central-1' | 'ap-northeast-1';
+
+export type RecallConnectionRequest = {
+    region: RecallRegion;
+    apiKey: string;
+    /**
+     * Recall's webhook signing secret (`whsec_…`).
+     */
+    webhookSecret: string;
+};
+
+export type RecallConnection = {
+    organizationId: string;
+    provider: 'recall';
+    connected: boolean;
+    region: RecallRegion | null;
+    /**
+     * The key's last four characters.
+     */
+    keyHint: string | null;
+    /**
+     * Where Recall sends this organization's webhooks.
+     */
+    webhookUrl: string;
+    connectedBy: string | null;
+    connectedAt: string | null;
+    /**
+     * 0 when never connected.
+     */
+    version: number;
+};
+
+export type MeetingBotCapability = 'record_audio' | 'record_video' | 'transcribe';
+
+export type MeetingBotRequest = {
+    /**
+     * Synaxis's bot.
+     */
+    botId: string;
+    meetingId: string;
+    meetingUrl: string;
+    botName: string;
+    /**
+     * When to join (Recall schedules it); at once when null or past.
+     */
+    joinAt?: string | null;
+    capabilities: Array<MeetingBotCapability>;
+};
+
+/**
+ * Recall's status in Aether-os's words: `requested` (Recall took it),
+ * `joining`, `waiting_room`, `in_call` (recording or not), `call_ended`,
+ * `done` (its media is ready), `failed` (Recall's `fatal`, or recording
+ * refused).
+ *
+ */
+export type MeetingBotStatus = 'requested' | 'joining' | 'waiting_room' | 'in_call' | 'call_ended' | 'done' | 'failed';
+
+export type MeetingBot = {
+    botId: string;
+    meetingId: string;
+    provider: 'recall';
+    providerBotId: string;
+    status: MeetingBotStatus;
+    /**
+     * Recall's own status code.
+     */
+    code: string | null;
+    /**
+     * Recall's reason, e.g. `timeout_exceeded_waiting_room`.
+     */
+    subCode: string | null;
+    updatedAt: string;
+};
+
+export type MeetingBotMediaLink = {
+    url: string;
+    /**
+     * `mp4`, `mp3`, `json`.
+     */
+    format: string;
+    expiresAt: string | null;
+};
+
+export type MeetingBotMedia = {
+    video: MeetingBotMediaLink | null;
+    audio: MeetingBotMediaLink | null;
+    /**
+     * Recall's transcript as JSON: a list of `{ participant: { id, name, email? }, words: [{ text, start_timestamp: { relative }, end_timestamp: { relative } }] }`.
+     */
+    transcript: MeetingBotMediaLink | null;
+    /**
+     * Joins and leaves as JSON: a list of `{ action: join | leave, participant: { id, name, email? }, timestamp: { absolute } }`.
+     */
+    participantEvents: MeetingBotMediaLink | null;
 };
 
 export type Timestamp = string;
@@ -288,6 +388,11 @@ export type InstallationId = string;
 export type LinkId = string;
 
 /**
+ * Synaxis's bot ID.
+ */
+export type BotId = string;
+
+/**
  * Page size.
  */
 export type Limit = number;
@@ -301,6 +406,15 @@ export type Limit = number;
 export type Cursor = string;
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type IfMatch = string;
+
+/**
  * Opaque cursor from the previous page's `nextCursor`; leave it out for
  * the first page. A cursor only works with the filters it was made with
  * (otherwise `400 INVALID_CURSOR`).
@@ -309,9 +423,554 @@ export type Cursor = string;
 export type CommonOpenapiCursor = string;
 
 /**
+ * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+ * or a bare `3` too, `*` for any). The change is refused with
+ * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+ * out to skip the check (`docs/api.md`, Optimistic concurrency).
+ *
+ */
+export type CommonOpenapiIfMatch = string;
+
+/**
  * Page size.
  */
 export type CommonOpenapiLimit = number;
+
+export type RemoveRecallConnectionData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-providers/recall';
+};
+
+export type RemoveRecallConnectionErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type RemoveRecallConnectionError = RemoveRecallConnectionErrors[keyof RemoveRecallConnectionErrors];
+
+export type RemoveRecallConnectionResponses = {
+    /**
+     * Disconnected (or never connected).
+     */
+    204: void;
+};
+
+export type RemoveRecallConnectionResponse = RemoveRecallConnectionResponses[keyof RemoveRecallConnectionResponses];
+
+export type GetRecallConnectionData = {
+    body?: never;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-providers/recall';
+};
+
+export type GetRecallConnectionErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+};
+
+export type GetRecallConnectionError = GetRecallConnectionErrors[keyof GetRecallConnectionErrors];
+
+export type GetRecallConnectionResponses = {
+    /**
+     * OK
+     */
+    200: RecallConnection;
+};
+
+export type GetRecallConnectionResponse = GetRecallConnectionResponses[keyof GetRecallConnectionResponses];
+
+export type SetRecallConnectionData = {
+    body: RecallConnectionRequest;
+    headers?: {
+        /**
+         * The resource's `version` as read, its `ETag` (`"3"`; a weak `W/"3"`
+         * or a bare `3` too, `*` for any). The change is refused with
+         * `412 VERSION_MISMATCH` when the resource has changed since; leave it
+         * out to skip the check (`docs/api.md`, Optimistic concurrency).
+         *
+         */
+        'If-Match'?: string;
+    };
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-providers/recall';
+};
+
+export type SetRecallConnectionErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `VERSION_MISMATCH`: `If-Match` doesn't name the resource's current
+     * `version`; someone changed it since it was read. Read it again and
+     * retry.
+     *
+     */
+    412: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type SetRecallConnectionError = SetRecallConnectionErrors[keyof SetRecallConnectionErrors];
+
+export type SetRecallConnectionResponses = {
+    /**
+     * The connection
+     */
+    200: RecallConnection;
+};
+
+export type SetRecallConnectionResponse = SetRecallConnectionResponses[keyof SetRecallConnectionResponses];
+
+export type CreateMeetingBotData = {
+    body: MeetingBotRequest;
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-bots';
+};
+
+export type CreateMeetingBotErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type CreateMeetingBotError = CreateMeetingBotErrors[keyof CreateMeetingBotErrors];
+
+export type CreateMeetingBotResponses = {
+    /**
+     * Already sent
+     */
+    200: MeetingBot;
+    /**
+     * Sent
+     */
+    201: MeetingBot;
+};
+
+export type CreateMeetingBotResponse = CreateMeetingBotResponses[keyof CreateMeetingBotResponses];
+
+export type GetMeetingBotData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        /**
+         * Synaxis's bot ID.
+         */
+        botId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}';
+};
+
+export type GetMeetingBotErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type GetMeetingBotError = GetMeetingBotErrors[keyof GetMeetingBotErrors];
+
+export type GetMeetingBotResponses = {
+    /**
+     * OK
+     */
+    200: MeetingBot;
+};
+
+export type GetMeetingBotResponse = GetMeetingBotResponses[keyof GetMeetingBotResponses];
+
+export type LeaveMeetingBotData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        /**
+         * Synaxis's bot ID.
+         */
+        botId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}/leave';
+};
+
+export type LeaveMeetingBotErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type LeaveMeetingBotError = LeaveMeetingBotErrors[keyof LeaveMeetingBotErrors];
+
+export type LeaveMeetingBotResponses = {
+    /**
+     * Told to leave.
+     */
+    204: void;
+};
+
+export type LeaveMeetingBotResponse = LeaveMeetingBotResponses[keyof LeaveMeetingBotResponses];
+
+export type DeleteMeetingBotMediaData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        /**
+         * Synaxis's bot ID.
+         */
+        botId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}/media';
+};
+
+export type DeleteMeetingBotMediaErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type DeleteMeetingBotMediaError = DeleteMeetingBotMediaErrors[keyof DeleteMeetingBotMediaErrors];
+
+export type DeleteMeetingBotMediaResponses = {
+    /**
+     * Deleted (or already gone).
+     */
+    204: void;
+};
+
+export type DeleteMeetingBotMediaResponse = DeleteMeetingBotMediaResponses[keyof DeleteMeetingBotMediaResponses];
+
+export type GetMeetingBotMediaData = {
+    body?: never;
+    path: {
+        organizationId: string;
+        /**
+         * Synaxis's bot ID.
+         */
+        botId: string;
+    };
+    query?: never;
+    url: '/v1/organizations/{organizationId}/meeting-bots/{botId}/media';
+};
+
+export type GetMeetingBotMediaErrors = {
+    /**
+     * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+     * `INVALID_CURSOR`.
+     *
+     */
+    400: CommonOpenapiProblem;
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `FORBIDDEN`: the token is valid but lacks the permission
+     * (`x-permission` on the operation). Another organization's resources
+     * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+     * Polis revoked or changed its principal's access in the
+     * organization; get a fresh token and try again.
+     *
+     */
+    403: CommonOpenapiProblem;
+    /**
+     * `NOT_FOUND`: the resource doesn't exist.
+     */
+    404: CommonOpenapiProblem;
+    /**
+     * A business rule forbids this (409, with a `DomainErrorCode`).
+     */
+    409: DomainProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type GetMeetingBotMediaError = GetMeetingBotMediaErrors[keyof GetMeetingBotMediaErrors];
+
+export type GetMeetingBotMediaResponses = {
+    /**
+     * OK
+     */
+    200: MeetingBotMedia;
+};
+
+export type GetMeetingBotMediaResponse = GetMeetingBotMediaResponses[keyof GetMeetingBotMediaResponses];
+
+export type RecallWebhookData = {
+    body: {
+        [key: string]: unknown;
+    };
+    headers?: {
+        'webhook-id'?: string;
+        'webhook-timestamp'?: string;
+        'webhook-signature'?: string;
+        'svix-id'?: string;
+        'svix-timestamp'?: string;
+        'svix-signature'?: string;
+    };
+    path: {
+        organizationId: string;
+    };
+    query?: never;
+    url: '/v1/webhooks/recall/{organizationId}';
+};
+
+export type RecallWebhookErrors = {
+    /**
+     * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+     * access token (signature, issuer, audience, expiry).
+     *
+     */
+    401: CommonOpenapiProblem;
+    /**
+     * `RATE_LIMITED`: past one of the operation's rate limits
+     * (`docs/api.md`, Rate limiting). Try again after `Retry-After`.
+     *
+     */
+    429: CommonOpenapiProblem;
+    /**
+     * `UNAVAILABLE`: a service this request depends on can't be reached
+     * right now. Safe to retry, after `Retry-After`.
+     *
+     */
+    503: CommonOpenapiProblem;
+};
+
+export type RecallWebhookError = RecallWebhookErrors[keyof RecallWebhookErrors];
+
+export type RecallWebhookResponses = {
+    /**
+     * Accepted (or already received).
+     */
+    202: unknown;
+};
 
 export type ConnectGitHubData = {
     body: GitHubConnectRequest;

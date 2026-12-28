@@ -15,7 +15,11 @@ export type DomainErrorCode =
   | 'MEETING_EXTERNAL_NOT_ALLOWED'
   | 'MEETING_PARTICIPANT_INVALID'
   | 'MEETING_CHANNEL_INVALID'
-  | 'MEETING_LIMIT';
+  | 'MEETING_LIMIT'
+  | 'MEETING_PROVIDER_UNAVAILABLE'
+  | 'BOT_ALREADY_ACTIVE'
+  | 'RECORDING_NOT_AVAILABLE'
+  | 'SPEAKER_PARTICIPANT_INVALID';
 
 /**
  * Problem details for a business-rule violation.
@@ -143,6 +147,10 @@ export type Meeting = {
   retention: Retention;
   participants: Array<Participant>;
   channels: Array<Channel>;
+  /**
+   * The bots sent into its calls, newest first.
+   */
+  bots: Array<Bot>;
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -265,6 +273,174 @@ export type MeetingSettings = {
   version: number;
 };
 
+export type BotCapability = 'record_audio' | 'record_video' | 'transcribe';
+
+export type BotStatus =
+  | 'requested'
+  | 'dispatching'
+  | 'joining'
+  | 'waiting_room'
+  | 'in_call'
+  | 'left'
+  | 'failed'
+  | 'cancelled';
+
+export type BotFailureReason =
+  | 'not_admitted'
+  | 'meeting_not_found'
+  | 'provider_refused'
+  | 'provider_unavailable'
+  | 'timeout'
+  | 'removed';
+
+export type BotRequest = {
+  /**
+   * An `external_call` channel of the meeting.
+   */
+  channelId: string;
+  /**
+   * What it's asked to do; what the meeting's retention allows by default.
+   */
+  capabilities?: Array<BotCapability>;
+};
+
+export type Bot = {
+  id: string;
+  meetingId: string;
+  channelId: string;
+  purpose: 'notes';
+  capabilities: Array<BotCapability>;
+  /**
+   * What people see it called in the call.
+   */
+  displayName: string;
+  provider: 'recall' | null;
+  status: BotStatus;
+  failure: null | {
+    reason: BotFailureReason;
+    detail: string | null;
+  };
+  statusSince: Timestamp;
+  createdBy: string;
+  createdAt: Timestamp;
+  version: Version;
+};
+
+export type BotList = {
+  items: Array<Bot>;
+};
+
+export type Attendance = {
+  id: string;
+  channelId: string;
+  participantId: string | null;
+  /**
+   * Who the provider saw (its participant ID).
+   */
+  speakerKey: string;
+  /**
+   * The name the call showed (untrusted).
+   */
+  name: string;
+  action: 'joined' | 'left';
+  at: Timestamp;
+};
+
+export type AttendancePage = {
+  items: Array<Attendance>;
+  nextCursor: NextCursor;
+};
+
+export type RecordingStatus = 'processing' | 'available' | 'failed' | 'deleted';
+
+export type Recording = {
+  id: string;
+  meetingId: string;
+  channelId: string;
+  botId: string | null;
+  medium: 'audio' | 'video';
+  format: string | null;
+  provider: string;
+  status: RecordingStatus;
+  /**
+   * Why it couldn't be kept.
+   */
+  failure: string | null;
+  sizeBytes: number | null;
+  sha256: string | null;
+  createdAt: Timestamp;
+  version: Version;
+};
+
+export type RecordingList = {
+  items: Array<Recording>;
+};
+
+export type DownloadLink = {
+  url: string;
+  expiresAt: Timestamp;
+};
+
+export type Speaker = {
+  speakerKey: string;
+  /**
+   * The name the provider heard (untrusted).
+   */
+  label: string;
+  participantId: string | null;
+  /**
+   * `identity` (an address matched a participant's), or the `sub` of who mapped it.
+   */
+  mappedBy: string | null;
+  /**
+   * A participant with the same name, suggested and never set by itself.
+   */
+  suggestedParticipantId: string | null;
+};
+
+export type Transcript = {
+  id: string;
+  meetingId: string;
+  channelId: string;
+  botId: string | null;
+  kind: 'live' | 'final';
+  provider: string;
+  language: string | null;
+  status: 'processing' | 'final' | 'failed';
+  /**
+   * The channel's current final transcript.
+   */
+  current: boolean;
+  segmentCount: number;
+  speakers: Array<Speaker>;
+  createdAt: Timestamp;
+  version: Version;
+};
+
+export type TranscriptList = {
+  items: Array<Transcript>;
+};
+
+export type Segment = {
+  ordinal: number;
+  speakerKey: string | null;
+  startMs: number;
+  endMs: number;
+  text: string;
+};
+
+export type SegmentPage = {
+  items: Array<Segment>;
+  /**
+   * The `after` for the next page; null at the end.
+   */
+  nextAfter: number | null;
+};
+
+export type SpeakerMappingRequest = {
+  participantId: string | null;
+};
+
 /**
  * Pass as `cursor` to get the next page; `null` on the last page.
  */
@@ -340,6 +516,14 @@ export type ParticipantId = string;
 
 export type ChannelId = string;
 
+export type BotId = string;
+
+export type RecordingId = string;
+
+export type TranscriptId = string;
+
+export type IdempotencyKey = string;
+
 /**
  * Page size.
  */
@@ -383,6 +567,684 @@ export type CommonOpenapiIfMatch = string;
  * Page size.
  */
 export type CommonOpenapiLimit = number;
+
+export type ListMeetingBotsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/bots';
+};
+
+export type ListMeetingBotsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListMeetingBotsError =
+  ListMeetingBotsErrors[keyof ListMeetingBotsErrors];
+
+export type ListMeetingBotsResponses = {
+  /**
+   * OK
+   */
+  200: BotList;
+};
+
+export type ListMeetingBotsResponse =
+  ListMeetingBotsResponses[keyof ListMeetingBotsResponses];
+
+export type SendMeetingBotData = {
+  body: BotRequest;
+  headers: {
+    'Idempotency-Key': string;
+  };
+  path: {
+    organizationId: string;
+    meetingId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/bots';
+};
+
+export type SendMeetingBotErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type SendMeetingBotError =
+  SendMeetingBotErrors[keyof SendMeetingBotErrors];
+
+export type SendMeetingBotResponses = {
+  /**
+   * Requested
+   */
+  202: Bot;
+};
+
+export type SendMeetingBotResponse =
+  SendMeetingBotResponses[keyof SendMeetingBotResponses];
+
+export type LeaveMeetingBotData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    botId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/bots/{botId}/leave';
+};
+
+export type LeaveMeetingBotErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type LeaveMeetingBotError =
+  LeaveMeetingBotErrors[keyof LeaveMeetingBotErrors];
+
+export type LeaveMeetingBotResponses = {
+  /**
+   * The bot
+   */
+  200: Bot;
+};
+
+export type LeaveMeetingBotResponse =
+  LeaveMeetingBotResponses[keyof LeaveMeetingBotResponses];
+
+export type ListMeetingAttendanceData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+  };
+  query?: {
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/attendance';
+};
+
+export type ListMeetingAttendanceErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListMeetingAttendanceError =
+  ListMeetingAttendanceErrors[keyof ListMeetingAttendanceErrors];
+
+export type ListMeetingAttendanceResponses = {
+  /**
+   * OK
+   */
+  200: AttendancePage;
+};
+
+export type ListMeetingAttendanceResponse =
+  ListMeetingAttendanceResponses[keyof ListMeetingAttendanceResponses];
+
+export type ListMeetingRecordingsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/recordings';
+};
+
+export type ListMeetingRecordingsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListMeetingRecordingsError =
+  ListMeetingRecordingsErrors[keyof ListMeetingRecordingsErrors];
+
+export type ListMeetingRecordingsResponses = {
+  /**
+   * OK
+   */
+  200: RecordingList;
+};
+
+export type ListMeetingRecordingsResponse =
+  ListMeetingRecordingsResponses[keyof ListMeetingRecordingsResponses];
+
+export type DeleteMeetingRecordingData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    recordingId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/recordings/{recordingId}';
+};
+
+export type DeleteMeetingRecordingErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeleteMeetingRecordingError =
+  DeleteMeetingRecordingErrors[keyof DeleteMeetingRecordingErrors];
+
+export type DeleteMeetingRecordingResponses = {
+  /**
+   * The recording
+   */
+  200: Recording;
+};
+
+export type DeleteMeetingRecordingResponse =
+  DeleteMeetingRecordingResponses[keyof DeleteMeetingRecordingResponses];
+
+export type DownloadMeetingRecordingData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    recordingId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/recordings/{recordingId}/download';
+};
+
+export type DownloadMeetingRecordingErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DownloadMeetingRecordingError =
+  DownloadMeetingRecordingErrors[keyof DownloadMeetingRecordingErrors];
+
+export type DownloadMeetingRecordingResponses = {
+  /**
+   * The link
+   */
+  200: DownloadLink;
+};
+
+export type DownloadMeetingRecordingResponse =
+  DownloadMeetingRecordingResponses[keyof DownloadMeetingRecordingResponses];
+
+export type ListMeetingTranscriptsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts';
+};
+
+export type ListMeetingTranscriptsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListMeetingTranscriptsError =
+  ListMeetingTranscriptsErrors[keyof ListMeetingTranscriptsErrors];
+
+export type ListMeetingTranscriptsResponses = {
+  /**
+   * OK
+   */
+  200: TranscriptList;
+};
+
+export type ListMeetingTranscriptsResponse =
+  ListMeetingTranscriptsResponses[keyof ListMeetingTranscriptsResponses];
+
+export type GetMeetingTranscriptData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    transcriptId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}';
+};
+
+export type GetMeetingTranscriptErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetMeetingTranscriptError =
+  GetMeetingTranscriptErrors[keyof GetMeetingTranscriptErrors];
+
+export type GetMeetingTranscriptResponses = {
+  /**
+   * OK
+   */
+  200: Transcript;
+};
+
+export type GetMeetingTranscriptResponse =
+  GetMeetingTranscriptResponses[keyof GetMeetingTranscriptResponses];
+
+export type ListTranscriptSegmentsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    transcriptId: string;
+  };
+  query?: {
+    after?: number;
+    limit?: number;
+  };
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/segments';
+};
+
+export type ListTranscriptSegmentsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListTranscriptSegmentsError =
+  ListTranscriptSegmentsErrors[keyof ListTranscriptSegmentsErrors];
+
+export type ListTranscriptSegmentsResponses = {
+  /**
+   * OK
+   */
+  200: SegmentPage;
+};
+
+export type ListTranscriptSegmentsResponse =
+  ListTranscriptSegmentsResponses[keyof ListTranscriptSegmentsResponses];
+
+export type MapTranscriptSpeakerData = {
+  body: SpeakerMappingRequest;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    transcriptId: string;
+    speakerKey: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/speakers/{speakerKey}';
+};
+
+export type MapTranscriptSpeakerErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+};
+
+export type MapTranscriptSpeakerError =
+  MapTranscriptSpeakerErrors[keyof MapTranscriptSpeakerErrors];
+
+export type MapTranscriptSpeakerResponses = {
+  /**
+   * The transcript
+   */
+  200: Transcript;
+};
+
+export type MapTranscriptSpeakerResponse =
+  MapTranscriptSpeakerResponses[keyof MapTranscriptSpeakerResponses];
+
+export type DownloadMeetingTranscriptData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    meetingId: string;
+    transcriptId: string;
+  };
+  query?: {
+    format?: 'json' | 'markdown';
+  };
+  url: '/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/download';
+};
+
+export type DownloadMeetingTranscriptErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type DownloadMeetingTranscriptError =
+  DownloadMeetingTranscriptErrors[keyof DownloadMeetingTranscriptErrors];
+
+export type DownloadMeetingTranscriptResponses = {
+  /**
+   * The file
+   */
+  200: {
+    [key: string]: unknown;
+  };
+};
+
+export type DownloadMeetingTranscriptResponse =
+  DownloadMeetingTranscriptResponses[keyof DownloadMeetingTranscriptResponses];
 
 export type ListMeetingsData = {
   body?: never;

@@ -23,6 +23,7 @@ export type AuditService =
   | 'proxenos'
   | 'pylon'
   | 'seshat'
+  | 'synaxis'
   | 'themis';
 
 /**

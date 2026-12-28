@@ -4,6 +4,269 @@
  */
 
 export interface paths {
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        /** @description The bots sent into the meeting's calls, newest first. */
+        get: operations["listMeetingBots"];
+        put?: never;
+        /**
+         * @description Sends a notes bot into one of the meeting's calls (`202`: it's
+         *     `requested`, and a dispatcher asks the provider two minutes before
+         *     the scheduled start, or at once). It joins under the organization's
+         *     bot name and says it's recording. What it's asked to do
+         *     (`capabilities`, by default what the meeting's retention allows:
+         *     always `transcribe`, `record_audio` from `audio`, `record_video`
+         *     from `video`) never exceeds the meeting's retention
+         *     (`MEETING_RETENTION_EXCEEDED`). One active notes bot per call
+         *     (`BOT_ALREADY_ACTIVE`); not for an ended or cancelled meeting
+         *     (`MEETING_CLOSED`); the call must be one of the meeting's
+         *     `external_call` channels that isn't ended (`MEETING_CHANNEL_INVALID`).
+         *     Without a provider connected for the organization (Proxenos's
+         *     Recall.ai connection), `MEETING_PROVIDER_UNAVAILABLE`.
+         *     `Idempotency-Key` required: the same key answers the same bot.
+         */
+        post: operations["sendMeetingBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/bots/{botId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Calls a bot back: one not dispatched yet is `cancelled`; one in a
+         *     call is told to leave (it's `left` once the provider says so, and
+         *     what it recorded is still kept). A finished one is answered as it is.
+         */
+        post: operations["leaveMeetingBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description Who joined and left the meeting's calls and when, oldest first, as
+         *     a bot saw it: each entry with the participant it was matched to
+         *     (by email address only), or none.
+         */
+        get: operations["listMeetingAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        /** @description The meeting's recordings (audio, video), newest first, deleted ones included. */
+        get: operations["listMeetingRecordings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/recordings/{recordingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                recordingId: components["parameters"]["RecordingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a recording's file; the recording stays, `deleted`. */
+        delete: operations["deleteMeetingRecording"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/recordings/{recordingId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                recordingId: components["parameters"]["RecordingId"];
+            };
+            cookie?: never;
+        };
+        /** @description A fresh signed download link for an `available` recording (Loculus), never stored. */
+        get: operations["downloadMeetingRecording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        /** @description The meeting's transcripts, newest first, each with its speakers. */
+        get: operations["listMeetingTranscripts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+            };
+            cookie?: never;
+        };
+        /** @description A transcript and its speakers (segments are read with `…/segments`). */
+        get: operations["getMeetingTranscript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description A transcript's segments in order, after the given `ordinal` (from
+         *     the start without one). What was said is untrusted text.
+         */
+        get: operations["listTranscriptSegments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/speakers/{speakerKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+                speakerKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Maps a speaker to one of the meeting's participants (or unmaps it,
+         *     `participantId: null`). Changes no segment; a participant of
+         *     another meeting, or a removed one, is `SPEAKER_PARTICIPANT_INVALID`.
+         */
+        put: operations["mapTranscriptSpeaker"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/meetings/{meetingId}/transcripts/{transcriptId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The whole transcript as a file: JSON (the transcript, its speakers
+         *     and segments) or Markdown (who said what, with times), with the
+         *     speakers' mapped names as they are now.
+         */
+        get: operations["downloadMeetingTranscript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/meetings": {
         parameters: {
             query?: never;
@@ -284,7 +547,7 @@ export interface components {
             errors: components["schemas"]["ProblemFieldError"][];
         };
         /** @enum {string} */
-        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT";
+        DomainErrorCode: "ORGANIZATION_SUSPENDED" | "PROJECT_ARCHIVED" | "MEETING_INVALID_TRANSITION" | "MEETING_CLOSED" | "MEETING_RETENTION_EXCEEDED" | "MEETING_EXTERNAL_NOT_ALLOWED" | "MEETING_PARTICIPANT_INVALID" | "MEETING_CHANNEL_INVALID" | "MEETING_LIMIT" | "MEETING_PROVIDER_UNAVAILABLE" | "BOT_ALREADY_ACTIVE" | "RECORDING_NOT_AVAILABLE" | "SPEAKER_PARTICIPANT_INVALID";
         /** @description Problem details for a business-rule violation. */
         DomainProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DomainErrorCode"];
@@ -405,6 +668,8 @@ export interface components {
             retention: components["schemas"]["Retention"];
             participants: components["schemas"]["Participant"][];
             channels: components["schemas"]["Channel"][];
+            /** @description The bots sent into its calls, newest first. */
+            bots: components["schemas"]["Bot"][];
             createdBy: string;
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
@@ -525,8 +790,153 @@ export interface components {
             /** @description 0 for the defaults, never changed. */
             version: number;
         };
-        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
-        NextCursor: string | null;
+        /** @enum {string} */
+        BotCapability: "record_audio" | "record_video" | "transcribe";
+        /** @enum {string} */
+        BotStatus: "requested" | "dispatching" | "joining" | "waiting_room" | "in_call" | "left" | "failed" | "cancelled";
+        /** @enum {string} */
+        BotFailureReason: "not_admitted" | "meeting_not_found" | "provider_refused" | "provider_unavailable" | "timeout" | "removed";
+        BotRequest: {
+            /**
+             * Format: uuid
+             * @description An `external_call` channel of the meeting.
+             */
+            channelId: string;
+            /** @description What it's asked to do; what the meeting's retention allows by default. */
+            capabilities?: components["schemas"]["BotCapability"][];
+        };
+        Bot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            channelId: string;
+            /** @enum {string} */
+            purpose: "notes";
+            capabilities: components["schemas"]["BotCapability"][];
+            /** @description What people see it called in the call. */
+            displayName: string;
+            /** @enum {string|null} */
+            provider: "recall" | null;
+            status: components["schemas"]["BotStatus"];
+            failure: null | {
+                reason: components["schemas"]["BotFailureReason"];
+                detail: string | null;
+            };
+            statusSince: components["schemas"]["Timestamp"];
+            createdBy: string;
+            createdAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        BotList: {
+            items: components["schemas"]["Bot"][];
+        };
+        Attendance: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            participantId: string | null;
+            /** @description Who the provider saw (its participant ID). */
+            speakerKey: string;
+            /** @description The name the call showed (untrusted). */
+            name: string;
+            /** @enum {string} */
+            action: "joined" | "left";
+            at: components["schemas"]["Timestamp"];
+        };
+        AttendancePage: {
+            items: components["schemas"]["Attendance"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /** @enum {string} */
+        RecordingStatus: "processing" | "available" | "failed" | "deleted";
+        Recording: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            botId: string | null;
+            /** @enum {string} */
+            medium: "audio" | "video";
+            format: string | null;
+            provider: string;
+            status: components["schemas"]["RecordingStatus"];
+            /** @description Why it couldn't be kept. */
+            failure: string | null;
+            sizeBytes: number | null;
+            sha256: string | null;
+            createdAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        RecordingList: {
+            items: components["schemas"]["Recording"][];
+        };
+        DownloadLink: {
+            /** Format: uri */
+            url: string;
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        Speaker: {
+            speakerKey: string;
+            /** @description The name the provider heard (untrusted). */
+            label: string;
+            /** Format: uuid */
+            participantId: string | null;
+            /** @description `identity` (an address matched a participant's), or the `sub` of who mapped it. */
+            mappedBy: string | null;
+            /**
+             * Format: uuid
+             * @description A participant with the same name, suggested and never set by itself.
+             */
+            suggestedParticipantId: string | null;
+        };
+        Transcript: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            botId: string | null;
+            /** @enum {string} */
+            kind: "live" | "final";
+            provider: string;
+            language: string | null;
+            /** @enum {string} */
+            status: "processing" | "final" | "failed";
+            /** @description The channel's current final transcript. */
+            current: boolean;
+            segmentCount: number;
+            speakers: components["schemas"]["Speaker"][];
+            createdAt: components["schemas"]["Timestamp"];
+            version: components["schemas"]["Version"];
+        };
+        TranscriptList: {
+            items: components["schemas"]["Transcript"][];
+        };
+        Segment: {
+            ordinal: number;
+            speakerKey: string | null;
+            startMs: number;
+            endMs: number;
+            text: string;
+        };
+        SegmentPage: {
+            items: components["schemas"]["Segment"][];
+            /** @description The `after` for the next page; null at the end. */
+            nextAfter: number | null;
+        };
+        SpeakerMappingRequest: {
+            /** Format: uuid */
+            participantId: string | null;
+        };
         /** @description One invalid input. Exactly one of `pointer` and `parameter` is set. */
         ProblemFieldError: {
             /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/name`. */
@@ -537,6 +947,8 @@ export interface components {
             code: "REQUIRED" | "UNKNOWN_FIELD" | "INVALID";
             detail: string;
         };
+        /** @description Pass as `cursor` to get the next page; `null` on the last page. */
+        NextCursor: string | null;
     };
     responses: {
         /**
@@ -634,6 +1046,10 @@ export interface components {
         MeetingId: string;
         ParticipantId: string;
         ChannelId: string;
+        BotId: string;
+        RecordingId: string;
+        TranscriptId: string;
+        IdempotencyKey: string;
         /** @description Page size. */
         Limit: number;
         /**
@@ -653,6 +1069,11 @@ export interface components {
     requestBodies: never;
     headers: {
         /**
+         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
+         *     and every `503` (5 seconds unless the service knows better).
+         */
+        RetryAfter: number;
+        /**
          * @description The resource's `version` as an entity tag (`"3"`), for `If-Match`
          *     on a change (`docs/api.md`, Optimistic concurrency).
          */
@@ -663,16 +1084,375 @@ export interface components {
          *     every `201` that created a resource a client can read back.
          */
         Location: string;
-        /**
-         * @description Seconds to wait before trying again (RFC 9110): with every `429`,
-         *     and every `503` (5 seconds unless the service knows better).
-         */
-        RetryAfter: number;
     };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listMeetingBots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendMeetingBot: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    leaveMeetingBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                botId: components["parameters"]["BotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listMeetingAttendance: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Opaque cursor from the previous page's `nextCursor`; leave it out for
+                 *     the first page. A cursor only works with the filters it was made with
+                 *     (otherwise `400 INVALID_CURSOR`).
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendancePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMeetingRecordings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMeetingRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                recordingId: components["parameters"]["RecordingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recording */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recording"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    downloadMeetingRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                recordingId: components["parameters"]["RecordingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLink"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listMeetingTranscripts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMeetingTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcript"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listTranscriptSegments: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SegmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    mapTranscriptSpeaker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+                speakerKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeakerMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description The transcript */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transcript"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DomainError"];
+        };
+    };
+    downloadMeetingTranscript: {
+        parameters: {
+            query?: {
+                format?: "json" | "markdown";
+            };
+            header?: never;
+            path: {
+                organizationId: components["parameters"]["OrganizationId"];
+                meetingId: components["parameters"]["MeetingId"];
+                transcriptId: components["parameters"]["TranscriptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                    "application/json": Record<string, never>;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listMeetings: {
         parameters: {
             query?: {

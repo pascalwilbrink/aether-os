@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Synaxis events
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Events Synaxis publishes to the `synaxis.events` topic exchange on
     RabbitMQ (`../docs/synaxis.md`, Events); the routing key is the event
@@ -13,7 +13,9 @@ info:
     on `eventId`. Meeting events have the **meeting** as aggregate and its
     `version` as `aggregateVersion`, and its project when it has one; the
     settings' have the **organization**. Payloads carry IDs, states and
-    counts, never what was said, guests' names or addresses.
+    counts, never what was said, guests' names or addresses. Bot events have
+    the **bot** as aggregate, recording events the **recording** and
+    transcript events the **transcript**, each with its own `version`.
 
 defaultContentType: application/json
 
@@ -44,6 +46,13 @@ channels:
       meetingParticipantAdded: { $ref: "#/components/messages/meetingParticipantAdded" }
       meetingParticipantRemoved: { $ref: "#/components/messages/meetingParticipantRemoved" }
       meetingSettingsChanged: { $ref: "#/components/messages/meetingSettingsChanged" }
+      botRequested: { $ref: "#/components/messages/botRequested" }
+      botJoined: { $ref: "#/components/messages/botJoined" }
+      botFailed: { $ref: "#/components/messages/botFailed" }
+      botLeft: { $ref: "#/components/messages/botLeft" }
+      recordingAvailable: { $ref: "#/components/messages/recordingAvailable" }
+      recordingDeleted: { $ref: "#/components/messages/recordingDeleted" }
+      transcriptFinalized: { $ref: "#/components/messages/transcriptFinalized" }
 
 operations:
   publishSynaxisEvents:
@@ -58,6 +67,13 @@ operations:
       - $ref: "#/channels/synaxisEvents/messages/meetingParticipantAdded"
       - $ref: "#/channels/synaxisEvents/messages/meetingParticipantRemoved"
       - $ref: "#/channels/synaxisEvents/messages/meetingSettingsChanged"
+      - $ref: "#/channels/synaxisEvents/messages/botRequested"
+      - $ref: "#/channels/synaxisEvents/messages/botJoined"
+      - $ref: "#/channels/synaxisEvents/messages/botFailed"
+      - $ref: "#/channels/synaxisEvents/messages/botLeft"
+      - $ref: "#/channels/synaxisEvents/messages/recordingAvailable"
+      - $ref: "#/channels/synaxisEvents/messages/recordingDeleted"
+      - $ref: "#/channels/synaxisEvents/messages/transcriptFinalized"
 
 components:
   messages:
@@ -141,6 +157,77 @@ components:
             properties:
               eventType: { const: meeting-settings.changed }
               payload: { $ref: "#/components/schemas/MeetingSettingsChanged" }
+
+    botRequested:
+      name: bot.requested
+      summary: "A notes bot was asked for (`requested`)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: bot.requested }
+              payload: { $ref: "#/components/schemas/BotChanged" }
+    botJoined:
+      name: bot.joined
+      summary: "A bot is in the call (`in_call`)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: bot.joined }
+              payload: { $ref: "#/components/schemas/BotChanged" }
+    botFailed:
+      name: bot.failed
+      summary: "A bot failed: not admitted, the call not found, the provider refused or lost it, or timed out. Kerykes tells the meeting's organizer."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: bot.failed }
+              payload: { $ref: "#/components/schemas/BotChanged" }
+    botLeft:
+      name: bot.left
+      summary: "A bot left the call (it ended, or it was called back)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: bot.left }
+              payload: { $ref: "#/components/schemas/BotChanged" }
+    recordingAvailable:
+      name: recording.available
+      summary: "A recording is kept in Loculus."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: recording.available }
+              payload: { $ref: "#/components/schemas/RecordingChanged" }
+    recordingDeleted:
+      name: recording.deleted
+      summary: "A recording's file was deleted."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: recording.deleted }
+              payload: { $ref: "#/components/schemas/RecordingChanged" }
+    transcriptFinalized:
+      name: transcript.finalized
+      summary: "A call's final transcript is kept (Kairos's automations may start a task on it, such as extracting knowledge)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: transcript.finalized }
+              payload: { $ref: "#/components/schemas/TranscriptFinalized" }
 
   schemas:
     Uuid:
@@ -231,3 +318,47 @@ components:
       properties:
         maxRetention: { type: string, enum: [transcript, audio, video] }
         externalParticipants: { type: boolean }
+    BotChanged:
+      type: object
+      additionalProperties: false
+      required: [meetingId, botId, channelId, organizerId, status, provider, failureReason, capabilities]
+      properties:
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        botId: { $ref: "#/components/schemas/Uuid" }
+        channelId: { $ref: "#/components/schemas/Uuid" }
+        organizerId: { type: string, description: "The meeting's organizer (a `sub`), who is told when it fails." }
+        status: { type: string, enum: [requested, dispatching, joining, waiting_room, in_call, left, failed, cancelled] }
+        provider: { type: [string, "null"] }
+        failureReason:
+          type: [string, "null"]
+          enum: [not_admitted, meeting_not_found, provider_refused, provider_unavailable, timeout, removed, null]
+        capabilities:
+          type: array
+          items: { type: string, enum: [record_audio, record_video, transcribe] }
+    RecordingChanged:
+      type: object
+      additionalProperties: false
+      required: [meetingId, recordingId, channelId, botId, medium, status, fileId, sizeBytes]
+      properties:
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        recordingId: { $ref: "#/components/schemas/Uuid" }
+        channelId: { $ref: "#/components/schemas/Uuid" }
+        botId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        medium: { type: string, enum: [audio, video] }
+        status: { type: string, enum: [processing, available, failed, deleted] }
+        fileId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+        sizeBytes: { type: [integer, "null"] }
+    TranscriptFinalized:
+      type: object
+      additionalProperties: false
+      required: [meetingId, transcriptId, channelId, medium, councilTookPart, language, speakers, speakersMapped, segments]
+      properties:
+        meetingId: { $ref: "#/components/schemas/Uuid" }
+        transcriptId: { $ref: "#/components/schemas/Uuid" }
+        channelId: { $ref: "#/components/schemas/Uuid" }
+        medium: { type: string, enum: [external_call, aether_room, aether_text] }
+        councilTookPart: { type: boolean }
+        language: { type: [string, "null"] }
+        speakers: { type: integer, minimum: 0 }
+        speakersMapped: { type: integer, minimum: 0 }
+        segments: { type: integer, minimum: 0 }

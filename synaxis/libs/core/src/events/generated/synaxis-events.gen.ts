@@ -2,6 +2,134 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `bot.failed`.
+ */
+export interface BotFailed {
+  meetingId: string;
+  botId: string;
+  channelId: string;
+  /**
+   * The meeting's organizer (a `sub`), who is told when it fails.
+   */
+  organizerId: string;
+  status:
+    | 'requested'
+    | 'dispatching'
+    | 'joining'
+    | 'waiting_room'
+    | 'in_call'
+    | 'left'
+    | 'failed'
+    | 'cancelled';
+  provider: string | null;
+  failureReason:
+    | 'not_admitted'
+    | 'meeting_not_found'
+    | 'provider_refused'
+    | 'provider_unavailable'
+    | 'timeout'
+    | 'removed'
+    | null;
+  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+}
+
+/**
+ * Payload of `bot.joined`.
+ */
+export interface BotJoined {
+  meetingId: string;
+  botId: string;
+  channelId: string;
+  /**
+   * The meeting's organizer (a `sub`), who is told when it fails.
+   */
+  organizerId: string;
+  status:
+    | 'requested'
+    | 'dispatching'
+    | 'joining'
+    | 'waiting_room'
+    | 'in_call'
+    | 'left'
+    | 'failed'
+    | 'cancelled';
+  provider: string | null;
+  failureReason:
+    | 'not_admitted'
+    | 'meeting_not_found'
+    | 'provider_refused'
+    | 'provider_unavailable'
+    | 'timeout'
+    | 'removed'
+    | null;
+  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+}
+
+/**
+ * Payload of `bot.left`.
+ */
+export interface BotLeft {
+  meetingId: string;
+  botId: string;
+  channelId: string;
+  /**
+   * The meeting's organizer (a `sub`), who is told when it fails.
+   */
+  organizerId: string;
+  status:
+    | 'requested'
+    | 'dispatching'
+    | 'joining'
+    | 'waiting_room'
+    | 'in_call'
+    | 'left'
+    | 'failed'
+    | 'cancelled';
+  provider: string | null;
+  failureReason:
+    | 'not_admitted'
+    | 'meeting_not_found'
+    | 'provider_refused'
+    | 'provider_unavailable'
+    | 'timeout'
+    | 'removed'
+    | null;
+  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+}
+
+/**
+ * Payload of `bot.requested`.
+ */
+export interface BotRequested {
+  meetingId: string;
+  botId: string;
+  channelId: string;
+  /**
+   * The meeting's organizer (a `sub`), who is told when it fails.
+   */
+  organizerId: string;
+  status:
+    | 'requested'
+    | 'dispatching'
+    | 'joining'
+    | 'waiting_room'
+    | 'in_call'
+    | 'left'
+    | 'failed'
+    | 'cancelled';
+  provider: string | null;
+  failureReason:
+    | 'not_admitted'
+    | 'meeting_not_found'
+    | 'provider_refused'
+    | 'provider_unavailable'
+    | 'timeout'
+    | 'removed'
+    | null;
+  capabilities: ('record_audio' | 'record_video' | 'transcribe')[];
+}
+
+/**
  * Payload of `meeting-settings.changed`.
  */
 export interface MeetingSettingsChanged {
@@ -168,8 +296,55 @@ export interface MeetingStarted {
   channels: number;
 }
 
+/**
+ * Payload of `recording.available`.
+ */
+export interface RecordingAvailable {
+  meetingId: string;
+  recordingId: string;
+  channelId: string;
+  botId: string | null;
+  medium: 'audio' | 'video';
+  status: 'processing' | 'available' | 'failed' | 'deleted';
+  fileId: string | null;
+  sizeBytes: number | null;
+}
+
+/**
+ * Payload of `recording.deleted`.
+ */
+export interface RecordingDeleted {
+  meetingId: string;
+  recordingId: string;
+  channelId: string;
+  botId: string | null;
+  medium: 'audio' | 'video';
+  status: 'processing' | 'available' | 'failed' | 'deleted';
+  fileId: string | null;
+  sizeBytes: number | null;
+}
+
+/**
+ * Payload of `transcript.finalized`.
+ */
+export interface TranscriptFinalized {
+  meetingId: string;
+  transcriptId: string;
+  channelId: string;
+  medium: 'external_call' | 'aether_room' | 'aether_text';
+  councilTookPart: boolean;
+  language: string | null;
+  speakers: number;
+  speakersMapped: number;
+  segments: number;
+}
+
 /** Every Synaxis event type, mapped to its payload. */
 export interface SynaxisEventPayloads {
+  'bot.failed': BotFailed;
+  'bot.joined': BotJoined;
+  'bot.left': BotLeft;
+  'bot.requested': BotRequested;
   'meeting-settings.changed': MeetingSettingsChanged;
   'meeting.cancelled': MeetingCancelled;
   'meeting.changed': MeetingChanged;
@@ -178,12 +353,19 @@ export interface SynaxisEventPayloads {
   'meeting.participant-added': MeetingParticipantAdded;
   'meeting.participant-removed': MeetingParticipantRemoved;
   'meeting.started': MeetingStarted;
+  'recording.available': RecordingAvailable;
+  'recording.deleted': RecordingDeleted;
+  'transcript.finalized': TranscriptFinalized;
 }
 
 export type SynaxisEventType = keyof SynaxisEventPayloads;
 
 /** Every Synaxis event type in the spec. */
 export const SYNAXIS_EVENT_TYPES = [
+  'bot.failed',
+  'bot.joined',
+  'bot.left',
+  'bot.requested',
   'meeting-settings.changed',
   'meeting.cancelled',
   'meeting.changed',
@@ -192,4 +374,7 @@ export const SYNAXIS_EVENT_TYPES = [
   'meeting.participant-added',
   'meeting.participant-removed',
   'meeting.started',
+  'recording.available',
+  'recording.deleted',
+  'transcript.finalized',
 ] as const satisfies readonly SynaxisEventType[];

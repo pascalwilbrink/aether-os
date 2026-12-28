@@ -12,6 +12,10 @@ export const zDomainErrorCode = z.enum([
   'MEETING_PARTICIPANT_INVALID',
   'MEETING_CHANNEL_INVALID',
   'MEETING_LIMIT',
+  'MEETING_PROVIDER_UNAVAILABLE',
+  'BOT_ALREADY_ACTIVE',
+  'RECORDING_NOT_AVAILABLE',
+  'SPEAKER_PARTICIPANT_INVALID',
 ]);
 
 export const zTimestamp = z.iso.datetime();
@@ -173,6 +177,72 @@ export const zChannel = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 
+export const zMeetingSettingsRequest = z.object({
+  maxRetention: zRetention,
+  externalParticipants: z.boolean(),
+  botName: z.string().min(1).max(100),
+});
+
+export const zMeetingSettings = z.object({
+  organizationId: z.uuid(),
+  maxRetention: zRetention,
+  externalParticipants: z.boolean(),
+  botName: z.string(),
+  version: z.int().gte(0),
+});
+
+export const zBotCapability = z.enum([
+  'record_audio',
+  'record_video',
+  'transcribe',
+]);
+
+export const zBotStatus = z.enum([
+  'requested',
+  'dispatching',
+  'joining',
+  'waiting_room',
+  'in_call',
+  'left',
+  'failed',
+  'cancelled',
+]);
+
+export const zBotFailureReason = z.enum([
+  'not_admitted',
+  'meeting_not_found',
+  'provider_refused',
+  'provider_unavailable',
+  'timeout',
+  'removed',
+]);
+
+export const zBotRequest = z.object({
+  channelId: z.uuid(),
+  capabilities: z.array(zBotCapability).min(1).optional(),
+});
+
+export const zBot = z.object({
+  id: z.uuid(),
+  meetingId: z.uuid(),
+  channelId: z.uuid(),
+  purpose: z.enum(['notes']),
+  capabilities: z.array(zBotCapability),
+  displayName: z.string(),
+  provider: z.enum(['recall']).nullable(),
+  status: zBotStatus,
+  failure: z
+    .object({
+      reason: zBotFailureReason,
+      detail: z.string().nullable(),
+    })
+    .nullable(),
+  statusSince: zTimestamp,
+  createdBy: z.string(),
+  createdAt: zTimestamp,
+  version: zVersion,
+});
+
 export const zMeeting = z.object({
   id: z.uuid(),
   organizationId: z.uuid(),
@@ -194,24 +264,102 @@ export const zMeeting = z.object({
   retention: zRetention,
   participants: z.array(zParticipant),
   channels: z.array(zChannel),
+  bots: z.array(zBot),
   createdBy: z.string(),
   createdAt: zTimestamp,
   updatedAt: zTimestamp,
   version: zVersion,
 });
 
-export const zMeetingSettingsRequest = z.object({
-  maxRetention: zRetention,
-  externalParticipants: z.boolean(),
-  botName: z.string().min(1).max(100),
+export const zBotList = z.object({
+  items: z.array(zBot),
 });
 
-export const zMeetingSettings = z.object({
-  organizationId: z.uuid(),
-  maxRetention: zRetention,
-  externalParticipants: z.boolean(),
-  botName: z.string(),
-  version: z.int().gte(0),
+export const zAttendance = z.object({
+  id: z.uuid(),
+  channelId: z.uuid(),
+  participantId: z.uuid().nullable(),
+  speakerKey: z.string(),
+  name: z.string(),
+  action: z.enum(['joined', 'left']),
+  at: zTimestamp,
+});
+
+export const zRecordingStatus = z.enum([
+  'processing',
+  'available',
+  'failed',
+  'deleted',
+]);
+
+export const zRecording = z.object({
+  id: z.uuid(),
+  meetingId: z.uuid(),
+  channelId: z.uuid(),
+  botId: z.uuid().nullable(),
+  medium: z.enum(['audio', 'video']),
+  format: z.string().nullable(),
+  provider: z.string(),
+  status: zRecordingStatus,
+  failure: z.string().nullable(),
+  sizeBytes: z.int().nullable(),
+  sha256: z.string().nullable(),
+  createdAt: zTimestamp,
+  version: zVersion,
+});
+
+export const zRecordingList = z.object({
+  items: z.array(zRecording),
+});
+
+export const zDownloadLink = z.object({
+  url: z.url(),
+  expiresAt: zTimestamp,
+});
+
+export const zSpeaker = z.object({
+  speakerKey: z.string(),
+  label: z.string(),
+  participantId: z.uuid().nullable(),
+  mappedBy: z.string().nullable(),
+  suggestedParticipantId: z.uuid().nullable(),
+});
+
+export const zTranscript = z.object({
+  id: z.uuid(),
+  meetingId: z.uuid(),
+  channelId: z.uuid(),
+  botId: z.uuid().nullable(),
+  kind: z.enum(['live', 'final']),
+  provider: z.string(),
+  language: z.string().nullable(),
+  status: z.enum(['processing', 'final', 'failed']),
+  current: z.boolean(),
+  segmentCount: z.int().gte(0),
+  speakers: z.array(zSpeaker),
+  createdAt: zTimestamp,
+  version: zVersion,
+});
+
+export const zTranscriptList = z.object({
+  items: z.array(zTranscript),
+});
+
+export const zSegment = z.object({
+  ordinal: z.int().gte(0),
+  speakerKey: z.string().nullable(),
+  startMs: z.int().gte(0),
+  endMs: z.int().gte(0),
+  text: z.string(),
+});
+
+export const zSegmentPage = z.object({
+  items: z.array(zSegment),
+  nextAfter: z.int().nullable(),
+});
+
+export const zSpeakerMappingRequest = z.object({
+  participantId: z.uuid().nullable(),
 });
 
 /**
@@ -221,6 +369,11 @@ export const zNextCursor = z.string().nullable();
 
 export const zMeetingPage = z.object({
   items: z.array(zMeeting),
+  nextCursor: zNextCursor,
+});
+
+export const zAttendancePage = z.object({
+  items: z.array(zAttendance),
   nextCursor: zNextCursor,
 });
 
@@ -270,6 +423,14 @@ export const zParticipantId = z.uuid();
 
 export const zChannelId = z.uuid();
 
+export const zBotId = z.uuid();
+
+export const zRecordingId = z.uuid();
+
+export const zTranscriptId = z.uuid();
+
+export const zIdempotencyKey = z.string().min(1).max(200);
+
 /**
  * Page size.
  */
@@ -313,6 +474,159 @@ export const zCommonOpenapiIfMatch = z.string().max(256);
  * Page size.
  */
 export const zCommonOpenapiLimit = z.int().gte(1).lte(100).default(50);
+
+export const zListMeetingBotsPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zListMeetingBotsResponse = zBotList;
+
+export const zSendMeetingBotBody = zBotRequest;
+
+export const zSendMeetingBotHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200),
+});
+
+export const zSendMeetingBotPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+});
+
+/**
+ * Requested
+ */
+export const zSendMeetingBotResponse = zBot;
+
+export const zLeaveMeetingBotPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  botId: z.uuid(),
+});
+
+/**
+ * The bot
+ */
+export const zLeaveMeetingBotResponse = zBot;
+
+export const zListMeetingAttendancePath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+});
+
+export const zListMeetingAttendanceQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(50),
+  cursor: z.string().min(1).max(1024).optional(),
+});
+
+/**
+ * OK
+ */
+export const zListMeetingAttendanceResponse = zAttendancePage;
+
+export const zListMeetingRecordingsPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zListMeetingRecordingsResponse = zRecordingList;
+
+export const zDeleteMeetingRecordingPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  recordingId: z.uuid(),
+});
+
+/**
+ * The recording
+ */
+export const zDeleteMeetingRecordingResponse = zRecording;
+
+export const zDownloadMeetingRecordingPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  recordingId: z.uuid(),
+});
+
+/**
+ * The link
+ */
+export const zDownloadMeetingRecordingResponse = zDownloadLink;
+
+export const zListMeetingTranscriptsPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zListMeetingTranscriptsResponse = zTranscriptList;
+
+export const zGetMeetingTranscriptPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  transcriptId: z.uuid(),
+});
+
+/**
+ * OK
+ */
+export const zGetMeetingTranscriptResponse = zTranscript;
+
+export const zListTranscriptSegmentsPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  transcriptId: z.uuid(),
+});
+
+export const zListTranscriptSegmentsQuery = z.object({
+  after: z.int().gte(-1).optional(),
+  limit: z.int().gte(1).lte(500).optional().default(200),
+});
+
+/**
+ * OK
+ */
+export const zListTranscriptSegmentsResponse = zSegmentPage;
+
+export const zMapTranscriptSpeakerBody = zSpeakerMappingRequest;
+
+export const zMapTranscriptSpeakerPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  transcriptId: z.uuid(),
+  speakerKey: z.string().min(1).max(200),
+});
+
+/**
+ * The transcript
+ */
+export const zMapTranscriptSpeakerResponse = zTranscript;
+
+export const zDownloadMeetingTranscriptPath = z.object({
+  organizationId: z.uuid(),
+  meetingId: z.uuid(),
+  transcriptId: z.uuid(),
+});
+
+export const zDownloadMeetingTranscriptQuery = z.object({
+  format: z.enum(['json', 'markdown']).optional().default('markdown'),
+});
+
+/**
+ * The file
+ */
+export const zDownloadMeetingTranscriptResponse = z.record(
+  z.string(),
+  z.unknown(),
+);
 
 export const zListMeetingsPath = z.object({
   organizationId: z.uuid(),

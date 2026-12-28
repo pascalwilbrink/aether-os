@@ -53,6 +53,12 @@
       "@proxenos/repositories/*": [
         "./libs/repositories/src/*"
       ],
+      "@proxenos/meeting-bots": [
+        "./libs/meeting-bots/src/index.ts"
+      ],
+      "@proxenos/meeting-bots/*": [
+        "./libs/meeting-bots/src/*"
+      ],
       "@proxenos/webhooks": [
         "./libs/webhooks/src/index.ts"
       ],

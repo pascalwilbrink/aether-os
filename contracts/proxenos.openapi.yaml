@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proxenos API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Connections to external systems (see `../docs/git.md`). For now: the
     GitHub App. An organization **connects** the app (installs it on a GitHub
@@ -10,6 +10,16 @@ info:
     running task gets a short-lived **token** for a linked repository, narrowed
     to that repository and to read or write. GitHub's **webhooks** arrive at
     one public endpoint, verified and deduplicated.
+
+    **Meeting bots** (`../docs/synaxis.md`, Providers): an organization
+    **connects** its own Recall.ai account (its API key and webhook secret,
+    kept in OpenBao), and Synaxis, with its own token, sends Recall's bots
+    into calls through a small platform API (create, read, leave, the
+    media's download links, deleting the media at Recall). Recall's
+    webhooks arrive at one public endpoint per organization, verified with
+    its webhook secret, and become `meeting-bot.status-changed` and
+    `meeting-bot.media-ready` events. Proxenos never handles the media:
+    Synaxis downloads it from the links.
 
     Follows `../docs/api.md`: paths under `/v1`, errors as problem details,
     cursor pagination, UUIDs. Every route needs a Pistis access token except
@@ -24,8 +34,236 @@ tags:
   - name: repositories
   - name: github
   - name: webhooks
+  - name: meeting-bots
 
 paths:
+  /v1/organizations/{organizationId}/meeting-providers/recall:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [meeting-bots]
+      operationId: getRecallConnection
+      x-permission: "`org:read`; platform services with `platform:read` (Synaxis)"
+      description: |
+        The organization's Recall.ai connection: whether it's connected,
+        its region, the key's last four characters, and the webhook URL to
+        give Recall (its dashboard's webhook endpoint). Never the key or the
+        secret.
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecallConnection" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [meeting-bots]
+      operationId: setRecallConnection
+      x-permission: "`org:manage` (owners and admins)"
+      description: |
+        Connects the organization's Recall.ai account, or replaces its key:
+        the API key and the webhook signing secret (`whsec_…`, Recall's
+        dashboard) are written to OpenBao, never to Proxenos's database.
+        The key is checked with Recall first (`RECALL_KEY_REFUSED` when
+        Recall refuses it). `If-Match` on the connection's `version` (`0`
+        when none).
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecallConnectionRequest" }
+      responses:
+        "200":
+          description: The connection
+          headers:
+            ETag: { $ref: "./common.openapi.yaml#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecallConnection" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "412": { $ref: "#/components/responses/VersionMismatch" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [meeting-bots]
+      operationId: removeRecallConnection
+      x-permission: "`org:manage` (owners and admins)"
+      description: |
+        Disconnects Recall.ai: the key and secret are deleted from OpenBao.
+        Bots already in calls are left to finish; their webhooks are then
+        refused.
+      responses:
+        "204": { description: Disconnected (or never connected). }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meeting-bots:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [meeting-bots]
+      operationId: createMeetingBot
+      x-permission: "platform services with `platform:manage` (Synaxis)"
+      description: |
+        Sends a Recall.ai bot into a call. Idempotent on Synaxis's `botId`:
+        asking again for the same bot answers the one already sent (`200`),
+        and Recall is asked with the bot's ID as its idempotency key, so a
+        retried request never sends two. The bot's metadata carries the
+        organization, meeting and bot IDs, which Recall's webhooks bring
+        back. `MEETING_PROVIDER_NOT_CONNECTED` without a connection;
+        `MEETING_PROVIDER_REFUSED` when Recall refuses the request (a link
+        it can't join); 503 when Recall doesn't answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingBotRequest" }
+      responses:
+        "201":
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingBot" }
+        "200":
+          description: Already sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingBot" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meeting-bots/{botId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/BotId"
+    get:
+      tags: [meeting-bots]
+      operationId: getMeetingBot
+      x-permission: "platform services with `platform:read` (Synaxis)"
+      description: |
+        A bot by Synaxis's ID, with its status as Recall reports it now
+        (asked when its webhooks went quiet).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingBot" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meeting-bots/{botId}/leave:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/BotId"
+    post:
+      tags: [meeting-bots]
+      operationId: leaveMeetingBot
+      x-permission: "platform services with `platform:manage` (Synaxis)"
+      description: Tells the bot to leave its call (one that already left is fine).
+      responses:
+        "204": { description: Told to leave. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/organizations/{organizationId}/meeting-bots/{botId}/media:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/BotId"
+    get:
+      tags: [meeting-bots]
+      operationId: getMeetingBotMedia
+      x-permission: "platform services with `platform:read` (Synaxis)"
+      description: |
+        Download links for what the bot recorded (Recall's own, expiring):
+        the mixed video and audio, the transcript and the participants'
+        joins and leaves, each when there is one. Synaxis downloads them
+        once and keeps them in Loculus; the links aren't stored anywhere.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingBotMedia" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [meeting-bots]
+      operationId: deleteMeetingBotMedia
+      x-permission: "platform services with `platform:manage` (Synaxis)"
+      description: Deletes the bot's media at Recall, once Synaxis has its own copy.
+      responses:
+        "204": { description: Deleted (or already gone). }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/DomainError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/webhooks/recall/{organizationId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [meeting-bots]
+      operationId: recallWebhook
+      x-permission: "none: every delivery is verified with the organization's Recall webhook secret before anything else"
+      security: []
+      description: |
+        Recall.ai's webhooks for one organization (the URL its connection
+        shows). Verified as Svix signs them (`webhook-id`,
+        `webhook-timestamp`, `webhook-signature`, or the same headers with
+        `svix-`; at most five minutes old), refused otherwise (`401`). A
+        delivery is handled once (its ID). Bot status changes of a bot
+        Synaxis sent publish `meeting-bot.status-changed`, and `bot.done`
+        also `meeting-bot.media-ready`; anything else is acknowledged.
+      parameters:
+        - { name: webhook-id, in: header, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: webhook-timestamp, in: header, required: false, schema: { type: string, maxLength: 20 } }
+        - { name: webhook-signature, in: header, required: false, schema: { type: string, maxLength: 2000 } }
+        - { name: svix-id, in: header, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: svix-timestamp, in: header, required: false, schema: { type: string, maxLength: 20 } }
+        - { name: svix-signature, in: header, required: false, schema: { type: string, maxLength: 2000 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "202": { description: Accepted (or already received). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/organizations/{organizationId}/github/connect:
     parameters:
       - $ref: "#/components/parameters/OrganizationId"
@@ -524,8 +762,15 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    BotId:
+      name: botId
+      in: path
+      required: true
+      description: Synaxis's bot ID.
+      schema: { type: string, format: uuid }
     Limit: { $ref: "./common.openapi.yaml#/components/parameters/Limit" }
     Cursor: { $ref: "./common.openapi.yaml#/components/parameters/Cursor" }
+    IfMatch: { $ref: "./common.openapi.yaml#/components/parameters/IfMatch" }
 
   securitySchemes:
     pistis:
@@ -544,6 +789,8 @@ components:
       { $ref: "./common.openapi.yaml#/components/responses/Unavailable" }
     TooManyRequests:
       { $ref: "./common.openapi.yaml#/components/responses/TooManyRequests" }
+    VersionMismatch:
+      { $ref: "./common.openapi.yaml#/components/responses/VersionMismatch" }
     DomainError:
       description: A business rule forbids this (409, with a `DomainErrorCode`).
       content:
@@ -567,6 +814,9 @@ components:
         - REPOSITORY_NAME_TAKEN
         - REPOSITORY_NOT_COVERED
         - IDEMPOTENCY_KEY_REUSED
+        - MEETING_PROVIDER_NOT_CONNECTED
+        - MEETING_PROVIDER_REFUSED
+        - RECALL_KEY_REFUSED
     DomainProblem:
       description: Problem details for a business-rule violation.
       allOf:
@@ -575,6 +825,101 @@ components:
           required: [code]
           properties:
             code: { $ref: "#/components/schemas/DomainErrorCode" }
+
+    # ---------- meeting bots ----------
+    RecallRegion:
+      type: string
+      enum: [us-east-1, us-west-2, eu-central-1, ap-northeast-1]
+      description: Where the Recall.ai account lives (`https://<region>.recall.ai`).
+    RecallConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [region, apiKey, webhookSecret]
+      properties:
+        region: { $ref: "#/components/schemas/RecallRegion" }
+        apiKey: { type: string, minLength: 8, maxLength: 200 }
+        webhookSecret:
+          type: string
+          minLength: 8
+          maxLength: 200
+          description: Recall's webhook signing secret (`whsec_…`).
+    RecallConnection:
+      type: object
+      additionalProperties: false
+      required: [organizationId, provider, connected, region, keyHint, webhookUrl, connectedBy, connectedAt, version]
+      properties:
+        organizationId: { type: string, format: uuid }
+        provider: { type: string, const: recall }
+        connected: { type: boolean }
+        region: { oneOf: [{ $ref: "#/components/schemas/RecallRegion" }, { type: "null" }] }
+        keyHint: { type: [string, "null"], description: "The key's last four characters." }
+        webhookUrl: { type: string, format: uri, description: "Where Recall sends this organization's webhooks." }
+        connectedBy: { type: [string, "null"] }
+        connectedAt: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 0, description: "0 when never connected." }
+    MeetingBotCapability:
+      type: string
+      enum: [record_audio, record_video, transcribe]
+    MeetingBotRequest:
+      type: object
+      additionalProperties: false
+      required: [botId, meetingId, meetingUrl, botName, capabilities]
+      properties:
+        botId: { type: string, format: uuid, description: "Synaxis's bot." }
+        meetingId: { type: string, format: uuid }
+        meetingUrl: { type: string, format: uri, maxLength: 2000 }
+        botName: { type: string, minLength: 1, maxLength: 100 }
+        joinAt:
+          type: [string, "null"]
+          format: date-time
+          description: When to join (Recall schedules it); at once when null or past.
+        capabilities:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/MeetingBotCapability" }
+    MeetingBotStatus:
+      type: string
+      enum: [requested, joining, waiting_room, in_call, call_ended, done, failed]
+      description: |
+        Recall's status in Aether-os's words: `requested` (Recall took it),
+        `joining`, `waiting_room`, `in_call` (recording or not), `call_ended`,
+        `done` (its media is ready), `failed` (Recall's `fatal`, or recording
+        refused).
+    MeetingBot:
+      type: object
+      additionalProperties: false
+      required: [botId, meetingId, provider, providerBotId, status, code, subCode, updatedAt]
+      properties:
+        botId: { type: string, format: uuid }
+        meetingId: { type: string, format: uuid }
+        provider: { type: string, const: recall }
+        providerBotId: { type: string }
+        status: { $ref: "#/components/schemas/MeetingBotStatus" }
+        code: { type: [string, "null"], description: "Recall's own status code." }
+        subCode: { type: [string, "null"], description: "Recall's reason, e.g. `timeout_exceeded_waiting_room`." }
+        updatedAt: { type: string, format: date-time }
+    MeetingBotMediaLink:
+      type: object
+      additionalProperties: false
+      required: [url, format, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        format: { type: string, description: "`mp4`, `mp3`, `json`." }
+        expiresAt: { type: [string, "null"], format: date-time }
+    MeetingBotMedia:
+      type: object
+      additionalProperties: false
+      required: [video, audio, transcript, participantEvents]
+      properties:
+        video: { oneOf: [{ $ref: "#/components/schemas/MeetingBotMediaLink" }, { type: "null" }] }
+        audio: { oneOf: [{ $ref: "#/components/schemas/MeetingBotMediaLink" }, { type: "null" }] }
+        transcript:
+          description: "Recall's transcript as JSON: a list of `{ participant: { id, name, email? }, words: [{ text, start_timestamp: { relative }, end_timestamp: { relative } }] }`."
+          oneOf: [{ $ref: "#/components/schemas/MeetingBotMediaLink" }, { type: "null" }]
+        participantEvents:
+          description: "Joins and leaves as JSON: a list of `{ action: join | leave, participant: { id, name, email? }, timestamp: { absolute } }`."
+          oneOf: [{ $ref: "#/components/schemas/MeetingBotMediaLink" }, { type: "null" }]
 
     # ---------- shared ----------
     Timestamp:

@@ -24,4 +24,26 @@ export default defineConfig([
     },
     plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
   },
+  // Proxenos's API: the Recall.ai bots Synaxis sends (its own token), behind
+  // MeetingBotProvider (libs/bots).
+  {
+    input: 'node_modules/@aether-os/contracts/proxenos.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/proxenos/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
+  // Loculus's API: recordings and transcripts as the organization's own
+  // files (its own token, files:manage), behind MediaFiles (libs/media).
+  {
+    input: 'node_modules/@aether-os/contracts/loculus.openapi.yaml',
+    output: {
+      path: 'libs/core/src/clients/loculus/generated',
+      importFileExtension: '.js',
+      clean: true,
+    },
+    plugins: ['@hey-api/typescript', '@hey-api/client-fetch', '@hey-api/sdk'],
+  },
 ]);
