@@ -269,6 +269,7 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 | `suite-version.created` | `suiteId`, `suiteVersionId`, `version`, `cases` (how many) | none yet |
 | `evaluation.started` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `repetitions`, `tasks` (the envelope's `projectId` the evaluation's) | none yet |
 | `evaluation.completed` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `summary` (counts and rates, `../kriterion/CLAUDE.md`) | none yet (**Proposal**: Agora to show quality per version, Iris) |
+| `agent-version.regression-detected`; the regression is the aggregate, no project | `regressionId`, `agentId`, `agentVersionId`, `previousAgentVersionId`, `measure` (`successRate` or `firstRoundPassRate`), `version` and `previous` (`hits`, `count`), `sameTemplates` | Kerykes (`agent_regression`, the owners and admins) |
 | `evaluation.cancelled` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `reason` (`requested` or `cost_limit`), `cancelledBy`, `costUsd` (at the last check), `maxCostUsd` | none yet |
 
 Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`), and `task.cancel` for an evaluation's unfinished tasks when it's cancelled.

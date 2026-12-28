@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kriterion API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Evaluations (`../kriterion/CLAUDE.md`): an organization's evaluators
     (LLM judges) in immutable versions, and the judgements Hephaestus asks
@@ -1916,10 +1916,19 @@ components:
                 summary: { $ref: "#/components/schemas/EvaluationSummary" }
     VersionComparisonResponse:
       type: object
-      required: [agentId, version, against, sameTemplates, taskTemplateIds, verdicts]
+      required: [agentId, version, against, sameTemplates, taskTemplateIds, verdicts, regressions]
       properties:
         agentId: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/ComparedVersion" }
+        regressions:
+          type: array
+          description: |
+            The regressions Kriterion detected for `version` (whatever
+            `versionId` and `againstVersionId` asked): measures on which it
+            did clearly worse than the version before it, as announced in
+            `agent-version.regression-detected`. Empty for the latest version
+            once a newer one has outcomes, unless that one regresses too.
+          items: { $ref: "#/components/schemas/AgentVersionRegression" }
         against:
           description: Null when the agent has outcomes of one version only.
           oneOf: [{ $ref: "#/components/schemas/ComparedVersion" }, { type: "null" }]
@@ -1939,6 +1948,27 @@ components:
               verdict:
                 type: string
                 enum: [better, worse, no_clear_difference, too_few]
+    AgentVersionRegression:
+      type: object
+      required: [id, measure, previousAgentVersionId, version, previous, detectedAt]
+      properties:
+        id: { type: string, format: uuid }
+        measure: { type: string, enum: [successRate, firstRoundPassRate] }
+        previousAgentVersionId: { type: string, format: uuid }
+        version:
+          description: The version's hits and count when it was detected.
+          type: object
+          required: [hits, count]
+          properties:
+            hits: { type: integer, minimum: 0 }
+            count: { type: integer, minimum: 0 }
+        previous:
+          type: object
+          required: [hits, count]
+          properties:
+            hits: { type: integer, minimum: 0 }
+            count: { type: integer, minimum: 0 }
+        detectedAt: { type: string, format: date-time }
     AgentOutcome:
       type: object
       required:

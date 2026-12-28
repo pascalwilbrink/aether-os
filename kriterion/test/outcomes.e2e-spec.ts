@@ -5,9 +5,10 @@ import { v7 as uuidv7 } from 'uuid';
 
 import { EventInbox, type DomainEvent } from '@aether-os/krepis';
 
-import { OutcomePruner } from '@kriterion/outcomes';
+import { OutcomePruner, RegressionMonitor } from '@kriterion/outcomes';
 
 import { asMember, createApp, type Client } from './app.js';
+import { outboxEvents } from './outbox.js';
 
 const DAY = 86_400_000;
 
@@ -428,6 +429,74 @@ describe('Agent outcomes (e2e)', () => {
       hits: 1,
       count: 2,
     });
+  });
+
+  it('detects a version doing clearly worse than the one before, once', async () => {
+    const older = uuidv7();
+    const newer = uuidv7();
+    await finishedTasks(older, 30, 28, new Date(Date.now() - 10 * DAY));
+    await finishedTasks(newer, 30, 10, new Date(Date.now() - 2 * DAY));
+    const monitor = app.get(RegressionMonitor);
+    const since = new Date(Date.now() - 11 * DAY);
+
+    expect(await monitor.tick(new Date(), since)).toBe(1);
+    // Again, or on another instance: nothing new.
+    expect(await monitor.tick(new Date(), since)).toBe(0);
+    expect(await monitor.check(organizationId, agentId)).toBe(0);
+
+    const announced = (await outboxEvents(app)).filter(
+      (event) =>
+        event.eventType === 'agent-version.regression-detected' &&
+        event.organizationId === organizationId,
+    );
+    expect(announced).toHaveLength(1);
+    expect(announced[0]).toMatchObject({
+      projectId: null,
+      payload: {
+        agentId,
+        agentVersionId: newer,
+        previousAgentVersionId: older,
+        // No verification rounds: too few to tell on the first-round pass rate.
+        measure: 'successRate',
+        version: { hits: 10, count: 30 },
+        previous: { hits: 28, count: 30 },
+        sameTemplates: false,
+      },
+    });
+
+    const compared = (await admin.get(comparison).expect(200)).body;
+    expect(compared.regressions).toEqual([
+      expect.objectContaining({
+        measure: 'successRate',
+        previousAgentVersionId: older,
+        version: { hits: 10, count: 30 },
+      }),
+    ]);
+    // Compared the other way round, the older version has none.
+    const reversed = (
+      await admin
+        .get(`${comparison}?versionId=${older}&againstVersionId=${newer}`)
+        .expect(200)
+    ).body;
+    expect(reversed.regressions).toEqual([]);
+  });
+
+  it('tells nothing when the newer version is better, or there are too few', async () => {
+    const older = uuidv7();
+    const newer = uuidv7();
+    await finishedTasks(older, 30, 10, new Date(Date.now() - 10 * DAY));
+    await finishedTasks(newer, 10, 0, new Date(Date.now() - 2 * DAY));
+    expect(
+      await app.get(RegressionMonitor).check(organizationId, agentId),
+    ).toBe(0);
+    await finishedTasks(uuidv7(), 30, 29, new Date(Date.now() - DAY));
+    expect(
+      await app.get(RegressionMonitor).check(organizationId, agentId),
+    ).toBe(0);
+    // An agent without outcomes: nothing to compare.
+    expect(
+      await app.get(RegressionMonitor).check(organizationId, uuidv7()),
+    ).toBe(0);
   });
 
   it('needs org:insights:read across the organization, or task:read in the project asked for', async () => {

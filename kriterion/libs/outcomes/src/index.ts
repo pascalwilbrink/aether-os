@@ -4,3 +4,6 @@ export * from './outcome-folder.js';
 export * from './outcome-pruner.js';
 export * from './task-outcome.entity.js';
 export * from './measures.js';
+export * from './agent-version-regression.entity.js';
+export * from './regressions.service.js';
+export * from './regression-monitor.js';

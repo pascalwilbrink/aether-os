@@ -12,6 +12,7 @@ import {
   weeklyTrend,
   type OutcomeMeasures,
   type Rate,
+  regressionSentence,
 } from "./outcomes";
 
 const rate = (hits: number, count: number, low = 0, high = 1): Rate => ({
@@ -124,5 +125,24 @@ describe("labels", () => {
     expect(formatDuration(240)).toBe("4 min");
     expect(formatDuration(9000)).toBe("2.5 h");
     expect(formatDuration(null)).toBe("–");
+  });
+});
+
+describe("regressionSentence", () => {
+  it("says what got worse, with the figures from when it was found", () => {
+    expect(
+      regressionSentence(
+        {
+          measure: "successRate",
+          version: { hits: 10, count: 30 },
+          previous: { hits: 28, count: 30 },
+          detectedAt: "2026-12-28T10:00:00.000Z",
+        },
+        3,
+        2,
+      ),
+    ).toContain(
+      "Found on 2026-12-28: version 3 succeeds less often than version 2, 33% (n = 30) against 93% (n = 30).",
+    );
   });
 });

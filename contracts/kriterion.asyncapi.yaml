@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kriterion events
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Events Kriterion publishes to the `kriterion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -15,7 +15,8 @@ info:
     Suite events have the **suite** as aggregate and its `version` as
     `aggregateVersion`, and no project; evaluation events the
     **evaluation** (version 1 when started, 2 when completed) and its
-    project. Payloads carry IDs, numbers and names, never a rubric, a
+    project. `agent-version.regression-detected` has the **regression** as
+    aggregate (version 1) and no project. Payloads carry IDs, numbers and names, never a rubric, a
     judge's reasoning, a case or what was judged (read them from
     Kriterion's API).
 
@@ -57,6 +58,8 @@ channels:
       evaluationStarted: { $ref: "#/components/messages/evaluationStarted" }
       evaluationCompleted: { $ref: "#/components/messages/evaluationCompleted" }
       evaluationCancelled: { $ref: "#/components/messages/evaluationCancelled" }
+      agentVersionRegressionDetected:
+        { $ref: "#/components/messages/agentVersionRegressionDetected" }
 
 operations:
   publishKriterionEvents:
@@ -77,6 +80,7 @@ operations:
       - $ref: "#/channels/kriterionEvents/messages/evaluationStarted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationCompleted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationCancelled"
+      - $ref: "#/channels/kriterionEvents/messages/agentVersionRegressionDetected"
 
 components:
   messages:
@@ -223,6 +227,17 @@ components:
             properties:
               eventType: { const: evaluation.cancelled }
               payload: { $ref: "#/components/schemas/EvaluationCancelled" }
+    agentVersionRegressionDetected:
+      name: agent-version.regression-detected
+      summary: "An agent's latest version does clearly worse on real tasks than the one before it (../docs/outcomes.md); once per version and measure."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: agent-version.regression-detected }
+              payload:
+                { $ref: "#/components/schemas/AgentVersionRegressionDetected" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -423,6 +438,41 @@ components:
           description: Its cost at the last check (US dollars, a decimal string).
         maxCostUsd:
           type: [string, "null"]
+    RegressionRate:
+      type: object
+      additionalProperties: false
+      required: [hits, count]
+      properties:
+        hits: { type: integer, minimum: 0 }
+        count: { type: integer, minimum: 0 }
+    AgentVersionRegressionDetected:
+      type: object
+      additionalProperties: false
+      description: |
+        Both versions had at least 20 outcomes and the 95% intervals of the
+        measure don't overlap, the version's below. Infrastructure failures
+        are left out of the success rate; when both versions ran 20 tasks
+        each on the same templates, only those count.
+      required:
+        [
+          regressionId,
+          agentId,
+          agentVersionId,
+          previousAgentVersionId,
+          measure,
+          version,
+          previous,
+          sameTemplates,
+        ]
+      properties:
+        regressionId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        agentVersionId: { $ref: "#/components/schemas/Uuid" }
+        previousAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        measure: { type: string, enum: [successRate, firstRoundPassRate] }
+        version: { $ref: "#/components/schemas/RegressionRate" }
+        previous: { $ref: "#/components/schemas/RegressionRate" }
+        sameTemplates: { type: boolean }
     EvaluationCompleted:
       type: object
       additionalProperties: false

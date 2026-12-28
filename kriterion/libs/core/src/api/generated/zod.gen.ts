@@ -411,9 +411,25 @@ export const zComparedVersion = z.object({
     .nullable(),
 });
 
+export const zAgentVersionRegression = z.object({
+  id: z.uuid(),
+  measure: z.enum(['successRate', 'firstRoundPassRate']),
+  previousAgentVersionId: z.uuid(),
+  version: z.object({
+    hits: z.int().gte(0),
+    count: z.int().gte(0),
+  }),
+  previous: z.object({
+    hits: z.int().gte(0),
+    count: z.int().gte(0),
+  }),
+  detectedAt: z.iso.datetime(),
+});
+
 export const zVersionComparisonResponse = z.object({
   agentId: z.uuid(),
   version: zComparedVersion,
+  regressions: z.array(zAgentVersionRegression),
   against: zComparedVersion.nullable(),
   sameTemplates: z.boolean(),
   taskTemplateIds: z.array(z.uuid()),

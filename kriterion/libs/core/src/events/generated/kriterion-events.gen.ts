@@ -2,6 +2,26 @@
 // (@aether-os/contracts). Do not edit it by hand; run `pnpm generate:api`.
 
 /**
+ * Payload of `agent-version.regression-detected`.
+ */
+export interface AgentVersionRegressionDetected {
+  regressionId: string;
+  agentId: string;
+  agentVersionId: string;
+  previousAgentVersionId: string;
+  measure: 'successRate' | 'firstRoundPassRate';
+  version: {
+    hits: number;
+    count: number;
+  };
+  previous: {
+    hits: number;
+    count: number;
+  };
+  sameTemplates: boolean;
+}
+
+/**
  * Payload of `evaluation.cancelled`.
  */
 export interface EvaluationCancelled {
@@ -171,6 +191,7 @@ export interface SuiteUpdated {
 
 /** Every Kriterion event type, mapped to its payload. */
 export interface KriterionEventPayloads {
+  'agent-version.regression-detected': AgentVersionRegressionDetected;
   'evaluation.cancelled': EvaluationCancelled;
   'evaluation.completed': EvaluationCompleted;
   'evaluation.started': EvaluationStarted;
@@ -191,6 +212,7 @@ export type KriterionEventType = keyof KriterionEventPayloads;
 
 /** Every Kriterion event type in the spec. */
 export const KRITERION_EVENT_TYPES = [
+  'agent-version.regression-detected',
   'evaluation.cancelled',
   'evaluation.completed',
   'evaluation.started',

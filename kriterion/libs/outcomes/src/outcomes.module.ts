@@ -12,15 +12,22 @@ import {
   OutcomePruner,
   type OutcomeRetention,
 } from './outcome-pruner.js';
+import { AgentVersionRegressionEntity } from './agent-version-regression.entity.js';
+import {
+  REGRESSION_CHECKS,
+  RegressionMonitor,
+  type RegressionChecks,
+} from './regression-monitor.js';
+import { RegressionsService } from './regressions.service.js';
 import { OutcomesController } from './outcomes.controller.js';
 import { OutcomesService } from './outcomes.service.js';
 import { TaskOutcomeEntity } from './task-outcome.entity.js';
 import { TaskOutcomeMapper } from './task-outcome.mapper.js';
 
-/** Agent outcomes: folded from Hephaestus's events, read as measures (docs/outcomes.md). */
+/** Agent outcomes: folded from Hephaestus's events, read as measures, regressions told (docs/outcomes.md). */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TaskOutcomeEntity]),
+    TypeOrmModule.forFeature([TaskOutcomeEntity, AgentVersionRegressionEntity]),
     EvaluationsModule,
     JudgementsModule,
   ],
@@ -30,6 +37,15 @@ import { TaskOutcomeMapper } from './task-outcome.mapper.js';
     TaskOutcomeMapper,
     OutcomeFolder,
     OutcomePruner,
+    RegressionsService,
+    RegressionMonitor,
+    {
+      provide: REGRESSION_CHECKS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>): RegressionChecks => ({
+        intervalMs: config.get('REGRESSION_CHECK_INTERVAL_MS', { infer: true }),
+      }),
+    },
     {
       provide: OUTCOME_RETENTION,
       inject: [ConfigService],
@@ -42,6 +58,6 @@ import { TaskOutcomeMapper } from './task-outcome.mapper.js';
       }),
     },
   ],
-  exports: [OutcomesService, OutcomePruner],
+  exports: [OutcomesService, OutcomePruner, RegressionMonitor],
 })
 export class OutcomesModule {}

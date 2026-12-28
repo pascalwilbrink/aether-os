@@ -63,6 +63,11 @@ export class EventsListener {
     await this.notifications.notify('archeion', event);
   }
 
+  @OnDomainEvent('kriterion.agent-version.regression-detected')
+  async onKriterionEvent(event: DomainEvent<unknown>): Promise<void> {
+    await this.notifications.notify('kriterion', event);
+  }
+
   @OnDomainEvent('polis.membership.granted')
   @OnDomainEvent('polis.project-membership.granted')
   @OnDomainEvent('polis.person-invitation.accepted')

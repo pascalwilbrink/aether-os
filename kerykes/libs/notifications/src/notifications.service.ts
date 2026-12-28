@@ -58,6 +58,7 @@ const ORGANIZATION_PERMISSIONS: Partial<
   catalog_share_offered: 'org:template:publish',
   person_account_deleted: 'member:manage',
   organization_deletion_requested: 'org:delete',
+  agent_regression: 'org:insights:read',
 };
 
 @Injectable()

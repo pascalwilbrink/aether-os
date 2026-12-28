@@ -167,3 +167,23 @@ export function formatDuration(seconds: number | null): string {
   if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
   return `${(seconds / 3600).toFixed(1)} h`;
 }
+
+/**
+ * What a regression Kriterion detected reads as: the latest version did
+ * clearly worse on a measure than the one before, figures from when it was
+ * found (`agent-version.regression-detected`, docs/outcomes.md).
+ */
+export function regressionSentence(
+  regression: {
+    measure: "successRate" | "firstRoundPassRate";
+    version: { hits: number; count: number };
+    previous: { hits: number; count: number };
+    detectedAt: string;
+  },
+  version: number,
+  previous: number,
+): string {
+  const share = ({ hits, count }: { hits: number; count: number }) =>
+    `${count ? Math.round((hits / count) * 100) : 0}% (n = ${count})`;
+  return `Found on ${regression.detectedAt.slice(0, 10)}: version ${version} ${MEASURES[regression.measure].worse} than version ${previous}, ${share(regression.version)} against ${share(regression.previous)}. The organization's owners and admins were told; publishing an earlier version again is up to you.`;
+}

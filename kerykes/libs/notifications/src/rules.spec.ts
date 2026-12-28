@@ -586,6 +586,42 @@ describe('notification rules', () => {
       );
     });
   });
+  describe('agent regressions', () => {
+    const detected = (measure: string) => ({
+      ...event('agent-version.regression-detected', {
+        regressionId: 'regression-1',
+        agentId: 'agent-1',
+        agentVersionId: 'version-2',
+        previousAgentVersionId: 'version-1',
+        measure,
+        version: { hits: 10, count: 30 },
+        previous: { hits: 28, count: 30 },
+        sameTemplates: false,
+      }),
+      projectId: null,
+    });
+
+    it('tells the owners and admins once per version and measure, with the figures', () => {
+      const plan = planFor(detected('successRate'), 'kriterion')!;
+      expect(plan).toMatchObject({
+        type: 'agent_regression',
+        organizationId: ORG,
+        projectId: null,
+        audience: { kind: 'organization-admins' },
+        requires: { organization: 'org:insights:read' },
+        groupKey: 'agent-regression:version-2:successRate',
+        email: true,
+        link: `/orgs/${ORG}/agents/agent-1/outcomes`,
+      });
+      expect(plan.render(null).body).toContain(
+        'succeeds less often on real tasks than the version before it: 33% (n = 30) against 93% (n = 30)',
+      );
+      expect(
+        planFor(detected('firstRoundPassRate'), 'kriterion')!.render(null).body,
+      ).toContain('passes its checks first time less often');
+    });
+  });
+
   describe('catalog shares', () => {
     const offered = (organizationId: string) => ({
       ...event('catalog-share.offered', {

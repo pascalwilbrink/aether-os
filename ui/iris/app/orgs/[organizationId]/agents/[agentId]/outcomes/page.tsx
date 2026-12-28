@@ -25,6 +25,7 @@ import {
   MIN_OUTCOMES,
   publishMarkers,
   rateWithInterval,
+  regressionSentence,
   verdictSentence,
   weeklyTrend,
   type OutcomeMeasure,
@@ -397,6 +398,23 @@ function Comparison({
               : "On all their tasks: they may have done different work."}{" "}
             Infrastructure failures aren&apos;t held against either.
           </p>
+          {comparison.regressions.length > 0 ? (
+            <div
+              role="status"
+              className="max-w-3xl space-y-1 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+            >
+              <p className="font-medium">A regression</p>
+              {comparison.regressions.map((regression) => (
+                <p key={regression.id}>
+                  {regressionSentence(
+                    regression,
+                    number(version.agentVersionId),
+                    number(regression.previousAgentVersionId),
+                  )}
+                </p>
+              ))}
+            </div>
+          ) : null}
           <ul className="max-w-3xl list-disc space-y-1 pl-5 text-sm">
             {comparison.verdicts.map((entry) => (
               <li key={entry.measure}>

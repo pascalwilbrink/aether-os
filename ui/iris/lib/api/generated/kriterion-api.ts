@@ -1063,6 +1063,14 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             version: components["schemas"]["ComparedVersion"];
+            /**
+             * @description The regressions Kriterion detected for `version` (whatever
+             *     `versionId` and `againstVersionId` asked): measures on which it
+             *     did clearly worse than the version before it, as announced in
+             *     `agent-version.regression-detected`. Empty for the latest version
+             *     once a newer one has outcomes, unless that one regresses too.
+             */
+            regressions: components["schemas"]["AgentVersionRegression"][];
             /** @description Null when the agent has outcomes of one version only. */
             against: components["schemas"]["ComparedVersion"] | null;
             /** @description Whether only tasks from the templates both ran count. */
@@ -1073,6 +1081,25 @@ export interface components {
                 /** @enum {string} */
                 verdict: "better" | "worse" | "no_clear_difference" | "too_few";
             }[];
+        };
+        AgentVersionRegression: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            measure: "successRate" | "firstRoundPassRate";
+            /** Format: uuid */
+            previousAgentVersionId: string;
+            /** @description The version's hits and count when it was detected. */
+            version: {
+                hits: number;
+                count: number;
+            };
+            previous: {
+                hits: number;
+                count: number;
+            };
+            /** Format: date-time */
+            detectedAt: string;
         };
         AgentOutcome: {
             /** Format: uuid */

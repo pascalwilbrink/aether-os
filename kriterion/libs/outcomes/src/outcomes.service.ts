@@ -30,6 +30,7 @@ import {
   whereOf,
   type OutcomeFilter,
 } from './outcome-query.js';
+import { RegressionsService } from './regressions.service.js';
 import { TaskOutcomeEntity } from './task-outcome.entity.js';
 import { TaskOutcomeMapper } from './task-outcome.mapper.js';
 
@@ -69,6 +70,7 @@ export class OutcomesService {
     private readonly mapper: TaskOutcomeMapper,
     private readonly evaluations: EvaluationsService,
     private readonly access: AccessControl,
+    private readonly regressions: RegressionsService,
   ) {}
 
   async summarize(
@@ -110,6 +112,18 @@ export class OutcomesService {
     query: ComparisonQuery,
   ): Promise<ApiTypes.VersionComparisonResponse> {
     this.assertInsights(query.projectId);
+    return this.comparison(organizationId, agentId, query);
+  }
+
+  /**
+   * `compare` without the caller's permissions, for Kriterion's own checks
+   * (`RegressionMonitor`): 404 when the agent has no outcomes.
+   */
+  async comparison(
+    organizationId: string,
+    agentId: string,
+    query: ComparisonQuery,
+  ): Promise<ApiTypes.VersionComparisonResponse> {
     const base: OutcomeFilter = {
       organizationId,
       agentId,
@@ -182,7 +196,26 @@ export class OutcomesService {
       verdicts: againstMeasures
         ? verdicts(versionMeasures, againstMeasures)
         : [],
+      regressions: await this.regressions.ofVersion(organizationId, version.id),
     };
+  }
+
+  /** The agents whose counted outcomes changed since then, with their organization. */
+  async agentsChangedSince(
+    since: Date,
+  ): Promise<{ organizationId: string; agentId: string }[]> {
+    const rows: { organization_id: string; agent_id: string }[] =
+      await this.outcomes.query(
+        `SELECT DISTINCT organization_id, agent_id FROM task_outcomes
+          WHERE updated_at >= $1 AND agent_id IS NOT NULL
+            AND agent_version_id IS NOT NULL AND status IS NOT NULL
+            AND origin IS DISTINCT FROM 'evaluation'`,
+        [since],
+      );
+    return rows.map((row) => ({
+      organizationId: row.organization_id,
+      agentId: row.agent_id,
+    }));
   }
 
   /** A project's counted outcomes, the latest finished first. */

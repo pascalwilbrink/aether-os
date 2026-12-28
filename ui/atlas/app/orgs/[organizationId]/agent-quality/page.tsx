@@ -5,6 +5,7 @@ import {
   lastWeeks,
   points,
   qualityRow,
+  regressionLabel,
   sortQuality,
   successTrend,
   verdictLabel,
@@ -25,7 +26,6 @@ import {
   PageTop,
   Table,
   ToneChip,
-  Unavailable,
   type Tone,
 } from "../../../components/oversight";
 
@@ -54,6 +54,16 @@ const VERDICT_TONE: Record<NonNullable<QualityRow["verdict"]>, Tone> = {
   no_clear_difference: "muted",
   too_few: "muted",
 };
+
+/** The highest version number Agora published (deprecated ones count). */
+function latestPublished(
+  versions: readonly { version: number; status: string }[],
+): number | null {
+  const numbers = versions
+    .filter((version) => version.status !== "draft")
+    .map((version) => version.version);
+  return numbers.length > 0 ? Math.max(...numbers) : null;
+}
 
 async function Content({ params }: Pick<Props, "params">) {
   const { organizationId } = await params;
@@ -86,6 +96,7 @@ async function Content({ params }: Pick<Props, "params">) {
           (versions ?? []).map((version) => [version.id, version.version]),
         ),
         successTrend(weeks, weekly.groups),
+        latestPublished(versions ?? []),
       );
     }),
   );
@@ -102,7 +113,7 @@ async function Content({ params }: Pick<Props, "params">) {
       />
       <Panel
         title={`Agents (${sorted.length})`}
-        description="Worse versions first, then what changed most. Infrastructure failures aren't held against an agent."
+        description="Regressions first (a latest version Kriterion found clearly worse than the one before, and told the owners and admins about, until a newer version is published), then worse versions, then what changed most. Infrastructure failures aren't held against an agent."
       >
         {sorted.length === 0 ? (
           <Empty>No active agents yet.</Empty>
@@ -142,6 +153,11 @@ async function Content({ params }: Pick<Props, "params">) {
                   ) : null}
                 </Cell>
                 <Cell>
+                  {row.regressions.map((measure) => (
+                    <span key={measure} className="mb-1 block">
+                      <ToneChip tone="bad">{regressionLabel[measure]}</ToneChip>
+                    </span>
+                  ))}
                   {row.verdict ? (
                     <>
                       <ToneChip tone={VERDICT_TONE[row.verdict]}>
@@ -170,10 +186,6 @@ async function Content({ params }: Pick<Props, "params">) {
           </Table>
         )}
       </Panel>
-      <Unavailable>
-        Regressions aren&apos;t announced yet: this page shows them when you
-        look.
-      </Unavailable>
     </div>
   );
 }

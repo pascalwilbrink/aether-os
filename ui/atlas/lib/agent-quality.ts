@@ -17,10 +17,15 @@ interface ComparedLike {
   measures: { outcomes: number; successRate: RateLike };
 }
 
+/** A measure Kriterion announces a regression on. */
+export type RegressionMeasure = "successRate" | "firstRoundPassRate";
+
 interface ComparisonLike {
   version: ComparedLike;
   against: ComparedLike | null;
   verdicts: { measure: string; verdict: Verdict }[];
+  /** The regressions Kriterion detected for `version` (`agent-version.regression-detected`). */
+  regressions?: { measure: RegressionMeasure }[];
 }
 
 interface WeekLike {
@@ -43,6 +48,11 @@ export interface QualityRow {
   /** The success rate per week, oldest first (null for a week without outcomes). */
   trend: (number | null)[];
   outcomes: number;
+  /**
+   * The measures the latest version regressed on, as Kriterion announced
+   * them, while no newer version has been published; empty otherwise.
+   */
+  regressions: RegressionMeasure[];
 }
 
 /** Weeks as `weeks`, filled from the groups. */
@@ -56,23 +66,32 @@ export function successTrend(
   return weeks.map((week) => byWeek.get(week) ?? null);
 }
 
-/** One agent's row; its comparison is null when it has no outcomes. */
+/**
+ * One agent's row; its comparison is null when it has no outcomes.
+ * `latestPublished` is the highest version number Agora has published
+ * (deprecated ones count): a regression is followed once it's newer than
+ * the regressed version.
+ */
 export function qualityRow(
   agent: { id: string; name: string },
   comparison: ComparisonLike | null,
   versionNumbers: ReadonlyMap<string, number>,
   trend: (number | null)[],
+  latestPublished: number | null = null,
 ): QualityRow {
   const version = comparison?.version ?? null;
+  const number = version
+    ? (versionNumbers.get(version.agentVersionId) ?? null)
+    : null;
+  const followed =
+    number !== null && latestPublished !== null && latestPublished > number;
   const against = comparison?.against ?? null;
   const rate = version?.measures.successRate ?? null;
   const againstRate = against?.measures.successRate ?? null;
   return {
     agentId: agent.id,
     name: agent.name,
-    version: version
-      ? (versionNumbers.get(version.agentVersionId) ?? null)
-      : null,
+    version: number,
     against: against
       ? (versionNumbers.get(against.agentVersionId) ?? null)
       : null,
@@ -88,6 +107,13 @@ export function qualityRow(
         : null,
     trend,
     outcomes: version?.measures.outcomes ?? 0,
+    regressions: followed
+      ? []
+      : [
+          ...new Set(
+            (comparison?.regressions ?? []).map((entry) => entry.measure),
+          ),
+        ],
   };
 }
 
@@ -99,12 +125,19 @@ const VERDICT_ORDER: Record<Verdict, number> = {
 };
 
 /**
- * Worse versions first, then better ones, then the rest; within each, the
- * largest change first; agents without outcomes last, by name.
+ * Regressions not yet followed by a new version first, then worse
+ * versions, then better ones, then the rest; within each, the largest
+ * change first; agents without outcomes last, by name.
  */
 export function sortQuality(rows: readonly QualityRow[]): QualityRow[] {
   const rank = (row: QualityRow) =>
-    row.verdict ? VERDICT_ORDER[row.verdict] : row.outcomes > 0 ? 4 : 5;
+    row.regressions.length > 0
+      ? -1
+      : row.verdict
+        ? VERDICT_ORDER[row.verdict]
+        : row.outcomes > 0
+          ? 4
+          : 5;
   return [...rows].sort(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -119,6 +152,12 @@ export const verdictLabel: Record<Verdict, string> = {
   worse: "Worse than the version before",
   no_clear_difference: "No clear difference",
   too_few: "Too few tasks to tell",
+};
+
+/** What a regression's measure reads as. */
+export const regressionLabel: Record<RegressionMeasure, string> = {
+  successRate: "Regressed: succeeds less often",
+  firstRoundPassRate: "Regressed: passes its checks first time less often",
 };
 
 /** A change in points: "+12 pts", "−3 pts". */

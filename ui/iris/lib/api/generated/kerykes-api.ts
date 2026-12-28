@@ -195,10 +195,13 @@ export interface components {
          *     `person-account.deleted`: delete the person or keep it); and for its
          *     owners, `organization_deletion_requested` (an owner asked for the
          *     organization to be deleted, Polis's
-         *     `organization.deletion-requested`: when, and how to keep it).
+         *     `organization.deletion-requested`: when, and how to keep it); and
+         *     for its owners and admins, `agent_regression` (an agent's latest
+         *     version does clearly worse on real tasks than the one before it,
+         *     Kriterion's `agent-version.regression-detected`).
          * @enum {string}
          */
-        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped" | "catalog_share_offered" | "person_account_deleted" | "organization_deletion_requested";
+        NotificationType: "review_requested" | "task_failed" | "task_succeeded" | "task_paused" | "budget_threshold" | "membership_granted" | "plan_review_requested" | "work_assigned" | "work_review_requested" | "workflow_approval_requested" | "invitation_accepted" | "invitation_expired" | "knowledge_review_due" | "knowledge_expired" | "knowledge_indexing_failed" | "plan_application_stopped" | "catalog_share_offered" | "person_account_deleted" | "organization_deletion_requested" | "agent_regression";
         NotificationResponse: {
             /** Format: uuid */
             id: string;

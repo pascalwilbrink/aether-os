@@ -47,6 +47,9 @@ export const zEnv = z.object({
   // older ones are deleted (0: never, as in tests).
   OUTCOME_RETENTION_DAYS: z.coerce.number().int().positive().default(400),
   OUTCOME_PRUNE_INTERVAL_MS: z.coerce.number().int().min(0).default(3_600_000),
+  // How often agents' latest versions are checked for regressions against
+  // the version before (docs/outcomes.md; 0: never, as in tests).
+  REGRESSION_CHECK_INTERVAL_MS: z.coerce.number().int().min(0).default(900_000),
 });
 
 export type Env = z.infer<typeof zEnv>;

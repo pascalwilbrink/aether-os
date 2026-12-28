@@ -12,6 +12,7 @@ import { PlanApplicationNotifications1798600000000 } from './1798600000000-PlanA
 import { CatalogShareNotifications1799800000000 } from './1799800000000-CatalogShareNotifications.js';
 import { PersonAccountNotifications1800000000000 } from './1800000000000-PersonAccountNotifications.js';
 import { OrganizationDeletionNotifications1800100000000 } from './1800100000000-OrganizationDeletionNotifications.js';
+import { AgentRegressionNotifications1800200000000 } from './1800200000000-AgentRegressionNotifications.js';
 
 /** Every migration, oldest first. */
 export const migrations = [
@@ -29,4 +30,5 @@ export const migrations = [
   CatalogShareNotifications1799800000000,
   PersonAccountNotifications1800000000000,
   OrganizationDeletionNotifications1800100000000,
+  AgentRegressionNotifications1800200000000,
 ];

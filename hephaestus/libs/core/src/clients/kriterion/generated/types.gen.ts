@@ -600,6 +600,15 @@ export type VersionComparisonResponse = {
   agentId: string;
   version: ComparedVersion;
   /**
+   * The regressions Kriterion detected for `version` (whatever
+   * `versionId` and `againstVersionId` asked): measures on which it
+   * did clearly worse than the version before it, as announced in
+   * `agent-version.regression-detected`. Empty for the latest version
+   * once a newer one has outcomes, unless that one regresses too.
+   *
+   */
+  regressions: Array<AgentVersionRegression>;
+  /**
    * Null when the agent has outcomes of one version only.
    */
   against: ComparedVersion | null;
@@ -612,6 +621,24 @@ export type VersionComparisonResponse = {
     measure: OutcomeMeasure;
     verdict: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
   }>;
+};
+
+export type AgentVersionRegression = {
+  id: string;
+  measure: 'successRate' | 'firstRoundPassRate';
+  previousAgentVersionId: string;
+  /**
+   * The version's hits and count when it was detected.
+   */
+  version: {
+    hits: number;
+    count: number;
+  };
+  previous: {
+    hits: number;
+    count: number;
+  };
+  detectedAt: string;
 };
 
 export type AgentOutcome = {

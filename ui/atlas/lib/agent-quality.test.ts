@@ -18,6 +18,30 @@ const compared = (id: string, hits: number, count: number) => ({
 });
 
 describe("qualityRow", () => {
+  it("keeps the latest version's regressions until a newer version is published", () => {
+    const comparison = {
+      version: compared("v2", 10, 30),
+      against: compared("v1", 28, 30),
+      verdicts: [{ measure: "successRate", verdict: "worse" as const }],
+      regressions: [
+        { measure: "successRate" as const },
+        { measure: "firstRoundPassRate" as const },
+      ],
+    };
+    const numbers = new Map([
+      ["v1", 1],
+      ["v2", 2],
+    ]);
+    expect(
+      qualityRow({ id: "a", name: "A" }, comparison, numbers, [], 2)
+        .regressions,
+    ).toEqual(["successRate", "firstRoundPassRate"]);
+    expect(
+      qualityRow({ id: "a", name: "A" }, comparison, numbers, [], 3)
+        .regressions,
+    ).toEqual([]);
+  });
+
   it("takes the latest version against the one before, with the success rate's verdict", () => {
     const row = qualityRow(
       { id: "a", name: "Triage" },
@@ -70,7 +94,8 @@ describe("sortQuality", () => {
       verdict: string | null,
       change: number | null,
       outcomes = 30,
-    ) => ({ name, verdict, change, outcomes }) as never;
+      regressions: string[] = [],
+    ) => ({ name, verdict, change, outcomes, regressions }) as never;
     expect(
       sortQuality([
         row("none", null, null, 0),
@@ -79,8 +104,10 @@ describe("sortQuality", () => {
         row("worse", "worse", -0.05),
         row("big better", "better", 0.3),
         row("single", null, null, 5),
+        row("regressed", "no_clear_difference", 0, 30, ["successRate"]),
       ]).map((entry: { name: string }) => entry.name),
     ).toEqual([
+      "regressed",
       "worse",
       "big better",
       "small better",

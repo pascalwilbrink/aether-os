@@ -3,6 +3,7 @@
 export type {
   AgentOutcome,
   AgentOutcomePage,
+  AgentVersionRegression,
   ArchiveEvaluatorData,
   ArchiveEvaluatorError,
   ArchiveEvaluatorErrors,
