@@ -64,6 +64,7 @@ describe('Agents (e2e)', () => {
       description: 'Helps',
       status: 'active',
       latestVersionId: null,
+      evaluation: { regressionSuiteId: null },
       createdBy: 'user-1',
       createdAt: expect.any(String),
       updatedAt: expect.any(String),

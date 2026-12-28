@@ -52,6 +52,12 @@
       ],
       "@agora/councils/*": [
         "./libs/councils/src/*"
+      ],
+      "@agora/candidates": [
+        "./libs/candidates/src/index.ts"
+      ],
+      "@agora/candidates/*": [
+        "./libs/candidates/src/*"
       ]
     },
     "rewriteRelativeImportExtensions": true

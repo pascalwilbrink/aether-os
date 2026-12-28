@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 
@@ -21,6 +22,7 @@ import {
   CreateSkillVersionRequest,
   ListSkillsQuery,
   ListSkillVersionsQuery,
+  SkillEvaluationRequest,
   SkillPage,
   SkillParams,
   SkillResponse,
@@ -103,5 +105,26 @@ export class SkillsController {
     @Param() { organizationId, skillId, version }: SkillVersionParams,
   ) {
     return this.skills.getVersion(organizationId, skillId, version);
+  }
+
+  @Put(':skillId/evaluation')
+  @RequirePermission('agent:write')
+  @ZodSerializerDto(SkillResponse)
+  @ETag('revision')
+  setEvaluation(
+    @Param() { organizationId, skillId }: SkillParams,
+    @Body() body: SkillEvaluationRequest,
+  ) {
+    return this.skills.setEvaluation(organizationId, skillId, body);
+  }
+
+  @Post(':skillId/versions/:version/deprecate')
+  @RequirePermission('agent:publish')
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(SkillVersionResponse)
+  deprecateVersion(
+    @Param() { organizationId, skillId, version }: SkillVersionParams,
+  ) {
+    return this.skills.deprecateVersion(organizationId, skillId, version);
   }
 }

@@ -1,12 +1,24 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActionButton } from "@/app/components/action-forms";
-import { getSkill, getSkillVersion, listSkillVersions } from "@/lib/api/agora";
+import { ActionButton, RoleForm } from "@/app/components/action-forms";
+import {
+  getSkill,
+  getSkillVersion,
+  listSkillCandidates,
+  listSkillVersions,
+} from "@/lib/api/agora";
+import { orUnavailable } from "@/lib/api/http";
+import { listSuites } from "@/lib/api/kriterion";
 import { requireOrganization } from "@/lib/auth/current";
-import { formatBytes } from "@/lib/skills";
+import { CANDIDATE_STATUS_LABELS } from "@/lib/skill-candidates";
+import { formatBytes, provenanceLine } from "@/lib/skills";
 import { formatTime } from "@/lib/tasks";
 
+import {
+  deprecateSkillVersionAction,
+  setSkillSuiteAction,
+} from "../../skill-candidates/actions";
 import { archiveSkillAction, createSkillVersionAction } from "../actions";
 import { SkillForm } from "../skill-form";
 
@@ -27,9 +39,11 @@ async function SkillDetails({ params, searchParams }: Props) {
   const path = `/orgs/${organizationId}/skills/${skillId}`;
   const session = await requireOrganization(organizationId, path);
   const token = session.accessToken;
-  const [skill, versions] = await Promise.all([
+  const [skill, versions, candidates, suites] = await Promise.all([
     getSkill(token, organizationId, skillId),
     listSkillVersions(token, organizationId, skillId),
+    orUnavailable(listSkillCandidates(token, organizationId, { skillId })),
+    orUnavailable(listSuites(token, organizationId)),
   ]);
   const asked = Number(typeof query.version === "string" ? query.version : NaN);
   const shown =
@@ -90,13 +104,83 @@ async function SkillDetails({ params, searchParams }: Props) {
                 <span className="font-medium">Version {item.version}</span>
                 <span className="text-zinc-500">
                   {item.fileCount} {item.fileCount === 1 ? "file" : "files"} ·{" "}
-                  {formatBytes(item.sizeBytes)} · by {item.createdBy} on{" "}
+                  {formatBytes(item.sizeBytes)} · {provenanceLine(item)} on{" "}
                   {formatTime(item.createdAt)}
                 </span>
+                {item.status === "deprecated" ? (
+                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs dark:bg-zinc-800">
+                    deprecated
+                  </span>
+                ) : null}
               </Link>
             </li>
           ))}
         </ul>
+      </section>
+
+      {version.status === "published" && skill.status === "active" ? (
+        <ActionButton
+          action={deprecateSkillVersionAction.bind(null, ref, version.version)}
+          label={`Deprecate version ${version.version}`}
+          pendingLabel="Deprecating…"
+          confirmText={`Deprecate version ${version.version}? New agent versions can't choose it; versions that pin it keep running.`}
+        />
+      ) : null}
+
+      <section className="space-y-2">
+        <h2 className="font-medium">Candidates</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Its next versions are proposed as{" "}
+          <Link
+            href={`/orgs/${organizationId}/skill-candidates`}
+            className="underline"
+          >
+            candidates
+          </Link>
+          , and compared on this suite (Kriterion) when skill evolution is on.
+        </p>
+        {suites.unavailable ? (
+          <p className="text-sm text-zinc-500">Kriterion is unavailable.</p>
+        ) : (
+          <RoleForm
+            action={setSkillSuiteAction.bind(null, ref)}
+            current={skill.evaluation.suiteId ?? ""}
+            ariaLabel="Evaluation suite"
+            roles={[
+              {
+                role: "",
+                label: "No suite",
+                hint: "Its candidates aren't compared on a suite of their own",
+              },
+              ...suites.items
+                .filter((suite) => suite.status === "active")
+                .map((suite) => ({
+                  role: suite.id,
+                  label: suite.name,
+                  hint: suite.description,
+                })),
+            ]}
+          />
+        )}
+        {candidates.items.length > 0 ? (
+          <ul className="space-y-1 text-sm">
+            {candidates.items.slice(0, 10).map((candidate) => (
+              <li key={candidate.id}>
+                <Link
+                  href={`/orgs/${organizationId}/skill-candidates/${candidate.id}`}
+                  className="underline"
+                >
+                  After version {candidate.baseVersion}, revision{" "}
+                  {candidate.latestRevision}
+                </Link>{" "}
+                <span className="text-zinc-500">
+                  {CANDIDATE_STATUS_LABELS[candidate.status]} ·{" "}
+                  {formatTime(candidate.updatedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section className="space-y-3">

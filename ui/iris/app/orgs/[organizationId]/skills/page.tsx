@@ -35,6 +35,16 @@ async function Skills({ params }: Props) {
           </Link>
         </p>
         <h1 className="text-2xl font-semibold">Skills</h1>
+        <p className="text-sm">
+          <Link
+            href={`/orgs/${organizationId}/skill-candidates`}
+            className="underline"
+          >
+            Skill candidates
+          </Link>
+          : skills and next versions proposed for an agent, evaluated and
+          waiting for review.
+        </p>
         <p className="mt-1 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
           Know-how agents read when a task calls for it: a SKILL.md with
           instructions, and any files it refers to. Choose skills on an

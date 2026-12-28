@@ -60,6 +60,7 @@ export const AGORA_SUBSCRIPTIONS = [
   'skill.created',
   'skill-version.published',
   'skill.archived',
+  'skill-candidate.trial-opened',
   'council.created',
   'council.archived',
   'council-version.published',

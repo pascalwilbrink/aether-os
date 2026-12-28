@@ -120,6 +120,62 @@ describe('Skills, copied from Agora (e2e)', () => {
     expect(kept.description).toBe('One');
   });
 
+  it('keeps a skill candidate\'s revision for the trial version that pins it', async () => {
+    const skill = await PublishedSkill.create(app, orgId, [
+      { path: 'SKILL.md', content: skillMd('Reviews a change') },
+    ]);
+    const candidateId = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
+    const event = {
+      eventType: 'skill-candidate.trial-opened',
+      aggregateId: candidateId,
+      aggregateVersion: 3,
+      organizationId: orgId,
+      payload: {
+        candidateId,
+        revision: 2,
+        revisionId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62',
+        skillId: skill.skillId,
+        name: 'code-review',
+        description: 'Reviews a change, tests first',
+        files: [
+          { path: 'SKILL.md', content: skillMd('Reviews a change, tests first') },
+        ],
+        fileCount: 1,
+        sizeBytes: 80,
+        trialAgentVersionId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a63',
+      },
+    };
+    await deliverAgoraEvent(app, event);
+    await deliverAgoraEvent(app, event);
+    const skills = app.get(SkillsService);
+    const run = await skills.forRun(orgId, [
+      {
+        name: 'code-review',
+        version: '1',
+        enabled: true,
+        candidate: { id: candidateId, revision: 2 },
+      },
+    ]);
+    expect(run).toEqual([
+      {
+        name: 'code-review',
+        version: 1,
+        description: 'Reviews a change, tests first',
+        files: event.payload.files,
+      },
+    ]);
+    await expect(
+      skills.forRun(orgId, [
+        {
+          name: 'code-review',
+          version: '1',
+          enabled: true,
+          candidate: { id: candidateId, revision: 3 },
+        },
+      ]),
+    ).rejects.toThrow('no revision 3');
+  });
+
   it('retries an event about a skill it has not got yet', async () => {
     await expect(
       deliverAgoraEvent(app, {

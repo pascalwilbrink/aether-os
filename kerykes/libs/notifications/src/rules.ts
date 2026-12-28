@@ -1,4 +1,5 @@
 import type {
+  AgoraEvents,
   ArcheionEvents,
   DomainEvent,
   EpistemeEvents,
@@ -24,6 +25,7 @@ type Episteme = EpistemeEvents.EpistemeEventPayloads;
 type Initium = InitiumEvents.InitiumEventPayloads;
 type Archeion = ArcheionEvents.ArcheionEventPayloads;
 type Kriterion = KriterionEvents.KriterionEventPayloads;
+type Agora = AgoraEvents.AgoraEventPayloads;
 
 /** Who a notification is for, before the permission check. */
 export type Audience =
@@ -197,6 +199,10 @@ export function planFor(
     case 'kriterion.agent-version.regression-detected':
       return agentRegression(
         event as DomainEvent<Kriterion['agent-version.regression-detected']>,
+      );
+    case 'agora.skill-candidate.evaluated':
+      return skillCandidateReady(
+        event as DomainEvent<Agora['skill-candidate.evaluated']>,
       );
     case 'archeion.catalog-share.offered':
       return catalogShareOffered(
@@ -898,6 +904,46 @@ function agentRegression(
     render: () => ({
       title: "An agent's new version is doing worse",
       body: `An agent's latest version ${REGRESSED_AT[measure] ?? 'does worse'} on real tasks than the version before it: ${percentOf(version)} against ${percentOf(previous)}, a difference beyond chance. Look at its outcomes; publishing the earlier version again is up to you.`,
+    }),
+  };
+}
+
+/**
+ * A skill candidate was evaluated, or taken without evaluating it, and waits
+ * for a person's decision (Agora's `skill-candidate.evaluated`,
+ * docs/skill-evolution.md, Review): the organization's owners and admins
+ * (`agent:publish`), once per revision, emailed, linked to the candidate's
+ * page in Iris. Below the bar is said so; the skill's name is the
+ * candidate's own (`^[a-z0-9-]+$`), never its files.
+ */
+function skillCandidateReady(
+  event: DomainEvent<Agora['skill-candidate.evaluated']>,
+): NotificationPlan | null {
+  const { organizationId } = event;
+  if (!organizationId) return null;
+  const { candidateId, revision, name, status, evaluation, complete } =
+    event.payload;
+  const how =
+    evaluation === 'not_evaluated'
+      ? 'It was not evaluated; approving it means publishing it without evidence.'
+      : status === 'below_bar'
+        ? "It was evaluated and didn't meet the organization's bar."
+        : complete
+          ? "It was evaluated and meets the organization's bar."
+          : "Its evaluation didn't complete; approving it means acknowledging that.";
+  return {
+    type: 'skill_candidate_ready',
+    organizationId,
+    projectId: null,
+    taskId: null,
+    audience: { kind: 'organization-admins' },
+    requires: { organization: 'agent:publish' },
+    link: `/orgs/${organizationId}/skill-candidates/${candidateId}`,
+    groupKey: `skill-candidate:${candidateId}:${revision}`,
+    email: true,
+    render: () => ({
+      title: `A skill candidate is waiting for review: ${name}`,
+      body: `Revision ${revision} of a candidate for the skill ${name} is ready for your decision. ${how} Approve it, send it back with comments, or reject it.`,
     }),
   };
 }

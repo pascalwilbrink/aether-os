@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ServiceUnavailableException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, type Repository } from 'typeorm';
 
@@ -104,14 +108,21 @@ export class AgentsService {
     if (entity.status !== 'active') {
       throw new AgentArchivedError(agentId);
     }
-    if (
-      !(await this.versions.pinnable(
-        organizationId,
-        agentId,
-        versionId,
-        trials,
-      ))
-    ) {
+    const pinnable = await this.versions.pinnable(
+      organizationId,
+      agentId,
+      versionId,
+      trials,
+    );
+    // A platform service's task may name a trial version whose event hasn't
+    // arrived yet (Agora opened it a moment ago, ../docs/skill-evolution.md):
+    // a 503, so a `task.create` command is tried again rather than refused.
+    if (pinnable === 'unknown' && trials) {
+      throw new ServiceUnavailableException(
+        `Agent version ${versionId} isn't in Hephaestus's copy yet: try again.`,
+      );
+    }
+    if (pinnable !== true) {
       throw new AgentVersionInvalidError(agentId, versionId);
     }
     return versionId;

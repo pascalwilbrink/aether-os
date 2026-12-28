@@ -29,13 +29,13 @@ export class AgentVersionsService {
     agentId: string,
     versionId: string,
     trials: boolean,
-  ): Promise<boolean> {
+  ): Promise<boolean | 'unknown'> {
     const entity = await this.versions.findOne({
       where: { id: versionId, agentId, organizationId },
       select: { id: true, status: true, trialOpen: true },
     });
     if (!entity) {
-      return false;
+      return 'unknown';
     }
     return entity.status !== 'draft' || (trials && entity.trialOpen);
   }

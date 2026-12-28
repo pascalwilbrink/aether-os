@@ -15,6 +15,9 @@ import type {
   AnnounceCouncilsData,
   AnnounceCouncilsErrors,
   AnnounceCouncilsResponses,
+  ApproveSkillCandidateData,
+  ApproveSkillCandidateErrors,
+  ApproveSkillCandidateResponses,
   ArchiveAgentData,
   ArchiveAgentErrors,
   ArchiveAgentResponses,
@@ -45,6 +48,9 @@ import type {
   CreateSkillVersionData,
   CreateSkillVersionErrors,
   CreateSkillVersionResponses,
+  DeprecateSkillVersionData,
+  DeprecateSkillVersionErrors,
+  DeprecateSkillVersionResponses,
   GetAgentData,
   GetAgentErrors,
   GetAgentResponses,
@@ -57,8 +63,17 @@ import type {
   GetCouncilVersionData,
   GetCouncilVersionErrors,
   GetCouncilVersionResponses,
+  GetSkillCandidateData,
+  GetSkillCandidateErrors,
+  GetSkillCandidateResponses,
+  GetSkillCandidateRevisionData,
+  GetSkillCandidateRevisionErrors,
+  GetSkillCandidateRevisionResponses,
   GetSkillData,
   GetSkillErrors,
+  GetSkillEvolutionSettingsData,
+  GetSkillEvolutionSettingsErrors,
+  GetSkillEvolutionSettingsResponses,
   GetSkillResponses,
   GetSkillVersionData,
   GetSkillVersionErrors,
@@ -75,6 +90,12 @@ import type {
   ListCouncilVersionsData,
   ListCouncilVersionsErrors,
   ListCouncilVersionsResponses,
+  ListSkillCandidateRevisionsData,
+  ListSkillCandidateRevisionsErrors,
+  ListSkillCandidateRevisionsResponses,
+  ListSkillCandidatesData,
+  ListSkillCandidatesErrors,
+  ListSkillCandidatesResponses,
   ListSkillsData,
   ListSkillsErrors,
   ListSkillsResponses,
@@ -84,12 +105,36 @@ import type {
   OpenAgentVersionTrialData,
   OpenAgentVersionTrialErrors,
   OpenAgentVersionTrialResponses,
+  ProposeSkillCandidateData,
+  ProposeSkillCandidateErrors,
+  ProposeSkillCandidateResponses,
   PublishAgentVersionData,
   PublishAgentVersionErrors,
   PublishAgentVersionResponses,
   PublishCouncilVersionData,
   PublishCouncilVersionErrors,
   PublishCouncilVersionResponses,
+  PutAgentEvaluationData,
+  PutAgentEvaluationErrors,
+  PutAgentEvaluationResponses,
+  PutSkillEvaluationData,
+  PutSkillEvaluationErrors,
+  PutSkillEvaluationResponses,
+  PutSkillEvolutionSettingsData,
+  PutSkillEvolutionSettingsErrors,
+  PutSkillEvolutionSettingsResponses,
+  RejectSkillCandidateData,
+  RejectSkillCandidateErrors,
+  RejectSkillCandidateResponses,
+  RequestSkillCandidateChangesData,
+  RequestSkillCandidateChangesErrors,
+  RequestSkillCandidateChangesResponses,
+  ReviseSkillCandidateData,
+  ReviseSkillCandidateErrors,
+  ReviseSkillCandidateResponses,
+  WithdrawSkillCandidateData,
+  WithdrawSkillCandidateErrors,
+  WithdrawSkillCandidateResponses,
 } from './types.gen.js';
 
 export type Options<
@@ -475,6 +520,390 @@ export const getSkillVersion = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/organizations/{organizationId}/skills/{skillId}/versions/{version}',
+    ...options,
+  });
+
+/**
+ * The organization's skill evolution settings
+ * (`../docs/skill-evolution.md`); off, with the defaults, until an
+ * owner or admin sets them.
+ *
+ */
+export const getSkillEvolutionSettings = <ThrowOnError extends boolean = false>(
+  options: Options<GetSkillEvolutionSettingsData, ThrowOnError>,
+): RequestResult<
+  GetSkillEvolutionSettingsResponses,
+  GetSkillEvolutionSettingsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSkillEvolutionSettingsResponses,
+    GetSkillEvolutionSettingsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/settings/skill-evolution',
+    ...options,
+  });
+
+/**
+ * Replaces them. Turning evolution on (`enabled`) needs the learning
+ * project and the service account candidates' evaluations run as
+ * (400 otherwise); the service account needs `editor` in the project
+ * (Polis), which Hephaestus checks when it runs the tasks.
+ *
+ */
+export const putSkillEvolutionSettings = <ThrowOnError extends boolean = false>(
+  options: Options<PutSkillEvolutionSettingsData, ThrowOnError>,
+): RequestResult<
+  PutSkillEvolutionSettingsResponses,
+  PutSkillEvolutionSettingsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutSkillEvolutionSettingsResponses,
+    PutSkillEvolutionSettingsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/settings/skill-evolution',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The suite its candidates are compared on (the **target suite**,
+ * Kriterion's; not checked here: an unknown or archived suite makes
+ * the comparison's command rejected). `suiteId: null` for none.
+ *
+ */
+export const putSkillEvaluation = <ThrowOnError extends boolean = false>(
+  options: Options<PutSkillEvaluationData, ThrowOnError>,
+): RequestResult<
+  PutSkillEvaluationResponses,
+  PutSkillEvaluationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutSkillEvaluationResponses,
+    PutSkillEvaluationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skills/{skillId}/evaluation',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The suite of the agent's other work, on which candidates for it are
+ * checked for regressions (the **regression suite**, Kriterion's).
+ * `regressionSuiteId: null` for none.
+ *
+ */
+export const putAgentEvaluation = <ThrowOnError extends boolean = false>(
+  options: Options<PutAgentEvaluationData, ThrowOnError>,
+): RequestResult<
+  PutAgentEvaluationResponses,
+  PutAgentEvaluationErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutAgentEvaluationResponses,
+    PutAgentEvaluationErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/agents/{agentId}/evaluation',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Deprecates a version (idempotent): new agent versions can't choose
+ * it (`SKILL_INVALID`); agent versions that pin it keep running with
+ * it. Rolling back is publishing an agent version that pins an earlier
+ * version. Publishes `skill-version.deprecated`.
+ *
+ */
+export const deprecateSkillVersion = <ThrowOnError extends boolean = false>(
+  options: Options<DeprecateSkillVersionData, ThrowOnError>,
+): RequestResult<
+  DeprecateSkillVersionResponses,
+  DeprecateSkillVersionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    DeprecateSkillVersionResponses,
+    DeprecateSkillVersionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skills/{skillId}/versions/{version}/deprecate',
+    ...options,
+  });
+
+/**
+ * Newest first.
+ */
+export const listSkillCandidates = <ThrowOnError extends boolean = false>(
+  options: Options<ListSkillCandidatesData, ThrowOnError>,
+): RequestResult<
+  ListSkillCandidatesResponses,
+  ListSkillCandidatesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListSkillCandidatesResponses,
+    ListSkillCandidatesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates',
+    ...options,
+  });
+
+/**
+ * Proposes a skill (`name`, a new one) or a new version of one
+ * (`skillId`) for an agent (`agentId`, active with a published
+ * version): its first revision. The checks run at once (`checks`);
+ * with an error the candidate is `check_failed`. Otherwise it's
+ * evaluated: with skill evolution on and a target or regression
+ * suite, Agora opens a trial version of the agent (its published
+ * version with the candidate pinned in place of the skill version it
+ * improves, or added) and asks Kriterion to compare it with the
+ * published version on each suite (`evaluating`), then the bar
+ * decides `ready` or `below_bar`; without, it's `ready` unevaluated
+ * (`evaluation.status: not_evaluated`, with the reason).
+ *
+ */
+export const proposeSkillCandidate = <ThrowOnError extends boolean = false>(
+  options: Options<ProposeSkillCandidateData, ThrowOnError>,
+): RequestResult<
+  ProposeSkillCandidateResponses,
+  ProposeSkillCandidateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ProposeSkillCandidateResponses,
+    ProposeSkillCandidateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * The candidate with its latest revision (without files).
+ */
+export const getSkillCandidate = <ThrowOnError extends boolean = false>(
+  options: Options<GetSkillCandidateData, ThrowOnError>,
+): RequestResult<
+  GetSkillCandidateResponses,
+  GetSkillCandidateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSkillCandidateResponses,
+    GetSkillCandidateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}',
+    ...options,
+  });
+
+/**
+ * Every revision, the latest first, without files.
+ */
+export const listSkillCandidateRevisions = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ListSkillCandidateRevisionsData, ThrowOnError>,
+): RequestResult<
+  ListSkillCandidateRevisionsResponses,
+  ListSkillCandidateRevisionsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListSkillCandidateRevisionsResponses,
+    ListSkillCandidateRevisionsErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions',
+    ...options,
+  });
+
+/**
+ * The next revision of a candidate a reviewer sent back
+ * (`changes_requested`, else `SKILL_CANDIDATE_INVALID_TRANSITION`):
+ * checked and evaluated as the first was.
+ *
+ */
+export const reviseSkillCandidate = <ThrowOnError extends boolean = false>(
+  options: Options<ReviseSkillCandidateData, ThrowOnError>,
+): RequestResult<
+  ReviseSkillCandidateResponses,
+  ReviseSkillCandidateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ReviseSkillCandidateResponses,
+    ReviseSkillCandidateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * One revision with its files.
+ */
+export const getSkillCandidateRevision = <ThrowOnError extends boolean = false>(
+  options: Options<GetSkillCandidateRevisionData, ThrowOnError>,
+): RequestResult<
+  GetSkillCandidateRevisionResponses,
+  GetSkillCandidateRevisionErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetSkillCandidateRevisionResponses,
+    GetSkillCandidateRevisionErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions/{revision}',
+    ...options,
+  });
+
+/**
+ * Approves a `ready` candidate (`below_bar` and others:
+ * `SKILL_CANDIDATE_INVALID_TRANSITION`): it's published as the skill's
+ * next version (or a new skill) with its provenance, its trial closed,
+ * and a draft agent version made for the target agent (its published
+ * version pinning the new skill version) and for each other agent
+ * whose published version pins the version it improves. People publish
+ * those drafts. A candidate whose comparisons didn't all complete (or
+ * weren't run) needs `acknowledgeUnevaluated: true`
+ * (`SKILL_CANDIDATE_UNEVALUATED`), recorded in the provenance.
+ *
+ */
+export const approveSkillCandidate = <ThrowOnError extends boolean = false>(
+  options: Options<ApproveSkillCandidateData, ThrowOnError>,
+): RequestResult<
+  ApproveSkillCandidateResponses,
+  ApproveSkillCandidateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ApproveSkillCandidateResponses,
+    ApproveSkillCandidateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/approve',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Rejects a `ready` or `below_bar` candidate: it ends, its trial
+ * closed.
+ *
+ */
+export const rejectSkillCandidate = <ThrowOnError extends boolean = false>(
+  options: Options<RejectSkillCandidateData, ThrowOnError>,
+): RequestResult<
+  RejectSkillCandidateResponses,
+  RejectSkillCandidateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RejectSkillCandidateResponses,
+    RejectSkillCandidateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/reject',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sends a `ready` or `below_bar` candidate back with comments
+ * (optionally on a file and line): `changes_requested`, its trial
+ * closed, waiting for the next revision. Refused after the settings'
+ * `maxRevisions` revisions (`SKILL_CANDIDATE_REVISIONS_EXHAUSTED`).
+ *
+ */
+export const requestSkillCandidateChanges = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<RequestSkillCandidateChangesData, ThrowOnError>,
+): RequestResult<
+  RequestSkillCandidateChangesResponses,
+  RequestSkillCandidateChangesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RequestSkillCandidateChangesResponses,
+    RequestSkillCandidateChangesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/request-changes',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Withdraws a candidate that isn't approved, rejected or withdrawn
+ * (idempotent for a withdrawn one); its trial closed.
+ *
+ */
+export const withdrawSkillCandidate = <ThrowOnError extends boolean = false>(
+  options: Options<WithdrawSkillCandidateData, ThrowOnError>,
+): RequestResult<
+  WithdrawSkillCandidateResponses,
+  WithdrawSkillCandidateErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    WithdrawSkillCandidateResponses,
+    WithdrawSkillCandidateErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/withdraw',
     ...options,
   });
 

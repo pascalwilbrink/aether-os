@@ -19,6 +19,7 @@ import {
   TenantPurgeModule,
 } from '@agora/core';
 import { AgentsModule } from '@agora/agents';
+import { CandidatesModule, KRITERION_SUBSCRIPTIONS } from '@agora/candidates';
 import { CouncilsModule } from '@agora/councils';
 import { SkillsModule } from '@agora/skills';
 
@@ -42,15 +43,17 @@ import { SkillsModule } from '@agora/skills';
         serviceCheck('themis', config.get('THEMIS_URL', { infer: true })),
       ],
     }),
-    // Publishes Agora's events to agora.events through the outbox; consumes
-    // nothing yet.
+    // Publishes Agora's events to agora.events through the outbox; follows
+    // Kriterion's comparisons for skill candidates, and asks for them.
     EventsModule.forRoot({
       service: 'agora',
       publish: [...AGORA_PUBLISHED_EVENTS, TENANT_PURGE_COMPLETED],
       // Polis's access changes, through the inbox (AccessChangesModule).
       subscribe: {
         polis: [...ACCESS_CHANGE_EVENTS, ...TENANT_PURGE_SUBSCRIPTIONS],
+        kriterion: KRITERION_SUBSCRIPTIONS,
       },
+      send: { kriterion: ['evaluation-comparison.create'] },
       rabbitmq: {
         inject: [ConfigService],
         useFactory: (config: ConfigService<Env, true>) => ({
@@ -94,6 +97,7 @@ import { SkillsModule } from '@agora/skills';
     AgentsModule,
     CouncilsModule,
     SkillsModule,
+    CandidatesModule,
   ],
 })
 export class AppModule {}

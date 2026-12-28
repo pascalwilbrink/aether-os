@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Kriterion events
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Events Kriterion publishes to the `kriterion.events` topic exchange on
     RabbitMQ; the routing key is the event type. Every message is the Krepis
@@ -17,10 +17,19 @@ info:
     **evaluation** (version 1 when started, 2 when completed) and its
     project. Evaluation comparison events have the **comparison** as
     aggregate (version 1 when started, 2 when it ends) and its project.
+    `evaluation-comparison.create-rejected` has the command's `eventId` as
+    aggregate (version 1) and its project.
     `agent-version.regression-detected` has the **regression** as
     aggregate (version 1) and no project. Payloads carry IDs, numbers and names, never a rubric, a
     judge's reasoning, a case or what was judged (read them from
     Kriterion's API).
+
+    Kriterion also **receives commands** on its own direct exchange,
+    `kriterion.commands` (routing key = the command name), from platform
+    services: `evaluation-comparison.create` (Agora, for skill candidates,
+    ../docs/skill-evolution.md), answered with
+    `evaluation-comparison.started` (whose `idempotencyKey` is the
+    command's `eventId`) or `evaluation-comparison.create-rejected`.
 
 defaultContentType: application/json
 
@@ -68,8 +77,30 @@ channels:
         { $ref: "#/components/messages/evaluationComparisonCompleted" }
       evaluationComparisonCancelled:
         { $ref: "#/components/messages/evaluationComparisonCancelled" }
+      evaluationComparisonCreateRejected:
+        { $ref: "#/components/messages/evaluationComparisonCreateRejected" }
+
+  kriterionCommands:
+    address: kriterion.commands
+    description: Direct exchange owned by Kriterion; it consumes its own durable queue `kriterion.commands`, bound to the command names.
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: kriterion.commands
+          type: direct
+          durable: true
+          autoDelete: false
+    messages:
+      evaluationComparisonCreate:
+        { $ref: "#/components/messages/evaluationComparisonCreate" }
 
 operations:
+  receiveKriterionCommands:
+    action: receive
+    channel: { $ref: "#/channels/kriterionCommands" }
+    messages:
+      - $ref: "#/channels/kriterionCommands/messages/evaluationComparisonCreate"
   publishKriterionEvents:
     action: send
     channel: { $ref: "#/channels/kriterionEvents" }
@@ -92,6 +123,7 @@ operations:
       - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonStarted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCompleted"
       - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCancelled"
+      - $ref: "#/channels/kriterionEvents/messages/evaluationComparisonCreateRejected"
 
 components:
   messages:
@@ -283,8 +315,83 @@ components:
               eventType: { const: evaluation-comparison.cancelled }
               payload:
                 { $ref: "#/components/schemas/EvaluationComparisonCancelled" }
+    evaluationComparisonCreateRejected:
+      name: evaluation-comparison.create-rejected
+      summary: "An `evaluation-comparison.create` command can never become a comparison (an archived suite, too many tasks, invalid fields); it isn't retried."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: evaluation-comparison.create-rejected }
+              payload:
+                { $ref: "#/components/schemas/EvaluationComparisonCreateRejected" }
+    evaluationComparisonCreate:
+      name: evaluation-comparison.create
+      summary: A command to start an evaluation comparison (../docs/skill-evolution.md); answered with `evaluation-comparison.started` or `evaluation-comparison.create-rejected`.
+      description: |
+        Handled like `POST …/projects/{projectId}/evaluation-comparisons`,
+        as the sending service (only `service` actors), with the envelope's
+        `eventId` as the idempotency key: a command sent again starts
+        nothing new, and `evaluation-comparison.started` is published again
+        for the comparison it started. The envelope's organization and
+        project are the comparison's.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            required: [projectId, actor]
+            properties:
+              eventType: { const: evaluation-comparison.create }
+              projectId: { $ref: "#/components/schemas/Uuid" }
+              payload:
+                { $ref: "#/components/schemas/EvaluationComparisonCreate" }
   schemas:
     Uuid: { type: string, format: uuid }
+    EvaluationComparisonCreate:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          suiteId,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          serviceAccountId,
+        ]
+      properties:
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        suiteVersion:
+          type: integer
+          minimum: 1
+          description: The suite version to run; its latest when left out.
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        baselineAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        candidateAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        serviceAccountId:
+          $ref: "#/components/schemas/Uuid"
+          description: The service account both sides' tasks run as.
+        repetitions: { type: integer, minimum: 1, maximum: 5 }
+        maxCostUsd:
+          type: string
+          pattern: '^\d{1,9}(\.\d{1,6})?$'
+          description: The cost limit for both sides together (US dollars, a decimal string).
+    EvaluationComparisonCreateRejected:
+      type: object
+      additionalProperties: false
+      required:
+        [idempotencyKey, suiteId, agentId, candidateAgentVersionId, code, message]
+      properties:
+        idempotencyKey:
+          $ref: "#/components/schemas/Uuid"
+          description: The command's `eventId`.
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        candidateAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+        code:
+          type: string
+          description: The code the HTTP API would answer with.
+        message: { type: string }
     Envelope:
       type: object
       description: Krepis's `DomainEvent`.
@@ -497,6 +604,9 @@ components:
           candidateEvaluationId,
         ]
       properties:
+        idempotencyKey:
+          type: [string, "null"]
+          description: The key it was started with (a command's `eventId`).
         comparisonId: { $ref: "#/components/schemas/Uuid" }
         suiteId: { $ref: "#/components/schemas/Uuid" }
         suiteVersionId: { $ref: "#/components/schemas/Uuid" }
@@ -528,6 +638,9 @@ components:
           meanRounds,
         ]
       properties:
+        idempotencyKey:
+          type: [string, "null"]
+          description: The key it was started with (a command's `eventId`).
         comparisonId: { $ref: "#/components/schemas/Uuid" }
         suiteId: { $ref: "#/components/schemas/Uuid" }
         suiteVersionId: { $ref: "#/components/schemas/Uuid" }
@@ -552,6 +665,9 @@ components:
           cancelledBy,
         ]
       properties:
+        idempotencyKey:
+          type: [string, "null"]
+          description: The key it was started with (a command's `eventId`).
         comparisonId: { $ref: "#/components/schemas/Uuid" }
         agentId: { $ref: "#/components/schemas/Uuid" }
         baselineAgentVersionId: { $ref: "#/components/schemas/Uuid" }

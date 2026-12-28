@@ -622,6 +622,56 @@ describe('notification rules', () => {
     });
   });
 
+  describe('skill candidates', () => {
+    const evaluated = (payload: object) => ({
+      ...event('skill-candidate.evaluated', {
+        candidateId: 'candidate-1',
+        revision: 2,
+        skillId: 'skill-1',
+        name: 'code-review',
+        agentId: 'agent-1',
+        status: 'ready',
+        evaluation: 'evaluated',
+        reason: null,
+        meetsBar: true,
+        complete: true,
+        comparisons: [],
+        ...payload,
+      }),
+      projectId: null,
+    });
+
+    it('tells the owners and admins once per revision, saying how it was evaluated', () => {
+      const plan = planFor(evaluated({}), 'agora')!;
+      expect(plan).toMatchObject({
+        type: 'skill_candidate_ready',
+        organizationId: ORG,
+        audience: { kind: 'organization-admins' },
+        requires: { organization: 'agent:publish' },
+        groupKey: 'skill-candidate:candidate-1:2',
+        email: true,
+        link: `/orgs/${ORG}/skill-candidates/candidate-1`,
+      });
+      expect(plan.render(null).body).toContain("meets the organization's bar");
+      expect(
+        planFor(
+          evaluated({ status: 'below_bar', meetsBar: false }),
+          'agora',
+        )!.render(null).body,
+      ).toContain("didn't meet the organization's bar");
+      expect(
+        planFor(
+          evaluated({
+            evaluation: 'not_evaluated',
+            reason: 'disabled',
+            complete: false,
+          }),
+          'agora',
+        )!.render(null).body,
+      ).toContain('not evaluated');
+    });
+  });
+
   describe('catalog shares', () => {
     const offered = (organizationId: string) => ({
       ...event('catalog-share.offered', {

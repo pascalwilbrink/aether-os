@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatBytes,
+  provenanceLine,
   skillFieldsOf,
   skillFilesFromForm,
   skillsFromForm,
@@ -65,5 +66,42 @@ describe("skills on the version form", () => {
   it("offers every version, newest first", () => {
     expect(versionChoices({ latestVersion: 3 })).toEqual(["3", "2", "1"]);
     expect(formatBytes(2048)).toBe("2.0 KiB");
+  });
+});
+
+describe("provenanceLine", () => {
+  it("says who wrote a version, or which candidate it came from", () => {
+    expect(
+      provenanceLine({
+        createdBy: "u",
+        provenance: { kind: "manual", writtenBy: "ada" },
+      }),
+    ).toBe("by ada");
+    expect(
+      provenanceLine({
+        createdBy: "u",
+        provenance: {
+          kind: "extracted",
+          candidateId: "c",
+          revision: 2,
+          proposedBy: "ada",
+          extractionTaskIds: [],
+          evidenceTaskIds: [],
+          bar: "no_regression",
+          evaluation: {
+            status: "not_evaluated",
+            reason: "disabled",
+            meetsBar: null,
+            complete: false,
+            comparisons: [],
+          },
+          acknowledgeUnevaluated: true,
+          approvedBy: "grace",
+          approvedAt: "2026-12-28T00:00:00Z",
+        },
+      }),
+    ).toBe(
+      "from candidate revision 2 by ada, approved by grace without a complete evaluation",
+    );
   });
 });

@@ -227,6 +227,16 @@ describe('task.create commands (e2e)', () => {
       requestedBy: 'kriterion',
     });
 
+    // A version the copy hasn't got yet is tried again, not refused: Agora
+    // opens trials just before Kriterion's tasks name them.
+    await expect(
+      deliver(
+        command(task({ agentVersionId: uuidv7() }), {
+          actor: { sub: 'kriterion', sub_type: 'service' },
+        }),
+      ),
+    ).rejects.toThrow("isn't in Hephaestus's copy yet");
+
     // Closed, it's pinned no more; a late opening doesn't open it again.
     await closeTrial(app, orgId, agentId, draft, 4);
     await deliverAgoraEvent(app, {

@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Agora events
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Events Agora publishes to the `agora.events` topic exchange on RabbitMQ;
     the routing key is the event type. Every message is the Krepis
@@ -20,6 +20,12 @@ info:
     files too: at most 1 MiB). It keeps councils and their published versions
     too (`../docs/councils.md`), for the sessions it will run with them;
     `council-version.published` carries the whole version.
+
+    Skill candidates (`../docs/skill-evolution.md`) have the **candidate**
+    as their aggregate, its `version` growing by one with each change.
+    Their events carry IDs, codes and verdicts, never a candidate's files
+    or comments, except `skill-candidate.trial-opened`, which carries the
+    revision's files for Hephaestus's copy (at most 1 MiB).
 
 defaultContentType: application/json
 
@@ -56,6 +62,15 @@ channels:
       skillArchived: { $ref: "#/components/messages/skillArchived" }
       skillVersionPublished:
         { $ref: "#/components/messages/skillVersionPublished" }
+      skillVersionDeprecated: { $ref: "#/components/messages/skillVersionDeprecated" }
+      skillCandidateProposed: { $ref: "#/components/messages/skillCandidateProposed" }
+      skillCandidateChecked: { $ref: "#/components/messages/skillCandidateChecked" }
+      skillCandidateTrialOpened: { $ref: "#/components/messages/skillCandidateTrialOpened" }
+      skillCandidateEvaluated: { $ref: "#/components/messages/skillCandidateEvaluated" }
+      skillCandidateApproved: { $ref: "#/components/messages/skillCandidateApproved" }
+      skillCandidateRejected: { $ref: "#/components/messages/skillCandidateRejected" }
+      skillCandidateChangesRequested: { $ref: "#/components/messages/skillCandidateChangesRequested" }
+      skillCandidateWithdrawn: { $ref: "#/components/messages/skillCandidateWithdrawn" }
       councilCreated: { $ref: "#/components/messages/councilCreated" }
       councilArchived: { $ref: "#/components/messages/councilArchived" }
       councilVersionPublished:
@@ -77,6 +92,15 @@ operations:
       - $ref: "#/channels/agoraEvents/messages/skillCreated"
       - $ref: "#/channels/agoraEvents/messages/skillArchived"
       - $ref: "#/channels/agoraEvents/messages/skillVersionPublished"
+      - $ref: "#/channels/agoraEvents/messages/skillVersionDeprecated"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateProposed"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateChecked"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateTrialOpened"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateEvaluated"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateApproved"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateRejected"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateChangesRequested"
+      - $ref: "#/channels/agoraEvents/messages/skillCandidateWithdrawn"
       - $ref: "#/channels/agoraEvents/messages/councilCreated"
       - $ref: "#/channels/agoraEvents/messages/councilArchived"
       - $ref: "#/channels/agoraEvents/messages/councilVersionPublished"
@@ -214,6 +238,97 @@ components:
             properties:
               eventType: { const: skill-version.published }
               payload: { $ref: "#/components/schemas/SkillVersionPublished" }
+
+    skillVersionDeprecated:
+      name: skill-version.deprecated
+      summary: "A skill version was deprecated: new agent versions can't choose it; pinned ones keep running."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-version.deprecated }
+              payload: { $ref: "#/components/schemas/SkillVersionDeprecated" }
+    skillCandidateProposed:
+      name: skill-candidate.proposed
+      summary: "A skill candidate's revision was proposed (the first, or one after changes were requested)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.proposed }
+              payload: { $ref: "#/components/schemas/SkillCandidateProposed" }
+    skillCandidateChecked:
+      name: skill-candidate.checked
+      summary: "A revision was checked: its errors and warnings (codes and files only)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.checked }
+              payload: { $ref: "#/components/schemas/SkillCandidateChecked" }
+    skillCandidateTrialOpened:
+      name: skill-candidate.trial-opened
+      summary: "A revision's files, for Hephaestus to keep as a trial skill version, which only the trial agent version made for it pins (`agent-version.trial-opened` follows)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.trial-opened }
+              payload: { $ref: "#/components/schemas/SkillCandidateTrialOpened" }
+    skillCandidateEvaluated:
+      name: skill-candidate.evaluated
+      summary: "A revision is waiting for review: `ready` or `below_bar`, with its comparisons' verdicts, or unevaluated (Kerykes tells the people who review)."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.evaluated }
+              payload: { $ref: "#/components/schemas/SkillCandidateEvaluated" }
+    skillCandidateApproved:
+      name: skill-candidate.approved
+      summary: "A candidate was approved: published as a skill version, drafts made for the agents."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.approved }
+              payload: { $ref: "#/components/schemas/SkillCandidateApproved" }
+    skillCandidateRejected:
+      name: skill-candidate.rejected
+      summary: "A candidate was rejected."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.rejected }
+              payload: { $ref: "#/components/schemas/SkillCandidateDecided" }
+    skillCandidateChangesRequested:
+      name: skill-candidate.changes-requested
+      summary: "A reviewer sent a candidate back for its next revision."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.changes-requested }
+              payload: { $ref: "#/components/schemas/SkillCandidateDecided" }
+    skillCandidateWithdrawn:
+      name: skill-candidate.withdrawn
+      summary: "A candidate was withdrawn."
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/Envelope"
+          - type: object
+            properties:
+              eventType: { const: skill-candidate.withdrawn }
+              payload: { $ref: "#/components/schemas/SkillCandidateDecided" }
 
   schemas:
     Uuid: { type: string, format: uuid }
@@ -493,6 +608,9 @@ components:
               name: { type: string }
               version: { type: string }
               enabled: { type: boolean }
+              candidate:
+                description: On a candidate's trial version only, the revision that runs in place of `version`.
+                $ref: "#/components/schemas/CandidatePin"
         runtime:
           type: object
           required: [provider, executionMode, sandboxRequired]
@@ -541,6 +659,191 @@ components:
           oneOf:
             - { type: string, format: date-time }
             - type: "null"
+    CandidatePin:
+      type: object
+      additionalProperties: false
+      required: [id, revision]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+    SkillVersionDeprecated:
+      type: object
+      additionalProperties: false
+      required: [skillId, skillVersionId, version]
+      properties:
+        skillId: { $ref: "#/components/schemas/Uuid" }
+        skillVersionId: { $ref: "#/components/schemas/Uuid" }
+        version: { type: integer, minimum: 1 }
+    CandidateSource:
+      type: object
+      additionalProperties: false
+      required: [kind, taskId, executionId]
+      properties:
+        kind: { enum: [person, task] }
+        taskId: { type: [string, "null"] }
+        executionId: { type: [string, "null"] }
+    SkillCandidateProposed:
+      type: object
+      additionalProperties: false
+      required:
+        [candidateId, revision, skillId, name, baseVersion, agentId, source, proposedBy]
+      properties:
+        candidateId: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+        skillId: { type: [string, "null"] }
+        name: { type: string }
+        baseVersion: { type: [integer, "null"] }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        source: { $ref: "#/components/schemas/CandidateSource" }
+        proposedBy: { type: string }
+    CandidateCheck:
+      type: object
+      additionalProperties: false
+      required: [code, path]
+      properties:
+        code: { type: string }
+        path: { type: [string, "null"] }
+    SkillCandidateChecked:
+      type: object
+      additionalProperties: false
+      required: [candidateId, revision, status, errors, warnings]
+      properties:
+        candidateId: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+        status:
+          description: Where the checks left it.
+          enum: [check_failed, evaluating, ready]
+        errors:
+          type: array
+          items: { $ref: "#/components/schemas/CandidateCheck" }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/CandidateCheck" }
+    SkillCandidateTrialOpened:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          candidateId,
+          revision,
+          revisionId,
+          skillId,
+          name,
+          description,
+          files,
+          fileCount,
+          sizeBytes,
+          trialAgentVersionId,
+        ]
+      properties:
+        candidateId: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+        revisionId: { $ref: "#/components/schemas/Uuid" }
+        skillId: { type: [string, "null"] }
+        name: { type: string }
+        description: { type: string }
+        files:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, content]
+            properties:
+              path: { type: string }
+              content: { type: string }
+        fileCount: { type: integer, minimum: 1 }
+        sizeBytes: { type: integer, minimum: 0 }
+        trialAgentVersionId: { $ref: "#/components/schemas/Uuid" }
+    CandidateVerdicts:
+      type: object
+      additionalProperties: false
+      required: [cases, passRate, firstRoundPassRate, meanJudgeScore, meanRounds]
+      properties:
+        cases: { type: integer, minimum: 0 }
+        passRate: { $ref: "#/components/schemas/Verdict" }
+        firstRoundPassRate: { $ref: "#/components/schemas/Verdict" }
+        meanJudgeScore: { $ref: "#/components/schemas/Verdict" }
+        meanRounds: { $ref: "#/components/schemas/Verdict" }
+    Verdict:
+      enum: [better, worse, no_clear_difference, too_few]
+    CandidateComparison:
+      type: object
+      additionalProperties: false
+      required: [role, suiteId, comparisonId, status, verdicts]
+      properties:
+        role: { enum: [target, regression] }
+        suiteId: { $ref: "#/components/schemas/Uuid" }
+        comparisonId: { type: [string, "null"] }
+        status: { enum: [requested, running, completed, cancelled, rejected] }
+        verdicts:
+          oneOf:
+            - $ref: "#/components/schemas/CandidateVerdicts"
+            - type: "null"
+    SkillCandidateEvaluated:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          candidateId,
+          revision,
+          skillId,
+          name,
+          agentId,
+          status,
+          evaluation,
+          reason,
+          meetsBar,
+          complete,
+          comparisons,
+        ]
+      properties:
+        candidateId: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+        skillId: { type: [string, "null"] }
+        name: { type: string }
+        agentId: { $ref: "#/components/schemas/Uuid" }
+        status: { enum: [ready, below_bar] }
+        evaluation: { enum: [not_evaluated, evaluated] }
+        reason: { enum: [disabled, no_suites, null] }
+        meetsBar: { type: [boolean, "null"] }
+        complete: { type: boolean }
+        comparisons:
+          type: array
+          items: { $ref: "#/components/schemas/CandidateComparison" }
+    SkillCandidateApproved:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          candidateId,
+          revision,
+          skillId,
+          skillVersionId,
+          skillVersion,
+          agentVersionIds,
+          acknowledgeUnevaluated,
+          approvedBy,
+        ]
+      properties:
+        candidateId: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+        skillId: { $ref: "#/components/schemas/Uuid" }
+        skillVersionId: { $ref: "#/components/schemas/Uuid" }
+        skillVersion: { type: integer, minimum: 1 }
+        agentVersionIds:
+          description: The drafts made, the target agent's first.
+          type: array
+          items: { $ref: "#/components/schemas/Uuid" }
+        acknowledgeUnevaluated: { type: boolean }
+        approvedBy: { type: string }
+    SkillCandidateDecided:
+      type: object
+      additionalProperties: false
+      required: [candidateId, revision, by]
+      properties:
+        candidateId: { $ref: "#/components/schemas/Uuid" }
+        revision: { type: integer, minimum: 1 }
+        by: { type: string }
     SkillCreated:
       type: object
       additionalProperties: false
@@ -600,5 +903,11 @@ components:
               content: { type: string }
         fileCount: { type: integer, minimum: 1 }
         sizeBytes: { type: integer, minimum: 0 }
+        provenance:
+          description: "`{ kind: manual, writtenBy }`, or `{ kind: extracted, candidateId, revision, … }` as in `agora.openapi.yaml`'s `SkillVersionProvenance`; left out by versions published before it was kept."
+          type: object
+          required: [kind]
+          properties:
+            kind: { enum: [manual, extracted] }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }

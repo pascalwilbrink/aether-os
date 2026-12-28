@@ -74,6 +74,7 @@ export class ComparisonProgress {
       projectId: comparison.projectId,
       payload: {
         comparisonId: comparison.id,
+        idempotencyKey: comparison.idempotencyKey,
         suiteId: comparison.suiteId,
         suiteVersionId: comparison.suiteVersionId,
         agentId: comparison.agentId,
@@ -105,6 +106,7 @@ export class ComparisonProgress {
       projectId: comparison.projectId,
       payload: {
         comparisonId: comparison.id,
+        idempotencyKey: comparison.idempotencyKey,
         agentId: comparison.agentId,
         baselineAgentVersionId: comparison.baselineAgentVersionId,
         candidateAgentVersionId: comparison.candidateAgentVersionId,

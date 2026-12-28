@@ -5,6 +5,7 @@ import { In, type Repository } from 'typeorm';
 import {
   AccessControl,
   AgoraEvents,
+  type ApiTypes,
   findPage,
   isUniqueViolation,
   mapPage,
@@ -146,6 +147,13 @@ export class AgentVersionsService {
       return this.mapper.toResponse(version);
     }
 
+    // A candidate's trial version runs a revision no one approved yet.
+    if (version.skills.some((skill) => skill.candidate)) {
+      throw new AgentVersionChoiceError(
+        `Agent version ${version.id} is a skill candidate's trial: approve the candidate instead.`,
+        'SKILL_INVALID',
+      );
+    }
     const next = nextAgentVersionStatus(version.status, 'publish');
     if (!next) {
       throw new InvalidAgentVersionTransitionError(
@@ -286,6 +294,108 @@ export class AgentVersionsService {
       payload: { agentId, agentVersionId: version.id },
     });
     return this.mapper.toResponse(version);
+  }
+
+  /**
+   * A new draft of an agent made by Agora itself
+   * (../docs/skill-evolution.md): the agent's published version with other
+   * skills, by `skills(current)`; nothing else is checked again (the
+   * published version was). Its number is the agent's next one. Drafts
+   * publish no event. For a candidate's trial version and the drafts an
+   * approved candidate leaves for people to publish.
+   */
+  @Transactional()
+  async createDerived(
+    organizationId: string,
+    agentId: string,
+    skills: (
+      current: ApiTypes.AgentSkillConfiguration[],
+    ) => ApiTypes.AgentSkillConfiguration[],
+  ): Promise<AgentVersionEntity> {
+    const { latestVersionId } = await this.agents.lockForVersionChange(
+      organizationId,
+      agentId,
+    );
+    if (!latestVersionId) {
+      throw new AgentVersionChoiceError(
+        `Agent ${agentId} has no published version.`,
+        'SKILL_CANDIDATE_INVALID',
+      );
+    }
+    const from = await this.load(agentId, latestVersionId);
+    const current = await this.versions.maximum('version', { agentId });
+    const entity = this.mapper.toEntity(
+      {
+        instructions: from.instructions,
+        model: from.model,
+        capabilities: from.capabilities,
+        tools: from.tools,
+        skills: skills(from.skills),
+        runtime: from.runtime,
+        policySetVersionId: from.policySetVersionId,
+      },
+      { organizationId, agentId },
+      (current ?? 0) + 1,
+      this.access.principal().sub,
+      new Date(),
+    );
+    await this.versions.insert(
+      entity as Parameters<Repository<AgentVersionEntity>['insert']>[0],
+    );
+    return entity;
+  }
+
+  /**
+   * The active agents' published versions that pin a skill's version
+   * (enabled or not), for drafts with its next one.
+   */
+  async publishedPinning(
+    organizationId: string,
+    name: string,
+    version: number,
+  ): Promise<{ agentId: string; agentVersionId: string }[]> {
+    const rows = await this.versions
+      .createQueryBuilder('version')
+      .innerJoin('agents', 'agent', 'agent.id = version.agent_id')
+      .where('version.organization_id = :organizationId', { organizationId })
+      .andWhere("version.status = 'published'")
+      .andWhere("agent.status = 'active'")
+      .andWhere('version.skills @> :pin::jsonb', {
+        pin: JSON.stringify([{ name, version: String(version) }]),
+      })
+      .orderBy('version.agent_id')
+      .getMany();
+    return rows.map((row) => ({
+      agentId: row.agentId,
+      agentVersionId: row.id,
+    }));
+  }
+
+  /**
+   * Closes a trial whatever its agent's state (a candidate's decision): an
+   * archived agent's runs nothing anyway. Idempotent.
+   */
+  @Transactional()
+  async closeTrialOf(organizationId: string, versionId: string): Promise<void> {
+    const version = await this.versions.findOne({
+      where: { id: versionId, organizationId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!version?.trialOpenedAt || version.trialClosedAt) {
+      return;
+    }
+    version.trialClosedAt = new Date();
+    await this.versions.save(version);
+    await this.events.emit({
+      eventType: 'agent-version.trial-closed',
+      aggregateId: version.agentId,
+      aggregateVersion: await this.agents.recordVersionChange(
+        organizationId,
+        version.agentId,
+      ),
+      organizationId,
+      payload: { agentId: version.agentId, agentVersionId: version.id },
+    });
   }
 
   /**

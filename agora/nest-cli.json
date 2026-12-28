@@ -42,6 +42,15 @@
       "compilerOptions": {
         "tsConfigPath": "libs/skills/tsconfig.lib.json"
       }
+    },
+    "candidates": {
+      "type": "library",
+      "root": "libs/candidates",
+      "entryFile": "index",
+      "sourceRoot": "libs/candidates/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/candidates/tsconfig.lib.json"
+      }
     }
   }
 }

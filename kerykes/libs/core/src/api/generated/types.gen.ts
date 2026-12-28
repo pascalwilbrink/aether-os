@@ -42,7 +42,10 @@ export type NextCursor = CommonOpenapiNextCursor;
  * `organization.deletion-requested`: when, and how to keep it); and
  * for its owners and admins, `agent_regression` (an agent's latest
  * version does clearly worse on real tasks than the one before it,
- * Kriterion's `agent-version.regression-detected`).
+ * Kriterion's `agent-version.regression-detected`); and for its owners
+ * and admins, `skill_candidate_ready` (a skill candidate was evaluated,
+ * or taken unevaluated, and waits for a decision, Agora's
+ * `skill-candidate.evaluated`).
  *
  */
 export type NotificationType =
@@ -65,7 +68,8 @@ export type NotificationType =
   | 'catalog_share_offered'
   | 'person_account_deleted'
   | 'organization_deletion_requested'
-  | 'agent_regression';
+  | 'agent_regression'
+  | 'skill_candidate_ready';
 
 export type NotificationResponse = {
   id: string;

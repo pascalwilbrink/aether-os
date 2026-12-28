@@ -22,6 +22,10 @@ export type DomainErrorCode =
   | 'SKILL_ALREADY_EXISTS'
   | 'SKILL_ARCHIVED'
   | 'SKILL_INVALID'
+  | 'SKILL_CANDIDATE_INVALID'
+  | 'SKILL_CANDIDATE_INVALID_TRANSITION'
+  | 'SKILL_CANDIDATE_UNEVALUATED'
+  | 'SKILL_CANDIDATE_REVISIONS_EXHAUSTED'
   | 'TOOL_SERVER_INVALID'
   | 'AGENT_RUNTIME_INVALID';
 
@@ -53,6 +57,7 @@ export type CreateAgentRequest = {
 };
 
 export type AgentResponse = {
+  evaluation: AgentEvaluation;
   /**
    * Grows with every change to the agent, a new version of it included; its `ETag`, which `If-Match` is compared with (archiving it, creating a version).
    */
@@ -69,6 +74,13 @@ export type AgentResponse = {
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+export type AgentEvaluation = {
+  /**
+   * Kriterion's suite of the agent's other work, on which candidates for it are checked for regressions; null for none.
+   */
+  regressionSuiteId: string | null;
 };
 
 export type AnnouncementResponse = {
@@ -117,6 +129,19 @@ export type AgentSkillConfiguration = {
   name: string;
   version: string;
   enabled: boolean;
+  /**
+   * Only on trial versions Agora makes for a skill candidate (never
+   * in a request: `SKILL_INVALID`): the candidate's revision runs in
+   * place of `version` (the version it improves; `0` for a new
+   * skill).
+   *
+   */
+  candidate?: SkillCandidatePin;
+};
+
+export type SkillCandidatePin = {
+  id: string;
+  revision: number;
 };
 
 export type AgentExecutionMode = 'standard' | 'coding';
@@ -309,9 +334,17 @@ export type SkillResponse = {
   description: string;
   status: SkillStatus;
   latestVersion: number;
+  evaluation: SkillEvaluation;
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+export type SkillEvaluation = {
+  /**
+   * Kriterion's suite its candidates are compared on (the target suite); null for none.
+   */
+  suiteId: string | null;
 };
 
 export type SkillPage = PageMeta & {
@@ -319,6 +352,9 @@ export type SkillPage = PageMeta & {
 };
 
 export type SkillVersionResponse = {
+  status: SkillVersionStatus;
+  provenance: SkillVersionProvenance;
+  deprecatedAt: string | null;
   id: string;
   skillId: string;
   organizationId: string;
@@ -335,8 +371,319 @@ export type SkillVersionResponse = {
   createdAt: Timestamp;
 };
 
+/**
+ * `deprecated`: new agent versions can't choose it; pinned ones keep running.
+ */
+export type SkillVersionStatus = 'published' | 'deprecated';
+
+/**
+ * Where the version came from (`../docs/skill-evolution.md`, Provenance).
+ */
+export type SkillVersionProvenance =
+  | ({
+      kind: 'manual';
+    } & ManualProvenance)
+  | ({
+      kind: 'extracted';
+    } & ExtractedProvenance);
+
+export type ManualProvenance = {
+  kind: 'manual';
+  /**
+   * Who created the version.
+   */
+  writtenBy: string;
+};
+
+export type ExtractedProvenance = {
+  kind: 'extracted';
+  candidateId: string;
+  revision: number;
+  proposedBy: string;
+  /**
+   * The curator's tasks that wrote its revisions (none for a person's).
+   */
+  extractionTaskIds: Array<string>;
+  /**
+   * The tasks it was learned from (none for a person's).
+   */
+  evidenceTaskIds: Array<string>;
+  bar: SkillEvolutionBar;
+  evaluation: SkillCandidateEvaluation;
+  acknowledgeUnevaluated: boolean;
+  approvedBy: string;
+  approvedAt: Timestamp;
+};
+
 export type SkillVersionPage = PageMeta & {
   items: Array<SkillVersionResponse>;
+};
+
+/**
+ * `no_regression`: no measure `worse` on any suite; `improvement`:
+ * also `better` on pass rate or first-round pass rate on the target
+ * suite.
+ *
+ */
+export type SkillEvolutionBar = 'no_regression' | 'improvement';
+
+/**
+ * US dollars as a decimal string, at most 6 decimals.
+ */
+export type Usd = string;
+
+export type SkillEvolutionSettingsRequest = {
+  /**
+   * Whether candidates are evaluated (and, later, extracted).
+   */
+  enabled: boolean;
+  /**
+   * The learning project, where evaluations' tasks run and are paid for.
+   */
+  projectId?: string | null;
+  /**
+   * The service account evaluations' tasks run as (`editor` in the learning project).
+   */
+  serviceAccountId?: string | null;
+  bar?: SkillEvolutionBar;
+  /**
+   * Each case's repetitions on both sides (1 unless set).
+   */
+  repetitions?: number;
+  /**
+   * The most a candidate's comparisons may cost together, split between them; null for no limit.
+   */
+  maxEvaluationCostUsd?: Usd | null;
+  /**
+   * Revisions a candidate may have (3 unless set).
+   */
+  maxRevisions?: number;
+};
+
+export type SkillEvolutionSettings = {
+  enabled: boolean;
+  projectId: string | null;
+  serviceAccountId: string | null;
+  bar: SkillEvolutionBar;
+  repetitions: number;
+  maxEvaluationCostUsd: Usd | null;
+  maxRevisions: number;
+  /**
+   * Null until someone sets them.
+   */
+  updatedBy: string | null;
+  updatedAt: string | null;
+};
+
+export type SkillCandidateStatus =
+  | 'check_failed'
+  | 'evaluating'
+  | 'ready'
+  | 'below_bar'
+  | 'changes_requested'
+  | 'approved'
+  | 'rejected'
+  | 'withdrawn';
+
+/**
+ * Exactly one of `skillId` (a new version of it) and `name` (a new skill, the name `SKILL.md` gives).
+ */
+export type ProposeSkillCandidateRequest = {
+  skillId?: string;
+  name?: SkillName;
+  /**
+   * The agent it's for (the target agent), active with a published version.
+   */
+  agentId: string;
+  files: SkillFiles;
+  /**
+   * Why, and what it changes (Markdown).
+   */
+  rationale: string;
+};
+
+export type ReviseSkillCandidateRequest = {
+  files: SkillFiles;
+  rationale: string;
+};
+
+export type ApproveSkillCandidateRequest = {
+  /**
+   * Approve though its comparisons didn't all complete (or none ran).
+   */
+  acknowledgeUnevaluated?: boolean;
+  comment?: string;
+};
+
+export type RejectSkillCandidateRequest = {
+  comment?: string;
+};
+
+export type SkillCandidateComment = {
+  body: string;
+  /**
+   * The file it's about.
+   */
+  path?: string;
+  line?: number;
+};
+
+export type RequestSkillCandidateChangesRequest = {
+  comments: Array<SkillCandidateComment>;
+};
+
+export type SkillCandidateCheck = {
+  code:
+    | 'invalid_folder'
+    | 'name_taken'
+    | 'skill_unavailable'
+    | 'secret'
+    | 'network'
+    | 'outside_workspace'
+    | 'project_fact';
+  message: string;
+  /**
+   * The file, when it's about one.
+   */
+  path: string | null;
+};
+
+export type SkillCandidateChecks = {
+  errors: Array<SkillCandidateCheck>;
+  warnings: Array<SkillCandidateCheck>;
+};
+
+export type ComparisonVerdict =
+  'better' | 'worse' | 'no_clear_difference' | 'too_few';
+
+export type SkillCandidateVerdicts = {
+  cases: number;
+  passRate: ComparisonVerdict;
+  firstRoundPassRate: ComparisonVerdict;
+  meanJudgeScore: ComparisonVerdict;
+  meanRounds: ComparisonVerdict;
+};
+
+export type SkillCandidateComparison = {
+  role: 'target' | 'regression';
+  suiteId: string;
+  /**
+   * Kriterion's comparison, once it started.
+   */
+  comparisonId: string | null;
+  status: 'requested' | 'running' | 'completed' | 'cancelled' | 'rejected';
+  verdicts: SkillCandidateVerdicts | null;
+  /**
+   * Why Kriterion refused it.
+   */
+  code: string | null;
+  message: string | null;
+};
+
+export type SkillCandidateEvaluation = {
+  status: 'not_evaluated' | 'evaluating' | 'evaluated';
+  /**
+   * Why it wasn't evaluated.
+   */
+  reason: 'disabled' | 'no_suites' | null;
+  /**
+   * Whether it meets the bar; null until evaluated, or when not all comparisons completed.
+   */
+  meetsBar: boolean | null;
+  /**
+   * Every comparison completed (approving one that isn't needs `acknowledgeUnevaluated`).
+   */
+  complete: boolean;
+  comparisons: Array<SkillCandidateComparison>;
+};
+
+export type SkillCandidateReview = {
+  decision: 'approved' | 'rejected' | 'changes_requested';
+  comment: string | null;
+  comments: Array<SkillCandidateComment>;
+  acknowledgeUnevaluated: boolean;
+  decidedBy: string;
+  decidedAt: Timestamp;
+};
+
+export type SkillCandidateSource = {
+  /**
+   * `person`: written by hand; `task`: proposed by a curator's task.
+   */
+  kind: 'person' | 'task';
+  taskId: string | null;
+  executionId: string | null;
+};
+
+export type SkillCandidateRevision = {
+  id: string;
+  candidateId: string;
+  revision: number;
+  /**
+   * From its `SKILL.md`.
+   */
+  description: string;
+  rationale: string;
+  fileCount: number;
+  sizeBytes: number;
+  /**
+   * Only when reading one revision.
+   */
+  files?: Array<SkillFile>;
+  checks: SkillCandidateChecks;
+  /**
+   * The trial version it was evaluated in.
+   */
+  trialAgentVersionId: string | null;
+  evaluation: SkillCandidateEvaluation;
+  review: SkillCandidateReview | null;
+  source: SkillCandidateSource;
+  proposedBy: string;
+  createdAt: Timestamp;
+};
+
+export type SkillCandidateRevisionList = {
+  items: Array<SkillCandidateRevision>;
+};
+
+export type SkillCandidateResponse = {
+  id: string;
+  organizationId: string;
+  /**
+   * The skill it improves; for a new skill, set once it's approved.
+   */
+  skillId: string | null;
+  name: SkillName;
+  /**
+   * The skill version it improves (the target agent's pin, else the latest when proposed); null for a new skill.
+   */
+  baseVersion: number | null;
+  /**
+   * The target agent.
+   */
+  agentId: string;
+  status: SkillCandidateStatus;
+  latestRevision: number;
+  revision: SkillCandidateRevision;
+  /**
+   * The skill version it was published as, once approved.
+   */
+  skillVersion: number | null;
+  /**
+   * The draft agent versions made when it was approved, the target agent's first.
+   */
+  draftedAgentVersionIds: Array<string>;
+  /**
+   * Grows with every change.
+   */
+  version: number;
+  createdBy: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export type SkillCandidatePage = PageMeta & {
+  items: Array<SkillCandidateResponse>;
 };
 
 export type CouncilStatus = 'active' | 'archived';
@@ -581,6 +928,8 @@ export type VersionId = string;
 export type CouncilId = string;
 
 export type SkillId = string;
+
+export type CandidateId = string;
 
 /**
  * Page size.
@@ -1743,6 +2092,884 @@ export type GetSkillVersionResponses = {
 
 export type GetSkillVersionResponse =
   GetSkillVersionResponses[keyof GetSkillVersionResponses];
+
+export type GetSkillEvolutionSettingsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/settings/skill-evolution';
+};
+
+export type GetSkillEvolutionSettingsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSkillEvolutionSettingsError =
+  GetSkillEvolutionSettingsErrors[keyof GetSkillEvolutionSettingsErrors];
+
+export type GetSkillEvolutionSettingsResponses = {
+  /**
+   * OK
+   */
+  200: SkillEvolutionSettings;
+};
+
+export type GetSkillEvolutionSettingsResponse =
+  GetSkillEvolutionSettingsResponses[keyof GetSkillEvolutionSettingsResponses];
+
+export type PutSkillEvolutionSettingsData = {
+  body: SkillEvolutionSettingsRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/settings/skill-evolution';
+};
+
+export type PutSkillEvolutionSettingsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type PutSkillEvolutionSettingsError =
+  PutSkillEvolutionSettingsErrors[keyof PutSkillEvolutionSettingsErrors];
+
+export type PutSkillEvolutionSettingsResponses = {
+  /**
+   * OK
+   */
+  200: SkillEvolutionSettings;
+};
+
+export type PutSkillEvolutionSettingsResponse =
+  PutSkillEvolutionSettingsResponses[keyof PutSkillEvolutionSettingsResponses];
+
+export type PutSkillEvaluationData = {
+  body: SkillEvaluation;
+  path: {
+    organizationId: string;
+    skillId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skills/{skillId}/evaluation';
+};
+
+export type PutSkillEvaluationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type PutSkillEvaluationError =
+  PutSkillEvaluationErrors[keyof PutSkillEvaluationErrors];
+
+export type PutSkillEvaluationResponses = {
+  /**
+   * OK
+   */
+  200: SkillResponse;
+};
+
+export type PutSkillEvaluationResponse =
+  PutSkillEvaluationResponses[keyof PutSkillEvaluationResponses];
+
+export type PutAgentEvaluationData = {
+  body: AgentEvaluation;
+  path: {
+    organizationId: string;
+    agentId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/agents/{agentId}/evaluation';
+};
+
+export type PutAgentEvaluationErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type PutAgentEvaluationError =
+  PutAgentEvaluationErrors[keyof PutAgentEvaluationErrors];
+
+export type PutAgentEvaluationResponses = {
+  /**
+   * OK
+   */
+  200: AgentResponse;
+};
+
+export type PutAgentEvaluationResponse =
+  PutAgentEvaluationResponses[keyof PutAgentEvaluationResponses];
+
+export type DeprecateSkillVersionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    skillId: string;
+    version: number;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skills/{skillId}/versions/{version}/deprecate';
+};
+
+export type DeprecateSkillVersionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type DeprecateSkillVersionError =
+  DeprecateSkillVersionErrors[keyof DeprecateSkillVersionErrors];
+
+export type DeprecateSkillVersionResponses = {
+  /**
+   * OK
+   */
+  200: SkillVersionResponse;
+};
+
+export type DeprecateSkillVersionResponse =
+  DeprecateSkillVersionResponses[keyof DeprecateSkillVersionResponses];
+
+export type ListSkillCandidatesData = {
+  body?: never;
+  path: {
+    organizationId: string;
+  };
+  query?: {
+    status?: SkillCandidateStatus;
+    skillId?: string;
+    agentId?: string;
+    /**
+     * Page size.
+     */
+    limit?: number;
+    /**
+     * Opaque cursor from the previous page's `nextCursor`; leave it out for
+     * the first page. A cursor only works with the filters it was made with
+     * (otherwise `400 INVALID_CURSOR`).
+     *
+     */
+    cursor?: string;
+  };
+  url: '/v1/organizations/{organizationId}/skill-candidates';
+};
+
+export type ListSkillCandidatesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSkillCandidatesError =
+  ListSkillCandidatesErrors[keyof ListSkillCandidatesErrors];
+
+export type ListSkillCandidatesResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidatePage;
+};
+
+export type ListSkillCandidatesResponse =
+  ListSkillCandidatesResponses[keyof ListSkillCandidatesResponses];
+
+export type ProposeSkillCandidateData = {
+  body: ProposeSkillCandidateRequest;
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates';
+};
+
+export type ProposeSkillCandidateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ProposeSkillCandidateError =
+  ProposeSkillCandidateErrors[keyof ProposeSkillCandidateErrors];
+
+export type ProposeSkillCandidateResponses = {
+  /**
+   * Proposed
+   */
+  201: SkillCandidateResponse;
+};
+
+export type ProposeSkillCandidateResponse =
+  ProposeSkillCandidateResponses[keyof ProposeSkillCandidateResponses];
+
+export type GetSkillCandidateData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}';
+};
+
+export type GetSkillCandidateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSkillCandidateError =
+  GetSkillCandidateErrors[keyof GetSkillCandidateErrors];
+
+export type GetSkillCandidateResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateResponse;
+};
+
+export type GetSkillCandidateResponse =
+  GetSkillCandidateResponses[keyof GetSkillCandidateResponses];
+
+export type ListSkillCandidateRevisionsData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions';
+};
+
+export type ListSkillCandidateRevisionsErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type ListSkillCandidateRevisionsError =
+  ListSkillCandidateRevisionsErrors[keyof ListSkillCandidateRevisionsErrors];
+
+export type ListSkillCandidateRevisionsResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateRevisionList;
+};
+
+export type ListSkillCandidateRevisionsResponse =
+  ListSkillCandidateRevisionsResponses[keyof ListSkillCandidateRevisionsResponses];
+
+export type ReviseSkillCandidateData = {
+  body: ReviseSkillCandidateRequest;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions';
+};
+
+export type ReviseSkillCandidateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ReviseSkillCandidateError =
+  ReviseSkillCandidateErrors[keyof ReviseSkillCandidateErrors];
+
+export type ReviseSkillCandidateResponses = {
+  /**
+   * Revised
+   */
+  201: SkillCandidateResponse;
+};
+
+export type ReviseSkillCandidateResponse =
+  ReviseSkillCandidateResponses[keyof ReviseSkillCandidateResponses];
+
+export type GetSkillCandidateRevisionData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    candidateId: string;
+    revision: number;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/revisions/{revision}';
+};
+
+export type GetSkillCandidateRevisionErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+};
+
+export type GetSkillCandidateRevisionError =
+  GetSkillCandidateRevisionErrors[keyof GetSkillCandidateRevisionErrors];
+
+export type GetSkillCandidateRevisionResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateRevision;
+};
+
+export type GetSkillCandidateRevisionResponse =
+  GetSkillCandidateRevisionResponses[keyof GetSkillCandidateRevisionResponses];
+
+export type ApproveSkillCandidateData = {
+  body: ApproveSkillCandidateRequest;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/approve';
+};
+
+export type ApproveSkillCandidateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type ApproveSkillCandidateError =
+  ApproveSkillCandidateErrors[keyof ApproveSkillCandidateErrors];
+
+export type ApproveSkillCandidateResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateResponse;
+};
+
+export type ApproveSkillCandidateResponse =
+  ApproveSkillCandidateResponses[keyof ApproveSkillCandidateResponses];
+
+export type RejectSkillCandidateData = {
+  body: RejectSkillCandidateRequest;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/reject';
+};
+
+export type RejectSkillCandidateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RejectSkillCandidateError =
+  RejectSkillCandidateErrors[keyof RejectSkillCandidateErrors];
+
+export type RejectSkillCandidateResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateResponse;
+};
+
+export type RejectSkillCandidateResponse =
+  RejectSkillCandidateResponses[keyof RejectSkillCandidateResponses];
+
+export type RequestSkillCandidateChangesData = {
+  body: RequestSkillCandidateChangesRequest;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/request-changes';
+};
+
+export type RequestSkillCandidateChangesErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type RequestSkillCandidateChangesError =
+  RequestSkillCandidateChangesErrors[keyof RequestSkillCandidateChangesErrors];
+
+export type RequestSkillCandidateChangesResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateResponse;
+};
+
+export type RequestSkillCandidateChangesResponse =
+  RequestSkillCandidateChangesResponses[keyof RequestSkillCandidateChangesResponses];
+
+export type WithdrawSkillCandidateData = {
+  body?: never;
+  path: {
+    organizationId: string;
+    candidateId: string;
+  };
+  query?: never;
+  url: '/v1/organizations/{organizationId}/skill-candidates/{candidateId}/withdraw';
+};
+
+export type WithdrawSkillCandidateErrors = {
+  /**
+   * The request is invalid: `VALIDATION_FAILED` (with `errors`) or
+   * `INVALID_CURSOR`.
+   *
+   */
+  400: CommonOpenapiProblem;
+  /**
+   * `UNAUTHENTICATED`: no bearer token, or one that isn't a valid Pistis
+   * access token (signature, issuer, audience, expiry).
+   *
+   */
+  401: CommonOpenapiProblem;
+  /**
+   * `FORBIDDEN`: the token is valid but lacks the permission
+   * (`x-permission` on the operation). Another organization's resources
+   * are 404, not 403. `ACCESS_CHANGED`: the token was issued before
+   * Polis revoked or changed its principal's access in the
+   * organization; get a fresh token and try again.
+   *
+   */
+  403: CommonOpenapiProblem;
+  /**
+   * `NOT_FOUND`: the resource doesn't exist.
+   */
+  404: CommonOpenapiProblem;
+  /**
+   * A business rule forbids this (409, with a `DomainErrorCode`).
+   */
+  409: DomainProblem;
+  /**
+   * `UNAVAILABLE`: a service this request depends on can't be reached
+   * right now. Safe to retry, after `Retry-After`.
+   *
+   */
+  503: CommonOpenapiProblem;
+};
+
+export type WithdrawSkillCandidateError =
+  WithdrawSkillCandidateErrors[keyof WithdrawSkillCandidateErrors];
+
+export type WithdrawSkillCandidateResponses = {
+  /**
+   * OK
+   */
+  200: SkillCandidateResponse;
+};
+
+export type WithdrawSkillCandidateResponse =
+  WithdrawSkillCandidateResponses[keyof WithdrawSkillCandidateResponses];
 
 export type AnnounceCouncilsData = {
   body?: never;

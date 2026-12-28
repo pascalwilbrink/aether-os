@@ -97,7 +97,14 @@ Agents' events have the agent as their aggregate, skills' the skill; its version
 | `agent-version.trial-closed` | `agentId`, `agentVersionId` | Hephaestus (no new task pins it). Not sent when the draft is published: `agent-version.published` supersedes the trial |
 | `skill.created` | `skillId`, `name`, `createdBy`, `createdAt` (its first version follows) | Hephaestus (its copy of skills) |
 | `skill.archived` | `skillId` | Hephaestus (new versions can't choose it) |
-| `skill-version.published` | `skillId`, `skillVersionId`, `version` (the whole version, its files included: at most 1 MiB) | Hephaestus (its copy: runs read it), Kriterion |
+| `skill-version.published` | `skillId`, `skillVersionId`, `version` (the whole version, its files included: at most 1 MiB; its `provenance`: `manual` or `extracted` from a candidate) | Hephaestus (its copy: runs read it), Kriterion |
+| `skill-version.deprecated` | `skillId`, `skillVersionId`, `version` | none yet (new agent versions can't choose it) |
+| `skill-candidate.proposed`; the candidate is the aggregate | `candidateId`, `revision`, `skillId`, `name`, `baseVersion`, `agentId`, `source`, `proposedBy` | none yet |
+| `skill-candidate.checked` | `candidateId`, `revision`, `status` (`check_failed`, `evaluating`, `ready`), `errors` and `warnings` (`code`, `path`) | none yet |
+| `skill-candidate.trial-opened` | `candidateId`, `revision`, `revisionId`, `skillId`, `name`, `description`, `files`, `fileCount`, `sizeBytes`, `trialAgentVersionId` | Hephaestus (the revision's files, for the trial version's runs) |
+| `skill-candidate.evaluated` | `candidateId`, `revision`, `skillId`, `name`, `agentId`, `status` (`ready`, `below_bar`), `evaluation`, `reason`, `meetsBar`, `complete`, `comparisons` | Kerykes (`skill_candidate_ready`) |
+| `skill-candidate.approved` | `candidateId`, `revision`, `skillId`, `skillVersionId`, `skillVersion`, `agentVersionIds` (the drafts), `acknowledgeUnevaluated`, `approvedBy` | none yet |
+| `skill-candidate.rejected` / `.changes-requested` / `.withdrawn` | `candidateId`, `revision`, `by` | none yet |
 | `council.created` | `councilId`, `key`, `name`, `description`, `createdBy`, `createdAt`; re-sent for every council at version 1 by `POST /v1/councils/announce` (the backfill) | Hephaestus (its copy), Ergon (whom work can be assigned to) |
 | `council.archived` | `councilId`; re-sent at the council's current version for archived councils by the backfill | Hephaestus (no new sessions), Ergon (ends the council's assignments) |
 | `council-version.published` | `councilId`, `councilVersionId`, `previousVersionId`, `version` (the whole version) | Hephaestus (its copy: new sessions use it) |
@@ -253,8 +260,6 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 |---|---|---|---|
 | Hephaestus | `task.feedback-recorded` | `taskId`, `artifactId`, `rating`, `givenBy` | Kriterion, Iris |
 | Hephaestus | `task.outcome-recorded` | `taskId`, `agentVersionId`, `taskTemplateVersion`, skill versions and knowledge items used, verification rounds, review and delivery outcome, `costUsd` (IDs and numbers, no content) | Kriterion, Kairos (skill extraction triggers) |
-| Agora | provenance on `skill-version.published` (built without it, above) | where a version came from (a person, a candidate) | Kriterion |
-| Agora | `skill-candidate.created` / `.evaluated` / `.rejected` | `candidateId`, `skillId`, evaluation reference | Kriterion, Kerykes, Iris |
 | Proxenos | `meeting.scheduled` / `.started` / `.failed` | `meetingId`, `projectId` | Iris |
 | Proxenos | `meeting.transcript-ready` | `meetingId`, `projectId`, `fileId`, participants' display names | Kairos (meeting automations), Iris |
 
@@ -273,12 +278,13 @@ From `learning.md`, `knowledge.md`, `skills.md` and `interaction.md`; none are p
 | `evaluation.started` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `repetitions`, `tasks` (the envelope's `projectId` the evaluation's) | none yet |
 | `evaluation.completed` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `summary` (counts and rates, `../kriterion/CLAUDE.md`) | none yet (**Proposal**: Agora to show quality per version, Iris) |
 | `agent-version.regression-detected`; the regression is the aggregate, no project | `regressionId`, `agentId`, `agentVersionId`, `previousAgentVersionId`, `measure` (`successRate` or `firstRoundPassRate`), `version` and `previous` (`hits`, `count`), `sameTemplates` | Kerykes (`agent_regression`, the owners and admins) |
-| `evaluation-comparison.started`; the comparison is the aggregate (1 started, 2 ended), its project | `comparisonId`, `suiteId`, `suiteVersionId`, `agentId`, `baselineAgentVersionId`, `candidateAgentVersionId`, `baselineEvaluationId`, `candidateEvaluationId` | none yet |
-| `evaluation-comparison.completed` | the IDs above but the evaluations', `cases`, and the verdicts (`better`, `worse`, `no_clear_difference`, `too_few`) on `passRate`, `firstRoundPassRate`, `meanJudgeScore`, `meanRounds` | none yet (Agora's candidates, `skill-evolution.md`) |
-| `evaluation-comparison.cancelled` | `comparisonId`, `agentId`, `baselineAgentVersionId`, `candidateAgentVersionId`, `reason` (`requested` or `cost_limit`), `cancelledBy` | none yet |
+| `evaluation-comparison.started`; the comparison is the aggregate (1 started, 2 ended), its project | `idempotencyKey` (on all three: the `evaluation-comparison.create` command's ID, null for one started over HTTP), `comparisonId`, `suiteId`, `suiteVersionId`, `agentId`, `baselineAgentVersionId`, `candidateAgentVersionId`, `baselineEvaluationId`, `candidateEvaluationId` | Agora |
+| `evaluation-comparison.completed` | the IDs above but the evaluations', `cases`, and the verdicts (`better`, `worse`, `no_clear_difference`, `too_few`) on `passRate`, `firstRoundPassRate`, `meanJudgeScore`, `meanRounds` | Agora (its candidates' comparisons, by `idempotencyKey`) |
+| `evaluation-comparison.cancelled` | `comparisonId`, `agentId`, `baselineAgentVersionId`, `candidateAgentVersionId`, `reason` (`requested` or `cost_limit`), `cancelledBy` | Agora |
+| `evaluation-comparison.create-rejected` | `idempotencyKey`, `suiteId`, `agentId`, `candidateAgentVersionId`, `code`, `message`: a command that can never succeed (an unknown or archived suite, a version Hephaestus won't run, `FORBIDDEN` from anything but a service) | Agora |
 | `evaluation.cancelled` | `evaluationId`, `suiteId`, `suiteVersionId`, `agentId`, `agentVersionId`, `reason` (`requested` or `cost_limit`), `cancelledBy`, `costUsd` (at the last check), `maxCostUsd` | none yet |
 
-Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`), and `task.cancel` for an evaluation's unfinished tasks when it's cancelled.
+Kriterion consumes Hephaestus's `task.created`, `task.create-rejected`, `task.verified`, `task.succeeded`, `task.failed`, `task.cancelled` and `task.awaiting-review` (`kriterion.hephaestus-events`) for its evaluations, and sends Hephaestus `task.create` commands, one per evaluation result (the result's ID as `eventId`), and `task.cancel` for an evaluation's unfinished tasks when it's cancelled. It accepts `evaluation-comparison.create` on `kriterion.commands` (Agora's candidates, `skill-evolution.md`: a suite, the agent's baseline and candidate versions, the project and service account, repetitions and a cost limit; the command's ID is the comparison's idempotency key), answered with `evaluation-comparison.started` or `.create-rejected`.
 
 ### Archeion (`archeion.events`)
 

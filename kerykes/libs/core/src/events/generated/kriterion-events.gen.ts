@@ -25,6 +25,10 @@ export interface AgentVersionRegressionDetected {
  * Payload of `evaluation-comparison.cancelled`.
  */
 export interface EvaluationComparisonCancelled {
+  /**
+   * The key it was started with (a command's `eventId`).
+   */
+  idempotencyKey?: string | null;
   comparisonId: string;
   agentId: string;
   baselineAgentVersionId: string;
@@ -37,6 +41,10 @@ export interface EvaluationComparisonCancelled {
  * Payload of `evaluation-comparison.completed`.
  */
 export interface EvaluationComparisonCompleted {
+  /**
+   * The key it was started with (a command's `eventId`).
+   */
+  idempotencyKey?: string | null;
   comparisonId: string;
   suiteId: string;
   suiteVersionId: string;
@@ -66,9 +74,48 @@ export interface EvaluationComparisonCompleted {
 }
 
 /**
+ * Payload of `evaluation-comparison.create`.
+ */
+export interface EvaluationComparisonCreate {
+  suiteId: string;
+  /**
+   * The suite version to run; its latest when left out.
+   */
+  suiteVersion?: number;
+  agentId: string;
+  baselineAgentVersionId: string;
+  candidateAgentVersionId: string;
+  serviceAccountId: string;
+  repetitions?: number;
+  /**
+   * The cost limit for both sides together (US dollars, a decimal string).
+   */
+  maxCostUsd?: string;
+}
+
+/**
+ * Payload of `evaluation-comparison.create-rejected`.
+ */
+export interface EvaluationComparisonCreateRejected {
+  idempotencyKey: string;
+  suiteId: string;
+  agentId: string;
+  candidateAgentVersionId: string;
+  /**
+   * The code the HTTP API would answer with.
+   */
+  code: string;
+  message: string;
+}
+
+/**
  * Payload of `evaluation-comparison.started`.
  */
 export interface EvaluationComparisonStarted {
+  /**
+   * The key it was started with (a command's `eventId`).
+   */
+  idempotencyKey?: string | null;
   comparisonId: string;
   suiteId: string;
   suiteVersionId: string;
@@ -252,6 +299,7 @@ export interface KriterionEventPayloads {
   'agent-version.regression-detected': AgentVersionRegressionDetected;
   'evaluation-comparison.cancelled': EvaluationComparisonCancelled;
   'evaluation-comparison.completed': EvaluationComparisonCompleted;
+  'evaluation-comparison.create-rejected': EvaluationComparisonCreateRejected;
   'evaluation-comparison.started': EvaluationComparisonStarted;
   'evaluation.cancelled': EvaluationCancelled;
   'evaluation.completed': EvaluationCompleted;
@@ -276,6 +324,7 @@ export const KRITERION_EVENT_TYPES = [
   'agent-version.regression-detected',
   'evaluation-comparison.cancelled',
   'evaluation-comparison.completed',
+  'evaluation-comparison.create-rejected',
   'evaluation-comparison.started',
   'evaluation.cancelled',
   'evaluation.completed',
@@ -292,3 +341,15 @@ export const KRITERION_EVENT_TYPES = [
   'suite.created',
   'suite.updated',
 ] as const satisfies readonly KriterionEventType[];
+
+/** Every command Kriterion accepts, mapped to its payload. */
+export interface KriterionCommandPayloads {
+  'evaluation-comparison.create': EvaluationComparisonCreate;
+}
+
+export type KriterionCommandType = keyof KriterionCommandPayloads;
+
+/** Every command Kriterion accepts (on `kriterion.commands`). */
+export const KRITERION_COMMAND_TYPES = [
+  'evaluation-comparison.create',
+] as const satisfies readonly KriterionCommandType[];

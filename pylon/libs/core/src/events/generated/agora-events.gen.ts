@@ -49,6 +49,10 @@ export interface AgentVersionPublished {
       name: string;
       version: string;
       enabled: boolean;
+      candidate?: {
+        id: string;
+        revision: number;
+      };
     }[];
     runtime: {
       provider: string;
@@ -130,6 +134,10 @@ export interface AgentVersionTrialOpened {
       name: string;
       version: string;
       enabled: boolean;
+      candidate?: {
+        id: string;
+        revision: number;
+      };
     }[];
     runtime: {
       provider: string;
@@ -261,6 +269,146 @@ export interface CouncilCreated {
 }
 
 /**
+ * Payload of `skill-candidate.approved`.
+ */
+export interface SkillCandidateApproved {
+  candidateId: string;
+  revision: number;
+  skillId: string;
+  skillVersionId: string;
+  skillVersion: number;
+  /**
+   * The drafts made, the target agent's first.
+   */
+  agentVersionIds: string[];
+  acknowledgeUnevaluated: boolean;
+  approvedBy: string;
+}
+
+/**
+ * Payload of `skill-candidate.changes-requested`.
+ */
+export interface SkillCandidateChangesRequested {
+  candidateId: string;
+  revision: number;
+  by: string;
+}
+
+/**
+ * Payload of `skill-candidate.checked`.
+ */
+export interface SkillCandidateChecked {
+  candidateId: string;
+  revision: number;
+  /**
+   * Where the checks left it.
+   */
+  status: 'check_failed' | 'evaluating' | 'ready';
+  errors: {
+    code: string;
+    path: string | null;
+  }[];
+  warnings: {
+    code: string;
+    path: string | null;
+  }[];
+}
+
+/**
+ * Payload of `skill-candidate.evaluated`.
+ */
+export interface SkillCandidateEvaluated {
+  candidateId: string;
+  revision: number;
+  skillId: string | null;
+  name: string;
+  agentId: string;
+  status: 'ready' | 'below_bar';
+  evaluation: 'not_evaluated' | 'evaluated';
+  reason: 'disabled' | 'no_suites' | null;
+  meetsBar: boolean | null;
+  complete: boolean;
+  comparisons: {
+    role: 'target' | 'regression';
+    suiteId: string;
+    comparisonId: string | null;
+    status: 'requested' | 'running' | 'completed' | 'cancelled' | 'rejected';
+    verdicts: {
+      cases: number;
+      passRate: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+      firstRoundPassRate:
+        'better' | 'worse' | 'no_clear_difference' | 'too_few';
+      meanJudgeScore: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+      meanRounds: 'better' | 'worse' | 'no_clear_difference' | 'too_few';
+    } | null;
+  }[];
+}
+
+/**
+ * Payload of `skill-candidate.proposed`.
+ */
+export interface SkillCandidateProposed {
+  candidateId: string;
+  revision: number;
+  skillId: string | null;
+  name: string;
+  baseVersion: number | null;
+  agentId: string;
+  source: {
+    kind: 'person' | 'task';
+    taskId: string | null;
+    executionId: string | null;
+  };
+  proposedBy: string;
+}
+
+/**
+ * Payload of `skill-candidate.rejected`.
+ */
+export interface SkillCandidateRejected {
+  candidateId: string;
+  revision: number;
+  by: string;
+}
+
+/**
+ * Payload of `skill-candidate.trial-opened`.
+ */
+export interface SkillCandidateTrialOpened {
+  candidateId: string;
+  revision: number;
+  revisionId: string;
+  skillId: string | null;
+  name: string;
+  description: string;
+  files: {
+    path: string;
+    content: string;
+  }[];
+  fileCount: number;
+  sizeBytes: number;
+  trialAgentVersionId: string;
+}
+
+/**
+ * Payload of `skill-candidate.withdrawn`.
+ */
+export interface SkillCandidateWithdrawn {
+  candidateId: string;
+  revision: number;
+  by: string;
+}
+
+/**
+ * Payload of `skill-version.deprecated`.
+ */
+export interface SkillVersionDeprecated {
+  skillId: string;
+  skillVersionId: string;
+  version: number;
+}
+
+/**
  * Payload of `skill-version.published`.
  */
 export interface SkillVersionPublished {
@@ -282,6 +430,12 @@ export interface SkillVersionPublished {
     }[];
     fileCount: number;
     sizeBytes: number;
+    /**
+     * `{ kind: manual, writtenBy }`, or `{ kind: extracted, candidateId, revision, … }` as in `agora.openapi.yaml`'s `SkillVersionProvenance`; left out by versions published before it was kept.
+     */
+    provenance?: {
+      kind: 'manual' | 'extracted';
+    };
     createdBy: string;
     createdAt: string;
   };
@@ -316,6 +470,15 @@ export interface AgoraEventPayloads {
   'council-version.published': CouncilVersionPublished;
   'council.archived': CouncilArchived;
   'council.created': CouncilCreated;
+  'skill-candidate.approved': SkillCandidateApproved;
+  'skill-candidate.changes-requested': SkillCandidateChangesRequested;
+  'skill-candidate.checked': SkillCandidateChecked;
+  'skill-candidate.evaluated': SkillCandidateEvaluated;
+  'skill-candidate.proposed': SkillCandidateProposed;
+  'skill-candidate.rejected': SkillCandidateRejected;
+  'skill-candidate.trial-opened': SkillCandidateTrialOpened;
+  'skill-candidate.withdrawn': SkillCandidateWithdrawn;
+  'skill-version.deprecated': SkillVersionDeprecated;
   'skill-version.published': SkillVersionPublished;
   'skill.archived': SkillArchived;
   'skill.created': SkillCreated;
@@ -335,6 +498,15 @@ export const AGORA_EVENT_TYPES = [
   'council-version.published',
   'council.archived',
   'council.created',
+  'skill-candidate.approved',
+  'skill-candidate.changes-requested',
+  'skill-candidate.checked',
+  'skill-candidate.evaluated',
+  'skill-candidate.proposed',
+  'skill-candidate.rejected',
+  'skill-candidate.trial-opened',
+  'skill-candidate.withdrawn',
+  'skill-version.deprecated',
   'skill-version.published',
   'skill.archived',
   'skill.created',

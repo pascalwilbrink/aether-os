@@ -358,4 +358,103 @@ describe('Evaluation comparisons (e2e)', () => {
       candidate: { status: 'cancelled' },
     });
   });
+
+  it('starts a comparison from a platform service\'s command, and answers once per command', async () => {
+    const suiteId = await suite(['a', 'b']);
+    const command = (payload: Record<string, unknown>, eventId = uuidv7()) =>
+      ({
+        eventId,
+        eventType: 'evaluation-comparison.create',
+        schemaVersion: 1,
+        aggregateId: eventId,
+        aggregateVersion: 1,
+        occurredAt: new Date(),
+        organizationId,
+        projectId,
+        actor: { sub: 'agora', sub_type: 'service' },
+        payload,
+      }) as DomainEvent;
+    const deliver = (event: DomainEvent) =>
+      app.get(EventInbox).receive('commands', event);
+    const answers = async (eventType: string, idempotencyKey: string) =>
+      (await outboxEvents(app)).filter(
+        (event) =>
+          event.eventType === eventType &&
+          (event.payload as { idempotencyKey?: string }).idempotencyKey ===
+            idempotencyKey,
+      );
+
+    const first = command({
+      suiteId,
+      agentId,
+      baselineAgentVersionId,
+      candidateAgentVersionId,
+      serviceAccountId,
+      repetitions: 1,
+    });
+    await deliver(first);
+    const [started] = await answers(
+      'evaluation-comparison.started',
+      first.eventId,
+    );
+    expect(started).toMatchObject({
+      payload: { candidateAgentVersionId, suiteId, agentId },
+    });
+    const comparisonId = (started.payload as { comparisonId: string })
+      .comparisonId;
+    const read = await admin.get(`${comparisons()}/${comparisonId}`).expect(200);
+    expect(read.body).toMatchObject({ status: 'running', createdBy: 'agora' });
+    expect(await commands()).toHaveLength(4);
+
+    // The same command again (a new delivery, the same eventId) starts nothing new.
+    await deliver({ ...first, eventId: first.eventId });
+    await deliver(
+      command(
+        {
+          suiteId,
+          agentId,
+          baselineAgentVersionId,
+          candidateAgentVersionId,
+          serviceAccountId,
+        },
+        first.eventId,
+      ),
+    );
+    expect(await commands()).toHaveLength(4);
+
+    // One that can't become a comparison is answered, not retried.
+    const same = command({
+      suiteId,
+      agentId,
+      baselineAgentVersionId,
+      candidateAgentVersionId: baselineAgentVersionId,
+      serviceAccountId,
+    });
+    await deliver(same);
+    expect(
+      await answers('evaluation-comparison.create-rejected', same.eventId),
+    ).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({ code: 'VALIDATION_FAILED', suiteId }),
+      }),
+    ]);
+    const fromAPerson = {
+      ...command({
+        suiteId,
+        agentId,
+        baselineAgentVersionId,
+        candidateAgentVersionId,
+        serviceAccountId,
+      }),
+      actor: { sub: 'user-1', sub_type: 'user' },
+    } as DomainEvent;
+    await deliver(fromAPerson);
+    expect(
+      await answers('evaluation-comparison.create-rejected', fromAPerson.eventId),
+    ).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({ code: 'FORBIDDEN' }),
+      }),
+    ]);
+  });
 });

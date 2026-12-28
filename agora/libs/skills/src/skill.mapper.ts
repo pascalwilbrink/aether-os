@@ -23,6 +23,7 @@ export class SkillMapper {
       description: checked.description,
       status: 'active',
       latestVersion: 1,
+      evaluationSuiteId: null,
       revision: 1,
       createdBy,
       createdAt: now,
@@ -37,6 +38,10 @@ export class SkillMapper {
     checked: CheckedSkill,
     createdBy: string,
     now: Date,
+    provenance: ApiTypes.SkillVersionProvenance = {
+      kind: 'manual',
+      writtenBy: createdBy,
+    },
   ): SkillVersionEntity {
     return Object.assign(new SkillVersionEntity(), {
       id: uuidv7(),
@@ -48,6 +53,9 @@ export class SkillMapper {
       files: sortFiles(files),
       fileCount: files.length,
       sizeBytes: checked.sizeBytes,
+      status: 'published',
+      provenance,
+      deprecatedAt: null,
       createdBy,
       createdAt: now,
     } satisfies SkillVersionEntity);
@@ -61,6 +69,7 @@ export class SkillMapper {
       description: entity.description,
       status: entity.status,
       latestVersion: entity.latestVersion,
+      evaluation: { suiteId: entity.evaluationSuiteId },
       revision: entity.revision,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
@@ -80,6 +89,7 @@ export class SkillMapper {
       files: entity.files ?? [],
       fileCount: entity.fileCount,
       sizeBytes: entity.sizeBytes,
+      provenance: provenanceOf(entity),
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
     };
@@ -100,10 +110,20 @@ export class SkillMapper {
       sizeBytes: entity.sizeBytes,
       fileCount: entity.fileCount,
       ...(withFiles && entity.files ? { files: entity.files } : {}),
+      status: entity.status,
+      provenance: provenanceOf(entity),
+      deprecatedAt: entity.deprecatedAt?.toISOString() ?? null,
       createdBy: entity.createdBy,
       createdAt: entity.createdAt.toISOString(),
     };
   }
+}
+
+/** A version from before provenance was kept was written by hand. */
+function provenanceOf(
+  entity: SkillVersionEntity,
+): ApiTypes.SkillVersionProvenance {
+  return entity.provenance ?? { kind: 'manual', writtenBy: entity.createdBy };
 }
 
 /** `SKILL.md` first, then by path. */

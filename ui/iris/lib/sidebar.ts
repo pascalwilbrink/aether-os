@@ -77,6 +77,7 @@ export function sectionOf(
       return rest.includes("/templates/") ? "templates" : "projects";
     case "agents":
     case "skills":
+    case "skill-candidates":
     case "councils":
     case "evaluators":
     case "suites":
