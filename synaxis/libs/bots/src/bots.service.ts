@@ -410,6 +410,12 @@ export class BotsService {
     const meeting = await this.meetings.load(bot.meetingId);
     if (!meeting) return false;
     await this.move(bot, { status: 'joining', failure: null }, meeting);
+    // Scheduled ahead: it only starts joining at the meeting's start.
+    const start = meeting.scheduledStart?.getTime() ?? 0;
+    if (start > Date.now() && bot.nextAttemptAt) {
+      bot.nextAttemptAt = new Date(start + STATUS_TIMEOUT_MS.joining!);
+      await this.bots.save(bot);
+    }
     return false;
   }
 

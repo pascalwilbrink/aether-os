@@ -39,8 +39,12 @@ export const AFTER_CHECK_MS = 5 * 60_000;
 /** Dispatching is retried until the meeting's start plus this (ms). */
 export const DISPATCH_WINDOW_MS = 10 * 60_000;
 
-/** A bot is dispatched this long before its meeting's scheduled start (ms). */
-export const DISPATCH_LEAD_MS = 2 * 60_000;
+/**
+ * A bot is dispatched this long before its meeting's scheduled start (ms):
+ * Recall.ai only guarantees a bot joins on time when it's scheduled (its
+ * `join_at`) at least 10 minutes ahead.
+ */
+export const DISPATCH_LEAD_MS = 15 * 60_000;
 
 /** Backoff of a dispatch the provider didn't answer: 10 s, doubled. */
 export const dispatchBackoffMs = (attempts: number) =>

@@ -91,7 +91,7 @@ export function parseRecallTranscript(json: unknown): ParsedTranscript {
     } else if (speaker?.email && !speakers.get(speaker.speakerKey)?.email) {
       speakers.set(speaker.speakerKey, speaker);
     }
-    language ??= str(turn.language, 20);
+    language ??= str(turn.language_code ?? turn.language, 20);
     const words = turn.words.filter(isObject);
     const text = words
       .map((word) => (typeof word.text === 'string' ? word.text.trim() : ''))

@@ -178,7 +178,8 @@ describe('Recall.ai: connection, bots, webhooks (e2e)', () => {
         participant_events: {},
       },
     });
-    expect(sent.body.recording_config).not.toHaveProperty('video_mixed_mp4');
+    // Recall records video unless told not to.
+    expect(sent.body.recording_config.video_mixed_mp4).toBeNull();
 
     const again = await sendBot(200);
     expect(again.body.providerBotId).toBe(res.body.providerBotId);

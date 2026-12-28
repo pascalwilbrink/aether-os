@@ -26,6 +26,7 @@ describe("Recall.ai's media", () => {
       },
       {
         participant: { id: 100, name: 'Ada', email: 'Ada@Example.com' },
+        language_code: 'en-US',
         words: [word('Hello', 1.2, 1.5), word('all', 1.6, 2)],
       },
       { participant: { id: 100 }, words: [] },
@@ -39,6 +40,7 @@ describe("Recall.ai's media", () => {
       { speakerKey: '100', startMs: 1200, endMs: 2000, text: 'Hello all' },
       { speakerKey: '200', startMs: 9000, endMs: 9500, text: 'Later' },
     ]);
+    expect(parsed.language).toBe('en-US');
   });
 
   it('reads joins and leaves, skipping the rest', () => {

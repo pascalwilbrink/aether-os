@@ -131,7 +131,15 @@ export class FakeRecall {
                 video_mixed: shortcut('video.mp4'),
                 audio_mixed: shortcut('audio.mp3'),
                 transcript: shortcut('transcript.json'),
-                participant_events: shortcut('participants.json'),
+                // Recall's participant events carry several links.
+                participant_events:
+                  done && !bot.mediaDeleted
+                    ? {
+                        data: {
+                          participant_events_download_url: `${this.url}/media/${bot.id}/participants.json`,
+                        },
+                      }
+                    : null,
               },
             },
           ]

@@ -19,7 +19,14 @@ interface RecallBotBody {
   recordings?: {
     media_shortcuts?: Record<
       string,
-      { data?: { download_url?: string | null } | null } | null | undefined
+      | {
+          data?: {
+            download_url?: string | null;
+            participant_events_download_url?: string | null;
+          } | null;
+        }
+      | null
+      | undefined
     >;
   }[];
 }
@@ -58,7 +65,8 @@ export class HttpRecallApi extends RecallApi {
         provider: { recallai_streaming: { mode: 'prioritize_accuracy' } },
       };
     }
-    if (request.recordVideo) recordingConfig.video_mixed_mp4 = {};
+    // Recall records mixed video unless told not to.
+    recordingConfig.video_mixed_mp4 = request.recordVideo ? {} : null;
     if (request.recordAudio) recordingConfig.audio_mixed_mp3 = {};
     const body = {
       meeting_url: request.meetingUrl,
@@ -150,11 +158,9 @@ export class HttpRecallApi extends RecallApi {
 }
 
 function link(
-  shortcut:
-    { data?: { download_url?: string | null } | null } | null | undefined,
+  url: string | null | undefined,
   format: string,
 ): RecallMediaLink | null {
-  const url = shortcut?.data?.download_url;
   return url ? { url, format, expiresAt: null } : null;
 }
 
@@ -172,10 +178,13 @@ function toBot(body: RecallBotBody): RecallBot {
         }
       : null,
     media: {
-      video: link(shortcuts.video_mixed, 'mp4'),
-      audio: link(shortcuts.audio_mixed, 'mp3'),
-      transcript: link(shortcuts.transcript, 'json'),
-      participantEvents: link(shortcuts.participant_events, 'json'),
+      video: link(shortcuts.video_mixed?.data?.download_url, 'mp4'),
+      audio: link(shortcuts.audio_mixed?.data?.download_url, 'mp3'),
+      transcript: link(shortcuts.transcript?.data?.download_url, 'json'),
+      participantEvents: link(
+        shortcuts.participant_events?.data?.participant_events_download_url,
+        'json',
+      ),
     },
   };
 }
