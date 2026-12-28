@@ -83,6 +83,8 @@ Iris (browser) ──WebRTC audio──▶ Echo: VAD ─▶ speech-to-text ─�
 
 ## Meetings (Recall.ai)
 
+**Superseded by `synaxis.md`** (2026-12-28): the meeting, its bots, recordings and transcripts belong to Synaxis, a new service; Proxenos keeps only the Recall.ai connection, its API calls and webhooks. What follows is the earlier proposal, kept for its rules (consent, personal data, untrusted input), which `synaxis.md` keeps.
+
 A **meeting agent** joins a project's meetings (Zoom, Google Meet, Teams) as a visible participant, transcribes them, and turns what was decided into proposed project knowledge.
 
 ### The connection (Proxenos)
